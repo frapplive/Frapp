@@ -1,6 +1,10 @@
 "use client";
 
-import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import {
+  isAuthRetryableFetchError,
+  type Session,
+  type SupabaseClient,
+} from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import {
@@ -32,7 +36,11 @@ import {
   clearProductQueryCache,
   noteRefreshedSignInToken,
 } from "./query-client";
-import { getSupabaseClient, isSupabaseConfigured } from "./supabase";
+import {
+  getSupabaseClient,
+  isSupabaseConfigured,
+  readPersistedSession,
+} from "./supabase";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -43,6 +51,12 @@ WebBrowser.maybeCompleteAuthSession();
  * because the mobile app must not import from the API workspace.
  */
 const ACTIVE_CHAPTER_CLAIM = "active_chapter_id";
+
+/**
+ * How long a launch waits on `getSession()` before the stored session stands
+ * in for its answer (#5935). Online, a refresh lands well inside it.
+ */
+export const STORED_SESSION_GRACE_MS = 800;
 
 /** The token's own chapter claim, read without verifying it. */
 function chapterClaimOf(token: string): unknown {
@@ -146,7 +160,9 @@ type AuthSessionContextValue = {
    * why: `identity_already_exists`, `manual_linking_disabled`) or a
    * `MemberFacingError`.
    */
-  linkOAuthProvider: (provider: OAuthProvider) => Promise<"linked" | "cancelled">;
+  linkOAuthProvider: (
+    provider: OAuthProvider,
+  ) => Promise<"linked" | "cancelled">;
   signOut: () => Promise<void>;
 };
 
@@ -442,23 +458,71 @@ export function AuthSessionProvider({
       if (opts.clearCallbackError && nextSession) setCallbackError(null);
     };
 
+    // Hydration answers "who is signed in" once, here. A cold start offline
+    // with an expired access token can't refresh it: `getSession()` retries
+    // for about 25 seconds, then returns no session with a retryable fetch
+    // error, though the session is still in storage (#5935). That is "Auth
+    // can't be reached", not "signed out": keep the stored session and let
+    // auto-refresh emit `TOKEN_REFRESHED` once the network is back. Until
+    // then `lib/fresh-auth-token.ts` holds back any request that would carry
+    // the expired token. Only a definite answer (no stored session, or a
+    // refresh token Auth refused, which also removes it from storage) signs
+    // the member out.
+    //
+    // And the launch doesn't wait out those 25 seconds on the logo
+    // (`spec/ui/mobile/navigation.md` § The launch logo): if `getSession()`
+    // hasn't answered by `STORED_SESSION_GRACE_MS`, the stored session stands
+    // in until it does.
+    /** An auth event other than `INITIAL_SESSION` has arrived. */
+    let authEventSeen = false;
+    /** `getSession()` has answered. */
+    let settled = false;
+    const readStoredSession = async () => {
+      const stored = await readPersistedSession(supabase);
+      // A refresh or sign-in that landed during the read is newer.
+      return cancelled || authEventSeen ? undefined : stored;
+    };
+
+    const provisional = setTimeout(() => {
+      void readStoredSession().then((stored) => {
+        if (stored === undefined || settled || !stored) return;
+        applySession(stored, { clearCallbackError: false });
+      });
+    }, STORED_SESSION_GRACE_MS);
+
     supabase.auth
       .getSession()
-      .then(({ data }) => {
+      .then(async ({ data, error }) => {
+        settled = true;
+        clearTimeout(provisional);
         if (cancelled) return;
-        applySession(data.session ?? null, { clearCallbackError: false });
+        let hydrated = data.session ?? null;
+        if (!hydrated && error && isAuthRetryableFetchError(error)) {
+          const stored = await readStoredSession();
+          if (stored === undefined) return;
+          hydrated = stored;
+        }
+        applySession(hydrated, { clearCallbackError: false });
       })
       .catch(() => {
+        settled = true;
+        clearTimeout(provisional);
         if (!cancelled) setStatus("unauthenticated");
       });
 
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (cancelled) return;
+      // `INITIAL_SESSION` repeats the hydration read above, but auth-js turns
+      // any error in it into `null`, so offline it would sign the member out
+      // over the session hydration kept (#5935). Hydration owns it.
+      if (event === "INITIAL_SESSION") return;
+      authEventSeen = true;
       applySession(nextSession ?? null, { clearCallbackError: true });
     });
 
     return () => {
       cancelled = true;
+      clearTimeout(provisional);
       data.subscription.unsubscribe();
     };
   }, [supabase]);
@@ -555,7 +619,13 @@ export function AuthSessionProvider({
   );
 
   const sendEmailCode = useCallback(
-    async ({ email, screen = "/sign-in" }: { email: string; screen?: string }) => {
+    async ({
+      email,
+      screen = "/sign-in",
+    }: {
+      email: string;
+      screen?: string;
+    }) => {
       if (!supabase) throw new Error(NOT_CONFIGURED_MESSAGE);
       // A fresh request supersedes whatever the last dead link reported.
       setCallbackError(null);
@@ -770,15 +840,28 @@ export function AuthSessionProvider({
   );
 
   const signOut = useCallback(async () => {
-    try {
-      if (supabase) {
-        await supabase.auth.signOut();
+    if (supabase) {
+      let ended = false;
+      try {
+        const { error } = await supabase.auth.signOut();
+        ended = !error;
+      } catch {
+        // Never propagate. Callers navigate away on return (Settings →
+        // Account, `components/settings/personal/account-page.tsx`), so a
+        // thrown network error would strand the member on an authenticated
+        // screen while the local session below is already gone.
       }
-    } catch {
-      // Never propagate. Callers navigate away on return (Settings → Account,
-      // `components/settings/personal/account-page.tsx`), so a
-      // thrown network error would strand the member on an authenticated screen
-      // while the local session below is already gone.
+      // A global sign-out that can't reach Auth (offline, or a refresh it
+      // couldn't make) leaves the session in supabase-js storage, refresh
+      // token and all, and the next launch would restore it (#5935). End it
+      // on this device anyway; only the server revoke is lost.
+      if (!ended) {
+        try {
+          await supabase.auth.signOut({ scope: "local" });
+        } catch {
+          // As above: sign-out never appears to fail.
+        }
+      }
     }
 
     // Always clear locally, even when the remote revoke failed — a token left

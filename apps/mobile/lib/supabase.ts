@@ -1,5 +1,6 @@
 import {
   createClient,
+  type Session,
   type SupabaseClient,
   type SupportedStorage,
 } from "@supabase/supabase-js";
@@ -140,4 +141,45 @@ export function getSupabaseClient(): SupabaseClient | null {
   });
 
   return cachedClient;
+}
+
+/**
+ * The session supabase-js keeps in storage, read without asking Auth.
+ *
+ * For one case only: a cold start whose `getSession()` failed because the
+ * expired access token couldn't be refreshed with no network (#5935). Auth
+ * keeps the session in storage then (a retryable error never removes it), and
+ * its auto-refresh brings a fresh one once the phone is back online. Until
+ * then this is what the member was signed in as. `null` when nothing usable
+ * is stored.
+ *
+ * `storageKey` is protected in auth-js's typings but is a plain instance
+ * field; reading it keeps the default key (`sb-<ref>-auth-token`) owned by
+ * supabase-js instead of re-deriving it here.
+ */
+export async function readPersistedSession(
+  client: SupabaseClient,
+): Promise<Session | null> {
+  const storageKey = (client.auth as unknown as { storageKey?: unknown })
+    .storageKey;
+  if (typeof storageKey !== "string" || !storageKey) return null;
+  const raw = await sessionStorageAdapter.getItem(storageKey);
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    const candidate = parsed as Partial<Session>;
+    if (
+      typeof candidate.access_token !== "string" ||
+      !candidate.access_token ||
+      typeof candidate.refresh_token !== "string" ||
+      !candidate.refresh_token ||
+      typeof candidate.user?.id !== "string"
+    ) {
+      return null;
+    }
+    return candidate as Session;
+  } catch {
+    return null;
+  }
 }

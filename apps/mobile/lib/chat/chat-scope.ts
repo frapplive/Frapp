@@ -93,7 +93,9 @@ export interface ChatScope {
  * 2. The access token expired and the refresh could not reach the network, so
  *    `getSession()` resolves `session: null` for the whole of an offline
  *    period — which is precisely when the outbox is the only thing standing
- *    between the member and a lost message.
+ *    between the member and a lost message. Since #5935 the session provider
+ *    keeps the stored session through that on mobile, so this is a guard
+ *    against any path that still reads it as `null`.
  *
  * Treating either as "signed out" is what makes an unscoped store drop offline
  * sends on the floor: `sendMessage` believes the row was durably queued while
