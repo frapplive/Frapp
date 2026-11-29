@@ -194,7 +194,7 @@ function CustomReminderDialog({
             <TimeField
               id="message-reminder-time"
               value={time}
-              anchor={time || undefined}
+              anchor={time || "09:00"}
               onChange={(next) => {
                 setError(null);
                 setLastTime(next);

@@ -117,6 +117,23 @@ describe("ScheduleSendButton (#4956)", () => {
     expect(screen.getByRole("button", { name: "Schedule" })).toBeDisabled();
   });
 
+  it("custom time: a bare hour reads near the time shown, 8 as 8 AM", async () => {
+    const onSchedule = vi.fn().mockResolvedValue(undefined);
+    render(<ScheduleSendButton disabled={false} onSchedule={onSchedule} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Schedule message" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Custom time…" }),
+    );
+    const time = await screen.findByLabelText("Time");
+    await userEvent.clear(time);
+    await userEvent.type(time, "8");
+    await userEvent.click(screen.getByRole("button", { name: "Schedule" }));
+    const at: Date | undefined = onSchedule.mock.calls[0]?.[0];
+    expect(at?.getHours()).toBe(8);
+  });
+
   it("is disabled with nothing to schedule", () => {
     render(<ScheduleSendButton disabled onSchedule={vi.fn()} />);
     expect(
@@ -188,6 +205,23 @@ describe("ScheduledMessagesBar (#4956)", () => {
     expect(save).toBeDisabled();
     await userEvent.click(save);
     expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("edits the time with a typed one", async () => {
+    const sendAt = new Date(Date.now() + 2 * 86_400_000);
+    sendAt.setHours(9, 0, 0, 0);
+    mocks.rows = [row({ send_at: sendAt.toISOString() })];
+    render(<ScheduledMessagesBar channelId="chan-1" />);
+    await userEvent.click(screen.getByRole("button", { name: /1 scheduled/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const time = screen.getByLabelText("Time");
+    await userEvent.clear(time);
+    await userEvent.type(time, "3:30pm");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const sent = mocks.update.mock.calls[0]?.[0] as { sendAt: Date };
+    expect(sent.sendAt.getHours()).toBe(15);
+    expect(sent.sendAt.getMinutes()).toBe(30);
+    expect(sent.sendAt.getDate()).toBe(sendAt.getDate());
   });
 
   it("edits the text and keeps the time", async () => {

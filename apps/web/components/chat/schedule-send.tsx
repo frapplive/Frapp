@@ -97,6 +97,9 @@ function useScheduleParts(initial: { date: string; time: string }) {
   const [date, setDate] = useState(initial.date);
   const [time, setTime] = useState(initial.time);
   const [typed, setTyped] = useState({ date: "", time: "" });
+  // The last time held, so a bare hour typed after clearing the field is
+  // read near it (`8` beside 9 AM is 8 AM), not near TimeField's 7 PM.
+  const [anchor, setAnchor] = useState(initial.time || "09:00");
   return {
     date,
     time,
@@ -109,13 +112,18 @@ function useScheduleParts(initial: { date: string; time: string }) {
     reset: (parts: { date: string; time: string }) => {
       setDate(parts.date);
       setTime(parts.time);
+      if (parts.time) setAnchor(parts.time);
       setTyped({ date: "", time: "" });
     },
     fields: {
       date,
       time,
       onDate: setDate,
-      onTime: setTime,
+      anchor,
+      onTime: (value: string) => {
+        setTime(value);
+        if (value) setAnchor(value);
+      },
       onTyped: (field: "date" | "time", text: string) =>
         setTyped((was) => ({ ...was, [field]: text })),
     },
@@ -129,10 +137,12 @@ function ScheduleTimeFields({
   onDate,
   onTime,
   onTyped,
+  anchor,
   problem,
 }: {
   date: string;
   time: string;
+  anchor: string;
   onDate: (value: string) => void;
   onTime: (value: string) => void;
   onTyped: (field: "date" | "time", text: string) => void;
@@ -156,7 +166,7 @@ function ScheduleTimeFields({
           <TimeField
             id="schedule-time"
             value={time}
-            anchor={time || undefined}
+            anchor={anchor}
             onChange={onTime}
             onInput={(event) => onTyped("time", event.currentTarget.value)}
           />
