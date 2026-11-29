@@ -30,15 +30,17 @@
  */
 import type { QueryKey } from "@tanstack/react-query";
 import {
-  KEPT_ROW_MAX_CHARS,
   currentChapterQueryKey,
   eventsQueryKey,
   keptEventList,
   myPermissionsQueryKey,
   rosterQueryKey,
+} from "@repo/hooks";
+import {
+  KEPT_ROW_MAX_CHARS,
   usableKeptRow,
   type KeptRow,
-} from "@repo/hooks";
+} from "@repo/hooks/kept-rows";
 import {
   removeShellKey,
   SHELL_CACHE_PREFIX,

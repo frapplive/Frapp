@@ -16,11 +16,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { createFrappClient } from "@repo/api-sdk";
 import {
   FrappClientProvider,
-  KEPT_ROW_MAX_AGE_MS,
   eventsQueryKey,
   rosterQueryKey,
   useMemberDisplayNames,
 } from "@repo/hooks";
+import { KEPT_ROW_MAX_AGE_MS } from "@repo/hooks/kept-rows";
 
 const session = vi.hoisted(() => ({
   value: {

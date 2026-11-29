@@ -8,11 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import {
-  CachedRosterProvider,
-  createKeptRowRewriteGate,
-  sameQueryKey,
-} from "@repo/hooks";
+import { CachedRosterProvider } from "@repo/hooks";
+import { createKeptRowRewriteGate, sameQueryKey } from "@repo/hooks/kept-rows";
 import { pruneOtherMembers, reopenShellCache } from "./shell-cache-clear";
 import {
   IDENTITY_PART,
