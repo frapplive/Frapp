@@ -270,13 +270,18 @@ What's new opens by itself once after an update, as on the phone (2026-11-09, [#
 The rule is the phone's, one function both surfaces call (`decideWhatsNew` in `packages/validation/src/release-notes.ts`), and [`mobile/screens.md` s16](../mobile/screens.md) describes it: which entries show, what counts as newer, and why a new member is shown nothing.
 This section holds only what is the web's own.
 
+- **One card per change, never bullets** (Paul, 2026-11-19, #5571; Linear's changelog and Arc's release notes).
+  Each change is a bordered card: a tile with the glyph of the area it touches, the area's name, and the line ([`release-note-change-card.tsx`](../../../apps/web/components/whats-new/release-note-change-card.tsx); the phone draws the same card).
+  The area is the first one the line names (`releaseNoteArea` in `@repo/validation`), and its glyph is that place's from the shared nav set; a line that names none takes the chapter mark, labelled Frapp.
+  Cards are grouped by date, under the entry's title.
 - **Lines for both first, then Web and Mobile.**
   An entry lists the changes members get everywhere, then the web-only ones under a Web subheading and the phone-only ones under Mobile, the same on the phone, the public changelog and the pasted text (`releaseNoteGroups`; Paul, 2026-11-12: "just 2 subheadings").
   Entries from before 2026-11-12 are one list.
-- **The latest deploy's lines stand out**, in the dialog and on the page, as on the phone ([`mobile/screens.md` s16](../mobile/screens.md) states the rule; Paul, 2026-11-16).
+- **The latest deploy's lines stand out** on the page, and the dialog leads with only them, as on the phone ([`mobile/screens.md` s16](../mobile/screens.md) states the rule; Paul, 2026-11-16).
   The browser keeps its own memory of the last deploy's newest entry ([`lib/whats-new-fresh.ts`](../../../apps/web/lib/whats-new-fresh.ts)), worked out on every page load by the host so a deploy counts even when the notes aren't opened on it.
 - **A dialog, not a sheet**, mounted in the dashboard shell ([`whats-new-host.tsx`](../../../apps/web/components/whats-new/whats-new-host.tsx)).
-  It holds the entries this browser hasn't shown, drawn as the What's new page draws them, and scrolls inside itself when they run long.
+  It glances at what this browser hasn't shown: the first three changes as cards (`whatsNewPreview`; only the lines the latest deploy brought when an entry grew), each card naming Web or Mobile when the change is only there, then See all updates.
+  The page is the one full list (#5571: "the page, or a one-time dialog that links to it, not both with full content"); until #5571 the dialog held every unseen entry in full.
   Esc, the X and a click outside close it.
   It has no Got it button, which would be a second close ([`components.md` § Chrome weight](../design-system/components.md#chrome-weight)); its one action is See all updates, to `/whats-new`.
 - **"Seen" is kept per browser** (`localStorage`, [`lib/whats-new.ts`](../../../apps/web/lib/whats-new.ts)), as the phone keeps it per phone, **and on the account** (#4043).

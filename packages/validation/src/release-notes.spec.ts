@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   RELEASE_NOTES,
@@ -20,6 +21,12 @@ import {
   freshReleaseNoteLines,
   type ReleaseNote,
 } from "./release-notes";
+import {
+  RELEASE_NOTE_AREAS,
+  releaseNoteArea,
+  WHATS_NEW_PREVIEW_LIMIT,
+  whatsNewPreview,
+} from "./release-note-areas";
 
 // #6054: at 8:31 PM Eastern on Nov 24 it was already Nov 25 in UTC, and the
 // update read "November 25". Each instant is pinned, never the clock.
@@ -495,5 +502,100 @@ describe("freshReleaseNoteLines", () => {
   it("sets apart nothing when the whole entry is fresh, or nothing is", () => {
     expect(freshReleaseNoteLines(note, ["a", "b", "c"]).size).toBe(0);
     expect(freshReleaseNoteLines(note, []).size).toBe(0);
+  });
+});
+
+describe("releaseNoteArea", () => {
+  it("leads with the first area the line names", () => {
+    expect(releaseNoteArea("Tasks can repeat every week.").area).toBe("tasks");
+    expect(
+      releaseNoteArea("Chat shows who finished each task.").area,
+    ).toBe("chat");
+    expect(
+      releaseNoteArea("Posted minutes show each action item's task.").area,
+    ).toBe("meetings");
+    expect(releaseNoteArea("Service hours count toward points.").area).toBe(
+      "service",
+    );
+  });
+
+  it("matches whole words, whatever their case", () => {
+    expect(releaseNoteArea("EVENTS open faster.").area).toBe("events");
+    // "pointsy" and "chatter" name no area.
+    expect(releaseNoteArea("Nothing pointsy or chatter here.").area).toBe(
+      "chapter",
+    );
+  });
+
+  it("falls back to the chapter's mark, labelled Frapp", () => {
+    expect(releaseNoteArea("The app opens faster.")).toEqual({
+      area: "chapter",
+      label: "Frapp",
+    });
+  });
+
+  it("is the area table the release-notes README gives writers", () => {
+    const readme = readFileSync(
+      new URL("../release-notes/README.md", import.meta.url),
+      "utf8",
+    );
+    const start = readme.indexOf("| Card |");
+    const table = readme.slice(start, readme.indexOf("\n\n", start));
+    const rows = [...table.matchAll(/^\| ([^|]+?) \| ([^|]+?) \|$/gm)]
+      .map((row) => ({ label: row[1]!, words: row[2]!.split(", ") }))
+      .filter((row) => !/^(-+|Card)$/.test(row.label));
+    expect(rows.map((row) => row.label)).toEqual(
+      RELEASE_NOTE_AREAS.map((rule) => rule.label),
+    );
+    for (const row of rows) {
+      for (const word of row.words) {
+        expect(releaseNoteArea(`Now ${word} here.`).label).toBe(row.label);
+      }
+    }
+  });
+
+  it("gives every area a label", () => {
+    for (const rule of RELEASE_NOTE_AREAS) expect(rule.label.trim()).not.toBe("");
+    expect(new Set(RELEASE_NOTE_AREAS.map((rule) => rule.area)).size).toBe(
+      RELEASE_NOTE_AREAS.length,
+    );
+  });
+});
+
+describe("whatsNewPreview", () => {
+  const note = (date: string, extra: Partial<ReleaseNote> = {}): ReleaseNote => ({
+    date,
+    title: "New in this update",
+    changes: [`${date} both`],
+    web: [`${date} web`],
+    phone: [`${date} phone`],
+    ...extra,
+  });
+
+  it("takes the newest changes in place order, and counts the rest", () => {
+    const preview = whatsNewPreview([note("2026-11-29"), note("2026-11-28")]);
+    expect(preview.changes).toEqual([
+      { date: "2026-11-29", place: "everywhere", line: "2026-11-29 both" },
+      { date: "2026-11-29", place: "web", line: "2026-11-29 web" },
+      { date: "2026-11-29", place: "phone", line: "2026-11-29 phone" },
+    ]);
+    expect(preview.more).toBe(3);
+  });
+
+  it("leads with the lines this update brought when an entry grew", () => {
+    const preview = whatsNewPreview([note("2026-11-29")], ["2026-11-29 phone"]);
+    expect(preview.changes.map((change) => change.line)).toEqual([
+      "2026-11-29 phone",
+    ]);
+    expect(preview.more).toBe(0);
+  });
+
+  it("is everything when an entry is new as a whole", () => {
+    const preview = whatsNewPreview(
+      [note("2026-11-29")],
+      ["2026-11-29 both", "2026-11-29 web", "2026-11-29 phone"],
+      WHATS_NEW_PREVIEW_LIMIT,
+    );
+    expect(preview.changes).toHaveLength(3);
   });
 });

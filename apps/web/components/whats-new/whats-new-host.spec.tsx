@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   RELEASE_NOTES,
-  formatReleaseNoteDate,
+  releaseNoteGroups,
+  releaseNoteLineCount,
   releaseNoteVersion,
+  WHATS_NEW_PREVIEW_LIMIT,
+  type ReleaseNote,
 } from "@repo/validation";
 import {
   WHATS_NEW_QUIET_STORAGE_KEY,
@@ -57,12 +60,13 @@ vi.mock("@/lib/stores/chapter-store", () => ({
 
 const NEWEST = RELEASE_NOTES[0]!;
 const OLDER = RELEASE_NOTES[1]!;
-// Each entry shows its date over it, and dates are unique. Titles are not:
-// every entry the fold starts is titled "New in this update" until someone
-// rewords it, so two of those in a row would look like the same entry. The
-// title is still checked where it should show.
-const NEWEST_LABEL = formatReleaseNoteDate(NEWEST.date);
-const OLDER_LABEL = formatReleaseNoteDate(OLDER.date);
+// The dialog is a glance: the first changes as cards, without the entries'
+// dates or titles (#5571), so an entry is told by its first line. Lines are
+// unique across entries in practice; titles aren't (the fold titles every
+// entry "New in this update").
+const firstLine = (note: ReleaseNote) => releaseNoteGroups(note)[0]!.lines[0]!;
+const NEWEST_LINE = firstLine(NEWEST);
+const OLDER_LINE = firstLine(OLDER);
 const seen = () => window.localStorage.getItem(WHATS_NEW_SEEN_STORAGE_KEY);
 
 function Unread() {
@@ -110,9 +114,8 @@ describe("WhatsNewHost", () => {
 
     wait();
     const dialog = screen.getByRole("dialog", { name: "What's new" });
-    expect(dialog).toHaveTextContent(NEWEST_LABEL);
-    expect(dialog).toHaveTextContent(NEWEST.title);
-    expect(dialog).not.toHaveTextContent(OLDER_LABEL);
+    expect(dialog).toHaveTextContent(NEWEST_LINE);
+    expect(dialog).not.toHaveTextContent(OLDER_LINE);
     expect(seen()).toBe(releaseNoteVersion(NEWEST));
     expect(unreadMark()).toHaveTextContent("read");
   });
@@ -121,9 +124,19 @@ describe("WhatsNewHost", () => {
     renderHost();
     wait();
     const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveTextContent(NEWEST_LABEL);
-    expect(dialog).toHaveTextContent(NEWEST.title);
-    expect(dialog).not.toHaveTextContent(OLDER_LABEL);
+    expect(dialog).toHaveTextContent(NEWEST_LINE);
+    expect(dialog).not.toHaveTextContent(OLDER_LINE);
+  });
+
+  it("glances at the first few changes as cards and leaves the rest to the page", () => {
+    renderHost();
+    wait();
+    const dialog = screen.getByRole("dialog");
+    const cards = within(dialog).getAllByRole("listitem");
+    expect(cards).toHaveLength(
+      Math.min(WHATS_NEW_PREVIEW_LIMIT, releaseNoteLineCount(NEWEST)),
+    );
+    within(dialog).getByRole("link", { name: "See all updates" });
   });
 
   it("closes by Esc, the X and See all updates, and doesn't come back", async () => {
@@ -347,8 +360,7 @@ describe("WhatsNewHost", () => {
       renderHost();
       wait();
       const dialog = screen.getByRole("dialog");
-      expect(dialog).toHaveTextContent(NEWEST_LABEL);
-      expect(dialog).toHaveTextContent(NEWEST.title);
+      expect(dialog).toHaveTextContent(NEWEST_LINE);
     });
 
     it("waits for the account, then goes by this browser's marker when it can't be read", () => {
@@ -367,8 +379,7 @@ describe("WhatsNewHost", () => {
       );
       wait();
       const dialog = screen.getByRole("dialog");
-      expect(dialog).toHaveTextContent(NEWEST_LABEL);
-      expect(dialog).toHaveTextContent(NEWEST.title);
+      expect(dialog).toHaveTextContent(NEWEST_LINE);
     });
 
     it("keeps the no-show cases: a new account records without a mark", () => {

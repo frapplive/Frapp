@@ -15,6 +15,7 @@ import {
   accountHasSeenNewest,
   decideWhatsNew,
   type ReleaseNote,
+  whatsNewPreview,
 } from "@repo/validation";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ReleaseNoteEntry } from "@/components/whats-new/release-note-entry";
+import { ReleaseNoteChangeCard } from "@/components/whats-new/release-note-change-card";
 import { isWelcomeDue } from "@/lib/onboarding/welcome-due";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import {
@@ -39,7 +40,10 @@ import {
   skipWhatsNew,
   useWhatsNewPending,
 } from "@/lib/whats-new";
-import { startWhatsNewFresh } from "@/lib/whats-new-fresh";
+import {
+  startWhatsNewFresh,
+  useFreshReleaseLines,
+} from "@/lib/whats-new-fresh";
 
 /**
  * Opens What's new by itself, once, after an update brings a new entry or new
@@ -47,8 +51,11 @@ import { startWhatsNewFresh } from "@/lib/whats-new-fresh";
  * `@repo/validation`, the phone's too; `lib/whats-new.ts` says what the
  * browser feeds it. Mounted in the dashboard shell.
  *
- * A dialog holding just the entries this browser hasn't shown, closed by Esc,
- * the X or a click outside. The full list stays at `/whats-new`.
+ * A small dialog, closed by Esc, the X or a click outside, that glances at
+ * what this browser hasn't shown: the first few changes as cards
+ * (`whatsNewPreview`, the same cards the page draws) and a link to the rest.
+ * The page at `/whats-new` is the one full list (#5571: one surface, not the
+ * same content twice).
  *
  * It waits its turn. Nothing is decided until the member's account and
  * chapter are known, so a member with no chapter (the chapter wizard) is
@@ -106,6 +113,7 @@ export function WhatsNewHost() {
 
   // Unseen entries exist and haven't opened yet (`lib/whats-new.ts`).
   const pending = useWhatsNewPending();
+  const fresh = useFreshReleaseLines();
   const [shown, setShown] = useState<readonly ReleaseNote[] | null>(null);
   // Once per page load: a new entry only arrives with a new bundle.
   const decided = useRef(false);
@@ -182,6 +190,7 @@ export function WhatsNewHost() {
 
   if (!shown) return null;
   const close = () => setShown(null);
+  const preview = whatsNewPreview(shown, fresh);
 
   return (
     <Dialog
@@ -190,21 +199,24 @@ export function WhatsNewHost() {
         if (!open) close();
       }}
     >
-      <DialogContent className="flex max-h-[min(85dvh,40rem)] flex-col gap-0 p-0 sm:max-w-lg">
+      <DialogContent className="flex max-h-[min(85dvh,40rem)] flex-col gap-0 p-0 sm:max-w-md">
         <DialogHeader className="px-6 pb-4 pt-6">
           <DialogTitle>What&apos;s new</DialogTitle>
           <DialogDescription className="sr-only">
             What changed in Frapp since you were last here.
           </DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 flex-1 space-y-8 overflow-y-auto px-6 pb-6">
-          {shown.map((note) => (
-            <ReleaseNoteEntry
-              key={note.date}
-              note={note}
-              idPrefix="whats-new-dialog"
-            />
-          ))}
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-6">
+          <ul className="space-y-2">
+            {preview.changes.map((change) => (
+              <ReleaseNoteChangeCard
+                key={`${change.date}-${change.line}`}
+                line={change.line}
+                place={change.place}
+                showPlace
+              />
+            ))}
+          </ul>
           {/*
             No Got it: the X, Esc and a click outside close a read-only
             dialog, and a button would be a second close (components.md

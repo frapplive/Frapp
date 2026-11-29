@@ -5,14 +5,15 @@ import { create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it } from "vitest";
 import type { ReleaseNote } from "@repo/validation";
 import { FrappThemeProvider } from "@/lib/theme";
-import { ReleaseNoteCard } from "./release-note-card";
+import { ReleaseNoteChangeCard } from "./release-note-change-card";
+import { ReleaseNoteEntry } from "./release-note-entry";
 
-function renderCard(note: ReleaseNote, fresh?: string[]): ReactTestRenderer {
+function renderEntry(note: ReleaseNote, fresh?: string[]): ReactTestRenderer {
   let tree!: ReactTestRenderer;
   act(() => {
     tree = create(
       <FrappThemeProvider>
-        <ReleaseNoteCard note={note} fresh={fresh} />
+        <ReleaseNoteEntry note={note} fresh={fresh} />
       </FrappThemeProvider>,
     );
   });
@@ -20,13 +21,13 @@ function renderCard(note: ReleaseNote, fresh?: string[]): ReactTestRenderer {
 }
 
 function texts(note: ReleaseNote, fresh?: string[]): string[] {
-  return renderCard(note, fresh)
+  return renderEntry(note, fresh)
     .root.findAllByType(Text)
     .map((node) => [node.props.children].flat().join(""));
 }
 
-describe("ReleaseNoteCard", () => {
-  it("lists the lines for both first, then Web and Mobile under subheadings", () => {
+describe("ReleaseNoteEntry", () => {
+  it("lists a card per change for both first, then Web and Mobile under subheadings", () => {
     expect(
       texts({
         date: "2026-11-12",
@@ -38,35 +39,52 @@ describe("ReleaseNoteCard", () => {
     ).toEqual([
       "November 12, 2026",
       "A title",
+      "Frapp",
       "Both.",
       "Web",
+      "Frapp",
       "Web one.",
+      "Frapp",
       "Web two.",
       "Mobile",
+      "Frapp",
       "Phone.",
     ]);
   });
 
-  it("shows an entry from before the split as one list with no subheadings", () => {
+  it("leads each card with the area its line names", () => {
+    const tree = renderEntry({
+      date: "2026-11-07",
+      title: "Old",
+      changes: ["Tasks can repeat.", "Chat loads faster."],
+    });
+    expect(tree.root.findAllByType(ReleaseNoteChangeCard)).toHaveLength(2);
     expect(
-      texts({ date: "2026-11-07", title: "Old", changes: ["A.", "B."] }),
-    ).toEqual(["November 7, 2026", "Old", "A.", "B."]);
+      texts({
+        date: "2026-11-07",
+        title: "Old",
+        changes: ["Tasks can repeat.", "Chat loads faster."],
+      }),
+    ).toEqual([
+      "November 7, 2026",
+      "Old",
+      "Tasks",
+      "Tasks can repeat.",
+      "Chat",
+      "Chat loads faster.",
+    ]);
   });
 
-  it("sets apart the lines the latest update brought, under a caption saying so", () => {
+  it("sets apart the cards the latest update brought, under a caption saying so", () => {
     const note: ReleaseNote = {
       date: "2026-11-16",
       title: "A title",
       changes: ["Old.", "New."],
     };
-    expect(texts(note, ["New."])).toEqual([
-      "November 16, 2026",
-      "A title",
+    expect(texts(note, ["New."])).toContain(
       "Lines in bold came with your latest update.",
-      "Old.",
-      "New.",
-    ]);
-    const labels = renderCard(note, ["New."])
+    );
+    const labels = renderEntry(note, ["New."])
       .root.findAllByType(Text)
       .map((node) => node.props.accessibilityLabel as string | undefined);
     expect(labels.filter(Boolean)).toEqual(["New: New."]);
@@ -75,6 +93,6 @@ describe("ReleaseNoteCard", () => {
   it("marks nothing when every line of the entry is new", () => {
     expect(
       texts({ date: "2026-11-16", title: "T", changes: ["A."] }, ["A."]),
-    ).toEqual(["November 16, 2026", "T", "A."]);
+    ).toEqual(["November 16, 2026", "T", "Frapp", "A."]);
   });
 });
