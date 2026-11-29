@@ -528,6 +528,48 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
   });
 
   /**
+   * The mute UI resolves a channel's level from all three scopes (#500,
+   * #3840), so this one read must not filter on `scope` (#5755): a kind
+   * override or a chapter-wide level it dropped would show channels louder
+   * than the member set them.
+   */
+  it('findPreferencesForUser returns every scope the caller holds', async () => {
+    const base = seed().chat_notification_preferences;
+    const extra = (scope: 'kind' | 'chapter', n: string) => {
+      const columns = {
+        user_id: USER_SHARED,
+        scope,
+        scope_id: null,
+        scope_kind: scope === 'kind' ? 'text' : null,
+        level: 'mentions',
+        updated_at: '2026-01-01T00:00:00.000Z',
+      };
+      return [
+        inA({ id: `0a000000-0000-4000-8000-00000000030${n}`, ...columns }),
+        inB({ id: `0b000000-0000-4000-8000-00000000030${n}`, ...columns }),
+      ];
+    };
+    const all = createTenantHarness({
+      tables: {
+        chat_notification_preferences: [
+          ...base,
+          ...extra('kind', '1'),
+          ...extra('chapter', '2'),
+        ],
+      },
+    });
+    const rows = await new SupabaseChatNotificationPreferenceRepository(
+      all.client,
+    ).findPreferencesForUser(USER_SHARED, CHAPTER_B);
+
+    expect(rows.map((row) => row.scope).sort()).toEqual([
+      'channel',
+      'chapter',
+      'kind',
+    ]);
+  });
+
+  /**
    * The kind arm's read (#500). Same reasoning as the mute UI's read above: a
    * `chapter_id` filter dropped from this one would be caught by neither of
    * the other two tests.

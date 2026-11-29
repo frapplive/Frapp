@@ -10,6 +10,7 @@ import {
 import { memberReadKey } from '../../infrastructure/supabase/repositories/supabase-member.repository';
 import { rolesReadKey } from '../../infrastructure/supabase/repositories/supabase-role.repository';
 import {
+  BOOTSTRAP_SECTION_NAMES,
   BootstrapService,
   type BootstrapSectionName,
 } from './bootstrap.service';
@@ -174,6 +175,11 @@ const seed = () => ({
     { group_id: GROUP, user_id: ME, kind: 'manual' },
     'membership',
   ),
+  // The caller pinned the group's channel.
+  chat_sidebar_pins: [
+    inA({ id: 'a-pin', user_id: ME, channel_id: 'a-crew' }),
+    inB({ id: 'b-pin', user_id: ME, channel_id: 'b-crew' }),
+  ],
   chat_member_blocks: twin(
     { blocker_user_id: ME, blocked_user_id: OTHER, created_at: NOW },
     'block',
@@ -233,7 +239,11 @@ async function boot(options: Partial<TenantHarnessOptions> = {}) {
     tables: seed(),
     tenantColumns: { chapters: 'id' },
     untenantedTables: ['users'],
-    collisionExempt: { members: ['user_id'], roles: ['id'] },
+    collisionExempt: {
+      members: ['user_id'],
+      roles: ['id'],
+      chat_sidebar_pins: ['channel_id'],
+    },
     rpc: {
       get_channel_unread_counts: {
         data: [{ channel_id: 'a-general', unread_count: 2 }],
@@ -301,6 +311,17 @@ describe('BootstrapService reads (#5755)', () => {
   it('reads each table once, apart from reads of different rows', async () => {
     await load();
     expect(readsByTable()).toEqual(READS);
+  });
+
+  it('answers each section as that section read alone does', async () => {
+    // One section per load shares nothing with another section, so this is
+    // what each section answers on its own route; the full load must match.
+    const together = await load();
+    const alone: Record<string, unknown> = {};
+    for (const name of BOOTSTRAP_SECTION_NAMES) {
+      alone[name] = (await load([name]))[name];
+    }
+    expect(together).toEqual(alone);
   });
 
   it('reads no wider than the sections asked for', async () => {
