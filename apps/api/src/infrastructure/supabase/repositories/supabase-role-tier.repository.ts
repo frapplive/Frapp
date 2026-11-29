@@ -21,15 +21,19 @@ export class SupabaseRoleTierRepository implements IRoleTierRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findByChapter(chapterId: string): Promise<RoleTier[]> {
-    return readOnceShared(`role_tiers:chapter:${chapterId}`, async () => {
-      const { data, error } = await this.supabase
-        .from('role_tiers')
-        .select('*')
-        .eq('chapter_id', chapterId)
-        .order('position', { ascending: true });
-      if (error) throw new SupabaseQueryError(error);
-      return data ?? [];
-    });
+    return readOnceShared(`role_tiers:chapter:${chapterId}`, () =>
+      this.findByChapterQuery(chapterId),
+    );
+  }
+
+  private async findByChapterQuery(chapterId: string): Promise<RoleTier[]> {
+    const { data, error } = await this.supabase
+      .from('role_tiers')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .order('position', { ascending: true });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
   }
 
   async createMany(tiers: TablesInsert<'role_tiers'>[]): Promise<RoleTier[]> {

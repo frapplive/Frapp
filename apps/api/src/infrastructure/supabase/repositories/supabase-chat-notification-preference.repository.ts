@@ -220,8 +220,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
 
   /**
    * Every row the caller holds in this chapter, all three scopes, for the
-   * caller's own mute UI. One read where it was one per scope (#5755); the
-   * caller sorts them by `scope`.
+   * caller's own mute UI: one read where it was one per scope (#5755).
    *
    * Unlike {@link findForUsers}, this one **throws** rather than degrading to
    * an empty array. The worker swallows because a failed preference lookup
@@ -235,14 +234,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
     userId: string,
     chapterId: string,
   ): Promise<ChatNotificationPreferenceRow[]> {
-    const { data, error } = await this.supabase
-      .from('chat_notification_preferences')
-      .select('user_id, chapter_id, scope, scope_id, scope_kind, level')
-      .eq('user_id', userId)
-      .eq('chapter_id', chapterId);
-
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    return this.findPreferencesForUserByScope(userId, chapterId);
   }
 
   /**
@@ -341,23 +333,25 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
   }
 
   /**
-   * The shared body of the scope-specific finders. They differ only
-   * in the `scope` literal, and jscpd flagged them as clones; the public
-   * methods stay separate because their *contracts* differ (each is documented
-   * against its own arm and its own caller), but the query lives once.
+   * The shared body of the caller's own reads: every scope, or the one
+   * `scope` names. They differ only in that filter, and jscpd flagged them as
+   * clones; the public methods stay separate because their *contracts* differ
+   * (each is documented against its own arm and its own caller), but the
+   * query lives once.
    */
   private async findPreferencesForUserByScope(
     userId: string,
     chapterId: string,
-    scope: 'kind' | 'chapter',
+    scope?: 'kind' | 'chapter',
   ): Promise<ChatNotificationPreferenceRow[]> {
-    const { data, error } = await this.supabase
+    let query = this.supabase
       .from('chat_notification_preferences')
       .select('user_id, chapter_id, scope, scope_id, scope_kind, level')
       .eq('user_id', userId)
-      .eq('chapter_id', chapterId)
-      .eq('scope', scope);
+      .eq('chapter_id', chapterId);
+    if (scope) query = query.eq('scope', scope);
 
+    const { data, error } = await query;
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
   }

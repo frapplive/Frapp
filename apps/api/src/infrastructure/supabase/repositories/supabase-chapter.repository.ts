@@ -33,15 +33,17 @@ export class SupabaseChapterRepository implements IChapterRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findById(id: string): Promise<Chapter | null> {
-    return readOnceShared(`chapters:id:${id}`, async () => {
-      const { data, error } = await this.supabase
-        .from('chapters')
-        .select('*')
-        .eq('id', id)
-        .maybeSingle();
-      if (error) throw new SupabaseQueryError(error);
-      return data;
-    });
+    return readOnceShared(`chapters:id:${id}`, () => this.findByIdQuery(id));
+  }
+
+  private async findByIdQuery(id: string): Promise<Chapter | null> {
+    const { data, error } = await this.supabase
+      .from('chapters')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
   }
 
   async isAnalyticsOptedOut(id: string): Promise<boolean> {

@@ -95,7 +95,7 @@ export class ChatNotificationPreferenceService {
     //
     // The chapter-wide row (#3840) joins them for the same reason: it decides
     // a channel the member has not set, and the UI labels that "your default".
-    const [rows, channels] = await Promise.all([
+    const [preferences, channels] = await Promise.all([
       this.chatNotificationPrefs.findPreferencesForUser(userId, chapterId),
       this.channelRepo.findByChapter(chapterId),
     ]);
@@ -106,12 +106,6 @@ export class ChatNotificationPreferenceService {
       channels,
     );
     if (accessible.length === 0) return [];
-
-    // Channel rows, then kind rows, then the chapter-wide row, as when each
-    // scope was its own read.
-    const preferences = (['channel', 'kind', 'chapter'] as const).flatMap(
-      (scope) => rows.filter((row) => row.scope === scope),
-    );
 
     // Delegated to the worker's own `resolveLevel` rather than reimplementing
     // channel-pref ▶ kind-pref ▶ chapter-wide ▶ default here. The previous local version

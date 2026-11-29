@@ -44,7 +44,7 @@ export interface IChatNotificationPreferenceRepository {
   ): Promise<ChatNotificationPreferenceRow[]>;
   /**
    * The caller's chapter-wide chat level row (#3840), as a zero- or one-row
-   * list so it can join the others for `resolveLevel`. Throws on a query error.
+   * list, for the chapter level setting. Throws on a query error.
    */
   findChapterPreferencesForUser(
     userId: string,

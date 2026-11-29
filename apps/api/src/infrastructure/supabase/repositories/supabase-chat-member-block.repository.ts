@@ -39,25 +39,30 @@ export class SupabaseChatMemberBlockRepository implements IChatMemberBlockReposi
    *
    * Served by the `(chapter_id, blocker_user_id, blocked_user_id)` unique
    * constraint's implicit index — which is why the migration deliberately does
-   * *not* add a second `(blocker_user_id, chapter_id)` index for it.
+   * *not* add a second `(blocker_user_id, chapter_id)` index for it. Shared
+   * inside a bootstrap's sections (`readOnceShared`, #5755).
    */
   findBlockedUserIds(
     chapterId: string,
     blockerUserId: string,
   ): Promise<string[]> {
-    // Shared inside a bootstrap's sections (`readOnceShared`, #5755).
     return readOnceShared(
       `chat_member_blocks:${chapterId}:${blockerUserId}`,
-      async () => {
-        const { data, error } = await this.supabase
-          .from('chat_member_blocks')
-          .select('blocked_user_id')
-          .eq('chapter_id', chapterId)
-          .eq('blocker_user_id', blockerUserId);
-        if (error) throw new SupabaseQueryError(error);
-        return (data ?? []).map((row) => row.blocked_user_id);
-      },
+      () => this.findBlockedUserIdsQuery(chapterId, blockerUserId),
     );
+  }
+
+  private async findBlockedUserIdsQuery(
+    chapterId: string,
+    blockerUserId: string,
+  ): Promise<string[]> {
+    const { data, error } = await this.supabase
+      .from('chat_member_blocks')
+      .select('blocked_user_id')
+      .eq('chapter_id', chapterId)
+      .eq('blocker_user_id', blockerUserId);
+    if (error) throw new SupabaseQueryError(error);
+    return (data ?? []).map((row) => row.blocked_user_id);
   }
 
   /**

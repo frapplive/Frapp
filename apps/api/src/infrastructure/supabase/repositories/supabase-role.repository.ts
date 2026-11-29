@@ -78,15 +78,19 @@ export class SupabaseRoleRepository implements IRoleRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findByChapter(chapterId: string): Promise<Role[]> {
-    return readOnceShared(`roles:chapter:${chapterId}`, async () => {
-      const { data, error } = await this.supabase
-        .from('roles')
-        .select('*')
-        .eq('chapter_id', chapterId)
-        .order('display_order', { ascending: true });
-      if (error) throw new SupabaseQueryError(error);
-      return data || [];
-    });
+    return readOnceShared(`roles:chapter:${chapterId}`, () =>
+      this.findByChapterQuery(chapterId),
+    );
+  }
+
+  private async findByChapterQuery(chapterId: string): Promise<Role[]> {
+    const { data, error } = await this.supabase
+      .from('roles')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .order('display_order', { ascending: true });
+    if (error) throw new SupabaseQueryError(error);
+    return data || [];
   }
 
   async findByIds(ids: string[], chapterId?: string): Promise<Role[]> {

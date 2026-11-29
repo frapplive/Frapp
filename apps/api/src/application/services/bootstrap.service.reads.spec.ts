@@ -21,6 +21,7 @@ import {
   inB,
   type Row,
   type TenantHarness,
+  type TenantHarnessOptions,
 } from '#test/helpers/tenant-scope.harness';
 
 /**
@@ -32,8 +33,10 @@ import {
  * The sections used to read the same rows each for itself: on the local demo
  * chapter, 43 PostgREST calls per load for a plain member, `users`, `members`
  * and `chapters` four times each. Inside the load they now share one read of
- * each (`runWithSharedReads`). What is still read twice reads different rows
- * or columns, named below; folding those needs a wider read, not a shared one.
+ * each (`runWithSharedReads`), and a narrow read that a wider one in the same
+ * load already answers (channels by id, the caller's groups) is picked out
+ * of it. What is still read twice reads different rows or columns, named
+ * below.
  *
  * The guard's own reads are not here: `ChapterGuard` reads the caller's
  * membership and roles in one `get_request_context` call and keeps them for
@@ -189,7 +192,7 @@ const seed = () => ({
 
 /**
  * Requests per table for one full load of this seed. Every table is read
- * once except the three below, whose requests read different rows.
+ * once except the ones below.
  */
 const READS = {
   // The caller's own row (`users/me`, legal, what's new) and the roster's
@@ -199,10 +202,10 @@ const READS = {
   // the roster (every member, all columns) and the mention list (every
   // member's roles and name).
   members: 3,
-  // The mention list's chapter-wide memberships (a paged read: its page and
-  // the empty page that ends it) and the caller's own channel-opening groups
-  // (`crew`'s who-can-see list).
-  chapter_group_memberships: 3,
+  // The mention list's chapter-wide memberships, a paged read: its page and
+  // the empty page that ends it. The caller's own channel-opening groups
+  // (`crew`'s who-can-see list) are picked out of it.
+  chapter_group_memberships: 2,
   chapter_documents: 1,
   chapter_groups: 1,
   chapters: 1,
@@ -224,37 +227,32 @@ const READS = {
   user_settings: 1,
 };
 
-describe('BootstrapService reads (#5755)', () => {
-  let harness: TenantHarness;
-  let service: BootstrapService;
-
-  beforeAll(async () => {
-    harness = createTenantHarness({
-      tables: seed(),
-      tenantColumns: { chapters: 'id' },
-      untenantedTables: ['users'],
-      collisionExempt: { members: ['user_id'], roles: ['id'] },
-      rpc: {
-        get_channel_unread_counts: {
-          data: [{ channel_id: 'a-general', unread_count: 2 }],
-        },
-        get_hidden_channel_ids: { data: [] },
+/** The real module on the tenant-scope fake, seeded as above. */
+async function boot(options: Partial<TenantHarnessOptions> = {}) {
+  const harness = createTenantHarness({
+    tables: seed(),
+    tenantColumns: { chapters: 'id' },
+    untenantedTables: ['users'],
+    collisionExempt: { members: ['user_id'], roles: ['id'] },
+    rpc: {
+      get_channel_unread_counts: {
+        data: [{ channel_id: 'a-general', unread_count: 2 }],
       },
-    });
-    const module = await Test.createTestingModule({
-      imports: [
-        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
-        SupabaseModule,
-        BootstrapModule,
-      ],
-    })
-      .overrideProvider(SUPABASE_CLIENT)
-      .useValue(harness.client)
-      .compile();
-    service = module.get(BootstrapService);
+      get_hidden_channel_ids: { data: [] },
+    },
+    ...options,
   });
-
-  beforeEach(() => harness.reset());
+  const module = await Test.createTestingModule({
+    imports: [
+      ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
+      SupabaseModule,
+      BootstrapModule,
+    ],
+  })
+    .overrideProvider(SUPABASE_CLIENT)
+    .useValue(harness.client)
+    .compile();
+  const service = module.get(BootstrapService);
 
   /** One load as the route runs it: inside a GET's store, the guard's reads kept. */
   const load = (include?: BootstrapSectionName[]) =>
@@ -267,6 +265,18 @@ describe('BootstrapService reads (#5755)', () => {
       );
       return service.load(ME, CHAPTER_A, include);
     });
+  return { harness, load };
+}
+
+describe('BootstrapService reads (#5755)', () => {
+  let harness: TenantHarness;
+  let load: Awaited<ReturnType<typeof boot>>['load'];
+
+  beforeAll(async () => {
+    ({ harness, load } = await boot());
+  });
+
+  beforeEach(() => harness.reset());
 
   /** Requests per table, RPCs as `rpc/<name>`. */
   const readsByTable = () => {
@@ -301,6 +311,25 @@ describe('BootstrapService reads (#5755)', () => {
     const [read] = harness.ops;
     expect(read.filters.some((f) => f.op === 'in' && f.column === 'id')).toBe(
       true,
+    );
+  });
+
+  it('still finds a channel the shared list was cut short of', async () => {
+    // PostgREST caps an unpaged read; with a cap of 1, the channel list holds
+    // only the oldest channel, and the newer one with unread messages has to
+    // be read by id rather than dropped.
+    const capped = await boot({
+      maxRows: 1,
+      rpc: {
+        get_channel_unread_counts: {
+          data: [{ channel_id: 'a-dm', unread_count: 3 }],
+        },
+        get_hidden_channel_ids: { data: [] },
+      },
+    });
+    const sections = await capped.load(['channels', 'channel_unread']);
+    expect(sections.channel_unread).toEqual(
+      expect.arrayContaining([expect.objectContaining({ channel_id: 'a-dm' })]),
     );
   });
 

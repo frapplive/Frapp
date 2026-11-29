@@ -25,15 +25,17 @@ export class SupabaseUserRepository implements IUserRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findById(id: string): Promise<User | null> {
-    return readOnceShared(`users:id:${id}`, async () => {
-      const { data, error } = await this.supabase
-        .from('users')
-        .select('*')
-        .eq('id', id)
-        .maybeSingle();
-      if (error) throw new SupabaseQueryError(error);
-      return data;
-    });
+    return readOnceShared(`users:id:${id}`, () => this.findByIdQuery(id));
+  }
+
+  private async findByIdQuery(id: string): Promise<User | null> {
+    const { data, error } = await this.supabase
+      .from('users')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
   }
 
   async findByIds(ids: string[]): Promise<User[]> {

@@ -50,15 +50,19 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findByChapter(chapterId: string): Promise<ChatChannel[]> {
-    return readOnceShared(channelsByChapterKey(chapterId), async () => {
-      const { data, error } = await this.supabase
-        .from('chat_channels')
-        .select('*')
-        .eq('chapter_id', chapterId)
-        .order('created_at', { ascending: true });
-      if (error) throw new SupabaseQueryError(error);
-      return data || [];
-    });
+    return readOnceShared(channelsByChapterKey(chapterId), () =>
+      this.findByChapterQuery(chapterId),
+    );
+  }
+
+  private async findByChapterQuery(chapterId: string): Promise<ChatChannel[]> {
+    const { data, error } = await this.supabase
+      .from('chat_channels')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .order('created_at', { ascending: true });
+    if (error) throw new SupabaseQueryError(error);
+    return data || [];
   }
 
   async findRoleGates(
@@ -88,13 +92,30 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     if (!ids.length) return [];
     // Inside a bootstrap that is already reading the chapter's whole list (its
     // `channels` section), pick these rows out of it: a read saved for each
-    // section that resolves ids (unread counts, pins, bookmarks; #5755).
+    // section that resolves ids (unread counts, pins, bookmarks; #5755). That
+    // list is one unpaged read, so PostgREST's row cap can leave a channel
+    // out of it, and it can fail: any id it didn't answer is read here as
+    // before, so this answer never depends on either.
     if (hasSharedRead(channelsByChapterKey(chapterId))) {
-      const wanted = new Set(ids);
-      return (await this.findByChapter(chapterId)).filter((channel) =>
-        wanted.has(channel.id),
-      );
+      const listed = await this.findByChapter(chapterId).catch(() => null);
+      if (listed) {
+        const wanted = new Set(ids);
+        const found = listed.filter((channel) => wanted.has(channel.id));
+        for (const channel of found) wanted.delete(channel.id);
+        if (wanted.size === 0) return found;
+        return [
+          ...found,
+          ...(await this.findByIdsQuery(chapterId, [...wanted])),
+        ];
+      }
     }
+    return this.findByIdsQuery(chapterId, ids);
+  }
+
+  private async findByIdsQuery(
+    chapterId: string,
+    ids: string[],
+  ): Promise<ChatChannel[]> {
     // `chapter_id` is load-bearing, not defensive: `filterAccessibleChannelIds`
     // asserts `isChapterMember` from membership on this chapter alone. An
     // unscoped `.in('id', ids)` would return foreign PUBLIC channels as accessible.

@@ -528,7 +528,7 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
   });
 
   /**
-   * The kind arm's read (#500). Same reasoning as the channel read above: a
+   * The kind arm's read (#500). Same reasoning as the mute UI's read above: a
    * `chapter_id` filter dropped from this one would be caught by neither of
    * the other two tests.
    */
@@ -539,8 +539,9 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
 
     // The seed holds only channel-scoped rows, so the scope filter must
     // exclude both of them — an assertion that would fail if this method
-    // stopped filtering on `scope`, which is what keeps the two UI reads from
-    // reporting each other's rows.
+    // stopped filtering on `scope`, which is what keeps the per-kind settings
+    // UI from reporting channel rows as kind overrides. (The mute UI's read,
+    // `findPreferencesForUser`, returns every scope on purpose.)
     expect(rows).toEqual([]);
   });
 

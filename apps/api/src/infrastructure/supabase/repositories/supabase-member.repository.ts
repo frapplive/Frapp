@@ -89,14 +89,18 @@ export class SupabaseMemberRepository implements IMemberRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findByUser(userId: string): Promise<Member[]> {
-    return readOnceShared(`members:user:${userId}`, async () => {
-      const { data, error } = await this.supabase
-        .from('members')
-        .select('*')
-        .eq('user_id', userId);
-      if (error) throw new SupabaseQueryError(error);
-      return data || [];
-    });
+    return readOnceShared(`members:user:${userId}`, () =>
+      this.findByUserQuery(userId),
+    );
+  }
+
+  private async findByUserQuery(userId: string): Promise<Member[]> {
+    const { data, error } = await this.supabase
+      .from('members')
+      .select('*')
+      .eq('user_id', userId);
+    if (error) throw new SupabaseQueryError(error);
+    return data || [];
   }
 
   async findByChapter(chapterId: string): Promise<Member[]> {

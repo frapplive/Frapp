@@ -80,22 +80,27 @@ export class SupabaseReadReceiptRepository implements IChannelReadReceiptReposit
     if (error) throw new SupabaseQueryError(error);
   }
 
+  /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   async findHiddenChannelIds(
     chapterId: string,
     userId: string,
   ): Promise<Set<string>> {
-    // Shared inside a bootstrap's sections (`readOnceShared`, #5755).
     const ids = await readOnceShared(
       `get_hidden_channel_ids:${chapterId}:${userId}`,
-      async () => {
-        const { data, error } = await this.supabase.rpc(
-          'get_hidden_channel_ids',
-          { p_chapter_id: chapterId, p_user_id: userId },
-        );
-        if (error) throw new SupabaseQueryError(error);
-        return (data ?? []).map((row) => row.channel_id);
-      },
+      () => this.findHiddenChannelIdsQuery(chapterId, userId),
     );
     return new Set(ids);
+  }
+
+  private async findHiddenChannelIdsQuery(
+    chapterId: string,
+    userId: string,
+  ): Promise<string[]> {
+    const { data, error } = await this.supabase.rpc('get_hidden_channel_ids', {
+      p_chapter_id: chapterId,
+      p_user_id: userId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return (data ?? []).map((row) => row.channel_id);
   }
 }
