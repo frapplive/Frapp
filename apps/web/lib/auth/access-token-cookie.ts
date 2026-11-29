@@ -17,8 +17,8 @@
  * client *did* decide to attempt would go out over the network and then be
  * thrown away, once per render, with nothing to show for it. Whether it decides
  * to is a property of supabase-js's internals rather than of this code, and
- * this runs in front of every dashboard render for the sole purpose of choosing
- * a colour. Reading the jar is the version whose cost can be established by
+ * this runs in front of every dashboard render to choose a colour and whether
+ * the shell holds its first paint (#5077). Reading the jar is the version whose cost can be established by
  * reading it: no client, no network, no async work beyond `cookies()`.
  *
  * So the token is used **decoded, never verified** — `active-chapter-claim.ts`
@@ -42,7 +42,9 @@
  * Supabase changes its storage format. It is written to fail closed for exactly
  * that reason: every branch returns `null`, `null` means "no cached accent",
  * and no cached accent is the behaviour that shipped before this existed — one
- * ordinary cold load. A format change costs the optimisation, never
+ * ordinary cold load. For the layout's other reader it means the shell paints
+ * at once, so an invited account with no chapter sees `/chat` for a moment
+ * before `/join` again (#5077). A format change costs those, never
  * correctness, and never an error. `access-token-cookie.spec.ts` pins each
  * shape so the day it does move is a red test rather than a silent regression.
  */
