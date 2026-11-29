@@ -1,8 +1,11 @@
 import {
+  hasSharedRead,
   readOncePerRequest,
+  readOnceShared,
   readSharedInBurst,
   requestReadsActive,
   runWithRequestReads,
+  runWithSharedReads,
   sealRequestReadsForWrites,
 } from './request-reads';
 
@@ -183,6 +186,61 @@ describe('request reads', () => {
       ]);
 
       expect(read).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  /** The scope `GET /v1/bootstrap` opens around its sections (#5755). */
+  describe('shared reads', () => {
+    it('reads straight through outside a scope, even in a GET', async () => {
+      const read = counting({ id: 'u1' });
+      await runWithRequestReads('GET', async () => {
+        await readOnceShared('k', read);
+        await readOnceShared('k', read);
+        expect(hasSharedRead('k')).toBe(false);
+      });
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+
+    it('shares one read within a scope, concurrent or not', async () => {
+      const read = counting({ id: 'u1' });
+      await runWithSharedReads(async () => {
+        await Promise.all([
+          readOnceShared('k', read),
+          readOnceShared('k', read),
+        ]);
+        await readOnceShared('k', read);
+        expect(hasSharedRead('k')).toBe(true);
+        expect(hasSharedRead('other')).toBe(false);
+      });
+      expect(read).toHaveBeenCalledTimes(1);
+    });
+
+    it('never shares a read between two scopes', async () => {
+      const read = counting({ id: 'u1' });
+      await runWithSharedReads(() => readOnceShared('k', read));
+      await runWithSharedReads(() => readOnceShared('k', read));
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+
+    it('hands each caller its own copy', async () => {
+      const read = counting({ ids: ['a'] });
+      await runWithSharedReads(async () => {
+        const first = await readOnceShared('k', read);
+        first.ids.push('b');
+        expect(await readOnceShared('k', read)).toEqual({ ids: ['a'] });
+      });
+    });
+
+    it('forgets a failed read, so the next caller tries again', async () => {
+      const read = jest
+        .fn()
+        .mockRejectedValueOnce(new Error('boom'))
+        .mockResolvedValueOnce('row');
+      await runWithSharedReads(async () => {
+        await expect(readOnceShared('k', read)).rejects.toThrow('boom');
+        expect(hasSharedRead('k')).toBe(false);
+        await expect(readOnceShared('k', read)).resolves.toBe('row');
+      });
     });
   });
 });

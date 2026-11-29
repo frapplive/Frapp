@@ -11,7 +11,11 @@ import type {
 } from '#domain/repositories/member.repository.interface';
 import { ChapterMemberIdentity, Member } from '#domain/entities/member.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { readOncePerRequest, readSharedInBurst } from '../request-reads';
+import {
+  readOncePerRequest,
+  readSharedInBurst,
+  readOnceShared,
+} from '../request-reads';
 
 /**
  * The caller's membership row in one chapter. `ChapterGuard` and the access
@@ -83,13 +87,16 @@ export class SupabaseMemberRepository implements IMemberRepository {
     return readMemberByUserAndChapter(this.supabase, userId, chapterId);
   }
 
-  async findByUser(userId: string): Promise<Member[]> {
-    const { data, error } = await this.supabase
-      .from('members')
-      .select('*')
-      .eq('user_id', userId);
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+  /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
+  findByUser(userId: string): Promise<Member[]> {
+    return readOnceShared(`members:user:${userId}`, async () => {
+      const { data, error } = await this.supabase
+        .from('members')
+        .select('*')
+        .eq('user_id', userId);
+      if (error) throw new SupabaseQueryError(error);
+      return data || [];
+    });
   }
 
   async findByChapter(chapterId: string): Promise<Member[]> {

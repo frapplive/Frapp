@@ -13,6 +13,11 @@ import type {
 } from '#domain/entities/chat.entity';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { hasSharedRead, readOnceShared } from '../request-reads';
+
+/** `findByChapter`'s shared-read key (#5755). */
+const channelsByChapterKey = (chapterId: string) =>
+  `chat_channels:chapter:${chapterId}`;
 
 /**
  * A DM's member ids as Postgres returns a `uuid[]`: lowercase, sorted. The
@@ -43,14 +48,17 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     return data;
   }
 
-  async findByChapter(chapterId: string): Promise<ChatChannel[]> {
-    const { data, error } = await this.supabase
-      .from('chat_channels')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .order('created_at', { ascending: true });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+  /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
+  findByChapter(chapterId: string): Promise<ChatChannel[]> {
+    return readOnceShared(channelsByChapterKey(chapterId), async () => {
+      const { data, error } = await this.supabase
+        .from('chat_channels')
+        .select('*')
+        .eq('chapter_id', chapterId)
+        .order('created_at', { ascending: true });
+      if (error) throw new SupabaseQueryError(error);
+      return data || [];
+    });
   }
 
   async findRoleGates(
@@ -78,6 +86,15 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
 
   async findByIds(chapterId: string, ids: string[]): Promise<ChatChannel[]> {
     if (!ids.length) return [];
+    // Inside a bootstrap that is already reading the chapter's whole list (its
+    // `channels` section), pick these rows out of it: a read saved for each
+    // section that resolves ids (unread counts, pins, bookmarks; #5755).
+    if (hasSharedRead(channelsByChapterKey(chapterId))) {
+      const wanted = new Set(ids);
+      return (await this.findByChapter(chapterId)).filter((channel) =>
+        wanted.has(channel.id),
+      );
+    }
     // `chapter_id` is load-bearing, not defensive: `filterAccessibleChannelIds`
     // asserts `isChapterMember` from membership on this chapter alone. An
     // unscoped `.in('id', ids)` would return foreign PUBLIC channels as accessible.

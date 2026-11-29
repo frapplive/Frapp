@@ -11,6 +11,7 @@ import type {
 } from '#domain/entities/chapter-group.entity';
 import { CHAPTER_GROUP_KINDS, groupKindOpensChannels } from '@repo/validation';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
 import { fetchAllPages } from '../supabase.utils';
 import {
   PG_CHECK_VIOLATION,
@@ -137,19 +138,22 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
     return rows.map((row) => row.user_id);
   }
 
-  async findGroupIdsForUser(
-    chapterId: string,
-    userId: string,
-  ): Promise<string[]> {
-    const { data, error } = await this.supabase
-      .from('chapter_group_memberships')
-      .select('group_id')
-      .eq('chapter_id', chapterId)
-      .eq('user_id', userId)
-      // Only groups that can open a channel (`groupKindOpensChannels`).
-      .in('kind', CHANNEL_KINDS);
-    if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).map((row) => row.group_id);
+  findGroupIdsForUser(chapterId: string, userId: string): Promise<string[]> {
+    // Shared inside a bootstrap's sections (`readOnceShared`, #5755).
+    return readOnceShared(
+      `chapter_group_memberships:user:${chapterId}:${userId}`,
+      async () => {
+        const { data, error } = await this.supabase
+          .from('chapter_group_memberships')
+          .select('group_id')
+          .eq('chapter_id', chapterId)
+          .eq('user_id', userId)
+          // Only groups that can open a channel (`groupKindOpensChannels`).
+          .in('kind', CHANNEL_KINDS);
+        if (error) throw new SupabaseQueryError(error);
+        return (data ?? []).map((row) => row.group_id);
+      },
+    );
   }
 
   async isNamedOnChannelList(

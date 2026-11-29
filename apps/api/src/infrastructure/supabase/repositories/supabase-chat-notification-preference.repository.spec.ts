@@ -519,9 +519,9 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
    * pinned on both — a `chapter_id` filter dropped from one would not be caught
    * by the other's test.
    */
-  it('findChannelPreferencesForUser binds chapter_id too', async () => {
+  it('findPreferencesForUser binds chapter_id too', async () => {
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findChannelPreferencesForUser(USER_SHARED, CHAPTER_B),
+      repo.findPreferencesForUser(USER_SHARED, CHAPTER_B),
     );
 
     expect(idsOf(rows)).toEqual([PREF_B]);
@@ -623,7 +623,7 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
    *
    * `findForUsers` swallows: a failed preference lookup must not stop the
    * worker deciding a push at all, and a missed mute beats a dropped
-   * notification. `findChannelPreferencesForUser` throws: there the array IS
+   * notification. `findPreferencesForUser` throws: there the array IS
    * the answer, so an empty list on a database error would render every channel
    * as unmuted — indistinguishable from the user having muted nothing, and the
    * UI would silently misreport their own settings back to them.
@@ -633,14 +633,14 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
     const failure = { data: null, error: { message: 'boom' } };
     // Chainable AND thenable, so the same failure lands whatever the builder
     // depth or call order. That generality is the point: an earlier fixed-depth
-    // mock terminated after exactly three `.eq()` calls, so
-    // `findChannelPreferencesForUser` (which makes exactly three) saw the error
+    // mock terminated after exactly three `.eq()` calls, so the UI read of
+    // the time (which made exactly three) saw the error
     // while a method with any other builder shape sailed past it, awaited a
     // plain object, read `error` as `undefined`, and returned through the happy
     // path — leaving the assertion on it vacuous.
     //
     // The two methods asserted below have different chain shapes —
-    // `findChannelPreferencesForUser` is `select` + three `eq`,
+    // `findPreferencesForUser` is `select` + two `eq`,
     // `findForUsers` is `select` + `in` + `eq` + `order` + `range` — so a
     // depth-sensitive stub would silently stop testing one of them.
     const chain: Record<string, unknown> = {
@@ -660,7 +660,7 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
     );
 
     await expect(
-      failingRepo.findChannelPreferencesForUser(USER_SHARED, CHAPTER_B),
+      failingRepo.findPreferencesForUser(USER_SHARED, CHAPTER_B),
     ).rejects.toBeDefined();
 
     // The other half of the same contract, which this test asserted only in

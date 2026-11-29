@@ -1,0 +1,312 @@
+import { ConfigModule } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import { BootstrapModule } from '../../modules/bootstrap/bootstrap.module';
+import { SupabaseModule } from '../../modules/supabase/supabase.module';
+import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
+import {
+  keepForRequest,
+  runWithRequestReads,
+} from '../../infrastructure/supabase/request-reads';
+import { memberReadKey } from '../../infrastructure/supabase/repositories/supabase-member.repository';
+import { rolesReadKey } from '../../infrastructure/supabase/repositories/supabase-role.repository';
+import {
+  BootstrapService,
+  type BootstrapSectionName,
+} from './bootstrap.service';
+import {
+  CHAPTER_A,
+  CHAPTER_B,
+  createTenantHarness,
+  inA,
+  inB,
+  type Row,
+  type TenantHarness,
+} from '#test/helpers/tenant-scope.harness';
+
+/**
+ * How many reads one `GET /v1/bootstrap` makes (#5755). The real
+ * `BootstrapModule` (every section's real service and real Supabase
+ * repository) runs on the tenant-scope fake, so every PostgREST request and
+ * RPC the load would send is counted, by table.
+ *
+ * The sections used to read the same rows each for itself: on the local demo
+ * chapter, 43 PostgREST calls per load for a plain member, `users`, `members`
+ * and `chapters` four times each. Inside the load they now share one read of
+ * each (`runWithSharedReads`). What is still read twice reads different rows
+ * or columns, named below; folding those needs a wider read, not a shared one.
+ *
+ * The guard's own reads are not here: `ChapterGuard` reads the caller's
+ * membership and roles in one `get_request_context` call and keeps them for
+ * the request, which this spec does the same way (`keepForRequest`).
+ */
+
+const ME = '44444444-4444-4444-8444-444444444444';
+const OTHER = '55555555-5555-4555-8555-555555555555';
+const ROLE = 'a0000000-0000-4000-8000-000000000001';
+const TIER = 'a0000000-0000-4000-8000-0000000000f1';
+const GROUP = 'a0000000-0000-4000-8000-0000000000e1';
+const NOW = '2026-11-20T06:00:00.000Z';
+
+/** Chapter A's row and its chapter-B twin. */
+const twin = (columns: Row, id: string): Row[] => [
+  inA({ id: `a-${id}`, ...columns }),
+  inB({ id: `b-${id}`, ...columns }),
+];
+
+const user = (id: string, name: string): Row => ({
+  id,
+  supabase_auth_id: `auth-${id}`,
+  email: `${name.toLowerCase()}@example.com`,
+  display_name: name,
+  avatar_url: null,
+  avatar_path: null,
+  bio: null,
+  graduation_year: 2027,
+  major: null,
+  whats_new_seen_version: null,
+  legal_accepted_version: null,
+  created_at: NOW,
+  updated_at: NOW,
+});
+
+const chapter = (id: string): Row => ({
+  id,
+  name: 'Beta Theta',
+  university: 'Westfield',
+  kind: 'chapter',
+  logo_path: null,
+  chat_background: null,
+  chat_background_message_id: null,
+  members_can_change_name: true,
+  subscription_status: 'active',
+  created_at: NOW,
+});
+
+const channel = (id: string, columns: Row): Row[] =>
+  twin(
+    {
+      name: id,
+      description: null,
+      type: 'PUBLIC',
+      is_read_only: false,
+      archived_at: null,
+      member_ids: [],
+      who_can_see: [],
+      who_can_post: [],
+      required_permissions: [],
+      default_notification_level: null,
+      category_id: null,
+      created_at: NOW,
+      ...columns,
+    },
+    id,
+  );
+
+const seed = () => ({
+  users: [user(ME, 'Julian'), user(OTHER, 'Maya')],
+  chapters: [chapter(CHAPTER_A), chapter(CHAPTER_B)],
+  // The caller belongs to chapter A only; B's twin is someone else's.
+  members: [
+    inA({
+      id: 'a-me',
+      user_id: ME,
+      role_ids: [ROLE],
+      onboarding_completed_at: NOW,
+      created_at: NOW,
+    }),
+    inB({
+      id: 'b-me',
+      user_id: OTHER,
+      role_ids: [ROLE],
+      onboarding_completed_at: NOW,
+      created_at: NOW,
+    }),
+    inA({
+      id: 'a-other',
+      user_id: OTHER,
+      role_ids: [ROLE],
+      onboarding_completed_at: NOW,
+      created_at: NOW,
+    }),
+    inB({
+      id: 'b-other',
+      user_id: OTHER,
+      role_ids: [ROLE],
+      onboarding_completed_at: NOW,
+      created_at: NOW,
+    }),
+  ],
+  roles: [
+    inA({
+      id: ROLE,
+      name: 'Member',
+      tier_id: TIER,
+      permissions: ['members:view'],
+      display_order: 1,
+      system_key: 'MEMBER',
+      color: null,
+      is_system: true,
+    }),
+    inB({
+      id: `b-${ROLE}`,
+      name: 'Member',
+      tier_id: TIER,
+      permissions: ['members:view'],
+      display_order: 1,
+      system_key: 'MEMBER',
+      color: null,
+      is_system: true,
+    }),
+  ],
+  role_tiers: twin({ name: 'Members', position: 1, permissions: [] }, TIER),
+  chat_channels: [
+    ...channel('general', {}),
+    // Seen only by a group the caller is in.
+    ...channel('crew', { type: 'LIST', who_can_see: [`group:${GROUP}`] }),
+    // A direct message with the other member.
+    ...channel('dm', { type: 'DM', member_ids: [ME, OTHER] }),
+  ],
+  chapter_groups: twin({ name: 'Crew', kind: 'manual' }, GROUP),
+  chapter_group_memberships: twin(
+    { group_id: GROUP, user_id: ME, kind: 'manual' },
+    'membership',
+  ),
+  chat_member_blocks: twin(
+    { blocker_user_id: ME, blocked_user_id: OTHER, created_at: NOW },
+    'block',
+  ),
+  chat_notification_preferences: twin(
+    {
+      user_id: ME,
+      scope: 'kind',
+      scope_id: null,
+      scope_kind: 'text',
+      level: 'mentions',
+    },
+    'pref',
+  ),
+});
+
+/**
+ * Requests per table for one full load of this seed. Every table is read
+ * once except the three below, whose requests read different rows.
+ */
+const READS = {
+  // The caller's own row (`users/me`, legal, what's new) and the roster's
+  // display names (every member's id, name and avatar).
+  users: 2,
+  // The caller's memberships in every chapter (`chapters`, the name lock),
+  // the roster (every member, all columns) and the mention list (every
+  // member's roles and name).
+  members: 3,
+  // The mention list's chapter-wide memberships (a paged read: its page and
+  // the empty page that ends it) and the caller's own channel-opening groups
+  // (`crew`'s who-can-see list).
+  chapter_group_memberships: 3,
+  chapter_documents: 1,
+  chapter_groups: 1,
+  chapters: 1,
+  chat_channel_categories: 1,
+  chat_channels: 1,
+  chat_member_blocks: 1,
+  chat_message_bookmarks: 1,
+  chat_notification_preferences: 1,
+  chat_sidebar_pins: 1,
+  chat_sidebar_preferences: 1,
+  events: 1,
+  notifications: 1,
+  role_tiers: 1,
+  roles: 1,
+  'rpc/get_channel_unread_counts': 1,
+  'rpc/get_hidden_channel_ids': 1,
+  study_geofences: 1,
+  tenant_slugs: 1,
+  user_settings: 1,
+};
+
+describe('BootstrapService reads (#5755)', () => {
+  let harness: TenantHarness;
+  let service: BootstrapService;
+
+  beforeAll(async () => {
+    harness = createTenantHarness({
+      tables: seed(),
+      tenantColumns: { chapters: 'id' },
+      untenantedTables: ['users'],
+      collisionExempt: { members: ['user_id'], roles: ['id'] },
+      rpc: {
+        get_channel_unread_counts: {
+          data: [{ channel_id: 'a-general', unread_count: 2 }],
+        },
+        get_hidden_channel_ids: { data: [] },
+      },
+    });
+    const module = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
+        SupabaseModule,
+        BootstrapModule,
+      ],
+    })
+      .overrideProvider(SUPABASE_CLIENT)
+      .useValue(harness.client)
+      .compile();
+    service = module.get(BootstrapService);
+  });
+
+  beforeEach(() => harness.reset());
+
+  /** One load as the route runs it: inside a GET's store, the guard's reads kept. */
+  const load = (include?: BootstrapSectionName[]) =>
+    runWithRequestReads('GET', async () => {
+      const member = harness.rows('members').find((m) => m.id === 'a-me');
+      keepForRequest(memberReadKey(ME, CHAPTER_A), member);
+      keepForRequest(
+        rolesReadKey([ROLE], CHAPTER_A),
+        harness.rows('roles').filter((r) => r.id === ROLE),
+      );
+      return service.load(ME, CHAPTER_A, include);
+    });
+
+  /** Requests per table, RPCs as `rpc/<name>`. */
+  const readsByTable = () => {
+    const counts: Record<string, number> = {};
+    for (const op of harness.ops)
+      counts[op.table] = (counts[op.table] ?? 0) + 1;
+    for (const call of harness.rpcCalls) {
+      const key = `rpc/${call.fn}`;
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  };
+
+  it('answers every section', async () => {
+    const sections = await load();
+    const failed = Object.entries(sections)
+      .filter(([, value]) => value === null)
+      .map(([name]) => name);
+    expect(failed).toEqual([]);
+  });
+
+  it('reads each table once, apart from reads of different rows', async () => {
+    await load();
+    expect(readsByTable()).toEqual(READS);
+  });
+
+  it('reads no wider than the sections asked for', async () => {
+    // Without the `channels` section nobody reads the chapter's channel list,
+    // so the unread section resolves its own few ids.
+    await load(['channel_unread']);
+    expect(harness.ops.map((op) => op.table)).toEqual(['chat_channels']);
+    const [read] = harness.ops;
+    expect(read.filters.some((f) => f.op === 'in' && f.column === 'id')).toBe(
+      true,
+    );
+  });
+
+  it('shares nothing between two loads', async () => {
+    await load(['user']);
+    await load(['user']);
+    expect(harness.ops.filter((op) => op.table === 'users')).toHaveLength(2);
+  });
+});

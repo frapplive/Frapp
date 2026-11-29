@@ -5,6 +5,7 @@ import type { IChatMemberBlockRepository } from '#domain/repositories/chat-moder
 import type { ChatMemberBlockRef } from '#domain/entities/chat-moderation.entity';
 import { chunkIds } from '#domain/utils/chunk-ids';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
 import { omitColumns } from '../supabase.utils';
 
 /**
@@ -40,17 +41,23 @@ export class SupabaseChatMemberBlockRepository implements IChatMemberBlockReposi
    * constraint's implicit index — which is why the migration deliberately does
    * *not* add a second `(blocker_user_id, chapter_id)` index for it.
    */
-  async findBlockedUserIds(
+  findBlockedUserIds(
     chapterId: string,
     blockerUserId: string,
   ): Promise<string[]> {
-    const { data, error } = await this.supabase
-      .from('chat_member_blocks')
-      .select('blocked_user_id')
-      .eq('chapter_id', chapterId)
-      .eq('blocker_user_id', blockerUserId);
-    if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).map((row) => row.blocked_user_id);
+    // Shared inside a bootstrap's sections (`readOnceShared`, #5755).
+    return readOnceShared(
+      `chat_member_blocks:${chapterId}:${blockerUserId}`,
+      async () => {
+        const { data, error } = await this.supabase
+          .from('chat_member_blocks')
+          .select('blocked_user_id')
+          .eq('chapter_id', chapterId)
+          .eq('blocker_user_id', blockerUserId);
+        if (error) throw new SupabaseQueryError(error);
+        return (data ?? []).map((row) => row.blocked_user_id);
+      },
+    );
   }
 
   /**

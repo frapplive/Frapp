@@ -72,7 +72,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
    * cost are reasoned about; it is the load-bearing part of this method, and
    * the reasoning is kept in one place so a change of policy has one paragraph
    * to update. The UI reads below throw unconditionally, and the contrast is
-   * deliberate; see {@link findChannelPreferencesForUser}.
+   * deliberate; see {@link findPreferencesForUser}.
    */
   async findForUsers(
     userIds: string[],
@@ -219,7 +219,9 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
   }
 
   /**
-   * Channel-scoped rows only, for the caller's own mute UI.
+   * Every row the caller holds in this chapter, all three scopes, for the
+   * caller's own mute UI. One read where it was one per scope (#5755); the
+   * caller sorts them by `scope`.
    *
    * Unlike {@link findForUsers}, this one **throws** rather than degrading to
    * an empty array. The worker swallows because a failed preference lookup
@@ -229,18 +231,25 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
    * indistinguishable from the user having muted nothing, and the UI would
    * silently lie about their settings.
    */
-  async findChannelPreferencesForUser(
+  async findPreferencesForUser(
     userId: string,
     chapterId: string,
   ): Promise<ChatNotificationPreferenceRow[]> {
-    return this.findPreferencesForUserByScope(userId, chapterId, 'channel');
+    const { data, error } = await this.supabase
+      .from('chat_notification_preferences')
+      .select('user_id, chapter_id, scope, scope_id, scope_kind, level')
+      .eq('user_id', userId)
+      .eq('chapter_id', chapterId);
+
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
   }
 
   /**
    * Kind-scoped rows only, for the caller's own per-kind settings UI.
    *
    * Throws rather than degrading to `[]`, for the same reason as
-   * {@link findChannelPreferencesForUser}: here the array *is* the answer, and
+   * {@link findPreferencesForUser}: here the array *is* the answer, and
    * an empty one on a database error would render every kind as un-overridden,
    * indistinguishable from the user having set nothing.
    */
@@ -340,7 +349,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
   private async findPreferencesForUserByScope(
     userId: string,
     chapterId: string,
-    scope: 'channel' | 'kind' | 'chapter',
+    scope: 'kind' | 'chapter',
   ): Promise<ChatNotificationPreferenceRow[]> {
     const { data, error } = await this.supabase
       .from('chat_notification_preferences')

@@ -119,8 +119,19 @@ export async function readOncePerRequest<T>(
 ): Promise<T> {
   const store = storage.getStore();
   if (!store || store.sealed) return read();
+  return readOnceIn(store.reads, key, read);
+}
 
-  const { reads } = store;
+/**
+ * The memo both stores share: the first caller's read is kept under `key`,
+ * concurrent callers join it, a failed read is forgotten so a later caller
+ * tries again, and every caller gets its own copy (`structuredClone`).
+ */
+async function readOnceIn<T>(
+  reads: Map<string, Promise<unknown>>,
+  key: string,
+  read: () => Promise<T>,
+): Promise<T> {
   let pending = reads.get(key) as Promise<T> | undefined;
   if (!pending) {
     pending = read();
@@ -131,6 +142,53 @@ export async function readOncePerRequest<T>(
     });
   }
   return structuredClone(await pending);
+}
+
+/**
+ * One read per scope for the rows a read-only fan-out asks for again and
+ * again (#5755): `GET /v1/bootstrap` runs about twenty route handlers at once,
+ * and several of them read the caller's `users` row, the chapter, the role
+ * list, the channel list, the block list and so on, each for itself.
+ *
+ * Narrower than {@link readOncePerRequest} on purpose. That store holds two
+ * keys every request repeats (membership, roles by id) for the whole of a
+ * `GET`; these keys cover rows a `GET` handler could itself change and read
+ * back (an auth sync writes `users`, for one), so they are kept only inside
+ * an explicit {@link runWithSharedReads} that the caller opens around reads
+ * alone. Everywhere else `readOnceShared` reads straight through, so a route
+ * on its own behaves exactly as it did.
+ */
+const sharedScope = new AsyncLocalStorage<Map<string, Promise<unknown>>>();
+
+/**
+ * Runs `fn` with a fresh shared-read scope. Only for code that makes no
+ * writes: a row read inside it is handed to every later reader in it as it
+ * was first read.
+ */
+export function runWithSharedReads<T>(fn: () => T): T {
+  return sharedScope.run(new Map(), fn);
+}
+
+/**
+ * Whether this scope has already started (or finished) the read for `key`,
+ * so a narrower read can be answered from it at no cost. False outside a
+ * scope, and for a read that failed.
+ */
+export function hasSharedRead(key: string): boolean {
+  return sharedScope.getStore()?.has(key) ?? false;
+}
+
+/**
+ * Inside {@link runWithSharedReads}, the scope's earlier result for `key`, or
+ * `read`'s, kept for the rest of the scope (a copy for each caller; a failure
+ * is forgotten). Outside one, just `read()`.
+ */
+export function readOnceShared<T>(
+  key: string,
+  read: () => Promise<T>,
+): Promise<T> {
+  const reads = sharedScope.getStore();
+  return reads ? readOnceIn(reads, key, read) : read();
 }
 
 /**

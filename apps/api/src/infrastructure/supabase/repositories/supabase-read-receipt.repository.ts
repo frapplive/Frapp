@@ -7,6 +7,7 @@ import {
   ChannelUnreadCount,
 } from '#domain/entities/chat.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
 
 @Injectable()
 export class SupabaseReadReceiptRepository implements IChannelReadReceiptRepository {
@@ -83,11 +84,18 @@ export class SupabaseReadReceiptRepository implements IChannelReadReceiptReposit
     chapterId: string,
     userId: string,
   ): Promise<Set<string>> {
-    const { data, error } = await this.supabase.rpc('get_hidden_channel_ids', {
-      p_chapter_id: chapterId,
-      p_user_id: userId,
-    });
-    if (error) throw new SupabaseQueryError(error);
-    return new Set((data ?? []).map((row) => row.channel_id));
+    // Shared inside a bootstrap's sections (`readOnceShared`, #5755).
+    const ids = await readOnceShared(
+      `get_hidden_channel_ids:${chapterId}:${userId}`,
+      async () => {
+        const { data, error } = await this.supabase.rpc(
+          'get_hidden_channel_ids',
+          { p_chapter_id: chapterId, p_user_id: userId },
+        );
+        if (error) throw new SupabaseQueryError(error);
+        return (data ?? []).map((row) => row.channel_id);
+      },
+    );
+    return new Set(ids);
   }
 }
