@@ -52,6 +52,12 @@ WebBrowser.maybeCompleteAuthSession();
  */
 const ACTIVE_CHAPTER_CLAIM = "active_chapter_id";
 
+/**
+ * How long a launch waits on `getSession()` before the stored session stands
+ * in for its answer (#5935). Online, a refresh lands well inside it.
+ */
+export const STORED_SESSION_GRACE_MS = 800;
+
 /** The token's own chapter claim, read without verifying it. */
 function chapterClaimOf(token: string): unknown {
   return accessTokenPayload(token)?.[ACTIVE_CHAPTER_CLAIM];
@@ -451,30 +457,54 @@ export function AuthSessionProvider({
     };
 
     // Hydration answers "who is signed in" once, here. A cold start offline
-    // with an expired access token can't refresh it, and `getSession()` then
-    // returns no session with a retryable fetch error, though the session is
-    // still in storage (#5935). That is "Auth can't be reached", not "signed
-    // out": keep the stored session, whose token `lib/fresh-auth-token.ts`
-    // refreshes before any request uses it, and let auto-refresh emit
-    // `TOKEN_REFRESHED` once the network is back. Only a definite answer (no
-    // stored session, or a refresh token Auth refused, which also removes it
-    // from storage) signs the member out.
+    // with an expired access token can't refresh it: `getSession()` retries
+    // for about 25 seconds, then returns no session with a retryable fetch
+    // error, though the session is still in storage (#5935). That is "Auth
+    // can't be reached", not "signed out": keep the stored session and let
+    // auto-refresh emit `TOKEN_REFRESHED` once the network is back. Until
+    // then `lib/fresh-auth-token.ts` holds back any request that would carry
+    // the expired token. Only a definite answer (no stored session, or a
+    // refresh token Auth refused, which also removes it from storage) signs
+    // the member out.
+    //
+    // And the launch doesn't wait out those 25 seconds on the logo
+    // (`spec/ui/mobile/navigation.md` § The launch logo): if `getSession()`
+    // hasn't answered by `STORED_SESSION_GRACE_MS`, the stored session stands
+    // in until it does.
     /** An auth event other than `INITIAL_SESSION` has arrived. */
     let authEventSeen = false;
+    /** `getSession()` has answered. */
+    let settled = false;
+    const readStoredSession = async () => {
+      const stored = await readPersistedSession(supabase);
+      // A refresh or sign-in that landed during the read is newer.
+      return cancelled || authEventSeen ? undefined : stored;
+    };
+
+    const provisional = setTimeout(() => {
+      void readStoredSession().then((stored) => {
+        if (stored === undefined || settled || !stored) return;
+        applySession(stored, { clearCallbackError: false });
+      });
+    }, STORED_SESSION_GRACE_MS);
 
     supabase.auth
       .getSession()
       .then(async ({ data, error }) => {
+        settled = true;
+        clearTimeout(provisional);
         if (cancelled) return;
         let hydrated = data.session ?? null;
         if (!hydrated && error && isAuthRetryableFetchError(error)) {
-          hydrated = await readPersistedSession(supabase);
-          // A refresh or sign-in that landed during the read is newer.
-          if (cancelled || authEventSeen) return;
+          const stored = await readStoredSession();
+          if (stored === undefined) return;
+          hydrated = stored;
         }
         applySession(hydrated, { clearCallbackError: false });
       })
       .catch(() => {
+        settled = true;
+        clearTimeout(provisional);
         if (!cancelled) setStatus("unauthenticated");
       });
 
@@ -490,6 +520,7 @@ export function AuthSessionProvider({
 
     return () => {
       cancelled = true;
+      clearTimeout(provisional);
       data.subscription.unsubscribe();
     };
   }, [supabase]);
@@ -801,15 +832,28 @@ export function AuthSessionProvider({
   );
 
   const signOut = useCallback(async () => {
-    try {
-      if (supabase) {
-        await supabase.auth.signOut();
+    if (supabase) {
+      let ended = false;
+      try {
+        const { error } = await supabase.auth.signOut();
+        ended = !error;
+      } catch {
+        // Never propagate. Callers navigate away on return (Settings →
+        // Account, `components/settings/personal/account-page.tsx`), so a
+        // thrown network error would strand the member on an authenticated
+        // screen while the local session below is already gone.
       }
-    } catch {
-      // Never propagate. Callers navigate away on return (Settings → Account,
-      // `components/settings/personal/account-page.tsx`), so a
-      // thrown network error would strand the member on an authenticated screen
-      // while the local session below is already gone.
+      // A global sign-out that can't reach Auth (offline, or a refresh it
+      // couldn't make) leaves the session in supabase-js storage, refresh
+      // token and all, and the next launch would restore it (#5935). End it
+      // on this device anyway; only the server revoke is lost.
+      if (!ended) {
+        try {
+          await supabase.auth.signOut({ scope: "local" });
+        } catch {
+          // As above: sign-out never appears to fail.
+        }
+      }
     }
 
     // Always clear locally, even when the remote revoke failed — a token left

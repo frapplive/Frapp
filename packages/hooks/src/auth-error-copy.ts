@@ -419,3 +419,18 @@ export function describeIdentityLinkError(
       return AUTH_FALLBACK_COPY;
   }
 }
+
+/**
+ * The message a request carries when it is held back because the sign-in
+ * refresh could not reach Auth. It is Chrome's dropped-connection message with
+ * a parenthesized note, on purpose: the error copy and the retry policy read
+ * a statusless failure as a dropped connection by its message
+ * (`isNetworkFailure` in `@repo/hooks/error-copy`), and so does the query
+ * reporter, whose match is anchored and allows one parenthesized suffix
+ * (`DEAD_FETCH_MESSAGES` in `@repo/observability`'s `query-errors.ts`). So a
+ * wake that fails every read in flight is one `network` warning in Sentry,
+ * not one exception issue per screen read (#3746). Web's request-token reader
+ * and the phone's fresh-token reader both throw it (#5360, #5935).
+ */
+export const SIGN_IN_REFRESH_UNREACHABLE_MESSAGE =
+  "Failed to fetch (sign-in refresh did not reach Auth)";

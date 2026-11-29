@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
+import { SIGN_IN_REFRESH_UNREACHABLE_MESSAGE } from "@repo/hooks/auth-error-copy";
 import {
   TOKEN_EXPIRY_MARGIN_MS,
   accessTokenTimes,
@@ -92,6 +94,21 @@ describe("createFreshAuthTokenReader (#3907)", () => {
 
     await expect(reader(stale, failed)()).resolves.toBe(stale);
     await expect(reader(stale, threw)()).resolves.toBe(stale);
+  });
+
+  it("holds back an expired token while Auth can't be reached (#5935)", async () => {
+    const offline = fakeSupabase(async () => ({
+      data: { session: null },
+      error: new AuthRetryableFetchError("Failed to fetch", 0),
+    }));
+
+    // Past `exp`: the API would only refuse it, so it isn't sent.
+    await expect(
+      reader(tokenExpiringAt(NOW - 1_000), offline)(),
+    ).rejects.toThrow(SIGN_IN_REFRESH_UNREACHABLE_MESSAGE);
+    // Inside the margin but still valid: it still goes out.
+    const lapsing = tokenExpiringAt(NOW + 30_000);
+    await expect(reader(lapsing, offline)()).resolves.toBe(lapsing);
   });
 
   it("sends no token once Auth says there is no session", async () => {

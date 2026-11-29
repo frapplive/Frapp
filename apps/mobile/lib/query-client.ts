@@ -10,6 +10,7 @@ import {
   markChannelReadMutationKey,
   markNotificationReadOnOpenMutationKey,
 } from "@repo/hooks";
+import { SIGN_IN_REFRESH_UNREACHABLE_MESSAGE } from "@repo/hooks/auth-error-copy";
 import { createReportingCaches } from "@/lib/sentry/query-errors";
 import { forgetDuesMemory } from "@/lib/dues/visit-memory";
 import { forgetCachedChatPhotos } from "@/lib/chat/photo-cache";
@@ -168,7 +169,14 @@ let signInGeneration = 0;
 const generationSentUnder = new WeakMap<Query, number>();
 
 function refusedForSignIn(error: unknown): boolean {
-  return statusOf(error) === 401;
+  return (
+    statusOf(error) === 401 ||
+    // Held back unsent because its token had expired and Auth couldn't be
+    // reached to refresh it (`lib/fresh-auth-token.ts`, #5935): the same
+    // wait for a new token, without the 401.
+    (error instanceof Error &&
+      error.message === SIGN_IN_REFRESH_UNREACHABLE_MESSAGE)
+  );
 }
 
 function retryUnderCurrentToken(query: Query): void {

@@ -184,7 +184,12 @@ import { AuthSessionProvider, useAuthSession } from "./auth-session";
 import { DEAD_LINK_COPY, FINISH_FAILED_COPY } from "./auth-providers";
 import { AUTH_TOKEN_STORAGE_KEY, readAuthToken } from "./auth-token";
 import { useIsApiAuthenticated } from "./use-is-api-authenticated";
-import { sessionStorageAdapter, getSupabaseClient } from "./supabase";
+import {
+  getSupabaseClient,
+  readPersistedSession,
+  sessionStorageAdapter,
+} from "./supabase";
+import { SIGN_IN_REFRESH_UNREACHABLE_MESSAGE } from "@repo/hooks/auth-error-copy";
 import { queryClient } from "./query-client";
 import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
@@ -396,6 +401,39 @@ describe("AuthSessionProvider — token persistence", () => {
     // failed remote revoke must not leave the previous member's rows behind.
     expect(queryClient.getQueryData(ACCOUNT_AGNOSTIC_KEY)).toBeUndefined();
     expect(resetObservabilityOnLogout).toHaveBeenCalledTimes(1);
+    // And the session supabase-js kept is ended on this device (#5935).
+    expect(client!.auth.signOut).toHaveBeenLastCalledWith({ scope: "local" });
+  });
+
+  it("ends the session on this device when the global sign-out returns an error (#5935)", async () => {
+    mockState.initialSession = SESSION;
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+
+    const client = vi.mocked(getSupabaseClient)();
+    vi.mocked(client!.auth.signOut).mockResolvedValueOnce({
+      error: new AuthRetryableFetchError("Failed to fetch", 0),
+    } as never);
+
+    await act(async () => {
+      await result.current.signOut();
+    });
+
+    expect(client!.auth.signOut).toHaveBeenCalledTimes(2);
+    expect(client!.auth.signOut).toHaveBeenLastCalledWith({ scope: "local" });
+  });
+
+  it("signs out once when the global sign-out succeeds", async () => {
+    mockState.initialSession = SESSION;
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+
+    await act(async () => {
+      await result.current.signOut();
+    });
+
+    const client = vi.mocked(getSupabaseClient)();
+    expect(client!.auth.signOut).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -407,42 +445,42 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
     expires_at: 1,
     user: { id: "user-1", email: "officer@university.edu" },
   };
+  const offline = () => new AuthRetryableFetchError("Failed to fetch", 0);
 
-  it("keeps the stored session when the refresh fails for want of a network", async () => {
+  async function storeSession(session: unknown = STORED) {
     await sessionStorageAdapter.setItem(
       "sb-test-auth-token",
-      JSON.stringify(STORED),
+      JSON.stringify(session),
     );
-    mockState.initialError = new AuthRetryableFetchError(
-      "Failed to fetch",
-      0,
-    );
+  }
+
+  function emit(event: string, session: typeof STORED | null) {
+    for (const handler of [...mockState.authChangeHandlers]) {
+      handler(event, session);
+    }
+  }
+
+  it("keeps the stored session when the refresh fails for want of a network", async () => {
+    await storeSession();
+    mockState.initialError = offline();
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe("authenticated"));
     // auth-js emits INITIAL_SESSION with null on the same failure.
-    act(() => {
-      for (const handler of [...mockState.authChangeHandlers]) {
-        handler("INITIAL_SESSION", null);
-      }
-    });
+    act(() => emit("INITIAL_SESSION", null));
 
     expect(result.current.status).toBe("authenticated");
     expect(result.current.chapterId).toBe("chapter-uuid-1");
     await waitFor(async () => expect(await readAuthToken()).toBe(TOKEN_1));
 
     // Back online, auto-refresh's new token takes over.
-    act(() => {
-      for (const handler of [...mockState.authChangeHandlers]) {
-        handler("TOKEN_REFRESHED", { ...STORED, access_token: TOKEN_2 });
-      }
-    });
+    act(() => emit("TOKEN_REFRESHED", { ...STORED, access_token: TOKEN_2 }));
     await waitFor(async () => expect(await readAuthToken()).toBe(TOKEN_2));
     expect(result.current.status).toBe("authenticated");
   });
 
-  it("still signs out when Auth refuses the refresh token", async () => {
-    // A refused refresh token removes the session from storage too.
+  it("still signs out when Auth refuses the refresh token, whatever is stored", async () => {
+    await storeSession();
     mockState.secureStore.set(AUTH_TOKEN_STORAGE_KEY, TOKEN_1);
     mockState.initialError = new AuthApiError(
       "Invalid Refresh Token: Refresh Token Not Found",
@@ -458,15 +496,123 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
   });
 
   it("signs out when the network failed and nothing usable is stored", async () => {
-    mockState.initialError = new AuthRetryableFetchError(
-      "Failed to fetch",
-      0,
-    );
+    // No refresh token: a session that could never be refreshed.
+    await storeSession({ ...STORED, refresh_token: "" });
+    mockState.initialError = offline();
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() =>
       expect(result.current.status).toBe("unauthenticated"),
     );
+  });
+
+  it("lets an auth event that lands during the stored read win", async () => {
+    await storeSession();
+    mockState.initialError = offline();
+    // The read is held until the event below has landed.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const SecureStore = await import("expo-secure-store");
+    const read = vi.mocked(SecureStore.getItemAsync).getMockImplementation()!;
+    vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => {
+      if (key.startsWith("sb-test-auth-token")) await held;
+      return read(key);
+    });
+
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+    await waitFor(() => expect(mockState.authChangeHandlers.length).toBe(1));
+    act(() => emit("SIGNED_OUT", null));
+    await act(async () => {
+      release();
+      await held;
+    });
+
+    // Long enough for the provisional read too.
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    expect(result.current.status).toBe("unauthenticated");
+  });
+
+  it("doesn't hold the launch on a slow refresh: the stored session stands in, then the answer wins", async () => {
+    await storeSession();
+    let answer!: (value: unknown) => void;
+    const client = vi.mocked(getSupabaseClient)();
+    vi.mocked(client!.auth.getSession).mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)) as never,
+    );
+
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+    expect(result.current.status).toBe("hydrating");
+    // Past the grace period, with `getSession()` still out.
+    await waitFor(() => expect(result.current.status).toBe("authenticated"), {
+      timeout: 2_000,
+    });
+
+    // Auth answers for good: the refresh token was refused.
+    await act(async () => {
+      answer({
+        data: { session: null },
+        error: new AuthApiError("refused", 400, "refresh_token_not_found"),
+      });
+    });
+    await waitFor(() =>
+      expect(result.current.status).toBe("unauthenticated"),
+    );
+  });
+
+  it("brings back a read held for the lapsed token once the refreshed one arrives", async () => {
+    await storeSession();
+    mockState.initialError = offline();
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+
+    let calls = 0;
+    const queryFn = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) {
+        throw new TypeError(SIGN_IN_REFRESH_UNREACHABLE_MESSAGE);
+      }
+      return ["channels"];
+    });
+    await queryClient
+      .fetchQuery({ queryKey: ["channels", "held"], queryFn, retry: false })
+      .catch(() => undefined);
+
+    act(() => emit("TOKEN_REFRESHED", { ...STORED, access_token: TOKEN_2 }));
+    await waitFor(() =>
+      expect(queryClient.getQueryData(["channels", "held"])).toEqual([
+        "channels",
+      ]),
+    );
+  });
+});
+
+describe("readPersistedSession", () => {
+  it("reads the key a real supabase-js client stores its session under", async () => {
+    const { createClient } = await import("@supabase/supabase-js");
+    const real = createClient("https://abcdefgh.supabase.co", "anon-key", {
+      auth: {
+        storage: sessionStorageAdapter,
+        persistSession: true,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    });
+    const key = (real.auth as unknown as { storageKey: string }).storageKey;
+    expect(key).toBe("sb-abcdefgh-auth-token");
+    await sessionStorageAdapter.setItem(
+      key,
+      JSON.stringify({
+        access_token: TOKEN_1,
+        refresh_token: "refresh-1",
+        user: { id: "user-1" },
+      }),
+    );
+
+    await expect(readPersistedSession(real)).resolves.toMatchObject({
+      access_token: TOKEN_1,
+    });
   });
 });
 

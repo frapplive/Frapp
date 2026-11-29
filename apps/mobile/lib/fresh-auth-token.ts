@@ -1,4 +1,8 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { SIGN_IN_REFRESH_UNREACHABLE_MESSAGE } from "@repo/hooks/auth-error-copy";
+import {
+  isAuthRetryableFetchError,
+  type SupabaseClient,
+} from "@supabase/supabase-js";
 
 /**
  * How close to its `exp` a token counts as stale. supabase-js's own
@@ -79,7 +83,9 @@ export type FreshAuthTokenReader = (() => Promise<string | null>) & {
  *
  * When the refresh fails, the mirrored token goes out as before: the API's
  * 401 then reaches `onUnauthorized`, which owns deciding whether the session
- * is over (`lib/rejected-session.ts`).
+ * is over (`lib/rejected-session.ts`). The exception is a token already past
+ * `exp` while Auth can't be reached: that request is failed here, unsent
+ * (#5935).
  *
  * `exp` is stamped by Auth's clock and compared with the device's. On a phone
  * running an hour fast, every new token would look stale and every request
@@ -109,36 +115,56 @@ export function createFreshAuthTokenReader(deps: {
     }
     const supabase = deps.getSupabase();
     if (!supabase) return token;
+    let result: Awaited<ReturnType<SupabaseClient["auth"]["getSession"]>>;
     try {
-      const { data, error } = await supabase.auth.getSession();
-      if (error) return token;
-      // No error and no session is a signed-out client. Send no token rather
-      // than one Auth has already let go of.
-      const fresh = data.session?.access_token ?? null;
-      // Learn the offset only when Auth just issued a token and it still looks
-      // stale: with a right clock a refreshed token has its full lifetime
-      // left, so only skew explains it.
-      //
-      // "Just issued" is load-bearing. When a refresh fails while the stored
-      // token is inside the margin but not yet past `exp`, supabase-js hands
-      // back that same token unrefreshed and reports no error. It looks stale
-      // too, and its `iat` is about an hour old, so learning from it set the
-      // offset to minus an hour: every token after that looked an hour
-      // younger than it was, and expired ones went out unrefreshed. That is
-      // the 401 burst FRAPP-API-E caught again on ios/0.11.0+20, 2026-11-12.
-      const freshTimes = fresh ? accessTokenTimes(fresh) : null;
-      if (
-        fresh !== token &&
-        freshTimes?.issuedAt != null &&
-        freshTimes.issuedAt > (times.issuedAt ?? Number.NEGATIVE_INFINITY) &&
-        freshTimes.expiresAt - (now() + offsetMs) <= TOKEN_EXPIRY_MARGIN_MS
-      ) {
-        offsetMs = freshTimes.issuedAt - now();
-      }
-      return fresh;
+      result = await supabase.auth.getSession();
     } catch {
       return token;
     }
+    const { data, error } = result;
+    if (error) {
+      // Auth can't be reached and the token is already past `exp`: the API
+      // would only refuse it. Fail the request here, as the dropped
+      // connection it is, the way web's reader does (#5360). supabase-js
+      // serves that failure for 60 seconds after the last try
+      // (`REFRESH_FAILURE_COOLDOWN_MS`), so a phone coming back online after
+      // a cold start offline (#5935) sent every paused read with the expired
+      // token, a burst of 401s. The reads come back on `TOKEN_REFRESHED`
+      // (`noteRefreshedSignInToken`).
+      if (
+        isAuthRetryableFetchError(error) &&
+        times.expiresAt <= now() + offsetMs
+      ) {
+        throw new TypeError(SIGN_IN_REFRESH_UNREACHABLE_MESSAGE, {
+          cause: error,
+        });
+      }
+      return token;
+    }
+    // No error and no session is a signed-out client. Send no token rather
+    // than one Auth has already let go of.
+    const fresh = data.session?.access_token ?? null;
+    // Learn the offset only when Auth just issued a token and it still looks
+    // stale: with a right clock a refreshed token has its full lifetime
+    // left, so only skew explains it.
+    //
+    // "Just issued" is load-bearing. When a refresh fails while the stored
+    // token is inside the margin but not yet past `exp`, supabase-js hands
+    // back that same token unrefreshed and reports no error. It looks stale
+    // too, and its `iat` is about an hour old, so learning from it set the
+    // offset to minus an hour: every token after that looked an hour
+    // younger than it was, and expired ones went out unrefreshed. That is
+    // the 401 burst FRAPP-API-E caught again on ios/0.11.0+20, 2026-11-12.
+    const freshTimes = fresh ? accessTokenTimes(fresh) : null;
+    if (
+      fresh !== token &&
+      freshTimes?.issuedAt != null &&
+      freshTimes.issuedAt > (times.issuedAt ?? Number.NEGATIVE_INFINITY) &&
+      freshTimes.expiresAt - (now() + offsetMs) <= TOKEN_EXPIRY_MARGIN_MS
+    ) {
+      offsetMs = freshTimes.issuedAt - now();
+    }
+    return fresh;
   };
   return Object.assign(read, {
     forgetClockOffset: () => {
