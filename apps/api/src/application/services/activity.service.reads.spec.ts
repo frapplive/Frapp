@@ -323,8 +323,15 @@ function load(permissions: string[]) {
   // read by ids given none, which the repositories answer without a request.
   const reads = {
     findByChapterFiltered: stub([]),
-    findByChapter: stub([]),
-    findCreatedBy: stub([]),
+    // The events (invited, made, ended), the Alumni role and the caller's
+    // attendance on those events: one function call (#6061).
+    activityReads: stub({
+      invited: [],
+      made: [],
+      ended: [],
+      alumni_role_id: 'role-alumni',
+      attendance: [],
+    }),
     getChannels: stub([{ id: 'channel-1', name: 'general', type: 'PUBLIC' }]),
     listBlockedUserIds: stub([]),
     getEffectivePermissions: stub(permissions),
@@ -350,8 +357,7 @@ function load(permissions: string[]) {
     taskService,
     { findByChapterFiltered: reads.findByChapterFiltered } as never,
     {
-      findByChapter: reads.findByChapter,
-      findCreatedBy: reads.findCreatedBy,
+      activityReads: reads.activityReads,
       checkInNeedsCode: jest.fn().mockResolvedValue(false),
     } as never,
     { getChannels: reads.getChannels } as never,
@@ -414,7 +420,11 @@ describe('ActivityService reads per load (#5746)', () => {
   // answered form in it (which before cost up to 3 reads more). Its next
   // slice read the caller's reminders (two reads), snoozes and unread start
   // in one call: 13 real requests (the reminders counted once here) became
-  // 10.
+  // 10. The slice after read the invited events, the caller's own, Minutes'
+  // ended ones, the Alumni role and the caller's attendance on them in one
+  // call: the two event reads this seed makes became one, so 10 became 9. A
+  // chapter with events saves more: the Alumni role, the week's attendance,
+  // Minutes' events and a read per open check-in.
   it('an officer with tasks:manage: the task section in 1 request', async () => {
     const page = load([
       SystemPermissions.MEMBERS_VIEW,
@@ -438,7 +448,7 @@ describe('ActivityService reads per load (#5746)', () => {
         p_limit: 25,
       },
     });
-    expect(page.taskRequests + page.otherReads).toBe(10);
+    expect(page.taskRequests + page.otherReads).toBe(9);
     // What the page shows is what it showed before.
     expect(
       view.needs_you.tasks.map((task) => [task.title, task.group?.total]),
@@ -479,7 +489,7 @@ describe('ActivityService reads per load (#5746)', () => {
     // Their tasks with this week's done ones, and the group, in one call
     // that reads nothing of anyone else's.
     expect(page.taskRequests).toBe(1);
-    expect(page.taskRequests + page.otherReads).toBe(10);
+    expect(page.taskRequests + page.otherReads).toBe(9);
     expect(page.harness.rpcCalls[0].args).toEqual(
       expect.objectContaining({ p_user_id: ME, p_can_manage: false }),
     );

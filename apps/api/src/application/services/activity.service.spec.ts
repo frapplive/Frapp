@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import { ActivityService } from './activity.service';
+import { minutesToWriteWindow } from './activity-minutes.service';
 import type { ActivityLink } from './activity-link.service';
 import type {
   ActivityTaskLists,
@@ -12,6 +13,7 @@ import type { TaskView } from '#domain/entities/task.entity';
 import type { ChatMessage } from '#domain/entities/chat.entity';
 import type { ActivityMemberReads } from '#domain/repositories/activity-item-read.repository.interface';
 import type { Event } from '#domain/entities/event.entity';
+import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 
 const CHAPTER = 'chapter-1';
@@ -118,9 +120,77 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
   const serviceEntryService = {
     findByChapterFiltered: jest.fn().mockResolvedValue([]),
   };
+  // `activity_event_reads` (#6061) is one call; this fake answers it from
+  // fixtures named for the reads it replaced, so a test serves the invited or
+  // ended events (`findByChapter`, on each window), the caller's own
+  // (`findCreatedBy`), the Alumni role (`rbacService.getAlumniRoleId`) or the
+  // caller's attendance (`findByUserForEvents`, or one event's row through
+  // `findByEventAndUser`) as before. Like the function, it reads the
+  // attendance on every event it returns.
+  const findByChapter = jest.fn().mockResolvedValue([]);
+  const findCreatedBy = jest.fn().mockResolvedValue([]);
   const eventService = {
-    findByChapter: jest.fn().mockResolvedValue([]),
-    findCreatedBy: jest.fn().mockResolvedValue([]),
+    findByChapter,
+    findCreatedBy,
+    activityReads: jest.fn(
+      async (
+        chapterId: string,
+        userId: string,
+        windows: {
+          invited: { endsAfter: string; startsBefore: string };
+          made: { endsAfter: string; limit: number };
+          ended: { endsAfter: string; startsBefore: string } | null;
+        },
+      ) => {
+        const [invited, made, ended, alumniRoleId] = await Promise.all([
+          findByChapter(chapterId, userId, windows.invited) as Promise<Event[]>,
+          findCreatedBy(
+            chapterId,
+            userId,
+            windows.made.endsAfter,
+            windows.made.limit,
+          ) as Promise<Event[]>,
+          windows.ended
+            ? (findByChapter(chapterId, userId, windows.ended) as Promise<
+                Event[]
+              >)
+            : Promise.resolve([] as Event[]),
+          rbacService.getAlumniRoleId(chapterId) as Promise<string | null>,
+        ]);
+        const ids = [
+          ...new Set([...invited, ...made, ...ended].map((event) => event.id)),
+        ];
+        const rows =
+          ids.length === 0
+            ? []
+            : ((await attendanceRepo.findByUserForEvents(
+                userId,
+                ids,
+              )) as EventAttendance[]);
+        const single = await Promise.all(
+          ids.map(
+            (id) =>
+              attendanceRepo.findByEventAndUser(
+                id,
+                userId,
+              ) as Promise<Partial<EventAttendance> | null>,
+          ),
+        );
+        const attendance = [
+          ...rows,
+          ...single.flatMap((row, i) =>
+            row ? [{ event_id: ids[i], ...row } as EventAttendance] : [],
+          ),
+        ];
+        return {
+          invited,
+          made,
+          ended,
+          alumni_role_id: alumniRoleId,
+          attendance,
+        };
+      },
+    ),
     // No officer's screen is live unless a test says so (#4808).
     checkInNeedsCode: jest.fn().mockResolvedValue(false),
   };
@@ -1780,17 +1850,21 @@ describe('ActivityService', () => {
         }),
       ]);
 
+      attendanceRepo.findByUserForEvents.mockResolvedValue([
+        { event_id: 'tomorrow', user_id: ME, status: 'EXCUSED' },
+      ]);
+
       const view = await service.getActivity(CHAPTER, ME, null);
 
       expect(view.coming_up.map((row) => row.id)).toEqual([
         'tomorrow',
         'next-week',
       ]);
+      // Whether they checked in is answered only for an event whose check-in
+      // is open, even when they hold a row on one that isn't.
       expect(view.coming_up[0]).toEqual(
         expect.objectContaining({ check_in_open: false, checked_in: null }),
       );
-      // Attendance is read only for an event whose check-in is open.
-      expect(attendanceRepo.findByEventAndUser).not.toHaveBeenCalled();
       expect(view.needs_you_count).toBe(0);
     });
 
@@ -1883,7 +1957,10 @@ describe('ActivityService', () => {
       );
     });
 
-    it('still lists an open event, as needing the caller, when its attendance cannot be read', async () => {
+    it('serves the event sections empty and names them when the event read fails', async () => {
+      // One read for every event list and the caller's attendance (#6061):
+      // when it fails, each section it serves is unavailable, never a list
+      // that reads as nothing coming up.
       const { service, eventService, attendanceRepo } = build();
       eventService.findByChapter.mockResolvedValue([
         event({
@@ -1892,24 +1969,16 @@ describe('ActivityService', () => {
           end_time: iso(HOUR / 2),
         }),
       ]);
-      attendanceRepo.findByEventAndUser.mockRejectedValue(new Error('db down'));
-      const reported = jest.spyOn(caughtFailure, 'reportCaughtFailure');
+      attendanceRepo.findByUserForEvents.mockRejectedValue(
+        new Error('db down'),
+      );
 
       const view = await service.getActivity(CHAPTER, ME, null);
 
-      expect(view.coming_up[0]).toEqual(
-        expect.objectContaining({ check_in_open: true, checked_in: null }),
-      );
-      expect(view.needs_you_count).toBe(1);
-      expect(view.unavailable).toEqual([]);
-      expect(reported).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          level: 'warning',
-          site: 'activity-attendance-read',
-        }),
-      );
-      reported.mockRestore();
+      expect(view.coming_up).toEqual([]);
+      expect(view.unavailable).toEqual(['coming_up', 'made_events']);
+      expect(view.week).toMatchObject({ events: null });
+      expect(view.week.unavailable).toContain('events');
     });
   });
 
@@ -1949,7 +2018,6 @@ describe('ActivityService', () => {
         }),
       ]);
       expect(view.needs_you_count).toBe(0);
-      expect(attendanceRepo.findByEventAndUser).not.toHaveBeenCalled();
     });
 
     it('holds an alumnus to an event that lists a role of theirs', async () => {
@@ -2122,7 +2190,7 @@ describe('ActivityService', () => {
     });
 
     it('leaves out the caller’s event when it does not invite them, since its card would offer a check-in the server refuses', async () => {
-      const { service, eventService, attendanceRepo } = build();
+      const { service, eventService } = build();
       eventService.findCreatedBy.mockResolvedValue([
         event({
           id: 'not-for-me',
@@ -2137,7 +2205,6 @@ describe('ActivityService', () => {
       const view = await service.getActivity(CHAPTER, ME, null);
 
       expect(view.made_by_you.events).toEqual([]);
-      expect(attendanceRepo.findByEventAndUser).not.toHaveBeenCalled();
       expect(view.needs_you_count).toBe(0);
     });
 
@@ -2159,7 +2226,8 @@ describe('ActivityService', () => {
 
       const view = await service.getActivity(CHAPTER, ME, null);
 
-      expect(view.unavailable).toEqual(['made_events']);
+      // One read serves every event section (#6061), so Coming up fails with it.
+      expect(view.unavailable).toEqual(['coming_up', 'made_events']);
       expect(view.made_by_you.events).toEqual([]);
       reported.mockRestore();
     });
@@ -3093,16 +3161,21 @@ describe('ActivityService', () => {
 
       const view = await service.getActivity(CHAPTER, ME, null);
 
-      expect(attendanceRepo.findByUserForEvents).toHaveBeenCalledWith(ME, [
-        'attended',
-        'late',
-        'excused',
-        'missed-required',
-        'skipped-optional',
-        'required-ahead',
-        'optional-ahead',
-        'not-invited',
-      ]);
+      // The caller's attendance comes with the event read, on every event it
+      // returns (#6061); the week reads the rows of its own events.
+      expect(attendanceRepo.findByUserForEvents).toHaveBeenCalledWith(
+        ME,
+        expect.arrayContaining([
+          'attended',
+          'late',
+          'excused',
+          'missed-required',
+          'skipped-optional',
+          'required-ahead',
+          'optional-ahead',
+          'not-invited',
+        ]),
+      );
       // Done: attended, late. Open: missed-required, required-ahead,
       // optional-ahead.
       expect(view.week.events).toEqual({ done: 2, total: 5 });
@@ -3214,9 +3287,10 @@ describe('ActivityService', () => {
         polls: { done: 0, total: 0 },
         unavailable: ['events', 'tasks'],
       });
-      // The list's own events section is a different read and still serves.
-      expect(view.coming_up.map((row) => row.id)).toEqual(['e']);
-      expect(view.unavailable).toEqual(['tasks']);
+      // The event sections share the one event read (#6061), so they fail
+      // with it.
+      expect(view.coming_up).toEqual([]);
+      expect(view.unavailable).toEqual(['tasks', 'coming_up', 'made_events']);
     });
 
     it('serves polls and cards null and named when their read fails', async () => {
@@ -3605,8 +3679,20 @@ describe('ActivityService', () => {
       added: true,
     });
 
+    it('reads no ended events for a member who writes no minutes', async () => {
+      const { service, eventService } = build();
+
+      await service.getActivity(CHAPTER, ME, null, { now: NOW, minutes: true });
+
+      expect(eventService.activityReads).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        expect.objectContaining({ ended: null }),
+      );
+    });
+
     it('serves the minutes rows and counts what asks something', async () => {
-      const { service, minutesService } = build([
+      const { service, minutesService, eventService } = build([
         SystemPermissions.MEMBERS_VIEW,
         SystemPermissions.MEETINGS_RECORD,
       ]);
@@ -3627,6 +3713,17 @@ describe('ActivityService', () => {
         ME,
         [SystemPermissions.MEMBERS_VIEW, SystemPermissions.MEETINGS_RECORD],
         NOW.getTime(),
+        expect.any(Function),
+      );
+      // To write's events come with Activity's one event read (#6061), on
+      // Minutes' own window.
+      expect(eventService.activityReads).toHaveBeenCalledTimes(1);
+      expect(eventService.activityReads).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        expect.objectContaining({
+          ended: minutesToWriteWindow(NOW.getTime()),
+        }),
       );
       expect(view.minutes.to_write.map((row) => row.event_id)).toEqual([
         'a',

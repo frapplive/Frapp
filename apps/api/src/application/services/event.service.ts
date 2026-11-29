@@ -12,7 +12,11 @@ import {
 } from '#domain/repositories/event-check-in-screen.repository.interface';
 import { screensRequireCode } from '#domain/utils/check-in-screen';
 import { EVENT_REPOSITORY } from '#domain/repositories/event.repository.interface';
-import type { IEventRepository } from '#domain/repositories/event.repository.interface';
+import type {
+  ActivityEventReads,
+  ActivityEventWindows,
+  IEventRepository,
+} from '#domain/repositories/event.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { Event } from '#domain/entities/event.entity';
@@ -307,24 +311,43 @@ export class EventService {
   }
 
   /**
-   * The events a member made that have not ended by `endsAfter`, earliest
-   * start first, as many as `limit`. Narrowed by the same visibility rule as
-   * the list: making an event grants no read of it, so a maker it leaves out
-   * who holds no `events:update` does not get it through this read.
+   * Activity's event reads in one round trip (#6061): the events on each of
+   * `windows`, the chapter's Alumni role, and the viewer's own attendance.
+   * Each list is narrowed by the same visibility rule as the list read, and
+   * so is the attendance, to the events left: making an event grants no read
+   * of it, so a maker the rule leaves out who holds no `events:update` does
+   * not get it here.
    */
-  async findCreatedBy(
+  async activityReads(
     chapterId: string,
-    creatorId: string,
-    endsAfter: string,
-    limit: number,
-  ): Promise<Event[]> {
-    const events = await this.eventRepo.findCreatedBy(
+    viewerId: string,
+    windows: ActivityEventWindows,
+  ): Promise<ActivityEventReads> {
+    const reads = await this.eventRepo.readActivityEvents(
       chapterId,
-      creatorId,
-      endsAfter,
-      limit,
+      viewerId,
+      windows,
     );
-    return this.visibleOf(events, chapterId, creatorId);
+    // One viewer for the three lists: the rule's lookups are read once per
+    // request, so filtering them together costs nothing more than apart.
+    const visible = new Set(
+      (
+        await this.visibleOf(
+          [...reads.invited, ...reads.made, ...reads.ended],
+          chapterId,
+          viewerId,
+        )
+      ).map((event) => event.id),
+    );
+    const keep = (events: Event[]) =>
+      events.filter((event) => visible.has(event.id));
+    return {
+      invited: keep(reads.invited),
+      made: keep(reads.made),
+      ended: keep(reads.ended),
+      alumni_role_id: reads.alumni_role_id,
+      attendance: reads.attendance.filter((row) => visible.has(row.event_id)),
+    };
   }
 
   /** `events` narrowed to those `viewerId` may read (see `isVisibleToViewer`). */

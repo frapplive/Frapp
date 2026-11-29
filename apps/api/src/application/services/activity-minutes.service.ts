@@ -11,7 +11,7 @@ import type { IMemberRepository } from '#domain/repositories/member.repository.i
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { displayNamesById } from './display-names';
-import { EventService } from './event.service';
+import type { Event } from '#domain/entities/event.entity';
 import { noteTakingRows } from './meeting-notes.service';
 import { MeetingService } from './meeting.service';
 
@@ -66,6 +66,21 @@ export interface ActivityMinutes {
   taking_notes: ActivityNoteTaking[];
 }
 
+/**
+ * The events To write looks at: those that overlap the last
+ * `NEEDS_MINUTES_DAYS` days up to now (`minutesToWrite` keeps the ended
+ * meetings among them).
+ */
+export function minutesToWriteWindow(now: number): {
+  endsAfter: string;
+  startsBefore: string;
+} {
+  return {
+    endsAfter: new Date(now - NEEDS_MINUTES_DAYS * DAY_MS).toISOString(),
+    startsBefore: new Date(now).toISOString(),
+  };
+}
+
 /** The caller's own drafts read at most; a secretary keeps a handful. */
 const DRAFT_LIMIT = 50;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -76,7 +91,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * lives here). Each list goes through the rule that already owns it:
  *
  * - **To write** (only for `meetings:record`): the events the caller can see
- *   (`EventService.findByChapter` with the viewer) that ended in the last
+ *   (handed in: Activity reads them with its other event lists,
+ *   `EventService.activityReads`) that ended in the last
  *   `NEEDS_MINUTES_DAYS` days and whose name reads as a meeting
  *   (`minutesToWrite`), less those with minutes by anyone, a draft the
  *   caller can't read included (`MeetingService.eventIdsWithMinutes`), and
@@ -98,7 +114,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 @Injectable()
 export class ActivityMinutesService {
   constructor(
-    private readonly events: EventService,
     private readonly meetings: MeetingService,
     @Inject(MEETING_NO_MINUTES_REPOSITORY)
     private readonly noMinutes: IMeetingNoMinutesRepository,
@@ -108,15 +123,21 @@ export class ActivityMinutesService {
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
   ) {}
 
+  /**
+   * `endedEvents` is the events the caller may see in
+   * {@link minutesToWriteWindow}, read only for To write (a caller holding
+   * `meetings:record`); Activity reads them with its other event lists.
+   */
   async listFor(
     chapterId: string,
     userId: string,
     permissions: readonly string[],
     now: number,
+    endedEvents: () => Promise<Event[]>,
   ): Promise<ActivityMinutes> {
     const [toWrite, drafts, takingNotes] = await Promise.all([
       can(SystemPermissions.MEETINGS_RECORD, permissions)
-        ? this.toWrite(chapterId, userId, now)
+        ? this.toWrite(chapterId, now, endedEvents)
         : Promise.resolve([]),
       this.drafts(chapterId, userId),
       isAiEnabled()
@@ -128,13 +149,10 @@ export class ActivityMinutesService {
 
   private async toWrite(
     chapterId: string,
-    userId: string,
     now: number,
+    endedEvents: () => Promise<Event[]>,
   ): Promise<ActivityMinutesToWrite[]> {
-    const events = await this.events.findByChapter(chapterId, userId, {
-      endsAfter: new Date(now - NEEDS_MINUTES_DAYS * DAY_MS).toISOString(),
-      startsBefore: new Date(now).toISOString(),
-    });
+    const events = await endedEvents();
     // The meetings that ended in the window, newest first, before asking
     // which have minutes, so that read names only these.
     const ended = minutesToWrite(events, new Set(), now).needs;

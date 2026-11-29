@@ -170,6 +170,7 @@ import type {
 } from '#domain/entities/rush-pipeline.entity';
 import type { RushCandidateTableRow } from '#domain/entities/rush-candidate.entity';
 import type { ActivityMemberReads } from '#domain/repositories/activity-item-read.repository.interface';
+import type { ActivityEventReads } from '#domain/repositories/event.repository.interface';
 import type { RushBidConfirmation } from '#domain/repositories/rush-bid.repository.interface';
 import type { StripeWebhookClaimOutcome } from '#domain/repositories/stripe-webhook-event.repository.interface';
 
@@ -396,6 +397,24 @@ export interface Database {
           p_cards: boolean;
         };
         Returns: ActivityCardReads;
+      };
+      /**
+       * `20261129193915` (#6061 step 2). Activity's event lists (invited,
+       * made, ended), the Alumni role and the caller's attendance on them, in
+       * one round trip; service role only.
+       */
+      activity_event_reads: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_invited_ends_after: string;
+          p_invited_starts_before: string;
+          p_made_ends_after: string;
+          p_made_limit: number;
+          p_ended_ends_after: string | null;
+          p_ended_starts_before: string | null;
+        };
+        Returns: ActivityEventReads;
       };
       /**
        * `20261129003217` (#6061 step 2). The caller's own Activity rows (due
