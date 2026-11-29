@@ -218,7 +218,28 @@ describe("the read helpers both apps share (#5562)", () => {
         done: true,
       }),
     ).toBe("Sam");
+    // Overdue says so, until it is done (#6245).
+    expect(
+      minutesActionMeta({
+        owner: "Sam",
+        dueLabel: "Fri, Nov 21",
+        group: null,
+        done: false,
+        overdue: true,
+      }),
+    ).toBe("Sam · Due Fri, Nov 21 · Overdue");
+    expect(
+      minutesActionMeta({
+        owner: "Sam",
+        dueLabel: null,
+        group: null,
+        done: true,
+        overdue: true,
+      }),
+    ).toBe("Sam");
     expect(minutesActionStatePrefix(true, true)).toBe("Done: ");
+    expect(minutesActionStatePrefix(false, true, true)).toBe("Overdue: ");
+    expect(minutesActionStatePrefix(true, true, true)).toBe("Done: ");
     expect(minutesActionStatePrefix(false, true)).toBe("Not done yet: ");
     expect(minutesActionStatePrefix(false, false)).toBe("");
   });

@@ -65,6 +65,8 @@ export const MINUTES_READ_COPY = {
    */
   openTask: "Open task",
   due: (day: string) => `Due ${day}`,
+  /** An item whose task is past its due and not done (#6245). */
+  overdue: "Overdue",
   yours: "Yours",
   attendance: "Attendance",
   attendanceNone: "Not taken",
@@ -171,18 +173,21 @@ export function minutesAttendanceDetail(
 }
 
 /**
- * An action item's line under it: who, when, and how far a task for a group
- * has got. The same words on the web and the phone.
+ * An action item's line under it: who, when, whether its task is overdue
+ * (#6245), and how far a task for a group has got. The same words on the
+ * web and the phone, for every minutes reader.
  */
 export function minutesActionMeta(parts: {
   owner: string;
   dueLabel: string | null;
   group: { done: number; total: number } | null;
   done: boolean;
+  overdue?: boolean;
 }): string {
   return [
     parts.owner,
     parts.dueLabel ? MINUTES_READ_COPY.due(parts.dueLabel) : null,
+    parts.overdue && !parts.done ? MINUTES_READ_COPY.overdue : null,
     parts.group && !parts.done
       ? `${parts.group.done} of ${parts.group.total} done`
       : null,
@@ -195,8 +200,11 @@ export function minutesActionMeta(parts: {
 export function minutesActionStatePrefix(
   done: boolean,
   hasTask: boolean,
+  overdue = false,
 ): string {
-  return done ? "Done: " : hasTask ? "Not done yet: " : "";
+  if (done) return "Done: ";
+  if (!hasTask) return "";
+  return overdue ? "Overdue: " : "Not done yet: ";
 }
 
 /**
@@ -421,10 +429,11 @@ export function minutesActionMakeable(
 }
 
 /**
- * Who an action item is for, for its line (#6051): once it is a task an
- * officer can read, who the task went to ("Jake", "Sam and Alex", "Everyone
- * in Cabinet"); before that, whoever the minutes named, else "Nobody named
- * yet". `nameOf` gives a member's name as the app writes it.
+ * Who an action item is for, for its line (#6051): once it is a task, who
+ * the task went to ("Jake", "Sam and Alex", "Everyone in Cabinet"), which
+ * every minutes reader is told (#6245); before that, whoever the minutes
+ * named, else "Nobody named yet". `nameOf` gives a member's name as the app
+ * writes it.
  */
 export function minutesActionOwner(parts: {
   ownerId: string | null;

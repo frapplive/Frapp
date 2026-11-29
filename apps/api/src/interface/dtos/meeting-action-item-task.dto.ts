@@ -18,7 +18,10 @@ import {
   TASK_TITLE_MAX_LENGTH,
   type TaskGroupAudience,
 } from '@repo/validation';
-import type { ActionItemTask } from '../../application/services/meeting-task-suggestions.service';
+import type {
+  ActionItemTask,
+  ActionItemTaskStatus,
+} from '../../application/services/meeting-task-suggestions.service';
 
 /** A task for everyone's progress: copies done out of all of them. */
 export class ActionItemTaskGroupDto {
@@ -59,15 +62,23 @@ export class ActionItemTaskRefDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ type: ActionItemTaskWhoDto })
+  @ApiProperty({
+    type: ActionItemTaskWhoDto,
+    description:
+      'The same as the mark’s own `who`, kept for builds that read it here.',
+  })
   who!: ActionItemTaskWhoDto;
 }
 
+/** Where an action item's task stands (#6245). */
+export const ACTION_ITEM_TASK_STATUSES = ['todo', 'overdue', 'done'] as const;
+
 /**
  * Where an action item of posted minutes stands as a task, for the minutes'
- * checkbox. Only the done mark is told, never the task's fields: a member
- * may read the minutes without being able to read the task. An officer who
- * manages tasks, who may read every task, is also told which task and whose.
+ * row. Every minutes reader is told who has it and whether it is to do,
+ * overdue or done (Paul, #6179), never the task's other fields: a member may
+ * read the minutes without being able to read the task. An officer who
+ * manages tasks, who may read every task, is also told which task.
  */
 export class MeetingActionItemTaskDto {
   @ApiProperty({
@@ -90,10 +101,23 @@ export class MeetingActionItemTaskDto {
   group!: ActionItemTaskGroupDto | null;
 
   @ApiProperty({
+    type: ActionItemTaskWhoDto,
+    description: 'Who the task went to, told to every minutes reader (#6245).',
+  })
+  who!: ActionItemTaskWhoDto;
+
+  @ApiProperty({
+    enum: ACTION_ITEM_TASK_STATUSES,
+    description:
+      '`done` as `done` says; `overdue` when not done and past its due; else `todo`.',
+  })
+  status!: ActionItemTaskStatus;
+
+  @ApiProperty({
     type: ActionItemTaskRefDto,
     nullable: true,
     description:
-      'The task and who it went to, for a caller with `tasks:manage`; null for everyone else.',
+      'The task, for a caller with `tasks:manage`; null for everyone else.',
   })
   task!: ActionItemTaskRefDto | null;
 
@@ -102,6 +126,12 @@ export class MeetingActionItemTaskDto {
       index: mark.index,
       done: mark.done,
       group: mark.group,
+      who: {
+        audience: mark.who.audience,
+        audience_name: mark.who.audience_name,
+        assignee_ids: mark.who.assignee_ids,
+      },
+      status: mark.status,
       task: mark.task
         ? {
             id: mark.task.id,

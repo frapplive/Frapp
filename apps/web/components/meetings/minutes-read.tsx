@@ -322,16 +322,17 @@ export function ActionChecklist({
           const isDone = task?.done ?? false;
           const meta = minutesActionMeta({
             // Who the task went to once an officer made it one, else who
-            // the minutes named (#6051).
+            // the minutes named (#6051); every reader is told (#6245).
             owner: minutesActionOwner({
               ownerId: item.owner_user_id,
-              task: task?.task ?? null,
+              task: task ?? null,
               group: task?.group ?? null,
               nameOf: (userId) => memberLabel(nameFor(userId), userId),
             }),
             dueLabel: item.due_date ? meetingDueLabel(item.due_date) : null,
             group: task?.group ?? null,
             done: isDone,
+            overdue: task?.status === "overdue",
           });
           const draw = (actions: ReactNode, below: ReactNode) => (
             <li key={index} className="group flex gap-3">
@@ -355,7 +356,11 @@ export function ActionChecklist({
                     )}
                   >
                     <span className="sr-only">
-                      {minutesActionStatePrefix(isDone, !!task)}
+                      {minutesActionStatePrefix(
+                        isDone,
+                        !!task,
+                        task?.status === "overdue",
+                      )}
                     </span>
                     {item.text}
                   </p>

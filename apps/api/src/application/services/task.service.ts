@@ -190,10 +190,16 @@ export interface TaskListOptions {
 
 /**
  * Whether a task is done, for the minutes' checkbox (`doneMarks`), and who
- * it went to, for an officer's row (#6051).
+ * it went to and whether it is overdue, for every minutes reader's row
+ * (#6051, #6245).
  */
 export interface TaskDoneMark {
   done: boolean;
+  /**
+   * Not done and past its due (#6245): the task's own due, which every copy
+   * of a group shares, so a group is overdue while any copy is still open.
+   */
+  overdue: boolean;
   /** A task for everyone: how many of its copies are done. */
   group: { done: number; total: number } | null;
   who: {
@@ -720,15 +726,18 @@ export class TaskService {
       assigneesOf.set(copy.group_id, list);
     }
     const marks = new Map<string, TaskDoneMark>();
+    const now = new Date();
     for (const task of tasks) {
       const summary = task.group_id ? groups.get(task.group_id) : undefined;
       const group = summary
         ? { done: summary.done, total: summary.total }
         : null;
+      const done = group
+        ? group.total > 0 && group.done >= group.total
+        : task.status === TaskStatus.COMPLETED;
       marks.set(task.id, {
-        done: group
-          ? group.total > 0 && group.done >= group.total
-          : task.status === TaskStatus.COMPLETED,
+        done,
+        overdue: !done && isPastDue(task, now),
         group,
         who: summary
           ? {

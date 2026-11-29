@@ -59,7 +59,7 @@ export class MeetingActionItemTasksController {
   @VerifySessionLocally()
   @ApiOperation({
     summary:
-      'Which action items of posted minutes became tasks, and whether each is done. Empty for a draft. A caller with `tasks:manage` also gets each task’s id and who it went to (#6051)',
+      'Which action items of posted minutes became tasks, who has each and whether it is to do, overdue or done, for anyone who may read the minutes (#6245). Empty for a draft. A caller with `tasks:manage` also gets each task’s id (#6051)',
   })
   @ApiOkResponse({ type: MeetingActionItemTaskDto, isArray: true })
   async list(
@@ -67,8 +67,9 @@ export class MeetingActionItemTasksController {
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<MeetingActionItemTaskDto[]> {
-    // Who may read every task may be told which task and whose (#6051);
-    // everyone else sees only the done mark (`tasks.md` § Visibility).
+    // Every minutes reader is told who has each task and where it stands
+    // (#6245); only who may read every task is told which task (#6051,
+    // `tasks.md` § Visibility).
     const withTask = await this.rbac.memberHasAnyPermission(chapterId, userId, [
       SystemPermissions.TASKS_MANAGE,
     ]);
