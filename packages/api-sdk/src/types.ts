@@ -4553,6 +4553,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/albums": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the chapter's albums, newest first, each with its cover and how many photos it has */
+        get: operations["PhotoAlbumController_list_v1"];
+        put?: never;
+        /** Make an album; any member can */
+        post: operations["PhotoAlbumController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/albums/upload-urls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signed upload URLs for photos to add to an album, each with one for its smaller copy when asked */
+        post: operations["PhotoAlbumController_uploadUrls_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/albums/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The channels photos can be pulled from: those the whole chapter can read */
+        get: operations["PhotoAlbumController_channels_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/albums/channels/{channelId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of a channel's photos, newest first. Refused for a channel not open to the whole chapter */
+        get: operations["PhotoAlbumController_channelPhotos_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/albums/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One album with its photos */
+        get: operations["PhotoAlbumController_get_v1"];
+        put?: never;
+        post?: never;
+        /** Delete an album and the photos uploaded into it; chat's photos stay in chat. Its creator, or `albums:manage` */
+        delete: operations["PhotoAlbumController_remove_v1"];
+        options?: never;
+        head?: never;
+        /** Rename an album or change its cover: its creator, or `albums:manage` */
+        patch: operations["PhotoAlbumController_update_v1"];
+        trace?: never;
+    };
+    "/v1/albums/{id}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add uploaded photos and photos from an open channel to the end of an album; any member can */
+        post: operations["PhotoAlbumController_addPhotos_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/albums/{id}/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a photo from an album: its creator, or `albums:manage`. An uploaded photo's file is deleted; a chat photo stays in chat */
+        delete: operations["PhotoAlbumController_removePhoto_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chat/timeout": {
         parameters: {
             query?: never;
@@ -12772,6 +12894,181 @@ export interface components {
         SetChapterGroupMembersDto: {
             /** @description The group's whole member list, as `users.id`s of members of the chapter. Replaces the list, all or none. */
             member_ids: string[];
+        };
+        AlbumPhotoImageDto: {
+            /** @description Short-lived signed URL for the full photo. It forces a download when opened directly; draw it in an image element. */
+            url: string;
+            /** @description Short-lived signed URL for a smaller copy, for grids. Null when the photo has none; draw `url` then. */
+            preview_url: string | null;
+            width: number | null;
+            height: number | null;
+            /** @description A ThumbHash (base64) to draw while the photo loads. */
+            thumbhash: string | null;
+        };
+        PhotoAlbumSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @description Photos the caller sees in it. A photo pulled from a channel that has since closed to part of the chapter, or by someone the caller blocked, is not counted. */
+            photo_count: number;
+            /** @description The cover: the photo chosen as cover while it shows, else the first one added. Null for an album with nothing to show. */
+            cover: components["schemas"]["AlbumPhotoImageDto"] | null;
+            /** Format: uuid */
+            created_by: string | null;
+            /** @description Whether the caller may rename it, change its cover, remove its photos and delete it: its creator, or a holder of `albums:manage`. */
+            can_edit: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CreatePhotoAlbumDto: {
+            title: string;
+        };
+        AlbumPhotoDto: {
+            /** @description Short-lived signed URL for the full photo. It forces a download when opened directly; draw it in an image element. */
+            url: string;
+            /** @description Short-lived signed URL for a smaller copy, for grids. Null when the photo has none; draw `url` then. */
+            preview_url: string | null;
+            width: number | null;
+            height: number | null;
+            /** @description A ThumbHash (base64) to draw while the photo loads. */
+            thumbhash: string | null;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description `upload`: uploaded into the album. `chat`: pulled from a channel; it leaves the album when its message is deleted.
+             * @enum {string}
+             */
+            source: "upload" | "chat";
+            /**
+             * Format: uuid
+             * @description Who added it to the album.
+             */
+            added_by: string | null;
+            /**
+             * Format: uuid
+             * @description For a `chat` photo, the channel it was posted in.
+             */
+            channel_id: string | null;
+            /**
+             * Format: uuid
+             * @description For a `chat` photo, the message it was posted with.
+             */
+            message_id: string | null;
+            /**
+             * Format: date-time
+             * @description When it was added.
+             */
+            created_at: string;
+        };
+        PhotoAlbumDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /**
+             * Format: uuid
+             * @description The photo the album shows as its cover: the chosen one while it shows, else the first. Null when it has no photos.
+             */
+            cover_photo_id: string | null;
+            /** @description Whether a photo was chosen as cover, rather than the first. */
+            cover_chosen: boolean;
+            /** Format: uuid */
+            created_by: string | null;
+            /** @description Whether the caller may rename it, change its cover, remove its photos and delete it. */
+            can_edit: boolean;
+            /** @description Its photos in the order they were added. */
+            photos: components["schemas"]["AlbumPhotoDto"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AlbumUploadFileDto: {
+            /** @description Original filename */
+            filename: string;
+            /** @description MIME type: a JPEG, PNG, GIF or WebP image */
+            content_type: string;
+            /** @description File size in bytes, if known. Refused against the upload size ceiling when present. */
+            size_bytes?: number;
+            /** @description Also mint an upload URL for a smaller JPEG copy, drawn in grids. The client makes the copy. */
+            with_preview?: boolean;
+        };
+        RequestAlbumUploadUrlsDto: {
+            files: components["schemas"]["AlbumUploadFileDto"][];
+        };
+        AlbumUploadTicketDto: {
+            /** @description Short-lived signed URL; PUT the photo to it. */
+            upload_url: string;
+            /** @description Send back as `storage_path` when adding. */
+            storage_path: string;
+            /** @description Signed URL for the smaller JPEG copy, when asked for and minted. */
+            preview_upload_url: string | null;
+            /** @description Send back as `preview_storage_path` once the copy is uploaded. */
+            preview_storage_path: string | null;
+        };
+        AlbumUploadTicketsDto: {
+            /** @description One per file, in the order asked. */
+            tickets: components["schemas"]["AlbumUploadTicketDto"][];
+        };
+        AlbumSourceChannelDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        ChannelPhotoDto: {
+            /** @description Short-lived signed URL for the full photo. It forces a download when opened directly; draw it in an image element. */
+            url: string;
+            /** @description Short-lived signed URL for a smaller copy, for grids. Null when the photo has none; draw `url` then. */
+            preview_url: string | null;
+            width: number | null;
+            height: number | null;
+            /** @description A ThumbHash (base64) to draw while the photo loads. */
+            thumbhash: string | null;
+            /**
+             * Format: uuid
+             * @description The attachment, to send as `chat_attachment_ids`.
+             */
+            attachment_id: string;
+            /** Format: uuid */
+            message_id: string;
+            /**
+             * Format: date-time
+             * @description When it was posted.
+             */
+            created_at: string;
+        };
+        ChannelPhotosPageDto: {
+            photos: components["schemas"]["ChannelPhotoDto"][];
+            /**
+             * Format: date-time
+             * @description Pass as `before` for the next page; null when this is the last.
+             */
+            next_before: string | null;
+        };
+        UpdatePhotoAlbumDto: {
+            title?: string;
+            /**
+             * Format: uuid
+             * @description A photo in the album to show as its cover, or null to go back to the first photo.
+             */
+            cover_photo_id?: string | null;
+        };
+        AlbumUploadedPhotoDto: {
+            /** @description The `storage_path` its ticket gave. */
+            storage_path: string;
+            /** @description The `preview_storage_path` its ticket gave, once the copy is uploaded. Any other path is ignored. */
+            preview_storage_path?: string | null;
+            width?: number | null;
+            height?: number | null;
+            /** @description A ThumbHash of the photo, base64. A malformed one is dropped. */
+            thumbhash?: string | null;
+        };
+        AddAlbumPhotosDto: {
+            /** @description Photos uploaded through `POST /v1/albums/upload-urls`. */
+            uploads?: components["schemas"]["AlbumUploadedPhotoDto"][];
+            /** @description Photos posted in a channel the whole chapter can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped. */
+            chat_attachment_ids?: string[];
         };
         ChatTimeoutStateDto: {
             /**
@@ -26594,6 +26891,316 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterGroupDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PhotoAlbumController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoAlbumSummaryDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PhotoAlbumController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePhotoAlbumDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoAlbumDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PhotoAlbumController_uploadUrls_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestAlbumUploadUrlsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlbumUploadTicketsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PhotoAlbumController_channels_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlbumSourceChannelDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PhotoAlbumController_channelPhotos_v1: {
+        parameters: {
+            query?: {
+                /** @description Only photos posted before this time (the previous page’s `next_before`). */
+                before?: string;
+            };
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelPhotosPageDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PhotoAlbumController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoAlbumDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PhotoAlbumController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PhotoAlbumController_update_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePhotoAlbumDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoAlbumDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PhotoAlbumController_addPhotos_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddAlbumPhotosDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoAlbumDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PhotoAlbumController_removePhoto_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoAlbumDto"];
                 };
             };
             /** @description Error */

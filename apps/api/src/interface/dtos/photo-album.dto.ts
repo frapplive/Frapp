@@ -1,0 +1,403 @@
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ALBUM_ADD_MAX,
+  ALBUM_TITLE_MAX_LENGTH,
+} from '@repo/validation';
+
+/** Largest photo edge the API keeps as display metadata, in pixels. */
+const PHOTO_EDGE_MAX = 20000;
+
+// ── Reads ────────────────────────────────────────────────────────────────
+
+/** One photo's image as a reader draws it. */
+export class AlbumPhotoImageDto {
+  @ApiProperty({
+    description:
+      'Short-lived signed URL for the full photo. It forces a download when opened directly; draw it in an image element.',
+  })
+  url: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Short-lived signed URL for a smaller copy, for grids. Null when the photo has none; draw `url` then.',
+  })
+  preview_url: string | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  width: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  height: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'A ThumbHash (base64) to draw while the photo loads.',
+  })
+  thumbhash: string | null;
+}
+
+/** An album on the Photos page (`GET /v1/albums`). */
+export class PhotoAlbumSummaryDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  title: string;
+
+  @ApiProperty({
+    description:
+      'Photos the caller sees in it. A photo pulled from a channel that has since closed to part of the chapter, or by someone the caller blocked, is not counted.',
+  })
+  photo_count: number;
+
+  @ApiProperty({
+    type: AlbumPhotoImageDto,
+    nullable: true,
+    description:
+      'The cover: the photo chosen as cover while it shows, else the first one added. Null for an album with nothing to show.',
+  })
+  cover: AlbumPhotoImageDto | null;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  created_by: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether the caller may rename it, change its cover, remove its photos and delete it: its creator, or a holder of `albums:manage`.',
+  })
+  can_edit: boolean;
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
+
+  @ApiProperty({ format: 'date-time' })
+  updated_at: string;
+}
+
+/** One photo in an album. */
+export class AlbumPhotoDto extends AlbumPhotoImageDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({
+    enum: ['upload', 'chat'],
+    description:
+      '`upload`: uploaded into the album. `chat`: pulled from a channel; it leaves the album when its message is deleted.',
+  })
+  source: 'upload' | 'chat';
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Who added it to the album.',
+  })
+  added_by: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'For a `chat` photo, the channel it was posted in.',
+  })
+  channel_id: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'For a `chat` photo, the message it was posted with.',
+  })
+  message_id: string | null;
+
+  @ApiProperty({ format: 'date-time', description: 'When it was added.' })
+  created_at: string;
+}
+
+/** One album with its photos (`GET /v1/albums/:id`). */
+export class PhotoAlbumDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  title: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The photo the album shows as its cover: the chosen one while it shows, else the first. Null when it has no photos.',
+  })
+  cover_photo_id: string | null;
+
+  @ApiProperty({
+    description: 'Whether a photo was chosen as cover, rather than the first.',
+  })
+  cover_chosen: boolean;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  created_by: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether the caller may rename it, change its cover, remove its photos and delete it.',
+  })
+  can_edit: boolean;
+
+  @ApiProperty({
+    type: AlbumPhotoDto,
+    isArray: true,
+    description: 'Its photos in the order they were added.',
+  })
+  photos: AlbumPhotoDto[];
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
+
+  @ApiProperty({ format: 'date-time' })
+  updated_at: string;
+}
+
+/** A channel the whole chapter can read, for "Add from a channel". */
+export class AlbumSourceChannelDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  name: string;
+}
+
+/** One photo posted in a channel. */
+export class ChannelPhotoDto extends AlbumPhotoImageDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The attachment, to send as `chat_attachment_ids`.',
+  })
+  attachment_id: string;
+
+  @ApiProperty({ format: 'uuid' })
+  message_id: string;
+
+  @ApiProperty({ format: 'date-time', description: 'When it was posted.' })
+  created_at: string;
+}
+
+/** A page of a channel's photos, newest first. */
+export class ChannelPhotosPageDto {
+  @ApiProperty({ type: ChannelPhotoDto, isArray: true })
+  photos: ChannelPhotoDto[];
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'Pass as `before` for the next page; null when this is the last.',
+  })
+  next_before: string | null;
+}
+
+export class ChannelPhotosQueryDto {
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Only photos posted before this time (the previous page’s `next_before`).',
+  })
+  @IsOptional()
+  @IsDateString()
+  before?: string;
+}
+
+// ── Writes ───────────────────────────────────────────────────────────────
+
+export class CreatePhotoAlbumDto {
+  @ApiProperty({ maxLength: ALBUM_TITLE_MAX_LENGTH })
+  @IsString()
+  @Matches(/\S/, { message: 'title must not be blank' })
+  @MaxLength(ALBUM_TITLE_MAX_LENGTH)
+  title: string;
+}
+
+export class UpdatePhotoAlbumDto {
+  @ApiPropertyOptional({ maxLength: ALBUM_TITLE_MAX_LENGTH })
+  @IsOptional()
+  @IsString()
+  @Matches(/\S/, { message: 'title must not be blank' })
+  @MaxLength(ALBUM_TITLE_MAX_LENGTH)
+  title?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'A photo in the album to show as its cover, or null to go back to the first photo.',
+  })
+  // `null` is a value here (back to the first photo); only an absent key is
+  // "no change".
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @IsUUID()
+  cover_photo_id?: string | null;
+}
+
+export class AlbumUploadFileDto {
+  @ApiProperty({ description: 'Original filename' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
+  filename: string;
+
+  @ApiProperty({ description: 'MIME type: a JPEG, PNG, GIF or WebP image' })
+  @IsString()
+  @MaxLength(255)
+  content_type: string;
+
+  @ApiPropertyOptional({
+    description:
+      'File size in bytes, if known. Refused against the upload size ceiling when present.',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(2_147_483_647)
+  size_bytes?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Also mint an upload URL for a smaller JPEG copy, drawn in grids. The client makes the copy.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  with_preview?: boolean;
+}
+
+export class RequestAlbumUploadUrlsDto {
+  @ApiProperty({ type: [AlbumUploadFileDto], maxItems: ALBUM_ADD_MAX })
+  @IsArray()
+  @ArrayMaxSize(ALBUM_ADD_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => AlbumUploadFileDto)
+  files: AlbumUploadFileDto[];
+}
+
+export class AlbumUploadTicketDto {
+  @ApiProperty({ description: 'Short-lived signed URL; PUT the photo to it.' })
+  upload_url: string;
+
+  @ApiProperty({ description: 'Send back as `storage_path` when adding.' })
+  storage_path: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Signed URL for the smaller JPEG copy, when asked for and minted.',
+  })
+  preview_upload_url: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Send back as `preview_storage_path` once the copy is uploaded.',
+  })
+  preview_storage_path: string | null;
+}
+
+export class AlbumUploadTicketsDto {
+  @ApiProperty({
+    type: AlbumUploadTicketDto,
+    isArray: true,
+    description: 'One per file, in the order asked.',
+  })
+  tickets: AlbumUploadTicketDto[];
+}
+
+export class AlbumUploadedPhotoDto {
+  @ApiProperty({ description: 'The `storage_path` its ticket gave.' })
+  @IsString()
+  @MaxLength(1024)
+  storage_path: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'The `preview_storage_path` its ticket gave, once the copy is uploaded. Any other path is ignored.',
+  })
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @IsString()
+  @MaxLength(1024)
+  preview_storage_path?: string | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @IsInt()
+  @Min(1)
+  @Max(PHOTO_EDGE_MAX)
+  width?: number | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @IsInt()
+  @Min(1)
+  @Max(PHOTO_EDGE_MAX)
+  height?: number | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'A ThumbHash of the photo, base64. A malformed one is dropped.',
+  })
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @IsString()
+  @MaxLength(64)
+  thumbhash?: string | null;
+}
+
+export class AddAlbumPhotosDto {
+  @ApiPropertyOptional({
+    type: [AlbumUploadedPhotoDto],
+    description: 'Photos uploaded through `POST /v1/albums/upload-urls`.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(ALBUM_ADD_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => AlbumUploadedPhotoDto)
+  uploads?: AlbumUploadedPhotoDto[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Photos posted in a channel the whole chapter can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(ALBUM_ADD_MAX)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  chat_attachment_ids?: string[];
+}

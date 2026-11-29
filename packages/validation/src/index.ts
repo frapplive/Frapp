@@ -242,6 +242,8 @@ export * from "./permissions";
 export * from "./personal-settings";
 export * from "./phone";
 export * from "./phone-reach";
+// Photos' album limits (#6263).
+export * from "./photo-albums";
 // What each points category is called, and the officer action's one name,
 // on web and phone (#5950).
 export * from "./point-category";

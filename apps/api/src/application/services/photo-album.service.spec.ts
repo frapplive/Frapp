@@ -1,0 +1,572 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { ALBUM_PHOTOS_MAX, CHANNEL_PHOTOS_PAGE } from '@repo/validation';
+import { PhotoAlbumService, albumUploadPrefix } from './photo-album.service';
+import type { IPhotoAlbumRepository } from '#domain/repositories/photo-album.repository.interface';
+import type { IStorageProvider } from '#domain/adapters/storage.interface';
+import type {
+  PhotoAlbum,
+  PullableChatAttachment,
+  VisibleAlbumPhoto,
+} from '#domain/entities/photo-album.entity';
+import type { RbacService } from './rbac.service';
+import type { ChatBlockService } from './chat-block.service';
+
+const CHAPTER = 'ch-1';
+const CREATOR = 'u-creator';
+const MEMBER = 'u-member';
+const BLOCKED = 'u-blocked';
+const ALBUM = 'al-1';
+const PREFIX = albumUploadPrefix(CHAPTER);
+
+const OPEN = { type: 'PUBLIC', who_can_see: null, is_audit_log: false };
+
+function album(extra: Partial<PhotoAlbum> = {}): PhotoAlbum {
+  return {
+    id: ALBUM,
+    chapter_id: CHAPTER,
+    title: 'Formal',
+    cover_photo_id: null,
+    created_by: CREATOR,
+    created_at: '2026-11-01T00:00:00Z',
+    updated_at: '2026-11-01T00:00:00Z',
+    ...extra,
+  };
+}
+
+function shown(id: string, extra: Partial<VisibleAlbumPhoto> = {}) {
+  return {
+    id,
+    album_id: ALBUM,
+    added_by: CREATOR,
+    created_at: '2026-11-02T00:00:00Z',
+    bucket: 'photos',
+    storage_path: `${PREFIX}${id}/a.jpg`,
+    preview_storage_path: `${PREFIX}${id}/preview/preview.jpg`,
+    width: 4,
+    height: 3,
+    thumbhash: null,
+    chat_attachment_id: null,
+    channel_id: null,
+    message_id: null,
+    sender_id: null,
+    ...extra,
+  } satisfies VisibleAlbumPhoto;
+}
+
+function pullable(
+  id: string,
+  extra: Partial<PullableChatAttachment> = {},
+): PullableChatAttachment {
+  return {
+    id,
+    content_type: 'image/jpeg',
+    external_url: null,
+    channel: OPEN,
+    message_is_deleted: false,
+    ...extra,
+  };
+}
+
+describe('PhotoAlbumService (#6263)', () => {
+  let repo: jest.Mocked<IPhotoAlbumRepository>;
+  let storage: jest.Mocked<
+    Pick<
+      IStorageProvider,
+      | 'getSignedDownloadUrls'
+      | 'getSignedUploadUrl'
+      | 'listFiles'
+      | 'deleteFiles'
+    >
+  >;
+  let rbac: { memberHasAnyPermission: jest.Mock };
+  let blocks: { listBlockedUserIds: jest.Mock };
+  let service: PhotoAlbumService;
+
+  beforeEach(() => {
+    repo = {
+      listSummaries: jest.fn().mockResolvedValue([]),
+      findById: jest.fn().mockResolvedValue(album()),
+      create: jest.fn(),
+      update: jest.fn().mockResolvedValue(album()),
+      delete: jest.fn().mockResolvedValue([]),
+      findVisiblePhotos: jest.fn().mockResolvedValue([]),
+      countPhotos: jest.fn().mockResolvedValue(0),
+      findPulledAttachmentIds: jest.fn().mockResolvedValue([]),
+      insertPhotos: jest.fn().mockResolvedValue([]),
+      deletePhoto: jest.fn(),
+      findPullableAttachments: jest.fn().mockResolvedValue([]),
+      findOpenChannels: jest.fn().mockResolvedValue([]),
+      findChannel: jest.fn().mockResolvedValue(OPEN),
+      findChannelPhotos: jest.fn().mockResolvedValue([]),
+    };
+    storage = {
+      getSignedDownloadUrls: jest.fn(
+        async (bucket: string, paths: string[]) =>
+          Object.fromEntries(
+            paths.map((path) => [path, `https://signed/${bucket}/${path}`]),
+          ),
+      ),
+      getSignedUploadUrl: jest.fn(
+        async (_bucket: string, path: string) => `https://upload/${path}`,
+      ),
+      listFiles: jest.fn(async (_bucket: string, folder: string) => [
+        `${folder}/a.jpg`,
+      ]),
+      deleteFiles: jest.fn().mockResolvedValue(undefined),
+    };
+    rbac = { memberHasAnyPermission: jest.fn().mockResolvedValue(false) };
+    blocks = { listBlockedUserIds: jest.fn().mockResolvedValue([BLOCKED]) };
+    service = new PhotoAlbumService(
+      repo,
+      storage as unknown as IStorageProvider,
+      rbac as unknown as RbacService,
+      blocks as unknown as ChatBlockService,
+    );
+  });
+
+  describe('reading', () => {
+    it("lists albums with a signed cover, hiding the reader's blocked members", async () => {
+      repo.listSummaries.mockResolvedValue([
+        {
+          id: ALBUM,
+          title: 'Formal',
+          created_by: CREATOR,
+          created_at: '2026-11-01T00:00:00Z',
+          updated_at: '2026-11-01T00:00:00Z',
+          photo_count: 3,
+          cover_id: 'p1',
+          cover_bucket: 'chat',
+          cover_storage_path: 'chat/p1.jpg',
+          cover_preview_storage_path: 'chat/preview/preview.jpg',
+          cover_width: 4,
+          cover_height: 3,
+          cover_thumbhash: null,
+        },
+      ]);
+
+      const [summary] = await service.list(CHAPTER, MEMBER);
+
+      expect(repo.listSummaries).toHaveBeenCalledWith(CHAPTER, [BLOCKED]);
+      expect(summary.cover).toEqual({
+        url: 'https://signed/chat/chat/p1.jpg',
+        preview_url: 'https://signed/chat/chat/preview/preview.jpg',
+        width: 4,
+        height: 3,
+        thumbhash: null,
+      });
+      // Signed as a forced download, as chat's files are.
+      expect(storage.getSignedDownloadUrls).toHaveBeenCalledWith(
+        'chat',
+        expect.any(Array),
+        expect.any(Number),
+        true,
+      );
+      expect(summary.can_edit).toBe(false);
+    });
+
+    it('lets the creator, and an albums:manage holder, edit', async () => {
+      repo.listSummaries.mockResolvedValue([
+        {
+          id: ALBUM,
+          title: 'Formal',
+          created_by: CREATOR,
+          created_at: '',
+          updated_at: '',
+          photo_count: 0,
+          cover_id: null,
+          cover_bucket: null,
+          cover_storage_path: null,
+          cover_preview_storage_path: null,
+          cover_width: null,
+          cover_height: null,
+          cover_thumbhash: null,
+        },
+      ]);
+
+      expect((await service.list(CHAPTER, CREATOR))[0].can_edit).toBe(true);
+      rbac.memberHasAnyPermission.mockResolvedValue(true);
+      expect((await service.list(CHAPTER, MEMBER))[0].can_edit).toBe(true);
+      expect(rbac.memberHasAnyPermission).toHaveBeenCalledWith(
+        CHAPTER,
+        MEMBER,
+        ['albums:manage'],
+      );
+    });
+
+    it('answers 404 for an album the chapter does not have', async () => {
+      repo.findById.mockResolvedValue(null);
+
+      await expect(service.get(ALBUM, CHAPTER, MEMBER)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('covers with the first photo until one is chosen, and with the chosen one while it shows', async () => {
+      repo.findVisiblePhotos.mockResolvedValue([shown('p1'), shown('p2')]);
+
+      expect(await service.get(ALBUM, CHAPTER, MEMBER)).toMatchObject({
+        cover_photo_id: 'p1',
+        cover_chosen: false,
+      });
+
+      repo.findById.mockResolvedValue(album({ cover_photo_id: 'p2' }));
+      expect(await service.get(ALBUM, CHAPTER, MEMBER)).toMatchObject({
+        cover_photo_id: 'p2',
+        cover_chosen: true,
+      });
+
+      // A chosen cover that no longer shows (its message was deleted, its
+      // channel closed) falls back to the first photo.
+      repo.findById.mockResolvedValue(album({ cover_photo_id: 'gone' }));
+      expect(await service.get(ALBUM, CHAPTER, MEMBER)).toMatchObject({
+        cover_photo_id: 'p1',
+        cover_chosen: false,
+      });
+    });
+
+    it('marks pulled photos as chat and leaves out one whose file cannot be signed', async () => {
+      repo.findVisiblePhotos.mockResolvedValue([
+        shown('p1', {
+          bucket: 'chat',
+          storage_path: 'chat/p1.jpg',
+          preview_storage_path: null,
+          chat_attachment_id: 'att-1',
+          channel_id: 'chan-1',
+          message_id: 'msg-1',
+        }),
+        shown('p2'),
+      ]);
+      storage.getSignedDownloadUrls.mockImplementation(
+        async (bucket: string, paths: string[]) =>
+          bucket === 'photos'
+            ? {}
+            : Object.fromEntries(paths.map((path) => [path, `u:${path}`])),
+      );
+
+      const view = await service.get(ALBUM, CHAPTER, MEMBER);
+
+      expect(view.photos.map((p) => [p.id, p.source, p.preview_url])).toEqual([
+        ['p1', 'chat', null],
+      ]);
+    });
+  });
+
+  describe('who may change an album', () => {
+    it('refuses a member who neither made it nor holds albums:manage', async () => {
+      await expect(
+        service.update(ALBUM, CHAPTER, MEMBER, { title: 'Mine now' }),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(service.remove(ALBUM, CHAPTER, MEMBER)).rejects.toThrow(
+        ForbiddenException,
+      );
+      await expect(
+        service.removePhoto(ALBUM, CHAPTER, MEMBER, 'p1'),
+      ).rejects.toThrow(ForbiddenException);
+      expect(repo.update).not.toHaveBeenCalled();
+      expect(repo.delete).not.toHaveBeenCalled();
+      expect(repo.deletePhoto).not.toHaveBeenCalled();
+    });
+
+    it('lets the creator rename it', async () => {
+      await service.update(ALBUM, CHAPTER, CREATOR, { title: '  Spring  ' });
+
+      expect(repo.update).toHaveBeenCalledWith(ALBUM, CHAPTER, {
+        title: 'Spring',
+      });
+    });
+
+    it('lets an albums:manage holder delete anyone’s album, and deletes its uploads with their previews', async () => {
+      rbac.memberHasAnyPermission.mockResolvedValue(true);
+      repo.delete.mockResolvedValue([
+        { storage_path: `${PREFIX}u1/a.jpg`, preview_storage_path: null },
+      ]);
+
+      await service.remove(ALBUM, CHAPTER, MEMBER);
+
+      expect(storage.deleteFiles).toHaveBeenCalledWith('photos', [
+        `${PREFIX}u1/a.jpg`,
+        `${PREFIX}u1/preview/preview.jpg`,
+      ]);
+    });
+
+    it('still answers when the files cannot be deleted', async () => {
+      repo.delete.mockResolvedValue([
+        { storage_path: `${PREFIX}u1/a.jpg`, preview_storage_path: null },
+      ]);
+      storage.deleteFiles.mockRejectedValue(new Error('storage down'));
+
+      await expect(
+        service.remove(ALBUM, CHAPTER, CREATOR),
+      ).resolves.toBeUndefined();
+    });
+
+    it('takes a cover only from the photos the album shows, and null back to the first', async () => {
+      repo.findVisiblePhotos.mockResolvedValue([shown('p1')]);
+
+      await expect(
+        service.update(ALBUM, CHAPTER, CREATOR, { cover_photo_id: 'other' }),
+      ).rejects.toThrow(BadRequestException);
+
+      await service.update(ALBUM, CHAPTER, CREATOR, { cover_photo_id: 'p1' });
+      await service.update(ALBUM, CHAPTER, CREATOR, { cover_photo_id: null });
+
+      expect(repo.update.mock.calls.map((call) => call[2])).toEqual([
+        { cover_photo_id: 'p1' },
+        { cover_photo_id: null },
+      ]);
+    });
+
+    it("removing a chat photo leaves chat's file alone", async () => {
+      repo.deletePhoto.mockResolvedValue({
+        id: 'p1',
+        album_id: ALBUM,
+        chapter_id: CHAPTER,
+        added_by: MEMBER,
+        storage_path: null,
+        preview_storage_path: null,
+        chat_attachment_id: 'att-1',
+        width: null,
+        height: null,
+        thumbhash: null,
+        created_at: '',
+      });
+
+      await service.removePhoto(ALBUM, CHAPTER, CREATOR, 'p1');
+
+      expect(storage.deleteFiles).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('adding photos', () => {
+    it('lets any member add, uploads first and then chat photos', async () => {
+      repo.findPullableAttachments.mockResolvedValue([pullable('att-1')]);
+
+      await service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+        uploads: [
+          {
+            storage_path: `${PREFIX}u1/a.jpg`,
+            preview_storage_path: `${PREFIX}u1/preview/preview.jpg`,
+            width: 4,
+            height: 3,
+            thumbhash: 'AAAA',
+          },
+        ],
+        chat_attachment_ids: ['att-1'],
+      });
+
+      expect(repo.insertPhotos).toHaveBeenCalledWith(CHAPTER, ALBUM, MEMBER, [
+        {
+          storage_path: `${PREFIX}u1/a.jpg`,
+          preview_storage_path: `${PREFIX}u1/preview/preview.jpg`,
+          width: 4,
+          height: 3,
+          thumbhash: 'AAAA',
+        },
+        { chat_attachment_id: 'att-1' },
+      ]);
+    });
+
+    it('refuses a chat photo from a channel not open to the whole chapter', async () => {
+      for (const channel of [
+        { type: 'PRIVATE', who_can_see: null, is_audit_log: false },
+        { type: 'ROLE_GATED', who_can_see: ['role:r1'], is_audit_log: false },
+        { type: 'PUBLIC', who_can_see: null, is_audit_log: true },
+      ]) {
+        repo.findPullableAttachments.mockResolvedValue([
+          pullable('att-1', { channel }),
+        ]);
+
+        await expect(
+          service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+            chat_attachment_ids: ['att-1'],
+          }),
+        ).rejects.toThrow(ForbiddenException);
+      }
+      expect(repo.insertPhotos).not.toHaveBeenCalled();
+    });
+
+    it('refuses a chat attachment that is gone, deleted, not a photo or from another chapter', async () => {
+      for (const found of [
+        [],
+        [pullable('att-1', { message_is_deleted: true })],
+        [pullable('att-1', { content_type: 'application/pdf' })],
+        [pullable('att-1', { external_url: 'https://cdn.example/x.png' })],
+      ]) {
+        repo.findPullableAttachments.mockResolvedValue(found);
+
+        await expect(
+          service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+            chat_attachment_ids: ['att-1'],
+          }),
+        ).rejects.toThrow(BadRequestException);
+      }
+    });
+
+    it('skips a chat photo the album already holds', async () => {
+      repo.findPullableAttachments.mockResolvedValue([
+        pullable('att-1'),
+        pullable('att-2'),
+      ]);
+      repo.findPulledAttachmentIds.mockResolvedValue(['att-1']);
+
+      await service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+        chat_attachment_ids: ['att-1', 'att-2'],
+      });
+
+      expect(repo.insertPhotos).toHaveBeenCalledWith(CHAPTER, ALBUM, MEMBER, [
+        { chat_attachment_id: 'att-2' },
+      ]);
+    });
+
+    it("refuses an upload path outside the chapter's photos folder or never uploaded", async () => {
+      await expect(
+        service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+          uploads: [{ storage_path: 'chapters/other/photos/u1/a.jpg' }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      storage.listFiles.mockResolvedValue([]);
+      await expect(
+        service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+          uploads: [{ storage_path: `${PREFIX}u1/a.jpg` }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(repo.insertPhotos).not.toHaveBeenCalled();
+    });
+
+    it('drops a preview path that is not the one minted for that photo, and a malformed thumbhash', async () => {
+      await service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+        uploads: [
+          {
+            storage_path: `${PREFIX}u1/a.jpg`,
+            preview_storage_path: `${PREFIX}u2/preview/preview.jpg`,
+            thumbhash: '<script>',
+          },
+        ],
+      });
+
+      expect(repo.insertPhotos.mock.calls[0][3]).toEqual([
+        {
+          storage_path: `${PREFIX}u1/a.jpg`,
+          preview_storage_path: null,
+          width: null,
+          height: null,
+          thumbhash: null,
+        },
+      ]);
+    });
+
+    it('refuses an add that would take the album past its cap', async () => {
+      repo.countPhotos.mockResolvedValue(ALBUM_PHOTOS_MAX);
+
+      await expect(
+        service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+          uploads: [{ storage_path: `${PREFIX}u1/a.jpg` }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('refuses an empty add, and says so when a racing write took a photo first', async () => {
+      await expect(
+        service.addPhotos(ALBUM, CHAPTER, MEMBER, {}),
+      ).rejects.toThrow(BadRequestException);
+
+      repo.insertPhotos.mockResolvedValue('duplicate');
+      await expect(
+        service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+          uploads: [{ storage_path: `${PREFIX}u1/a.jpg` }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('pulling from a channel', () => {
+    it("lists an open channel's photos newest first, with a cursor on a full page", async () => {
+      const rows = Array.from({ length: CHANNEL_PHOTOS_PAGE }, (_, i) => ({
+        id: `att-${i}`,
+        message_id: `msg-${i}`,
+        bucket: 'chat',
+        storage_path: `chat/${i}.jpg`,
+        preview_storage_path: null,
+        width: null,
+        height: null,
+        thumbhash: null,
+        sender_id: CREATOR,
+        created_at: `2026-11-01T00:00:${String(59 - i).padStart(2, '0')}Z`,
+      }));
+      repo.findChannelPhotos.mockResolvedValue(rows);
+
+      const page = await service.listChannelPhotos(
+        CHAPTER,
+        MEMBER,
+        'chan-1',
+        null,
+      );
+
+      expect(repo.findChannelPhotos).toHaveBeenCalledWith(
+        CHAPTER,
+        'chan-1',
+        null,
+        CHANNEL_PHOTOS_PAGE,
+        [BLOCKED],
+      );
+      expect(page.photos[0]).toMatchObject({
+        attachment_id: 'att-0',
+        message_id: 'msg-0',
+      });
+      expect(page.next_before).toBe(rows[rows.length - 1].created_at);
+    });
+
+    it('refuses a channel not open to the whole chapter, and 404s one the chapter lacks', async () => {
+      repo.findChannel.mockResolvedValue({
+        type: 'PRIVATE',
+        who_can_see: null,
+        is_audit_log: false,
+      });
+      await expect(
+        service.listChannelPhotos(CHAPTER, MEMBER, 'chan-1', null),
+      ).rejects.toThrow(ForbiddenException);
+
+      repo.findChannel.mockResolvedValue(null);
+      await expect(
+        service.listChannelPhotos(CHAPTER, MEMBER, 'chan-1', null),
+      ).rejects.toThrow(NotFoundException);
+      expect(repo.findChannelPhotos).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('upload URLs', () => {
+    it('mints each under the chapter photos folder, with its preview beside it', async () => {
+      const { tickets } = await service.requestUploadUrls(CHAPTER, [
+        {
+          filename: 'party.jpg',
+          content_type: 'image/jpeg',
+          with_preview: true,
+        },
+      ]);
+
+      expect(tickets[0].storage_path.startsWith(PREFIX)).toBe(true);
+      expect(tickets[0].preview_storage_path).toBe(
+        `${tickets[0].storage_path.slice(0, tickets[0].storage_path.lastIndexOf('/'))}/preview/preview.jpg`,
+      );
+      expect(storage.getSignedUploadUrl).toHaveBeenCalledWith(
+        'photos',
+        tickets[0].storage_path,
+        'image/jpeg',
+      );
+    });
+
+    it('refuses a file that is not a photo', async () => {
+      await expect(
+        service.requestUploadUrls(CHAPTER, [
+          { filename: 'notes.pdf', content_type: 'application/pdf' },
+        ]),
+      ).rejects.toThrow(BadRequestException);
+      expect(storage.getSignedUploadUrl).not.toHaveBeenCalled();
+    });
+  });
+});

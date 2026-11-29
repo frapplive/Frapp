@@ -24,6 +24,7 @@ import type {
   BackworkResource,
   BirthdayPost,
   CalendarFeed,
+  ChannelPhotoAttachment,
   ChannelReadReceipt,
   Chapter,
   ChapterActivationMilestone,
@@ -117,6 +118,9 @@ import type {
   Notification,
   NotificationPreference,
   OpenTask,
+  PhotoAlbum,
+  PhotoAlbumPhoto,
+  PhotoAlbumSummary,
   PledgeClass,
   PledgeClassAssignment,
   Pnm,
@@ -158,6 +162,7 @@ import type {
   User,
   UserAiConsent,
   UserSettings,
+  VisibleAlbumPhoto,
 } from '#domain/entities';
 import type {
   RushCandidateContact,
@@ -327,6 +332,8 @@ export interface Database {
       notification_preferences: TableDefinition<NotificationPreference>;
       notifications: TableDefinition<Notification>;
       open_tasks: TableDefinition<OpenTask>;
+      photo_album_photos: TableDefinition<PhotoAlbumPhoto>;
+      photo_albums: TableDefinition<PhotoAlbum>;
       pnm_council_registrations: TableDefinition<PnmCouncilRegistration>;
       pnm_duplicate_dismissals: TableDefinition<PnmDuplicateDismissal>;
       pnm_interests: TableDefinition<PnmInterest>;
@@ -535,6 +542,21 @@ export interface Database {
           p_clamp?: boolean;
         };
         Returns: BackworkCourse;
+      };
+      /**
+       * `20261129223009` (#6263). A channel's image attachments, newest
+       * first, for Photos' "Add from a channel"; only a channel open to the
+       * whole chapter answers. Service role only.
+       */
+      channel_photo_attachments: {
+        Args: {
+          p_chapter_id: string;
+          p_channel_id: string;
+          p_before: string | null;
+          p_limit: number;
+          p_hidden_user_ids: string[];
+        };
+        Returns: ChannelPhotoAttachment[];
       };
       /** `20261112170000` (#4314) — who the chapter's chat index holds or left out. */
       chat_corpus_authors: {
@@ -1262,6 +1284,14 @@ export interface Database {
         };
         Returns: PredictionMarket;
       };
+      /**
+       * `20261129223009` (#6263). Every album of the chapter with the photo
+       * count and cover the reader sees; service role only.
+       */
+      photo_album_summaries: {
+        Args: { p_chapter_id: string; p_hidden_user_ids: string[] };
+        Returns: PhotoAlbumSummary[];
+      };
       /** `20261116135639` (#5133) — one stake, locked on the staker then the market. */
       place_prediction_stake: {
         Args: {
@@ -1831,6 +1861,20 @@ export interface Database {
           p_user_id: string | null;
         };
         Returns: Json;
+      };
+      /**
+       * `20261129223009` (#6263). An album's photos as a member sees them
+       * (every album's with `p_album_id` null): uploads, and pulled photos
+       * whose message stands in a channel still open to the whole chapter;
+       * none by an author in `p_hidden_user_ids`. Service role only.
+       */
+      visible_photo_album_photos: {
+        Args: {
+          p_chapter_id: string;
+          p_album_id: string | null;
+          p_hidden_user_ids: string[];
+        };
+        Returns: VisibleAlbumPhoto[];
       };
       /** `20261116135639` (#5133) — refunds every stake; a paid market's payouts are reversed first. */
       void_prediction_market: {
