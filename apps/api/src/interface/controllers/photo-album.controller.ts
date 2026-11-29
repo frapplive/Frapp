@@ -150,7 +150,7 @@ export class PhotoAlbumController {
   @Patch(':id')
   @ApiOperation({
     summary:
-      "Rename an album or change its cover: its creator, or `albums:manage`",
+      'Rename an album or change its cover: its creator, or `albums:manage`',
   })
   @ApiOkResponse({ type: PhotoAlbumDto })
   update(
@@ -181,8 +181,8 @@ export class PhotoAlbumController {
   @FeatureEvent(
     'album-photos-added',
     ({ body }: FeatureEventInput<AddAlbumPhotosDto>) => ({
-      upload_count: body.uploads?.length ?? 0,
-      chat_count: body.chat_attachment_ids?.length ?? 0,
+      upload_count: body?.uploads?.length ?? 0,
+      chat_count: body?.chat_attachment_ids?.length ?? 0,
     }),
   )
   @ApiOperation({

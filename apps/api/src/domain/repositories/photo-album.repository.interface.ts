@@ -98,9 +98,7 @@ export interface IPhotoAlbumRepository {
     ids: readonly string[],
   ): Promise<PullableChatAttachment[]>;
   /** The chapter's channels open to the whole chapter, by name. */
-  findOpenChannels(
-    chapterId: string,
-  ): Promise<{ id: string; name: string }[]>;
+  findOpenChannels(chapterId: string): Promise<{ id: string; name: string }[]>;
   /**
    * One channel's own fields, for the open-to-the-chapter check; `null` when
    * the chapter has no such channel.

@@ -2,7 +2,6 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
-  IsBoolean,
   IsDateString,
   IsInt,
   IsOptional,
@@ -18,10 +17,8 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  ALBUM_ADD_MAX,
-  ALBUM_TITLE_MAX_LENGTH,
-} from '@repo/validation';
+import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
+import { ALBUM_ADD_MAX, ALBUM_TITLE_MAX_LENGTH } from '@repo/validation';
 
 /** Largest photo edge the API keeps as display metadata, in pixels. */
 const PHOTO_EDGE_MAX = 20000;
@@ -223,7 +220,8 @@ export class ChannelPhotosPageDto {
 export class ChannelPhotosQueryDto {
   @ApiPropertyOptional({
     format: 'date-time',
-    description: 'Only photos posted before this time (the previous page’s `next_before`).',
+    description:
+      'Only photos posted before this time (the previous page’s `next_before`).',
   })
   @IsOptional()
   @IsDateString()
@@ -289,7 +287,7 @@ export class AlbumUploadFileDto {
       'Also mint an upload URL for a smaller JPEG copy, drawn in grids. The client makes the copy.',
   })
   @IsOptional()
-  @IsBoolean()
+  @IsStrictBoolean()
   with_preview?: boolean;
 }
 
@@ -369,7 +367,8 @@ export class AlbumUploadedPhotoDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    description: 'A ThumbHash of the photo, base64. A malformed one is dropped.',
+    description:
+      'A ThumbHash of the photo, base64. A malformed one is dropped.',
   })
   @ValidateIf((_object, value) => value !== undefined && value !== null)
   @IsString()

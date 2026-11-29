@@ -104,11 +104,10 @@ describe('PhotoAlbumService (#6263)', () => {
       findChannelPhotos: jest.fn().mockResolvedValue([]),
     };
     storage = {
-      getSignedDownloadUrls: jest.fn(
-        async (bucket: string, paths: string[]) =>
-          Object.fromEntries(
-            paths.map((path) => [path, `https://signed/${bucket}/${path}`]),
-          ),
+      getSignedDownloadUrls: jest.fn(async (bucket: string, paths: string[]) =>
+        Object.fromEntries(
+          paths.map((path) => [path, `https://signed/${bucket}/${path}`]),
+        ),
       ),
       getSignedUploadUrl: jest.fn(
         async (_bucket: string, path: string) => `https://upload/${path}`,

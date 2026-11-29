@@ -224,7 +224,7 @@ export class PhotoAlbumService {
     if (!channel) throw new NotFoundException('Channel not found');
     if (!isOpenToWholeChapter(channel)) {
       throw new ForbiddenException(
-        "Photos can only come from a channel the whole chapter can read",
+        'Photos can only come from a channel the whole chapter can read',
       );
     }
     const hidden = await this.chatBlocks.listBlockedUserIds(chapterId, userId);
@@ -571,7 +571,7 @@ export class PhotoAlbumService {
       }
       if (!isOpenToWholeChapter(row.channel)) {
         throw new ForbiddenException(
-          "Photos can only come from a channel the whole chapter can read",
+          'Photos can only come from a channel the whole chapter can read',
         );
       }
     }

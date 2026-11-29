@@ -875,6 +875,8 @@ const BUCKET_WRITERS = new Set([
   '20261112210000_meeting_recordings.sql',
   // Creates the private `tasks` bucket for task photos (#4565); never `chat`.
   '20261113040005_task_photos.sql',
+  // Creates the private `photos` bucket for album uploads (#6263); never `chat`.
+  '20261129223009_photo_albums.sql',
 ]);
 
 // ── Readers ──────────────────────────────────────────────────────────────
