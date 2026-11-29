@@ -336,14 +336,16 @@ function load(permissions: string[]) {
     readActivityCards: stub(CARD_READS),
     findAllActionsOnMessages: stub([]),
     linksListFor: stub([]),
-    remindersListFor: stub([]),
     membersByChapter: stub([]),
     findByUserAndChapter: stub({ user_id: ME, role_ids: ['role-member'] }),
     findByUserForEvents: stub([]),
-    findUnreadStart: stub(null),
+    // The caller's reminders (due and waiting), snoozes and unread start:
+    // one function call (#6061).
+    readMember: stub({ reminders: [], snoozes: [], unread_since: null }),
     findReads: stub([]),
-    findSnoozes: stub([]),
   };
+  // Presents the reminder rows the member read returned; it reads nothing.
+  const remindersListFor = stub([]);
   const service = new ActivityService(
     taskService,
     { findByChapterFiltered: reads.findByChapterFiltered } as never,
@@ -359,7 +361,7 @@ function load(permissions: string[]) {
       getAlumniRoleId: reads.getAlumniRoleId,
     } as never,
     { listFor: reads.linksListFor } as never,
-    { listFor: reads.remindersListFor } as never,
+    { listFor: remindersListFor } as never,
     { readActivityCards: reads.readActivityCards } as never,
     { findAllActionsOnMessages: reads.findAllActionsOnMessages } as never,
     userRepo as never,
@@ -368,11 +370,7 @@ function load(permissions: string[]) {
       findByUserAndChapter: reads.findByUserAndChapter,
     } as never,
     { findByUserForEvents: reads.findByUserForEvents } as never,
-    {
-      findUnreadStart: reads.findUnreadStart,
-      findReads: reads.findReads,
-      findSnoozes: reads.findSnoozes,
-    } as never,
+    { readMember: reads.readMember, findReads: reads.findReads } as never,
     { readersOf: jest.fn() } as never,
     // Meetings rows (#5949) are their own service's reads, not counted here.
     {
@@ -413,7 +411,10 @@ describe('ActivityService reads per load (#5746)', () => {
   // scans (the chapter's polls, the caller's own, sign-ups and forms) and the
   // votes, claims and form answers on them in one call too: 15 for the page
   // in this seed became 12, with a voted poll, a claimed sheet and an
-  // answered form in it (which before cost up to 3 reads more).
+  // answered form in it (which before cost up to 3 reads more). Its next
+  // slice read the caller's reminders (two reads), snoozes and unread start
+  // in one call: 13 real requests (the reminders counted once here) became
+  // 10.
   it('an officer with tasks:manage: the task section in 1 request', async () => {
     const page = load([
       SystemPermissions.MEMBERS_VIEW,
@@ -437,7 +438,7 @@ describe('ActivityService reads per load (#5746)', () => {
         p_limit: 25,
       },
     });
-    expect(page.taskRequests + page.otherReads).toBe(12);
+    expect(page.taskRequests + page.otherReads).toBe(10);
     // What the page shows is what it showed before.
     expect(
       view.needs_you.tasks.map((task) => [task.title, task.group?.total]),
@@ -478,7 +479,7 @@ describe('ActivityService reads per load (#5746)', () => {
     // Their tasks with this week's done ones, and the group, in one call
     // that reads nothing of anyone else's.
     expect(page.taskRequests).toBe(1);
-    expect(page.taskRequests + page.otherReads).toBe(12);
+    expect(page.taskRequests + page.otherReads).toBe(10);
     expect(page.harness.rpcCalls[0].args).toEqual(
       expect.objectContaining({ p_user_id: ME, p_can_manage: false }),
     );

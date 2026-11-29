@@ -18,6 +18,7 @@ import {
 import { ACTIVITY_ITEM_READ_REPOSITORY } from '#domain/repositories/activity-item-read.repository.interface';
 import type {
   ActivityItemRef,
+  ActivityMemberReads,
   IActivityItemReadRepository,
 } from '#domain/repositories/activity-item-read.repository.interface';
 import type {
@@ -78,7 +79,10 @@ import {
   defaultWeekStart,
 } from './activity-standing.service';
 import type { ActivityLink, ChatReads } from './activity-link.service';
-import { ChatReminderService } from './chat-reminder.service';
+import {
+  ChatReminderService,
+  REMINDER_LIST_LIMIT,
+} from './chat-reminder.service';
 import type { ActivityReminder } from './chat-reminder.service';
 import { displayNamesById } from './display-names';
 import { maskBlockedMessages } from './chat-block-mask';
@@ -1127,9 +1131,20 @@ export class ActivityService {
         cards: true,
       }));
 
-    // The member's snoozes, read beside the sections. A failure serves
-    // nothing as snoozed rather than failing the page.
-    const snoozesRead = this.readSnoozes(chapterId, userId, now);
+    // The member's own rows (reminders, snoozes, unread start), one function
+    // call (#6061 step 2) read beside the sections. Each reader settles its
+    // own failure, as each separate read did: the reminders section is served
+    // empty and named `unavailable`, nothing is served as snoozed, and no row
+    // reads as unread.
+    const memberRead = this.readRepo.readMember(chapterId, userId, {
+      now: nowDate.toISOString(),
+      snoozesEndedAfter: new Date(now - SNOOZE_LOOKBACK_MS).toISOString(),
+      reminderLimit: REMINDER_LIST_LIMIT,
+    });
+    // Attach a handler now: the readers below await it only after the
+    // sections settle, and a rejection must never sit unhandled until then.
+    memberRead.catch(() => undefined);
+    const snoozesRead = this.readSnoozes(chapterId, memberRead, now);
 
     const [
       tasks,
@@ -1211,8 +1226,8 @@ export class ActivityService {
       ),
       // The member's own, and chat has no module switch.
       this.settle('reminders', chapterId, () =>
-        chatReads().then((reads) =>
-          this.reminderService.listFor(chapterId, userId, now, reads),
+        Promise.all([chatReads(), memberRead]).then(([reads, member]) =>
+          this.reminderService.listFor(member.reminders, now, reads),
         ),
       ),
       this.settle('week_events', chapterId, () =>
@@ -1335,7 +1350,7 @@ export class ActivityService {
       // events, which Coming up's event snooze would collide with.
       minutesWaiting(myMinutes);
 
-    return this.withUnread(chapterId, userId, snoozes.ended, {
+    return this.withUnread(chapterId, userId, memberRead, snoozes.ended, {
       needs_you: {
         tasks: awakeFirst(myTasks).slice(0, LIST_LIMIT),
         task_confirmations: awakeFirst(confirmations).slice(0, LIST_LIMIT),
@@ -1444,16 +1459,12 @@ export class ActivityService {
    */
   private async readSnoozes(
     chapterId: string,
-    userId: string,
+    memberRead: Promise<ActivityMemberReads>,
     now: number,
   ): Promise<Snoozes> {
     let rows: ActivityItemSnooze[];
     try {
-      rows = await this.readRepo.findSnoozes(
-        chapterId,
-        userId,
-        new Date(now - SNOOZE_LOOKBACK_MS).toISOString(),
-      );
+      rows = (await memberRead).snoozes;
     } catch (error) {
       reportCaughtFailure(this.logger, {
         level: 'warning',
@@ -1517,12 +1528,13 @@ export class ActivityService {
   private async withUnread(
     chapterId: string,
     userId: string,
+    memberRead: Promise<ActivityMemberReads>,
     cameBack: Map<string, number>,
     view: ActivityView,
   ): Promise<ActivityView> {
     let unreadSince: string | null;
     try {
-      unreadSince = await this.readRepo.findUnreadStart(chapterId, userId);
+      unreadSince = (await memberRead).unread_since;
     } catch (error) {
       this.reportUnreadFailure(chapterId, error);
       return view;
