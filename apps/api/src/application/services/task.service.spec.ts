@@ -1300,6 +1300,27 @@ describe('TaskService', () => {
         done: false,
         overdue: true,
       });
+
+      // Overdue follows the open copies' dues, not the linked copy's: the
+      // linked copy is late but confirmed, the open one was given more time.
+      mockTaskRepo.findGroupCopies.mockResolvedValue([
+        copyOf('user-1', { ...past, status: TaskStatus.COMPLETED }),
+        copyOf('user-2'),
+      ]);
+      const extended = await service.doneMarks('ch-1', ['copy-user-1']);
+      expect(extended.get('copy-user-1')).toMatchObject({
+        done: false,
+        overdue: false,
+      });
+      // And the other way round: the linked copy is open and not yet due,
+      // another open copy is past its own.
+      mockTaskRepo.findByIds.mockResolvedValue([copyOf('user-1')]);
+      mockTaskRepo.findGroupCopies.mockResolvedValue([
+        copyOf('user-1'),
+        copyOf('user-2', past),
+      ]);
+      const late = await service.doneMarks('ch-1', ['copy-user-1']);
+      expect(late.get('copy-user-1')?.overdue).toBe(true);
     });
 
     it('finds one live copy of a group whose linked copy is gone (copyOfGroups, #6062)', async () => {

@@ -165,6 +165,21 @@ describe("minutesActionRows", () => {
     expect(rows[0]?.mine).toBe(true);
   });
 
+  it("follows the task's named people once an item is one, else the minutes' owner (#6245)", () => {
+    const marks = new Map([
+      // The minutes named YOU; the task went to ME.
+      [1, { who: { assignee_ids: [ME] } }],
+      // The minutes named ME; the task went to YOU.
+      [2, { who: { assignee_ids: [YOU] } }],
+      // A task for a role names nobody: the minutes' owner stands.
+      [3, { who: { assignee_ids: [] } }],
+    ]);
+    const mine = minutesActionRows(items, ME, marks)
+      .filter((row) => row.mine)
+      .map((row) => row.item.text);
+    expect(mine).toEqual(["Book venue"]);
+  });
+
   it("marks nothing as the reader's without a reader", () => {
     expect(minutesActionRows(items, null).some((row) => row.mine)).toBe(false);
   });
@@ -227,7 +242,7 @@ describe("the read helpers both apps share (#5562)", () => {
         done: false,
         overdue: true,
       }),
-    ).toBe("Sam · Due Fri, Nov 21 · Overdue");
+    ).toBe("Sam · Overdue");
     expect(
       minutesActionMeta({
         owner: "Sam",

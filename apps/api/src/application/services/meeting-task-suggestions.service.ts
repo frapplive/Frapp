@@ -80,7 +80,8 @@ export interface ActionItemTask {
 }
 
 /** Where an action item's task stands, as the minutes say it (#6245). */
-export type ActionItemTaskStatus = 'todo' | 'overdue' | 'done';
+export const ACTION_ITEM_TASK_STATUSES = ['todo', 'overdue', 'done'] as const;
+export type ActionItemTaskStatus = (typeof ACTION_ITEM_TASK_STATUSES)[number];
 
 function statusOf(mark: TaskDoneMark): ActionItemTaskStatus {
   return mark.done ? 'done' : mark.overdue ? 'overdue' : 'todo';

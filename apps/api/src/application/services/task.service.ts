@@ -196,8 +196,9 @@ export interface TaskListOptions {
 export interface TaskDoneMark {
   done: boolean;
   /**
-   * Not done and past its due (#6245): the task's own due, which every copy
-   * of a group shares, so a group is overdue while any copy is still open.
+   * Not done and past its due (#6245). A task for everyone is overdue while
+   * any copy not done is past its own due, as the board files its tile
+   * (copies' dues can differ after an extension or a one-copy edit).
    */
   overdue: boolean;
   /** A task for everyone: how many of its copies are done. */
@@ -705,8 +706,8 @@ export class TaskService {
    * Whether each of these tasks is done, by task id, in two reads whatever
    * the count: a task for everyone is done once every copy is (#4295 step 3),
    * and comes with its counts. Tasks that no longer exist are left out. For
-   * the checkboxes on posted minutes; `who` (who it went to) is for the
-   * callers that may show it, an officer who manages tasks (#6051).
+   * the checkboxes on posted minutes, with who each went to (#6051) and
+   * whether it is overdue (#6245), which every minutes reader is told.
    */
   async doneMarks(
     chapterId: string,
@@ -717,16 +718,21 @@ export class TaskService {
       chapterId,
       tasks,
     );
-    // Each group's people, read once however many of its copies are asked.
+    const now = new Date();
+    // Each group's people, and whether any open copy is past its due, read
+    // once however many of its copies are asked.
     const assigneesOf = new Map<string, string[]>();
+    const lateGroups = new Set<string>();
     for (const copy of copies) {
       if (!copy.group_id) continue;
       const list = assigneesOf.get(copy.group_id) ?? [];
       list.push(copy.assignee_id);
       assigneesOf.set(copy.group_id, list);
+      if (copy.status !== TaskStatus.COMPLETED && isPastDue(copy, now)) {
+        lateGroups.add(copy.group_id);
+      }
     }
     const marks = new Map<string, TaskDoneMark>();
-    const now = new Date();
     for (const task of tasks) {
       const summary = task.group_id ? groups.get(task.group_id) : undefined;
       const group = summary
@@ -737,7 +743,9 @@ export class TaskService {
         : task.status === TaskStatus.COMPLETED;
       marks.set(task.id, {
         done,
-        overdue: !done && isPastDue(task, now),
+        overdue:
+          !done &&
+          (summary ? lateGroups.has(summary.id) : isPastDue(task, now)),
         group,
         who: summary
           ? {

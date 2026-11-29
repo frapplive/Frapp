@@ -173,9 +173,10 @@ export function minutesAttendanceDetail(
 }
 
 /**
- * An action item's line under it: who, when, whether its task is overdue
- * (#6245), and how far a task for a group has got. The same words on the
- * web and the phone, for every minutes reader.
+ * An action item's line under it: who, when, and how far a task for a group
+ * has got. The same words on the web and the phone, for every minutes
+ * reader. A task past its own due says "Overdue" in place of the day the
+ * minutes named, which the task may since have moved from (#6245).
  */
 export function minutesActionMeta(parts: {
   owner: string;
@@ -186,8 +187,11 @@ export function minutesActionMeta(parts: {
 }): string {
   return [
     parts.owner,
-    parts.dueLabel ? MINUTES_READ_COPY.due(parts.dueLabel) : null,
-    parts.overdue && !parts.done ? MINUTES_READ_COPY.overdue : null,
+    parts.overdue && !parts.done
+      ? MINUTES_READ_COPY.overdue
+      : parts.dueLabel
+        ? MINUTES_READ_COPY.due(parts.dueLabel)
+        : null,
     parts.group && !parts.done
       ? `${parts.group.done} of ${parts.group.total} done`
       : null,
@@ -332,17 +336,30 @@ export interface MinutesActionRow {
 /**
  * Action items as the checklist lists them (#5562): the reader's own first,
  * then the ones with a due day, soonest first, then the rest as written.
- * Each keeps its stored place, which its task is keyed by.
+ * Each keeps its stored place, which its task is keyed by. An item made a
+ * task for named people is the reader's when they are one of them, as its
+ * line names them (#6245); otherwise it is whoever the minutes named.
  */
 export function minutesActionRows(
   items: readonly MeetingActionItem[],
   viewerId: string | null,
+  marks?: ReadonlyMap<
+    number,
+    { who?: { assignee_ids: readonly string[] } | null }
+  >,
 ): MinutesActionRow[] {
-  const rows = items.map((item, index) => ({
-    item,
-    index,
-    mine: !!viewerId && item.owner_user_id === viewerId,
-  }));
+  const rows = items.map((item, index) => {
+    const people = marks?.get(index)?.who?.assignee_ids ?? [];
+    return {
+      item,
+      index,
+      mine:
+        !!viewerId &&
+        (people.length > 0
+          ? people.includes(viewerId)
+          : item.owner_user_id === viewerId),
+    };
+  });
   const rank = (row: MinutesActionRow) =>
     row.mine ? 0 : row.item.due_date ? 1 : 2;
   // Undated last within a rank too: the reader's own with a due day first.

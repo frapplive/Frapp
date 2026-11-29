@@ -281,7 +281,7 @@ export function ActionChecklist({
   /** Each item's way to a task, for an officer (`useActionItemTaskRow`). */
   taskRow?: ActionItemTaskRowRenderer;
 }) {
-  const rows = minutesActionRows(items, viewerId);
+  const rows = minutesActionRows(items, viewerId, tasks);
   const mineCount = rows.filter((row) => row.mine).length;
   // Null until the reader picks: Mine when some are theirs, worked out each
   // render, so a viewer who loads after the minutes still opens on Mine.

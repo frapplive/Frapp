@@ -18,9 +18,10 @@ import {
   TASK_TITLE_MAX_LENGTH,
   type TaskGroupAudience,
 } from '@repo/validation';
-import type {
-  ActionItemTask,
-  ActionItemTaskStatus,
+import {
+  ACTION_ITEM_TASK_STATUSES,
+  type ActionItemTask,
+  type ActionItemTaskStatus,
 } from '../../application/services/meeting-task-suggestions.service';
 
 /** A task for everyone's progress: copies done out of all of them. */
@@ -67,9 +68,6 @@ export class ActionItemTaskRefDto {
   @ApiProperty({ type: ActionItemTaskWhoDto })
   who!: ActionItemTaskWhoDto;
 }
-
-/** Where an action item's task stands (#6245). */
-export const ACTION_ITEM_TASK_STATUSES = ['todo', 'overdue', 'done'] as const;
 
 /**
  * Where an action item of posted minutes stands as a task, for the minutes'

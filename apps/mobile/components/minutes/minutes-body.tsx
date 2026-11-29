@@ -528,7 +528,7 @@ function ActionChecklist({
   const { tokens } = useFrappTheme();
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens);
-  const rows = minutesActionRows(items, viewerId);
+  const rows = minutesActionRows(items, viewerId, tasks);
   const mineCount = rows.filter((row) => row.mine).length;
   // Null until the reader picks: Mine when some are theirs, worked out each
   // render, so a viewer who loads after the minutes still opens on Mine.

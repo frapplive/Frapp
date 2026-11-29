@@ -360,6 +360,14 @@ describe("an action item's long-press on the phone (#6051)", () => {
     expect(longPressRows(tree)).toHaveLength(0);
     expect(drawnText(tree.root)).toContain("Sam Lee and Alex Kim");
     expect(drawnText(tree.root)).toContain("Overdue");
+    // A screen reader hears it first, too.
+    expect(
+      tree.root.findAll(
+        (node) =>
+          typeof node.props.accessibilityLabel === "string" &&
+          node.props.accessibilityLabel.startsWith("Overdue: Order shirts"),
+      ).length,
+    ).toBeGreaterThan(0);
   });
 
   describe("an item with no suggestion waiting (#6178)", () => {
