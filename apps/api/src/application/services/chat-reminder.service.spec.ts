@@ -170,11 +170,11 @@ describe('ChatReminderService', () => {
   });
 
   describe('listFor', () => {
-    it('lists the caller’s reminders from the page read and names the author', async () => {
+    it('lists the caller’s reminders from the member read and names the author', async () => {
       const { service } = build();
 
-      // The rows are what Activity's page read returned
-      // (`activity_page_reads`); the service only presents them.
+      // The rows are what Activity's member read returned
+      // (`activity_member_reads`); the service only presents them.
       const rows = await service.listFor([stored()], NOW.getTime(), READS);
 
       expect(rows).toEqual([

@@ -15,7 +15,8 @@ import { db, miss } from "../harness.mjs";
 //   clear it);
 // - a snooze that ended before `p_snoozes_ended_after` is left out;
 // - no unread start reads as null;
-// - only the service role may run it.
+// - only the service role may run it, and it runs as its caller
+//   (`security invoker`), so it never reads past the caller's own grants.
 try {
   const CH = "b6b6b6b6-0000-4000-8000-000000006061";
   const CH_OTHER = "b6b6b6b6-0000-4000-8000-000000016061";
@@ -112,6 +113,11 @@ try {
   ).rows
     .map((r) => `${r.role}=${r.ok}`)
     .join(" ");
+  const definer = (
+    await db.query(
+      `select prosecdef from pg_proc where oid = 'public.activity_member_reads(uuid,uuid,timestamptz,timestamptz,integer)'::regprocedure`,
+    )
+  ).rows[0].prosecdef;
   const wantGrants = roles
     .sort()
     .map((r) => `${r}=${r === "service_role"}`)
@@ -155,6 +161,11 @@ try {
       name: "only the service role may run it",
       got: grants,
       want: wantGrants,
+    },
+    {
+      name: "it runs as its caller (security invoker), not as its owner",
+      got: String(definer),
+      want: "false",
     },
   ];
   for (const s of SCENARIOS) {

@@ -15,7 +15,8 @@ const REMINDER_COLUMNS =
 /**
  * The message is embedded with a bookmark's narrow columns, since a reminder
  * row draws the same author, time and preview and opens the same way, plus
- * `metadata`, which a message with no text needs for its preview.
+ * `metadata`, which a message with no text needs for its preview. Activity's
+ * `activity_member_reads` builds the same object in SQL: change both together.
  */
 const REMINDER_MESSAGE_COLUMNS = `${BOOKMARK_MESSAGE_COLUMNS}, metadata`;
 

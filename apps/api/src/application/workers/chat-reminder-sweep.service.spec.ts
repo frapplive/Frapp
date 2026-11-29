@@ -49,7 +49,6 @@ function build(due: StoredChatMessageReminder[] = [reminder()]) {
   const reminderRepo = {
     upsert: jest.fn(),
     delete: jest.fn(),
-    findByUserAndChapter: jest.fn(),
     findDue: jest.fn().mockResolvedValue(due),
     claimDue: jest.fn().mockResolvedValue(true),
   };

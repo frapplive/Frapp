@@ -657,12 +657,13 @@ describe('ActivityService', () => {
       memberReads.reminders.mockResolvedValue(rows);
       reminderService.listFor.mockResolvedValue([due, waiting]);
 
-      const view = await service.getActivity(CHAPTER, ME, null);
+      const view = await service.getActivity(CHAPTER, ME, null, { now: NOW });
 
       expect(readRepo.readMember).toHaveBeenCalledWith(
         CHAPTER,
         ME,
-        expect.objectContaining({ reminderLimit: 50 }),
+        // Due and waiting split at the load's own time.
+        expect.objectContaining({ now: NOW.toISOString(), reminderLimit: 50 }),
       );
       expect(reminderService.listFor).toHaveBeenCalledWith(
         rows,
