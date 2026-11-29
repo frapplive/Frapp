@@ -6,15 +6,15 @@
 // makes of the answer. This proves what the function itself returns: that a
 // group with a copy not yet confirmed is kept and a finished one is not, with
 // its lowest-id open copy whole; that every capped list is cut at the limit
-// asked and ordered as its own read was, and `waiting_total` counts past the
-// cap; that one-person tasks leave out every copy; that copy states cover a
+// asked and ordered as its own read was, and `waiting_total` and
+// `items_total` count past the cap (#6253); that one-person tasks leave out every copy; that copy states cover a
 // group the caller made but holds no copy of, in their few columns only; that
 // a caller without `tasks:manage` gets their own tasks only; that `own` holds
 // what was done since the week began; and that rows come back as PostgREST
 // serves them.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack
-// with `20261128043840` applied; skips cleanly without a stack).
+// with `20261129185300` applied; skips cleanly without a stack).
 
 import { randomUUID } from 'node:crypto';
 import { SupabaseTaskRepository } from '../../src/infrastructure/supabase/repositories/supabase-task.repository';
@@ -277,6 +277,36 @@ describeIntegration(
       expect(asAssignee.waiting_total).toBe(2);
     });
 
+    it('counts what the caller assigned past the cap, never a task they gave themselves (#6253)', async () => {
+      const { data, error } = await supabase
+        .from('tasks')
+        .insert({
+          chapter_id: chapterId,
+          title: 'For myself',
+          assignee_id: officerId,
+          created_by: officerId,
+          due_date: '2026-12-01',
+        })
+        .select('id')
+        .single();
+      assertOk('own task', error);
+      try {
+        const reads = await read(officerId, true, { limit: 2 });
+
+        // Four one-person tasks for others, and Open, Half and Others: the
+        // finished group and the caller's own task are not counted.
+        expect(reads.items_total).toBe(7);
+        // Nor does the caller's own task take one of the capped slots.
+        const all = await read(officerId, true);
+        expect(all.singles.map((task) => task.title)).not.toContain(
+          'For myself',
+        );
+        expect((await read(userIds[1], false)).items_total).toBe(0);
+      } finally {
+        await supabase.from('tasks').delete().eq('id', data!.id);
+      }
+    });
+
     it('holds what was done since the week began, confirmed or not, and nothing confirmed before it', async () => {
       const [, finished] = groupIds;
       const inWeek = await read(officerId, true);
@@ -327,6 +357,7 @@ describeIntegration(
         own: [],
         waiting: [],
         waiting_total: 0,
+        items_total: 0,
         made: [],
         singles: [],
         made_groups: [],

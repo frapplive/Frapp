@@ -539,6 +539,11 @@ export interface ActivityView {
      */
     task_items: ActivityTaskItem[];
     /**
+     * How many things `task_items` would hold without its cap of 25
+     * (#6253). Clients count this rather than the rows.
+     */
+    task_items_total: number;
+    /**
      * Events the caller made that have not ended, soonest first. A recurring
      * series is one row, its next meeting. Events made before creators were
      * recorded are not here.
@@ -1174,6 +1179,7 @@ export class ActivityService {
               confirmationsWaiting: 0,
               assigned: [],
               assignedItems: [],
+              assignedItemsTotal: 0,
               doneThisWeek: 0,
               extensions: [],
             }),
@@ -1268,6 +1274,7 @@ export class ActivityService {
       confirmationsWaiting: 0,
       assigned: [],
       assignedItems: [],
+      assignedItemsTotal: 0,
       doneThisWeek: 0,
       extensions: [],
     });
@@ -1372,6 +1379,7 @@ export class ActivityService {
         polls: pollLists.mine,
         tasks: taskLists.assigned.slice(0, LIST_LIMIT),
         task_items: taskLists.assignedItems,
+        task_items_total: taskLists.assignedItemsTotal,
         events: myEvents.slice(0, LIST_LIMIT),
       },
       needs_you_count: needsYouCount,
@@ -2090,6 +2098,8 @@ export class ActivityService {
     confirmationsWaiting: number;
     assigned: ActivityTask[];
     assignedItems: ActivityTaskItem[];
+    /** How many there are in all, past the 25 read (#6253). */
+    assignedItemsTotal: number;
     /** The caller's own tasks marked done since the week began. */
     doneThisWeek: number;
     /** Requests for more time the caller can decide (#6096). */
@@ -2187,6 +2197,14 @@ export class ActivityService {
               group: activityTaskGroup(item, userId),
             },
       ),
+      // Counted past the 25 read; a database that doesn't count them yet
+      // gets the rows read, less the tasks the caller gave themselves, which
+      // clients leave out of the list too.
+      assignedItemsTotal:
+        lists.itemsTotal ??
+        madeItems.filter(
+          (item) => item.kind === 'group' || item.task.assignee_id !== userId,
+        ).length,
       doneThisWeek,
       extensions: extensions.map(
         ({ request, task }): ActivityTaskExtension => ({

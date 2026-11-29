@@ -172,10 +172,18 @@ export interface ActivityTaskReads {
   waiting_total: number;
   /** The `limit` newest tasks the caller made. */
   made: Task[];
-  /** The `limit` newest one-person tasks the caller made, not confirmed. */
+  /**
+   * The `limit` newest one-person tasks the caller made for someone else,
+   * not confirmed (#6253: one they gave themselves is in `own`).
+   */
   singles: Task[];
   /** The `limit` newest groups the caller made with a copy not confirmed. */
   made_groups: TaskGroup[];
+  /**
+   * How many `singles` and `made_groups` there are past `limit` (#6253).
+   * Absent from a database before that migration.
+   */
+  items_total?: number;
   /** The groups of every task in `own`, `waiting` and `made`. */
   row_groups: TaskGroup[];
   /** Every copy of `row_groups` and `made_groups`, by id. */

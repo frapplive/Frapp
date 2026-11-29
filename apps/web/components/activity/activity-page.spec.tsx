@@ -99,6 +99,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     }),
     activityBadgeIsAsk: actual.activityBadgeIsAsk,
     activityGroups: actual.activityGroups,
+    activityShowAllLabel: actual.activityShowAllLabel,
     activityFaceStack: actual.activityFaceStack,
     activityReview: actual.activityReview,
     activityRunningCount: actual.activityRunningCount,

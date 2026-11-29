@@ -311,6 +311,11 @@ export interface ActivityPart {
   rows: ActivityRow[];
   /** How many rows to draw before a "Show all" (`null`: all of them). */
   limit: number | null;
+  /**
+   * How many there are, for the count beside the label: the rows, or more
+   * when the read capped the list and said how many it held (#6253).
+   */
+  count: number;
 }
 
 export interface ActivityGroup {
@@ -320,6 +325,8 @@ export interface ActivityGroup {
   rows: ActivityRow[];
   /** The rows split for drawing. Empty parts are left out. */
   parts: ActivityPart[];
+  /** How many there are in all: the parts' counts, added (#6253). */
+  count: number;
   /** Sections behind this group that could not be read this time. */
   unavailable: ActivitySection[];
 }
@@ -670,7 +677,9 @@ function hoursRow(entry: ActivityHours): ActivityRow {
  * read here.
  */
 function eventAt(event: ActivityEvent, now: Date): Date | null {
-  const shape = eventTimingFieldsOf(event as unknown as Record<string, unknown>);
+  const shape = eventTimingFieldsOf(
+    event as unknown as Record<string, unknown>,
+  );
   if (!eventIsDated(shape)) return parseInstant(event.start_time);
   const first = shape.start_date
     ? parseBareDateLocalMidnight(shape.start_date)
@@ -746,7 +755,9 @@ function eventRow(
   when: RowWhen = "dated",
 ): ActivityRow {
   const needsCheckIn = activityEventNeedsCheckIn(event);
-  const shape = eventTimingFieldsOf(event as unknown as Record<string, unknown>);
+  const shape = eventTimingFieldsOf(
+    event as unknown as Record<string, unknown>,
+  );
   const dated = eventIsDated(shape);
   return {
     kind: "event",
@@ -1035,8 +1046,24 @@ function part(
   label: string | null,
   rows: ActivityRow[],
   limit: number | null,
+  total: number | null = null,
 ): ActivityPart[] {
-  return rows.length === 0 ? [] : [{ id, label, rows, limit }];
+  return rows.length === 0
+    ? []
+    : [{ id, label, rows, limit, count: Math.max(rows.length, total ?? 0) }];
+}
+
+/**
+ * The expand control under a long part: "Show all 12", or, when the read
+ * served fewer than the part counts (Tasks you assigned past 25, #6253),
+ * "Show 25 of 31", so the control never promises rows the page doesn't have.
+ */
+export function activityShowAllLabel(
+  part: Pick<ActivityPart, "rows" | "count">,
+): string {
+  return part.count > part.rows.length
+    ? `Show ${part.rows.length} of ${part.count}`
+    : `Show all ${part.rows.length}`;
 }
 
 /**
@@ -1070,27 +1097,30 @@ export function activityGroups(
     eventRow(event, "made", now),
   );
   const madeTasks = madeTaskRows(activity, now);
+  // The read serves 25 of them and says how many there are (#6253). Only
+  // with `task_items`: the total counts its rows, not `tasks`' copies.
+  const madeTaskTotal = activity.made_by_you.task_items
+    ? (activity.made_by_you.task_items_total ?? null)
+    : null;
+  const parts = [
+    ...part(
+      "tasks",
+      "Tasks you assigned",
+      madeTasks,
+      ACTIVITY_RUNNING_LIMIT,
+      madeTaskTotal,
+    ),
+    ...part("events", "Events you made", madeEvents, ACTIVITY_RUNNING_LIMIT),
+    ...part("polls", "Polls you posted", madePolls, ACTIVITY_RUNNING_LIMIT),
+  ];
 
   return [
     {
       id: "running",
       label: "Running",
       rows: [...madeTasks, ...madeEvents, ...madePolls],
-      parts: [
-        ...part(
-          "tasks",
-          "Tasks you assigned",
-          madeTasks,
-          ACTIVITY_RUNNING_LIMIT,
-        ),
-        ...part(
-          "events",
-          "Events you made",
-          madeEvents,
-          ACTIVITY_RUNNING_LIMIT,
-        ),
-        ...part("polls", "Polls you posted", madePolls, ACTIVITY_RUNNING_LIMIT),
-      ],
+      parts,
+      count: parts.reduce((sum, one) => sum + one.count, 0),
       unavailable: downFor(["tasks", "made_events", "polls"]),
     },
   ];

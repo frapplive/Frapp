@@ -255,13 +255,19 @@ export interface ActivityTaskLists {
   made: TaskView[];
   /** What the caller assigned that isn't finished, a group counted once. */
   items: AssignedTaskItem[];
+  /**
+   * How many there are in all, past the limit, less the tasks the caller gave
+   * themselves (#6253); `null` from a database that doesn't count them yet.
+   */
+  itemsTotal: number | null;
 }
 
 /**
  * What a member assigned that isn't finished, newest first, at most `limit`,
  * a task for everyone counted once however many copies it has (#5492): their
- * one-person tasks not yet confirmed and their groups with a copy not yet
- * confirmed, each read newest first and capped in SQL, then merged and cut.
+ * one-person tasks for someone else not yet confirmed (#6253) and their
+ * groups with a copy not yet confirmed, each read newest first and capped in
+ * SQL, then merged and cut.
  * A group draws every copy's state and one unconfirmed copy, whole, for what
  * the copies share (`activity_task_reads`).
  */
@@ -1346,6 +1352,8 @@ export class TaskService {
       waitingTotal: reads.waiting_total,
       made: reads.made.map(withGroup),
       items: assignedItems(reads, summaries, limit, now),
+      itemsTotal:
+        typeof reads.items_total === 'number' ? reads.items_total : null,
     };
   }
 

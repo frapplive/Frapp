@@ -36,6 +36,7 @@ import {
   activitySnoozedRows,
   activityCouldNotLoad,
   activityGroups,
+  activityShowAllLabel,
   activityNarrowedNote,
   activityReview,
   activityRunningCount,
@@ -295,7 +296,11 @@ function ActivityScreen() {
   const tasksOn = chapterRead.isSuccess === true && moduleOn("tasks");
   const openTasks = useOpenTasks({ enabled: tasksOn });
   // Pull to refresh reads the arrangement too, so an edit made on web shows.
-  const refreshPage = useRefetchAll([activity, layout, tasksOn ? openTasks : null]);
+  const refreshPage = useRefetchAll([
+    activity,
+    layout,
+    tasksOn ? openTasks : null,
+  ]);
   const refreshArchive = useRefetchAll([archive]);
   const refresh = showArchive ? refreshArchive : refreshPage;
   const saveLayout = useSaveActivityLayout();
@@ -1459,11 +1464,11 @@ function GroupPart({
         <View
           accessible
           accessibilityRole="header"
-          accessibilityLabel={`${part.label}, ${part.rows.length}`}
+          accessibilityLabel={`${part.label}, ${part.count}`}
           style={styles.partHeading}
         >
           <Text style={styles.partLabel}>{part.label}</Text>
-          <SectionCount count={part.rows.length} />
+          <SectionCount count={part.count} />
         </View>
       ) : null}
       {rows.map((row, index) => (
@@ -1483,7 +1488,7 @@ function GroupPart({
           style={styles.showAll}
         >
           <Text style={[styles.showAllText, { color: accent }]}>
-            {expanded ? "Show fewer" : `Show all ${part.rows.length}`}
+            {expanded ? "Show fewer" : activityShowAllLabel(part)}
           </Text>
         </Pressable>
       ) : null}
