@@ -123,9 +123,15 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     date: "2026-11-29",
     title: "New in this update",
     changes: [
+      "Activity's Tasks you assigned now counts every task you handed out, not just the first 25.",
+      "Everyone who can read posted minutes now sees who has each action item's task and whether it's overdue.",
+    ],
+    web: [
+      "Signing in with an email you were invited on takes you straight to your invite, without chat showing first.",
     ],
     phone: [
       "You can now record a meeting even where Frapp can't write recordings out: the audio stays on your phone for a week so you can listen back, and you can have it written out later once that's turned on.",
+      "Opening the app with no connection after a while away no longer signs you out; it picks your session back up once you're online.",
     ],
   },
   {
