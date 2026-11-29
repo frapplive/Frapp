@@ -27,7 +27,10 @@ import {
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
 import { PageActions, PageViews } from "@/components/layout/page-actions";
-import { HeaderSearch } from "@/components/shared/header-search";
+import {
+  HEADER_SEARCH_FOLD_BELOW,
+  HeaderSearch,
+} from "@/components/shared/header-search";
 import { ChartNoAxesColumn, Columns3, List } from "lucide-react";
 import {
   DropdownMenu,
@@ -80,9 +83,6 @@ type RushView = "all" | "follow_up";
  * hysteresis, so they unfold again only from a page 40px wider.
  */
 const VIEWS_FOLD_BELOW = 528;
-
-/** The page width (a 52rem header) below which search folds and the count goes. */
-const SEARCH_FOLD_BELOW = 784;
 
 const LAYOUT_GLYPHS = {
   grid: Columns3,
@@ -195,8 +195,9 @@ function AddressedRushPage() {
     useIsNarrow<HTMLDivElement>(VIEWS_FOLD_BELOW);
   const foldViews = narrowMeasured === true;
   // Below a 52rem header the count goes and search folds to its glyph.
-  const [searchRef, narrowSearchMeasured] =
-    useIsNarrow<HTMLDivElement>(SEARCH_FOLD_BELOW);
+  const [searchRef, narrowSearchMeasured] = useIsNarrow<HTMLDivElement>(
+    HEADER_SEARCH_FOLD_BELOW,
+  );
   const narrowSearch = narrowSearchMeasured === true;
   // One box, measured against both widths.
   const measureRef = useCallback(

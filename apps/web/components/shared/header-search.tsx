@@ -11,6 +11,13 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
+ * The page width (a 52rem header) below which a header's search folds to its
+ * glyph and its count goes: one number for every page that folds them
+ * (Recruitment, the Directory).
+ */
+export const HEADER_SEARCH_FOLD_BELOW = 784;
+
+/**
  * A page header's search field, which folds to a glyph on a narrow pane
  * (beside chat) and opens into its field when pressed, the way Events' did
  * first (#5560) and Rush's does (2026-11-24). One copy, so the two behave

@@ -305,6 +305,13 @@ vi.mock("@/lib/providers/chapter-presence-provider", () => ({
   }),
 }));
 
+// jsdom measures every box at 0, so the page reads as wide unless a test
+// says the pane is narrow (`useIsNarrow`), as Recruitment's spec does.
+const narrowPane = vi.hoisted(() => ({ current: null as boolean | null }));
+vi.mock("@/lib/use-is-narrow", () => ({
+  useIsNarrow: () => [() => undefined, narrowPane.current],
+}));
+
 vi.mock("@/lib/hooks/use-toast", () => ({
   useToast: () => ({ toast: vi.fn() }),
 }));
@@ -379,6 +386,7 @@ import { cardFilledContainers } from "@/tests/card-surfaces";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  narrowPane.current = null;
   mockOffline.value = false;
   Object.assign(membersRead, read(MEMBERS));
   Object.assign(searchRead, read([]));
@@ -1125,6 +1133,51 @@ describe("Directory on the greenfield shell", () => {
     expect(selectAll()).toBeNull();
     expect(first).toHaveFocus();
   });
+
+  it("leaves focus where it is when the selection empties from elsewhere", async () => {
+    const user = userEvent.setup();
+    render(<MembersDirectory />);
+    const [first] = screen.getAllByRole("checkbox", {
+      name: /^Select (?!all)/,
+    });
+    await user.click(first!);
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+
+    // A search that drops the ticked member empties the visible selection
+    // while the member is typing: the caret stays in the field.
+    Object.assign(searchRead, read([MEMBERS[1]]));
+    const field = screen.getByRole("searchbox");
+    await user.type(field, "grace");
+    expect(await screen.findByText(/^1 matching/)).toBeInTheDocument();
+    expect(screen.queryByText(/selected$/)).toBeNull();
+    expect(field).toHaveFocus();
+  });
+
+  it("keeps the header's search mounted while a search loads", async () => {
+    const user = userEvent.setup();
+    render(<MembersDirectory />);
+    Object.assign(searchRead, { ...read(undefined), isLoading: true });
+    const field = screen.getByRole("searchbox");
+    await user.type(field, "gr");
+    // The rows draw as skeletons; the field, and the caret, stay.
+    expect(screen.getByRole("searchbox")).toBe(field);
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue("gr");
+  });
+
+  it("folds the header beside chat: no count, search as its glyph", () => {
+    narrowPane.current = true;
+    render(<MembersDirectory />);
+    expect(screen.queryByText(/^\d+ members?$/)).toBeNull();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Search members" }),
+    ).toBeInTheDocument();
+
+    narrowPane.current = false;
+    render(<MembersDirectory />);
+    expect(screen.getByText("2 members")).toBeInTheDocument();
+  });
 });
 
 describe("Directory in a council (#5933)", () => {
@@ -1189,9 +1242,12 @@ describe("Actives on a chapter with alumni", () => {
 
     expect(await screen.findByText(/^2 matching/)).toBeInTheDocument();
     expect(screen.getByText("Charles Whitmore III")).toBeInTheDocument();
-    // The field names its reach: a search spans both views.
+    // The field and the list name their reach: a search spans both views.
     expect(
       screen.getByRole("searchbox", { name: "Search actives and alumni" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Actives and alumni" }),
     ).toBeInTheDocument();
   });
 
@@ -1445,7 +1501,7 @@ describe("MembersDirectory standings (#5950)", () => {
     await pick(user, "Sort", "Most points");
 
     expect(standings.asked.at(-1)).toEqual(["points", "semester"]);
-    // The standing and its period stay in sight on the count line.
+    // The standing and its period stay in sight on a line under the header.
     expect(screen.getByText("Most points · This semester")).toBeInTheDocument();
     const rows = screen.getAllByRole("button", { name: /^ranked / });
     expect(rows[0]).toHaveAccessibleName(/^ranked 1, Grace Hopper/);

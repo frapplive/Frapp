@@ -80,6 +80,7 @@ function read(data: unknown, refetch = vi.fn()) {
 }
 
 const state = vi.hoisted(() => ({
+  council: false,
   chapterId: "c-1" as string | null,
   search: [] as unknown[],
   pending: false,
@@ -229,6 +230,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 // The back row paints the chapter accent; its value is back-row.spec.tsx's.
 vi.mock("@/lib/chapter-branding", () => ({
   useChapterBranding: () => ({ accent: "#CB9FFF" }),
+}));
+
+// A chapter unless a test makes the tenant a council (#5933).
+vi.mock("@/lib/tenant-kind", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/tenant-kind")>()),
+  useIsCouncil: () => state.council,
 }));
 
 // Stubbed so the header needs none of the chapter-branding hooks they call.
@@ -457,6 +464,7 @@ function alumniField(tree: ReactTestRenderer, label: string) {
 }
 
 beforeEach(() => {
+  state.council = false;
   state.phoneReach = null;
   state.pickable = [];
   state.chapterId = "c-1";
@@ -668,6 +676,19 @@ describe("s13 Directory on a chapter with alumni (#2484)", () => {
     act(() => field.onChangeText("r"));
 
     expect(listed(tree)).toEqual(["Charles Whitmore III", "Marcus Reid"]);
+    // The views step aside while a search looks across both lists (#5577).
+    expect(
+      headerElement(tree, (el) => (el.type as unknown) === ViewLabels),
+    ).toBeNull();
+  });
+
+  it("draws no views for a council, which has no alumni (#5933)", () => {
+    state.council = true;
+    const tree = render();
+    expect(
+      headerElement(tree, (el) => (el.type as unknown) === ViewLabels),
+    ).toBeNull();
+    expect(listed(tree)).toEqual(["Andre Silva", "Marcus Reid"]);
   });
 });
 

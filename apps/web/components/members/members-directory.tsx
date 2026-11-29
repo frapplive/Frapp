@@ -38,7 +38,10 @@ import { Button } from "@/components/ui/button";
 import { FOCUS_RING_OFFSET } from "@/components/ui/focus";
 import { IconButton } from "@/components/ui/icon-button";
 import { PageActions } from "@/components/layout/page-actions";
-import { HeaderSearch } from "@/components/shared/header-search";
+import {
+  HEADER_SEARCH_FOLD_BELOW,
+  HeaderSearch,
+} from "@/components/shared/header-search";
 import { useIsNarrow } from "@/lib/use-is-narrow";
 import { FilterChip } from "@/components/shared/filter-chip";
 import { type FilterRow } from "@repo/hooks/filter-rows";
@@ -127,9 +130,6 @@ import {
 } from "@/components/members/directory-skeleton";
 
 const PAGE_SIZE = 25;
-
-/** The page width (a 52rem header) below which search folds and the count goes. */
-const SEARCH_FOLD_BELOW = 784;
 
 type SortKey = "name" | "role" | "points" | "service" | "order";
 type SortDir = "asc" | "desc";
@@ -691,7 +691,8 @@ export function MembersDirectory() {
   });
 
   // A standing and its period stay in sight with the Filter menu closed, on
-  // the count line, as the sort chip named them until #5739.
+  // one caption line under the header, as the sort chip named them until
+  // #5739.
   const standingLine = standingsMetric
     ? `${sortOptions.find((o) => o.value === effectiveSort)?.label ?? ""} · ${standingsPeriodLabel}`
     : null;
@@ -897,7 +898,9 @@ export function MembersDirectory() {
 
   // Below a 52rem page the header's count goes and its search folds to a
   // glyph (`HeaderSearch`), as Recruitment's does beside chat.
-  const [pageRef, narrowMeasured] = useIsNarrow<HTMLElement>(SEARCH_FOLD_BELOW);
+  const [pageRef, narrowMeasured] = useIsNarrow<HTMLElement>(
+    HEADER_SEARCH_FOLD_BELOW,
+  );
   const narrow = narrowMeasured === true;
   const canInvite = can("members:invite", viewerPermissions);
 
@@ -913,9 +916,11 @@ export function MembersDirectory() {
     if (!had || selectedCount > 0) return;
     const focused = document.activeElement;
     if (focused && focused !== document.body) return;
+    // Without scrolling: a refetch can empty the selection too (a ticked
+    // member moved to Alumni), and that mustn't jump the page.
     listRef.current
       ?.querySelector<HTMLInputElement>('input[type="checkbox"]')
-      ?.focus();
+      ?.focus({ preventScroll: true });
   }, [selectedCount]);
   // Looked up in the unfiltered response, not in `sortedMembers`. The sheet
   // stays open after a role save, and the save refetches the list, so a member
@@ -1141,7 +1146,10 @@ export function MembersDirectory() {
     );
   }
 
-  if (activeQuery.isLoading) {
+  // The roster's first load only. A search in flight keeps the section, and
+  // with it the header's search field, mounted (its rows draw as skeletons
+  // below), so typing never loses the caret to a remount.
+  if (membersQuery.isLoading && !usingSearch) {
     return <MembersRosterSkeleton />;
   }
 
@@ -1184,7 +1192,10 @@ export function MembersDirectory() {
   return (
     <section
       ref={pageRef}
-      aria-label={isCouncil ? "Members" : "Actives"}
+      // A search spans both views (see `members` above), so say so.
+      aria-label={
+        isCouncil ? "Members" : usingSearch ? "Actives and alumni" : "Actives"
+      }
       className="space-y-3"
     >
       {deadMember !== null ? (

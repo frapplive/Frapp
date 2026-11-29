@@ -13,6 +13,7 @@ import {
 import { DIRECTORY_COPY, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import { useMemo, useState } from "react";
+import { ListFilter } from "lucide-react";
 import { SearchGlyph } from "@/components/members/directory-glyphs";
 import { useAlumni, useMemberDisplayNames } from "@repo/hooks";
 import { memberLabel } from "@repo/hooks/display-names";
@@ -23,6 +24,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EYEBROW } from "@/components/ui/typography";
 import { PageActions } from "@/components/layout/page-actions";
+import { HEADER_SEARCH_FOLD_BELOW } from "@/components/shared/header-search";
+import { useIsNarrow } from "@/lib/use-is-narrow";
 import { anyReadUncached } from "@/components/shared/async-states";
 // The nested family for everything that replaces the *list*, on the reasoning
 // `members-directory.tsx` spells out: the whole-screen variants paint `--card`,
@@ -127,6 +130,17 @@ export function AlumniDirectory() {
   // and "nothing matched what you asked for" — the two states the board draws
   // separately (`3b`), which this screen used to answer with one string.
   const filtered = Object.values(committed).some(Boolean);
+  const filterCount = Object.values(committed).filter(Boolean).length;
+  // The year, city and company form waits behind the header's Filter button,
+  // as the phone's Alumni Filters chip keeps it (#5577), so the alumni start
+  // right under the header. Folded away, the filters still apply and the
+  // button counts them.
+  const [formOpen, setFormOpen] = useState(false);
+  // Below a 52rem page the header's count goes, as on the Actives view.
+  const [pageRef, narrowMeasured] = useIsNarrow<HTMLElement>(
+    HEADER_SEARCH_FOLD_BELOW,
+  );
+  const narrow = narrowMeasured === true;
 
   function applyFilters(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -193,7 +207,7 @@ export function AlumniDirectory() {
   }
 
   return (
-    <section aria-label="Alumni" className="space-y-3">
+    <section ref={pageRef} aria-label="Alumni" className="space-y-3">
       {deadAlumnus !== null ? (
         // An alumnus from the address who isn't here (§ Addresses).
         <p role="status" className="text-sm text-muted-foreground">
@@ -202,10 +216,11 @@ export function AlumniDirectory() {
         </p>
       ) : null}
       {/*
-        The count sits in the page's header beside the Actives / Alumni views,
-        as the Actives list's does (#5577). The filter form stays in the body:
-        `GET /v1/alumni` filters by free text, which the one Filter menu
-        doesn't take yet (`spec/ui/web-dashboard/README.md` § Directory).
+        The count and a Filter button sit in the page's header beside the
+        Actives / Alumni views, as the Actives list's do (#5577). The button
+        opens the year, city and company form under the header: `GET
+        /v1/alumni` filters by free text, which the one Filter menu doesn't
+        take yet (#6265, `spec/ui/web-dashboard/README.md` § Directory).
 
         The three fields keep **visible** `EYEBROW` labels, inline rather than
         stacked in a four-column grid. An earlier draft made them `sr-only` and
@@ -216,14 +231,35 @@ export function AlumniDirectory() {
         which is which. The placeholders go back to carrying the format hint,
         which is the job only they can do.
       */}
-      {query.isSuccess ? (
-        <PageActions>
+      <PageActions>
+        {query.isSuccess && !narrow ? (
           <span className="min-w-0 truncate text-sm text-muted-foreground tabular-nums">
             {`${alumni.length} alum${alumni.length === 1 ? "" : "ni"}`}
           </span>
-        </PageActions>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        ) : null}
+        <Button
+          type="button"
+          size="toolbar"
+          variant="secondary"
+          className="shrink-0 gap-2"
+          aria-expanded={formOpen}
+          aria-controls="alumni-filters"
+          aria-label={
+            filterCount > 0
+              ? `Filter alumni, ${filterCount} on`
+              : "Filter alumni"
+          }
+          onClick={() => setFormOpen((open) => !open)}
+        >
+          <ListFilter className="h-4 w-4" aria-hidden="true" />
+          {filterCount > 0 ? `Filter · ${filterCount}` : "Filter"}
+        </Button>
+      </PageActions>
+      <div
+        id="alumni-filters"
+        hidden={!formOpen}
+        className="flex flex-wrap items-center gap-x-4 gap-y-2"
+      >
         <form
           className="flex flex-wrap items-end gap-2"
           onSubmit={applyFilters}

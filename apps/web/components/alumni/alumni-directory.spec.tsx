@@ -135,3 +135,30 @@ describe("AlumniDirectory rows (#2484)", () => {
     );
   });
 });
+
+describe("AlumniDirectory's filters (#5577)", () => {
+  it("keeps the form behind the header's Filter button, which counts what is on", async () => {
+    const user = userEvent.setup();
+    render(<AlumniDirectory />);
+
+    // At rest the alumni start right under the header.
+    expect(screen.queryByRole("form", { name: "Filter alumni" })).toBeNull();
+    const toggle = screen.getByRole("button", { name: "Filter alumni" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await user.type(screen.getByLabelText("City"), "Boston");
+    await user.type(screen.getByLabelText("Company"), "Acme");
+    await user.click(screen.getByRole("button", { name: /apply filters/i }));
+
+    // Folded away, the filters still apply and the button says so.
+    await user.click(
+      screen.getByRole("button", { name: "Filter alumni, 2 on" }),
+    );
+    expect(screen.queryByRole("form", { name: "Filter alumni" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Filter alumni, 2 on" }),
+    ).toHaveTextContent("Filter · 2");
+  });
+});

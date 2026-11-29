@@ -292,7 +292,6 @@ export function FilterChips({
   onSelect,
   accessibilityLabel,
   scroll = false,
-  trailing,
   quiet = false,
 }: {
   chips: readonly FilterChip[];
@@ -305,11 +304,6 @@ export function FilterChips({
    * it off.
    */
   scroll?: boolean;
-  /**
-   * A control drawn after the tabs, in the same row but outside the tab list
-   * (Directory's Filters chip).
-   */
-  trailing?: ReactNode;
   /** A list's filter row: the selected chip draws neutral (`Chip`'s quiet). */
   quiet?: boolean;
 }) {
@@ -354,7 +348,6 @@ export function FilterChips({
           />
         ))}
       </View>
-      {trailing}
     </ChipRow>
   );
 }
