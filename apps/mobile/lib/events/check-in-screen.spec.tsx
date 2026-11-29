@@ -1132,9 +1132,28 @@ describe("Check-in's zone chip (#5572)", () => {
       tree.root.findAllByType(StatusChip).map((chip) => chip.props.label),
     ).toEqual(["Outside the zone"]);
     expect(tree.root.findAllByType(HairlineChip)).toHaveLength(0);
+    // The chip carries it on the screen: the words are drawn once, in the
+    // sheet (which the test renderer draws inline), not again as a line.
+    expect(
+      screenText(tree).split("You need to be at the event to check in."),
+    ).toHaveLength(2);
     // The sheet still says it, where the chip isn't in view.
     const sheet = tree.root.findByType("BottomSheetModal" as never);
     expect(drawnText(sheet)).toContain(
+      "You need to be at the event to check in.",
+    );
+    act(() => tree.unmount());
+  });
+});
+
+describe("Check-in's outside-zone refusal with no zone on this phone", () => {
+  it("says it in the error line when the phone's copy of the event has no zone", async () => {
+    openedByLink();
+    checkIn.mockRejectedValue(OUTSIDE_EVENT_ZONE);
+    const tree = render();
+    await settle();
+    expect(tree.root.findAllByType(StatusChip)).toHaveLength(0);
+    expect(screenText(tree)).toContain(
       "You need to be at the event to check in.",
     );
     act(() => tree.unmount());

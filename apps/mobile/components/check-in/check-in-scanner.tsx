@@ -71,7 +71,11 @@ export function CheckInScanner({
             onBarcodeScanned={(result) => onScan(result.data ?? "")}
             accessibilityLabel="Camera. Point it at the check-in code."
           />
-        ) : null
+        ) : (
+          // Paused (the typed code's sheet is up, or the screen is covered):
+          // the frame stays filled rather than showing the empty frame's code.
+          <View style={styles.camera} />
+        )
       ) : permission ? (
         <View style={styles.fallback}>
           <Text style={styles.fallbackTitle}>Camera is off for Frapp</Text>

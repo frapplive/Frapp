@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import Svg, { Path, Rect } from "react-native-svg";
+import { Path, Rect } from "react-native-svg";
+import { Frame, paint } from "@/components/glyph-recipe";
 import type { SignetTokens } from "@repo/theme/signet";
 import { useFrappTheme } from "@/lib/theme";
 
@@ -36,11 +37,7 @@ export function ScanFrame({ children }: { children?: ReactNode }) {
   return (
     <View style={styles.frame}>
       {children ?? (
-        <View
-          style={styles.empty}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
+        <View style={styles.empty}>
           <CodeGlyph color={tokens.color.text.muted} />
         </View>
       )}
@@ -55,25 +52,17 @@ export function ScanFrame({ children }: { children?: ReactNode }) {
   );
 }
 
-/** A QR code in the app's line-glyph style (iconography.md §1). */
+/** A QR code, in the §1 stroke recipe (`components/glyph-recipe.tsx`). */
 function CodeGlyph({ color }: { color: string }) {
+  const { body } = paint({ color, neutral: true });
   const finder = (x: number, y: number) => (
     <>
-      <Rect
-        x={x}
-        y={y}
-        width={6}
-        height={6}
-        rx={1}
-        fill="none"
-        stroke={color}
-        strokeWidth={1.2}
-      />
+      <Rect x={x} y={y} width={6} height={6} rx={1} {...body} />
       <Rect x={x + 2} y={y + 2} width={2} height={2} fill={color} />
     </>
   );
   return (
-    <Svg width={CODE_GLYPH_SIZE} height={CODE_GLYPH_SIZE} viewBox="0 0 24 24">
+    <Frame size={CODE_GLYPH_SIZE}>
       {finder(3, 3)}
       {finder(15, 3)}
       {finder(3, 15)}
@@ -81,7 +70,7 @@ function CodeGlyph({ color }: { color: string }) {
         d="M15 15h2v2h-2zM19 15h2v2h-2zM17 17h2v2h-2zM15 19h2v2h-2zM19 19h2v2h-2zM11 3h2v2h-2zM11 7h2v2h-2zM3 11h2v2H3zM7 11h2v2H7zM11 11h2v2h-2z"
         fill={color}
       />
-    </Svg>
+    </Frame>
   );
 }
 

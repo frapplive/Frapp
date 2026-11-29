@@ -27,7 +27,6 @@ import {
 } from "expo-router";
 import * as Location from "expo-location";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import Svg, { Circle, Path } from "react-native-svg";
 import { serverMessageOf, statusOf } from "@repo/api-sdk";
 import {
   isTransientCheckInFailure,
@@ -45,6 +44,7 @@ import { SignetTokens } from "@repo/theme/signet";
 import { useScreenBelow } from "@/lib/back-target";
 import { CheckInScanner } from "@/components/check-in/check-in-scanner";
 import { ManualCodeSheet } from "@/components/check-in/manual-code-sheet";
+import { LocationGlyph } from "@/components/chat/location-glyph";
 import { ScanFrame } from "@/components/check-in/scan-frame";
 import { HairlineChip, StatusChip } from "@/components/status-chip";
 import { useSheetVisit } from "@/components/sheet-scaffold";
@@ -93,8 +93,9 @@ import {
  * so both paths send the same check-in from one place. The event's Scan code
  * opens the screen with the viewport already up (`scan=1`). Opened without a
  * token otherwise (the chat card or Activity once a code is required), the
- * screen offers Scan code, the phone's camera, and the typed code, for a
- * phone whose camera or link handling is broken.
+ * screen offers Scan code and the typed code, for a phone whose camera or
+ * link handling is broken. It no longer spells out the phone-camera path in a
+ * paragraph (#5572): the officer's screen is where that path starts.
  *
  * The screen draws where the code goes rather than saying it (#5572): the
  * event's name, a scan frame with corner brackets (`scan-frame.tsx`), and Scan
@@ -638,20 +639,18 @@ export default function CheckInScreen() {
    * outside it. The phone can't say "inside" on its own: the server owns the
    * zone test and the client never holds the fence (`select.ts`).
    */
-  const outsideZone = status.kind === "error" && status.outsideZone === true;
+  // Only with a drawn zone on this phone's copy of the event: otherwise there
+  // is no chip to carry it, and the error line says it instead.
+  const outsideZone =
+    needsLocation && status.kind === "error" && status.outsideZone === true;
+  const zoneName = event?.check_in_zone_name?.trim();
   const zoneChip = !needsLocation ? null : outsideZone ? (
     <StatusChip
       label="Outside the zone"
       hue={tokens.color.semantic.destructive}
     />
   ) : (
-    <HairlineChip
-      label={
-        event?.check_in_zone_name
-          ? `${event.check_in_zone_name} zone`
-          : "Event location"
-      }
-    />
+    <HairlineChip label={zoneName ? `${zoneName} zone` : "Event location"} />
   );
   const eventTitle = event?.name ?? null;
 
@@ -901,7 +900,7 @@ function LocationState({
   return (
     <>
       <View style={styles.body}>
-        <LocationGlyph color={glyphColor} />
+        <LocationGlyph color={glyphColor} size={STATE_GLYPH_SIZE} />
         <Text style={styles.title}>{copy.title}</Text>
         <Text style={styles.bodyText}>{copy.body}</Text>
         {zoneChip}
@@ -933,35 +932,6 @@ function LocationState({
         </Pressable>
       </View>
     </>
-  );
-}
-
-/** A location pin, for the state that asks for location. */
-function LocationGlyph({ color }: { color: string }) {
-  return (
-    <Svg
-      width={STATE_GLYPH_SIZE}
-      height={STATE_GLYPH_SIZE}
-      viewBox="0 0 24 24"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Path
-        d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"
-        fill="none"
-        stroke={color}
-        strokeWidth={1.4}
-        strokeLinejoin="round"
-      />
-      <Circle
-        cx={12}
-        cy={10}
-        r={2.2}
-        fill="none"
-        stroke={color}
-        strokeWidth={1.4}
-      />
-    </Svg>
   );
 }
 
