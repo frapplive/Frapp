@@ -68,7 +68,9 @@ import { holdBlockFloor } from "./kept-block-floor";
  * Every entry point swallows. A failure costs one ordinary cold launch.
  */
 
-const PREFIX = "frapp.firstpaint.";
+/** Every key this cache and the shell rows write starts with this. */
+export const FIRST_PAINT_PREFIX = "frapp.firstpaint.";
+const PREFIX = FIRST_PAINT_PREFIX;
 
 /** The keychain key for the profile: one per phone, tagged with its auth uid. */
 export const ME_KEY = "frapp.firstpaint.me";

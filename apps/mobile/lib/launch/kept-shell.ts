@@ -1,7 +1,20 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { QueryClient, QueryKey, Query } from "@tanstack/react-query";
-import { eventsQueryKey, keptEventList, rosterQueryKey } from "@repo/hooks";
-import { firstPaintGeneration, firstPaintKey } from "./first-paint-cache";
+import {
+  KEPT_ROW_MAX_CHARS,
+  createKeptRowRewriteGate,
+  eventsQueryKey,
+  keptEventList,
+  rosterQueryKey,
+  sameQueryKey,
+  usableKeptRow,
+  type KeptRow,
+} from "@repo/hooks";
+import {
+  FIRST_PAINT_PREFIX,
+  firstPaintGeneration,
+  firstPaintKey,
+} from "./first-paint-cache";
 
 /**
  * The phone's shell rows: the last roster and Calendar events a member's
@@ -25,30 +38,24 @@ import { firstPaintGeneration, firstPaintKey } from "./first-paint-cache";
  *
  * **Keying is the boundary.** Rows are filed under the Supabase auth uid and
  * the chapter they were fetched for (`firstPaintKey`), so there is no key
- * under which another member's or another chapter's answer comes back. Sign-out
- * and an account swap delete them with the rest of the first-paint rows
- * (`clearProductQueryCache` → `forgetFirstPaint`), and drop any write still
- * pending (the shared generation).
+ * under which another member's or another chapter's answer comes back.
+ *
+ * **Clearing is hygiene on top.** Sign-out and an account swap delete them
+ * with the rest of the first-paint rows (`clearProductQueryCache` →
+ * `forgetFirstPaint`) and drop any write still pending (the shared
+ * generation). Each read also deletes every shell row that isn't this
+ * scope's (another chapter's, after a switch) and this scope's own rows that
+ * are stale or from another build, as web's read does.
  *
  * **Versioned per build.** A row records the build that wrote it
  * ({@link keptShellBuild}: the native version and build, and the over-the-air
  * update running), and a row from another build is dropped unread, so a new
  * build never draws an old shape: the first launch after an update loads live.
+ * How old, how big and from which build a row may be are the rules web's shell
+ * cache follows too (`@repo/hooks` kept-rows).
  *
  * Every entry point swallows: a failure costs one ordinary launch.
  */
-
-/** A row older than this is dropped unread, as web's shell rows are. */
-export const KEPT_SHELL_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-
-/**
- * A row bigger than this isn't kept. The answers here are a few kilobytes to
- * a few hundred; a chapter whose events list outgrows this loads it live.
- */
-export const KEPT_SHELL_MAX_ROW_CHARS = 500_000;
-
-/** How long an unchanged answer goes before its row is written again. */
-const REWRITE_AFTER_MS = 60 * 60 * 1000;
 
 export type KeptShellPartName = "roster" | "events";
 
@@ -75,12 +82,6 @@ export const KEPT_SHELL_PARTS: readonly KeptShellPart[] = [
 
 export type KeptShell = Partial<Record<KeptShellPartName, unknown[]>>;
 
-interface StoredRow {
-  at: number;
-  build: string;
-  data: unknown;
-}
-
 /** Who and where a row belongs to, and which build is reading or writing. */
 export interface KeptShellScope {
   authUserId: string;
@@ -88,41 +89,64 @@ export interface KeptShellScope {
   build: string;
 }
 
-/** This scope's rows, with stale, foreign-build and broken ones dropped. */
+/** Whether `key` is a shell row of any scope (`<prefix><uid>.<chapter>.<part>`). */
+function isShellKey(key: string): boolean {
+  return (
+    key.startsWith(FIRST_PAINT_PREFIX) &&
+    KEPT_SHELL_PARTS.some((part) => key.endsWith(`.${part.name}`))
+  );
+}
+
+/**
+ * This scope's rows, with stale, foreign-build and broken ones dropped. Then
+ * the hygiene sweep: every shell row that isn't this scope's is deleted, and
+ * so is each of this scope's that couldn't be drawn. The read can't reach the
+ * others (it looks up this scope's keys), so the sweep runs after it and its
+ * failure costs nothing.
+ */
 export async function readKeptShell(
   scope: KeptShellScope,
   now: number = Date.now(),
 ): Promise<KeptShell> {
   const kept: KeptShell = {};
+  const mine = KEPT_SHELL_PARTS.map((part) =>
+    firstPaintKey(scope.authUserId, scope.chapterId, part.name),
+  );
+  const drop: string[] = [];
   try {
-    const rows = await AsyncStorage.multiGet(
-      KEPT_SHELL_PARTS.map((part) =>
-        firstPaintKey(scope.authUserId, scope.chapterId, part.name),
-      ),
-    );
-    rows.forEach(([, raw], index) => {
+    const rows = await AsyncStorage.multiGet(mine);
+    rows.forEach(([key, raw], index) => {
       const part = KEPT_SHELL_PARTS[index];
       if (!part || !raw) return;
+      let row: unknown = null;
       try {
-        const row = JSON.parse(raw) as Partial<StoredRow> | null;
-        if (
-          !row ||
-          typeof row.at !== "number" ||
-          row.build !== scope.build ||
-          row.at > now + 60_000 ||
-          now - row.at > KEPT_SHELL_MAX_AGE_MS ||
-          !Array.isArray(row.data)
-        ) {
-          return;
-        }
-        kept[part.name] = row.data;
+        row = JSON.parse(raw);
       } catch {
-        // A broken row reads as none; the next answer replaces it.
+        // A broken row reads as none, and goes.
+      }
+      if (
+        usableKeptRow(row, scope.build, now) &&
+        Array.isArray((row as KeptRow).data)
+      ) {
+        kept[part.name] = (row as KeptRow).data as unknown[];
+      } else {
+        drop.push(key);
       }
     });
   } catch {
     return {};
   }
+  void Promise.resolve()
+    .then(() => AsyncStorage.getAllKeys())
+    .then((keys) =>
+      Promise.all(
+        [
+          ...drop,
+          ...keys.filter((key) => isShellKey(key) && !mine.includes(key)),
+        ].map((key) => AsyncStorage.removeItem(key)),
+      ),
+    )
+    .catch(() => undefined);
   return kept;
 }
 
@@ -138,24 +162,19 @@ export function writeKeptShellRow(
   const key = firstPaintKey(scope.authUserId, scope.chapterId, part);
   void Promise.resolve()
     .then(() => {
+      // Checked again: sign-out may have run while this waited its turn.
+      if (writeGeneration !== firstPaintGeneration()) return;
       const value = JSON.stringify({
         at,
         build: scope.build,
         data,
-      } satisfies StoredRow);
-      if (value.length > KEPT_SHELL_MAX_ROW_CHARS) {
+      } satisfies KeptRow);
+      if (value.length > KEPT_ROW_MAX_CHARS) {
         return AsyncStorage.removeItem(key);
       }
-      // Checked again: sign-out may have run while this waited its turn.
-      if (writeGeneration !== firstPaintGeneration()) return;
       return AsyncStorage.setItem(key, value);
     })
     .catch(() => undefined);
-}
-
-/** Same key, element by element (these keys are flat strings and nulls). */
-function sameKey(a: readonly unknown[], b: readonly unknown[]): boolean {
-  return a.length === b.length && a.every((part, i) => part === b[i]);
 }
 
 /**
@@ -166,9 +185,8 @@ function sameKey(a: readonly unknown[], b: readonly unknown[]): boolean {
  * switch, the reason `use-first-paint-cache-runtime.ts` gives), only a fetch's
  * own answer (`manual` writes, which optimistic updates are, are not), only
  * for a key built for the current chapter, and only while that query is still
- * in the cache. A refetch whose answer didn't change keeps the same object
- * (structural sharing), so it isn't written again except to move the row's age
- * on once an hour.
+ * in the cache. An unchanged refetch isn't written again, except to move the
+ * row's age on (`createKeptRowRewriteGate`).
  */
 export function keepShellAnswers(
   queryClient: QueryClient,
@@ -177,7 +195,7 @@ export function keepShellAnswers(
   const cache = queryClient.getQueryCache();
   const generation = firstPaintGeneration();
   const fetched = new WeakSet<Query>();
-  const written = new Map<KeptShellPartName, { data: unknown; at: number }>();
+  const rewrite = createKeptRowRewriteGate();
   return cache.subscribe((event) => {
     if (event.type !== "updated") return;
     const { query, action } = event;
@@ -188,18 +206,13 @@ export function keepShellAnswers(
     if (action.type !== "success" || action.manual) return;
     if (!fetched.has(query) || cache.get(query.queryHash) !== query) return;
     const part = KEPT_SHELL_PARTS.find((candidate) =>
-      sameKey(query.queryKey, candidate.key(scope.chapterId)),
+      sameQueryKey(query.queryKey, candidate.key(scope.chapterId)),
     );
     if (!part) return;
     const answer = query.state.data;
     const now = Date.now();
-    const last = written.get(part.name);
-    if (last && last.data === answer && now - last.at < REWRITE_AFTER_MS) {
-      return;
-    }
     const data = part.keep(answer);
-    if (!data) return;
-    written.set(part.name, { data: answer, at: now });
+    if (!data || !rewrite(part.name, answer, now)) return;
     writeKeptShellRow(
       generation,
       scope,

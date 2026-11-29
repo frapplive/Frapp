@@ -9,14 +9,21 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { CachedRosterProvider } from "@repo/hooks";
 import { useAuthSession } from "@/lib/auth-session";
+import { firstPaintGeneration } from "./first-paint-cache";
 import { keepShellAnswers, readKeptShell, type KeptShell } from "./kept-shell";
 import { keptShellBuild } from "./kept-shell-build";
 
 type RosterRow = components["schemas"]["MemberRosterEntryDto"];
 
-/** The rows read for one scope, and the scope they were read for. */
+/**
+ * The rows read for one scope, the scope they were read for, and the
+ * first-paint generation they were read under: sign-out bumps it, so a
+ * snapshot from before a sign-out is never offered after it, even to the same
+ * member signing back in to the same chapter.
+ */
 interface KeptSnapshot {
   scope: string;
+  generation: number;
   kept: KeptShell;
 }
 
@@ -47,8 +54,9 @@ function currentBuild(): string {
  * `CachedRosterProvider`, and the events to the Calendar
  * ({@link useKeptEvents}). Mounted inside `FrappProvider`, above every screen.
  *
- * The rows are disowned the moment the scope moves, before the next read
- * answers, so a chapter switch never draws the other chapter's names.
+ * The rows are disowned the moment the scope moves or the member signs out,
+ * before the next read answers, so a chapter switch never draws the other
+ * chapter's names and a sign-out never leaves rows it deleted on screen.
  */
 export function KeptShellProvider({ children }: { children: ReactNode }) {
   const [authUserId, chapterId] = useKeptShellScope();
@@ -58,10 +66,15 @@ export function KeptShellProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!authUserId || !chapterId) return;
     let cancelled = false;
+    const generation = firstPaintGeneration();
     void readKeptShell({ authUserId, chapterId, build: currentBuild() }).then(
       (kept) => {
         if (!cancelled) {
-          setSnapshot({ scope: `${authUserId}|${chapterId}`, kept });
+          setSnapshot({
+            scope: `${authUserId}|${chapterId}`,
+            generation,
+            kept,
+          });
         }
       },
     );
@@ -70,7 +83,12 @@ export function KeptShellProvider({ children }: { children: ReactNode }) {
     };
   }, [authUserId, chapterId]);
 
-  const kept = snapshot && snapshot.scope === scopeKey ? snapshot.kept : null;
+  const kept =
+    snapshot &&
+    snapshot.scope === scopeKey &&
+    snapshot.generation === firstPaintGeneration()
+      ? snapshot.kept
+      : null;
   const roster = (kept?.roster as RosterRow[] | undefined) ?? null;
   return (
     <KeptShellContext.Provider value={kept}>

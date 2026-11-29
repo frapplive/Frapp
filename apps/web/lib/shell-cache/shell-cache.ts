@@ -30,11 +30,14 @@
  */
 import type { QueryKey } from "@tanstack/react-query";
 import {
+  KEPT_ROW_MAX_CHARS,
   currentChapterQueryKey,
   eventsQueryKey,
   keptEventList,
   myPermissionsQueryKey,
   rosterQueryKey,
+  usableKeptRow,
+  type KeptRow,
 } from "@repo/hooks";
 import {
   removeShellKey,
@@ -45,15 +48,6 @@ import {
 } from "./shell-cache-clear";
 
 export { SHELL_CACHE_PREFIX, clearShellCache } from "./shell-cache-clear";
-
-/** A row older than this is dropped unread, as the first-chunk cache does. */
-export const SHELL_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-
-/**
- * A row bigger than this isn't kept. The answers here are a few kilobytes to a
- * few hundred; a chapter whose events list outgrows this just loads it live.
- */
-export const SHELL_CACHE_MAX_ROW_CHARS = 500_000;
 
 /**
  * The build that wrote a row. A row from another build is dropped unread, so
@@ -127,13 +121,11 @@ export interface ShellScope {
   chapterId: string;
 }
 
-interface StoredRow {
-  /** When the answer was fetched, ms since the epoch. */
-  at: number;
-  /** The {@link SHELL_CACHE_BUILD} that wrote it. */
-  build: string;
-  data: unknown;
-}
+/**
+ * One stored answer. How old, how big and from which build a row may be are
+ * the rules both kept-answer caches share (`@repo/hooks` kept-rows).
+ */
+type StoredRow = KeptRow;
 
 function scopePrefix(scope: ShellScope): string {
   return `${SHELL_CACHE_PREFIX}${scope.authUserId}|${scope.chapterId}|`;
@@ -161,7 +153,7 @@ export function writeShellRow(
       build: SHELL_CACHE_BUILD,
       data,
     } satisfies StoredRow);
-    if (value.length > SHELL_CACHE_MAX_ROW_CHARS) {
+    if (value.length > KEPT_ROW_MAX_CHARS) {
       store.removeItem(rowKey(scope, part));
       return;
     }
@@ -173,7 +165,7 @@ export function writeShellRow(
 
 /**
  * This scope's rows, by part, with anything older than
- * {@link SHELL_CACHE_MAX_AGE_MS} dropped. Then every row of another scope is
+ * `KEPT_ROW_MAX_AGE_MS` dropped. Then every row of another scope is
  * deleted: the read can't reach them (it looks up this scope's keys), so the
  * sweep is hygiene after the paint, as `pruneForeignScopes` is for chat's.
  */
@@ -193,14 +185,8 @@ export function readShellRows(
     }
     const part = key.slice(mine.length);
     try {
-      const row = JSON.parse(store.getItem(key) ?? "null") as StoredRow | null;
-      if (
-        !row ||
-        typeof row.at !== "number" ||
-        row.build !== SHELL_CACHE_BUILD ||
-        now - row.at > SHELL_CACHE_MAX_AGE_MS ||
-        row.at > now + 60_000
-      ) {
+      const row = JSON.parse(store.getItem(key) ?? "null") as unknown;
+      if (!usableKeptRow(row, SHELL_CACHE_BUILD, now)) {
         removeShellKey(store, key);
         continue;
       }

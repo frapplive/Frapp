@@ -1,5 +1,5 @@
 import type React from "react";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, onlineManager } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -248,6 +248,49 @@ describe("useChapterRoster / useMemberDisplayNames", () => {
     await waitFor(() =>
       expect(afterFailure.current.nameFor("user-1")).toBeNull(),
     );
+  });
+
+  // #6061 step 4: the phone's reads are `offlineFirst`, so offline a failed
+  // first attempt pauses its retry instead of failing. That is still the
+  // first read under way, so the kept names stay.
+  it("keeps the kept names while an offline first read waits to retry", async () => {
+    const kept = [
+      {
+        user_id: "user-1",
+        display_name: "Kept Name",
+        avatar_url: null,
+        role_color: null,
+      },
+    ];
+    const offline = new QueryClient({
+      defaultOptions: {
+        queries: { networkMode: "offlineFirst", retry: 1, retryDelay: 0 },
+      },
+    });
+    const GET = vi.fn().mockResolvedValue({ data: null, error: { status: 0 } });
+    stubClient = { GET };
+    onlineManager.setOnline(false);
+    try {
+      const Base = createWrapper(offline);
+      const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <Base>
+          <CachedRosterProvider value={kept}>{children}</CachedRosterProvider>
+        </Base>
+      );
+      const { result } = renderHook(
+        () => ({ names: useMemberDisplayNames(), roster: useChapterRoster() }),
+        { wrapper },
+      );
+      await waitFor(() =>
+        expect(result.current.roster.fetchStatus).toBe("paused"),
+      );
+      expect(GET).toHaveBeenCalledTimes(1);
+      expect(result.current.names.nameFor("user-1")).toBe("Kept Name");
+      expect(result.current.names.rosterLoading).toBe(true);
+    } finally {
+      onlineManager.setOnline(true);
+      offline.clear();
+    }
   });
 
   it("reads the narrow roster endpoint, not the member list", async () => {

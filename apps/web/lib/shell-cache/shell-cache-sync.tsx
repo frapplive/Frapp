@@ -8,7 +8,11 @@ import {
   type ReactNode,
 } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { CachedRosterProvider } from "@repo/hooks";
+import {
+  CachedRosterProvider,
+  createKeptRowRewriteGate,
+  sameQueryKey,
+} from "@repo/hooks";
 import { pruneOtherMembers, reopenShellCache } from "./shell-cache-clear";
 import {
   IDENTITY_PART,
@@ -51,14 +55,6 @@ export function useShellIdentity(): ShellIdentity | null {
   return shellIdentityFrom(useShellCached(IDENTITY_PART));
 }
 
-/** How long an unchanged answer goes before its row is written again. */
-const REWRITE_AFTER_MS = 60 * 60 * 1000;
-
-/** Same key, element by element (query keys here are flat strings and nulls). */
-function sameKey(a: readonly unknown[], b: readonly unknown[]): boolean {
-  return a.length === b.length && a.every((part, i) => part === b[i]);
-}
-
 /**
  * Keeps each fetched answer for the next visit. Only a fetch's own answer is
  * kept (`manual` writes and optimistic updates are not), only for a key built
@@ -73,18 +69,11 @@ export function keepShellAnswers(
   scope: ShellScope,
 ): () => void {
   const cache = queryClient.getQueryCache();
-  // A refetch whose answer didn't change keeps the same object (structural
-  // sharing), so it isn't serialised and written again, except to move the
-  // row's age on once in a while.
-  const written = new Map<string, { data: unknown; at: number }>();
+  // An unchanged refetch isn't written again, except to move its age on.
+  const rewrite = createKeptRowRewriteGate();
   const keep = (part: string, answer: unknown, data: unknown) => {
     const now = Date.now();
-    const last = written.get(part);
-    if (last && last.data === answer && now - last.at < REWRITE_AFTER_MS) {
-      return;
-    }
-    written.set(part, { data: answer, at: now });
-    writeShellRow(scope, part, data, now);
+    if (rewrite(part, answer, now)) writeShellRow(scope, part, data, now);
   };
   return cache.subscribe((event) => {
     if (event.type !== "updated") return;
@@ -93,13 +82,13 @@ export function keepShellAnswers(
     const query = event.query;
     if (cache.get(query.queryHash) !== query) return;
     const key = query.queryKey;
-    if (sameKey(key, ["user", "me"])) {
+    if (sameQueryKey(key, ["user", "me"])) {
       const identity = shellIdentityFrom(query.state.data);
       if (identity) keep(IDENTITY_PART, query.state.data, identity);
       return;
     }
     const part = SHELL_QUERY_PARTS.find((p) =>
-      sameKey(key, p.key(scope.chapterId)),
+      sameQueryKey(key, p.key(scope.chapterId)),
     );
     if (!part) return;
     const kept = part.keep ? part.keep(query.state.data) : query.state.data;

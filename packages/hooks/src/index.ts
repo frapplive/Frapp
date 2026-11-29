@@ -135,6 +135,7 @@ export * from "./use-event-excuses";
 export * from "./use-event-invitees";
 export * from "./use-event-types";
 export * from "./use-events";
+export * from "./kept-rows";
 export * from "./use-events-now";
 export * from "./use-frapp-client";
 export * from "./use-frapp-links";
