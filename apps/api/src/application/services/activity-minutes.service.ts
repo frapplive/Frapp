@@ -67,6 +67,14 @@ export interface ActivityMinutes {
 }
 
 /**
+ * Whether To write is drawn for a caller with `permissions`: an officer who
+ * records minutes. Activity reads To write's events only for them.
+ */
+export function writesMinutes(permissions: readonly string[]): boolean {
+  return can(SystemPermissions.MEETINGS_RECORD, permissions);
+}
+
+/**
  * The events To write looks at: those that overlap the last
  * `NEEDS_MINUTES_DAYS` days up to now (`minutesToWrite` keeps the ended
  * meetings among them).
@@ -136,7 +144,7 @@ export class ActivityMinutesService {
     endedEvents: () => Promise<Event[]>,
   ): Promise<ActivityMinutes> {
     const [toWrite, drafts, takingNotes] = await Promise.all([
-      can(SystemPermissions.MEETINGS_RECORD, permissions)
+      writesMinutes(permissions)
         ? this.toWrite(chapterId, now, endedEvents)
         : Promise.resolve([]),
       this.drafts(chapterId, userId),

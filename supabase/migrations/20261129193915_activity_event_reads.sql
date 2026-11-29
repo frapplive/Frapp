@@ -20,10 +20,12 @@
 --   invited         a JSON array: the chapter's events that end at or after
 --                   `p_invited_ends_after` and start at or before
 --                   `p_invited_starts_before`, earliest start first, every
---                   column
+--                   column; empty when `p_invited_ends_after` is null (the
+--                   chapter has Events off)
 --   made            a JSON array: the events `p_user_id` made that end at or
 --                   after `p_made_ends_after`, earliest start first, at most
---                   `p_made_limit`, every column
+--                   `p_made_limit`, every column; empty when
+--                   `p_made_ends_after` is null (Events off)
 --   ended           a JSON array: the chapter's events that end at or after
 --                   `p_ended_ends_after` and start at or before
 --                   `p_ended_starts_before`, earliest start first, every
@@ -52,14 +54,16 @@ as $$
   with invited as (
     select e.*
       from events e
-     where e.chapter_id = p_chapter_id
+     where p_invited_ends_after is not null
+       and e.chapter_id = p_chapter_id
        and e.end_time >= p_invited_ends_after
        and e.start_time <= p_invited_starts_before
   ),
   made as (
     select e.*
       from events e
-     where e.chapter_id = p_chapter_id
+     where p_made_ends_after is not null
+       and e.chapter_id = p_chapter_id
        and e.created_by = p_user_id
        and e.end_time >= p_made_ends_after
      order by e.start_time asc

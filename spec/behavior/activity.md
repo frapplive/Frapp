@@ -173,7 +173,8 @@ page on both clients. See [Week](#week).
   start, so when it fails Reminders is named, nothing is served as snoozed and every row reads as
   read; and Coming up, Events you made, the week's events and Minutes' To write share one (their
   events, the chapter's Alumni role and the member's attendance on those events), so they fail
-  together.
+  together, and because To write is read with the rest of Minutes, Minutes is named whole (its
+  drafts and notes too).
 - **Names are never invented.** A task's or entry's member who can no longer be resolved has an
   empty name, the same convention as the roster.
 

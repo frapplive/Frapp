@@ -10,13 +10,17 @@ export interface OccurrenceCarry {
 
 /** The windows `IEventRepository.readActivityEvents` reads (ISO timestamps). */
 export interface ActivityEventWindows {
-  /** Events that overlap it (`end_time >= endsAfter`, `start_time <= startsBefore`). */
-  invited: { endsAfter: string; startsBefore: string };
+  /**
+   * Events that overlap it (`end_time >= endsAfter`,
+   * `start_time <= startsBefore`); `null` reads none.
+   */
+  invited: { endsAfter: string; startsBefore: string } | null;
   /**
    * Events `userId` made that end at or after `endsAfter`, earliest start
-   * first, at most `limit`. An event with no recorded creator is never one.
+   * first, at most `limit`; `null` reads none. An event with no recorded
+   * creator is never one.
    */
-  made: { endsAfter: string; limit: number };
+  made: { endsAfter: string; limit: number } | null;
   /** Overlapping events, as `invited`; `null` reads none. */
   ended: { endsAfter: string; startsBefore: string } | null;
 }

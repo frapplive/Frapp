@@ -228,7 +228,7 @@ describe('SupabaseEventRepository — Activity’s event reads in one call (#606
     ]);
   });
 
-  it('asks for no ended events when it has no window for them', async () => {
+  it('asks for no events on a list it has no window for', async () => {
     const harness = createTenantHarness({
       tables: {},
       rpc: { activity_event_reads: { data: READS } },
@@ -236,10 +236,25 @@ describe('SupabaseEventRepository — Activity’s event reads in one call (#606
     const repo = new SupabaseEventRepository(harness.client);
 
     await repo.readActivityEvents(CHAPTER_B, MAKER, WINDOWS);
+    // Events off: only Minutes' ended window is read.
+    await repo.readActivityEvents(CHAPTER_B, MAKER, {
+      invited: null,
+      made: null,
+      ended: {
+        endsAfter: '2026-08-02T12:00:00.000Z',
+        startsBefore: '2026-09-01T12:00:00.000Z',
+      },
+    });
 
     expect(harness.rpcCalls[0]?.args).toMatchObject({
       p_ended_ends_after: null,
       p_ended_starts_before: null,
+    });
+    expect(harness.rpcCalls[1]?.args).toMatchObject({
+      p_invited_ends_after: null,
+      p_invited_starts_before: null,
+      p_made_ends_after: null,
+      p_ended_ends_after: '2026-08-02T12:00:00.000Z',
     });
   });
 

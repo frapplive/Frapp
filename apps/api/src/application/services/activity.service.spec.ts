@@ -137,19 +137,25 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
         chapterId: string,
         userId: string,
         windows: {
-          invited: { endsAfter: string; startsBefore: string };
-          made: { endsAfter: string; limit: number };
+          invited: { endsAfter: string; startsBefore: string } | null;
+          made: { endsAfter: string; limit: number } | null;
           ended: { endsAfter: string; startsBefore: string } | null;
         },
       ) => {
         const [invited, made, ended, alumniRoleId] = await Promise.all([
-          findByChapter(chapterId, userId, windows.invited) as Promise<Event[]>,
-          findCreatedBy(
-            chapterId,
-            userId,
-            windows.made.endsAfter,
-            windows.made.limit,
-          ) as Promise<Event[]>,
+          windows.invited
+            ? (findByChapter(chapterId, userId, windows.invited) as Promise<
+                Event[]
+              >)
+            : Promise.resolve([] as Event[]),
+          windows.made
+            ? (findCreatedBy(
+                chapterId,
+                userId,
+                windows.made.endsAfter,
+                windows.made.limit,
+              ) as Promise<Event[]>)
+            : Promise.resolve([] as Event[]),
           windows.ended
             ? (findByChapter(chapterId, userId, windows.ended) as Promise<
                 Event[]
@@ -2217,6 +2223,35 @@ describe('ActivityService', () => {
       expect(view.made_by_you.events).toEqual([]);
     });
 
+    it('says whether the maker checked in to their own open event, and whether the code is needed, from the shared attendance', async () => {
+      const { service, eventService, attendanceRepo } = build();
+      eventService.findCreatedBy.mockResolvedValue([
+        event({
+          id: 'mine-now',
+          start_time: iso(-HOUR / 2),
+          end_time: iso(HOUR / 2),
+          created_by: ME,
+        }),
+      ]);
+      attendanceRepo.findByEventAndUser.mockResolvedValue({
+        status: 'PRESENT',
+        check_in_time: iso(-HOUR / 4),
+      });
+      eventService.checkInNeedsCode.mockResolvedValue(true);
+
+      const view = await service.getActivity(CHAPTER, ME, null);
+
+      expect(view.made_by_you.events).toEqual([
+        expect.objectContaining({
+          id: 'mine-now',
+          check_in_open: true,
+          checked_in: true,
+          checked_in_at: iso(-HOUR / 4),
+          check_in_needs_code: true,
+        }),
+      ]);
+    });
+
     it('serves the rest of the page when the read fails, and names it', async () => {
       const { service, eventService } = build();
       eventService.findCreatedBy.mockRejectedValue(new Error('db down'));
@@ -3677,6 +3712,75 @@ describe('ActivityService', () => {
       author_name: 'Other Member',
       joined,
       added: true,
+    });
+
+    it('reads no invited or made events while Events is off, only To write’s', async () => {
+      const { service, eventService, minutesService } = build([
+        SystemPermissions.MEMBERS_VIEW,
+        SystemPermissions.MEETINGS_RECORD,
+      ]);
+      // As the real service does: To write awaits the events it is handed,
+      // in one Promise.all with the drafts and notes.
+      minutesService.listFor.mockImplementation(
+        async (
+          _chapterId: string,
+          _userId: string,
+          _permissions: string[],
+          _now: number,
+          endedEvents: () => Promise<Event[]>,
+        ) => {
+          await endedEvents();
+          return { to_write: [], drafts: [], taking_notes: [] };
+        },
+      );
+
+      await service.getActivity(
+        CHAPTER,
+        ME,
+        { events: false },
+        { now: NOW, minutes: true },
+      );
+
+      expect(eventService.activityReads).toHaveBeenCalledWith(CHAPTER, ME, {
+        invited: null,
+        made: null,
+        ended: minutesToWriteWindow(NOW.getTime()),
+      });
+    });
+
+    it('names Minutes whole when the shared event read fails, since To write is read with it', async () => {
+      const { service, eventService, minutesService } = build([
+        SystemPermissions.MEMBERS_VIEW,
+        SystemPermissions.MEETINGS_RECORD,
+      ]);
+      // As the real service does: To write awaits the events it is handed,
+      // in one Promise.all with the drafts and notes.
+      minutesService.listFor.mockImplementation(
+        async (
+          _chapterId: string,
+          _userId: string,
+          _permissions: string[],
+          _now: number,
+          endedEvents: () => Promise<Event[]>,
+        ) => {
+          await endedEvents();
+          return { to_write: [], drafts: [], taking_notes: [] };
+        },
+      );
+      eventService.findByChapter.mockRejectedValue(new Error('db down'));
+      const reported = jest
+        .spyOn(caughtFailure, 'reportCaughtFailure')
+        .mockImplementation(() => undefined);
+
+      const view = await service.getActivity(CHAPTER, ME, null, {
+        now: NOW,
+        minutes: true,
+      });
+
+      expect(view.unavailable).toEqual(
+        expect.arrayContaining(['coming_up', 'made_events', 'minutes']),
+      );
+      reported.mockRestore();
     });
 
     it('reads no ended events for a member who writes no minutes', async () => {

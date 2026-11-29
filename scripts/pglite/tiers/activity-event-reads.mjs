@@ -33,6 +33,7 @@ try {
     mineLater: id(7),
     mineOver: id(8),
     elsewhere: id(9),
+    elsewhereEnded: id(10),
   };
   const LABEL = Object.fromEntries(Object.entries(E).map(([k, v]) => [v, k]));
   const NOW = "2026-11-12T12:00:00Z";
@@ -58,29 +59,37 @@ try {
       ${event("mineSoon", CH, 48, ME)},
       ${event("mineLater", CH, 24 * 30, ME)},
       ${event("mineOver", CH, -48, ME)},
-      ${event("elsewhere", CH_OTHER, 24, ME)};
+      ${event("elsewhere", CH_OTHER, 24, ME)},
+      ${event("elsewhereEnded", CH_OTHER, -24, ME)};
     insert into event_attendance (event_id, user_id, status) values
       ('${E.tomorrow}', '${ME}', 'EXCUSED'),
       ('${E.tomorrow}', '${OTHER}', 'PRESENT'),
       ('${E.mineLater}', '${ME}', 'PRESENT'),
       ('${E.lastMonth}', '${ME}', 'PRESENT'),
       ('${E.farOff}', '${ME}', 'PRESENT'),
-      ('${E.elsewhere}', '${ME}', 'PRESENT');
+      ('${E.elsewhere}', '${ME}', 'PRESENT'),
+      ('${E.elsewhereEnded}', '${ME}', 'PRESENT');
   `);
 
   // Invited: a day back to two weeks ahead. Made: from now, at most `limit`.
-  // Ended: the last 30 days up to now, or none.
-  const read = async (user, chapter, { limit = 50, ended = true } = {}) =>
+  // Ended: the last 30 days up to now. Each, or none (`events: false` is a
+  // chapter with Events off; `ended: false`, a caller who writes no minutes).
+  const read = async (
+    user,
+    chapter,
+    { limit = 50, ended = true, events = true } = {},
+  ) =>
     (
       await db.query(
         `select public.activity_event_reads(
            $1, $2,
-           $3::timestamptz - interval '1 day', $3::timestamptz + interval '14 days',
-           $3::timestamptz, $4,
+           case when $6 then $3::timestamptz - interval '1 day' end,
+           case when $6 then $3::timestamptz + interval '14 days' end,
+           case when $6 then $3::timestamptz end, $4,
            case when $5 then $3::timestamptz - interval '30 days' end,
            case when $5 then $3::timestamptz end
          ) as r`,
-        [chapter, user, NOW, limit, ended],
+        [chapter, user, NOW, limit, ended, events],
       )
     ).rows[0].r;
   const names = (rows) => rows.map((r) => LABEL[r.id] ?? r.id).join(",");
@@ -88,6 +97,7 @@ try {
   const all = await read(ME, CH);
   const one = await read(ME, CH, { limit: 1, ended: false });
   const other = await read(OTHER, CH_OTHER);
+  const eventsOff = await read(ME, CH, { events: false });
   const roles = (
     await db.query(
       `select rolname from pg_roles where rolname in ('authenticated', 'service_role')`,
@@ -139,6 +149,14 @@ try {
       name: "no ended window reads no ended events",
       got: String(one.ended.length),
       want: "0",
+    },
+    {
+      name: "no invited or made window (Events off) reads neither, and their attendance",
+      got: `${names(eventsOff.invited)}|${names(eventsOff.made)}|${names(eventsOff.ended)}|${eventsOff.attendance
+        .map((r) => LABEL[r.event_id])
+        .sort()
+        .join(",")}`,
+      want: "||lastMonth,mineOver,yesterday|lastMonth",
     },
     {
       name: "the Alumni role is the chapter's, and null when it has none",

@@ -76,6 +76,7 @@ import { ActivityLinkService } from './activity-link.service';
 import {
   ActivityMinutesService,
   minutesToWriteWindow,
+  writesMinutes,
 } from './activity-minutes.service';
 import type { ActivityMinutes } from './activity-minutes.service';
 import {
@@ -1026,8 +1027,10 @@ interface EventViewer {
  * - **Polls** are chat messages. A poll is listed only when its channel is in
  *   {@link ChatService.getChannels}, chat's own list of what the caller may
  *   read, and never when the caller has blocked its author.
- * - **Events** come through `EventService.findByChapter` with the viewer, so
- *   an event that leaves the member out contributes nothing.
+ * - **Events** come through `EventService.activityReads` (one call for every
+ *   event list, #6061), narrowed with the viewer, so an event that leaves the
+ *   member out contributes nothing. Now and the Archive read theirs through
+ *   `EventService.findByChapter`, by the same rule.
  * - **Links** are read by {@link ActivityLinkService}, under chat's channel
  *   list and the block list, as polls are.
  * - **Minutes** are read by {@link ActivityMinutesService}, through the
@@ -1100,53 +1103,53 @@ export class ActivityService {
     // and read only when one of them runs. Each list is the events the caller
     // may see (`EventService.activityReads`). One read means one failure:
     // when it fails, each section that needed it is served empty and named
-    // `unavailable`.
+    // `unavailable` (Minutes whole, since To write is read with the rest of
+    // it).
     //
     // - Invited: from the start of the week (or a day back, for the check-in
     //   grace) to the end of Coming up's window, which always reaches past
-    //   the week's end.
+    //   the week's end. Only while Events is on.
     // - Made: from the check-in grace behind now, so an event stays in Events
     //   you made for as long as it stays in Coming up: its maker opens it to
-    //   take attendance just after it ends.
-    // - Ended: Minutes' window, only for a caller To write is drawn for.
-    const writesMinutes =
-      options.minutes === true &&
-      on('meetings') &&
-      can(SystemPermissions.MEETINGS_RECORD, permissions);
+    //   take attendance just after it ends. Only while Events is on.
+    // - Ended: Minutes' window, only when To write is drawn: for a client
+    //   that draws Minutes, while Meetings is on, for an officer who records
+    //   minutes (the gate `ActivityMinutesService` applies, `writesMinutes`).
+    const eventsOn = on('events');
+    const toWrite =
+      options.minutes === true && on('meetings') && writesMinutes(permissions);
     let eventRead: Promise<ActivityEventReads> | null = null;
     const eventReads = () =>
       (eventRead ??= this.eventService.activityReads(chapterId, userId, {
-        invited: {
-          endsAfter: new Date(Math.min(weekStart, now - DAY_MS)).toISOString(),
-          startsBefore: new Date(
-            Math.max(now + COMING_UP_WINDOW_MS, weekEnd),
-          ).toISOString(),
-        },
-        made: {
-          endsAfter: new Date(
-            now - CHECK_IN_GRACE_MINUTES * MINUTE_MS,
-          ).toISOString(),
-          limit: MADE_EVENTS_SCAN_LIMIT,
-        },
-        ended: writesMinutes ? minutesToWriteWindow(now) : null,
+        invited: eventsOn
+          ? {
+              endsAfter: new Date(
+                Math.min(weekStart, now - DAY_MS),
+              ).toISOString(),
+              startsBefore: new Date(
+                Math.max(now + COMING_UP_WINDOW_MS, weekEnd),
+              ).toISOString(),
+            }
+          : null,
+        made: eventsOn
+          ? {
+              endsAfter: new Date(
+                now - CHECK_IN_GRACE_MINUTES * MINUTE_MS,
+              ).toISOString(),
+              limit: MADE_EVENTS_SCAN_LIMIT,
+            }
+          : null,
+        ended: toWrite ? minutesToWriteWindow(now) : null,
       }));
 
     // The roster and the Alumni role, each read at most once whichever of the
-    // viewer and the progress counts ask (#4908). The Alumni role comes with
-    // the event read while Events is on (the sections that read events always
-    // run then); otherwise, or if that read fails, on its own, so the poll
-    // count doesn't fail with the events.
+    // viewer and the progress counts ask (#4908). Only the event sections ask
+    // for the Alumni role, and each has the event read in hand by then, so it
+    // comes with that read.
     let rosterRead: Promise<Member[]> | null = null;
-    let alumniRoleRead: Promise<string | null> | null = null;
     const chapter: ChapterReads = {
       roster: () => (rosterRead ??= this.memberRepo.findByChapter(chapterId)),
-      alumniRoleId: () =>
-        (alumniRoleRead ??= on('events')
-          ? eventReads().then(
-              (reads) => reads.alumni_role_id,
-              () => this.rbacService.getAlumniRoleId(chapterId),
-            )
-          : this.rbacService.getAlumniRoleId(chapterId)),
+      alumniRoleId: () => eventReads().then((reads) => reads.alumni_role_id),
     };
 
     // Read once and shared by both event sections, and only when one of them

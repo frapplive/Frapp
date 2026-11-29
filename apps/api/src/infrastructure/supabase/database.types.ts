@@ -407,9 +407,9 @@ export interface Database {
         Args: {
           p_chapter_id: string;
           p_user_id: string;
-          p_invited_ends_after: string;
-          p_invited_starts_before: string;
-          p_made_ends_after: string;
+          p_invited_ends_after: string | null;
+          p_invited_starts_before: string | null;
+          p_made_ends_after: string | null;
           p_made_limit: number;
           p_ended_ends_after: string | null;
           p_ended_starts_before: string | null;

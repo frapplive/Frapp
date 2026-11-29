@@ -72,10 +72,10 @@ export class SupabaseEventRepository implements IEventRepository {
     const { data, error } = await this.supabase.rpc('activity_event_reads', {
       p_chapter_id: chapterId,
       p_user_id: userId,
-      p_invited_ends_after: windows.invited.endsAfter,
-      p_invited_starts_before: windows.invited.startsBefore,
-      p_made_ends_after: windows.made.endsAfter,
-      p_made_limit: windows.made.limit,
+      p_invited_ends_after: windows.invited?.endsAfter ?? null,
+      p_invited_starts_before: windows.invited?.startsBefore ?? null,
+      p_made_ends_after: windows.made?.endsAfter ?? null,
+      p_made_limit: windows.made?.limit ?? 0,
       p_ended_ends_after: windows.ended?.endsAfter ?? null,
       p_ended_starts_before: windows.ended?.startsBefore ?? null,
     });
