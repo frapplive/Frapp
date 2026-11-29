@@ -42,12 +42,44 @@ import {
   mintChapterUpload,
 } from './chapter-upload';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
+import {
+  objectKey,
+  signForcedDownloads,
+  type StoredObject,
+} from './signed-objects';
+import { keptPhotoEdge, keptThumbhash } from './photo-metadata';
 
 /** Signed-URL lifetime for an album photo, in seconds, as chat's. */
 const PHOTO_URL_TTL_SECONDS = 60 * 60;
 
-/** A ThumbHash as base64, as chat accepts it. A malformed one is dropped. */
-const THUMBHASH_BASE64 = /^[A-Za-z0-9+/]{4,36}={0,2}$/;
+/** Separates the two halves of a "From a channel" page cursor. */
+const CURSOR_SEPARATOR = '|';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The cursor for the page after `row`: its time and id together, since one
+ * message's photos (and a Discord import's batch) share a time.
+ */
+export function channelPhotosCursor(row: {
+  created_at: string;
+  id: string;
+}): string {
+  return `${row.created_at}${CURSOR_SEPARATOR}${row.id}`;
+}
+
+/** A cursor {@link channelPhotosCursor} made, or a 400. */
+export function parseChannelPhotosCursor(raw: string): {
+  created_at: string;
+  id: string;
+} {
+  const at = raw.lastIndexOf(CURSOR_SEPARATOR);
+  const createdAt = raw.slice(0, at);
+  const id = raw.slice(at + 1);
+  if (at <= 0 || !UUID.test(id) || Number.isNaN(Date.parse(createdAt))) {
+    throw new BadRequestException('before is not a page cursor');
+  }
+  return { created_at: createdAt, id };
+}
 
 /** The folder a chapter's album uploads are minted under. */
 export function albumUploadPrefix(chapterId: string): string {
@@ -103,13 +135,11 @@ export interface UploadedPhotoInput {
   thumbhash?: string | null;
 }
 
-interface StoredObject {
-  bucket: string;
-  storage_path: string;
+/** Who is reading: whose photos they don't see, and whether they edit any album. */
+interface Reader {
+  hidden: string[];
+  managesAll: boolean;
 }
-
-const objectKey = (object: StoredObject) =>
-  `${object.bucket} ${object.storage_path}`;
 
 /**
  * Photos (#6263, `spec/behavior/photos.md`): chapter-wide albums of photos
@@ -143,10 +173,7 @@ export class PhotoAlbumService {
   // ── Reads ──────────────────────────────────────────────────────────────
 
   async list(chapterId: string, userId: string): Promise<AlbumSummaryView[]> {
-    const [hidden, managesAll] = await Promise.all([
-      this.chatBlocks.listBlockedUserIds(chapterId, userId),
-      this.managesAlbums(chapterId, userId),
-    ]);
+    const { hidden, managesAll } = await this.reader(chapterId, userId);
     const summaries = await this.albums.listSummaries(chapterId, hidden);
     const covers = summaries.flatMap((summary) =>
       summary.cover_bucket && summary.cover_storage_path
@@ -188,22 +215,11 @@ export class PhotoAlbumService {
     chapterId: string,
     userId: string,
   ): Promise<AlbumView> {
-    const album = await this.requireAlbum(albumId, chapterId);
-    const [hidden, managesAll] = await Promise.all([
-      this.chatBlocks.listBlockedUserIds(chapterId, userId),
-      this.managesAlbums(chapterId, userId),
+    const [album, reader] = await Promise.all([
+      this.requireAlbum(albumId, chapterId),
+      this.reader(chapterId, userId),
     ]);
-    const photos = await this.albums.findVisiblePhotos(
-      chapterId,
-      albumId,
-      hidden,
-    );
-    return this.view(
-      album,
-      photos,
-      managesAll || album.created_by === userId,
-      chapterId,
-    );
+    return this.assemble(album, chapterId, userId, reader);
   }
 
   /** The chapter's channels a photo may be pulled from. */
@@ -218,7 +234,7 @@ export class PhotoAlbumService {
     chapterId: string,
     userId: string,
     channelId: string,
-    before: string | null,
+    before: { created_at: string; id: string } | null,
   ) {
     const channel = await this.albums.findChannel(chapterId, channelId);
     if (!channel) throw new NotFoundException('Channel not found');
@@ -253,7 +269,7 @@ export class PhotoAlbumService {
       photos,
       next_before:
         rows.length === CHANNEL_PHOTOS_PAGE
-          ? rows[rows.length - 1].created_at
+          ? channelPhotosCursor(rows[rows.length - 1])
           : null,
     };
   }
@@ -270,7 +286,11 @@ export class PhotoAlbumService {
       title: title.trim(),
       created_by: userId,
     });
-    return this.view(album, [], true, chapterId);
+    return this.assemble(album, chapterId, userId, {
+      hidden: [],
+      managesAll: false,
+      photos: [],
+    });
   }
 
   async update(
@@ -279,33 +299,35 @@ export class PhotoAlbumService {
     userId: string,
     input: { title?: string; cover_photo_id?: string | null },
   ): Promise<AlbumView> {
-    const album = await this.requireAlbum(albumId, chapterId);
-    await this.assertCanEdit(album, chapterId, userId);
+    const [album, reader] = await Promise.all([
+      this.requireAlbum(albumId, chapterId),
+      this.reader(chapterId, userId),
+    ]);
+    this.assertCanEdit(album, userId, reader);
+    const photos = await this.albums.findVisiblePhotos(
+      chapterId,
+      albumId,
+      reader.hidden,
+    );
 
     const changes: PhotoAlbumChanges = {};
-    if (input.title !== undefined) changes.title = input.title.trim();
+    if (typeof input.title === 'string') changes.title = input.title.trim();
     if (input.cover_photo_id !== undefined) {
-      if (input.cover_photo_id !== null) {
-        const hidden = await this.chatBlocks.listBlockedUserIds(
-          chapterId,
-          userId,
-        );
-        const shown = await this.albums.findVisiblePhotos(
-          chapterId,
-          albumId,
-          hidden,
-        );
-        if (!shown.some((photo) => photo.id === input.cover_photo_id)) {
-          throw new BadRequestException('That photo is not in this album');
-        }
+      if (
+        input.cover_photo_id !== null &&
+        !photos.some((photo) => photo.id === input.cover_photo_id)
+      ) {
+        throw new BadRequestException('That photo is not in this album');
       }
       changes.cover_photo_id = input.cover_photo_id;
     }
+    let current = album;
     if (Object.keys(changes).length > 0) {
       const updated = await this.albums.update(albumId, chapterId, changes);
       if (!updated) throw new NotFoundException('Album not found');
+      current = updated;
     }
-    return this.get(albumId, chapterId, userId);
+    return this.assemble(current, chapterId, userId, { ...reader, photos });
   }
 
   async remove(
@@ -313,8 +335,11 @@ export class PhotoAlbumService {
     chapterId: string,
     userId: string,
   ): Promise<void> {
-    const album = await this.requireAlbum(albumId, chapterId);
-    await this.assertCanEdit(album, chapterId, userId);
+    const [album, reader] = await Promise.all([
+      this.requireAlbum(albumId, chapterId),
+      this.reader(chapterId, userId),
+    ]);
+    this.assertCanEdit(album, userId, reader);
     const uploads = await this.albums.delete(albumId, chapterId);
     // The rows are gone, so the album is; the files are best effort.
     await this.deleteUploads(uploads, { albumId });
@@ -395,7 +420,7 @@ export class PhotoAlbumService {
       chat_attachment_ids?: string[];
     },
   ): Promise<AlbumView> {
-    await this.requireAlbum(albumId, chapterId);
+    const album = await this.requireAlbum(albumId, chapterId);
     const uploads = input.uploads ?? [];
     const attachmentIds = [...new Set(input.chat_attachment_ids ?? [])];
     if (uploads.length + attachmentIds.length === 0) {
@@ -433,7 +458,12 @@ export class PhotoAlbumService {
         );
       }
     }
-    return this.get(albumId, chapterId, userId);
+    return this.assemble(
+      album,
+      chapterId,
+      userId,
+      await this.reader(chapterId, userId),
+    );
   }
 
   async removePhoto(
@@ -442,8 +472,11 @@ export class PhotoAlbumService {
     userId: string,
     photoId: string,
   ): Promise<AlbumView> {
-    const album = await this.requireAlbum(albumId, chapterId);
-    await this.assertCanEdit(album, chapterId, userId);
+    const [album, reader] = await Promise.all([
+      this.requireAlbum(albumId, chapterId),
+      this.reader(chapterId, userId),
+    ]);
+    this.assertCanEdit(album, userId, reader);
     const removed = await this.albums.deletePhoto(chapterId, albumId, photoId);
     if (!removed) throw new NotFoundException('Photo not found');
     if (removed.storage_path) {
@@ -457,7 +490,7 @@ export class PhotoAlbumService {
         { albumId, photoId },
       );
     }
-    return this.get(albumId, chapterId, userId);
+    return this.assemble(album, chapterId, userId, reader);
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────
@@ -471,28 +504,57 @@ export class PhotoAlbumService {
     return album;
   }
 
-  private managesAlbums(chapterId: string, userId: string): Promise<boolean> {
-    return this.rbac.memberHasAnyPermission(chapterId, userId, [
-      SystemPermissions.ALBUMS_MANAGE,
+  /** What every read needs to know about the reader, read once. */
+  private async reader(chapterId: string, userId: string): Promise<Reader> {
+    const [hidden, managesAll] = await Promise.all([
+      this.chatBlocks.listBlockedUserIds(chapterId, userId),
+      this.rbac.memberHasAnyPermission(chapterId, userId, [
+        SystemPermissions.ALBUMS_MANAGE,
+      ]),
     ]);
+    return { hidden, managesAll };
   }
 
   /** The album's creator, or a holder of `albums:manage` (or `*`). */
-  private async assertCanEdit(
+  private assertCanEdit(
     album: PhotoAlbum,
-    chapterId: string,
     userId: string,
-  ): Promise<void> {
-    if (album.created_by === userId) return;
-    if (await this.managesAlbums(chapterId, userId)) return;
+    reader: Reader,
+  ): void {
+    if (album.created_by === userId || reader.managesAll) return;
     throw new ForbiddenException(
       "Only the album's creator or an officer can change it",
     );
   }
 
   /**
+   * The album as `userId` sees it. `photos` is passed when the caller already
+   * read them (an edit that checked the cover against them).
+   */
+  private async assemble(
+    album: PhotoAlbum,
+    chapterId: string,
+    userId: string,
+    reader: Reader & { photos?: readonly VisibleAlbumPhoto[] },
+  ): Promise<AlbumView> {
+    const photos =
+      reader.photos ??
+      (await this.albums.findVisiblePhotos(chapterId, album.id, reader.hidden));
+    return this.view(
+      album,
+      photos,
+      reader.managesAll || album.created_by === userId,
+      chapterId,
+    );
+  }
+
+  /**
    * Upload claims, each checked as the service-hours proof flow checks one:
-   * under the chapter's `photos/` folder and really uploaded. A preview path
+   * under the chapter's `photos/` folder and really uploaded. The path must
+   * also have the exact shape a ticket mints, `<prefix><upload id>/<file>`:
+   * a preview copy (`<upload id>/preview/preview.jpg`) sits under the same
+   * prefix and exists, and claiming another photo's preview as an original
+   * would let removing it delete a file another album shows. A preview path
    * is kept only when it is the one the ticket minted for that photo.
    */
   private async checkedUploads(
@@ -502,6 +564,16 @@ export class PhotoAlbumService {
     const paths = uploads.map((upload) => upload.storage_path.trim());
     if (new Set(paths).size !== paths.length) {
       throw new BadRequestException('The same photo is listed twice');
+    }
+    const prefix = albumUploadPrefix(chapterId);
+    for (const path of paths) {
+      const rest = path.startsWith(prefix) ? path.slice(prefix.length) : '';
+      const [uploadId, file, ...more] = rest.split('/');
+      if (!UUID.test(uploadId ?? '') || !file || more.length > 0) {
+        throw new BadRequestException(
+          "storage_path must be a path from this chapter's album upload URLs",
+        );
+      }
     }
     await Promise.all(
       paths.map((path) =>
@@ -527,18 +599,16 @@ export class PhotoAlbumService {
         !isUnsafeStoragePath(upload.preview_storage_path)
           ? upload.preview_storage_path
           : null;
-      const sized =
-        upload.width != null && upload.height != null
-          ? { width: upload.width, height: upload.height }
-          : { width: null, height: null };
+      const width = keptPhotoEdge(upload.width);
+      const height = keptPhotoEdge(upload.height);
+      // A lone width or height says nothing about the shape; both or none.
+      const sized = width !== null && height !== null;
       return {
         storage_path: path,
         preview_storage_path: preview,
-        ...sized,
-        thumbhash:
-          upload.thumbhash && THUMBHASH_BASE64.test(upload.thumbhash)
-            ? upload.thumbhash
-            : null,
+        width: sized ? width : null,
+        height: sized ? height : null,
+        thumbhash: keptThumbhash(upload.thumbhash),
       };
     });
   }
@@ -645,48 +715,29 @@ export class PhotoAlbumService {
     };
   }
 
-  /**
-   * Signs each photo and its preview, one provider call per bucket. Forced
-   * download, as chat's are: a signed upload can't pin a content type, so a
-   * URL opened directly must not render what was declared an image as a
-   * page; an image element ignores the disposition. A bucket that can't be
-   * signed is logged and its photos left out.
-   */
-  private async sign(
+  /** Signs each photo and its preview through the one signing path. */
+  private sign(
     photos: readonly (StoredObject & { preview_storage_path: string | null })[],
     context: Record<string, unknown>,
   ): Promise<Map<string, string>> {
-    const byBucket = new Map<string, Set<string>>();
-    for (const photo of photos) {
-      const paths = byBucket.get(photo.bucket) ?? new Set<string>();
-      paths.add(photo.storage_path);
-      if (photo.preview_storage_path) paths.add(photo.preview_storage_path);
-      byBucket.set(photo.bucket, paths);
-    }
-    const urls = new Map<string, string>();
-    await Promise.all(
-      [...byBucket].map(async ([bucket, paths]) => {
-        try {
-          const signed = await this.storage.getSignedDownloadUrls(
-            bucket,
-            [...paths],
-            PHOTO_URL_TTL_SECONDS,
-            true,
-          );
-          for (const [path, url] of Object.entries(signed)) {
-            if (url) urls.set(objectKey({ bucket, storage_path: path }), url);
-          }
-        } catch (error) {
-          logThrowable(
-            this.logger,
-            'warn',
-            `Could not sign album photos ${JSON.stringify({ ...context, bucket })}; leaving them out`,
-            error,
-          );
-        }
-      }),
+    return signForcedDownloads(
+      this.storage,
+      photos.flatMap((photo) =>
+        photo.preview_storage_path
+          ? [
+              photo,
+              {
+                bucket: photo.bucket,
+                storage_path: photo.preview_storage_path,
+              },
+            ]
+          : [photo],
+      ),
+      PHOTO_URL_TTL_SECONDS,
+      this.logger,
+      context,
+      { many: 'album photos', one: 'album photo' },
     );
-    return urls;
   }
 
   /** Deletes uploaded objects and their previews; failures are logged. */

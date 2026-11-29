@@ -14,8 +14,9 @@ import {
  * chapters have an album called "Formal", and twin photo rows that name the
  * same album id, path and attachment, so only a chapter filter tells them
  * apart. The reads that decide what a member sees are RPCs; their
- * visibility rule is SQL, covered by the migration's own checks, and here
- * only their chapter argument is.
+ * visibility rule is SQL, driven against seeded rows by the PGlite tier
+ * `scripts/pglite/tiers/photo-albums.mjs`, and here only their chapter
+ * argument is.
  */
 
 const ALBUM_A = '0a000000-0000-4000-8000-000000000630';
@@ -88,7 +89,25 @@ const seed = () => ({
     inA(pulled(PULLED_A, ALBUM_B, ATTACHMENT_B)),
     inB(pulled(PULLED_B, ALBUM_B, ATTACHMENT_B)),
   ],
-  chat_channels: [inA(channel(CHANNEL_A)), inB(channel(CHANNEL_B))],
+  chat_channels: [
+    inA(channel(CHANNEL_A)),
+    inB(channel(CHANNEL_B)),
+    // Channels not open to the whole chapter, which "From a channel" must
+    // never list: a private one, one limited to a role, and the audit log.
+    ...[
+      { id: 'private', type: 'PRIVATE' },
+      { id: 'gated', type: 'ROLE_GATED', who_can_see: ['role:r1'] },
+      { id: 'audit', is_audit_log: true },
+    ].flatMap((closed) =>
+      [inA, inB].map((inChapter, i) =>
+        inChapter({
+          ...channel(`${closed.id}-${i}`),
+          ...closed,
+          id: `${closed.id}-${i}`,
+        }),
+      ),
+    ),
+  ],
   chat_message_attachments: [
     attachment(ATTACHMENT_A, CHANNEL_A, CHAPTER_A),
     attachment(ATTACHMENT_B, CHANNEL_B, CHAPTER_B),
@@ -224,6 +243,7 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
       repo.findOpenChannels(CHAPTER_B),
     );
 
+    // Only the open one: a private, role-gated or audit-log channel is left out.
     expect(channels.map((c) => c.id)).toEqual([CHANNEL_B]);
   });
 
@@ -249,7 +269,13 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
       repo.findVisiblePhotos(CHAPTER_B, ALBUM_B, []),
     );
     await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findChannelPhotos(CHAPTER_B, CHANNEL_B, null, 60, []),
+      repo.findChannelPhotos(
+        CHAPTER_B,
+        CHANNEL_B,
+        { created_at: '2026-11-01T00:00:00.000Z', id: ATTACHMENT_B },
+        60,
+        [],
+      ),
     );
 
     expect(harness.rpcCalls.map((call) => call.args.p_chapter_id)).toEqual([
@@ -258,5 +284,9 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
       CHAPTER_B,
     ]);
     expect(harness.rpcCalls[0].args.p_hidden_user_ids).toEqual([USER_SHARED]);
+    expect(harness.rpcCalls[2].args).toMatchObject({
+      p_before: '2026-11-01T00:00:00.000Z',
+      p_before_id: ATTACHMENT_B,
+    });
   });
 });

@@ -15359,9 +15359,8 @@
             "name": "before",
             "required": false,
             "in": "query",
-            "description": "Only photos posted before this time (the previous page’s `next_before`).",
+            "description": "The previous page’s `next_before`, for the page after it.",
             "schema": {
-              "format": "date-time",
               "type": "string"
             }
           }
@@ -40396,9 +40395,8 @@
           },
           "next_before": {
             "type": "string",
-            "format": "date-time",
             "nullable": true,
-            "description": "Pass as `before` for the next page; null when this is the last."
+            "description": "A cursor: pass it as `before` for the next page; null when this is the last."
           }
         },
         "required": [

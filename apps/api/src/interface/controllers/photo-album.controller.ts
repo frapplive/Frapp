@@ -18,7 +18,10 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { PhotoAlbumService } from '../../application/services/photo-album.service';
+import {
+  parseChannelPhotosCursor,
+  PhotoAlbumService,
+} from '../../application/services/photo-album.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -132,7 +135,7 @@ export class PhotoAlbumController {
       chapterId,
       userId,
       channelId,
-      query.before ?? null,
+      query.before ? parseChannelPhotosCursor(query.before) : null,
     );
   }
 

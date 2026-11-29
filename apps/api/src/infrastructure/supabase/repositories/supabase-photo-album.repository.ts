@@ -270,7 +270,7 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
   async findChannelPhotos(
     chapterId: string,
     channelId: string,
-    before: string | null,
+    before: { created_at: string; id: string } | null,
     limit: number,
     hiddenUserIds: readonly string[],
   ): Promise<ChannelPhotoAttachment[]> {
@@ -279,7 +279,8 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
       {
         p_chapter_id: chapterId,
         p_channel_id: channelId,
-        p_before: before,
+        p_before: before?.created_at ?? null,
+        p_before_id: before?.id ?? null,
         p_limit: limit,
         p_hidden_user_ids: [...hiddenUserIds],
       },

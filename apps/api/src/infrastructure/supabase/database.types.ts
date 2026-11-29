@@ -553,6 +553,7 @@ export interface Database {
           p_chapter_id: string;
           p_channel_id: string;
           p_before: string | null;
+          p_before_id: string | null;
           p_limit: number;
           p_hidden_user_ids: string[];
         };

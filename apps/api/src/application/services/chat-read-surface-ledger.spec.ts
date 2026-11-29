@@ -103,6 +103,8 @@ const CHAT_ATTACHMENT_SERVICE_SPEC =
 const CHAT_REACTION_SERVICE_SPEC =
   'application/services/chat-reaction.service.spec.ts';
 const POLL_SERVICE_SPEC = 'application/services/poll.service.spec.ts';
+const PHOTO_ALBUM_SERVICE_SPEC =
+  'application/services/photo-album.service.spec.ts';
 const CHAT_IMPORTANT_SERVICE_SPEC =
   'application/services/chat-important.service.spec.ts';
 
@@ -453,6 +455,52 @@ const HTTP_LEDGER: Record<string, Entry> = {
     proof: {
       spec: 'infrastructure/supabase/repositories/supabase-notification.repository.spec.ts',
       test: 'leaves out the blocked member chat rows and the senderless chat rows, and keeps the rest',
+    },
+  },
+  // Photos (#6263): an album serves chat photos other members posted, pulled
+  // from channels the whole chapter can read. Every read passes the viewer's
+  // block list to the database functions, which leave out a blocked member's
+  // uploads and chat photos; the writes answer with the album the same way.
+  PhotoAlbumController_list_v1: {
+    status: 'masked',
+    proof: {
+      spec: PHOTO_ALBUM_SERVICE_SPEC,
+      test: "lists albums with a signed cover, hiding the reader's blocked members",
+    },
+  },
+  PhotoAlbumController_get_v1: {
+    status: 'masked',
+    proof: {
+      spec: PHOTO_ALBUM_SERVICE_SPEC,
+      test: "reads an album's photos without the reader's blocked members",
+    },
+  },
+  PhotoAlbumController_channelPhotos_v1: {
+    status: 'masked',
+    proof: {
+      spec: PHOTO_ALBUM_SERVICE_SPEC,
+      test: "lists an open channel's photos newest first, with a cursor on a full page",
+    },
+  },
+  PhotoAlbumController_update_v1: {
+    status: 'masked',
+    proof: {
+      spec: PHOTO_ALBUM_SERVICE_SPEC,
+      test: 'answers every edit with the album as the reader sees it, without their blocked members',
+    },
+  },
+  PhotoAlbumController_addPhotos_v1: {
+    status: 'masked',
+    proof: {
+      spec: PHOTO_ALBUM_SERVICE_SPEC,
+      test: 'answers every edit with the album as the reader sees it, without their blocked members',
+    },
+  },
+  PhotoAlbumController_removePhoto_v1: {
+    status: 'masked',
+    proof: {
+      spec: PHOTO_ALBUM_SERVICE_SPEC,
+      test: 'answers every edit with the album as the reader sees it, without their blocked members',
     },
   },
   NotificationController_markRead_v1: {

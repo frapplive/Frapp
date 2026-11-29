@@ -78,6 +78,10 @@ create table if not exists public.photo_album_photos (
 -- The album's photos in the order they were added.
 create index if not exists idx_photo_album_photos_album
   on public.photo_album_photos (album_id, created_at, id);
+-- Every read starts from the chapter (`visible_photo_album_photos` with no
+-- album, for the Photos page's counts and covers).
+create index if not exists idx_photo_album_photos_chapter
+  on public.photo_album_photos (chapter_id, album_id);
 -- The trigger's and the cascade's lookup.
 create index if not exists idx_photo_album_photos_attachment
   on public.photo_album_photos (chat_attachment_id)
@@ -161,7 +165,19 @@ begin
 end;
 $$;
 
+-- A trigger function, never an RPC: no client role may execute it. Supabase
+-- grants `anon` and `authenticated` directly, so revoking from `public`
+-- alone leaves them able to (scripts/pglite/tiers/security-definer-search-path.mjs).
 revoke all on function public.remove_deleted_message_album_photos() from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on function public.remove_deleted_message_album_photos() from anon;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke all on function public.remove_deleted_message_album_photos() from authenticated;
+  end if;
+end $$;
 
 drop trigger if exists trg_chat_messages_remove_album_photos on public.chat_messages;
 create trigger trg_chat_messages_remove_album_photos
@@ -266,22 +282,30 @@ stable
 security invoker
 set search_path = public, pg_temp
 as $$
-  with visible as (
-    select *
-      from public.visible_photo_album_photos(p_chapter_id, null, p_hidden_user_ids)
+  -- One pass over the chapter's visible photos: a count per album, and per
+  -- album the chosen cover if it shows, else the first added.
+  with visible as materialized (
+    select v.*, al.cover_photo_id
+      from public.visible_photo_album_photos(p_chapter_id, null, p_hidden_user_ids) v
+      join public.photo_albums al on al.id = v.album_id
+  ),
+  counts as (
+    select album_id, count(*)::int as photo_count
+      from visible
+     group by album_id
+  ),
+  covers as (
+    select distinct on (album_id) *
+      from visible
+     order by album_id, (id = cover_photo_id) desc, created_at, id
   )
   select al.id, al.title, al.created_by, al.created_at, al.updated_at,
-         (select count(*)::int from visible v where v.album_id = al.id),
+         coalesce(n.photo_count, 0),
          cv.id, cv.bucket, cv.storage_path, cv.preview_storage_path,
          cv.width, cv.height, cv.thumbhash
     from public.photo_albums al
-    left join lateral (
-      select v.*
-        from visible v
-       where v.album_id = al.id
-       order by (v.id = al.cover_photo_id) desc, v.created_at, v.id
-       limit 1
-    ) cv on true
+    left join counts n on n.album_id = al.id
+    left join covers cv on cv.album_id = al.id
    where al.chapter_id = p_chapter_id
    order by al.created_at desc, al.id;
 $$;
@@ -289,10 +313,14 @@ $$;
 -- The image attachments of one channel, newest first, for "Add from a
 -- channel". The API checks the channel is open to the whole chapter first;
 -- the same rule is repeated here so a slip there can't list a closed one.
+-- Paged by (created_at, id): one message's photos, and a Discord import's
+-- batch, share a created_at, so a timestamp alone would skip the rest of
+-- them at a page boundary.
 create or replace function public.channel_photo_attachments(
   p_chapter_id uuid,
   p_channel_id uuid,
   p_before timestamptz default null,
+  p_before_id uuid default null,
   p_limit integer default 60,
   p_hidden_user_ids uuid[] default '{}'
 )
@@ -326,7 +354,8 @@ as $$
      and not m.is_deleted
      and a.content_type like 'image/%'
      and a.external_url is null
-     and (p_before is null or a.created_at < p_before)
+     and (p_before is null
+          or (a.created_at, a.id) < (p_before, coalesce(p_before_id, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)))
      and (m.sender_id is null
           or not (m.sender_id = any (coalesce(p_hidden_user_ids, '{}'))))
    order by a.created_at desc, a.id desc
@@ -340,7 +369,7 @@ begin
   foreach v_fn in array array[
     'public.visible_photo_album_photos(uuid, uuid, uuid[])',
     'public.photo_album_summaries(uuid, uuid[])',
-    'public.channel_photo_attachments(uuid, uuid, timestamptz, integer, uuid[])'
+    'public.channel_photo_attachments(uuid, uuid, timestamptz, uuid, integer, uuid[])'
   ] loop
     execute format('revoke execute on function %s from public', v_fn);
     if exists (select 1 from pg_roles where rolname = 'anon') then

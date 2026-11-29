@@ -107,11 +107,14 @@ export interface IPhotoAlbumRepository {
     chapterId: string,
     channelId: string,
   ): Promise<PullableChatAttachment['channel'] | null>;
-  /** The channel's photos, newest first, posted before `before` when given. */
+  /**
+   * The channel's photos, newest first, after the `before` row (its time
+   * and id) when given.
+   */
   findChannelPhotos(
     chapterId: string,
     channelId: string,
-    before: string | null,
+    before: { created_at: string; id: string } | null,
     limit: number,
     hiddenUserIds: readonly string[],
   ): Promise<ChannelPhotoAttachment[]>;

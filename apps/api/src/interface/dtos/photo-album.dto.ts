@@ -2,7 +2,6 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
-  IsDateString,
   IsInt,
   IsOptional,
   IsString,
@@ -18,10 +17,8 @@ import {
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
+import { MAX_PHOTO_EDGE } from '../../application/services/photo-metadata';
 import { ALBUM_ADD_MAX, ALBUM_TITLE_MAX_LENGTH } from '@repo/validation';
-
-/** Largest photo edge the API keeps as display metadata, in pixels. */
-const PHOTO_EDGE_MAX = 20000;
 
 // ── Reads ────────────────────────────────────────────────────────────────
 
@@ -209,22 +206,20 @@ export class ChannelPhotosPageDto {
 
   @ApiProperty({
     type: String,
-    format: 'date-time',
     nullable: true,
     description:
-      'Pass as `before` for the next page; null when this is the last.',
+      'A cursor: pass it as `before` for the next page; null when this is the last.',
   })
   next_before: string | null;
 }
 
 export class ChannelPhotosQueryDto {
   @ApiPropertyOptional({
-    format: 'date-time',
-    description:
-      'Only photos posted before this time (the previous page’s `next_before`).',
+    description: 'The previous page’s `next_before`, for the page after it.',
   })
   @IsOptional()
-  @IsDateString()
+  @IsString()
+  @MaxLength(100)
   before?: string;
 }
 
@@ -240,7 +235,9 @@ export class CreatePhotoAlbumDto {
 
 export class UpdatePhotoAlbumDto {
   @ApiPropertyOptional({ maxLength: ALBUM_TITLE_MAX_LENGTH })
-  @IsOptional()
+  // Only an absent key is "no change": `null` is not a title, so it must fail
+  // `@IsString` rather than slip past `@IsOptional` to the service.
+  @ValidateIf((_object, value) => value !== undefined)
   @IsString()
   @Matches(/\S/, { message: 'title must not be blank' })
   @MaxLength(ALBUM_TITLE_MAX_LENGTH)
@@ -354,14 +351,14 @@ export class AlbumUploadedPhotoDto {
   @ValidateIf((_object, value) => value !== undefined && value !== null)
   @IsInt()
   @Min(1)
-  @Max(PHOTO_EDGE_MAX)
+  @Max(MAX_PHOTO_EDGE)
   width?: number | null;
 
   @ApiPropertyOptional({ type: Number, nullable: true })
   @ValidateIf((_object, value) => value !== undefined && value !== null)
   @IsInt()
   @Min(1)
-  @Max(PHOTO_EDGE_MAX)
+  @Max(MAX_PHOTO_EDGE)
   height?: number | null;
 
   @ApiPropertyOptional({

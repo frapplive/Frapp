@@ -13040,10 +13040,7 @@ export interface components {
         };
         ChannelPhotosPageDto: {
             photos: components["schemas"]["ChannelPhotoDto"][];
-            /**
-             * Format: date-time
-             * @description Pass as `before` for the next page; null when this is the last.
-             */
+            /** @description A cursor: pass it as `before` for the next page; null when this is the last. */
             next_before: string | null;
         };
         UpdatePhotoAlbumDto: {
@@ -27027,7 +27024,7 @@ export interface operations {
     PhotoAlbumController_channelPhotos_v1: {
         parameters: {
             query?: {
-                /** @description Only photos posted before this time (the previous page’s `next_before`). */
+                /** @description The previous page’s `next_before`, for the page after it. */
                 before?: string;
             };
             header?: never;

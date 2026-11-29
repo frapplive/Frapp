@@ -4,7 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ALBUM_PHOTOS_MAX, CHANNEL_PHOTOS_PAGE } from '@repo/validation';
-import { PhotoAlbumService, albumUploadPrefix } from './photo-album.service';
+import {
+  PhotoAlbumService,
+  albumUploadPrefix,
+  channelPhotosCursor,
+  parseChannelPhotosCursor,
+} from './photo-album.service';
 import type { IPhotoAlbumRepository } from '#domain/repositories/photo-album.repository.interface';
 import type { IStorageProvider } from '#domain/adapters/storage.interface';
 import type {
@@ -21,6 +26,10 @@ const MEMBER = 'u-member';
 const BLOCKED = 'u-blocked';
 const ALBUM = 'al-1';
 const PREFIX = albumUploadPrefix(CHAPTER);
+const U1 = '0a000000-0000-4000-8000-000000000001';
+const U2 = '0a000000-0000-4000-8000-000000000002';
+/** A real ThumbHash, which `isDecodableThumbhash` accepts. */
+const HASH = '1QcSHQRnh493V4dIh4eXh1h4kJUI';
 
 const OPEN = { type: 'PUBLIC', who_can_see: null, is_audit_log: false };
 
@@ -110,7 +119,8 @@ describe('PhotoAlbumService (#6263)', () => {
         ),
       ),
       getSignedUploadUrl: jest.fn(
-        async (_bucket: string, path: string) => `https://upload/${path}`,
+        async (_bucket: string, path: string, _contentType: string) =>
+          `https://upload/${path}`,
       ),
       listFiles: jest.fn(async (_bucket: string, folder: string) => [
         `${folder}/a.jpg`,
@@ -194,6 +204,43 @@ describe('PhotoAlbumService (#6263)', () => {
         MEMBER,
         ['albums:manage'],
       );
+    });
+
+    it("reads an album's photos without the reader's blocked members", async () => {
+      await service.get(ALBUM, CHAPTER, MEMBER);
+
+      expect(repo.findVisiblePhotos).toHaveBeenCalledWith(CHAPTER, ALBUM, [
+        BLOCKED,
+      ]);
+    });
+
+    it('answers every edit with the album as the reader sees it, without their blocked members', async () => {
+      repo.findPullableAttachments.mockResolvedValue([pullable('att-1')]);
+
+      await service.update(ALBUM, CHAPTER, CREATOR, { title: 'Spring' });
+      await service.addPhotos(ALBUM, CHAPTER, CREATOR, {
+        chat_attachment_ids: ['att-1'],
+      });
+      repo.deletePhoto.mockResolvedValue({
+        id: 'p1',
+        album_id: ALBUM,
+        chapter_id: CHAPTER,
+        added_by: MEMBER,
+        storage_path: null,
+        preview_storage_path: null,
+        chat_attachment_id: 'att-1',
+        width: null,
+        height: null,
+        thumbhash: null,
+        created_at: '',
+      });
+      await service.removePhoto(ALBUM, CHAPTER, CREATOR, 'p1');
+
+      expect(repo.findVisiblePhotos.mock.calls).toEqual([
+        [CHAPTER, ALBUM, [BLOCKED]],
+        [CHAPTER, ALBUM, [BLOCKED]],
+        [CHAPTER, ALBUM, [BLOCKED]],
+      ]);
     });
 
     it('answers 404 for an album the chapter does not have', async () => {
@@ -281,20 +328,20 @@ describe('PhotoAlbumService (#6263)', () => {
     it('lets an albums:manage holder delete anyone’s album, and deletes its uploads with their previews', async () => {
       rbac.memberHasAnyPermission.mockResolvedValue(true);
       repo.delete.mockResolvedValue([
-        { storage_path: `${PREFIX}u1/a.jpg`, preview_storage_path: null },
+        { storage_path: `${PREFIX}${U1}/a.jpg`, preview_storage_path: null },
       ]);
 
       await service.remove(ALBUM, CHAPTER, MEMBER);
 
       expect(storage.deleteFiles).toHaveBeenCalledWith('photos', [
-        `${PREFIX}u1/a.jpg`,
-        `${PREFIX}u1/preview/preview.jpg`,
+        `${PREFIX}${U1}/a.jpg`,
+        `${PREFIX}${U1}/preview/preview.jpg`,
       ]);
     });
 
     it('still answers when the files cannot be deleted', async () => {
       repo.delete.mockResolvedValue([
-        { storage_path: `${PREFIX}u1/a.jpg`, preview_storage_path: null },
+        { storage_path: `${PREFIX}${U1}/a.jpg`, preview_storage_path: null },
       ]);
       storage.deleteFiles.mockRejectedValue(new Error('storage down'));
 
@@ -316,6 +363,29 @@ describe('PhotoAlbumService (#6263)', () => {
       expect(repo.update.mock.calls.map((call) => call[2])).toEqual([
         { cover_photo_id: 'p1' },
         { cover_photo_id: null },
+      ]);
+    });
+
+    it('removing an uploaded photo deletes its file and its preview', async () => {
+      repo.deletePhoto.mockResolvedValue({
+        id: 'p1',
+        album_id: ALBUM,
+        chapter_id: CHAPTER,
+        added_by: MEMBER,
+        storage_path: `${PREFIX}${U1}/a.jpg`,
+        preview_storage_path: null,
+        chat_attachment_id: null,
+        width: null,
+        height: null,
+        thumbhash: null,
+        created_at: '',
+      });
+
+      await service.removePhoto(ALBUM, CHAPTER, CREATOR, 'p1');
+
+      expect(storage.deleteFiles).toHaveBeenCalledWith('photos', [
+        `${PREFIX}${U1}/a.jpg`,
+        `${PREFIX}${U1}/preview/preview.jpg`,
       ]);
     });
 
@@ -347,11 +417,11 @@ describe('PhotoAlbumService (#6263)', () => {
       await service.addPhotos(ALBUM, CHAPTER, MEMBER, {
         uploads: [
           {
-            storage_path: `${PREFIX}u1/a.jpg`,
-            preview_storage_path: `${PREFIX}u1/preview/preview.jpg`,
+            storage_path: `${PREFIX}${U1}/a.jpg`,
+            preview_storage_path: `${PREFIX}${U1}/preview/preview.jpg`,
             width: 4,
             height: 3,
-            thumbhash: 'AAAA',
+            thumbhash: HASH,
           },
         ],
         chat_attachment_ids: ['att-1'],
@@ -359,11 +429,11 @@ describe('PhotoAlbumService (#6263)', () => {
 
       expect(repo.insertPhotos).toHaveBeenCalledWith(CHAPTER, ALBUM, MEMBER, [
         {
-          storage_path: `${PREFIX}u1/a.jpg`,
-          preview_storage_path: `${PREFIX}u1/preview/preview.jpg`,
+          storage_path: `${PREFIX}${U1}/a.jpg`,
+          preview_storage_path: `${PREFIX}${U1}/preview/preview.jpg`,
           width: 4,
           height: 3,
-          thumbhash: 'AAAA',
+          thumbhash: HASH,
         },
         { chat_attachment_id: 'att-1' },
       ]);
@@ -424,14 +494,14 @@ describe('PhotoAlbumService (#6263)', () => {
     it("refuses an upload path outside the chapter's photos folder or never uploaded", async () => {
       await expect(
         service.addPhotos(ALBUM, CHAPTER, MEMBER, {
-          uploads: [{ storage_path: 'chapters/other/photos/u1/a.jpg' }],
+          uploads: [{ storage_path: `chapters/other/photos/${U1}/a.jpg` }],
         }),
       ).rejects.toThrow(BadRequestException);
 
       storage.listFiles.mockResolvedValue([]);
       await expect(
         service.addPhotos(ALBUM, CHAPTER, MEMBER, {
-          uploads: [{ storage_path: `${PREFIX}u1/a.jpg` }],
+          uploads: [{ storage_path: `${PREFIX}${U1}/a.jpg` }],
         }),
       ).rejects.toThrow(BadRequestException);
       expect(repo.insertPhotos).not.toHaveBeenCalled();
@@ -441,8 +511,8 @@ describe('PhotoAlbumService (#6263)', () => {
       await service.addPhotos(ALBUM, CHAPTER, MEMBER, {
         uploads: [
           {
-            storage_path: `${PREFIX}u1/a.jpg`,
-            preview_storage_path: `${PREFIX}u2/preview/preview.jpg`,
+            storage_path: `${PREFIX}${U1}/a.jpg`,
+            preview_storage_path: `${PREFIX}${U2}/preview/preview.jpg`,
             thumbhash: '<script>',
           },
         ],
@@ -450,7 +520,7 @@ describe('PhotoAlbumService (#6263)', () => {
 
       expect(repo.insertPhotos.mock.calls[0][3]).toEqual([
         {
-          storage_path: `${PREFIX}u1/a.jpg`,
+          storage_path: `${PREFIX}${U1}/a.jpg`,
           preview_storage_path: null,
           width: null,
           height: null,
@@ -459,12 +529,35 @@ describe('PhotoAlbumService (#6263)', () => {
       ]);
     });
 
+    it("refuses another photo's preview copy claimed as an upload", async () => {
+      storage.listFiles.mockResolvedValue([
+        `${PREFIX}${U1}/preview/preview.jpg`,
+      ]);
+
+      await expect(
+        service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+          uploads: [{ storage_path: `${PREFIX}${U1}/preview/preview.jpg` }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(repo.insertPhotos).not.toHaveBeenCalled();
+    });
+
+    it('drops a thumbhash that matches the pattern but would crash a decoder (#3879)', async () => {
+      await service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+        uploads: [{ storage_path: `${PREFIX}${U1}/a.jpg`, thumbhash: 'AAAA' }],
+      });
+
+      expect(repo.insertPhotos.mock.calls[0][3]).toEqual([
+        expect.objectContaining({ thumbhash: null }),
+      ]);
+    });
+
     it('refuses an add that would take the album past its cap', async () => {
       repo.countPhotos.mockResolvedValue(ALBUM_PHOTOS_MAX);
 
       await expect(
         service.addPhotos(ALBUM, CHAPTER, MEMBER, {
-          uploads: [{ storage_path: `${PREFIX}u1/a.jpg` }],
+          uploads: [{ storage_path: `${PREFIX}${U1}/a.jpg` }],
         }),
       ).rejects.toThrow(BadRequestException);
     });
@@ -477,7 +570,7 @@ describe('PhotoAlbumService (#6263)', () => {
       repo.insertPhotos.mockResolvedValue('duplicate');
       await expect(
         service.addPhotos(ALBUM, CHAPTER, MEMBER, {
-          uploads: [{ storage_path: `${PREFIX}u1/a.jpg` }],
+          uploads: [{ storage_path: `${PREFIX}${U1}/a.jpg` }],
         }),
       ).rejects.toThrow(BadRequestException);
     });
@@ -517,7 +610,33 @@ describe('PhotoAlbumService (#6263)', () => {
         attachment_id: 'att-0',
         message_id: 'msg-0',
       });
-      expect(page.next_before).toBe(rows[rows.length - 1].created_at);
+      expect(page.next_before).toBe(channelPhotosCursor(rows[rows.length - 1]));
+    });
+
+    it('pages by time and id, so photos sharing a time are not skipped', async () => {
+      const id = '0a000000-0000-4000-8000-0000000000aa';
+      const cursor = channelPhotosCursor({
+        created_at: '2026-11-01T00:00:00.000Z',
+        id,
+      });
+
+      await service.listChannelPhotos(
+        CHAPTER,
+        MEMBER,
+        'chan-1',
+        parseChannelPhotosCursor(cursor),
+      );
+
+      expect(repo.findChannelPhotos.mock.calls[0][2]).toEqual({
+        created_at: '2026-11-01T00:00:00.000Z',
+        id,
+      });
+      expect(() => parseChannelPhotosCursor('2026-11-01')).toThrow(
+        BadRequestException,
+      );
+      expect(() => parseChannelPhotosCursor('not a time|' + id)).toThrow(
+        BadRequestException,
+      );
     });
 
     it('refuses a channel not open to the whole chapter, and 404s one the chapter lacks', async () => {

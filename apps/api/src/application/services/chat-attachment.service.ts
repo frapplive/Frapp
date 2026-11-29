@@ -5,7 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { isAllowedUploadMime, isDecodableThumbhash } from '@repo/validation';
+import { isAllowedUploadMime } from '@repo/validation';
 import {
   CHAT_MESSAGE_ATTACHMENT_REPOSITORY,
   CHAT_MESSAGE_REPOSITORY,
@@ -42,6 +42,8 @@ import { isUnsafeStoragePath } from '#domain/utils/storage-path';
 import { channelAllowsThreads } from '#domain/utils/channel-access';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
+import { objectKey, signForcedDownloads } from './signed-objects';
+import { keptPhotoEdge, keptThumbhash } from './photo-metadata';
 import { isFromBlockedSender } from './chat-block-mask';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
@@ -60,19 +62,6 @@ const CHAT_BUCKET = 'chat';
  * Ten is well above what the composer's one-file-at-a-time picker produces.
  */
 const MAX_ATTACHMENTS_PER_MESSAGE = 10;
-
-/**
- * A ThumbHash as base64: at most 25 bytes, so 36 characters. The column allows
- * 64 (`chat_message_attachments_thumbhash_len`); this is the tighter shape.
- */
-const THUMBHASH_BASE64 = /^[A-Za-z0-9+/]{4,36}={0,2}$/;
-
-/**
- * Upper bound on a claimed photo edge, in pixels. Display metadata only, but a
- * reader sizes a bubble from it, so an absurd value is refused rather than
- * drawn.
- */
-const MAX_PHOTO_EDGE = 20_000;
 
 /**
  * Signed-download-URL lifetime for an attachment, in seconds.
@@ -348,26 +337,12 @@ export class ChatAttachmentService {
   private photoMetadataOf(
     attachment: SendMessageAttachmentInput,
   ): SendMessageAttachmentInput {
-    const edge = (value: number | null | undefined) =>
-      value != null &&
-      Number.isInteger(value) &&
-      value >= 1 &&
-      value <= MAX_PHOTO_EDGE
-        ? value
-        : null;
-    const width = edge(attachment.width);
-    const height = edge(attachment.height);
+    const width = keptPhotoEdge(attachment.width);
+    const height = keptPhotoEdge(attachment.height);
     const sized = width !== null && height !== null;
-    // The pattern bounds the length; `isDecodableThumbhash` checks the header's
-    // own sizes are all there, because a short hash (`AAAA` passes the pattern)
-    // crashes expo-image's iOS decoder, and the stamp hands it to every reader
-    // before the attachments read returns (#3879).
-    const thumbhash =
-      attachment.thumbhash != null &&
-      THUMBHASH_BASE64.test(attachment.thumbhash) &&
-      isDecodableThumbhash(attachment.thumbhash)
-        ? attachment.thumbhash
-        : null;
+    // A short hash crashes expo-image's iOS decoder, and the stamp hands it to
+    // every reader before the attachments read returns (#3879).
+    const thumbhash = keptThumbhash(attachment.thumbhash);
     const preview =
       attachment.preview_storage_path != null &&
       attachment.content_type.startsWith('image/') &&
@@ -622,57 +597,18 @@ export class ChatAttachmentService {
    * `<a download>` attribute for the display name (`message-attachments.
    * tsx`) — best-effort UX on top of the still-enforced disposition.
    */
-  private async signChatObjects(
+  private signChatObjects(
     objects: readonly StoredObjectRef[],
     context: Record<string, unknown>,
   ): Promise<Map<string, string>> {
-    const pathsByBucket = new Map<string, string[]>();
-    for (const { bucket, storage_path } of uniqueObjects(objects)) {
-      const paths = pathsByBucket.get(bucket) ?? [];
-      paths.push(storage_path);
-      pathsByBucket.set(bucket, paths);
-    }
-
-    const urls = new Map<string, string>();
-    await Promise.all(
-      Array.from(pathsByBucket.entries()).map(async ([bucket, paths]) => {
-        let signed: Record<string, string>;
-        try {
-          signed = await this.storageProvider.getSignedDownloadUrls(
-            bucket,
-            paths,
-            ATTACHMENT_URL_TTL_SECONDS,
-            true,
-          );
-        } catch (error) {
-          // A whole-bucket failure must not take every other bucket's objects
-          // down with it, the same guarantee `allSettled` gave a single dead
-          // row before signing was batched.
-          logThrowable(
-            this.logger,
-            'warn',
-            `Could not sign a batch of chat attachments ${JSON.stringify({ ...context, bucket })}; omitting them`,
-            error,
-          );
-          return;
-        }
-        for (const storagePath of paths) {
-          const url = signed[storagePath];
-          if (url) {
-            urls.set(objectKey({ bucket, storage_path: storagePath }), url);
-          } else {
-            // Only per object for a path missing from an otherwise signed
-            // bucket: a whole-bucket failure already logged once above with
-            // the real error.
-            this.logger.warn('Could not sign a chat attachment; omitting it', {
-              ...context,
-              storagePath,
-            });
-          }
-        }
-      }),
+    return signForcedDownloads(
+      this.storageProvider,
+      uniqueObjects(objects),
+      ATTACHMENT_URL_TTL_SECONDS,
+      this.logger,
+      context,
+      { many: 'chat attachments', one: 'chat attachment' },
     );
-    return urls;
   }
 
   /**
@@ -1216,11 +1152,6 @@ export class ChatAttachmentService {
       ];
     });
   }
-}
-
-/** One stored object's identity, as the purge and the hold compare it. */
-function objectKey(object: StoredObjectRef): string {
-  return `${object.bucket} ${object.storage_path}`;
 }
 
 function objectKeys(objects: readonly StoredObjectRef[]): Set<string> {
