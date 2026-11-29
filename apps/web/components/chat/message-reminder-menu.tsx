@@ -30,8 +30,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TimeField } from "@/components/ui/time-field";
 import { ACTION_BAR_BUTTON } from "./chip";
 
 /** The custom picker opens on tomorrow at 9:00 AM, the "Tomorrow" preset. */
@@ -188,15 +188,15 @@ function CustomReminderDialog({
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="message-reminder-time">Time</Label>
-            <Input
+            <TimeField
               id="message-reminder-time"
-              type="time"
               value={time}
-              onChange={(event) => {
+              onChange={(next) => {
                 setError(null);
-                const next = event.target.value;
                 setLastTime(next);
-                if (day) setEntry(`${day}T${next}`);
+                // An unreadable time holds the day alone, so Set reminder
+                // asks for a time instead of guessing one.
+                if (day) setEntry(next ? `${day}T${next}` : day);
               }}
             />
           </div>

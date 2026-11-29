@@ -55,9 +55,9 @@ describe("MessageReminderMenu (#4957)", () => {
     );
 
     const time = await screen.findByLabelText("Time");
-    expect(time).toHaveValue("09:00");
+    expect(time).toHaveValue("9 AM");
     await userEvent.clear(time);
-    await userEvent.type(time, "17:30");
+    await userEvent.type(time, "5:30pm");
     await userEvent.click(screen.getByRole("button", { name: "Set reminder" }));
 
     const at = onRemind.mock.calls[0]![0] as Date;
@@ -67,6 +67,21 @@ describe("MessageReminderMenu (#4957)", () => {
     expect(at.getHours()).toBe(17);
     expect(at.getMinutes()).toBe(30);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("asks for a time when the typed one can't be read", async () => {
+    const onRemind = vi.fn();
+    render(<MessageReminderMenu onRemind={onRemind} />);
+    await open();
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Custom…" }),
+    );
+    const time = await screen.findByLabelText("Time");
+    await userEvent.clear(time);
+    await userEvent.type(time, "soon");
+    await userEvent.click(screen.getByRole("button", { name: "Set reminder" }));
+    expect(onRemind).not.toHaveBeenCalled();
+    expect(await screen.findByText("Pick a day and a time.")).toBeVisible();
   });
 
   it("refuses a time that has passed", async () => {

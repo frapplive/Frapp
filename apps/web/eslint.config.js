@@ -78,13 +78,8 @@ export default [
       ],
       // #5682: native date and time inputs onto DateField / TimeField.
       nativeDateTime: [
-        "components/tasks/due-time-control.tsx",
         "components/meetings/minutes-details-dialog.tsx",
         "components/meetings/minutes-page.tsx",
-        "components/chat/message-reminder-menu.tsx",
-        "components/chat/schedule-send.tsx",
-        "components/chat/event-quick-form.tsx",
-        "components/events/event-editor-dialog.tsx",
       ],
     }),
   ).map(([file, except]) => ({

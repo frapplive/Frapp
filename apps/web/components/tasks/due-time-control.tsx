@@ -2,14 +2,13 @@
 
 import { Clock, X } from "lucide-react";
 import {
-  formatDueTimeLabel,
   localIsoDate,
   splitDueEntry,
   suggestedDueTime,
 } from "@repo/formatting";
 import { Button } from "@/components/ui/button";
 import { FOCUS_RING } from "@/components/ui/focus";
-import { Input } from "@/components/ui/input";
+import { TimeField } from "@/components/ui/time-field";
 import { cn } from "@/lib/utils";
 
 /**
@@ -17,8 +16,8 @@ import { cn } from "@/lib/utils";
  * (#4003) in a browser: most tasks are due by a day, so it starts as a quiet
  * "Add a time" line rather than a field every task has to answer. Pressing it
  * gives the task a time, starting where the phone starts (`suggestedDueTime`),
- * and the browser's time field then sits beside a button that takes the time
- * off again, the way Todoist's and Google Tasks' date pickers carry an
+ * and the shared `TimeField` (#5225) then sits beside a button that takes the
+ * time off again, the way Todoist's and Google Tasks' date pickers carry an
  * optional time.
  *
  * It reads and writes the same due entry the date field holds
@@ -70,17 +69,14 @@ export function DueTimeControl({
 
   return (
     <div className="flex items-center gap-1">
-      <Input
-        type="time"
+      <TimeField
         aria-label={label}
-        title={formatDueTimeLabel(dueTime)}
         className={cn("min-w-0 flex-1", className)}
         disabled={disabled}
         value={dueTime}
-        onChange={(event) => {
-          const next = event.target.value;
-          // Empty while a part of the time is being retyped: holding the last
-          // whole time keeps the field in place. The button takes it off.
+        onChange={(next) => {
+          // Empty while the typed time can't be read yet: holding the last
+          // whole time keeps the task's time. The button takes it off.
           if (next) onChange(`${dueDate}T${next}`);
         }}
       />

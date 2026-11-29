@@ -83,7 +83,7 @@ describe("ScheduleSendButton (#4956)", () => {
     const date = await screen.findByLabelText("Date");
     const time = screen.getByLabelText("Time");
     fireEvent.change(date, { target: { value: "2020-01-01" } });
-    fireEvent.change(time, { target: { value: "09:00" } });
+    fireEvent.change(time, { target: { value: "9am" } });
     expect(screen.getByRole("alert")).toHaveTextContent(/future/);
     expect(screen.getByRole("button", { name: "Schedule" })).toBeDisabled();
     const soon = new Date(Date.now() + 2 * 86_400_000);

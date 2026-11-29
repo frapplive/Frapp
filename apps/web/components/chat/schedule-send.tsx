@@ -38,9 +38,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { TimeField } from "@/components/ui/time-field";
 import { useToast } from "@/lib/hooks/use-toast";
 
 /**
@@ -67,7 +68,7 @@ export const SCHEDULE_COPY = {
     `Scheduled for ${formatScheduledFor(at, new Date())}`,
 } as const;
 
-/** `YYYY-MM-DD` and `HH:MM` for a local date, as the native inputs take them. */
+/** `YYYY-MM-DD` and `HH:MM` for a local date, as `DateField` and `TimeField` hold them. */
 function localParts(at: Date): { date: string; time: string } {
   const pad = (n: number) => String(n).padStart(2, "0");
   return {
@@ -76,7 +77,7 @@ function localParts(at: Date): { date: string; time: string } {
   };
 }
 
-/** The local instant a date input and a time input name; invalid when either is empty. */
+/** The local instant a date field and a time field name; invalid when either is empty. */
 function fromLocalParts(date: string, time: string): Date {
   if (!date || !time) return new Date(Number.NaN);
   const [y = Number.NaN, mo = Number.NaN, d = Number.NaN] = date
@@ -105,21 +106,16 @@ function ScheduleTimeFields({
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="schedule-date">Date</Label>
-          <Input
+          <DateField
             id="schedule-date"
-            type="date"
+            lean="ahead"
             value={date}
-            onChange={(event) => onDate(event.target.value)}
+            onChange={onDate}
           />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="schedule-time">Time</Label>
-          <Input
-            id="schedule-time"
-            type="time"
-            value={time}
-            onChange={(event) => onTime(event.target.value)}
-          />
+          <TimeField id="schedule-time" value={time} onChange={onTime} />
         </div>
       </div>
       {problem ? (
