@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useRouter } from "expo-router";
 
 /**
- * `/photos`: the chapter's photo albums (#6263, `spec/behavior/photos.md`).
+ * `/photos`: the chapter's photo albums (#6263).
  *
  * Registered on the stack ahead of its screen, because the stack layout is
  * frozen (`spec/ui/mobile/navigation.md` § Hotspot freeze): the screen
