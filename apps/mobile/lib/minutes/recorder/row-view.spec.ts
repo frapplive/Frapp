@@ -311,3 +311,75 @@ describe("recordingBarView", () => {
     ).toMatchObject({ label: MEETING_RECORDER_COPY.barKept, dot: "kept" });
   });
 });
+
+describe("kept on the phone where it can't be written out (#5289)", () => {
+  const onPhone: RecordingSubject = { ...subject, keepOnPhone: true };
+  const until = new Date(2026, 11, 5, 19, 0).getTime();
+  const local = (
+    reason: Extract<RecorderState, { phase: "kept" }>["reason"] = "on_phone",
+  ): RecorderState => ({
+    phase: "kept",
+    subject: onPhone,
+    seconds: 3600,
+    bytes: 1000,
+    reason,
+    message: null,
+  });
+  const offline = { writable: false, keptUntil: until };
+  const online = { writable: true, keptUntil: until };
+
+  it("says before recording that the audio stays on this phone", () => {
+    const row = recordingRowView("meeting-1", IDLE, none, offline);
+    expect(row.text).toBe(MEETING_RECORDER_COPY.offerOnPhone);
+    expect(row.primary?.does).toBe("record");
+    expect(row.onPhone).toBe(true);
+    expect(view(IDLE).onPhone).toBe(false);
+  });
+
+  it("says the day it leaves the phone, offers Delete and nothing to send", () => {
+    const row = recordingRowView("meeting-1", local(), none, offline);
+    expect(row.text).toBe("On this phone until Sat, Dec 5.");
+    expect(row.primary).toBeNull();
+    expect(row.actions.map((a) => a.does)).toEqual(["delete"]);
+    expect(row.onPhone).toBe(true);
+    expect(row.tone).toBe("quiet");
+  });
+
+  it("offers Write it out once the server can write it out", () => {
+    const row = recordingRowView("meeting-1", local(), none, online);
+    expect(row.primary).toEqual({
+      label: MEETING_RECORDER_COPY.writeOut,
+      does: "upload",
+    });
+  });
+
+  it("keeps why it stopped beside the day it goes", () => {
+    const row = recordingRowView("meeting-1", local("max_reached"), none, offline);
+    expect(row.text).toBe(
+      `${MEETING_RECORDER_COPY.maxReached(7200)} On this phone until Sat, Dec 5.`,
+    );
+  });
+
+  it("says a Write it out that failed, and offers it again", () => {
+    const row = recordingRowView("meeting-1", local("upload_failed"), none, online);
+    expect(row.tone).toBe("problem");
+    expect(row.primary?.label).toBe(MEETING_RECORDER_COPY.tryAgain);
+  });
+
+  it("never holds the minutes back while it waits on the phone", () => {
+    expect(recorderBusy("meeting-1", local(), null)).toBe(false);
+    expect(
+      recorderBusy(
+        "meeting-1",
+        { phase: "uploading", subject: onPhone, seconds: 60, sent: 1, total: 2 },
+        null,
+      ),
+    ).toBe(true);
+  });
+
+  it("puts no pill over every screen while it is kept on purpose", () => {
+    expect(recordingBarView(local())).toBeNull();
+    expect(recordingBarView(local("recovered"))).toBeNull();
+    expect(recordingBarView(local("upload_failed"))).not.toBeNull();
+  });
+});

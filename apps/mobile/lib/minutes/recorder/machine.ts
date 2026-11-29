@@ -28,6 +28,13 @@ export interface RecordingSubject {
   meetingId: string;
   eventName: string;
   maxSeconds: number;
+  /**
+   * Recorded where the server couldn't write it out (#5289): Stop keeps it
+   * on this phone to listen back to, and nothing is sent unless the officer
+   * taps Write it out once writing out is on. Absent on recordings made
+   * before this existed, which upload as they always did.
+   */
+  keepOnPhone?: true;
 }
 
 type PauseReason =
@@ -40,6 +47,8 @@ type PauseReason =
 export type KeptReason =
   /** Stopped by the officer; the upload starts by itself. */
   | "stopped"
+  /** Stopped by the officer, to stay on this phone (`keepOnPhone`). */
+  | "on_phone"
   /** The app closed mid-recording and what was written was found again. */
   | "recovered"
   /** The server's longest length was reached. */

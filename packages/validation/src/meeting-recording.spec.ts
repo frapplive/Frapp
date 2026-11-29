@@ -188,6 +188,22 @@ describe("the phone's recorder", () => {
     expect(MEETING_RECORDER_NOTICE.limit(7200)).toContain("Up to 2 hours");
   });
 
+  it("says where it can't be written out that the audio stays on the phone, and nobody is told (#5289)", () => {
+    expect(MEETING_RECORDER_NOTICE.onPhone.script).not.toContain("transcribed");
+    expect(MEETING_RECORDER_NOTICE.onPhone.whatHappens).toContain(
+      "stays on this phone for 7 days",
+    );
+    expect(MEETING_RECORDER_NOTICE.onPhone.whatHappens).toContain(
+      "Nobody is notified unless you write it out later",
+    );
+    expect(MEETING_RECORDER_COPY.offerOnPhone).toBe(
+      "Writing out recordings isn't on for your chapter yet. The audio stays on this phone for 7 days so you can listen back; it isn't sent anywhere.",
+    );
+    expect(
+      MEETING_RECORDER_COPY.onPhoneUntil(new Date(2026, 11, 5, 19).getTime()),
+    ).toBe("On this phone until Sat, Dec 5.");
+  });
+
   it("says each state in whole words: no emoji, no abbreviations, no internals", () => {
     const lines = Object.values(MEETING_RECORDER_COPY).flatMap((value) =>
       typeof value === "function"

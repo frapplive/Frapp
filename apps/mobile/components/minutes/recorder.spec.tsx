@@ -29,6 +29,7 @@ const session = vi.hoisted(() => ({
     cancelUpload: vi.fn(),
     discard: vi.fn(),
     clearRefusal: vi.fn(),
+    keptFile: vi.fn(() => null as { uri: string; until: number } | null),
   },
 }));
 vi.mock("@/lib/minutes/recorder/session", () => ({
@@ -56,14 +57,20 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 const notice = vi.hoisted(() => ({
   present: vi.fn(),
   rendered:
-    vi.fn<(props: { maxSeconds: number; onStart: () => void }) => void>(),
+    vi.fn<
+      (props: {
+        maxSeconds: number;
+        onStart: () => void;
+        onPhone?: boolean;
+      }) => void
+    >(),
 }));
 const noticeProps = () => notice.rendered.mock.lastCall?.[0];
 vi.mock("@/components/minutes/recording-notice-sheet", async () => {
   const { forwardRef, useImperativeHandle } = await import("react");
   return {
     RecordingNoticeSheet: forwardRef(function RecordingNoticeSheet(
-      props: { maxSeconds: number; onStart: () => void },
+      props: { maxSeconds: number; onStart: () => void; onPhone?: boolean },
       ref,
     ) {
       notice.rendered(props);
@@ -72,6 +79,18 @@ vi.mock("@/components/minutes/recording-notice-sheet", async () => {
     }),
   };
 });
+vi.mock("@/lib/minutes/playback/player-module", () => ({
+  requirePlayerModule: () => ({
+    setAudioModeAsync: () => Promise.resolve(),
+    createAudioPlayer: () => ({
+      play: vi.fn(),
+      pause: vi.fn(),
+      seekTo: vi.fn(async () => undefined),
+      remove: vi.fn(),
+      addListener: () => ({ remove: vi.fn() }),
+    }),
+  }),
+}));
 const confirm = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/minutes/meetings-on", () => ({ confirmAlert: confirm }));
 vi.mock("@/lib/chapter-branding", () => ({
@@ -112,14 +131,17 @@ const ensureConsent = vi.fn();
 function Harness({
   server: serverState,
   autoRecord = false,
+  mayRecord = true,
 }: {
   server: MeetingRecordingState | null;
   autoRecord?: boolean;
+  mayRecord?: boolean;
 }) {
   const row = useMeetingRecorderRow({
     meetingId: "m1",
     eventName: "Chapter meeting",
     server: serverState,
+    mayRecord,
     ensureConsent,
     autoRecord,
   });
@@ -143,13 +165,18 @@ function render(
   state: RecorderState,
   serverState: MeetingRecordingState | null = server(),
   autoRecord = false,
+  mayRecord = true,
 ): ReactTestRenderer {
   session.state = state;
   let tree!: ReactTestRenderer;
   act(() => {
     tree = create(
       <FrappThemeProvider>
-        <Harness server={serverState} autoRecord={autoRecord} />
+        <Harness
+          server={serverState}
+          autoRecord={autoRecord}
+          mayRecord={mayRecord}
+        />
       </FrappThemeProvider>,
     );
   });
@@ -203,26 +230,35 @@ describe("the recorder on the minutes screen", () => {
     expect(notice.present).toHaveBeenCalledTimes(1);
   });
 
-  it("asks nothing by itself where the server offers no recording", () => {
-    render(IDLE, null, true);
+  it("asks nothing by itself where the officer may not record yet", () => {
+    render(IDLE, null, true, false);
     expect(notice.present).not.toHaveBeenCalled();
   });
 
-  it("asks the AI question first where it hasn't been answered, and a No opens nothing", async () => {
+  it("asks the AI question first where it hasn't been answered; a Yes is written out", async () => {
+    const tree = render(IDLE, server({ blocked: "consent_required" }));
+    await press(tree, MEETING_RECORDER_COPY.record);
+    expect(ensureConsent).toHaveBeenCalledTimes(1);
+    expect(notice.present).toHaveBeenCalledTimes(1);
+    expect(noticeProps()?.onPhone).toBe(false);
+  });
+
+  it("records on the phone after a No to the AI question, or when the question can't be asked (#5289)", async () => {
     const tree = render(IDLE, server({ blocked: "consent_required" }));
     ensureConsent.mockResolvedValueOnce(false);
     await press(tree, MEETING_RECORDER_COPY.record);
-    expect(notice.present).not.toHaveBeenCalled();
-    await press(tree, MEETING_RECORDER_COPY.record);
-    expect(ensureConsent).toHaveBeenCalledTimes(2);
     expect(notice.present).toHaveBeenCalledTimes(1);
-  });
+    expect(noticeProps()?.onPhone).toBe(true);
+    act(() => noticeProps()?.onStart());
+    expect(session.recorder.start).toHaveBeenLastCalledWith(
+      { ...subject, keepOnPhone: true },
+      true,
+    );
 
-  it("opens nothing when the consent check itself fails", async () => {
-    const tree = render(IDLE, server({ blocked: "consent_required" }));
     ensureConsent.mockRejectedValueOnce(new Error("offline"));
     await press(tree, MEETING_RECORDER_COPY.record);
-    expect(notice.present).not.toHaveBeenCalled();
+    expect(notice.present).toHaveBeenCalledTimes(2);
+    expect(noticeProps()?.onPhone).toBe(true);
   });
 
   it("offers no second recording once there is a transcript", () => {
@@ -392,8 +428,81 @@ describe("the recorder on the minutes screen", () => {
     });
 
     it("draws nothing, and offers no Record, when the phone holds nothing", () => {
-      const tree = render(IDLE, null);
+      const tree = render(IDLE, null, false, false);
       expect(tree.toJSON()).toBeNull();
+    });
+  });
+
+  describe("where the recording can't be written out (#5289)", () => {
+    const KEPT: RecorderState = {
+      phase: "kept",
+      subject: { ...subject, keepOnPhone: true },
+      seconds: 2520,
+      bytes: 1000,
+      reason: "on_phone",
+      message: null,
+    };
+    const until = new Date(2026, 11, 5, 19, 0).getTime();
+
+    it("says the audio stays on the phone, and records there with the on-phone notice", async () => {
+      for (const off of [
+        null,
+        server({ available: false }),
+        server({ blocked: "chapter_off" }),
+      ]) {
+        vi.clearAllMocks();
+        const tree = render(IDLE, off);
+        expect(screenText(tree)).toContain(MEETING_RECORDER_COPY.offerOnPhone);
+        await press(tree, MEETING_RECORDER_COPY.record);
+        expect(ensureConsent).not.toHaveBeenCalled();
+        expect(noticeProps()?.onPhone).toBe(true);
+        expect(noticeProps()?.maxSeconds).toBe(7200);
+        act(() => noticeProps()?.onStart());
+        expect(session.recorder.start).toHaveBeenCalledWith(
+          { ...subject, keepOnPhone: true },
+          true,
+        );
+      }
+    });
+
+    it("says Stop keeps it on the phone", async () => {
+      const tree = render({
+        ...RECORDING,
+        subject: { ...subject, keepOnPhone: true },
+      } as RecorderState);
+      await press(tree, MEETING_RECORDER_COPY.stopControl);
+      expect(confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ body: MEETING_RECORDER_COPY.stopBodyOnPhone }),
+      );
+      expect(session.recorder.stop).toHaveBeenCalled();
+    });
+
+    it("plays the kept file back, says the day it goes, and deletes only after asking", async () => {
+      session.recorder.keptFile.mockReturnValue({
+        uri: "file:///documents/ExpoAudio/recording-1.aac",
+        until,
+      });
+      const tree = render(KEPT, null);
+      const text = screenText(tree);
+      expect(text).toContain("On this phone until Sat, Dec 5.");
+      expect(text).toContain("0:00 / 42:00");
+      expect(button(tree, MEETING_RECORDER_COPY.writeOut)).toBeUndefined();
+      await press(tree, MEETING_RECORDER_COPY.delete);
+      expect(confirm).toHaveBeenCalled();
+      expect(session.recorder.discard).toHaveBeenCalled();
+    });
+
+    it("offers Write it out once the server can, with the AI question first when it is owed", async () => {
+      session.recorder.keptFile.mockReturnValue({
+        uri: "file:///documents/ExpoAudio/recording-1.aac",
+        until,
+      });
+      const tree = render(KEPT, server({ blocked: "consent_required" }));
+      ensureConsent.mockResolvedValueOnce(false);
+      await press(tree, MEETING_RECORDER_COPY.writeOut);
+      expect(session.recorder.upload).not.toHaveBeenCalled();
+      await press(tree, MEETING_RECORDER_COPY.writeOut);
+      expect(session.recorder.upload).toHaveBeenCalledTimes(1);
     });
   });
 });

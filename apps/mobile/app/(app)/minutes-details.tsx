@@ -314,19 +314,26 @@ function LoadedMinutes({
   const draftState = (notesOffered ? draftQuery.data : null) ?? null;
   const drafting = draftState?.status === "drafting";
 
-  // The recorder is offered with drafting, which is what a transcript is for,
-  // and only where the server can transcribe.
+  // A recording is written out with drafting, which is what a transcript is
+  // for, and only where the server can transcribe. Anywhere else Record
+  // still records, and the audio stays on this phone (#5289).
   const recordingQuery = useMeetingRecording(meeting.id, {
     enabled: finishing && notesOffered,
   });
   const recordingState =
     (finishing && notesOffered ? recordingQuery.data : null) ?? null;
   const recorderOffered = recordingState?.available === true;
+  // Record waits for the answer to whether this recording could be written
+  // out, so one tapped while it loads isn't kept on the phone by mistake.
+  const aiKnown =
+    ai.available === false || (ai.available === true && ai.ready);
+  const writeOutKnown = notesOffered ? !recordingQuery.isPending : aiKnown;
   const { ensureConsent, consentSheet } = useAiConsentGate();
   const recorder = useMeetingRecorderRow({
     meetingId: meeting.id,
     eventName: meeting.event_name,
-    server: recorderOffered ? recordingState : null,
+    server: recordingState,
+    mayRecord: finishing && writeOutKnown,
     ensureConsent,
     autoRecord,
   });
@@ -335,7 +342,9 @@ function LoadedMinutes({
   // on this screen, so without them an open microphone would have no Stop.
   const recorderState = useMeetingRecorder().state;
   const heldHere = recorderMeetingId(recorderState) === meeting.id;
-  const recorderShown = (recorderOffered || heldHere) && recorder.shown;
+  // On a draft the row says what it can (Record, or another meeting's
+  // recording to finish first); on posted minutes only this meeting's own.
+  const recorderShown = recorder.shown && (finishing || heldHere);
   const busy = recorderBusy(meeting.id, recorderState, recordingState);
   const transcript =
     recordingState?.status === "ready" ? recordingState.transcript : null;
@@ -406,10 +415,7 @@ function LoadedMinutes({
   // (#5288); Edit minutes writes the other sections. Only once the AI
   // reads have answered that drafting is off: while they load, or when one
   // failed, an officer's notes must not land in the Summary members read.
-  const summaryShown =
-    finishing &&
-    (ai.available === false || (ai.available === true && ai.ready)) &&
-    !notesOffered;
+  const summaryShown = finishing && aiKnown && !notesOffered;
   const rest = useMemo(() => ({ ...content, summary: "" }), [content]);
   const writtenHere = summaryShown && summaryWritten;
 

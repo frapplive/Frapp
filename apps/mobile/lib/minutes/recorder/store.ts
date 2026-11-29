@@ -33,7 +33,8 @@ function isStored(value: unknown): value is StoredRecording {
     !!row.subject &&
     typeof row.subject.meetingId === "string" &&
     typeof row.subject.eventName === "string" &&
-    typeof row.subject.maxSeconds === "number"
+    typeof row.subject.maxSeconds === "number" &&
+    (row.subject.keepOnPhone === undefined || row.subject.keepOnPhone === true)
   );
 }
 

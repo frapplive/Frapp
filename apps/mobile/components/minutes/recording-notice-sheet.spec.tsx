@@ -22,7 +22,7 @@ import { RecordingNoticeSheet } from "./recording-notice-sheet";
  * one tick. Nothing starts without it.
  */
 const onStart = vi.fn();
-function render(): ReactTestRenderer {
+function render(onPhone = false): ReactTestRenderer {
   let tree!: ReactTestRenderer;
   act(() => {
     tree = create(
@@ -31,6 +31,7 @@ function render(): ReactTestRenderer {
           ref={React.createRef<never>()}
           maxSeconds={7200}
           onStart={onStart}
+          onPhone={onPhone}
         />
       </FrappThemeProvider>,
     );
@@ -60,6 +61,15 @@ describe("RecordingNoticeSheet", () => {
     expect(text).toContain(MEETING_RECORDING_NOTICE.script);
     expect(text).toContain("Never record a Standards hearing");
     expect(text).toContain("Up to 2 hours");
+  });
+
+  it("says the audio stays on the phone, and drops \"and transcribed\", where it can't be written out", () => {
+    const text = screenText(render(true));
+    expect(text).toContain(MEETING_RECORDER_NOTICE.onPhone.script);
+    expect(text).not.toContain("and transcribed");
+    expect(text).toContain("stays on this phone for 7 days");
+    expect(text).toContain("Nobody is notified unless you write it out later");
+    expect(text).toContain("Never record a Standards hearing");
   });
 
   it("starts nothing until the box is ticked, and says what to do", () => {

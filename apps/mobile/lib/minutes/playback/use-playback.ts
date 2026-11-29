@@ -12,6 +12,11 @@ export interface Playback {
   /** The link stopped working (it lasts an hour) or the file is gone. */
   failed: boolean;
   toggle: () => void;
+  /**
+   * Moves to `seconds` in. Before the first play it is where the first play
+   * starts, so dragging the track never loads the audio by itself.
+   */
+  seek: (seconds: number) => void;
 }
 
 let loaded: PlayerModule | null | undefined;
@@ -44,6 +49,8 @@ export function usePlayback(url: string | null): Playback {
   const player = useRef<NativePlayer | null>(null);
   const loadedUrl = useRef<string | null>(null);
   const loadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Where a seek before the first play asked the audio to start. */
+  const startAt = useRef(0);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState<number | null>(null);
@@ -96,7 +103,9 @@ export function usePlayback(url: string | null): Playback {
         player.current = created;
         loadedUrl.current = url;
         setFailed(false);
-        if (resumeAt > 0) void created.seekTo(resumeAt).catch(() => undefined);
+        const from = resumeAt > 0 ? resumeAt : startAt.current;
+        startAt.current = 0;
+        if (from > 0) void created.seekTo(from).catch(() => undefined);
         clearLoadTimer();
         loadTimer.current = setTimeout(() => {
           loadTimer.current = null;
@@ -112,6 +121,19 @@ export function usePlayback(url: string | null): Playback {
     player.current.play();
   }, [module, url, playing, position, release, clearLoadTimer]);
 
+  const seek = useCallback(
+    (seconds: number) => {
+      const to = Math.max(0, seconds);
+      setPosition(to);
+      if (player.current && loadedUrl.current === url) {
+        void player.current.seekTo(to).catch(() => undefined);
+      } else {
+        startAt.current = to;
+      }
+    },
+    [url],
+  );
+
   return {
     available: !!module && !!url,
     playing: playing && !!url,
@@ -119,5 +141,6 @@ export function usePlayback(url: string | null): Playback {
     duration,
     failed,
     toggle,
+    seek,
   };
 }

@@ -444,10 +444,20 @@ export class MeetingRecorderController {
     }
   }
 
-  /** The officer's Stop: close the file, then send it. */
+  /**
+   * The officer's Stop: close the file, then send it. A recording made to
+   * stay on the phone (`keepOnPhone`) is only kept; Write it out sends it.
+   */
   async stop(): Promise<void> {
+    if (this.state.phase !== "recording") return;
+    if (this.state.subject.keepOnPhone) {
+      await this.finish("on_phone");
+      return;
+    }
     await this.finish("stopped");
-    if (this.state.phase === "kept" && this.state.reason === "stopped") {
+    // Read afresh: `finish` moved the recorder on.
+    const after = this.getState();
+    if (after.phase === "kept" && after.reason === "stopped") {
       await this.upload();
     }
   }
@@ -624,6 +634,19 @@ export class MeetingRecorderController {
     } finally {
       if (this.uploadAbort === abort) this.uploadAbort = null;
     }
+  }
+
+  /**
+   * The kept recording's file and the day it leaves the phone, for playing
+   * it back where it can't be written out (#5289). Null unless a finished
+   * recording is on this phone.
+   */
+  keptFile(): { uri: string; until: number } | null {
+    if (this.state.phase !== "kept" || !this.recording) return null;
+    return {
+      uri: this.recording.uri,
+      until: this.recording.startedAt + MEETING_RECORDER_KEEP_DAYS * DAY_MS,
+    };
   }
 
   /** Stops an upload under way. The file stays on the phone. */

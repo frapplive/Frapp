@@ -21,7 +21,10 @@ import {
   type MeetingRecordingState,
 } from "@repo/hooks";
 import { SignetTokens } from "@repo/theme/signet";
-import { MEETING_RECORDER_COPY } from "@repo/validation";
+import {
+  MAX_MEETING_RECORDING_SECONDS,
+  MEETING_RECORDER_COPY,
+} from "@repo/validation";
 import {
   CheckGlyph,
   MicGlyph,
@@ -30,6 +33,7 @@ import {
   StopGlyph,
 } from "@/components/control-glyphs";
 import { RecordingNoticeSheet } from "@/components/minutes/recording-notice-sheet";
+import { RecordingPlayer } from "@/components/minutes/recording-player";
 import {
   RoundControl,
   TextAction,
@@ -39,6 +43,7 @@ import { SheetPrimaryButton } from "@/components/sheet-scaffold";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { confirmAlert } from "@/lib/minutes/meetings-on";
 import {
+  canWriteOut,
   recordingRowView,
   type PipelineStep,
   type RecordingRowView,
@@ -82,12 +87,15 @@ export interface MeetingRecorderRow {
   busy: boolean;
   /** The recording notice, mounted once by the screen. */
   sheets: ReactNode;
+  /** A recording kept on this phone to play back (#5289), else null. */
+  keptFile: { uri: string; seconds: number } | null;
 }
 
 export function useMeetingRecorderRow({
   meetingId,
   eventName,
   server,
+  mayRecord,
   ensureConsent,
   autoRecord = false,
 }: {
@@ -95,11 +103,18 @@ export function useMeetingRecorderRow({
   eventName: string;
   /**
    * The server's record of this meeting's recording, or null when it has
-   * none to give (the read is out or failed, or the minutes are posted). The
-   * recorder still shows for a recording this phone holds: a microphone that
-   * is open always has its Stop on this screen.
+   * none to give (AI off on this server, the read is out or failed, or the
+   * minutes are posted). The recorder still shows for a recording this
+   * phone holds: a microphone that is open always has its Stop on this
+   * screen.
    */
   server: MeetingRecordingState | null;
+  /**
+   * The officer may record this meeting now: a draft they may edit, with
+   * the server's answer in. Where the server can't write a recording out,
+   * Record keeps the audio on this phone (#5289).
+   */
+  mayRecord: boolean;
   /** Asks the AI question when the officer hasn't answered it. */
   ensureConsent: () => Promise<boolean>;
   /** Ask to record as soon as it can, once (the event's Record minutes). */
@@ -109,11 +124,23 @@ export function useMeetingRecorderRow({
   const { state, recorder } = useMeetingRecorder();
   const remove = useRemoveMeetingRecording();
   const noticeRef = useRef<BottomSheetModal>(null);
+  const writable = canWriteOut(server);
+  // Settled when Record is tapped: the officer's answer to the AI question
+  // can still turn a recording that would have been written out into one
+  // kept on the phone.
+  const [onPhone, setOnPhone] = useState(!writable);
+  const kept =
+    state.phase === "kept" && state.subject.meetingId === meetingId
+      ? (recorder?.keptFile() ?? null)
+      : null;
 
-  const view = recordingRowView(meetingId, state, server ?? NO_RECORD);
+  const view = recordingRowView(meetingId, state, server ?? NO_RECORD, {
+    writable,
+    keptUntil: kept?.until ?? null,
+  });
   // A build that can't record still shows what the web uploaded, and
-  // nothing new is recorded for a meeting the server hasn't offered it on.
-  const canRecord = !!(recorder && server);
+  // nothing new is recorded where the officer may not record.
+  const canRecord = !!recorder && mayRecord;
   const offered = (button: RowButton | null) =>
     button && (canRecord || button.does !== "record") ? button : null;
   const primary = offered(view.primary);
@@ -129,17 +156,36 @@ export function useMeetingRecorderRow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoReady]);
 
-  async function record() {
-    if (!server) return;
-    recorder?.clearRefusal();
-    if (server.blocked === "consent_required") {
-      try {
-        if (!(await ensureConsent())) return;
-      } catch {
-        return;
-      }
+  /** The AI question, when it is owed: whether the officer said yes. */
+  async function consented(): Promise<boolean> {
+    if (server?.blocked !== "consent_required") return true;
+    try {
+      return await ensureConsent();
+    } catch {
+      return false;
     }
+  }
+
+  async function record() {
+    if (!canRecord) return;
+    recorder?.clearRefusal();
+    // A No on the AI question still records, kept on this phone (#5289).
+    // Asked only when owed, so the notice opens at once otherwise.
+    const owed = writable && server?.blocked === "consent_required";
+    setOnPhone(!(writable && (!owed || (await consented()))));
     noticeRef.current?.present();
+  }
+
+  /** Write it out (#5289), or a first upload: the AI question first. */
+  async function upload() {
+    if (
+      state.phase === "kept" &&
+      state.subject.keepOnPhone &&
+      !(await consented())
+    ) {
+      return;
+    }
+    return recorder?.upload();
   }
 
   async function run(does: RowAction) {
@@ -153,14 +199,17 @@ export function useMeetingRecorderRow({
       case "stop": {
         const yes = await confirmAlert({
           title: MEETING_RECORDER_COPY.stopTitle,
-          body: MEETING_RECORDER_COPY.stopBody,
+          body:
+            state.phase === "recording" && state.subject.keepOnPhone
+              ? MEETING_RECORDER_COPY.stopBodyOnPhone
+              : MEETING_RECORDER_COPY.stopBody,
           confirmLabel: MEETING_RECORDER_COPY.stop,
         });
         if (yes) await recorder?.stop();
         return;
       }
       case "upload":
-        return recorder?.upload();
+        return upload();
       case "cancel_upload":
         return recorder?.cancelUpload();
       case "delete": {
@@ -198,8 +247,10 @@ export function useMeetingRecorderRow({
   }
 
   const shown =
-    (!!server || recorderMeetingId(state) !== null) &&
-    !(!recorder && server?.status === "none");
+    canRecord ||
+    recorderMeetingId(state) !== null ||
+    (!!server && !(!recorder && server.status === "none"));
+  const maxSeconds = server?.max_seconds ?? MAX_MEETING_RECORDING_SECONDS;
 
   return {
     shown,
@@ -208,14 +259,24 @@ export function useMeetingRecorderRow({
     actions,
     run,
     busy: remove.isPending,
+    keptFile:
+      kept && state.phase === "kept" && state.subject.keepOnPhone
+        ? { uri: kept.uri, seconds: state.seconds }
+        : null,
     sheets:
-      recorder && server ? (
+      recorder && canRecord ? (
         <RecordingNoticeSheet
           ref={noticeRef}
-          maxSeconds={server.max_seconds}
+          maxSeconds={maxSeconds}
+          onPhone={onPhone}
           onStart={() =>
             void recorder.start(
-              { meetingId, eventName, maxSeconds: server.max_seconds },
+              {
+                meetingId,
+                eventName,
+                maxSeconds,
+                ...(onPhone ? { keepOnPhone: true as const } : {}),
+              },
               true,
             )
           }
@@ -323,12 +384,23 @@ export function RecorderStage({
   // A state that needs the officer (a refusal, a recording kept on this
   // phone, another meeting's recording): its one line and quiet steps. The
   // plain offer to record says nothing; its button at the bottom is enough.
+  // Recording where it can't be written out says so before it starts
+  // (#5289), so the officer knows the audio stays on the phone.
   const quiet =
-    view.primary?.does === "record" && view.tone === "quiet" && !view.title;
+    view.primary?.does === "record" &&
+    view.tone === "quiet" &&
+    !view.title &&
+    !view.onPhone;
   if (quiet || (!view.text && row.actions.length === 0)) return null;
   if (view.title === MEETING_RECORDER_COPY.readyTitle) return null;
   return (
     <View style={styles.notice}>
+      {row.keptFile ? (
+        <RecordingPlayer
+          url={row.keptFile.uri}
+          durationSeconds={row.keptFile.seconds}
+        />
+      ) : null}
       <Text
         accessibilityLiveRegion="polite"
         style={[styles.line, view.tone === "problem" ? styles.problem : null]}
