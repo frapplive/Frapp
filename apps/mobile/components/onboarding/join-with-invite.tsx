@@ -167,9 +167,12 @@ export function JoinWithInvite({
   const [askError, setAskError] = useState<string | null>(null);
   const acted = useRef(false);
 
+  // "Sign in another way" holds the host too (#5775), so its Back, Sign out
+  // and Delete account can't drop the invite the sign-out keeps.
+  const holding = busy || otherAccount.signingOut;
   useEffect(() => {
-    onBusyChange?.(busy);
-  }, [busy, onBusyChange]);
+    onBusyChange?.(holding);
+  }, [holding, onBusyChange]);
 
   const openChapter = useCallback(
     async (chapterId: string) => {

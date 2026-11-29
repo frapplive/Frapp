@@ -1,3 +1,4 @@
+import { chunkIds } from '#domain/utils/chunk-ids';
 import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
@@ -118,19 +119,26 @@ export class SupabaseSchoolRepository implements ISchoolRepository {
   ): Promise<Map<string, string[]>> {
     const byUser = new Map<string, string[]>();
     if (userIds.length === 0) return byUser;
-    const { data, error } = await this.supabase
-      .from('school_members')
-      .select('user_id, verified_email')
-      .in('user_id', userIds)
-      .is('left_at', null)
-      .not('verified_email', 'is', null);
-    if (error) throw new SupabaseQueryError(error);
-    for (const row of data ?? []) {
-      if (!row.verified_email) continue;
-      byUser.set(row.user_id, [
-        ...(byUser.get(row.user_id) ?? []),
-        row.verified_email,
-      ]);
+    // Chunked: a whole roster in one `in (...)` overflows the URL (`chunkIds`).
+    const pages = await Promise.all(
+      chunkIds(userIds).map((chunk) =>
+        this.supabase
+          .from('school_members')
+          .select('user_id, verified_email')
+          .in('user_id', chunk)
+          .is('left_at', null)
+          .not('verified_email', 'is', null),
+      ),
+    );
+    for (const { data, error } of pages) {
+      if (error) throw new SupabaseQueryError(error);
+      for (const row of data ?? []) {
+        if (!row.verified_email) continue;
+        byUser.set(row.user_id, [
+          ...(byUser.get(row.user_id) ?? []),
+          row.verified_email,
+        ]);
+      }
     }
     return byUser;
   }

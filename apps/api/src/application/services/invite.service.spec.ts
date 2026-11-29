@@ -1566,8 +1566,7 @@ describe('InviteService', () => {
       });
       expect(mockInviteRepo.markUsedAtomically).not.toHaveBeenCalled();
       expect(mockMemberRepo.create).not.toHaveBeenCalled();
-      // No verified address, so no address is read.
-      expect(mockUserRepo.findContactsByIds).not.toHaveBeenCalled();
+      // No verified address, so no school address is read.
       expect(
         mockSchoolRepo.findLiveVerifiedEmailsByUsers,
       ).not.toHaveBeenCalled();
@@ -1590,6 +1589,23 @@ describe('InviteService', () => {
         response: {
           code: 'invite.possible_existing_member',
           message: 'Someone with your email is already a member of Sigma Chi.',
+        },
+      });
+    });
+
+    it('matches a verified address on a member’s stored sign-in address', async () => {
+      mockUserRepo.findById.mockResolvedValue(
+        userFixture({ id: 'user-2', display_name: 'Member', email: '' }),
+      );
+
+      await expect(
+        service.redeem('test-uuid', 'user-2', true, {
+          verifiedEmail: 'KG@gmail.com',
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'invite.possible_existing_member',
+          message: 'Kamryn Gavin is already a member of Sigma Chi.',
         },
       });
     });

@@ -6,7 +6,7 @@ import { OnboardingPressable } from "@/components/onboarding/onboarding-pressabl
 import { useAuthSession } from "@/lib/auth-session";
 import {
   consumeRememberedInviteToken,
-  rememberInviteToken,
+  keepInviteThroughSignOut,
 } from "@/lib/onboarding/invite-token";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
@@ -43,7 +43,7 @@ export function useOnboardingSignOut(): {
       setSigningOut(true);
       try {
         consumeRememberedInviteToken();
-        if (options?.keepInvite) rememberInviteToken(options.keepInvite);
+        if (options?.keepInvite) keepInviteThroughSignOut(options.keepInvite);
         await endSession();
         // `signOut` drops the query cache itself (`lib/auth-session.tsx`), so
         // every sign-out path gets it without each screen remembering to.

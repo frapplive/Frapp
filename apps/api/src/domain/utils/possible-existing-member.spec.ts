@@ -10,7 +10,8 @@ const member = (
 ): ExistingMemberCandidate => ({
   user_id: 'user-9',
   display_name: 'Kamryn Gavin',
-  emails: ['kg@gmail.com'],
+  email: 'kg@gmail.com',
+  school_emails: [],
   ...over,
 });
 
@@ -60,16 +61,39 @@ describe('findPossibleExistingMember (#5775)', () => {
         [member({ display_name: 'Member' })],
       ),
     ).toBeNull();
+    // An underscore splits into two words, so only the stand-in check stops it.
     expect(
       findPossibleExistingMember(
         {
-          display_name: 'kamryn.gavin',
-          email: 'kamryn.gavin@gmail.com',
+          display_name: 'kamryn_gavin',
+          email: 'kamryn_gavin@gmail.com',
           verified_email: null,
         },
-        [member({ display_name: 'kamryn gavin' })],
+        [member({ display_name: 'Kamryn Gavin' })],
       ),
     ).toBeNull();
+  });
+
+  it('never matches a member’s name the member never gave (their email’s first half)', () => {
+    expect(
+      findPossibleExistingMember(
+        { display_name: 'Kamryn Gavin', email: null, verified_email: null },
+        [
+          member({
+            display_name: 'kamryn_gavin',
+            email: 'kamryn_gavin@uni.edu',
+          }),
+        ],
+      ),
+    ).toBeNull();
+  });
+
+  it('matches a member’s sign-in address their account no longer uses', () => {
+    const match = findPossibleExistingMember(
+      { display_name: null, email: null, verified_email: 'KG@gmail.com' },
+      [member({ display_name: 'Kam G', email: 'kg@gmail.com' })],
+    );
+    expect(match?.user_id).toBe('user-9');
   });
 
   it('matches a verified address against any of a member’s, ignoring case', () => {
@@ -80,11 +104,12 @@ describe('findPossibleExistingMember (#5775)', () => {
         verified_email: 'K.Gavin@Uni.edu',
       },
       [
-        member({ user_id: 'a', display_name: 'Ann Lee', emails: [] }),
+        member({ user_id: 'a', display_name: 'Ann Lee', email: null }),
         member({
           user_id: 'b',
           display_name: 'Kam Gavin',
-          emails: ['kg@gmail.com', 'k.gavin@uni.edu'],
+          email: 'kg@gmail.com',
+          school_emails: ['k.gavin@uni.edu'],
         }),
       ],
     );
@@ -99,11 +124,11 @@ describe('findPossibleExistingMember (#5775)', () => {
         verified_email: 'kg2@uni.edu',
       },
       [
-        member({ user_id: 'name', emails: [] }),
+        member({ user_id: 'name', email: null }),
         member({
           user_id: 'address',
           display_name: 'K Gavin',
-          emails: ['kg2@uni.edu'],
+          email: 'kg2@uni.edu',
         }),
       ],
     );
@@ -128,7 +153,7 @@ describe('possibleExistingMemberMessage (#5775)', () => {
   it('names the member and the chapter', () => {
     expect(
       possibleExistingMemberMessage(
-        { display_name: 'Kamryn Gavin' },
+        member({ display_name: 'Kamryn  Gavin' }),
         'Sigma Chi',
       ),
     ).toBe('Kamryn Gavin is already a member of Sigma Chi.');
@@ -136,7 +161,19 @@ describe('possibleExistingMemberMessage (#5775)', () => {
 
   it('says "someone with your email" for a member with no name', () => {
     expect(
-      possibleExistingMemberMessage({ display_name: 'Member' }, 'Sigma Chi'),
+      possibleExistingMemberMessage(
+        member({ display_name: 'Member' }),
+        'Sigma Chi',
+      ),
+    ).toBe('Someone with your email is already a member of Sigma Chi.');
+  });
+
+  it('never shows an email’s first half as the name', () => {
+    expect(
+      possibleExistingMemberMessage(
+        member({ display_name: 'kgavin22', email: 'kgavin22@gmail.com' }),
+        'Sigma Chi',
+      ),
     ).toBe('Someone with your email is already a member of Sigma Chi.');
   });
 });

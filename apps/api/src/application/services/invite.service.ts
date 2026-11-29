@@ -1377,13 +1377,14 @@ export class InviteService {
         this.memberRepo.findChapterMemberIdentities(chapterId),
       ]);
       const ids = members.map((m) => m.user_id);
-      // Addresses are read only when there is a verified one to match.
-      const [contacts, schoolEmails] = verifiedEmail
-        ? await Promise.all([
-            this.userRepo.findContactsByIds(ids),
-            this.schoolRepo.findLiveVerifiedEmailsByUsers(ids),
-          ])
-        : [[], new Map<string, string[]>()];
+      // Sign-in addresses always (they tell a member's stand-in name from a
+      // real one); school addresses only when there is a verified one to match.
+      const [contacts, schoolEmails] = await Promise.all([
+        this.userRepo.findContactsByIds(ids),
+        verifiedEmail
+          ? this.schoolRepo.findLiveVerifiedEmailsByUsers(ids)
+          : Promise.resolve(new Map<string, string[]>()),
+      ]);
       const signInEmail = new Map(contacts.map((c) => [c.id, c.email]));
       const match = findPossibleExistingMember(
         {
@@ -1391,17 +1392,12 @@ export class InviteService {
           email: joiner?.email ?? null,
           verified_email: verifiedEmail,
         },
-        members.map((m) => {
-          const email = signInEmail.get(m.user_id);
-          return {
-            user_id: m.user_id,
-            display_name: m.display_name,
-            emails: [
-              ...(email ? [email] : []),
-              ...(schoolEmails.get(m.user_id) ?? []),
-            ],
-          };
-        }),
+        members.map((m) => ({
+          user_id: m.user_id,
+          display_name: m.display_name,
+          email: signInEmail.get(m.user_id) ?? null,
+          school_emails: schoolEmails.get(m.user_id) ?? [],
+        })),
       );
       return match ? possibleExistingMemberMessage(match, chapterName) : null;
     } catch (error) {

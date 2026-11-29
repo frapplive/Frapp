@@ -354,7 +354,7 @@ export function JoinWithInvite({ token }: { token: string }) {
   const signedInAs = ready ? (
     <SignedInAs
       email={email}
-      disabled={busy}
+      disabled={busy || otherAccount.signingOut}
       returnTo={joinPathWithoutThen(searchParams)}
     />
   ) : undefined;

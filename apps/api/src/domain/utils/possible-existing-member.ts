@@ -25,8 +25,22 @@ import { needsName } from '@repo/validation';
 export interface ExistingMemberCandidate {
   user_id: string;
   display_name: string;
-  /** Their sign-in address and verified school addresses, any case. */
-  emails: string[];
+  /**
+   * Their sign-in address (`users.email`), any case. It tells a name they
+   * never gave (the email before the `@`) from a real one, and it is matched:
+   * a member's stored address can be one their Auth account no longer uses,
+   * which a new account can then verify.
+   */
+  email: string | null;
+  /** The school addresses they verified and still hold, any case. */
+  school_emails: string[];
+}
+
+/** A member's name as they gave it, or null for a stand-in (`needsName`). */
+function givenName(member: ExistingMemberCandidate): string | null {
+  return needsName(member.display_name, member.email)
+    ? null
+    : member.display_name.trim().replace(/\s+/g, ' ');
 }
 
 /** Who is joining. */
@@ -73,7 +87,7 @@ export function findPossibleExistingMember(
   const address = normalizedEmail(joiner.verified_email);
   if (address) {
     const byAddress = members.find((m) =>
-      m.emails.some((e) => normalizedEmail(e) === address),
+      [m.email, ...m.school_emails].some((e) => normalizedEmail(e) === address),
     );
     if (byAddress) return byAddress;
   }
@@ -81,22 +95,22 @@ export function findPossibleExistingMember(
     ? null
     : normalizedFullName(joiner.display_name);
   if (!name) return null;
-  return (
-    members.find((m) => normalizedFullName(m.display_name) === name) ?? null
-  );
+  // A member's stand-in never matches either, so an address's first half
+  // (`kamryn_gavin`) is never read as their name.
+  return members.find((m) => normalizedFullName(givenName(m)) === name) ?? null;
 }
 
 /**
  * The line the join screens show under "Already a member?": the member's name
- * as the chapter knows it, or, for a member who never gave one, the address
- * that matched, which is the joiner's own.
+ * as they gave it, or, for a member who never gave one (a match by address),
+ * "someone with your email", so no part of any address is ever shown.
  */
 export function possibleExistingMemberMessage(
-  member: Pick<ExistingMemberCandidate, 'display_name'>,
+  member: ExistingMemberCandidate,
   chapterName: string,
 ): string {
-  const name = member.display_name.trim().replace(/\s+/g, ' ');
-  return needsName(name)
-    ? `Someone with your email is already a member of ${chapterName}.`
-    : `${name} is already a member of ${chapterName}.`;
+  const name = givenName(member);
+  return name
+    ? `${name} is already a member of ${chapterName}.`
+    : `Someone with your email is already a member of ${chapterName}.`;
 }
