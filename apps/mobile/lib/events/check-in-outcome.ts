@@ -98,6 +98,22 @@ export function needsScannedCode(error: unknown): boolean {
 }
 
 /**
+ * The API's refusal of a located check-in outside the event's drawn zone. s18
+ * reads it to turn its zone chip to "Outside the zone"; a spec reads it from
+ * the API's source.
+ */
+export const CHECK_IN_OUTSIDE_ZONE_MESSAGE =
+  "You need to be at the event to check in";
+
+/** Whether a failed check-in was refused for being outside the zone. */
+export function isOutsideZoneRefusal(error: unknown): boolean {
+  return (
+    statusOf(error) === 403 &&
+    serverMessageOf(error) === CHECK_IN_OUTSIDE_ZONE_MESSAGE
+  );
+}
+
+/**
  * The scanned code's field in the API's check-in body (`CheckInDto`). Its
  * validation refusals are class-validator's own messages, which start with
  * the property's name ("token must be shorter than or equal to 256

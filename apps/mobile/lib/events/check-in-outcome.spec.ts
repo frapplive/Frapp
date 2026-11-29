@@ -13,6 +13,8 @@ import {
   CHECK_IN_LOCATION_DENIED_COPY,
   CHECK_IN_NEEDS_CODE_MESSAGE,
   CHECK_IN_NEEDS_LOCATION_MESSAGES,
+  CHECK_IN_OUTSIDE_ZONE_MESSAGE,
+  isOutsideZoneRefusal,
   needsLocationRefusal,
   CHECK_IN_TOKEN_FIELD,
   checkInFailure,
@@ -241,6 +243,32 @@ describe("CHECK_IN_NEEDS_CODE_MESSAGE", () => {
       }),
     ).toBe(false);
     expect(needsScannedCode(new Error(CHECK_IN_NEEDS_CODE_MESSAGE))).toBe(
+      false,
+    );
+  });
+});
+
+describe("CHECK_IN_OUTSIDE_ZONE_MESSAGE", () => {
+  it("is the API's refusal of a check-in outside the zone, word for word", () => {
+    expect(apiSource("application/services/attendance.service.ts")).toContain(
+      `'${CHECK_IN_OUTSIDE_ZONE_MESSAGE}'`,
+    );
+  });
+
+  it("is told apart from every other refusal", () => {
+    expect(
+      isOutsideZoneRefusal({
+        statusCode: 403,
+        message: CHECK_IN_OUTSIDE_ZONE_MESSAGE,
+      }),
+    ).toBe(true);
+    expect(
+      isOutsideZoneRefusal({
+        statusCode: 403,
+        message: CHECK_IN_CODE_REFUSED_MESSAGE,
+      }),
+    ).toBe(false);
+    expect(isOutsideZoneRefusal(new Error(CHECK_IN_OUTSIDE_ZONE_MESSAGE))).toBe(
       false,
     );
   });

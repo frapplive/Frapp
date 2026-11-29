@@ -672,6 +672,8 @@ Also reached from a row at the foot of Events (s06)
 Route: `(app)/check-in.tsx`.
 
 Live — opened by the check-in link the phone's camera reads (`?event=…&t=…`, sent once per code, latched), or by the event's Scan code with its viewport up; Scan code hands a code it reads to the screen as that link's parameters, and the typed code is a sheet; asks for location in context ([`patterns.md`](patterns.md))
+The screen draws where the code goes instead of saying it (#5572, after Apple Wallet's and Eventbrite's scanners): the event's name, a square scan frame with corner brackets (`components/check-in/scan-frame.tsx`) that the camera fills once Scan code is open, then Scan code sized to its label and Enter code instead under it, with no paragraph of instructions.
+A drawn zone is a chip under the name (the zone's name, or "Event location"), which turns to a red "Outside the zone" when the server refuses the check-in for standing outside it; the phone never says "inside" on its own, because the server owns the zone test and the client never holds the fence.
 
 ### s19 New task sheet
 

@@ -10,13 +10,12 @@ import {
 import { CameraView, useCameraPermissions } from "expo-camera";
 import type { SignetTokens } from "@repo/theme/signet";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-
-/** The viewport's largest side: a code across the room still fills it. */
-const VIEWPORT_MAX = 280;
+import { ScanFrame } from "@/components/check-in/scan-frame";
 
 /**
- * s18's Scan code (0.13.0): a square camera viewport that reads QR codes and
- * hands each one's text to `onScan`, which decides whether it is a check-in.
+ * s18's Scan code (0.13.0): a camera viewport, inside the screen's scan frame
+ * (`scan-frame.tsx`), that reads QR codes and hands each one's text to
+ * `onScan`, which decides whether it is a check-in.
  *
  * The phone's own camera reads the same code as a link (#4762); this is for a
  * member already in the app, the way Venmo and Cash App offer a Scan button
@@ -61,7 +60,7 @@ export function CheckInScanner({
   const settings = permission !== null && !granted && !permission.canAskAgain;
 
   return (
-    <View style={styles.frame}>
+    <ScanFrame>
       {granted ? (
         active ? (
           <CameraView
@@ -97,23 +96,17 @@ export function CheckInScanner({
             </Text>
           </Pressable>
         </View>
-      ) : null}
-    </View>
+      ) : (
+        // Permission not read yet: the frame stays filled, so the empty
+        // frame's code doesn't flash before the camera starts.
+        <View style={styles.camera} />
+      )}
+    </ScanFrame>
   );
 }
 
 function createStyles(tokens: SignetTokens) {
   return StyleSheet.create({
-    frame: {
-      width: "100%",
-      maxWidth: VIEWPORT_MAX,
-      aspectRatio: 1,
-      borderRadius: tokens.radius.control,
-      borderWidth: 1,
-      borderColor: tokens.color.border.hairline,
-      backgroundColor: tokens.color.surface.surface1,
-      overflow: "hidden",
-    },
     camera: {
       flex: 1,
     },

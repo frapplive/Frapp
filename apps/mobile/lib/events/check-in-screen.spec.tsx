@@ -8,6 +8,8 @@ import { AccessibilityInfo, Linking, Platform } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { createFrappClient } from "@repo/api-sdk";
 import { FrappThemeProvider } from "@/lib/theme";
+import { ScanFrame } from "@/components/check-in/scan-frame";
+import { HairlineChip, StatusChip } from "@/components/status-chip";
 import { stackScreen } from "@/test/stack-screen";
 import { drawnText, screenText, textHeadings } from "@/test/screen-text";
 import { SUBSCRIPTION_REFUSAL_COPY } from "@/lib/subscription-refusal";
@@ -82,7 +84,11 @@ const NEEDS_LOCATION = {
   message: CHECK_IN_NEEDS_LOCATION_MESSAGES[0],
 };
 
-/** A geofence refusal: a 400 that is not about a missing location. */
+/**
+ * A 400 that is not about a missing location. (Its words are the study
+ * timer's geofence refusal; an event check-in outside its zone is the 403
+ * below, `OUTSIDE_EVENT_ZONE`.)
+ */
 const OUTSIDE_ZONE = {
   statusCode: 400,
   error: "Bad Request",
@@ -90,6 +96,13 @@ const OUTSIDE_ZONE = {
 };
 const OUTSIDE_ZONE_SHOWN =
   "You're outside the zone. Move inside it and try again.";
+
+/** The API's refusal of a located check-in outside the event's zone. */
+const OUTSIDE_EVENT_ZONE = {
+  statusCode: 403,
+  error: "Forbidden",
+  message: "You need to be at the event to check in",
+};
 
 /** The shared copy for a refused typed code. */
 const TYPED_CODE_REFUSED_SHOWN =
@@ -613,7 +626,7 @@ describe("Check-in from the camera's link", () => {
     const text = screenText(tree);
     expect(text).toContain("Chapter meeting");
     expect(text).toContain("Checking you in…");
-    expect(text).not.toContain("Scan the check-in code");
+    expect(tree.root.findAllByType(ScanFrame)).toHaveLength(0);
     act(() => tree.unmount());
   });
 });
@@ -625,9 +638,15 @@ describe("Check-in opened from the app, with no token", () => {
     const tree = render();
     await settle();
 
-    const text = screenText(tree);
-    expect(text).toContain("Scan the check-in code");
-    expect(text).toContain("tap the Frapp link that appears");
+    // The event's name and the pictured frame, with no paragraph (#5572).
+    // The screen's own lines; the typed code's sheet (closed) follows them.
+    expect(screenText(tree).split("\n").slice(0, 4)).toEqual([
+      "Check in",
+      "Chapter meeting",
+      "Scan code",
+      "Enter code instead",
+    ]);
+    expect(tree.root.findAllByType(ScanFrame)).toHaveLength(1);
     expect(pressablesDrawing(tree, "Scan code")).toHaveLength(1);
     expect(pressablesDrawing(tree, "Enter code instead")).toHaveLength(1);
     // The viewport waits for Scan code: the camera isn't asked for unprompted.
@@ -657,7 +676,7 @@ describe("Check-in opened from the app, with no token", () => {
   it("offers Scan code but no typed code when it has no event at all", () => {
     vi.mocked(expoRouter.useLocalSearchParams).mockReturnValue({});
     const tree = render();
-    expect(screenText(tree)).toContain("tap the Frapp link that appears");
+    expect(tree.root.findAllByType(ScanFrame)).toHaveLength(1);
     expect(pressablesDrawing(tree, "Scan code")).toHaveLength(1);
     expect(pressablesDrawing(tree, "Enter code instead")).toHaveLength(0);
     expect(tree.root.findAllByType("BottomSheetModal" as never)).toHaveLength(
@@ -713,10 +732,10 @@ describe("Check-in's Scan code", () => {
       scan: "1",
     });
     const tree = render();
+    // The camera fills the same frame; the picture is the instruction.
     expect(tree.root.findAllByType("CameraView" as never)).toHaveLength(1);
-    expect(screenText(tree)).toContain(
-      "Point at the code on the officer's screen",
-    );
+    expect(tree.root.findAllByType(ScanFrame)).toHaveLength(1);
+    expect(screenText(tree)).not.toContain("Point at");
     // Scan code itself is what is open; the typed code stays a tap away.
     expect(pressablesDrawing(tree, "Scan code")).toHaveLength(0);
     expect(pressablesDrawing(tree, "Enter code instead")).toHaveLength(1);
@@ -933,7 +952,7 @@ describe("Check-in at a zoned event with no location", () => {
 
     const text = screenText(tree);
     expect(text).toContain("Allow location for Frapp");
-    expect(text).toContain("You must be at the event location.");
+    expect(text).toContain("Event location");
     expect(checkIn).not.toHaveBeenCalled();
     expect(pressablesDrawing(tree, "Enter code instead")).toHaveLength(1);
     act(() => tree.unmount());
@@ -998,7 +1017,7 @@ describe("Check-in at a zoned event with no location", () => {
 
     const text = screenText(tree);
     expect(text).toContain("Couldn't find your location");
-    expect(text).toContain("You must be inside the Chapter house zone.");
+    expect(text).toContain("Chapter house zone");
     act(() => tree.unmount());
   });
 
@@ -1064,6 +1083,61 @@ describe("Check-in at a zoned event with no location", () => {
       expect(screenText(tree)).toContain("Turn on location");
       act(() => tree.unmount());
     });
+  });
+});
+
+describe("Check-in's zone chip (#5572)", () => {
+  beforeEach(() => openedFromApp());
+
+  it("draws no chip for an event with no zone", async () => {
+    const tree = render();
+    await settle();
+    expect(tree.root.findAllByType(HairlineChip)).toHaveLength(0);
+    expect(tree.root.findAllByType(StatusChip)).toHaveLength(0);
+    act(() => tree.unmount());
+  });
+
+  it("names a drawn zone in a chip rather than a sentence", async () => {
+    state.useEvent = () => ({
+      data: { ...ZONED, check_in_zone_name: "Chapter house" },
+    });
+    const tree = render();
+    await settle();
+    const chips = tree.root.findAllByType(HairlineChip);
+    expect(chips.map((chip) => chip.props.label)).toEqual([
+      "Chapter house zone",
+    ]);
+    expect(screenText(tree)).not.toContain("You must be");
+    act(() => tree.unmount());
+  });
+
+  it("says Event location for a zone with no name", async () => {
+    state.useEvent = () => ({ data: ZONED });
+    const tree = render();
+    await settle();
+    expect(
+      tree.root.findAllByType(HairlineChip).map((chip) => chip.props.label),
+    ).toEqual(["Event location"]);
+    act(() => tree.unmount());
+  });
+
+  it("turns to Outside the zone when the server refuses for it, in place of the line", async () => {
+    state.useEvent = () => ({ data: ZONED });
+    checkIn.mockRejectedValue(OUTSIDE_EVENT_ZONE);
+    const tree = render();
+    openSheet(tree);
+    await submitManualCode(tree);
+    expect(checkIn).toHaveBeenCalledTimes(1);
+    expect(
+      tree.root.findAllByType(StatusChip).map((chip) => chip.props.label),
+    ).toEqual(["Outside the zone"]);
+    expect(tree.root.findAllByType(HairlineChip)).toHaveLength(0);
+    // The sheet still says it, where the chip isn't in view.
+    const sheet = tree.root.findByType("BottomSheetModal" as never);
+    expect(drawnText(sheet)).toContain(
+      "You need to be at the event to check in.",
+    );
+    act(() => tree.unmount());
   });
 });
 
@@ -1500,7 +1574,8 @@ describe("Check-in keeps each event's state to itself", () => {
 
     moveTo(tree, OTHER_EVENT.id);
     expect(screenText(tree)).not.toContain("You're checked in");
-    expect(screenText(tree)).toContain("Scan the check-in code");
+    expect(screenText(tree)).toContain("Formal");
+    expect(tree.root.findAllByType(ScanFrame)).toHaveLength(1);
     act(() => tree.unmount());
   });
 
