@@ -62,11 +62,9 @@ export class ActionItemTaskRefDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({
-    type: ActionItemTaskWhoDto,
-    description:
-      'The same as the mark’s own `who`, kept for builds that read it here.',
-  })
+  // The same as the mark's own `who` (#6245), kept for builds that read it
+  // here. No description: one would wrap the $ref and read as a break.
+  @ApiProperty({ type: ActionItemTaskWhoDto })
   who!: ActionItemTaskWhoDto;
 }
 

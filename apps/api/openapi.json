@@ -38988,12 +38988,7 @@
             "format": "uuid"
           },
           "who": {
-            "description": "The same as the mark’s own `who`, kept for builds that read it here.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ActionItemTaskWhoDto"
-              }
-            ]
+            "$ref": "#/components/schemas/ActionItemTaskWhoDto"
           }
         },
         "required": [

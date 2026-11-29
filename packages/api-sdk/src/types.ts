@@ -12590,7 +12590,6 @@ export interface components {
         ActionItemTaskRefDto: {
             /** Format: uuid */
             id: string;
-            /** @description The same as the mark’s own `who`, kept for builds that read it here. */
             who: components["schemas"]["ActionItemTaskWhoDto"];
         };
         MeetingActionItemTaskDto: {
