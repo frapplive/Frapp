@@ -797,7 +797,9 @@ export interface ChatMessageReminder {
  * payload on an endpoint whose declared type says the message reads
  * `[message deleted]`. The
  * repository's `BOOKMARK_MESSAGE_COLUMNS` and `BookmarkedMessageDto` are the
- * other two copies of this list; all three must stay in step.
+ * other two copies of this list; all three must stay in step. The reminder
+ * message (`REMINDER_MESSAGE_COLUMNS`, this list plus `metadata`) is spelled
+ * a fourth time in SQL by `activity_member_reads`, and changes with it.
  */
 export interface BookmarkedMessage {
   id: string;

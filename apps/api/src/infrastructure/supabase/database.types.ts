@@ -169,6 +169,7 @@ import type {
   RushTag,
 } from '#domain/entities/rush-pipeline.entity';
 import type { RushCandidateTableRow } from '#domain/entities/rush-candidate.entity';
+import type { ActivityMemberReads } from '#domain/repositories/activity-item-read.repository.interface';
 import type { RushBidConfirmation } from '#domain/repositories/rush-bid.repository.interface';
 import type { StripeWebhookClaimOutcome } from '#domain/repositories/stripe-webhook-event.repository.interface';
 
@@ -395,6 +396,21 @@ export interface Database {
           p_cards: boolean;
         };
         Returns: ActivityCardReads;
+      };
+      /**
+       * `20261129003217` (#6061 step 2). The caller's own Activity rows (due
+       * and waiting reminders, snoozes, unread start) in one round trip;
+       * service role only.
+       */
+      activity_member_reads: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_now: string;
+          p_snoozes_ended_after: string;
+          p_reminder_limit: number;
+        };
+        Returns: ActivityMemberReads;
       };
       /**
        * `20261128043840` (#6061). Every task list Activity draws for one

@@ -163,21 +163,57 @@ describe('SupabaseActivityItemReadRepository — tenant scope', () => {
     });
   });
 
-  describe('findSnoozes', () => {
-    it('reads only the member’s own snoozes in the chapter that end after the cut', async () => {
-      const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
-        repo.findSnoozes(CHAPTER_A, USER_SHARED, '2026-11-01T00:00:00.000Z'),
-      );
+  describe('readMember', () => {
+    const query = {
+      now: '2026-11-12T12:00:00.000Z',
+      snoozesEndedAfter: '2026-11-01T00:00:00.000Z',
+      reminderLimit: 50,
+    };
+    const member = {
+      reminders: [],
+      snoozes: [snooze()],
+      unread_since: STARTED,
+    };
 
-      expect(rows).toEqual([
-        expect.objectContaining({
-          chapter_id: CHAPTER_A,
-          user_id: USER_SHARED,
-          kind: 'task',
-          item_id: ITEM,
-          until: UNTIL,
-        }),
+    it('reads the member’s own rows in one call to activity_member_reads, inside the chapter', async () => {
+      harness = createTenantHarness({
+        tables: seed(),
+        rpc: { activity_member_reads: { data: member } },
+      });
+      repo = new SupabaseActivityItemReadRepository(harness.client);
+
+      await expect(
+        harness.expectTenantScoped(CHAPTER_A, () =>
+          repo.readMember(CHAPTER_A, USER_SHARED, query),
+        ),
+      ).resolves.toEqual(member);
+      expect(harness.ops).toHaveLength(0);
+      expect(harness.rpcCalls).toEqual([
+        {
+          fn: 'activity_member_reads',
+          args: {
+            p_chapter_id: CHAPTER_A,
+            p_user_id: USER_SHARED,
+            p_now: query.now,
+            p_snoozes_ended_after: query.snoozesEndedAfter,
+            p_reminder_limit: 50,
+          },
+        },
       ]);
+    });
+
+    it('throws when the function fails, so the page can say what is unavailable', async () => {
+      harness = createTenantHarness({
+        tables: seed(),
+        rpc: {
+          activity_member_reads: { error: { message: 'boom', code: 'XX000' } },
+        },
+      });
+      repo = new SupabaseActivityItemReadRepository(harness.client);
+
+      await expect(
+        repo.readMember(CHAPTER_A, USER_SHARED, query),
+      ).rejects.toThrow();
     });
   });
 
@@ -223,17 +259,6 @@ describe('SupabaseActivityItemReadRepository — tenant scope', () => {
         'snooze-b-old',
         'snooze-b-other',
       ]);
-    });
-  });
-
-  describe('findUnreadStart', () => {
-    it('reads only the member’s own start in the chapter', async () => {
-      await expect(
-        harness.expectTenantScoped(CHAPTER_A, () =>
-          repo.findUnreadStart(CHAPTER_A, USER_SHARED),
-        ),
-      ).resolves.toBe(STARTED);
-      await expect(repo.findUnreadStart(CHAPTER_A, USER_A)).resolves.toBeNull();
     });
   });
 

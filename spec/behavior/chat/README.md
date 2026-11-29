@@ -940,7 +940,7 @@ The redaction is built as an **allowlist**: the redacted message is constructed 
 A denylist would serve any newly added column to a member who had lost access, with nothing failing.
 
 The endpoint's message projection is a short list of named fields, not the whole row, and that is a disclosure control rather than a size optimization: `deleteMessage` blanked `content` and `metadata` but, until #1575, not `payload`, so serving the full row meant a bookmarked poll or event card that had since been deleted shipped its payload on an endpoint whose declared type says the message reads `[message deleted]`.
-Three places spell that list — `BOOKMARK_MESSAGE_COLUMNS`, `BookmarkedMessageDto`, and the `BookmarkedMessage` entity — and they must stay in step.
+Three places spell that list — `BOOKMARK_MESSAGE_COLUMNS`, `BookmarkedMessageDto`, and the `BookmarkedMessage` entity — and they must stay in step. A reminder's message reads the same list plus `metadata` (`REMINDER_MESSAGE_COLUMNS`), and Activity's `activity_member_reads` spells that in SQL, so a change to the list changes it there too.
 The one read of `metadata` is `gif:metadata->gif`, which the repository turns into `has_gif` (#4657) and never serves.
 Two things follow, and both are load-bearing:
 

@@ -10,6 +10,7 @@ import type {
 import { TaskStatus } from '#domain/entities/task.entity';
 import type { TaskView } from '#domain/entities/task.entity';
 import type { ChatMessage } from '#domain/entities/chat.entity';
+import type { ActivityMemberReads } from '#domain/repositories/activity-item-read.repository.interface';
 import type { Event } from '#domain/entities/event.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 
@@ -253,14 +254,28 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
     findByEventAndUser: jest.fn().mockResolvedValue(null),
     findByUserForEvents: jest.fn().mockResolvedValue([]),
   };
-  const readRepo = {
+  // The parts `activity_member_reads` returns (#6061), each its own mock so
+  // a test can serve or fail one of them; `readMember` fails when any does,
+  // as the one database call would.
+  const memberReads = {
     // No client has begun this member's dots: every row is read.
-    findUnreadStart: jest.fn().mockResolvedValue(null),
+    unreadSince: jest.fn().mockResolvedValue(null),
+    // Nothing snoozed.
+    snoozes: jest.fn().mockResolvedValue([]),
+    reminders: jest.fn().mockResolvedValue([]),
+  };
+  const readRepo = {
+    readMember: jest.fn(async (): Promise<ActivityMemberReads> => {
+      const [reminders, snoozes, unreadSince] = await Promise.all([
+        memberReads.reminders(),
+        memberReads.snoozes(),
+        memberReads.unreadSince(),
+      ]);
+      return { reminders, snoozes, unread_since: unreadSince };
+    }),
     startUnread: jest.fn().mockResolvedValue(undefined),
     findReads: jest.fn().mockResolvedValue([]),
     markRead: jest.fn().mockResolvedValue(undefined),
-    // Nothing snoozed.
-    findSnoozes: jest.fn().mockResolvedValue([]),
     snooze: jest.fn().mockResolvedValue(undefined),
     unsnooze: jest.fn().mockResolvedValue(undefined),
   };
@@ -293,6 +308,7 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
     minutesService,
     channelAccess,
     readRepo,
+    memberReads,
     formResponseRepo,
     taskService,
     serviceEntryService,
@@ -632,16 +648,25 @@ describe('ActivityService', () => {
     });
 
     it('serves the caller’s reminders and counts the due ones in needs_you_count (#4957)', async () => {
-      const { service, reminderService, chatService } = build();
+      const { service, reminderService, chatService, memberReads, readRepo } =
+        build();
       const waiting = { id: 'rem-1', message_id: 'msg-1', due: false };
       const due = { id: 'rem-2', message_id: 'msg-2', due: true };
+      // The rows the member read returned, which the service presents.
+      const rows = [{ id: 'stored-1' }];
+      memberReads.reminders.mockResolvedValue(rows);
       reminderService.listFor.mockResolvedValue([due, waiting]);
 
-      const view = await service.getActivity(CHAPTER, ME, null);
+      const view = await service.getActivity(CHAPTER, ME, null, { now: NOW });
 
-      expect(reminderService.listFor).toHaveBeenCalledWith(
+      expect(readRepo.readMember).toHaveBeenCalledWith(
         CHAPTER,
         ME,
+        // Due and waiting split at the load's own time.
+        expect.objectContaining({ now: NOW.toISOString(), reminderLimit: 50 }),
+      );
+      expect(reminderService.listFor).toHaveBeenCalledWith(
+        rows,
         expect.any(Number),
         {
           channels: [{ id: READABLE, name: 'general', type: 'PUBLIC' }],
@@ -662,6 +687,35 @@ describe('ActivityService', () => {
 
       expect(view.reminders).toEqual([]);
       expect(view.unavailable).toEqual(['reminders']);
+    });
+
+    it('fails only the reminders section, and leaves the snoozes and dots out, when the member read fails (#6061)', async () => {
+      const reported = jest
+        .spyOn(caughtFailure, 'reportCaughtFailure')
+        .mockImplementation(() => undefined);
+      const { service, memberReads } = build();
+      memberReads.reminders.mockRejectedValue(new Error('db down'));
+
+      try {
+        const view = await service.getActivity(CHAPTER, ME, null);
+        // Reminders, snoozes and the unread start share one read
+        // (`activity_member_reads`); every other section reads on its own.
+        expect(view.unavailable).toEqual(['reminders']);
+        expect(view.unread_since).toBeNull();
+        expect(
+          reported.mock.calls
+            .map(([, failure]) => [failure.level, failure.site])
+            .sort(),
+        ).toEqual([
+          ['error', 'activity-section:reminders'],
+          // The snoozes and the dots are hints: left out, reported, and
+          // never a section.
+          ['warning', 'activity-snooze'],
+          ['warning', 'activity-unread'],
+        ]);
+      } finally {
+        reported.mockRestore();
+      }
     });
 
     it('reads chat’s channel list and the block list once for polls and links', async () => {
@@ -1086,8 +1140,8 @@ describe('ActivityService', () => {
     });
 
     it('dots a card the caller has not opened, under its own read kind', async () => {
-      const { service, messageRepo, readRepo } = build();
-      readRepo.findUnreadStart.mockResolvedValue(iso(-10 * HOUR));
+      const { memberReads, service, messageRepo, readRepo } = build();
+      memberReads.unreadSince.mockResolvedValue(iso(-10 * HOUR));
       readRepo.findReads.mockResolvedValue([
         { kind: 'signup', item_id: 'sheet', read_at: iso(-HOUR) },
         // A read under the wrong kind is not this card's.
@@ -2187,7 +2241,7 @@ describe('ActivityService', () => {
     /** `build`, with the caller's dots begun at `STARTED`. */
     function buildStarted(permissions?: string[]) {
       const built = build(permissions);
-      built.readRepo.findUnreadStart.mockResolvedValue(STARTED);
+      built.memberReads.unreadSince.mockResolvedValue(STARTED);
       return built;
     }
 
@@ -2306,9 +2360,9 @@ describe('ActivityService', () => {
       });
 
       it('serves a snoozed row with its time and leaves it out of the count', async () => {
-        const { service, readRepo } = buildEverySection();
+        const { memberReads, service, readRepo } = buildEverySection();
         const before = await service.getActivity(CHAPTER, ME, null);
-        readRepo.findSnoozes.mockResolvedValue([
+        memberReads.snoozes.mockResolvedValue([
           snooze('task', 'mine', at(3 * HOUR)),
           snooze('task', 'to-confirm', at(3 * HOUR)),
           snooze('poll', 'poll-1', at(3 * HOUR)),
@@ -2327,21 +2381,22 @@ describe('ActivityService', () => {
         // Three fewer waiting: the task, the confirmation and the poll. A
         // link was never counted.
         expect(view.needs_you_count).toBe(before.needs_you_count - 3);
-        expect(readRepo.findSnoozes).toHaveBeenCalledWith(
+        // Those still holding, and those that ended in the last 30 days.
+        expect(readRepo.readMember).toHaveBeenCalledWith(
           CHAPTER,
           ME,
-          at(-30 * 24 * HOUR),
+          expect.objectContaining({ snoozesEndedAfter: at(-30 * 24 * HOUR) }),
         );
       });
 
       it('brings a row back unread when its snooze ended after the caller last opened it', async () => {
-        const { service, readRepo } = buildEverySection();
+        const { memberReads, service, readRepo } = buildEverySection();
         // Opened, then snoozed until ten minutes ago.
         readRepo.findReads.mockResolvedValue([
           { kind: 'poll', item_id: 'poll-1', read_at: at(-30 * 60 * 1000) },
           { kind: 'link', item_id: 'link-1', read_at: at(-30 * 60 * 1000) },
         ]);
-        readRepo.findSnoozes.mockResolvedValue([
+        memberReads.snoozes.mockResolvedValue([
           snooze('poll', 'poll-1', at(-10 * 60 * 1000)),
           // Ended before the last open: read.
           snooze('link', 'link-1', at(-40 * 60 * 1000)),
@@ -2360,7 +2415,7 @@ describe('ActivityService', () => {
       });
 
       it('leaves a snoozed hours entry, card and open check-in out of the count', async () => {
-        const { service, readRepo, messageRepo, eventService } =
+        const { memberReads, service, readRepo, messageRepo, eventService } =
           buildEverySection();
         serveCards(messageRepo, [
           signupCard(
@@ -2378,7 +2433,7 @@ describe('ActivityService', () => {
         const before = await service.getActivity(CHAPTER, ME, null);
         expect(before.needs_you.cards).toHaveLength(1);
         expect(before.coming_up[0].check_in_open).toBe(true);
-        readRepo.findSnoozes.mockResolvedValue([
+        memberReads.snoozes.mockResolvedValue([
           snooze('hours_entry', 'entry-1', at(3 * HOUR)),
           snooze('signup', 'sheet', at(3 * HOUR)),
           snooze('event', 'event-1', at(3 * HOUR)),
@@ -2395,13 +2450,13 @@ describe('ActivityService', () => {
       });
 
       it('serves a snoozed row after every row still waiting, so it never pushes one out', async () => {
-        const { service, readRepo, taskService } = buildStarted();
+        const { memberReads, service, readRepo, taskService } = buildStarted();
         serveTasks(taskService, [
           task({ id: 'first', due_date: '2026-11-14' }),
           task({ id: 'second', due_date: '2026-11-15' }),
           task({ id: 'third', due_date: '2026-11-16' }),
         ]);
-        readRepo.findSnoozes.mockResolvedValue([
+        memberReads.snoozes.mockResolvedValue([
           snooze('task', 'first', at(3 * HOUR)),
         ]);
 
@@ -2415,15 +2470,17 @@ describe('ActivityService', () => {
       });
 
       it('serves nothing as snoozed when the snoozes cannot be read', async () => {
-        const { service, readRepo } = buildEverySection();
+        const { memberReads, service, readRepo } = buildEverySection();
         const before = await service.getActivity(CHAPTER, ME, null);
-        readRepo.findSnoozes.mockRejectedValue(new Error('db down'));
+        memberReads.snoozes.mockRejectedValue(new Error('db down'));
 
         const view = await service.getActivity(CHAPTER, ME, null);
 
         expect(view.needs_you.tasks[0].snoozed_until).toBeNull();
         expect(view.needs_you_count).toBe(before.needs_you_count);
-        expect(view.unavailable).toEqual([]);
+        // The snoozes come in the member read with the reminders, so that
+        // section fails with them; every other section still serves.
+        expect(view.unavailable).toEqual(['reminders']);
       });
 
       it('stores a snooze in the future and refuses one in the past or too far ahead', async () => {
@@ -2485,7 +2542,11 @@ describe('ActivityService', () => {
       expect(view.unread_since).toBeNull();
       expect(view.needs_you.tasks[0].unread).toBe(false);
       expect(view.links[0].unread).toBe(false);
-      expect(readRepo.findUnreadStart).toHaveBeenCalledWith(CHAPTER, ME);
+      expect(readRepo.readMember).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        expect.anything(),
+      );
       expect(readRepo.findReads).not.toHaveBeenCalled();
     });
 
@@ -2618,8 +2679,8 @@ describe('ActivityService', () => {
       const report = jest
         .spyOn(caughtFailure, 'reportCaughtFailure')
         .mockImplementation(() => undefined);
-      const { service, readRepo } = buildEverySection();
-      readRepo.findUnreadStart.mockRejectedValue(new Error('db down'));
+      const { memberReads, service, readRepo } = buildEverySection();
+      memberReads.unreadSince.mockRejectedValue(new Error('db down'));
 
       const view = await service.getActivity(CHAPTER, ME, null);
 

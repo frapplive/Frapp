@@ -163,9 +163,12 @@ page on both clients. See [Week](#week).
   come from chat, which has no switch, so they are always read.
 - **Each list carries at most 25 rows**, except Made by you's polls (25 open and 25 closed) and
   Reminders (50 due and 50 waiting).
-- **One section failing does not fail the page.** The sections are read independently. One that
-  fails is served empty and named in `unavailable`, so a client can say that part couldn't load
-  rather than show it as empty.
+- **One section failing does not fail the page.** One that fails is served empty and named in
+  `unavailable`, so a client can say that part couldn't load rather than show it as empty. The
+  sections are read independently, with two shared reads (#6061): polls and sign-ups and forms
+  share one, so they fail together; Reminders shares one with the member's snoozes and unread
+  start, so when it fails Reminders is named, nothing is served as snoozed and every row reads as
+  read.
 - **Names are never invented.** A task's or entry's member who can no longer be resolved has an
   empty name, the same convention as the roster.
 
@@ -663,7 +666,7 @@ reminders beside what they saved. Since #5779 they are rows in To do on the day 
 
 - **What is listed.** The reminders the member set in this chapter, until they mark one Done: up
   to 50 whose time came (`due`), newest first, then up to 50 still waiting, soonest first. The two
-  are read apart, so old due reminders the member never cleared can't push a newer one off the
+  are capped apart (in one read with the member's snoozes and unread start, #6061), so old due reminders the member never cleared can't push a newer one off the
   list. A due one carries a Due badge and counts in `needs_you_count`.
 - **What a row says.** The message as a push quotes it, who wrote it and where, and when the
   reminder is for. Channel access and the member's block list are applied on every read, as for
