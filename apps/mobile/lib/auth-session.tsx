@@ -1,6 +1,10 @@
 "use client";
 
-import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import {
+  isAuthRetryableFetchError,
+  type Session,
+  type SupabaseClient,
+} from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import {
@@ -32,7 +36,11 @@ import {
   clearProductQueryCache,
   noteRefreshedSignInToken,
 } from "./query-client";
-import { getSupabaseClient, isSupabaseConfigured } from "./supabase";
+import {
+  getSupabaseClient,
+  isSupabaseConfigured,
+  readPersistedSession,
+} from "./supabase";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -442,18 +450,41 @@ export function AuthSessionProvider({
       if (opts.clearCallbackError && nextSession) setCallbackError(null);
     };
 
+    // Hydration answers "who is signed in" once, here. A cold start offline
+    // with an expired access token can't refresh it, and `getSession()` then
+    // returns no session with a retryable fetch error, though the session is
+    // still in storage (#5935). That is "Auth can't be reached", not "signed
+    // out": keep the stored session, whose token `lib/fresh-auth-token.ts`
+    // refreshes before any request uses it, and let auto-refresh emit
+    // `TOKEN_REFRESHED` once the network is back. Only a definite answer (no
+    // stored session, or a refresh token Auth refused, which also removes it
+    // from storage) signs the member out.
+    /** An auth event other than `INITIAL_SESSION` has arrived. */
+    let authEventSeen = false;
+
     supabase.auth
       .getSession()
-      .then(({ data }) => {
+      .then(async ({ data, error }) => {
         if (cancelled) return;
-        applySession(data.session ?? null, { clearCallbackError: false });
+        let hydrated = data.session ?? null;
+        if (!hydrated && error && isAuthRetryableFetchError(error)) {
+          hydrated = await readPersistedSession(supabase);
+          // A refresh or sign-in that landed during the read is newer.
+          if (cancelled || authEventSeen) return;
+        }
+        applySession(hydrated, { clearCallbackError: false });
       })
       .catch(() => {
         if (!cancelled) setStatus("unauthenticated");
       });
 
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (cancelled) return;
+      // `INITIAL_SESSION` repeats the hydration read above, but auth-js turns
+      // any error in it into `null`, so offline it would sign the member out
+      // over the session hydration kept (#5935). Hydration owns it.
+      if (event === "INITIAL_SESSION") return;
+      authEventSeen = true;
       applySession(nextSession ?? null, { clearCallbackError: true });
     });
 

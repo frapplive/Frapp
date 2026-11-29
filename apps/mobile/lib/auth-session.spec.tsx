@@ -19,6 +19,8 @@ const mockState = vi.hoisted(() => ({
     access_token: string;
     user: { email: string; id?: string };
   } | null,
+  /** Error returned by getSession() on mount (#5935). */
+  initialError: null as Error | null,
   authChangeHandlers: [] as AuthChangeHandler[],
   signInWithPasswordResult: { error: null as { message: string } | null },
   signInWithOtpResult: { error: null as { message: string } | null },
@@ -107,8 +109,11 @@ vi.mock("./supabase", async () => {
   // and quietly pass or fail for the wrong reason.
   const client = {
     auth: {
+      // Where supabase-js keeps the session (`readPersistedSession`).
+      storageKey: "sb-test-auth-token",
       getSession: vi.fn(async () => ({
         data: { session: mockState.initialSession },
+        error: mockState.initialError,
       })),
       onAuthStateChange: vi.fn((handler: AuthChangeHandler) => {
         mockState.authChangeHandlers.push(handler);
@@ -181,6 +186,7 @@ import { AUTH_TOKEN_STORAGE_KEY, readAuthToken } from "./auth-token";
 import { useIsApiAuthenticated } from "./use-is-api-authenticated";
 import { sessionStorageAdapter, getSupabaseClient } from "./supabase";
 import { queryClient } from "./query-client";
+import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
 /**
  * A cache entry whose key carries no account scope — `["settings"]` and
@@ -254,6 +260,7 @@ beforeEach(async () => {
 
   mockState.secureStore.clear();
   mockState.initialSession = null;
+  mockState.initialError = null;
   mockState.authChangeHandlers = [];
   mockState.signInWithPasswordResult = { error: null };
   mockState.signInWithOtpResult = { error: null };
@@ -389,6 +396,77 @@ describe("AuthSessionProvider — token persistence", () => {
     // failed remote revoke must not leave the previous member's rows behind.
     expect(queryClient.getQueryData(ACCOUNT_AGNOSTIC_KEY)).toBeUndefined();
     expect(resetObservabilityOnLogout).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AuthSessionProvider — cold start offline (#5935)", () => {
+  /** What supabase-js keeps in storage: the expired session. */
+  const STORED = {
+    access_token: TOKEN_1,
+    refresh_token: "refresh-1",
+    expires_at: 1,
+    user: { id: "user-1", email: "officer@university.edu" },
+  };
+
+  it("keeps the stored session when the refresh fails for want of a network", async () => {
+    await sessionStorageAdapter.setItem(
+      "sb-test-auth-token",
+      JSON.stringify(STORED),
+    );
+    mockState.initialError = new AuthRetryableFetchError(
+      "Failed to fetch",
+      0,
+    );
+
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+    // auth-js emits INITIAL_SESSION with null on the same failure.
+    act(() => {
+      for (const handler of [...mockState.authChangeHandlers]) {
+        handler("INITIAL_SESSION", null);
+      }
+    });
+
+    expect(result.current.status).toBe("authenticated");
+    expect(result.current.chapterId).toBe("chapter-uuid-1");
+    await waitFor(async () => expect(await readAuthToken()).toBe(TOKEN_1));
+
+    // Back online, auto-refresh's new token takes over.
+    act(() => {
+      for (const handler of [...mockState.authChangeHandlers]) {
+        handler("TOKEN_REFRESHED", { ...STORED, access_token: TOKEN_2 });
+      }
+    });
+    await waitFor(async () => expect(await readAuthToken()).toBe(TOKEN_2));
+    expect(result.current.status).toBe("authenticated");
+  });
+
+  it("still signs out when Auth refuses the refresh token", async () => {
+    // A refused refresh token removes the session from storage too.
+    mockState.secureStore.set(AUTH_TOKEN_STORAGE_KEY, TOKEN_1);
+    mockState.initialError = new AuthApiError(
+      "Invalid Refresh Token: Refresh Token Not Found",
+      400,
+      "refresh_token_not_found",
+    );
+
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+    await waitFor(() =>
+      expect(result.current.status).toBe("unauthenticated"),
+    );
+    await waitFor(async () => expect(await readAuthToken()).toBeNull());
+  });
+
+  it("signs out when the network failed and nothing usable is stored", async () => {
+    mockState.initialError = new AuthRetryableFetchError(
+      "Failed to fetch",
+      0,
+    );
+
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+    await waitFor(() =>
+      expect(result.current.status).toBe("unauthenticated"),
+    );
   });
 });
 
