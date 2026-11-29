@@ -1129,13 +1129,13 @@ export class ActivityMadeByYouDto {
       },
     },
     description:
-      'What the caller assigned that isn’t finished, newest first, at most 25, a task for everyone counted once (#5492): `kind: task`, a one-person task not yet confirmed; `kind: group`, a task for everyone with a copy not yet confirmed, as one row. A confirmed one is in `GET /v1/activity/archive`. Empty unless the caller still holds `tasks:manage`.',
+      'What the caller assigned that isn’t finished, newest first, at most 25, a task for everyone counted once (#5492): `kind: task`, a one-person task for someone else not yet confirmed (one the caller gave themselves is in `needs_you.tasks`, #6253); `kind: group`, a task for everyone with a copy not yet confirmed, as one row. A confirmed one is in `GET /v1/activity/archive`. Empty unless the caller still holds `tasks:manage`.',
   })
   task_items: ActivityTaskItem[];
 
   @ApiProperty({
     description:
-      'How many things `task_items` would hold without its cap of 25, less the one-person tasks the caller assigned to themselves, which a client leaves out of that list (they are To do). A client shows this as the count rather than counting rows (#6253). 0 unless the caller still holds `tasks:manage`.',
+      'How many things `task_items` would hold without its cap of 25. A client shows this as the count rather than counting rows (#6253). 0 unless the caller still holds `tasks:manage`.',
   })
   task_items_total: number;
 

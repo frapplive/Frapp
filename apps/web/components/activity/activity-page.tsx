@@ -104,6 +104,7 @@ import {
   activityNarrowedNote,
   activityBadgeIsAsk,
   activityGroups,
+  activityShowAllLabel,
   activityReview,
   activityRunningCount,
   activityReviewQueue,
@@ -890,7 +891,7 @@ function GroupPart({
           aria-expanded={expanded}
           onClick={() => setExpanded((open) => !open)}
         >
-          {expanded ? "Show fewer" : `Show all ${part.rows.length}`}
+          {expanded ? "Show fewer" : activityShowAllLabel(part)}
         </Button>
       ) : null}
     </div>

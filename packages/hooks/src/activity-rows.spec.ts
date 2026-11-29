@@ -13,6 +13,7 @@ import {
   activityBadgeIsAsk,
   activityChannelLinks,
   activityGroups,
+  activityShowAllLabel,
   activityLinkKind,
   activityCardIsOpen,
   activityPollIsOpen,
@@ -1686,6 +1687,11 @@ describe("Tasks you assigned from task_items (#5492 step 5b)", () => {
     expect(tasks.count).toBe(31);
     expect(running.count).toBe(31);
     expect(activityRunningCount(null, running)).toBe("31");
+    // The control offers what the page has, never "all" of 31.
+    expect(activityShowAllLabel(tasks)).toBe("Show 25 of 31");
+    expect(activityShowAllLabel({ rows: tasks.rows, count: 25 })).toBe(
+      "Show all 25",
+    );
   });
 
   it("counts the rows when the read says nothing, or reads less than it drew", () => {

@@ -3,16 +3,20 @@
 --
 -- Activity serves `made_by_you.task_items` capped at `p_limit` (25), so a
 -- member who had assigned 30 unfinished tasks saw Running and "Tasks you
--- assigned" read 25. The function now returns `items_total` beside the
--- lists, counted before the cap as `waiting_total` is:
+-- assigned" read 25. Two changes from 20261128043840_activity_task_reads.sql,
+-- nothing else:
 --
---   items_total  one-person tasks the caller made for someone else that are
---                not confirmed, plus their groups with a copy not yet
---                confirmed (manage only). A task the caller gave themselves
---                is theirs to do (To do), and clients leave it out of the
---                assigned list, so it isn't counted here either.
+--   items_total  a new key: the one-person tasks and groups below, counted
+--                before the cap, as `waiting_total` is (manage only).
+--   singles      leaves out the tasks the caller gave themselves. Those are
+--                theirs to do (To do), and every client dropped them from
+--                what they assigned after the read, so they used up slots
+--                the list's other tasks needed, and the count would have
+--                claimed tasks the list could never show.
 --
--- Everything else is unchanged from 20261128043840_activity_task_reads.sql.
+-- `singles` and `made_groups` are now cut from uncapped `_all` sets, the way
+-- `waiting` is from `waiting_all`, so each list and its count share one rule
+-- and one scan.
 
 create or replace function public.activity_task_reads(
   p_chapter_id uuid,
@@ -62,7 +66,7 @@ as $$
      order by t.created_at desc, t.id desc
      limit p_limit
   ),
-  singles as (
+  singles_all as (
     select t.*
       from tasks t
      where p_can_manage
@@ -70,10 +74,18 @@ as $$
        and t.created_by = p_user_id
        and t.group_id is null
        and t.confirmed_at is null
-     order by t.created_at desc, t.id desc
+       -- A task the caller gave themselves is theirs to do (To do), and
+       -- clients leave it out of what they assigned; here it took one of
+       -- the `p_limit` slots from a task someone else holds (#6253).
+       and t.assignee_id is distinct from p_user_id
+  ),
+  singles as (
+    select s.*
+      from singles_all s
+     order by s.created_at desc, s.id desc
      limit p_limit
   ),
-  made_groups as (
+  made_groups_all as (
     select g.*
       from task_groups g
      where p_can_manage
@@ -87,6 +99,10 @@ as $$
             and c.group_id = g.id
             and c.points_awarded = false
        )
+  ),
+  made_groups as (
+    select g.*
+      from made_groups_all g
      order by g.created_at desc, g.id desc
      limit p_limit
   ),
@@ -132,29 +148,8 @@ as $$
          from waiting r),
       '[]'::jsonb),
     'waiting_total', (select count(*) from waiting_all),
-    'items_total', (
-      (select count(*)
-         from tasks t
-        where p_can_manage
-          and t.chapter_id = p_chapter_id
-          and t.created_by = p_user_id
-          and t.group_id is null
-          and t.confirmed_at is null
-          and t.assignee_id is distinct from p_user_id)
-      +
-      (select count(*)
-         from task_groups g
-        where p_can_manage
-          and g.chapter_id = p_chapter_id
-          and g.created_by = p_user_id
-          and exists (
-            select 1
-              from tasks c
-             where c.chapter_id = p_chapter_id
-               and c.group_id = g.id
-               and c.points_awarded = false
-          ))
-    ),
+    'items_total', (select count(*) from singles_all)
+                 + (select count(*) from made_groups_all),
     'made', coalesce(
       (select jsonb_agg(to_jsonb(r) order by r.created_at desc, r.id desc) from made r),
       '[]'::jsonb),

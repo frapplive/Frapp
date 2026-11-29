@@ -1054,6 +1054,19 @@ function part(
 }
 
 /**
+ * The expand control under a long part: "Show all 12", or, when the read
+ * served fewer than the part counts (Tasks you assigned past 25, #6253),
+ * "Show 25 of 31", so the control never promises rows the page doesn't have.
+ */
+export function activityShowAllLabel(
+  part: Pick<ActivityPart, "rows" | "count">,
+): string {
+  return part.count > part.rows.length
+    ? `Show ${part.rows.length} of ${part.count}`
+    : `Show all ${part.rows.length}`;
+}
+
+/**
  * Running (#5779, Paul's direction A, 2026-11-20): what the member made and
  * is waiting on others for, one part per kind and a few rows each, so one
  * busy kind doesn't bury the others. The tasks they assigned with how many

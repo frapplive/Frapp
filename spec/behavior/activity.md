@@ -90,7 +90,8 @@ member's own answer, not the event's default:
   [#5127](https://github.com/frapplive/Frapp/issues/5127) by shawnatomklein-eng, 2026-11-15; until
   then the page kept them behind "Archived polls", which phone builds from before the Archive
   still draw from this list, so it is still served).
-- **Tasks** (`task_items`): what the caller assigned that isn't finished, newest first, at most 25,
+- **Tasks** (`task_items`): what the caller assigned to others that isn't finished (a task they
+  gave themselves is in To do, not here, #6253), newest first, at most 25,
   a task for everyone counted once however many copies it has
   ([#5492](https://github.com/frapplive/Frapp/issues/5492), Paul, 2026-11-18: one task sent to
   everyone filled all 25 rows and hid every other task he'd assigned). Each item is
@@ -163,8 +164,7 @@ page on both clients. See [Week](#week).
   come from chat, which has no switch, so they are always read.
 - **Each list carries at most 25 rows**, except Made by you's polls (25 open and 25 closed) and
   Reminders (50 due and 50 waiting). Tasks you assigned also says how many there are in all
-  (`task_items_total`, less the tasks the caller gave themselves), and clients show that as its
-  count, so 30 assigned tasks read 30, not 25
+  (`task_items_total`), and clients show that as its count, so 30 assigned tasks read 30, not 25
   ([#6253](https://github.com/frapplive/Frapp/issues/6253), Paul, 2026-11-29).
 - **One section failing does not fail the page.** One that fails is served empty and named in
   `unavailable`, so a client can say that part couldn't load rather than show it as empty. The

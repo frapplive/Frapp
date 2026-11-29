@@ -539,8 +539,7 @@ export interface ActivityView {
      */
     task_items: ActivityTaskItem[];
     /**
-     * How many things `task_items` would hold without its cap of 25, less the
-     * tasks the caller gave themselves, which a client leaves out of it
+     * How many things `task_items` would hold without its cap of 25
      * (#6253). Clients count this rather than the rows.
      */
     task_items_total: number;

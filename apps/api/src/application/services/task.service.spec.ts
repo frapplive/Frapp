@@ -1563,6 +1563,18 @@ describe('TaskService', () => {
         })
       ).items;
 
+    it('says it has no count from a database that does not count (#6253)', async () => {
+      serve({});
+
+      const lists = await service.activityLists('ch-1', 'admin-1', true, {
+        weekStart: WEEK_START,
+        limit: 25,
+        now: NOW,
+      });
+
+      expect(lists.itemsTotal).toBeNull();
+    });
+
     it('reads every list in one request, scoped to the caller', async () => {
       serve({});
 
