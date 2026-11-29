@@ -37,6 +37,8 @@ describe("how a backwork file is named (#5209)", () => {
     // The code typed into the number too is written once (#5580).
     expect(backworkCourseCode("PHYS", "PHYS 1500")).toBe("PHYS 1500");
     expect(backworkCourseCode("PHYS", "phys1500")).toBe("PHYS 1500");
+    expect(backworkCourseCode("PHYS", "PHYS")).toBe("PHYS");
+    expect(backworkCourseCode("15", "151")).toBe("15 151");
     expect(backworkTerm({ semester: "Fall", year: 2025 })).toBe("Fall 2025");
     expect(backworkTerm({ semester: null, year: null })).toBeNull();
   });

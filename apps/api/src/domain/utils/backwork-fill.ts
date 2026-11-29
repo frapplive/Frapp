@@ -3,6 +3,7 @@ import {
   ASSIGNMENT_TYPES,
   DOCUMENT_VARIANTS,
   SEMESTERS,
+  backworkCourseNumber,
   departmentCodeKey,
   isUnredactedStudentCopy,
 } from '@repo/validation';
@@ -212,18 +213,27 @@ export function checkBackworkFill(
   // course is never paired with half of the uploader's. When the draft
   // already has one of them and the model read the other part of a
   // different course, neither is proposed.
+  // Numbers compare as the API stores them, without the department code
+  // typed in again (`backworkCourseNumber`, #5580): "MATH 2010" and "2010"
+  // under MATH are one course.
   const code = clean(output.department_code);
-  const number = clean(output.course_number);
   const codeKey = code ? departmentCodeKey(code) : null;
   const draftCode =
     typeof input.draft.department_code === 'string' &&
     input.draft.department_code.trim() !== ''
       ? departmentCodeKey(input.draft.department_code)
       : null;
+  const modelNumber = clean(output.course_number);
+  const number = modelNumber
+    ? backworkCourseNumber(codeKey ?? draftCode, modelNumber)
+    : null;
   const draftNumber =
     typeof input.draft.course_number === 'string' &&
     input.draft.course_number.trim() !== ''
-      ? input.draft.course_number.trim().toUpperCase()
+      ? backworkCourseNumber(
+          draftCode ?? codeKey,
+          input.draft.course_number,
+        ).toUpperCase()
       : null;
   const sameCourse =
     (draftCode === null || codeKey === null || draftCode === codeKey) &&
@@ -241,7 +251,10 @@ export function checkBackworkFill(
           ? taxonomy.courses.find(
               (course) =>
                 course.department_id === known.id &&
-                course.course_number.toUpperCase() === number.toUpperCase(),
+                backworkCourseNumber(
+                  known.code,
+                  course.course_number,
+                ).toUpperCase() === number.toUpperCase(),
             )
           : undefined;
       if (knownCourse) proposed.course_number = knownCourse.course_number;

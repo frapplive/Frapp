@@ -145,6 +145,21 @@ describe('checkBackworkFill', () => {
     ).toEqual({ course_number: '1010' });
   });
 
+  it('reads a number with its department code typed in again as the same course (#5580)', () => {
+    // The draft's "CHEM 1010" and the model's "1010" are one course: the
+    // missing department is filled, with the chapter's spelling.
+    expect(
+      check(
+        { department_code: 'chem', course_number: '1010' },
+        { course_number: 'CHEM 1010' },
+      ).fields,
+    ).toEqual({ department_code: 'CHEM' });
+    // The model's "CHEM-2080" is the stored "2080".
+    expect(
+      check({ department_code: 'CHEM', course_number: 'CHEM-2080' }).fields,
+    ).toEqual({ department_code: 'CHEM', course_number: '2080' });
+  });
+
   it('never replaces a field the draft already has', () => {
     const { fields, filled } = check(
       {

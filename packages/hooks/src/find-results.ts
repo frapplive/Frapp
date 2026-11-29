@@ -1,4 +1,5 @@
 import { formatDay, formatDayTime } from "@repo/formatting";
+import { backworkCourseCode } from "@repo/validation";
 import { memberLabel } from "./display-names";
 import { jumpableChannels, rankChannelMatches } from "./channel-jump";
 import type { SettingMatch } from "./settings-search";
@@ -139,7 +140,9 @@ export function backworkHint(
   const code = row.department_id
     ? departmentCodes.get(row.department_id)
     : undefined;
-  const course = [code, row.course_number].filter(Boolean).join(" ") || null;
+  // Through the course line's own rule, so a number stored with its code
+  // typed in again doesn't read twice here either (#5580).
+  const course = backworkCourseCode(code, row.course_number);
   const term =
     [row.semester, row.year != null ? String(row.year) : null]
       .filter(Boolean)

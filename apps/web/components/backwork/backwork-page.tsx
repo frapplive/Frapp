@@ -37,6 +37,7 @@ import {
   DOCKED_PANELS,
   MAX_BACKWORK_ZIP_LABEL,
   WEB_ADDRESS_PARAMS,
+  backworkCourseNumber,
   can,
 } from "@repo/validation";
 import {
@@ -459,7 +460,12 @@ function BackworkPageBody() {
     // admin may also rename (#3848; the rule is the API's
     // `courseEditRefusal`, and the dialog shows a member a set name
     // read-only).
-    const courseNumber = row.resource.course_number?.trim();
+    // As the API stores it (#5580), so the dialog finds and saves the course
+    // this row joins even when its number still holds the code.
+    const courseNumber =
+      department && row.resource.course_number
+        ? backworkCourseNumber(department.code, row.resource.course_number)
+        : undefined;
     const courseName = row.courseEntry?.name;
     // Not until the course list has loaded: before then a named course looks
     // unnamed, and the entry and its dialog would offer the wrong thing.

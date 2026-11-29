@@ -142,4 +142,10 @@ describe("backworkHint", () => {
     ).toBe("101");
     expect(backworkHint({}, codes, NOW)).toBeUndefined();
   });
+
+  it("writes the department code once when the number repeats it (#5580)", () => {
+    expect(
+      backworkHint({ department_id: "d1", course_number: "COGS 101" }, codes, NOW),
+    ).toBe("COGS 101");
+  });
 });

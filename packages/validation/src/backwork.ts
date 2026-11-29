@@ -1,6 +1,6 @@
 // ── Backwork ─────────────────────────────────────────────────────────────────
 
-import { backworkCourseNumber } from "./backwork-courses";
+import { backworkCourseNumber, departmentCodeKey } from "./backwork-courses";
 import type { RoleColorKey } from "./role-colors";
 
 export const SEMESTERS = ["Spring", "Summer", "Fall", "Winter"] as const;
@@ -62,18 +62,22 @@ function joinNonEmpty(
 }
 
 /**
- * "CSCI 1200", "CSCI", "1200", or null: how a file's course is written. A
- * number stored with its code typed in again ("CSCI 1200") is written once
- * ({@link backworkCourseNumber}, #5580).
+ * "CSCI 1200", "CSCI", "1200", or null: how a file's course is written. The
+ * code is never written twice (#5580): a number stored with it typed in again
+ * ("CSCI 1200") reads through {@link backworkCourseNumber}, and a number that
+ * is only the code reads as the code alone.
  */
 export function backworkCourseCode(
   departmentCode: string | null | undefined,
   courseNumber: string | null | undefined,
 ): string | null {
-  return joinNonEmpty([
-    departmentCode,
-    courseNumber == null ? null : backworkCourseNumber(departmentCode, courseNumber),
-  ]);
+  const number =
+    courseNumber == null ? null : backworkCourseNumber(departmentCode, courseNumber);
+  const repeatsCode =
+    !!departmentCode?.trim() &&
+    !!number &&
+    departmentCodeKey(number) === departmentCodeKey(departmentCode);
+  return joinNonEmpty([departmentCode, repeatsCode ? null : number]);
 }
 
 /** "Fall 2026", "Fall", "2026", or null. */
