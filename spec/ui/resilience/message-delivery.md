@@ -160,7 +160,13 @@ the member is looking at, the client first re-stamps that channel read
 (`POST /v1/channels/{id}/read`) (`createChatActivityHandler` in `@repo/hooks`). "Looking at"
 means the thread has claimed it on focus (`claimViewedChannel`) and the app or tab is in front of
 them. Being subscribed is not enough, because a mobile thread stays mounted under a screen pushed
-over it. A round's stamps wait for the previous round's, so a slow stamp can't be overtaken by a
+over it. These stamps are throttled per channel (#5937): the first message after a quiet spell
+stamps at once, and what arrives within the next `CHAT_READ_STAMP_INTERVAL_MS` (8 s) is stamped
+once when that window ends, if the member is still looking, with the re-read of the summaries
+held until then. Mark-read shares the API's 30-writes-a-minute budget with sending, so a stamp per
+message in a busy channel got the member's own sends refused. Leaving the thread stamps at once,
+as it always has, and the tab hiding or the app leaving the foreground sends a held stamp at once
+(`flushChatReadStamps`). A round's stamps wait for the previous round's, so a slow stamp can't be overtaken by a
 later round's re-read, but no round waits on a re-read. A `resync` also re-stamps the channel being
 looked at, which covers what arrived in it while the app was away. Each rejoin of the inbox after a drop reports a
 `resync`, which re-reads both. Its first join reports `joined` instead (#4961): nothing was dropped,

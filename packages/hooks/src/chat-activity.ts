@@ -51,6 +51,19 @@ export const CHAT_ACTIVITY_COALESCE_MS = 250;
  */
 export const CHAT_JOIN_CHECK_MS = 1_000;
 
+/**
+ * The least time between two read stamps the activity handler sends for one
+ * channel while the member keeps looking at it (#5937). The first message
+ * after a quiet spell stamps at once (leading); what arrives inside the window
+ * is stamped once when it ends (trailing), so the newest message is always
+ * stamped. A message a second for a minute is then about eight writes, not
+ * sixty, against the API's 30 writes a minute per member that mark-read shares
+ * with sending. Leaving the channel stamps at once (the thread's own stamp on
+ * the way out), and so does the tab or app going out of view
+ * ({@link flushChatReadStamps}).
+ */
+export const CHAT_READ_STAMP_INTERVAL_MS = 8_000;
+
 /*
   The channel a thread screen is showing right now, process-wide.
 
@@ -95,10 +108,17 @@ export interface ChatActivityHandlerOptions {
   delayMs?: number;
   /** {@link CHAT_JOIN_CHECK_MS}, overridable for tests. */
   joinCheckMs?: number;
+  /** {@link CHAT_READ_STAMP_INTERVAL_MS}, overridable for tests. */
+  stampIntervalMs?: number;
 }
 
 export interface ChatActivityHandler {
   handle: (activity: ChatActivity) => void;
+  /**
+   * Sends now every stamp the throttle is holding back (#5937), for the
+   * moment the member stops looking: the tab or app goes out of view.
+   */
+  flushStamps: () => void;
   /** Drops anything pending; nothing is read or written after it. */
   dispose: () => void;
 }
@@ -112,7 +132,11 @@ export interface ChatActivityHandler {
  *   re-stamps that channel's read cursor before the summaries are read again.
  *   Without the stamp the next count would light up the very channel the
  *   member is reading (the cursor was stamped when it opened, before this
- *   message). One stamp per channel per burst, not one per message.
+ *   message). At most one stamp per channel per
+ *   {@link CHAT_READ_STAMP_INTERVAL_MS} (#5937): the first at once, the
+ *   rest held and sent once, at the end of the window, if the member is
+ *   still looking. A held stamp's re-read of the summaries waits with it, so
+ *   the channel being read never counts its own messages meanwhile.
  * - A `changed` (an edit or delete, #4442) reads both again and stamps
  *   nothing: no new message arrived to be read.
  * - Anything else reads both summaries again.
@@ -156,6 +180,12 @@ export function createChatActivityHandler(
   let refresh = false;
   const stamps = new Set<string>();
   let disposed = false;
+  const stampIntervalMs =
+    options.stampIntervalMs ?? CHAT_READ_STAMP_INTERVAL_MS;
+  /** When each channel's latest stamp was queued, for the throttle. */
+  const lastStampAt = new Map<string, number>();
+  /** Stamps the throttle is holding, each sent when its window ends. */
+  const heldStamps = new Map<string, ReturnType<typeof setTimeout>>();
   /** The stamps in flight, which the next round's stamps wait on. */
   let stamping: Promise<void> = Promise.resolve();
 
@@ -253,6 +283,53 @@ export function createChatActivityHandler(
     };
   };
 
+  /** Queues a stamp for the next round, ending any the throttle holds. */
+  const stampNow = (channelId: string) => {
+    const held = heldStamps.get(channelId);
+    if (held) clearTimeout(held);
+    heldStamps.delete(channelId);
+    lastStampAt.set(channelId, Date.now());
+    stamps.add(channelId);
+  };
+
+  /*
+    Leading and trailing per channel (#5937). A stamp already queued for this
+    round, or held for the window's end, takes in this message too: it stamps
+    to server `now()` when it lands, which is after the message.
+  */
+  const stampThrottled = (channelId: string) => {
+    if (stamps.has(channelId) || heldStamps.has(channelId)) return;
+    const last = lastStampAt.get(channelId);
+    const now = Date.now();
+    if (last === undefined || now - last >= stampIntervalMs) {
+      stampNow(channelId);
+      timer ??= setTimeout(flush, delayMs);
+      return;
+    }
+    heldStamps.set(
+      channelId,
+      setTimeout(
+        () => {
+          heldStamps.delete(channelId);
+          // No longer looked at: leaving stamped on the way out (the thread's
+          // own stamp), and the tab or app going out of view sent this through
+          // `flushStamps`. Stamping now would read what arrived since, unseen.
+          if (disposed || options.viewing() !== channelId) return;
+          stampNow(channelId);
+          timer ??= setTimeout(flush, 0);
+        },
+        last + stampIntervalMs - now,
+      ),
+    );
+  };
+
+  const flushStamps = () => {
+    if (disposed || heldStamps.size === 0) return;
+    for (const channelId of [...heldStamps.keys()]) stampNow(channelId);
+    if (timer) clearTimeout(timer);
+    flush();
+  };
+
   const handle = (activity: ChatActivity) => {
     if (disposed) return;
     if (activity.type === "unavailable") {
@@ -265,8 +342,10 @@ export function createChatActivityHandler(
     }
     if (activity.type === "resync") {
       refresh = true;
+      // Not throttled: it is rare (a rejoin, a return to the foreground), and
+      // what arrived while away has to be read at once.
       const viewed = options.viewing();
-      if (viewed) stamps.add(viewed);
+      if (viewed) stampNow(viewed);
     } else if (activity.type === "changed") {
       refresh = true;
     } else {
@@ -274,10 +353,11 @@ export function createChatActivityHandler(
       const fromSomeoneElse =
         activity.senderId !== null && activity.senderId !== viewerId;
       if (fromSomeoneElse && options.viewing() === activity.channelId) {
-        stamps.add(activity.channelId);
-      } else {
-        refresh = true;
+        // Queues its own round when it stamps at once.
+        stampThrottled(activity.channelId);
+        return;
       }
+      refresh = true;
     }
     timer ??= setTimeout(flush, delayMs);
   };
@@ -287,11 +367,26 @@ export function createChatActivityHandler(
     stopJoinCheck();
     if (timer) clearTimeout(timer);
     timer = null;
+    for (const held of heldStamps.values()) clearTimeout(held);
+    heldStamps.clear();
     stamps.clear();
     refresh = false;
   };
 
-  return { handle, dispose };
+  return { handle, flushStamps, dispose };
+}
+
+/** The handlers `useChatActivityHandler` has bound, for {@link flushChatReadStamps}. */
+const boundHandlers = new Set<ChatActivityHandler>();
+
+/**
+ * Sends the read stamps the activity handler is holding back (#5937). Call
+ * when the tab hides (web) or the app leaves the foreground (mobile): the
+ * member stops looking at the open channel then, and a held stamp would
+ * otherwise be dropped, leaving what they read counted as unread.
+ */
+export function flushChatReadStamps(): void {
+  for (const handler of boundHandlers) handler.flushStamps();
 }
 
 /**
@@ -332,7 +427,9 @@ export function useChatActivityHandler(
       },
     });
     handlerRef.current = handler;
+    boundHandlers.add(handler);
     return () => {
+      boundHandlers.delete(handler);
       handler.dispose();
       if (handlerRef.current === handler) handlerRef.current = null;
     };

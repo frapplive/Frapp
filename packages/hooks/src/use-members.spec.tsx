@@ -7,6 +7,7 @@ import {
   useChapterRoster,
   useCorrectMemberProfile,
   useMemberDisplayNames,
+  useMemberByUserId,
   useMembers,
   useMemberSearch,
   resetRosterCatchUpForTests,
@@ -684,6 +685,43 @@ describe("membership writes refetch the alumni list", () => {
     });
     expect(keys()).toEqual(expect.arrayContaining([["members"], ["alumni"]]));
     expect(keys()).not.toContainEqual(["user", "me"]);
+  });
+
+  it("useRemoveMember never re-reads the removed member's profile (#5936)", async () => {
+    const queryClient = createTestQueryClient();
+    const get = vi.fn(async (path: string) => ({
+      data:
+        path === "/v1/members/by-user/{userId}"
+          ? { id: "member-1", user_id: "user-1" }
+          : [],
+      error: null,
+    }));
+    stubClient = {
+      GET: get,
+      DELETE: vi.fn().mockResolvedValue({ data: {}, error: null }),
+    };
+    const { result } = renderHook(
+      () => ({
+        profile: useMemberByUserId("user-1"),
+        roster: useMembers(),
+        remove: useRemoveMember(),
+      }),
+      { wrapper: createWrapper(queryClient) },
+    );
+    await waitFor(() => {
+      expect(result.current.profile.isSuccess).toBe(true);
+      expect(result.current.roster.isSuccess).toBe(true);
+    });
+    get.mockClear();
+
+    await result.current.remove.mutateAsync("member-1");
+
+    await waitFor(() =>
+      expect(get.mock.calls.map(([path]) => path)).toContain(MEMBERS_ENDPOINT),
+    );
+    expect(get.mock.calls.map(([path]) => path)).not.toContain(
+      "/v1/members/by-user/{userId}",
+    );
   });
 
   it("useRemoveMember invalidates members, alumni and the leaderboard", async () => {

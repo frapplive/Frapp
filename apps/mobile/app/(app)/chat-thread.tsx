@@ -47,6 +47,8 @@ import {
 } from "@repo/chat-core/message-actions";
 import { setChannelLocked } from "@repo/chat-core/density";
 import { typingLabel } from "@repo/chat-core/typing-label";
+import { chatRealtime } from "@repo/chat-core/realtime-manager";
+import { statusOf } from "@repo/api-sdk";
 import {
   CHANNEL_UNAVAILABLE_BODY,
   CHANNEL_UNAVAILABLE_TITLE,
@@ -64,6 +66,8 @@ import {
   resolveAuthorName,
   useActiveChapterId,
   useAuthorAvatars,
+  forgetChannel,
+  isChannelGone,
   useChannel,
   useChapterRoster,
   useMentionRoles,
@@ -416,10 +420,20 @@ function ChannelThreadScreen() {
     typingUsers,
     emitTyping,
     connection,
-    unavailable,
+    unavailable: refused,
     retry,
     discard,
   } = useChatChannel(channelId);
+  /*
+    The channel is gone (#5936): Realtime refused it (#5765), or its own read
+    answered 404, which a delete here or by someone else leaves and which
+    comes first when the thread opens on a channel that no longer exists. The
+    thread shows the same "no longer available" block either way, and sends
+    nothing more for it: no read stamp, no important-strip read.
+  */
+  const channelGone =
+    channelId !== null && statusOf(channelQuery.error) === 404;
+  const unavailable = refused || channelGone;
 
   // What's new in the threads the viewer follows here, for each card (#4297).
   const threadUnread = useThreadUnread(channelId, messages);
@@ -602,13 +616,19 @@ function ChannelThreadScreen() {
   // re-stamping, and the blur skips its stamp, or leaving would read the
   // channel straight back. The next focus clears the hold, so opening the
   // channel again reads it, as on Discord.
+  //
+  // The opening stamp waits for the channel's own read (#5936), cached or
+  // fresh, so a thread opened on a channel that no longer exists stamps
+  // nothing: its read answers 404 first. The stamp on the way out asks again
+  // at that moment, since the channel may have gone while it was open.
   const markRead = useMarkChannelRead();
   const markReadMutate = markRead.mutate;
   const unreadHeldFor = useRef<string | null>(null);
   const releaseViewedRef = useRef<(() => void) | null>(null);
+  const channelKnown = channelQuery.data !== undefined && !unavailable;
   useFocusEffect(
     useCallback(() => {
-      if (!channelId) return;
+      if (!channelId || !channelKnown) return;
       unreadHeldFor.current = null;
       releaseChannelUnread(channelId);
       markReadMutate(channelId);
@@ -617,10 +637,20 @@ function ChannelThreadScreen() {
       return () => {
         releaseViewed();
         releaseViewedRef.current = null;
-        if (unreadHeldFor.current !== channelId) markReadMutate(channelId);
+        const gone =
+          isChannelGone(queryClient, channelId) ||
+          chatRealtime.isUnavailable(channelId);
+        if (unreadHeldFor.current !== channelId && !gone) {
+          markReadMutate(channelId);
+        }
       };
-    }, [channelId, markReadMutate]),
+    }, [channelId, channelKnown, markReadMutate, queryClient]),
   );
+  // Gone: its reads stop and the channel list is read again around them, so
+  // chat home drops the row (#5936). Once per channel.
+  useEffect(() => {
+    if (channelId && channelGone) forgetChannel(queryClient, channelId);
+  }, [channelId, channelGone, queryClient]);
   // The channel the next launch opens (`lib/chat/last-channel.ts`). On focus,
   // like the read mark, for the read mark's reason.
   useFocusEffect(
@@ -832,10 +862,14 @@ function ChannelThreadScreen() {
   useEffect(() => {
     importantFocusedRef.current = importantFocused;
   }, [importantFocused]);
-  const important = useImportantMessages(channelId, messages, {
-    isOnScreen: () =>
-      importantFocusedRef.current && AppState.currentState === "active",
-  });
+  const important = useImportantMessages(
+    unavailable ? null : channelId,
+    messages,
+    {
+      isOnScreen: () =>
+        importantFocusedRef.current && AppState.currentState === "active",
+    },
+  );
   const { next: nextImportant, markSeen: markImportantSeen } = important;
   const { jumpToImportant } = useJumpToImportant({
     rows: inverted,

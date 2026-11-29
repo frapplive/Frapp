@@ -1,6 +1,6 @@
 "use client";
 
-import { randomClientId, throwUnlessOk } from "@repo/api-sdk";
+import { randomClientId, statusOf, throwUnlessOk } from "@repo/api-sdk";
 import {
   can,
   isDirectChannel,
@@ -18,6 +18,11 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  channelOwnQuery,
+  forgetGoneQueries,
+  type GoneQuery,
+} from "./gone-record";
 import { useChapterScope } from "./chapter-scope";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { putSignedUpload } from "./put-signed-upload";
@@ -156,11 +161,46 @@ export function invalidateChannelSummaries(queryClient: QueryClient): void {
  * to cover this, so the channel-set mutations name it explicitly.
  * Message-level and read-receipt mutations deliberately do NOT.
  */
-export function invalidateChannelSet(queryClient: QueryClient): void {
-  void queryClient.invalidateQueries({ queryKey: ["channels"] });
+export function invalidateChannelSet(
+  queryClient: QueryClient,
+  options?: {
+    /** Reads to pass over, a deleted channel's own (`forgetChannel`). */
+    except?: GoneQuery;
+  },
+): void {
+  const except = options?.except;
+  void queryClient.invalidateQueries({
+    queryKey: ["channels"],
+    ...(except ? { predicate: (query) => !except(query) } : {}),
+  });
   void queryClient.invalidateQueries({
     queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
   });
+}
+
+/**
+ * A channel the server no longer has (#5936): deleted, here or by someone else
+ * (the open thread's own read answered 404). Its own reads stop
+ * (`forgetGoneQueries`), and the channel set is read again around them, so the
+ * rail drops it without one more request for the channel itself.
+ */
+export function forgetChannel(queryClient: QueryClient, channelId: string) {
+  const own = channelOwnQuery(channelId);
+  forgetGoneQueries(queryClient, own);
+  invalidateChannelSet(queryClient, { except: own });
+}
+
+/**
+ * Whether the channel's own read last answered 404: it was deleted, or the
+ * member can no longer read it (#5936). Read from the cache, so a cleanup can
+ * ask at the moment it runs.
+ */
+export function isChannelGone(
+  queryClient: QueryClient,
+  channelId: string,
+): boolean {
+  const state = queryClient.getQueryState(["channels", channelId]);
+  return statusOf(state?.error) === 404;
 }
 
 export function useChannel(id: string) {
@@ -628,8 +668,11 @@ export function useDeleteChannel() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
-      invalidateChannelSet(queryClient);
+    // Not a plain `invalidateChannelSet`: the `["channels"]` prefix holds the
+    // deleted channel's own detail, pins and attachments, still mounted while
+    // its screen leaves, and re-reading them was a burst of 404s (#5936).
+    onSuccess: (_data, id) => {
+      forgetChannel(queryClient, id);
     },
   });
 }

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   CHAT_ACTIVITY_COALESCE_MS,
   claimViewedChannel,
+  flushChatReadStamps,
   useChatActivityHandler,
 } from "./chat-activity";
 import { CHANNEL_UNREAD_COUNTS_KEY } from "./use-chat";
@@ -87,6 +88,33 @@ describe("useChatActivityHandler (#3698)", () => {
     expect(post).toHaveBeenCalledWith("/v1/channels/{id}/read", {
       params: { path: { id: "c1" } },
     });
+  });
+
+  test("flushChatReadStamps sends the stamp the throttle holds, as the tab hides (#5937)", async () => {
+    release = claimViewedChannel("c1");
+    const { result, unmount } = render();
+    const message = {
+      type: "message",
+      channelId: "c1",
+      senderId: OTHER,
+    } as const;
+
+    act(() => result.current(message));
+    await act(() => vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS));
+    act(() => result.current(message));
+    await act(() => vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS));
+    expect(post).toHaveBeenCalledTimes(1);
+
+    foreground = false;
+    act(() => flushChatReadStamps());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(post).toHaveBeenCalledTimes(2);
+
+    // Unmounted, it is no longer reached.
+    unmount();
+    flushChatReadStamps();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(post).toHaveBeenCalledTimes(2);
   });
 
   test("keeps one identity across renders, and does nothing once unmounted", async () => {

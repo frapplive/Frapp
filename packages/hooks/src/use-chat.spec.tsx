@@ -23,7 +23,12 @@ import {
   useCreateChannel,
   useUpdateChannel,
   useDeleteChannel,
+  useChannel,
+  useChannels,
+  usePinnedMessages,
+  isChannelGone,
 } from "./use-chat";
+import { useImportantMessages } from "./use-important-messages";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 function createWrapper(queryClient: QueryClient, mockClient: unknown) {
@@ -1045,7 +1050,11 @@ describe("channel-set mutations (create, update, delete)", () => {
       const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
       const result = run();
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["channels"] });
+      // A delete passes over the deleted channel's own reads (#5936), so its
+      // filter carries a predicate as well.
+      expect(invalidateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ queryKey: ["channels"] }),
+      );
       expect(invalidateSpy).toHaveBeenCalledWith({
         queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
       });
@@ -1218,5 +1227,112 @@ describe("useForwardMessage (#4864)", () => {
       result.current.mutateAsync({ messageId: "m1", channelId: "chan-dest" }),
     ).rejects.toMatchObject({ statusCode: 403 });
     expect(invalidateSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("useDeleteChannel stops reading the deleted channel (#5936)", () => {
+  const GONE = "chan-gone";
+  const OTHER = "chan-other";
+  let queryClient: QueryClient;
+  let get: ReturnType<typeof vi.fn>;
+  /** The channel each GET names, in order. */
+  const channelsRead = () =>
+    get.mock.calls.map(
+      ([, init]) =>
+        (init as { params?: { path?: { id?: string } } } | undefined)?.params
+          ?.path?.id ?? null,
+    );
+
+  beforeEach(() => {
+    queryClient = createTestQueryClient();
+    get = vi.fn(async (path: string) => ({
+      data: path === "/v1/channels/{id}/important" ? { messages: [] } : [],
+      error: null,
+    }));
+  });
+
+  afterEach(() => {
+    queryClient.clear();
+  });
+
+  it("sends no request for the channel after it is deleted, its reads still mounted", async () => {
+    const del = vi.fn().mockResolvedValue({ data: {}, error: null });
+    const { result } = renderHook(
+      () => ({
+        list: useChannels(),
+        detail: useChannel(GONE),
+        pins: usePinnedMessages(GONE),
+        important: useImportantMessages(GONE, undefined),
+        otherPins: usePinnedMessages(OTHER),
+        remove: useDeleteChannel(),
+      }),
+      { wrapper: createWrapper(queryClient, { GET: get, DELETE: del }) },
+    );
+    await waitFor(() => {
+      expect(result.current.detail.isSuccess).toBe(true);
+      expect(result.current.pins.isSuccess).toBe(true);
+      expect(result.current.otherPins.isSuccess).toBe(true);
+    });
+    await waitFor(() => expect(channelsRead()).toContain(GONE));
+    get.mockClear();
+
+    await result.current.remove.mutateAsync(GONE);
+    // The list and another channel's reads are read again; the gone one never.
+    await waitFor(() => {
+      const paths = get.mock.calls.map(([path]) => path);
+      expect(paths).toContain("/v1/channels");
+      expect(channelsRead()).toContain(OTHER);
+    });
+    expect(channelsRead()).not.toContain(GONE);
+  });
+
+  it("drops the channel's cached reads that no screen holds", async () => {
+    queryClient.setQueryData(["channels", GONE, "pins"], []);
+    queryClient.setQueryData(["members", "chapter-1", "channel", GONE], []);
+    queryClient.setQueryData(["channels", OTHER, "pins"], []);
+    const del = vi.fn().mockResolvedValue({ data: {}, error: null });
+    const { result } = renderHook(() => useDeleteChannel(), {
+      wrapper: createWrapper(queryClient, { GET: get, DELETE: del }),
+    });
+
+    await result.current.mutateAsync(GONE);
+
+    expect(
+      queryClient.getQueryState(["channels", GONE, "pins"]),
+    ).toBeUndefined();
+    expect(
+      queryClient.getQueryState(["members", "chapter-1", "channel", GONE]),
+    ).toBeUndefined();
+    expect(queryClient.getQueryData(["channels", OTHER, "pins"])).toEqual([]);
+  });
+});
+
+describe("isChannelGone (#5936)", () => {
+  it("is true only once the channel's own read answered 404", async () => {
+    const queryClient = createTestQueryClient();
+    const notFound = { statusCode: 404, message: "Channel not found" };
+    const get = vi.fn().mockResolvedValue({ data: undefined, error: notFound });
+    expect(isChannelGone(queryClient, "chan-1")).toBe(false);
+
+    const { result } = renderHook(() => useChannel("chan-1"), {
+      wrapper: createWrapper(queryClient, { GET: get }),
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(isChannelGone(queryClient, "chan-1")).toBe(true);
+    expect(isChannelGone(queryClient, "chan-2")).toBe(false);
+  });
+
+  it("is false for any other failure", async () => {
+    const queryClient = createTestQueryClient();
+    const get = vi
+      .fn()
+      .mockResolvedValue({ data: undefined, error: { statusCode: 500 } });
+    const { result } = renderHook(() => useChannel("chan-1"), {
+      wrapper: createWrapper(queryClient, { GET: get }),
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(isChannelGone(queryClient, "chan-1")).toBe(false);
   });
 });

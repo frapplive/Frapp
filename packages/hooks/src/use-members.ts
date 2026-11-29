@@ -22,6 +22,7 @@ import {
 } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { invalidatePointReads } from "./use-points";
+import { forgetGoneQueries, memberOwnQuery } from "./gone-record";
 import {
   memberFallbackLabel,
   resolveDisplayName,
@@ -548,8 +549,15 @@ export function useRemoveMember() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["members", chapterId] });
+    onSuccess: (_data, id) => {
+      // The removed member's own profile read is still mounted while its
+      // sheet or screen closes; re-reading it was a 404 (#5936).
+      const own = memberOwnQuery(id);
+      forgetGoneQueries(queryClient, own);
+      queryClient.invalidateQueries({
+        queryKey: ["members", chapterId],
+        predicate: (query) => !own(query),
+      });
       // A removed alumnus is gone from the Alumni tab too.
       queryClient.invalidateQueries({ queryKey: ["alumni", chapterId] });
       // The removed member drops off the leaderboard.
