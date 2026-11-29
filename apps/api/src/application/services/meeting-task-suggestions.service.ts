@@ -66,11 +66,25 @@ export interface ActionItemTask {
   /** A task for everyone: how many of its copies are done. */
   group: { done: number; total: number } | null;
   /**
-   * The task, for an officer who manages tasks and so may read it (#6051):
-   * its id, for Open task, and who it went to, for the item's owner line.
-   * Null for everyone else, who sees only the done mark.
+   * Who the task went to, for the item's owner line, and where it stands:
+   * told to everyone who may read the minutes (Paul, #6179, 2026-11-28).
+   */
+  who: TaskDoneMark['who'];
+  status: ActionItemTaskStatus;
+  /**
+   * The task itself, for an officer who manages tasks and so may read it
+   * (#6051): its id, for Open task. Null for everyone else. `who` repeats
+   * the field above for builds that read it here.
    */
   task: { id: string; who: TaskDoneMark['who'] } | null;
+}
+
+/** Where an action item's task stands, as the minutes say it (#6245). */
+export const ACTION_ITEM_TASK_STATUSES = ['todo', 'overdue', 'done'] as const;
+export type ActionItemTaskStatus = (typeof ACTION_ITEM_TASK_STATUSES)[number];
+
+function statusOf(mark: TaskDoneMark): ActionItemTaskStatus {
+  return mark.done ? 'done' : mark.overdue ? 'overdue' : 'todo';
 }
 
 /** One posted minutes' open action items (`seriesOpenActionItems`). */
@@ -127,12 +141,13 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
    * An item matches its suggestion by the same fingerprint that keeps it
    * from being suggested twice, so an item whose case, punctuation or
    * spacing is tidied after posting keeps its task; one reworded is a new
-   * item to Frapp and loses its box. Only the done mark is told, never the task's own fields, because a
-   * member may read the minutes without being able to read the task, and the
-   * minutes already say who owes it (`tasks.md` § Visibility records this
-   * exception). An officer who manages tasks, who may read every task,
-   * also gets each task's id and who it went to (`withTask`, #6051), so the
-   * item's row can say who it is for and open it.
+   * item to Frapp and loses its box. Every minutes reader is told who each
+   * task went to and whether it is to do, overdue or done (Paul's decision
+   * on #6179, 2026-11-28), never the task's other fields, because a member
+   * may read the minutes without being able to read the task (`tasks.md`
+   * § Visibility records this exception). An officer who manages tasks, who
+   * may read every task, also gets each task's id (`withTask`, #6051), so
+   * the item's row can open it.
    */
   async actionItemTasks(
     chapterId: string,
@@ -434,6 +449,8 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     return {
       done: mark.done,
       group: mark.group,
+      who: mark.who,
+      status: statusOf(mark),
       task: { id: taskId, who: mark.who },
     };
   }
@@ -515,16 +532,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     // A task deleted since leaves its item with nothing to follow.
     return wanted.flatMap(({ index, taskId }) => {
       const mark = marks.get(taskId);
-      return mark
-        ? [
-            {
-              index,
-              done: mark.done,
-              group: mark.group,
-              task: { id: taskId, who: mark.who },
-            },
-          ]
-        : [];
+      return mark ? [{ index, ...this.toMark(taskId, mark) }] : [];
     });
   }
 

@@ -232,13 +232,25 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
       },
     ]);
     tasks.doneMarks.mockResolvedValue(
-      new Map([['t-bus', { done: true, group: null, who: WHO_SOLO }]]),
+      new Map([
+        ['t-bus', { done: true, overdue: false, group: null, who: WHO_SOLO }],
+      ]),
     );
 
-    // Only the done mark, unless the caller may read every task.
+    // Who has it and where it stands, but not which task, unless the caller
+    // may read every task (#6245).
     await expect(
       service.actionItemTasks(CHAPTER, MEETING, OFFICER),
-    ).resolves.toEqual([{ index: 0, done: true, group: null, task: null }]);
+    ).resolves.toEqual([
+      {
+        index: 0,
+        done: true,
+        group: null,
+        who: WHO_SOLO,
+        status: 'done',
+        task: null,
+      },
+    ]);
     expect(meetings.get).toHaveBeenCalledWith(CHAPTER, MEETING, OFFICER);
     expect(tasks.doneMarks).toHaveBeenCalledWith(CHAPTER, ['t-bus']);
   });
@@ -252,14 +264,26 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
       new Map([
         [
           't-shirts',
-          { done: false, group: { done: 14, total: 20 }, who: WHO_SOLO },
+          {
+            done: false,
+            overdue: true,
+            group: { done: 14, total: 20 },
+            who: WHO_SOLO,
+          },
         ],
       ]),
     );
     await expect(
       service.actionItemTasks(CHAPTER, MEETING, OFFICER),
     ).resolves.toEqual([
-      { index: 1, done: false, group: { done: 14, total: 20 }, task: null },
+      {
+        index: 1,
+        done: false,
+        group: { done: 14, total: 20 },
+        who: WHO_SOLO,
+        status: 'overdue',
+        task: null,
+      },
     ]);
   });
 
@@ -274,7 +298,12 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
       assignee_ids: [],
     };
     tasks.doneMarks.mockResolvedValue(
-      new Map([['t-bus', { done: false, group: { done: 0, total: 6 }, who }]]),
+      new Map([
+        [
+          't-bus',
+          { done: false, overdue: false, group: { done: 0, total: 6 }, who },
+        ],
+      ]),
     );
     await expect(
       service.actionItemTasks(CHAPTER, MEETING, OFFICER, { withTask: true }),
@@ -283,6 +312,8 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
         index: 0,
         done: false,
         group: { done: 0, total: 6 },
+        who,
+        status: 'todo',
         task: { id: 't-bus', who },
       },
     ]);
@@ -305,11 +336,25 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
       accepted('Order shirts', 't-shirts'),
     ]);
     tasks.doneMarks.mockResolvedValue(
-      new Map([['t-shirts', { done: true, group: null, who: WHO_SOLO }]]),
+      new Map([
+        [
+          't-shirts',
+          { done: true, overdue: false, group: null, who: WHO_SOLO },
+        ],
+      ]),
     );
     await expect(
       service.actionItemTasks(CHAPTER, MEETING, OFFICER),
-    ).resolves.toEqual([{ index: 0, done: true, group: null, task: null }]);
+    ).resolves.toEqual([
+      {
+        index: 0,
+        done: true,
+        group: null,
+        who: WHO_SOLO,
+        status: 'done',
+        task: null,
+      },
+    ]);
   });
 
   it('leaves out an item whose task was deleted since', async () => {
@@ -336,6 +381,7 @@ describe('makeTask: an action item made a task from the minutes (#6062)', () => 
   const MODULES = null;
   const mark = {
     done: false,
+    overdue: false,
     group: null,
     who: { audience: null, audience_name: null, assignee_ids: [JAKE] },
   };
@@ -343,6 +389,8 @@ describe('makeTask: an action item made a task from the minutes (#6062)', () => 
     index,
     done: mark.done,
     group: mark.group,
+    who: mark.who,
+    status: 'todo',
     task: { id, who: mark.who },
   });
 

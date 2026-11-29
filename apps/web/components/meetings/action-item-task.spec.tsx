@@ -163,6 +163,8 @@ const markFor = (index: number, assigneeIds: string[]) => ({
   index,
   done: false,
   group: null,
+  who: { audience: null, audience_name: null, assignee_ids: assigneeIds },
+  status: "todo",
   task: {
     id: `t-${index}`,
     who: { audience: null, audience_name: null, assignee_ids: assigneeIds },
@@ -336,6 +338,12 @@ describe("Create task from an action item's row (#6051)", () => {
           index: 0,
           done: false,
           group: { done: 0, total: 2 },
+          who: {
+            audience: "people",
+            audience_name: null,
+            assignee_ids: ["u-sam", "u-alex"],
+          },
+          status: "todo",
           task: {
             id: "t-shirts",
             who: {
@@ -366,7 +374,17 @@ describe("Create task from an action item's row (#6051)", () => {
     // A member who can't manage tasks is listed no suggestions and told no
     // task, so their rows read as before.
     const tasks: Tasks = new Map([
-      [0, { index: 0, done: true, group: null, task: null }],
+      [
+        0,
+        {
+          index: 0,
+          done: true,
+          group: null,
+          who: { audience: null, audience_name: null, assignee_ids: [] },
+          status: "done",
+          task: null,
+        },
+      ],
     ]);
     render(
       <Checklist
@@ -380,6 +398,35 @@ describe("Create task from an action item's row (#6051)", () => {
     expect(
       within(rowOf("Call the DJ")).getByText("Nobody named yet"),
     ).toBeTruthy();
+  });
+
+  it("tells a member who has an item's task and that it is overdue, read-only (#6245)", () => {
+    const tasks: Tasks = new Map([
+      [
+        0,
+        {
+          index: 0,
+          done: false,
+          group: { done: 0, total: 2 },
+          who: {
+            audience: "people",
+            audience_name: null,
+            assignee_ids: ["u-sam", "u-alex"],
+          },
+          status: "overdue",
+          task: null,
+        },
+      ],
+    ]);
+    render(<Checklist items={[item("Order shirts")]} tasks={tasks} />);
+    const row = rowOf("Order shirts");
+    expect(within(row).getByText(/Sam Lee and Alex Kim/)).toBeTruthy();
+    expect(
+      within(row).getByText(/Sam Lee and Alex Kim · Overdue/),
+    ).toBeTruthy();
+    expect(within(row).getByText("Overdue:")).toBeTruthy();
+    expect(within(row).queryByRole("link", { name: "Open task" })).toBeNull();
+    expect(within(row).queryByRole("button")).toBeNull();
   });
 
   it("gives the create to the first of two items that read the same", () => {
@@ -571,7 +618,17 @@ describe("Create task from an action item's row (#6051)", () => {
 
     it("offers nothing on an item already a task the reader isn't told about", () => {
       const tasks: Tasks = new Map([
-        [0, { index: 0, done: false, group: null, task: null }],
+        [
+          0,
+          {
+            index: 0,
+            done: false,
+            group: null,
+            who: { audience: null, audience_name: null, assignee_ids: [] },
+            status: "todo",
+            task: null,
+          },
+        ],
       ]);
       render(
         <Checklist

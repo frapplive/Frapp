@@ -186,6 +186,12 @@ describe("an action item's long-press on the phone (#6051)", () => {
             index,
             done: false,
             group: null,
+            who: {
+              audience: null,
+              audience_name: null,
+              assignee_ids: body.assignee_ids,
+            },
+            status: "todo",
             task: {
               id: `t-${index}`,
               who: {
@@ -272,6 +278,12 @@ describe("an action item's long-press on the phone (#6051)", () => {
           index: 0,
           done: false,
           group: { done: 0, total: 2 },
+          who: {
+            audience: "people",
+            audience_name: null,
+            assignee_ids: ["u-sam", "u-alex"],
+          },
+          status: "todo",
           task: {
             id: "t-shirts",
             who: {
@@ -301,7 +313,17 @@ describe("an action item's long-press on the phone (#6051)", () => {
 
   it("gives a member's rows no menu: no suggestion is listed to them and no task named", () => {
     const tasks = new Map<number, MeetingActionItemTask>([
-      [0, { index: 0, done: true, group: null, task: null }],
+      [
+        0,
+        {
+          index: 0,
+          done: true,
+          group: null,
+          who: { audience: null, audience_name: null, assignee_ids: [] },
+          status: "done",
+          task: null,
+        },
+      ],
     ]);
     const tree = render({
       items: [item("Order shirts"), item("Call the DJ")],
@@ -310,6 +332,42 @@ describe("an action item's long-press on the phone (#6051)", () => {
     });
     expect(longPressRows(tree)).toHaveLength(0);
     expect(drawnText(tree.root)).toContain("Nobody named yet");
+  });
+
+  it("tells a member who has an item's task and that it is overdue, with no menu (#6245)", () => {
+    const tasks = new Map<number, MeetingActionItemTask>([
+      [
+        0,
+        {
+          index: 0,
+          done: false,
+          group: { done: 0, total: 2 },
+          who: {
+            audience: "people",
+            audience_name: null,
+            assignee_ids: ["u-sam", "u-alex"],
+          },
+          status: "overdue",
+          task: null,
+        },
+      ],
+    ]);
+    const tree = render({
+      items: [item("Order shirts")],
+      suggestions: [],
+      tasks,
+    });
+    expect(longPressRows(tree)).toHaveLength(0);
+    expect(drawnText(tree.root)).toContain("Sam Lee and Alex Kim");
+    expect(drawnText(tree.root)).toContain("Overdue");
+    // A screen reader hears it first, too.
+    expect(
+      tree.root.findAll(
+        (node) =>
+          typeof node.props.accessibilityLabel === "string" &&
+          node.props.accessibilityLabel.startsWith("Overdue: Order shirts"),
+      ).length,
+    ).toBeGreaterThan(0);
   });
 
   describe("an item with no suggestion waiting (#6178)", () => {
@@ -412,6 +470,12 @@ describe("an action item's long-press on the phone (#6051)", () => {
         index: 0,
         done: false,
         group: null,
+        who: {
+          audience: null,
+          audience_name: null,
+          assignee_ids: ["u-jake"],
+        },
+        status: "todo",
         task: {
           id: "t-0",
           who: {
@@ -445,7 +509,17 @@ describe("an action item's long-press on the phone (#6051)", () => {
     it("offers nothing on an item that is already a task the viewer isn't told about", () => {
       mocks.canManage.current = true;
       const tasks = new Map<number, MeetingActionItemTask>([
-        [0, { index: 0, done: false, group: null, task: null }],
+        [
+          0,
+          {
+            index: 0,
+            done: false,
+            group: null,
+            who: { audience: null, audience_name: null, assignee_ids: [] },
+            status: "todo",
+            task: null,
+          },
+        ],
       ]);
       const tree = render({
         items: [item("Order shirts"), item("Call the DJ")],

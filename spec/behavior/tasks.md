@@ -261,6 +261,7 @@ On mobile's task board only the row's checkbox changes a task; a tap elsewhere o
 - All admins (users with `tasks:manage`) see all tasks.
 - Members without `tasks:manage` only see tasks assigned to themselves, and the tasks a tier, role or group they're in follows, without those tasks' proof (§ Following a task; changed in #5473 by Shawn's ask, 2026-11-19: before it, only their own).
 - One exception: anyone who may read posted minutes sees whether each task made from its action items is done, and for a task for everyone how many copies are ("14 of 20 done"), as checkboxes on the minutes. Nothing else of the task reaches them (Paul, 2026-11-18: action items "as checkboxes that update"; [`meetings.md` § Suggested tasks](meetings.md#suggested-tasks)).
+  - Changed in #6256 by Paul's decision in #6179, 2026-11-28: they also see who has each task (its member, its named people, or the role, group or tier it went to by name) and whether it is to do, overdue or done, read-only. Its other fields still don't reach them; only `tasks:manage` is told which task it is (#6051).
 
 ## Chat Integration
 

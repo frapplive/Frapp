@@ -14313,7 +14313,7 @@
             "bearer": []
           }
         ],
-        "summary": "Which action items of posted minutes became tasks, and whether each is done. Empty for a draft. A caller with `tasks:manage` also gets each task’s id and who it went to (#6051)",
+        "summary": "Which action items of posted minutes became tasks, who has each and whether it is to do, overdue or done, for anyone who may read the minutes (#6245). Empty for a draft. A caller with `tasks:manage` also gets each task’s id (#6051)",
         "tags": [
           "Meetings"
         ]
@@ -39018,9 +39018,26 @@
               }
             ]
           },
+          "who": {
+            "description": "Who the task went to, told to every minutes reader (#6245).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActionItemTaskWhoDto"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "overdue",
+              "done"
+            ],
+            "description": "`done` as `done` says; `overdue` when not done and past its due; else `todo`."
+          },
           "task": {
             "nullable": true,
-            "description": "The task and who it went to, for a caller with `tasks:manage`; null for everyone else.",
+            "description": "The task, for a caller with `tasks:manage`; null for everyone else.",
             "type": "object",
             "allOf": [
               {
@@ -39033,6 +39050,8 @@
           "index",
           "done",
           "group",
+          "who",
+          "status",
           "task"
         ]
       },

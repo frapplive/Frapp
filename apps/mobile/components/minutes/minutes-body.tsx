@@ -528,7 +528,7 @@ function ActionChecklist({
   const { tokens } = useFrappTheme();
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens);
-  const rows = minutesActionRows(items, viewerId);
+  const rows = minutesActionRows(items, viewerId, tasks);
   const mineCount = rows.filter((row) => row.mine).length;
   // Null until the reader picks: Mine when some are theirs, worked out each
   // render, so a viewer who loads after the minutes still opens on Mine.
@@ -569,22 +569,23 @@ function ActionChecklist({
           mine ? MINUTES_READ_COPY.yours : null,
           minutesActionMeta({
             // Who the task went to once an officer made it one, else who
-            // the minutes named (#6051).
+            // the minutes named (#6051); every reader is told (#6245).
             owner: minutesActionOwner({
               ownerId: item.owner_user_id,
-              task: task?.task ?? null,
+              task: task ?? null,
               group: task?.group ?? null,
               nameOf: (userId) => memberLabel(nameFor(userId), userId),
             }),
             dueLabel: item.due_date ? meetingDueLabel(item.due_date) : null,
             group: task?.group ?? null,
             done: isDone,
+            overdue: task?.status === "overdue",
           }),
         ]
           .filter(Boolean)
           .join(" · ");
         const menu = menuFor?.({ index, item, task }) ?? null;
-        const label = `${minutesActionStatePrefix(isDone, !!task)}${item.text}. ${meta}`;
+        const label = `${minutesActionStatePrefix(isDone, !!task, task?.status === "overdue")}${item.text}. ${meta}`;
         const content = (
           <>
             <View
