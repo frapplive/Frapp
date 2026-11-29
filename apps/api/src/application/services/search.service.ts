@@ -1,9 +1,7 @@
 import { Logger, Inject, Injectable } from '@nestjs/common';
 import {
   canAccessChannel,
-  EMPTY_ACCESS_HOLDER,
   listsNameGroups,
-  needsAccessHolder,
 } from '#domain/utils/channel-access';
 import { RbacService } from './rbac.service';
 import { ChatBlockService } from './chat-block.service';
@@ -503,20 +501,15 @@ export class SearchService {
     if (!member) return [];
 
     // Resolved through RbacService exactly as chat resolves it, so search
-    // never disagrees with chat about which listed channels a member can read.
-    // Only when a channel has a who-can-see list: everything else is decided
-    // by membership or `member_ids`.
-    const holder = channels.some((channel) =>
-      needsAccessHolder({ ...channel, who_can_post: null }, 'read'),
-    )
-      ? await this.rbacService.getChannelAccessHolder(
-          chapterId,
-          member,
-          channels.some((channel) =>
-            listsNameGroups({ ...channel, who_can_post: null }),
-          ),
-        )
-      : EMPTY_ACCESS_HOLDER;
+    // never disagrees with chat about which listed channels a member can read,
+    // `members:view` included (#5643).
+    const holder = await this.rbacService.getChannelAccessHolder(
+      chapterId,
+      member,
+      channels.some((channel) =>
+        listsNameGroups({ ...channel, who_can_post: null }),
+      ),
+    );
 
     return channels
       .filter((channel) =>

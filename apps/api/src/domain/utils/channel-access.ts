@@ -1,5 +1,5 @@
 import { channelAccessEntry } from '@repo/validation';
-import { SystemRoleKeys } from '../constants/permissions';
+import { SystemPermissions, SystemRoleKeys } from '../constants/permissions';
 import type { ChannelType } from '../entities/chat.entity';
 import type { Role } from '../entities/role.entity';
 
@@ -12,7 +12,12 @@ import type { Role } from '../entities/role.entity';
  * a list or the Alumni rule can decide, what the caller holds) and feed them
  * in here. Centralizing the rule prevents the layers from drifting apart,
  * which is how cross-tenant authorization holes appear. Its database twin is
- * `can_read_chat_channel` (migration 20261111233000).
+ * `can_read_chat_channel` (last redefined in migration 20261121173330).
+ *
+ * Every chat route sits behind `members:view` (`ChatController`'s class
+ * guard), and so does the twin, so the predicate requires it too (#5643):
+ * the paths no route guards, the push audience and the AI catch-up, then
+ * refuse a member whose roles here carry neither `members:view` nor `*`.
  *
  * Moved out of `@repo/validation` (#3268). The lists' entry spelling is still
  * shared from there (`channel-access-lists.ts`), so the editor and this
@@ -114,13 +119,32 @@ export interface ChannelAccessHolder {
    * what restricts, whatever else they hold (`spec/behavior/alumni.md`).
    */
   alumniEntries: ReadonlySet<string> | null;
+  /**
+   * One of their roles here carries `members:view` or `*` (#5643). Every
+   * chat route requires it, as does `can_read_chat_channel`, so
+   * {@link canAccessChannel} refuses every channel without it.
+   */
+  holdsMembersView: boolean;
 }
 
-/** A holder with nothing: decides every list as an empty role set would. */
+/**
+ * A holder with nothing: decides every list as an empty role set would, and
+ * reads no channel, since it carries no `members:view`.
+ */
 export const EMPTY_ACCESS_HOLDER: ChannelAccessHolder = {
   entries: new Set(),
   wildcard: false,
   alumniEntries: null,
+  holdsMembersView: false,
+};
+
+/**
+ * An ordinary member: `members:view`, the floor every chat read requires, and
+ * no list entry, so it reads exactly the channels every member reads.
+ */
+export const MEMBER_ACCESS_HOLDER: ChannelAccessHolder = {
+  ...EMPTY_ACCESS_HOLDER,
+  holdsMembersView: true,
 };
 
 /**
@@ -145,18 +169,28 @@ export function accessHolderFromRoles(
     groupIds.map((groupId) => channelAccessEntry('group', groupId)),
   );
   let wildcard = false;
+  let holdsMembersView = false;
   let alumniEntries: Set<string> | null = null;
   for (const role of roles) {
     const held = [channelAccessEntry('role', role.id)];
     if (role.tier_id) held.push(channelAccessEntry('tier', role.tier_id));
     for (const entry of held) entries.add(entry);
-    if ((role.permissions ?? []).includes('*')) wildcard = true;
+    const permissions = role.permissions ?? [];
+    if (permissions.includes('*')) wildcard = true;
+    if (permissions.includes(SystemPermissions.MEMBERS_VIEW)) {
+      holdsMembersView = true;
+    }
     if (role.system_key === SystemRoleKeys.ALUMNI) {
       alumniEntries ??= new Set();
       for (const entry of held) alumniEntries.add(entry);
     }
   }
-  return { entries, wildcard, alumniEntries };
+  return {
+    entries,
+    wildcard,
+    alumniEntries,
+    holdsMembersView: holdsMembersView || wildcard,
+  };
 }
 
 export interface ChannelAccessInput {
@@ -166,9 +200,9 @@ export interface ChannelAccessInput {
   /** Whether the caller is an active member of the chapter that owns the channel. */
   isChapterMember: boolean;
   /**
-   * What the caller holds in that chapter. Only read where a list or the
-   * Alumni rule can decide ({@link needsAccessHolder}); pass
-   * {@link EMPTY_ACCESS_HOLDER} elsewhere.
+   * What the caller holds in that chapter, resolved from a trusted read of
+   * their roles. Every channel needs it, since `members:view` decides every
+   * read (#5643).
    */
   holder: ChannelAccessHolder;
   /** What the caller is trying to do. `"read"` (default) checks visibility. */
@@ -236,42 +270,6 @@ export function listsNameGroups(
 }
 
 /**
- * Whether {@link canAccessChannel} can read the holder for this channel and
- * operation, so callers skip the role lookup when it can't change the answer:
- * a read of a channel everyone sees, anything in a DM or group DM, a read of a
- * private channel.
- */
-export function needsAccessHolder(
-  channel: Pick<ChannelAccessRecord, 'type' | 'who_can_see' | 'who_can_post'>,
-  operation: ChannelOperation = 'read',
-): boolean {
-  if (DIRECT_TYPES.has(channel.type)) return false;
-  if (channel.type === 'PRIVATE') {
-    // `post` and `thread`: the Alumni rule; `vote`: a read-only private
-    // channel's who-can-post list from before #3722.
-    return (
-      operation === 'post' ||
-      operation === 'thread' ||
-      (operation === 'vote' && channel.who_can_post !== null)
-    );
-  }
-  if (!LIST_TYPES.has(channel.type)) return false;
-  if (channel.who_can_see !== null) return true;
-  switch (operation) {
-    case 'read':
-    case 'close':
-    case 'answer':
-    case 'modify':
-      return false;
-    case 'vote':
-      return channel.who_can_post !== null;
-    default:
-      // `post` and `thread`: the Alumni rule can decide.
-      return true;
-  }
-}
-
-/**
  * Whether a channel takes message threads (#3785). Channels and group DMs do,
  * read-only ones included; a 1:1 DM does not in slice 1, and the audit log
  * (system-write only) never does. `canAccessChannel` with `operation:
@@ -286,7 +284,9 @@ export function channelAllowsThreads(
 /**
  * Decide whether `userId` may access (read / participate in) `channel`.
  *
- * - Non-members of the owning chapter are always denied.
+ * - Non-members of the owning chapter are always denied, and so is a member
+ *   whose roles carry neither `members:view` nor `*` (#5643), the floor every
+ *   chat route and `can_read_chat_channel` apply.
  * - PRIVATE / DM / GROUP_DM: the user must be in the explicit `member_ids`
  *   list (no `*` bypass: no officer opens a member's private thread).
  * - PUBLIC / ROLE_GATED: who can see decides. `null` admits every member; a
@@ -313,7 +313,7 @@ export function canAccessChannel(input: ChannelAccessInput): boolean {
   const { channel, userId, isChapterMember, holder } = input;
   const operation: ChannelOperation = input.operation ?? 'read';
 
-  if (!isChapterMember) return false;
+  if (!isChapterMember || !holder.holdsMembersView) return false;
 
   let canRead: boolean;
   if (MEMBER_LIST_TYPES.has(channel.type)) {

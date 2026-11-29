@@ -19,7 +19,7 @@ import {
 import { assertSafeStoragePath } from '#domain/utils/storage-path';
 import {
   canAccessChannel,
-  EMPTY_ACCESS_HOLDER,
+  MEMBER_ACCESS_HOLDER,
 } from '#domain/utils/channel-access';
 import {
   CHAT_CHANNEL_REPOSITORY,
@@ -436,8 +436,9 @@ export class ChatBackgroundService {
    * The last step exists because a chapter brought over from Discord often has
    * neither: its channels keep their Discord names and none is marked default,
    * so Paul's own chapter refused every default photo (FRAPP-WEB-9,
-   * 2026-11-11). "Any member" is `canAccessChannel` for a member holding no
-   * role at all, so the channel is one every member reads, which is what the
+   * 2026-11-11). "Any member" is `canAccessChannel` for a member holding only
+   * `members:view`, the floor every chat read requires (#5643), and no list
+   * entry, so the channel is one every member reads, which is what the
    * line needs: it is how members report the photo. `findByChapter` returns
    * channels oldest first, so the pick is stable from one set to the next.
    */
@@ -455,7 +456,7 @@ export class ChatBackgroundService {
           channel: c,
           userId: '',
           isChapterMember: true,
-          holder: EMPTY_ACCESS_HOLDER,
+          holder: MEMBER_ACCESS_HOLDER,
           operation: 'post',
         }),
       ) ??

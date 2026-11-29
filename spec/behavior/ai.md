@@ -746,7 +746,7 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
   One request is one summary for one reader.
 - **Chapter channels only.**
   Never a direct message, a group DM or the audit log.
-  The reader must be able to open the channel, by the timeline's own check.
+  The reader must be able to open the channel, by the timeline's own check, `members:view` included (#5643).
 - **What it reads.**
   One of three stretches: the messages that were new when the member opened the channel, the channel's last 24 hours or 7 days, or one thread (a thread under a card or a deleted message is its replies;
   never one under a recruitment candidate's card, which stays out with the rest of rush, Paul 2026-11-12, #4504).

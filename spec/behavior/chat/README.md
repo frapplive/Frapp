@@ -74,6 +74,7 @@ Paul, 2026-11-10 (#3722, under #4068): each channel answers two questions, and o
   Every chat read, send, reaction, poll, and search result is authorized from a **trusted DB lookup** — channel → chapter → membership (and, for `ROLE_GATED`, the caller's effective permissions) — never from a client-supplied chapter/channel field.
   The decision is a single shared predicate (`canAccessChannel` in `apps/api/src/domain/utils/channel-access.ts`), and its DB wiring is centralized in one injectable, `ChannelAccessService` (`assertChannelAccess` for a single channel, `filterAccessibleChannelIds` for list/batch surfaces).
   Every chat **and poll** code path in the NestJS API routes through it (cold reads, the hot-path send/react controller, search, and all poll create/read/vote operations), so the surfaces cannot drift:
+  - every type → only a member whose roles in the chapter carry `members:view` or `*`, the floor every chat route requires and `can_read_chat_channel` applies. The predicate checks it itself (#5643), so the paths no route guards refuse such a member too: the push audience sends them no chat push from any channel, a mention included, and the AI catch-up (`POST /v1/ai/catch-up`) refuses them every channel;
   - `PUBLIC` → any chapter member;
     `PRIVATE`/`DM`/`GROUP_DM` → the user must be in the channel's `member_ids`;
     `ROLE_GATED` → the user must hold `*` or an entry on `who_can_see` (§ [Who can see and post](#who-can-see-and-post)), and an **empty or absent** list denies rather than falling open;

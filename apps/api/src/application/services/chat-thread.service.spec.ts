@@ -1,6 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { ChatChannel, ChatMessage } from '#domain/entities/chat.entity';
-import { EMPTY_ACCESS_HOLDER } from '#domain/utils/channel-access';
+import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import type { ChannelAccessHolder } from '#domain/utils/channel-access';
 import {
   baseChannel,
@@ -42,7 +42,7 @@ const announcements: ChatChannel = {
 
 /** An ordinary member: holds a role, but nothing on who can post. */
 const MEMBER: ChannelAccessHolder = {
-  ...EMPTY_ACCESS_HOLDER,
+  ...MEMBER_ACCESS_HOLDER,
   entries: new Set(['role:00000000-0000-4000-8000-0000000000aa']),
 };
 

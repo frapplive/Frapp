@@ -1333,10 +1333,10 @@ export class RbacService {
 
   /**
    * What a member holds for channel lists (#3722): their roles in this chapter,
-   * their tiers, `*`, and whether one is the Alumni role. One read of
-   * `roles`, re-scoped to the chapter, so a stale or foreign id in
-   * `role_ids` contributes nothing. The chat hot path calls it only when a
-   * list or the Alumni rule can decide (`needsAccessHolder`).
+   * their tiers, `*`, whether one is the Alumni role, and whether one carries
+   * `members:view` (#5643). One read of `roles`, re-scoped to the chapter, so
+   * a stale or foreign id in `role_ids` contributes nothing. Every chat
+   * channel decision reads it, since `members:view` decides each one.
    *
    * `withGroups` adds the groups they are in (#4076), a second read in
    * parallel. A caller passes `listsNameGroups` of the channels it decides,

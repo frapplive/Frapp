@@ -9,7 +9,10 @@ import {
   type ISearchRepository,
 } from '#domain/repositories/search.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
-import { EMPTY_ACCESS_HOLDER } from '#domain/utils/channel-access';
+import {
+  EMPTY_ACCESS_HOLDER,
+  MEMBER_ACCESS_HOLDER,
+} from '#domain/utils/channel-access';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 import { Logger } from '@nestjs/common';
 import { SupabaseSearchRepository } from '../../infrastructure/supabase/repositories/supabase-search.repository';
@@ -86,7 +89,7 @@ describe('SearchService', () => {
     };
 
     mockRbacService = {
-      getChannelAccessHolder: jest.fn().mockResolvedValue(EMPTY_ACCESS_HOLDER),
+      getChannelAccessHolder: jest.fn().mockResolvedValue(MEMBER_ACCESS_HOLDER),
       // A caller who may browse backwork and does not manage events: the
       // ordinary active member the fan-out tests assume.
       memberHasAnyPermission: jest.fn(
@@ -250,7 +253,7 @@ describe('SearchService', () => {
       // so who-can-see lists gate search exactly as they gate chat channel
       // access (#3722).
       mockRbacService.getChannelAccessHolder.mockResolvedValue({
-        ...EMPTY_ACCESS_HOLDER,
+        ...MEMBER_ACCESS_HOLDER,
         entries: new Set([`role:${CALLER_ROLE}`, CALLER_TIER]),
       });
 
@@ -275,19 +278,21 @@ describe('SearchService', () => {
       expect(searchedChannelIds).toEqual(['pub', 'priv-in', 'gated-yes']);
     });
 
-    it('skips the role lookup when no channel has a who-can-see list', async () => {
+    // #5643: `members:view` decides every channel, so the roles are read even
+    // when no list could; without it a member searches no channel at all.
+    it('reads the roles once, and searches no channel without members:view', async () => {
       repo.findChannelsForAccess.mockResolvedValue([
         channel('pub', 'PUBLIC'),
         channel('priv-in', 'PRIVATE', { member_ids: ['user-1'] }),
       ]);
+      mockRbacService.getChannelAccessHolder.mockResolvedValue(
+        EMPTY_ACCESS_HOLDER,
+      );
 
       await service.search('ch-1', 'user-1', 'hello');
 
-      expect(mockRbacService.getChannelAccessHolder).not.toHaveBeenCalled();
-      const [searchedChannelIds] = repo.searchMessages.mock.calls[0] as [
-        string[],
-      ];
-      expect(searchedChannelIds).toEqual(['pub', 'priv-in']);
+      expect(mockRbacService.getChannelAccessHolder).toHaveBeenCalledTimes(1);
+      expect(repo.searchMessages).not.toHaveBeenCalled();
     });
 
     describe('single-channel scope (#469)', () => {
@@ -1154,7 +1159,7 @@ describe('SearchService — chapter-wide message search over many channels (#326
           useValue: {
             getChannelAccessHolder: jest
               .fn()
-              .mockResolvedValue(EMPTY_ACCESS_HOLDER),
+              .mockResolvedValue(MEMBER_ACCESS_HOLDER),
             memberHasAnyPermission: jest.fn().mockResolvedValue(false),
           },
         },

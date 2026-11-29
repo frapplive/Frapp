@@ -2,10 +2,10 @@ import {
   accessHolderFromRoles,
   canAccessChannel,
   channelAllowsThreads,
-  EMPTY_ACCESS_HOLDER,
+  MEMBER_ACCESS_HOLDER,
   isAlumniPostableChannel,
+  EMPTY_ACCESS_HOLDER,
   listsNameGroups,
-  needsAccessHolder,
   type ChannelAccessHolder,
   type ChannelAccessRecord,
   type ChannelOperation,
@@ -120,6 +120,73 @@ describe('accessHolderFromRoles', () => {
   });
 });
 
+describe('canAccessChannel — members:view (#5643)', () => {
+  // A chapter that took `members:view` away from a role took chat away: the
+  // routes and `can_read_chat_channel` refuse that member, so the predicate
+  // (and so the push audience and the AI catch-up) does too.
+  const noMembersView = {
+    id: '00000000-0000-4000-8000-00000000000a',
+    tier_id: MEMBERS_TIER,
+    permissions: ['events:view'],
+    system_key: null,
+  };
+
+  it('marks who holds members:view, the wildcard included', () => {
+    expect(holding(roles.brother).holdsMembersView).toBe(true);
+    expect(holding(roles.president).holdsMembersView).toBe(true);
+    expect(accessHolderFromRoles([noMembersView]).holdsMembersView).toBe(false);
+    expect(accessHolderFromRoles([]).holdsMembersView).toBe(false);
+    expect(EMPTY_ACCESS_HOLDER.holdsMembersView).toBe(false);
+    expect(MEMBER_ACCESS_HOLDER.holdsMembersView).toBe(true);
+  });
+
+  it.each<[string, ChannelAccessRecord]>([
+    ['PUBLIC', channel()],
+    [
+      'ROLE_GATED',
+      channel({
+        type: 'ROLE_GATED',
+        who_can_see: [`role:${noMembersView.id}`],
+      }),
+    ],
+    ['PRIVATE', channel({ type: 'PRIVATE', member_ids: ['user-1'] })],
+    ['DM', channel({ type: 'DM', member_ids: ['user-1', 'user-2'] })],
+    [
+      'GROUP_DM',
+      channel({ type: 'GROUP_DM', member_ids: ['user-1', 'user-2'] }),
+    ],
+  ])(
+    'refuses a %s channel to a member without it, for every operation',
+    (_type, record) => {
+      const holder = accessHolderFromRoles([noMembersView]);
+      for (const operation of [
+        'read',
+        'post',
+        'vote',
+        'thread',
+        'close',
+        'answer',
+        'modify',
+      ] as const) {
+        expect(check(record, holder, operation)).toBe(false);
+      }
+      // The same member with it back reads the channel.
+      expect(
+        check(record, accessHolderFromRoles([noMembersView, roles.brother])),
+      ).toBe(true);
+    },
+  );
+
+  it('a group that opens a channel does not stand in for it', () => {
+    const FLOOR = '00000000-0000-4000-8000-0000000000f1';
+    const listed = channel({
+      type: 'ROLE_GATED',
+      who_can_see: [`group:${FLOOR}`],
+    });
+    expect(check(listed, accessHolderFromRoles([], [FLOOR]))).toBe(false);
+  });
+});
+
 describe('canAccessChannel — groups (#4076)', () => {
   const FLOOR = '00000000-0000-4000-8000-0000000000f1';
   it("admits a listed group's member to read and post, and nobody else", () => {
@@ -145,7 +212,7 @@ describe('canAccessChannel', () => {
 
   describe('who can see', () => {
     it('null lets every member read', () => {
-      expect(check(channel(), EMPTY_ACCESS_HOLDER)).toBe(true);
+      expect(check(channel(), MEMBER_ACCESS_HOLDER)).toBe(true);
     });
 
     it('a list lets in a holder of a named tier', () => {
@@ -188,11 +255,14 @@ describe('canAccessChannel', () => {
         expect(
           check(
             channel({ type, member_ids: ['user-1', 'user-2'] }),
-            EMPTY_ACCESS_HOLDER,
+            MEMBER_ACCESS_HOLDER,
           ),
         ).toBe(true);
         expect(
-          check(channel({ type, member_ids: ['user-2'] }), EMPTY_ACCESS_HOLDER),
+          check(
+            channel({ type, member_ids: ['user-2'] }),
+            MEMBER_ACCESS_HOLDER,
+          ),
         ).toBe(false);
       });
 
@@ -212,7 +282,7 @@ describe('canAccessChannel', () => {
 
   describe('who can post', () => {
     it('null lets everyone who can see post', () => {
-      expect(check(channel(), EMPTY_ACCESS_HOLDER, 'post')).toBe(true);
+      expect(check(channel(), MEMBER_ACCESS_HOLDER, 'post')).toBe(true);
       expect(check(execOnly, holding(roles.treasurer), 'post')).toBe(true);
     });
 
@@ -238,11 +308,10 @@ describe('canAccessChannel', () => {
       expect(
         check(
           channel({ type: 'PRIVATE', member_ids: ['user-1'] }),
-          EMPTY_ACCESS_HOLDER,
+          MEMBER_ACCESS_HOLDER,
           'post',
         ),
       ).toBe(true);
-      expect(needsAccessHolder(locked, 'vote')).toBe(true);
     });
 
     it('a poster who cannot see the channel still cannot post', () => {
@@ -274,13 +343,11 @@ describe('canAccessChannel', () => {
         who_can_post: [`tier:${EXEC_TIER}`],
       });
       expect(check(locked, holding(roles.brother), 'close')).toBe(true);
-      expect(needsAccessHolder(channel(), 'close')).toBe(false);
     });
 
     // #3926: a form posted in an announcement channel is for every reader.
     it('lets any reader answer a form, whoever can post', () => {
       expect(check(announcements, holding(roles.brother), 'answer')).toBe(true);
-      expect(needsAccessHolder(announcements, 'answer')).toBe(false);
     });
 
     // A delete, flag or pin adds no content: whoever can read may reach the
@@ -288,7 +355,6 @@ describe('canAccessChannel', () => {
     it('lets any reader through to modify a message, whoever can post', () => {
       expect(check(announcements, holding(roles.brother), 'modify')).toBe(true);
       expect(check(announcements, holding(roles.alumni), 'modify')).toBe(true);
-      expect(needsAccessHolder(announcements, 'modify')).toBe(false);
     });
 
     it('still refuses a modify to someone who cannot see the channel', () => {
@@ -318,7 +384,7 @@ describe('canAccessChannel', () => {
     const audit = channel({ is_audit_log: true, who_can_post: [] });
 
     it('every member can read it', () => {
-      expect(check(audit, EMPTY_ACCESS_HOLDER)).toBe(true);
+      expect(check(audit, MEMBER_ACCESS_HOLDER)).toBe(true);
     });
 
     it.each(['post', 'vote', 'thread', 'close', 'answer'] as const)(
@@ -338,8 +404,7 @@ describe('canAccessChannel', () => {
     // never sees the line: `ChannelAccessService` applies the audit log's
     // own rule (`auditLogAllowsChange`).
     it('lets a reader through to modify, for the line rule to decide', () => {
-      expect(check(audit, EMPTY_ACCESS_HOLDER, 'modify')).toBe(true);
-      expect(needsAccessHolder(audit, 'modify')).toBe(false);
+      expect(check(audit, MEMBER_ACCESS_HOLDER, 'modify')).toBe(true);
     });
   });
 
@@ -351,7 +416,7 @@ describe('canAccessChannel', () => {
     });
 
     it('still lets a remaining member read it', () => {
-      expect(check(archived, EMPTY_ACCESS_HOLDER)).toBe(true);
+      expect(check(archived, MEMBER_ACCESS_HOLDER)).toBe(true);
     });
 
     it.each(['post', 'vote', 'thread', 'close', 'answer'] as const)(
@@ -364,7 +429,7 @@ describe('canAccessChannel', () => {
     );
 
     it('still lets a remaining member delete, flag or pin there', () => {
-      expect(check(archived, EMPTY_ACCESS_HOLDER, 'modify')).toBe(true);
+      expect(check(archived, MEMBER_ACCESS_HOLDER, 'modify')).toBe(true);
     });
   });
 
@@ -475,23 +540,6 @@ describe('listsNameGroups (#4076)', () => {
     [null, null, false],
   ])('see %j, post %j: %s', (who_can_see, who_can_post, named) => {
     expect(listsNameGroups({ who_can_see, who_can_post })).toBe(named);
-  });
-});
-
-describe('needsAccessHolder', () => {
-  it('skips the lookup where no list or Alumni rule can decide', () => {
-    expect(needsAccessHolder(channel(), 'read')).toBe(false);
-    expect(needsAccessHolder(channel({ type: 'DM' }), 'post')).toBe(false);
-    expect(needsAccessHolder(channel({ type: 'PRIVATE' }), 'read')).toBe(false);
-    expect(needsAccessHolder(channel(), 'vote')).toBe(false);
-  });
-
-  it('asks for it where a list or the Alumni rule decides', () => {
-    expect(needsAccessHolder(execOnly, 'read')).toBe(true);
-    expect(needsAccessHolder(announcements, 'vote')).toBe(true);
-    expect(needsAccessHolder(channel(), 'post')).toBe(true);
-    expect(needsAccessHolder(channel(), 'thread')).toBe(true);
-    expect(needsAccessHolder(channel({ type: 'PRIVATE' }), 'post')).toBe(true);
   });
 });
 

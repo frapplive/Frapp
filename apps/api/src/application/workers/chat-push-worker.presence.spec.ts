@@ -12,6 +12,7 @@ const threadRepoStub = {
 };
 import { NotificationService } from '../services/notification.service';
 import { RbacService } from '../services/rbac.service';
+import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import { ChatBlockService } from '../services/chat-block.service';
 import {
   ChatPushWorkerService,
@@ -118,6 +119,17 @@ describe('ChatPushWorkerService — presence channels and the fan-out span', () 
           provide: RbacService,
           useValue: {
             getEffectivePermissions: jest.fn().mockResolvedValue([]),
+            getChapterMemberAccess: jest.fn(async () => {
+              // Default: the roster the case seeded through `findByChapter`, each an
+              // ordinary member holding `members:view` (#5643). Read off the mock's
+              // implementation, so the roster's own call count stays the worker's.
+              const roster: { user_id: string }[] =
+                (await findByChapter.getMockImplementation()?.()) ?? [];
+              return roster.map(({ user_id }) => ({
+                user_id,
+                channel_access: MEMBER_ACCESS_HOLDER,
+              }));
+            }),
           },
         },
         {
