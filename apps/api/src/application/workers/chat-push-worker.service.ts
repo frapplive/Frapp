@@ -30,6 +30,7 @@ import type {
   ChatMessage,
   ChatThreadFollowRowState,
 } from '#domain/entities/chat.entity';
+import type { Member } from '#domain/entities/member.entity';
 import {
   CHAT_THREAD_REPOSITORY,
   type IChatThreadRepository,
@@ -727,7 +728,11 @@ export class ChatPushWorkerService
     // false because the worker read a `mentions` field that did not exist —
     // so resolving mentions for real is exactly what would have turned a
     // latent chapter-wide fan-out into a real one.
-    const readerIds = await this.filterCanReadChannel(channel, candidateIds);
+    const readerIds = await this.filterCanReadChannel(
+      channel,
+      candidateIds,
+      members,
+    );
     if (readerIds.length === 0) return outcome;
 
     // Then drop anyone who has blocked the sender (#2257,
@@ -881,11 +886,13 @@ export class ChatPushWorkerService
    *
    * What members hold is read once for the whole chapter
    * (`getChapterMemberAccess`) rather than once per candidate, for every
-   * channel type, since `members:view` decides each of them.
+   * channel type, since `members:view` decides each of them. The roster
+   * `fanOut` already read is handed in, so the roles are the only added read.
    */
   private async filterCanReadChannel(
     channel: ChannelRow,
     candidateIds: string[],
+    roster: readonly Member[],
   ): Promise<string[]> {
     const shape = {
       id: channel.id,
@@ -900,6 +907,7 @@ export class ChatPushWorkerService
       const access = await this.rbac.getChapterMemberAccess(
         channel.chapter_id,
         listsNameGroups(shape),
+        () => Promise.resolve(roster),
       );
       holders = new Map(
         access.map((member) => [member.user_id, member.channel_access]),

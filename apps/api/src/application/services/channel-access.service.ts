@@ -418,9 +418,9 @@ export class ChannelAccessService {
    * never one role lookup per member: a listed channel in a chapter of 150
    * would otherwise cost ~300 queries per open.
    *
-   * Each member's holder is passed for every type, which only matters for a
-   * channel with a who-can-see list: the predicate decides PRIVATE / DM /
-   * GROUP_DM on `member_ids`, ignoring it.
+   * Each member's holder is passed for every type and decides every one:
+   * `members:view` admits a reader of any channel (#5643), and a who-can-see
+   * list reads it again. Passing an empty holder would list nobody.
    */
   async listChannelMembers(
     channelId: string,
@@ -629,8 +629,9 @@ export class ChannelAccessService {
    * content of private, DM, or role-gated channels the caller is not in.
    *
    * Loads membership, then the requested channel rows (not the chapter's
-   * full channel list), and the caller's roles at most once each; roles are
-   * only read when a candidate has a who-can-see list. Membership resolves *before* the channel load so a caller from
+   * full channel list), and the caller's roles at most once each; the roles
+   * are read for any candidate, since `members:view` decides every channel
+   * (#5643). Membership resolves *before* the channel load so a caller from
    * outside the chapter never queries `chat_channels`.
    */
   async filterAccessibleChannelIds(

@@ -1071,7 +1071,20 @@ describe('ChatPushWorkerService', () => {
         mentions: ['pledge', 'officer'],
       });
 
+      // One roster read: the worker hands the roster it already read to the
+      // chapter-wide resolve, which adds only the roles.
+      expect(findByChapter).toHaveBeenCalledTimes(1);
       expect(getChapterMemberAccess).toHaveBeenCalledTimes(1);
+      const [, , roster] = getChapterMemberAccess.mock.calls[0] as [
+        string,
+        boolean,
+        () => Promise<{ user_id: string }[]>,
+      ];
+      expect((await roster()).map((m) => m.user_id)).toEqual([
+        'sender',
+        'officer',
+        'pledge',
+      ]);
       expect(notifyUser.mock.calls.map((c) => c[0])).toEqual(
         shape.type === 'DM' ? [] : ['officer'],
       );

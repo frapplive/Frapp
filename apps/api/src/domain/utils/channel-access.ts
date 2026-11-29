@@ -8,9 +8,8 @@ import type { Role } from '../entities/role.entity';
  * the API: cold reads, the hot-path send and react controllers
  * (`ChatService.sendMessage`, `ChatReactionService.recordMessageAction`), and
  * search. Pure: no I/O, no framework imports. Callers perform their own TRUSTED
- * database lookups (channel record, the caller's chapter membership, and, when
- * a list or the Alumni rule can decide, what the caller holds) and feed them
- * in here. Centralizing the rule prevents the layers from drifting apart,
+ * database lookups (channel record, the caller's chapter membership, and what
+ * the caller holds, which every channel needs) and feed them in here. Centralizing the rule prevents the layers from drifting apart,
  * which is how cross-tenant authorization holes appear. Its database twin is
  * `can_read_chat_channel` (last redefined in migration 20261121173330).
  *
