@@ -80,6 +80,33 @@ export function departmentCodeKey(code: string): string {
 }
 
 /**
+ * A file's course number without its department code typed in again (#5580).
+ * The forms ask for the department and the number in separate fields, so
+ * `course_number` holds the number alone ("2010"), but a member can type
+ * "MATH 2010", "math2010" or "MATH-2010" into the number field, which read
+ * "MATH MATH 2010" and filed as a different course from "2010". Under a MATH
+ * department each of those becomes "2010": the code is dropped when the
+ * number starts with it in any case, followed by spaces, a hyphen or a digit,
+ * and something is left. "MATHS 101", "MA101" under MATH, and a number that
+ * is only the code stay as typed.
+ *
+ * The API stores numbers through this, and the course line is written through
+ * it. the migration named `backwork_course_number_drop_department`
+ * applied the same rule to the rows filed before it.
+ */
+export function backworkCourseNumber(
+  departmentCode: string | null | undefined,
+  courseNumber: string,
+): string {
+  const number = courseNumber.trim();
+  const key = departmentCodeKey(departmentCode ?? "");
+  if (!key || number.slice(0, key.length).toUpperCase() !== key) return number;
+  const rest = number.slice(key.length);
+  if (!/^[\s\-0-9]/.test(rest)) return number;
+  return rest.replace(/^[\s-]+/, "") || number;
+}
+
+/**
  * The chapter department a typed code files under, by {@link departmentCodeKey}.
  * The API's upload (`confirmUpload`) and the web upload sheet's course lookup
  * both pick with this, so they agree. Where case variants already exist side by

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  backworkCourseNumber,
   collapseCourseText,
   departmentCodeKey,
   findDepartmentByCode,
@@ -68,5 +69,24 @@ describe("department codes (#3918)", () => {
     expect(findDepartmentByCode(variants, "math")?.id).toBe("d-3");
     expect(findDepartmentByCode(variants, "mAth")?.id).toBe("d-1");
     expect(findDepartmentByCode([...variants].reverse(), "mAth")?.id).toBe("d-1");
+  });
+});
+
+describe("a course number without its department code (#5580)", () => {
+  it("drops the code typed in again, in any case, with or without a space or hyphen", () => {
+    expect(backworkCourseNumber("MATH", "MATH 2010")).toBe("2010");
+    expect(backworkCourseNumber("MATH", "math2010")).toBe("2010");
+    expect(backworkCourseNumber(" math ", "MATH-2010")).toBe("2010");
+    expect(backworkCourseNumber("MATH", "  MATH   1010H ")).toBe("1010H");
+  });
+
+  it("leaves a number that only looks like it alone", () => {
+    expect(backworkCourseNumber("MATH", " 2010 ")).toBe("2010");
+    expect(backworkCourseNumber("MATH", "MATHS 101")).toBe("MATHS 101");
+    expect(backworkCourseNumber("MA", "MATH101")).toBe("MATH101");
+    expect(backworkCourseNumber("MATH", "MATH")).toBe("MATH");
+    expect(backworkCourseNumber("MATH", "MATH -")).toBe("MATH -");
+    expect(backworkCourseNumber(null, "MATH 2010")).toBe("MATH 2010");
+    expect(backworkCourseNumber("", "MATH 2010")).toBe("MATH 2010");
   });
 });
