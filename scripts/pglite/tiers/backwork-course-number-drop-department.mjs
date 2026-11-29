@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { db, miss } from "../harness.mjs";
@@ -35,10 +35,13 @@ console.log(
   const MA = d("02");
   const CHEM = d("03");
   const FIFTEEN = d("04");
-  const file = readdirSync(join(process.cwd(), "supabase/migrations")).find((name) =>
-    name.endsWith("_backwork_course_number_drop_department.sql"),
+  const sql = readFileSync(
+    join(
+      process.cwd(),
+      "supabase/migrations/20261129222114_backwork_course_number_drop_department.sql",
+    ),
+    "utf8",
   );
-  const sql = readFileSync(join(process.cwd(), "supabase/migrations", file), "utf8");
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
   const numbers = async () =>
