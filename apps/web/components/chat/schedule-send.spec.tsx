@@ -99,6 +99,24 @@ describe("ScheduleSendButton (#4956)", () => {
     expect(at?.getDate()).toBe(soon.getDate());
   });
 
+  it("custom time: says so when the typed date can't be read", async () => {
+    const onSchedule = vi.fn().mockResolvedValue(undefined);
+    render(<ScheduleSendButton disabled={false} onSchedule={onSchedule} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Schedule message" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Custom time…" }),
+    );
+    const date = await screen.findByLabelText("Date");
+    await userEvent.clear(date);
+    await userEvent.type(date, "someday");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Try a date like Friday or November 14, and a time like 7pm.",
+    );
+    expect(screen.getByRole("button", { name: "Schedule" })).toBeDisabled();
+  });
+
   it("is disabled with nothing to schedule", () => {
     render(<ScheduleSendButton disabled onSchedule={vi.fn()} />);
     expect(
@@ -156,6 +174,20 @@ describe("ScheduledMessagesBar (#4956)", () => {
     expect(mocks.sendNow).toHaveBeenCalledWith("s-1", expect.anything());
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(mocks.remove).toHaveBeenCalledWith("s-1", expect.anything());
+  });
+
+  it("a failed one with an unreadable time typed is not sent at once", async () => {
+    mocks.rows = [row({ status: "failed", failure_reason: "no_access" })];
+    render(<ScheduledMessagesBar channelId="chan-1" />);
+    await userEvent.click(screen.getByRole("button", { name: /1 scheduled/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    // The date field takes no time, so "tomorrow 3pm" reads as nothing.
+    await userEvent.type(screen.getByLabelText("Date"), "tomorrow 3pm");
+    expect(screen.getByRole("alert")).toHaveTextContent(/Try a date like/);
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    await userEvent.click(save);
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it("edits the text and keeps the time", async () => {

@@ -181,7 +181,10 @@ function CustomReminderDialog({
                 setError(null);
                 const [nextDay = "", nextTime] = next.split("T");
                 if (nextTime) setLastTime(nextTime);
-                setEntry(nextDay ? `${nextDay}T${nextTime ?? time}` : "");
+                const at = nextTime ?? time;
+                // No readable time: the day alone, never `YYYY-MM-DDT`,
+                // which the day field can't read back.
+                setEntry(nextDay ? (at ? `${nextDay}T${at}` : nextDay) : "");
               }}
               error={error}
             />
@@ -191,6 +194,7 @@ function CustomReminderDialog({
             <TimeField
               id="message-reminder-time"
               value={time}
+              anchor={time || undefined}
               onChange={(next) => {
                 setError(null);
                 setLastTime(next);

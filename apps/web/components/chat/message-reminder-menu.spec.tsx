@@ -84,6 +84,21 @@ describe("MessageReminderMenu (#4957)", () => {
     expect(await screen.findByText("Pick a day and a time.")).toBeVisible();
   });
 
+  it("keeps the typed day while the time is unreadable", async () => {
+    render(<MessageReminderMenu onRemind={vi.fn()} />);
+    await open();
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Custom…" }),
+    );
+    const time = await screen.findByLabelText("Time");
+    await userEvent.clear(time);
+    await userEvent.type(time, "soon");
+    const day = screen.getByLabelText("Day");
+    await userEvent.clear(day);
+    await userEvent.type(day, "11/30");
+    expect(day).toHaveValue("11/30");
+  });
+
   it("refuses a time that has passed", async () => {
     const onRemind = vi.fn();
     render(<MessageReminderMenu onRemind={onRemind} />);

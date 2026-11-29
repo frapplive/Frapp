@@ -69,17 +69,21 @@ export function DueTimeControl({
 
   return (
     <div className="flex items-center gap-1">
-      <TimeField
-        aria-label={label}
-        className={cn("min-w-0 flex-1", className)}
-        disabled={disabled}
-        value={dueTime}
-        onChange={(next) => {
-          // Empty while the typed time can't be read yet: holding the last
-          // whole time keeps the task's time. The button takes it off.
-          if (next) onChange(`${dueDate}T${next}`);
-        }}
-      />
+      {/* TimeField draws its input inside a wrapper, so the wrapper takes the row. */}
+      <div className="min-w-0 flex-1">
+        <TimeField
+          aria-label={label}
+          className={className}
+          disabled={disabled}
+          value={dueTime}
+          anchor={dueTime}
+          onChange={(next) => {
+            // Empty while the typed time can't be read yet: holding the last
+            // whole time keeps the task's time. The button takes it off.
+            if (next) onChange(`${dueDate}T${next}`);
+          }}
+        />
+      </div>
       <Button
         type="button"
         variant="ghost"

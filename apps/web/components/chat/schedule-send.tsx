@@ -20,6 +20,7 @@ import {
   type ScheduledMessage,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { localClock, localIsoDate } from "@repo/formatting";
 import { mentionPicksIn } from "@repo/validation";
 import { Button } from "@/components/ui/button";
 import {
@@ -70,11 +71,7 @@ export const SCHEDULE_COPY = {
 
 /** `YYYY-MM-DD` and `HH:MM` for a local date, as `DateField` and `TimeField` hold them. */
 function localParts(at: Date): { date: string; time: string } {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return {
-    date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
-    time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
-  };
+  return { date: localIsoDate(at), time: localClock(at) };
 }
 
 /** The local instant a date field and a time field name; invalid when either is empty. */
@@ -87,18 +84,58 @@ function fromLocalParts(date: string, time: string): Date {
   return new Date(y, mo - 1, d, h, mi);
 }
 
+/** What Schedule says when the typed date or time can't be read. */
+const UNREADABLE =
+  "Try a date like Friday or November 14, and a time like 7pm.";
+
+/**
+ * A date and a time as `DateField` and `TimeField` hold them, plus what was
+ * typed into each: both fields report `""` for text they can't read, so the
+ * text tells "left empty" from "typed something unreadable".
+ */
+function useScheduleParts(initial: { date: string; time: string }) {
+  const [date, setDate] = useState(initial.date);
+  const [time, setTime] = useState(initial.time);
+  const [typed, setTyped] = useState({ date: "", time: "" });
+  return {
+    date,
+    time,
+    /** Text is in a field that reads as nothing. */
+    unreadable:
+      (typed.date.trim() !== "" && !date) ||
+      (typed.time.trim() !== "" && !time),
+    /** Both fields hold nothing, typed or read. */
+    empty: !date && !time && !typed.date.trim() && !typed.time.trim(),
+    reset: (parts: { date: string; time: string }) => {
+      setDate(parts.date);
+      setTime(parts.time);
+      setTyped({ date: "", time: "" });
+    },
+    fields: {
+      date,
+      time,
+      onDate: setDate,
+      onTime: setTime,
+      onTyped: (field: "date" | "time", text: string) =>
+        setTyped((was) => ({ ...was, [field]: text })),
+    },
+  };
+}
+
 /** A date and a time, with the reason the pair can't be used under them. */
 function ScheduleTimeFields({
   date,
   time,
   onDate,
   onTime,
+  onTyped,
   problem,
 }: {
   date: string;
   time: string;
   onDate: (value: string) => void;
   onTime: (value: string) => void;
+  onTyped: (field: "date" | "time", text: string) => void;
   problem: string | null;
 }) {
   return (
@@ -111,11 +148,18 @@ function ScheduleTimeFields({
             lean="ahead"
             value={date}
             onChange={onDate}
+            onInput={(event) => onTyped("date", event.currentTarget.value)}
           />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="schedule-time">Time</Label>
-          <TimeField id="schedule-time" value={time} onChange={onTime} />
+          <TimeField
+            id="schedule-time"
+            value={time}
+            anchor={time || undefined}
+            onChange={onTime}
+            onInput={(event) => onTyped("time", event.currentTarget.value)}
+          />
         </div>
       </div>
       {problem ? (
@@ -142,12 +186,13 @@ export function ScheduleSendButton({
   const [customOpen, setCustomOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const presets = schedulePresets(now);
-  const initial = localParts(presets[0].at);
-  const [date, setDate] = useState(initial.date);
-  const [time, setTime] = useState(initial.time);
+  const parts = useScheduleParts(localParts(presets[0].at));
+  const { date, time } = parts;
   const [busy, setBusy] = useState(false);
   const at = fromLocalParts(date, time);
-  const problem = scheduleTimeProblem(at, new Date());
+  const problem = parts.unreadable
+    ? UNREADABLE
+    : scheduleTimeProblem(at, new Date());
 
   return (
     <>
@@ -178,9 +223,7 @@ export function ScheduleSendButton({
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onSelect={() => {
-              const parts = localParts(presets[0].at);
-              setDate(parts.date);
-              setTime(parts.time);
+              parts.reset(localParts(presets[0].at));
               setCustomOpen(true);
             }}
           >
@@ -212,11 +255,8 @@ export function ScheduleSendButton({
               </DialogDescription>
             </DialogHeader>
             <ScheduleTimeFields
-              date={date}
-              time={time}
-              onDate={setDate}
-              onTime={setTime}
-              problem={date && time ? problem : null}
+              {...parts.fields}
+              problem={parts.unreadable || (date && time) ? problem : null}
             />
             <DialogFooter>
               <Button
@@ -465,11 +505,17 @@ function ScheduledEditRow({
     ? { date: "", time: "" }
     : localParts(new Date(row.send_at));
   const [content, setContent] = useState(row.content);
-  const [date, setDate] = useState(parts.date);
-  const [time, setTime] = useState(parts.time);
-  const sendAtOnce = failed && !date && !time;
+  const schedule = useScheduleParts(parts);
+  const { date, time } = schedule;
+  // Only both fields truly empty: text the fields can't read is a time the
+  // member meant, not a request to send now.
+  const sendAtOnce = failed && schedule.empty;
   const at = fromLocalParts(date, time);
-  const problem = sendAtOnce ? null : scheduleTimeProblem(at, new Date());
+  const problem = sendAtOnce
+    ? null
+    : schedule.unreadable
+      ? UNREADABLE
+      : scheduleTimeProblem(at, new Date());
   const timeChanged = date !== parts.date || time !== parts.time;
   // Files go with or without text; the text is all a text message has.
   const empty = content.trim() === "" && row.attachments.length === 0;
@@ -519,13 +565,7 @@ function ScheduledEditRow({
           rows={3}
         />
         <ScheduledExtras row={row} />
-        <ScheduleTimeFields
-          date={date}
-          time={time}
-          onDate={setDate}
-          onTime={setTime}
-          problem={problem}
-        />
+        <ScheduleTimeFields {...schedule.fields} problem={problem} />
         {failed ? (
           <p className="text-caption text-muted-foreground">
             Leave the time empty to send it as soon as you save.
