@@ -93,16 +93,12 @@ export function retryQuery(failureCount: number, error: unknown): boolean {
   return failureCount < 1;
 }
 
-
 /**
  * One more attempt for a failure that may pass next time (a dropped
  * connection, a 5xx), never for a definitive refusal
  * (`spec/ui/resilience/api-retry.md` § Writes).
  */
-function retryOnceIfRetryable(
-  failureCount: number,
-  error: unknown,
-): boolean {
+function retryOnceIfRetryable(failureCount: number, error: unknown): boolean {
   return failureCount < 1 && isRetryableFailure(error);
 }
 
@@ -181,7 +177,9 @@ function refusedForSignIn(error: unknown): boolean {
 
 function retryUnderCurrentToken(query: Query): void {
   generationSentUnder.set(query, signInGeneration);
-  void queryClient.refetchQueries({ predicate: (candidate) => candidate === query });
+  void queryClient.refetchQueries({
+    predicate: (candidate) => candidate === query,
+  });
 }
 
 queryClient.getQueryCache().subscribe((event) => {
@@ -209,10 +207,7 @@ queryClient.getQueryCache().subscribe((event) => {
 export function noteRefreshedSignInToken(): void {
   signInGeneration += 1;
   for (const query of queryClient.getQueryCache().getAll()) {
-    if (
-      query.state.status === "error" &&
-      refusedForSignIn(query.state.error)
-    ) {
+    if (query.state.status === "error" && refusedForSignIn(query.state.error)) {
       retryUnderCurrentToken(query);
     }
   }

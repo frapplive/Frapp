@@ -489,9 +489,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
     );
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
-    await waitFor(() =>
-      expect(result.current.status).toBe("unauthenticated"),
-    );
+    await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
     await waitFor(async () => expect(await readAuthToken()).toBeNull());
   });
 
@@ -501,9 +499,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
     mockState.initialError = offline();
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
-    await waitFor(() =>
-      expect(result.current.status).toBe("unauthenticated"),
-    );
+    await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
   });
 
   it("lets an auth event that lands during the stored read win", async () => {
@@ -556,9 +552,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
         error: new AuthApiError("refused", 400, "refresh_token_not_found"),
       });
     });
-    await waitFor(() =>
-      expect(result.current.status).toBe("unauthenticated"),
-    );
+    await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
   });
 
   it("brings back a read held for the lapsed token once the refreshed one arrives", async () => {
@@ -1526,7 +1520,8 @@ describe("AuthSessionProvider — OAuth", () => {
   it("reports a native token Supabase refused for setup reasons, then goes on to the browser (Google)", async () => {
     reportAuthFailure.mockClear();
     const refusal = {
-      message: "Unacceptable audience in id_token: [ios-client.apps.googleusercontent.com]",
+      message:
+        "Unacceptable audience in id_token: [ios-client.apps.googleusercontent.com]",
     };
     mockGoogleAuth.signInWithNativeGoogle.mockImplementationOnce((async (
       _supabase: unknown,
@@ -1814,7 +1809,10 @@ describe("AuthSessionProvider — linking Google or Apple (#2223)", () => {
   });
 
   it("exchanges a code too, should the client move to PKCE", async () => {
-    mockState.authSessionResult = { type: "success", url: `${RETURN}&code=c-1` };
+    mockState.authSessionResult = {
+      type: "success",
+      url: `${RETURN}&code=c-1`,
+    };
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
     await act(async () => {
@@ -1854,9 +1852,10 @@ describe("AuthSessionProvider — linking Google or Apple (#2223)", () => {
     let linking!: Promise<unknown>;
     act(() => {
       // Settled as it's made, so its rejection is never unhandled.
-      linking = result.current
-        .linkOAuthProvider("google")
-        .then(() => "resolved", (error: unknown) => error);
+      linking = result.current.linkOAuthProvider("google").then(
+        () => "resolved",
+        (error: unknown) => error,
+      );
     });
     await waitFor(() => expect(finish).toBeDefined());
     // Android can hand the return to the app as a link, and the sheet then
@@ -1874,7 +1873,10 @@ describe("AuthSessionProvider — linking Google or Apple (#2223)", () => {
   it("throws the start's error, such as Manual linking off", async () => {
     mockState.signInWithOAuthResult = {
       data: { url: null },
-      error: { message: "Manual linking is disabled", code: "manual_linking_disabled" },
+      error: {
+        message: "Manual linking is disabled",
+        code: "manual_linking_disabled",
+      },
     };
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe("unauthenticated"));

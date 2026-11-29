@@ -160,7 +160,9 @@ type AuthSessionContextValue = {
    * why: `identity_already_exists`, `manual_linking_disabled`) or a
    * `MemberFacingError`.
    */
-  linkOAuthProvider: (provider: OAuthProvider) => Promise<"linked" | "cancelled">;
+  linkOAuthProvider: (
+    provider: OAuthProvider,
+  ) => Promise<"linked" | "cancelled">;
   signOut: () => Promise<void>;
 };
 
@@ -617,7 +619,13 @@ export function AuthSessionProvider({
   );
 
   const sendEmailCode = useCallback(
-    async ({ email, screen = "/sign-in" }: { email: string; screen?: string }) => {
+    async ({
+      email,
+      screen = "/sign-in",
+    }: {
+      email: string;
+      screen?: string;
+    }) => {
       if (!supabase) throw new Error(NOT_CONFIGURED_MESSAGE);
       // A fresh request supersedes whatever the last dead link reported.
       setCallbackError(null);
