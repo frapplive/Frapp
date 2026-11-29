@@ -28,6 +28,7 @@ export * from "./display-names";
 export * from "./dm-search";
 export * from "./document-download";
 export * from "./error-copy";
+export * from "./gone-record";
 export * from "./event-roster";
 export * from "./event-series";
 export * from "./everyones-tasks";

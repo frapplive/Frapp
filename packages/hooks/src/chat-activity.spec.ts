@@ -1,3 +1,4 @@
+import { isChannelGone, markChannelBack } from "./gone-record";
 import {
   chatActivityStampsSettled,
   holdChannelUnread,
@@ -101,6 +102,9 @@ describe("createChatActivityHandler (#3698)", () => {
     expect(invalidatedKeys()).toContainEqual(CHANNEL_LIST_KEY);
     await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
     expect(markRead).not.toHaveBeenCalled();
+    // Its own reads are passed over, and no screen stamps it now (#5936).
+    expect(isChannelGone("gone")).toBe(true);
+    markChannelBack("gone");
   });
 
   test("a stamp queued for a channel Mark unread then holds is never sent (#3723)", async () => {
@@ -578,6 +582,8 @@ describe("createChatActivityHandler: the read-stamp throttle (#5937)", () => {
   let invalidate: MockInstance<QueryClient["invalidateQueries"]>;
   let markRead: Mock<(channelId: string) => Promise<unknown>>;
   let viewing: string | null;
+  /** The channel a thread has claimed, in front or not. */
+  let claimed: string | null;
   /** When each stamp was sent, in ms since the test began. */
   let sentAt: number[];
   let start: number;
@@ -593,6 +599,7 @@ describe("createChatActivityHandler: the read-stamp throttle (#5937)", () => {
       return undefined;
     });
     viewing = "c1";
+    claimed = "c1";
   });
 
   afterEach(() => {
@@ -605,6 +612,7 @@ describe("createChatActivityHandler: the read-stamp throttle (#5937)", () => {
       queryClient,
       viewerId: () => VIEWER,
       viewing: () => viewing,
+      claimed: () => claimed,
       markRead,
     });
 
@@ -676,6 +684,7 @@ describe("createChatActivityHandler: the read-stamp throttle (#5937)", () => {
     handle(message("c1", OTHER));
     await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
     handle(message("c1", OTHER));
+    // Hidden: not looked at, but still the thread's channel.
     viewing = null;
 
     flushStamps();
@@ -684,6 +693,58 @@ describe("createChatActivityHandler: the read-stamp throttle (#5937)", () => {
     // Nothing more when the window ends.
     await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
     expect(markRead).toHaveBeenCalledTimes(2);
+  });
+
+  test("flushStamps drops a held stamp for a channel the member already left", async () => {
+    const { handle, flushStamps } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    handle(message("c1", OTHER));
+    // Left c1 (its thread stamped on the way out), then the tab hides.
+    viewing = null;
+    claimed = null;
+
+    flushStamps();
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(markRead).toHaveBeenCalledTimes(1);
+  });
+
+  test("a message elsewhere while a stamp is held re-reads the counts only once the held stamp lands", async () => {
+    const { handle } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    handle(message("c1", OTHER));
+    invalidate.mockClear();
+
+    handle(message("c2", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    // A read now would count the held message in the channel being read.
+    expect(invalidate).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(markRead).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+      exact: true,
+    });
+  });
+
+  test("a re-read held behind a stamp that is then dropped still runs", async () => {
+    const { handle } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    handle(message("c1", OTHER));
+    handle(message("c2", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    invalidate.mockClear();
+    viewing = null;
+
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(markRead).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+      exact: true,
+    });
   });
 
   test("flushStamps with nothing held sends nothing", async () => {

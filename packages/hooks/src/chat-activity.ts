@@ -4,9 +4,10 @@ import { useCallback, useEffect, useRef } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useFrappClient } from "./use-frapp-client";
 import { isChannelHeldUnread, trackActivityStamping } from "./read-cursor";
+import { isChannelGone } from "./gone-record";
 import {
   CHANNEL_UNREAD_COUNTS_KEY,
-  invalidateChannelSet,
+  forgetChannel,
   invalidateChannelSummaries,
 } from "./use-chat";
 
@@ -57,10 +58,11 @@ export const CHAT_JOIN_CHECK_MS = 1_000;
  * after a quiet spell stamps at once (leading); what arrives inside the window
  * is stamped once when it ends (trailing), so the newest message is always
  * stamped. A message a second for a minute is then about eight writes, not
- * sixty, against the API's 30 writes a minute per member that mark-read shares
- * with sending. Leaving the channel stamps at once (the thread's own stamp on
- * the way out), and so does the tab or app going out of view
- * ({@link flushChatReadStamps}).
+ * sixty. Mark-read's own route allows a member 30 writes a minute (each route
+ * counts on its own, `docs/guides/api-architecture.md`), and a stamp it refused
+ * left the channel counting messages the member had read. Leaving the channel
+ * stamps at once (the thread's own stamp on the way out), and so does the tab
+ * or app going out of view ({@link flushChatReadStamps}).
  */
 export const CHAT_READ_STAMP_INTERVAL_MS = 8_000;
 
@@ -110,6 +112,13 @@ export interface ChatActivityHandlerOptions {
   joinCheckMs?: number;
   /** {@link CHAT_READ_STAMP_INTERVAL_MS}, overridable for tests. */
   stampIntervalMs?: number;
+  /**
+   * The channel a thread has claimed, whether or not the app is in front
+   * ({@link viewedChannelId}, the default). A held stamp is sent on the way out
+   * of view only for the channel still claimed: one the member already left
+   * was stamped as they left it.
+   */
+  claimed?: () => string | null;
 }
 
 export interface ChatActivityHandler {
@@ -135,8 +144,11 @@ export interface ChatActivityHandler {
  *   message). At most one stamp per channel per
  *   {@link CHAT_READ_STAMP_INTERVAL_MS} (#5937): the first at once, the
  *   rest held and sent once, at the end of the window, if the member is
- *   still looking. A held stamp's re-read of the summaries waits with it, so
- *   the channel being read never counts its own messages meanwhile.
+ *   still looking. Every re-read of the summaries waits while a stamp is
+ *   held (a message elsewhere lights its badge up to one window late), so
+ *   this handler never reads the open channel's count behind its newest
+ *   message. A read the counts query starts itself (stale, window focus) can
+ *   still, until the held stamp lands.
  * - A `changed` (an edit or delete, #4442) reads both again and stamps
  *   nothing: no new message arrived to be read.
  * - Anything else reads both summaries again.
@@ -155,8 +167,8 @@ export interface ChatActivityHandler {
  *
  * - An `unavailable` (Realtime refused a channel the member may no longer
  *   read, #5765) reads the channel list again at once, with everything under
- *   it: a deleted channel leaves the rail, and a thread whose channel is gone
- *   closes. It is rare (one per refused channel per token), so it isn't
+ *   it except that channel's own reads (`forgetChannel`, #5936): a deleted
+ *   channel leaves the rail, and a thread whose channel is gone closes. It is rare (one per refused channel per token), so it isn't
  *   coalesced.
  *
  * A round's stamps wait for every earlier round's, so a slow stamp can't be
@@ -182,6 +194,7 @@ export function createChatActivityHandler(
   let disposed = false;
   const stampIntervalMs =
     options.stampIntervalMs ?? CHAT_READ_STAMP_INTERVAL_MS;
+  const claimed = options.claimed ?? viewedChannelId;
   /** When each channel's latest stamp was queued, for the throttle. */
   const lastStampAt = new Map<string, number>();
   /** Stamps the throttle is holding, each sent when its window ends. */
@@ -200,6 +213,14 @@ export function createChatActivityHandler(
     // answer, which is better than a badge left stale.
     await Promise.allSettled(toStamp.map((id) => options.markRead(id)));
     if (disposed || !shouldRefresh) return;
+    // A stamp the throttle holds is behind the message it is for, so a read
+    // of the counts now would count that message in the channel being read.
+    // The re-read waits for the held stamp's round, at most one window
+    // (#5937), or for the stamp being dropped.
+    if (heldStamps.size > 0) {
+      refresh = true;
+      return;
+    }
     invalidateChannelSummaries(options.queryClient);
   };
 
@@ -311,11 +332,13 @@ export function createChatActivityHandler(
       setTimeout(
         () => {
           heldStamps.delete(channelId);
+          if (disposed) return;
           // No longer looked at: leaving stamped on the way out (the thread's
           // own stamp), and the tab or app going out of view sent this through
           // `flushStamps`. Stamping now would read what arrived since, unseen.
-          if (disposed || options.viewing() !== channelId) return;
-          stampNow(channelId);
+          // A re-read the held stamp deferred still runs.
+          if (options.viewing() === channelId) stampNow(channelId);
+          else if (!refresh) return;
           timer ??= setTimeout(flush, 0);
         },
         last + stampIntervalMs - now,
@@ -325,7 +348,18 @@ export function createChatActivityHandler(
 
   const flushStamps = () => {
     if (disposed || heldStamps.size === 0) return;
-    for (const channelId of [...heldStamps.keys()]) stampNow(channelId);
+    const stillClaimed = claimed();
+    for (const [channelId, held] of [...heldStamps]) {
+      // A channel left already was stamped as the member left it; stamping it
+      // now would read what arrived since, unseen.
+      if (channelId === stillClaimed) {
+        stampNow(channelId);
+      } else {
+        clearTimeout(held);
+        heldStamps.delete(channelId);
+      }
+    }
+    if (stamps.size === 0 && !refresh) return;
     if (timer) clearTimeout(timer);
     flush();
   };
@@ -333,7 +367,9 @@ export function createChatActivityHandler(
   const handle = (activity: ChatActivity) => {
     if (disposed) return;
     if (activity.type === "unavailable") {
-      invalidateChannelSet(options.queryClient);
+      // Its own reads stop rather than being read again into refusals
+      // (#5936); the rest of the channel set is read again.
+      forgetChannel(options.queryClient, activity.channelId);
       return;
     }
     if (activity.type === "joined") {
@@ -420,6 +456,8 @@ export function useChatActivityHandler(
       viewerId: () => viewerRef.current,
       viewing: () => (foregroundRef.current() ? viewedChannelId() : null),
       markRead: async (id) => {
+        // A channel seen to go gets no stamp (#5936).
+        if (isChannelGone(id)) return;
         const { error } = await client.POST("/v1/channels/{id}/read", {
           params: { path: { id } },
         });

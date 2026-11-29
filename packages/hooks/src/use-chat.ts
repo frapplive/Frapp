@@ -1,6 +1,6 @@
 "use client";
 
-import { randomClientId, statusOf, throwUnlessOk } from "@repo/api-sdk";
+import { randomClientId, throwUnlessOk } from "@repo/api-sdk";
 import {
   can,
   isDirectChannel,
@@ -21,6 +21,10 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import {
   channelOwnQuery,
   forgetGoneQueries,
+  isChannelGone,
+  isChannelGoneError,
+  markChannelBack,
+  markChannelGone,
   type GoneQuery,
 } from "./gone-record";
 import { useChapterScope } from "./chapter-scope";
@@ -46,6 +50,13 @@ export function useChannels(options?: { enabled?: boolean }) {
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/channels", { signal });
       if (error) throw error;
+      // A channel listed again (a role given back) takes read stamps again
+      // (#5936, `isChannelGone`).
+      if (Array.isArray(data)) {
+        for (const row of data as { id?: unknown }[]) {
+          if (typeof row?.id === "string") markChannelBack(row.id);
+        }
+      }
       return data;
     },
     staleTime: 60_000,
@@ -179,31 +190,29 @@ export function invalidateChannelSet(
 }
 
 /**
- * A channel the server no longer has (#5936): deleted, here or by someone else
- * (the open thread's own read answered 404). Its own reads stop
+ * A channel the server no longer has for this member (#5936): deleted here,
+ * refused by Realtime, or its own read answered 403 or 404. Its own reads stop
  * (`forgetGoneQueries`), and the channel set is read again around them, so the
- * rail drops it without one more request for the channel itself.
+ * rail drops it without one more request for the channel itself. Read stamps
+ * skip it from now on (`isChannelGone`).
  */
 export function forgetChannel(queryClient: QueryClient, channelId: string) {
+  markChannelGone(channelId);
   const own = channelOwnQuery(channelId);
   forgetGoneQueries(queryClient, own);
   invalidateChannelSet(queryClient, { except: own });
 }
 
-/**
- * Whether the channel's own read last answered 404: it was deleted, or the
- * member can no longer read it (#5936). Read from the cache, so a cleanup can
- * ask at the moment it runs.
- */
-export function isChannelGone(
-  queryClient: QueryClient,
-  channelId: string,
-): boolean {
-  const state = queryClient.getQueryState(["channels", channelId]);
-  return statusOf(state?.error) === 404;
-}
-
-export function useChannel(id: string) {
+export function useChannel(
+  id: string,
+  options?: {
+    /**
+     * Off while a screen shows the channel is gone (#5936): read again on
+     * every return to the app, it would only answer 404 again.
+     */
+    refetchOnWindowFocus?: boolean;
+  },
+) {
   const client = useFrappClient();
   return useQuery({
     queryKey: ["channels", id],
@@ -212,11 +221,18 @@ export function useChannel(id: string) {
         signal,
         params: { path: { id } },
       });
-      if (error) throw error;
+      if (error) {
+        if (isChannelGoneError(error)) markChannelGone(id);
+        throw error;
+      }
+      markChannelBack(id);
       return data;
     },
     staleTime: 60_000,
     enabled: !!id,
+    ...(options?.refetchOnWindowFocus === false
+      ? { refetchOnWindowFocus: false }
+      : {}),
   });
 }
 
@@ -830,6 +846,9 @@ export function useMarkChannelRead() {
     // Ordered with Mark unread (#3723), which must land after it.
     scope: READ_CURSOR_SCOPE,
     mutationFn: async (id: string) => {
+      // A channel seen to go gets no stamp (#5936): every caller stamps on the
+      // way out, a delete's included, and it would only answer 404.
+      if (isChannelGone(id)) return undefined;
       const result = await client.POST("/v1/channels/{id}/read", {
         params: { path: { id } },
       });
