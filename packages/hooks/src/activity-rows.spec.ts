@@ -27,7 +27,11 @@ import {
   type ActivityArchive,
   type ActivityRow,
 } from "./activity-rows";
-import { activityAgenda, activityCouldNotLoad } from "./activity-agenda";
+import {
+  activityAgenda,
+  activityCouldNotLoad,
+  activityRunningCount,
+} from "./activity-agenda";
 import { taskAwaitsReview, type TaskReviewer } from "./task-review";
 
 /**
@@ -1667,6 +1671,38 @@ describe("Tasks you assigned from task_items (#5492 step 5b)", () => {
     activityGroups(data, now)
       .find((g) => g.id === "running")!
       .parts.find((part) => part.id === "tasks")!.rows;
+
+  it("counts what the read says it holds past the 25 it served (#6253)", () => {
+    const items = Array.from({ length: 25 }, (_, index) => ({
+      kind: "task",
+      task: task({ id: `t${index}`, assignee_id: `u${index}` }),
+    }));
+    const data = read(items);
+    data.made_by_you.task_items_total = 31;
+    const running = activityGroups(data, now).find((g) => g.id === "running")!;
+    const tasks = running.parts.find((part) => part.id === "tasks")!;
+
+    expect(tasks.rows).toHaveLength(25);
+    expect(tasks.count).toBe(31);
+    expect(running.count).toBe(31);
+    expect(activityRunningCount(null, running)).toBe("31");
+  });
+
+  it("counts the rows when the read says nothing, or reads less than it drew", () => {
+    const items = [{ kind: "task", task: task({ id: "solo" }) }];
+    const older = read(items);
+    const tasks = (data: Activity) =>
+      activityGroups(data, now)
+        .find((g) => g.id === "running")!
+        .parts.find((part) => part.id === "tasks")!;
+    expect(tasks(older).count).toBe(1);
+    older.made_by_you.task_items_total = 0;
+    expect(tasks(older).count).toBe(1);
+    // `tasks`' copies are never counted against a total of items.
+    const copiesOnly = withoutItems(read(items));
+    copiesOnly.made_by_you.task_items_total = 99;
+    expect(tasks(copiesOnly).count).toBe(tasks(copiesOnly).rows.length);
+  });
 
   it("draws a task sent to 30 members as one row: Everyone and its due, faces, a done bar that says the 30", () => {
     const rows = madeTasks(

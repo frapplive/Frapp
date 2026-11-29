@@ -162,7 +162,10 @@ page on both clients. See [Week](#week).
   chapter has it off ([`../product/modules.md`](../product/modules.md)). Links, sign-ups and forms
   come from chat, which has no switch, so they are always read.
 - **Each list carries at most 25 rows**, except Made by you's polls (25 open and 25 closed) and
-  Reminders (50 due and 50 waiting).
+  Reminders (50 due and 50 waiting). Tasks you assigned also says how many there are in all
+  (`task_items_total`, less the tasks the caller gave themselves), and clients show that as its
+  count, so 30 assigned tasks read 30, not 25
+  ([#6253](https://github.com/frapplive/Frapp/issues/6253), Paul, 2026-11-29).
 - **One section failing does not fail the page.** One that fails is served empty and named in
   `unavailable`, so a client can say that part couldn't load rather than show it as empty. The
   sections are read independently, with two shared reads (#6061): polls and sign-ups and forms

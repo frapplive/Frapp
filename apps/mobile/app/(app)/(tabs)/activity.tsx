@@ -1459,11 +1459,11 @@ function GroupPart({
         <View
           accessible
           accessibilityRole="header"
-          accessibilityLabel={`${part.label}, ${part.rows.length}`}
+          accessibilityLabel={`${part.label}, ${part.count}`}
           style={styles.partHeading}
         >
           <Text style={styles.partLabel}>{part.label}</Text>
-          <SectionCount count={part.rows.length} />
+          <SectionCount count={part.count} />
         </View>
       ) : null}
       {rows.map((row, index) => (

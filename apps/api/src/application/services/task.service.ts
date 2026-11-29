@@ -248,6 +248,11 @@ export interface ActivityTaskLists {
   made: TaskView[];
   /** What the caller assigned that isn't finished, a group counted once. */
   items: AssignedTaskItem[];
+  /**
+   * How many there are in all, past the limit, less the tasks the caller gave
+   * themselves (#6253); `null` from a database that doesn't count them yet.
+   */
+  itemsTotal: number | null;
 }
 
 /**
@@ -1329,6 +1334,8 @@ export class TaskService {
       waitingTotal: reads.waiting_total,
       made: reads.made.map(withGroup),
       items: assignedItems(reads, summaries, limit, now),
+      itemsTotal:
+        typeof reads.items_total === 'number' ? reads.items_total : null,
     };
   }
 

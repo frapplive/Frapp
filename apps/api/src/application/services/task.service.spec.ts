@@ -1512,6 +1512,7 @@ describe('TaskService', () => {
       own = [],
       waiting = [],
       waitingTotal = waiting.length,
+      itemsTotal,
       made = [],
       rowGroups = [],
       limit = 25,
@@ -1522,6 +1523,7 @@ describe('TaskService', () => {
       own?: Task[];
       waiting?: Task[];
       waitingTotal?: number;
+      itemsTotal?: number;
       made?: Task[];
       rowGroups?: ReturnType<typeof groupRow>[];
       limit?: number;
@@ -1535,6 +1537,7 @@ describe('TaskService', () => {
         own,
         waiting,
         waiting_total: waitingTotal,
+        ...(itemsTotal === undefined ? {} : { items_total: itemsTotal }),
         made,
         singles: singles.slice(0, limit),
         made_groups: madeGroups,
@@ -1604,6 +1607,7 @@ describe('TaskService', () => {
         own: [copies[0], solo],
         waiting: [copies[2]],
         waitingTotal: 31,
+        itemsTotal: 40,
         made: [copies[2], solo],
         rowGroups: [groupRow('group-1', 10)],
         copies,
@@ -1634,6 +1638,9 @@ describe('TaskService', () => {
         expect.objectContaining({ id: copies[2].id, group: progress }),
       ]);
       expect(lists.waitingTotal).toBe(31);
+      // Counted in SQL past the cap (#6253); `null` from a database that
+      // doesn't count them yet.
+      expect(lists.itemsTotal).toBe(40);
       expect(lists.made.map((task) => task.group?.id ?? null)).toEqual([
         'group-1',
         null,

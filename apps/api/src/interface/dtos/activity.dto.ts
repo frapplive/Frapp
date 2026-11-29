@@ -1134,6 +1134,12 @@ export class ActivityMadeByYouDto {
   task_items: ActivityTaskItem[];
 
   @ApiProperty({
+    description:
+      'How many things `task_items` would hold without its cap of 25, less the one-person tasks the caller assigned to themselves, which a client leaves out of that list (they are To do). A client shows this as the count rather than counting rows (#6253). 0 unless the caller still holds `tasks:manage`.',
+  })
+  task_items_total: number;
+
+  @ApiProperty({
     type: [ActivityEventDto],
     description:
       'Events the caller made that invite them and whose check-in has not closed, soonest first; a recurring series is one row, its next meeting. Events made before creators were recorded (#3897) are never here.',

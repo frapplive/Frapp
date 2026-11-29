@@ -872,7 +872,7 @@ function GroupPart({
             {part.label}
           </h3>
           <span className="text-caption text-muted tabular-nums">
-            {part.rows.length}
+            {part.count}
           </span>
         </div>
       ) : null}

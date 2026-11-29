@@ -454,6 +454,13 @@ function activityListsFrom(fixtures: TaskFixtures) {
             .map(withGroup)
         : [],
       items: canManage ? fixtures.items.slice(0, limit) : [],
+      // As `activity_task_reads` counts them: past the cap, less the tasks
+      // the caller gave themselves (#6253).
+      itemsTotal: canManage
+        ? fixtures.items.filter(
+            (item) => item.kind === 'group' || item.task.assignee_id !== userId,
+          ).length
+        : 0,
     });
   };
 }
@@ -1613,6 +1620,53 @@ describe('ActivityService', () => {
         expect(view.made_by_you.task_items).toHaveLength(1);
       });
 
+      it('counts everything assigned past the 25 it serves (#6253)', async () => {
+        const { service, taskService } = build(MANAGER);
+        const singles = Array.from(
+          { length: 30 },
+          (_, index): AssignedTaskItem => ({
+            kind: 'task',
+            task: task({
+              id: `single-${index}`,
+              assignee_id: OTHER,
+              created_by: ME,
+            }),
+          }),
+        );
+        serveItems(taskService, singles);
+
+        const view = await service.getActivity(CHAPTER, ME, null);
+
+        expect(view.made_by_you.task_items).toHaveLength(25);
+        expect(view.made_by_you.task_items_total).toBe(30);
+      });
+
+      it('counts the rows read, less the caller’s own, from a database that does not count', async () => {
+        const { service, taskService } = build(MANAGER);
+        const mine = task({ id: 'mine', assignee_id: ME, created_by: ME });
+        const theirs = task({
+          id: 'theirs',
+          assignee_id: OTHER,
+          created_by: ME,
+        });
+        serveItems(taskService, [
+          { kind: 'task', task: mine },
+          { kind: 'task', task: theirs },
+        ]);
+        const serve = taskService.activityLists.getMockImplementation()!;
+        taskService.activityLists.mockImplementation(
+          async (...args: Parameters<typeof serve>) => ({
+            ...(await serve(...args)),
+            itemsTotal: null,
+          }),
+        );
+
+        const view = await service.getActivity(CHAPTER, ME, null);
+
+        expect(view.made_by_you.task_items).toHaveLength(2);
+        expect(view.made_by_you.task_items_total).toBe(1);
+      });
+
       it('serves the tasks section unavailable, not a partial list, when the read fails', async () => {
         const { service, taskService } = build(MANAGER);
         taskService.activityLists.mockRejectedValue(new Error('db down'));
@@ -1624,6 +1678,7 @@ describe('ActivityService', () => {
 
         expect(view.unavailable).toContain('tasks');
         expect(view.made_by_you.task_items).toEqual([]);
+        expect(view.made_by_you.task_items_total).toBe(0);
       });
     });
   });

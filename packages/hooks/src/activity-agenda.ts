@@ -464,13 +464,16 @@ export interface ActivityReview {
  * Running's count (#5779): what waits on the member's sign-off plus what they
  * made, with the approval card's "+" when its list reached the read's cap,
  * so the heading never states an exact total the row beside it doesn't.
+ * What the member made counts past 25 where the read says how many (#6253).
  * `null` when there is nothing to count.
  */
 export function activityRunningCount(
   review: Pick<ActivityReview, "rows" | "count"> | null,
-  made: { rows: readonly unknown[] } | null,
+  made: { rows: readonly unknown[]; count?: number } | null,
 ): string | null {
-  const total = (review?.rows.length ?? 0) + (made?.rows.length ?? 0);
+  // `made.count` counts past the read's cap where it says how many (#6253).
+  const total =
+    (review?.rows.length ?? 0) + (made?.count ?? made?.rows.length ?? 0);
   if (total === 0) return null;
   return review?.count.endsWith("+") ? `${total}+` : String(total);
 }
