@@ -43,7 +43,6 @@ import {
   deleteDocumentTitle,
   documentFolderHues,
   driveLink,
-  isActiveDateFilter,
   isDriveCopy,
   isMinutesDocument,
   limitedDocumentCheck,
@@ -74,7 +73,10 @@ import {
   documentFilterRows,
   type DocumentDatePreset,
 } from "@repo/hooks/document-filter-rows";
-import { filtersOn } from "@repo/hooks/filter-rows";
+import {
+  clearFilters as clearFilterRows,
+  filtersOn,
+} from "@repo/hooks/filter-rows";
 import { describeLoadFailure, errorCopy } from "@repo/hooks/error-copy";
 import { SignetTokens } from "@repo/theme/signet";
 import { can, SECTION_NAMES } from "@repo/validation";
@@ -91,7 +93,10 @@ import {
   DocumentActionsSheet,
   type DocumentActionsTarget,
 } from "@/components/documents/document-actions-sheet";
-import { LIMITED_LABEL } from "@/components/documents/limited-mark";
+import {
+  LIMITED_LABEL,
+  LimitedMark,
+} from "@/components/documents/limited-mark";
 import { MarkedCards } from "@/components/documents/marked-cards";
 import { DocumentMarks } from "@/components/documents/document-marks";
 import { DriveFolderRow } from "@/components/documents/drive-folder-row";
@@ -265,7 +270,12 @@ export default function DocumentsScreen() {
   const openOnMinutes =
     firstParam(params[DOCUMENTS_TYPE_PARAM]) === MINUTES_TYPE_PARAM_VALUE;
 
-  const [folder, setFolder] = useState<string | null>(null);
+  // The folder the list is narrowed to, held with the chapter it was picked
+  // in, as `pendingFor` is, so a chapter switch opens the new one on All.
+  const [folderPick, setFolderPick] = useState<{
+    chapterId: string | null;
+    name: string | null;
+  }>({ chapterId: null, name: null });
   const [search, setSearch] = useState("");
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [openFailed, setOpenFailed] = useState(false);
@@ -281,6 +291,10 @@ export default function DocumentsScreen() {
   const uploadSheetRef = useRef<BottomSheetModal>(null);
   const canUpload = can("chapter_docs:upload", usePermissionList());
   const chapterId = useActiveChapterId();
+  const folder =
+    folderPick.chapterId === (chapterId ?? null) ? folderPick.name : null;
+  const setFolder = (name: string | null) =>
+    setFolderPick({ chapterId: chapterId ?? null, name });
   const pendingUpload =
     pendingFor.chapterId === (chapterId ?? null) ? pendingFor.upload : null;
   const setPendingUpload = (
@@ -500,8 +514,14 @@ export default function DocumentsScreen() {
       }
     };
     walk([...tiers.pinned, ...tiers.starred, ...tiers.rest]);
+    // A folder renamed, deleted or hidden while it is open stays a choice,
+    // as a kept uploader or type does, so its chip names it and takes it off
+    // rather than reading "Folder: " or vanishing with the list narrowed.
+    if (folder !== null && !flat.some((option) => option.value === folder)) {
+      flat.push({ value: folder, label: folder });
+    }
     return flat;
-  }, [folders, starredFolders]);
+  }, [folders, starredFolders, folder]);
   const folderNames = useMemo(
     () => new Set(folders.map((entry) => entry.name)),
     [folders],
@@ -734,7 +754,6 @@ export default function DocumentsScreen() {
   }
 
   const uploader = applied.uploader;
-  const dateActive = isActiveDateFilter(applied.date, semesterKnown);
   const deleteFailed =
     deleteFailure && deleteFailure.chapterId === (chapterId ?? null)
       ? deleteFailure.message
@@ -744,13 +763,11 @@ export default function DocumentsScreen() {
   );
 
   // The empty state's way out (web's Clear filters): the search too, and
-  // the folder stays, as web's does.
+  // the folder stays, as web's does. Read off the sheet's rows, so a row
+  // added there is cleared here too.
   function clearFilters() {
     setSearch("");
-    setPickedUploader(null);
-    setDatePreset(null);
-    setKind(null);
-    setMarkFilter(NO_MARK_FILTER);
+    clearFilterRows(narrowing);
   }
 
   // The latest tap's number, and whether a share sheet is already up.
@@ -938,10 +955,7 @@ export default function DocumentsScreen() {
         kind === "minutes" &&
         !folder &&
         !deferredSearch &&
-        uploader === null &&
-        !dateActive &&
-        !markFilter.pinned &&
-        !markFilter.starred
+        narrowing.length === 1
       ) {
         return (
           <InlineNote>
@@ -964,12 +978,7 @@ export default function DocumentsScreen() {
           <InlineNote
             action={{
               label:
-                deferredSearch &&
-                uploader === null &&
-                !dateActive &&
-                kind === null &&
-                !markFilter.pinned &&
-                !markFilter.starred
+                deferredSearch && narrowing.length === 0
                   ? "Clear search"
                   : "Clear filters",
               onPress: clearFilters,
@@ -1055,6 +1064,8 @@ export default function DocumentsScreen() {
     sort: { value: sort, onChange: setSort },
   });
   const filterCount = filtersOn(filterRows).length;
+  // The filters that narrow the list beyond its folder, for the empty state.
+  const narrowing = filtersOn(filterRows).filter((row) => row.key !== "folder");
   const listTitle = folder ?? "All documents";
   const listCount = documentsQuery.isSuccess
     ? `${visible.length} ${visible.length === 1 ? "document" : "documents"}`
@@ -1200,7 +1211,20 @@ export default function DocumentsScreen() {
           long press held until #5569.
         */}
         <View style={styles.listHeader}>
-          <SectionHeader count={listCount}>{listTitle}</SectionHeader>
+          {/* Shrinks, so a long synced path wraps and the ⋯ stays on screen. */}
+          <View style={styles.listTitle}>
+            <SectionHeader count={listCount}>{listTitle}</SectionHeader>
+          </View>
+          {openFolder?.who_can_see ? (
+            // The lock the folder's chip wore (#5216), said aloud here.
+            <View
+              accessible
+              accessibilityLabel={LIMITED_LABEL}
+              style={styles.headingMark}
+            >
+              <LimitedMark color={tokens.color.text.mutedForeground} />
+            </View>
+          ) : null}
           {openFolder ? (
             <Pressable
               accessibilityRole="button"
@@ -1315,7 +1339,14 @@ function createStyles(tokens: SignetTokens) {
     listHeader: {
       flexDirection: "row",
       alignItems: "flex-end",
-      justifyContent: "space-between",
+      gap: tokens.spacing.sm,
+    },
+    listTitle: {
+      flex: 1,
+      minWidth: 0,
+    },
+    headingMark: {
+      paddingBottom: tokens.spacing.xs,
     },
     pressed: {
       opacity: 0.7,

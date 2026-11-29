@@ -23,7 +23,10 @@ import { DriveGlyph, PinGlyph, StarGlyph } from "./document-glyphs";
 /** The rows' leading glyph, at the composer + sheet's size. */
 const GLYPH_SIZE = 20;
 
-/** What a long press on s12 acts on: a folder chip or a file row (#3934). */
+/**
+ * What s12's actions sheet acts on (#3934): a file row's or a card's long
+ * press, or the ⋯ on an open folder's heading (#5569).
+ */
 export interface DocumentActionsTarget {
   kind: "folder" | "document";
   id: string;

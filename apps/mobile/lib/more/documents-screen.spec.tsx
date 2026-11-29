@@ -170,7 +170,7 @@ vi.mock("@/lib/chapter-branding", () => ({
 }));
 
 import DocumentsScreen from "@/app/(app)/documents";
-import { FilterChips } from "@/components/filter-chips";
+import { ChipRow, FilterChips, MenuChip } from "@/components/filter-chips";
 import { ListRow, PressableRow } from "@/components/list-section";
 import { InlineNote } from "@/components/inline-note";
 import { ActiveFilterChips, FilterSheet } from "@/components/filter-sheet";
@@ -888,6 +888,16 @@ describe("Documents states and rows", () => {
     const tree = render();
 
     expect(tree.root.findAllByType(FilterChips)).toHaveLength(0);
+    expect(tree.root.findAllByType(MenuChip)).toHaveLength(0);
+    // The one chip row left is the applied filters' own, under the search.
+    const applied = new Set(
+      tree.root
+        .findAllByType(ActiveFilterChips)
+        .flatMap((node) => node.findAllByType(ChipRow)),
+    );
+    expect(
+      tree.root.findAllByType(ChipRow).filter((row) => !applied.has(row)),
+    ).toHaveLength(0);
     expect(tree.root.findAllByType(OptionSheet)).toHaveLength(1); // Move to folder
     expect(tree.root.findAllByType(FilterSheet)).toHaveLength(1);
     expect(
@@ -1603,6 +1613,58 @@ describe("Documents folder tree (#5337)", () => {
     );
     expect(rowLabels(tree)).toEqual(["2024 flyer", "Rush schedule"]);
     expect(screenText(tree)).toContain("All documents");
+  });
+
+  it("keeps a folder that went away while open named, and takes it off", () => {
+    const tree = loaded();
+    pick(tree, "folder", "Town in Fiji / Rush");
+    // An officer renames it on web; the folders re-read without it.
+    folderRows = FOLDERS.filter((entry) => entry.id !== "t-2");
+    act(() => tree.update(screen()));
+    expect(appliedChipNames(tree)).toEqual([
+      "Remove filter Folder: Town in Fiji / Rush",
+    ]);
+    // The last folder gone too: the row stays, so the filter can come off.
+    folderRows = [];
+    act(() => tree.update(screen()));
+    expect(optionLabelsOf(tree, "folder")).toEqual([
+      "All folders",
+      "Town in Fiji / Rush",
+    ]);
+    pick(tree, "folder", null);
+    expect(rowLabels(tree)).toEqual(["2024 flyer", "Rush schedule"]);
+    expect(filterRow(tree, "folder")).toBeUndefined();
+  });
+
+  it("opens a new chapter on All, not on the folder left open in the last", () => {
+    const tree = loaded();
+    pick(tree, "folder", "Town in Fiji / Rush");
+    chapterId = "chapter-b";
+    act(() => tree.update(screen()));
+    expect(screenText(tree)).toContain("All documents");
+    expect(appliedChipNames(tree)).toEqual([]);
+  });
+
+  it("locks an open folder not everyone can see, on its heading", () => {
+    documentRows = LIBRARY;
+    folderRows = FOLDERS.map((entry) =>
+      entry.id === "t-6" ? { ...entry, who_can_see: ["tier:t-1"] } : entry,
+    );
+    const tree = render();
+    const locks = () =>
+      tree.root.findAll((node) => node.props.testID === "document-limited");
+    expect(locks()).toHaveLength(0);
+    pick(tree, "folder", "Bylaws");
+    expect(locks()).toHaveLength(1);
+    expect(
+      tree.root.findAll(
+        (node) =>
+          node.props.accessible === true &&
+          node.props.accessibilityLabel === "Not everyone can see this",
+      ),
+    ).toHaveLength(1);
+    pick(tree, "folder", "Town in Fiji");
+    expect(locks()).toHaveLength(0);
   });
 
   it("names where a pinned folder lives on its card", () => {
