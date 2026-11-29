@@ -173,18 +173,61 @@ import DocumentsScreen from "@/app/(app)/documents";
 import { FilterChips } from "@/components/filter-chips";
 import { ListRow, PressableRow } from "@/components/list-section";
 import { InlineNote } from "@/components/inline-note";
+import { ActiveFilterChips, FilterSheet } from "@/components/filter-sheet";
 import { UploadDocumentSheet } from "@/components/documents/upload-document-sheet";
 import { DocumentActionsSheet } from "@/components/documents/document-actions-sheet";
 import { RenameDocumentSheet } from "@/components/documents/rename-document-sheet";
 import { OptionSheet } from "@/components/option-sheet";
 import { MarkedCards } from "@/components/documents/marked-cards";
-import { DocumentTiles } from "@/components/documents/document-tiles";
-import { PinGlyph, StarGlyph } from "@/components/documents/document-glyphs";
-import { ListLayoutToggle } from "@/components/list-layout-toggle";
 import { DriveFolderRow } from "@/components/documents/drive-folder-row";
-import { resetListLayoutsForTests, setListLayout } from "@/lib/list-layout";
 
 const present = vi.fn();
+
+const appliedChipNames = (tree: ReactTestRenderer) =>
+  tree.root
+    .findByType(ActiveFilterChips)
+    .findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        typeof node.props.accessibilityLabel === "string",
+    )
+    .map((node) => node.props.accessibilityLabel as string);
+
+const optionLabelsOf = (tree: ReactTestRenderer, key: string) =>
+  filterRow(tree, key)!.options.map((option) => option.label);
+
+// The screen's own rows: the filter sheet's rows (#5569) are `ListRow`s too.
+function listRows(tree: ReactTestRenderer) {
+  const inSheet = new Set(
+    tree.root
+      .findAllByType(FilterSheet)
+      .flatMap((sheet) => sheet.findAllByType(ListRow)),
+  );
+  return tree.root.findAllByType(ListRow).filter((row) => !inSheet.has(row));
+}
+
+// One row of the one filter sheet (#5569), by key: folder, uploader, date,
+// kind, marks, sort.
+function filterRow(tree: ReactTestRenderer, key: string) {
+  return (
+    tree.root.findByType(FilterSheet).props.filters as {
+      key: string;
+      label: string;
+      value: string;
+      anyValue: string;
+      options: { value: string; label: string }[];
+      onChange: (value: string) => void;
+    }[]
+  ).find((row) => row.key === key);
+}
+
+/** Picks a filter sheet row's option; `null` puts it back to its "any". */
+function pick(tree: ReactTestRenderer, key: string, value: string | null) {
+  act(() => {
+    const row = filterRow(tree, key)!;
+    row.onChange(value ?? row.anyValue);
+  });
+}
 const mounted: ReactTestRenderer[] = [];
 
 const screen = () => (
@@ -242,7 +285,6 @@ afterEach(() => {
   requestVersion.mockReset();
   replaceFile.mockReset();
   pickFile.mockReset();
-  resetListLayoutsForTests();
   presented.length = 0;
   holdSheet = null;
   shareDocument.mockReset().mockImplementation(presentAtOnce);
@@ -303,7 +345,7 @@ describe("Documents upload (#3399)", () => {
     act(() => {
       sheet().props.onPending({ title: "Look at this", failed: null });
     });
-    const rows = () => tree.root.findAllByType(ListRow);
+    const rows = () => listRows(tree);
     expect(rows()[0]!.props.label).toBe("Look at this");
     expect(rows()[0]!.props.description).toBe("Uploading…");
     // No chevron and no tap while it sends: nothing to open yet.
@@ -340,7 +382,7 @@ describe("Documents upload (#3399)", () => {
     });
     // Drawn even in an empty library, in place of the empty state.
     expect(tree.root.findAllByType(InlineNote)).toHaveLength(0);
-    const [row] = tree.root.findAllByType(ListRow);
+    const [row] = listRows(tree);
     expect(row!.props.description).toBe("Didn't upload. Tap to try again.");
     expect(row!.props.descriptionTone).toBe("destructive");
     act(() => {
@@ -352,7 +394,7 @@ describe("Documents upload (#3399)", () => {
     act(() => {
       sheet().props.onPending(null);
     });
-    expect(tree.root.findAllByType(ListRow)).toHaveLength(0);
+    expect(listRows(tree)).toHaveLength(0);
   });
 
   it("opens s21 on the folder s12 is filtered to", () => {
@@ -366,15 +408,7 @@ describe("Documents upload (#3399)", () => {
       tree.root.find((node) => typeof node.props.onUploaded === "function");
     expect(uploadSheet().props.initialFolder).toBeNull();
 
-    act(() => {
-      tree.root
-        .find(
-          (node) =>
-            node.props.accessibilityLabel === "Filter by folder" &&
-            typeof node.props.onSelect === "function",
-        )
-        .props.onSelect("Bylaws");
-    });
+    pick(tree, "folder", "Bylaws");
     expect(uploadSheet().props.initialFolder).toBe("Bylaws");
   });
 
@@ -433,23 +467,18 @@ describe("Documents states and rows", () => {
           node.props.accessibilityLabel === "Search documents" &&
           typeof node.props.onChangeText === "function",
       );
-    const folderChips = () =>
-      tree.root.find(
-        (node) =>
-          node.props.accessibilityLabel === "Filter by folder" &&
-          typeof node.props.onSelect === "function",
-      );
-
     act(() => search().props.onChangeText("budget"));
     expect(screenText(tree)).toContain("No documents match “budget”.");
     expect(note(tree).props.action.label).toBe("Clear search");
 
-    act(() => folderChips().props.onSelect("Bylaws"));
+    pick(tree, "folder", "Bylaws");
     expect(screenText(tree)).toContain("Nothing in Bylaws matches “budget”.");
     expect(note(tree).props.action.label).toBe("Search all files");
 
     act(() => note(tree).props.action.onPress());
-    expect(folderChips().props.selected).toBeNull();
+    expect(filterRow(tree, "folder")!.value).toBe(
+      filterRow(tree, "folder")!.anyValue,
+    );
     expect(screenText(tree)).toContain("No documents match “budget”.");
 
     act(() => note(tree).props.action.onPress());
@@ -491,9 +520,10 @@ describe("Documents states and rows", () => {
     ];
     const tree = render();
     const values = Object.fromEntries(
-      tree.root
-        .findAllByType(ListRow)
-        .map((row) => [row.props.label, row.props.accessibilityValue]),
+      listRows(tree).map((row) => [
+        row.props.label,
+        row.props.accessibilityValue,
+      ]),
     );
 
     expect(values.Budget).toContain("Not everyone can see this");
@@ -514,7 +544,7 @@ describe("Documents states and rows", () => {
       }),
     );
     const tree = render();
-    const rows = () => tree.root.findAllByType(ListRow);
+    const rows = () => listRows(tree);
 
     await act(async () => {
       rows()[0]!.props.onPress();
@@ -547,7 +577,7 @@ describe("Documents states and rows", () => {
         }),
     );
     const tree = render();
-    const rows = () => tree.root.findAllByType(ListRow);
+    const rows = () => listRows(tree);
 
     await act(async () => {
       rows()[0]!.props.onPress();
@@ -603,7 +633,7 @@ describe("Documents states and rows", () => {
         }),
     );
     const tree = render();
-    const rows = () => tree.root.findAllByType(ListRow);
+    const rows = () => listRows(tree);
 
     await act(async () => {
       rows()[0]!.props.onPress();
@@ -646,7 +676,7 @@ describe("Documents states and rows", () => {
         }),
     );
     const tree = render();
-    const rows = () => tree.root.findAllByType(ListRow);
+    const rows = () => listRows(tree);
 
     await act(async () => {
       rows()[0]!.props.onPress();
@@ -678,7 +708,7 @@ describe("Documents states and rows", () => {
     download.mockResolvedValue({ forcedDownloadUrl: "https://signed/d1" });
     shareDocument.mockResolvedValueOnce(false);
     const tree = render();
-    const rows = () => tree.root.findAllByType(ListRow);
+    const rows = () => listRows(tree);
 
     await act(async () => {
       rows()[0]!.props.onPress();
@@ -712,7 +742,7 @@ describe("Documents states and rows", () => {
         }),
     );
     const tree = render();
-    const rows = () => tree.root.findAllByType(ListRow);
+    const rows = () => listRows(tree);
 
     await act(async () => {
       rows()[0]!.props.onPress();
@@ -752,7 +782,7 @@ describe("Documents states and rows", () => {
       dismiss = resolve;
     });
     const tree = render();
-    const rows = () => tree.root.findAllByType(ListRow);
+    const rows = () => listRows(tree);
 
     await act(async () => {
       rows()[0]!.props.onPress();
@@ -802,7 +832,7 @@ describe("Documents states and rows", () => {
     const tree = render();
 
     await act(async () => {
-      tree.root.findAllByType(ListRow)[0]!.props.onPress();
+      listRows(tree)[0]!.props.onPress();
     });
     act(() => tree.unmount());
     mounted.splice(mounted.indexOf(tree), 1);
@@ -828,7 +858,7 @@ describe("Documents states and rows", () => {
       dismiss = resolve;
     });
     const tree = render();
-    const rows = () => tree.root.findAllByType(ListRow);
+    const rows = () => listRows(tree);
 
     await act(async () => {
       rows()[0]!.props.onPress();
@@ -850,17 +880,37 @@ describe("Documents states and rows", () => {
     expect(screenText(tree)).not.toContain("couldn't be opened");
   });
 
-  // Folder chips scroll sideways here (one row, not three), which is an
-  // opt-in: FilterChips wraps by default, for the sheets.
-  it("puts its folder chips on one sideways-scrolling row", () => {
+  // #5569: one search field and one Filters chip before the first file; no
+  // chip row to clip at 402pt, no List | Grid, one sheet.
+  it("puts one Filters chip beside the search, and nothing else over the list", () => {
     folderRows = [{ id: "f1", name: "Bylaws", sort_order: 0 }];
+    documentRows = [{ id: "d1", title: "Bylaws", created_at: "2026-11-01" }];
     const tree = render();
-    const chips = tree.root.findByType(FilterChips);
 
-    expect(chips.props.scroll).toBe(true);
+    expect(tree.root.findAllByType(FilterChips)).toHaveLength(0);
+    expect(tree.root.findAllByType(OptionSheet)).toHaveLength(1); // Move to folder
+    expect(tree.root.findAllByType(FilterSheet)).toHaveLength(1);
     expect(
-      chips.findAll((node) => (node.type as unknown) === "ScrollView"),
-    ).toHaveLength(1);
+      tree.root.findAll(
+        (node) =>
+          typeof node.props.accessibilityLabel === "string" &&
+          /^Show as (grid|list)$/.test(node.props.accessibilityLabel),
+      ),
+    ).toHaveLength(0);
+    // Nothing is on, so no applied chips draw.
+    expect(
+      tree.root
+        .findByType(ActiveFilterChips)
+        .findAll((node) => (node.type as unknown) === "Pressable"),
+    ).toHaveLength(0);
+
+    const filters = tree.root.find(
+      (node) =>
+        node.props.accessibilityLabel === "Filters" &&
+        typeof node.props.onPress === "function",
+    );
+    act(() => filters.props.onPress());
+    expect(present).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -906,7 +956,7 @@ describe("Documents search, filters, sort and delete, as web's (#3938)", () => {
   ];
 
   const rowLabels = (tree: ReactTestRenderer) =>
-    tree.root.findAllByType(ListRow).map((row) => row.props.label as string);
+    listRows(tree).map((row) => row.props.label as string);
   const byLabel = (tree: ReactTestRenderer, label: string) =>
     tree.root.find(
       (node) =>
@@ -917,18 +967,18 @@ describe("Documents search, filters, sort and delete, as web's (#3938)", () => {
           node.props.onPress
         ) === "function",
     );
-  // The filter and sort sheets (#5278), by their titles.
-  const sheet = (tree: ReactTestRenderer, title: string) =>
-    tree.root.find(
-      (node) =>
-        node.props.title === title &&
-        Array.isArray(node.props.options) &&
-        typeof node.props.onSelect === "function",
-    );
-  const sheetLabels = (tree: ReactTestRenderer, title: string) =>
-    (sheet(tree, title).props.options as { label: string }[]).map(
-      (option) => option.label,
-    );
+  const optionLabels = (tree: ReactTestRenderer, key: string) =>
+    filterRow(tree, key)!.options.map((option) => option.label);
+  // The applied filters under the search (#5569), by their spoken names.
+  const appliedChips = (tree: ReactTestRenderer) =>
+    tree.root
+      .findByType(ActiveFilterChips)
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          typeof node.props.accessibilityLabel === "string",
+      )
+      .map((node) => node.props.accessibilityLabel as string);
 
   function loaded() {
     documentRows = LIBRARY;
@@ -975,58 +1025,71 @@ describe("Documents search, filters, sort and delete, as web's (#3938)", () => {
     expect(rowLabels(tree)).toEqual(["Alumni mixer flyer", "Budget FY2026"]);
   });
 
-  it("sorts from the control over the list and filters from the chips, each naming its pick", () => {
+  it("lists web's Filters menu in its order, Folder first and Sort apart", () => {
+    folderRows = [{ id: "f1", name: "Finance", sort_order: 0 }];
     const tree = loaded();
-    expect(byLabel(tree, "Sort: Name A–Z")).toBeDefined();
+    const rows = tree.root.findByType(FilterSheet).props.filters as {
+      label: string;
+      isSort?: boolean;
+    }[];
+    expect(rows.map((row) => row.label)).toEqual([
+      "Folder",
+      "Uploaded by",
+      "Date added",
+      "File type",
+      "Pinned and starred",
+      "Sort",
+    ]);
+    expect(rows.at(-1)!.isSort).toBe(true);
+    expect(tree.root.findByType(FilterSheet).props.showLabel).toBe(
+      "Show 3 documents",
+    );
+  });
 
-    act(() => sheet(tree, "Sort by").props.onSelect("newest"));
+  it("sorts and filters from the one sheet, each filter shown as a removable chip", () => {
+    const tree = loaded();
+    pick(tree, "sort", "newest");
     expect(rowLabels(tree)).toEqual([
       "Budget FY2026",
       "Alumni mixer flyer",
       "Chapter bylaws",
     ]);
+    // An order is no filter: nothing counted, no chip.
+    expect(byLabel(tree, "Filters")).toBeDefined();
+    expect(appliedChips(tree)).toEqual([]);
 
-    expect(byLabel(tree, "Sort: Newest first")).toBeDefined();
-
-    act(() => sheet(tree, "Uploaded by").props.onSelect("u-ryan"));
+    pick(tree, "uploader", "u-ryan");
     expect(rowLabels(tree)).toEqual(["Chapter bylaws"]);
-    expect(byLabel(tree, "Uploaded by: Ryan Castellano")).toBeDefined();
-    // Clear leads the row once a filter is set. It leaves the order and
-    // what was typed: the search is not one of the row's filters.
+    expect(byLabel(tree, "Filters, 1 on").props.label).toBe("Filters · 1");
+    expect(appliedChips(tree)).toEqual([
+      "Remove filter Uploaded by: Ryan Castellano",
+    ]);
+    expect(tree.root.findByType(FilterSheet).props.showLabel).toBe(
+      "Show 1 document",
+    );
+
+    // Taking the chip off leaves the order and what was typed.
     act(() => byLabel(tree, "Search documents").props.onChangeText("c"));
-    act(() => byLabel(tree, "Clear filters").props.onPress());
+    act(() =>
+      byLabel(
+        tree,
+        "Remove filter Uploaded by: Ryan Castellano",
+      ).props.onPress(),
+    );
     expect(byLabel(tree, "Search documents").props.value).toBe("c");
-    expect(byLabel(tree, "Sort: Newest first")).toBeDefined();
+    expect(filterRow(tree, "sort")!.value).toBe("newest");
     act(() => byLabel(tree, "Search documents").props.onChangeText(""));
     expect(rowLabels(tree)).toHaveLength(3);
-    // Nothing set, no Clear.
-    expect(
-      tree.root.findAll(
-        (node) => node.props.accessibilityLabel === "Clear filters",
-      ),
-    ).toHaveLength(0);
+    expect(appliedChips(tree)).toEqual([]);
   });
 
-  it("opens each chip's sheet and the sort's with one tap", () => {
+  it("names a date pick on its chip", () => {
     const tree = loaded();
-    for (const label of [
-      "Type",
-      "Uploaded by",
-      "Date added",
-      "Sort: Name A–Z",
-    ]) {
-      present.mockClear();
-      act(() => byLabel(tree, label).props.onPress());
-      expect(present).toHaveBeenCalledTimes(1);
-    }
-  });
-
-  it("names a date pick on its chip and lights it", () => {
-    const tree = loaded();
-    act(() => sheet(tree, "Date added").props.onSelect("30d"));
-    const chip = byLabel(tree, "Date added: Last 30 days");
-    expect(chip.props.accessibilityState).toEqual({ selected: true });
-    expect(sheet(tree, "Date added").props.selected).toBe("30d");
+    pick(tree, "date", "30d");
+    expect(appliedChips(tree)).toEqual([
+      "Remove filter Date added: Last 30 days",
+    ]);
+    expect(filterRow(tree, "date")!.value).toBe("30d");
   });
 
   it("filters by file type, from the declared type or the stored name", () => {
@@ -1041,19 +1104,21 @@ describe("Documents search, filters, sort and delete, as web's (#3938)", () => {
     ];
     names = { "u-ryan": "Ryan Castellano", "u-ana": "Ana Ruiz" };
     const tree = render();
-    expect(sheetLabels(tree, "File type")).toEqual([
+    expect(optionLabels(tree, "kind")).toEqual([
       "Any type",
       "PDF",
       "Spreadsheet",
       "Other",
     ]);
 
-    act(() => sheet(tree, "File type").props.onSelect("spreadsheet"));
+    pick(tree, "kind", "spreadsheet");
     expect(rowLabels(tree)).toEqual(["Budget FY2026"]);
-    expect(byLabel(tree, "Type: Spreadsheet")).toBeDefined();
+    expect(appliedChips(tree)).toEqual([
+      "Remove filter File type: Spreadsheet",
+    ]);
 
-    act(() => sheet(tree, "File type").props.onSelect(null));
-    expect(byLabel(tree, "Type")).toBeDefined();
+    pick(tree, "kind", null);
+    expect(appliedChips(tree)).toEqual([]);
     act(() => byLabel(tree, "Search documents").props.onChangeText("pdf"));
     expect(rowLabels(tree)).toEqual(["Chapter bylaws"]);
   });
@@ -1061,22 +1126,19 @@ describe("Documents search, filters, sort and delete, as web's (#3938)", () => {
   it("offers This semester only once the archives have loaded", () => {
     semesterRows = undefined;
     const tree = loaded();
-    expect(sheetLabels(tree, "Date added")).toEqual([
-      "Any time",
-      "Last 30 days",
-    ]);
+    expect(optionLabels(tree, "date")).toEqual(["Any time", "Last 30 days"]);
 
     semesterRows = [
       { end_date: "2026-08-31", created_at: "2026-09-01T00:00:00Z" },
     ];
     const later = loaded();
-    act(() => sheet(later, "Date added").props.onSelect("semester"));
+    pick(later, "date", "semester");
     expect(rowLabels(later)).toEqual(["Alumni mixer flyer", "Budget FY2026"]);
   });
 
   it("says a filter matched nothing and clears it", () => {
     const tree = loaded();
-    act(() => sheet(tree, "Uploaded by").props.onSelect("u-ryan"));
+    pick(tree, "uploader", "u-ryan");
     act(() => byLabel(tree, "Search documents").props.onChangeText("budget"));
     const note = tree.root.findByType(InlineNote);
     expect(screenText(tree)).toContain("No documents match “budget”.");
@@ -1096,9 +1158,7 @@ describe("Documents search, filters, sort and delete, as web's (#3938)", () => {
     permissions = ["chapter_docs:manage"];
     const officer = loaded();
     const bylaws = () =>
-      officer.root
-        .findAllByType(ListRow)
-        .find((row) => row.props.label === "Chapter bylaws")!;
+      listRows(officer).find((row) => row.props.label === "Chapter bylaws")!;
     expect(bylaws().props.longPressLabel).toBe("Star, pin, rename or delete");
 
     act(() => bylaws().props.onLongPress());
@@ -1137,8 +1197,7 @@ describe("Documents search, filters, sort and delete, as web's (#3938)", () => {
     deleteDocument.mockRejectedValue(new Error("nope"));
     const tree = loaded();
     act(() =>
-      tree.root
-        .findAllByType(ListRow)
+      listRows(tree)
         .find((row) => row.props.label === "Budget FY2026")!
         .props.onLongPress(),
     );
@@ -1194,29 +1253,15 @@ describe("Documents pinned and starred (#3934)", () => {
     return render();
   }
 
-  const folderChips = (tree: ReactTestRenderer) =>
-    tree.root
-      .findAllByType(FilterChips)
-      .find((chips) => chips.props.accessibilityLabel === "Filter by folder")!;
   const rowLabels = (tree: ReactTestRenderer) =>
-    tree.root.findAllByType(ListRow).map((row) => row.props.label as string);
+    listRows(tree).map((row) => row.props.label as string);
 
-  it("orders the folder chips pinned, then starred, then the rest, each marked", () => {
-    const chips = folderChips(loaded()).props.chips as {
-      label: string;
-      mark?: unknown;
-    }[];
-    expect(chips.map((chip) => chip.label)).toEqual([
-      "All",
+  it("lists the Folder row's folders pinned, then starred, then the rest", () => {
+    expect(optionLabelsOf(loaded(), "folder")).toEqual([
+      "All folders",
       "Rush",
       "Governance",
       "Finance",
-    ]);
-    expect(chips.map((chip) => !!chip.mark)).toEqual([
-      false,
-      true,
-      true,
-      false,
     ]);
   });
 
@@ -1245,36 +1290,24 @@ describe("Documents pinned and starred (#3934)", () => {
     ]);
   });
 
-  it("filters to Pinned, Starred or either from the chip row, with the search (#4290)", () => {
+  it("filters to Pinned, Starred or either from the sheet, with the search (#4290)", () => {
     const tree = loaded();
-    const toggle = (label: string) =>
-      tree.root.find(
-        (node) =>
-          node.props.accessibilityRole === "togglebutton" &&
-          node.props.label === label,
-      );
-    expect(toggle("Starred").props.accessibilityState).toEqual({
-      checked: false,
-    });
+    expect(optionLabelsOf(tree, "marks")).toEqual([
+      "Any file",
+      "Pinned",
+      "Starred",
+      "Pinned or starred",
+    ]);
 
-    act(() => toggle("Starred").props.onPress());
-    expect(toggle("Starred").props.accessibilityState).toEqual({
-      checked: true,
-    });
+    pick(tree, "marks", "starred");
     // Any filter swaps the cards for the list, the tiers leading it.
     expect(tree.root.findAllByType(MarkedCards)).toHaveLength(0);
     expect(rowLabels(tree)).toEqual(["Budget FY2026"]);
-    // Clear leads the row while a filter is on.
-    expect(
-      tree.root.findAll(
-        (node) => node.props.accessibilityLabel === "Clear filters",
-      ).length,
-    ).toBeGreaterThan(0);
 
-    act(() => toggle("Pinned").props.onPress());
+    pick(tree, "marks", "either");
     expect(rowLabels(tree)).toEqual(["Chapter bylaws", "Budget FY2026"]);
 
-    act(() => toggle("Starred").props.onPress());
+    pick(tree, "marks", "pinned");
     expect(rowLabels(tree)).toEqual(["Chapter bylaws"]);
 
     // With the search: nothing pinned matches "budget".
@@ -1288,16 +1321,16 @@ describe("Documents pinned and starred (#3934)", () => {
         .props.onChangeText("budget"),
     );
     expect(rowLabels(tree)).toEqual([]);
-    // The way out names what it clears: the search and the Pinned filter.
+    // The way out clears the search and the Pinned filter.
     const clear = tree.root.find(
       (node) =>
         node.props.action?.label === "Clear filters" &&
         typeof node.props.action?.onPress === "function",
     );
     act(() => clear.props.action.onPress());
-    expect(toggle("Pinned").props.accessibilityState).toEqual({
-      checked: false,
-    });
+    expect(filterRow(tree, "marks")!.value).toBe(
+      filterRow(tree, "marks")!.anyValue,
+    );
     expect(rowLabels(tree)).toEqual([
       "Alumni mixer flyer",
       "Budget FY2026",
@@ -1307,18 +1340,10 @@ describe("Documents pinned and starred (#3934)", () => {
 
   it("keeps a file unstarred from the sheet under Starred until the filter changes (#4290)", async () => {
     const tree = loaded();
-    const starredToggle = () =>
-      tree.root.find(
-        (node) =>
-          node.props.accessibilityRole === "togglebutton" &&
-          node.props.label === "Starred",
-      );
-    act(() => starredToggle().props.onPress());
+    pick(tree, "marks", "starred");
     expect(rowLabels(tree)).toEqual(["Budget FY2026"]);
 
-    const row = tree.root
-      .findAllByType(ListRow)
-      .find((r) => r.props.label === "Budget FY2026")!;
+    const row = listRows(tree).find((r) => r.props.label === "Budget FY2026")!;
     act(() => row.props.onLongPress());
     starRows = { folder_ids: ["f-2"], document_ids: [] };
     const sheet = () => tree.root.findByType(DocumentActionsSheet);
@@ -1326,8 +1351,8 @@ describe("Documents pinned and starred (#3934)", () => {
     act(() => tree.update(screen()));
     expect(rowLabels(tree)).toEqual(["Budget FY2026"]);
 
-    act(() => starredToggle().props.onPress());
-    act(() => starredToggle().props.onPress());
+    pick(tree, "marks", null);
+    pick(tree, "marks", "starred");
     expect(rowLabels(tree)).toEqual([]);
   });
 
@@ -1347,7 +1372,7 @@ describe("Documents pinned and starred (#3934)", () => {
     expect(tree.root.findAllByType(MarkedCards)).toHaveLength(0);
     expect(rowLabels(tree)).toEqual(["Budget FY2026"]);
 
-    act(() => folderChips(tree).props.onSelect(null));
+    pick(tree, "folder", null);
     act(() =>
       tree.root
         .findAll(
@@ -1362,16 +1387,20 @@ describe("Documents pinned and starred (#3934)", () => {
     expect(rowLabels(tree)).toEqual(["Chapter bylaws", "Chapter budget"]);
   });
 
-  it("opens the Star and Pin sheet from a folder chip's long press", () => {
+  it("opens the Star and Pin sheet from an open folder's heading ⋯", () => {
     permissions = ["chapter_docs:manage"];
     const tree = loaded();
-    const rush = (
-      folderChips(tree).props.chips as {
-        label: string;
-        onLongPress?: () => void;
-      }[]
-    ).find((chip) => chip.label === "Rush")!;
-    act(() => rush.onLongPress!());
+    const more = () =>
+      tree.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === "Rush actions" &&
+          typeof node.props.onPress === "function",
+      );
+    // On All there is no folder to act on.
+    expect(more()).toHaveLength(0);
+    pick(tree, "folder", "Rush");
+    expect(screenText(tree)).toContain("Rush");
+    act(() => more()[0]!.props.onPress());
     expect(present).toHaveBeenCalled();
     const sheet = tree.root.findByType(DocumentActionsSheet);
     expect(sheet.props.target).toEqual({
@@ -1389,8 +1418,7 @@ describe("Documents pinned and starred (#3934)", () => {
     const tree = loaded();
     const sheet = () => tree.root.findByType(DocumentActionsSheet);
     act(() =>
-      tree.root
-        .findAllByType(ListRow)
+      listRows(tree)
         .find((row) => row.props.label === "Alumni mixer flyer")!
         .props.onLongPress(),
     );
@@ -1412,8 +1440,7 @@ describe("Documents pinned and starred (#3934)", () => {
     const tree = loaded();
     const sheet = () => tree.root.findByType(DocumentActionsSheet);
     act(() =>
-      tree.root
-        .findAllByType(ListRow)
+      listRows(tree)
         .find((row) => row.props.label === "Alumni mixer flyer")!
         .props.onLongPress(),
     );
@@ -1433,9 +1460,7 @@ describe("Documents pinned and starred (#3934)", () => {
   it("marks a pinned or starred row for a screen reader", () => {
     const tree = loaded();
     const row = (label: string) =>
-      tree.root
-        .findAllByType(ListRow)
-        .find((entry) => entry.props.label === label)!;
+      listRows(tree).find((entry) => entry.props.label === label)!;
     expect(row("Chapter bylaws").props.accessibilityValue).toBe(
       "Pinned for the chapter",
     );
@@ -1448,21 +1473,6 @@ describe("Documents pinned and starred (#3934)", () => {
       .findByType(MarkedCards)
       .findAllByType(PressableRow)
       .find((entry) => entry.props.accessibilityLabel === title)!;
-
-  it("draws both marks on a folder chip both pinned and starred", () => {
-    documentRows = LIBRARY;
-    folderRows = FOLDERS;
-    starRows = { folder_ids: ["f-3"], document_ids: [] };
-    const tree = render();
-    const rush = (
-      folderChips(tree).props.chips as {
-        label: string;
-        mark?: React.ReactElement<{ children: React.ReactNode }>;
-      }[]
-    ).find((chip) => chip.label === "Rush")!;
-    const marks = React.Children.toArray(rush.mark!.props.children);
-    expect(marks).toHaveLength(2);
-  });
 
   it("names a card's long press for what the viewer may do, and fires it", () => {
     const member = loaded();
@@ -1492,8 +1502,7 @@ describe("Documents pinned and starred (#3934)", () => {
     deleteDocument.mockImplementation(() => new Promise(() => {}));
     const tree = loaded();
     act(() =>
-      tree.root
-        .findAllByType(ListRow)
+      listRows(tree)
         .find((row) => row.props.label === "Chapter bylaws")!
         .props.onLongPress(),
     );
@@ -1557,45 +1566,46 @@ describe("Documents folder tree (#5337)", () => {
     starRows = { folder_ids: [], document_ids: [] };
     return render();
   }
-  const folderChips = (tree: ReactTestRenderer) =>
-    tree.root
-      .findAllByType(FilterChips)
-      .find((chips) => chips.props.accessibilityLabel === "Filter by folder")!;
-  const chips = (tree: ReactTestRenderer) =>
-    (
-      folderChips(tree).props.chips as {
-        value: string | null;
-        label: string;
-        trailing?: unknown;
-        accessibilityLabel?: string;
-      }[]
-    ).map((chip) => chip.accessibilityLabel ?? chip.label);
   const rowLabels = (tree: ReactTestRenderer) =>
-    tree.root.findAllByType(ListRow).map((row) => row.props.label as string);
+    listRows(tree).map((row) => row.props.label as string);
 
-  it("shows the top level, marking a folder that holds folders", () => {
-    expect(chips(loaded())).toEqual([
-      "All",
-      "Town in Fiji, holds folders",
+  // #5569: the Folder row lists the tree in its order by whole name, so a
+  // deep folder reads where it lives and its search finds any part of it.
+  it("lists every folder by its whole name, each under the one it sits in", () => {
+    expect(optionLabelsOf(loaded(), "folder")).toEqual([
+      "All folders",
+      "Town in Fiji",
+      "Town in Fiji / Rush",
+      "Town in Fiji / Rush / 2024",
+      "Town in Fiji / Rush / 2025",
+      "Town in Fiji / Formal",
       "Bylaws",
     ]);
   });
 
-  it("steps into a folder that holds folders, its own files one tap away", () => {
+  it("lists a folder's own files, not its folders', and names it over the list", () => {
     const tree = loaded();
-    act(() => folderChips(tree).props.onSelect("Town in Fiji / Rush"));
-    expect(chips(tree)).toEqual([
-      "Back to Town in Fiji",
-      "Rush",
-      "2024",
-      "2025",
-    ]);
-    expect(folderChips(tree).props.selected).toBe("Town in Fiji / Rush");
-    // Rush's own files only, not its folders'.
+    pick(tree, "folder", "Town in Fiji / Rush");
     expect(rowLabels(tree)).toEqual(["Rush schedule"]);
+    expect(screenText(tree)).toContain("Town in Fiji / Rush");
+    expect(appliedChipNames(tree)).toEqual([
+      "Remove filter Folder: Town in Fiji / Rush",
+    ]);
+    act(() =>
+      tree.root
+        .find(
+          (node) =>
+            node.props.accessibilityLabel ===
+              "Remove filter Folder: Town in Fiji / Rush" &&
+            typeof node.props.onPress === "function",
+        )
+        .props.onPress(),
+    );
+    expect(rowLabels(tree)).toEqual(["2024 flyer", "Rush schedule"]);
+    expect(screenText(tree)).toContain("All documents");
   });
 
-  it("names where a pinned folder lives when it leads the top row, and on its card", () => {
+  it("names where a pinned folder lives on its card", () => {
     documentRows = LIBRARY;
     folderRows = FOLDERS.map((entry) =>
       entry.id === "t-3"
@@ -1604,188 +1614,13 @@ describe("Documents folder tree (#5337)", () => {
     );
     starRows = { folder_ids: [], document_ids: [] };
     const tree = render();
-    const top = folderChips(tree).props.chips as {
-      label: string;
-      accessibilityLabel?: string;
-    }[];
-    expect(top[1]).toMatchObject({
-      label: "2024 · Rush",
-      accessibilityLabel: "2024, in Town in Fiji / Rush",
-    });
+    expect(optionLabelsOf(tree, "folder")[1]).toBe(
+      "Town in Fiji / Rush / 2024",
+    );
     expect(screenText(tree)).toContain("In Town in Fiji / Rush · 1 file");
   });
-
-  it("keeps a folder that holds none among its siblings, and steps back out", () => {
-    const tree = loaded();
-    act(() => folderChips(tree).props.onSelect("Town in Fiji / Rush / 2024"));
-    expect(chips(tree)).toEqual([
-      "Back to Town in Fiji",
-      "Rush",
-      "2024",
-      "2025",
-    ]);
-    expect(rowLabels(tree)).toEqual(["2024 flyer"]);
-    act(() => folderChips(tree).props.onSelect("Town in Fiji"));
-    expect(chips(tree)).toEqual([
-      "Back to All",
-      "Town in Fiji",
-      "Rush, holds folders",
-      "Formal",
-    ]);
-    act(() => folderChips(tree).props.onSelect(null));
-    expect(chips(tree)[0]).toBe("All");
-  });
 });
 
-describe("Documents as a grid (#4175)", () => {
-  const tiles = (tree: ReactTestRenderer) =>
-    tree.root
-      .findByType(DocumentTiles)
-      .findAll(
-        (node) =>
-          (node.type as unknown) === "Pressable" &&
-          typeof node.props.accessibilityLabel === "string",
-      );
-
-  it("offers List and Grid on the title row, on List until picked", () => {
-    documentRows = [
-      { id: "d1", title: "Bylaws", created_at: "2026-10-02T12:00:00Z" },
-    ];
-    const tree = render();
-    expect(tree.root.findByType(ListLayoutToggle).props.screen).toBe(
-      "documents",
-    );
-    expect(tree.root.findAllByType(DocumentTiles)).toHaveLength(0);
-    expect(tree.root.findAllByType(ListRow)).toHaveLength(1);
-  });
-
-  it("lays the files out as tiles, two to a line, naming each file's type", () => {
-    documentRows = [
-      {
-        id: "d1",
-        title: "Bylaws",
-        created_at: "2026-10-02T12:00:00Z",
-        storage_path: "c/d1/bylaws.pdf",
-      },
-      { id: "d2", title: "Minutes", created_at: "2026-10-01T12:00:00Z" },
-      {
-        id: "d3",
-        title: "Roster",
-        created_at: "2026-09-01T12:00:00Z",
-        storage_path: "c/d3/roster.xlsx",
-      },
-    ];
-    act(() => setListLayout("documents", "grid"));
-    const tree = render();
-    expect(tree.root.findAllByType(ListRow)).toHaveLength(0);
-    expect(tiles(tree).map((tile) => tile.props.accessibilityLabel)).toEqual([
-      "Bylaws",
-      "Minutes",
-      "Roster",
-    ]);
-    const text = screenText(tree);
-    expect(text).toContain("PDF");
-    expect(text).toContain("Excel spreadsheet");
-  });
-
-  it("opens a file on a tap and its sheet on a long press, as a row does", async () => {
-    documentRows = [
-      { id: "d1", title: "Bylaws", created_at: "2026-10-02T12:00:00Z" },
-    ];
-    download.mockResolvedValue({ forcedDownloadUrl: "https://signed/bylaws" });
-    act(() => setListLayout("documents", "grid"));
-    const tree = render();
-
-    await act(async () => {
-      tiles(tree)[0]!.props.onPress();
-    });
-    expect(download).toHaveBeenCalledWith("d1");
-
-    act(() => tiles(tree)[0]!.props.onLongPress());
-    expect(
-      tree.root.findByType(DocumentActionsSheet).props.target,
-    ).toMatchObject({
-      kind: "document",
-      id: "d1",
-      name: "Bylaws",
-    });
-  });
-
-  it("marks a pinned or starred tile, on screen and for a screen reader", () => {
-    documentRows = [
-      {
-        id: "d1",
-        title: "Bylaws",
-        created_at: "2026-10-02T12:00:00Z",
-        pinned_at: "2026-10-03T12:00:00Z",
-      },
-      { id: "d2", title: "Budget", created_at: "2026-10-01T12:00:00Z" },
-      { id: "d3", title: "Flyer", created_at: "2026-09-01T12:00:00Z" },
-    ];
-    starRows = { folder_ids: [], document_ids: ["d1", "d2"] };
-    act(() => setListLayout("documents", "grid"));
-    const tree = render();
-    const value = (label: string) =>
-      tiles(tree).find((tile) => tile.props.accessibilityLabel === label)!.props
-        .accessibilityValue;
-    expect(value("Bylaws")).toEqual({
-      text: "Pinned for the chapter, Starred",
-    });
-    expect(value("Budget")).toEqual({ text: "Starred" });
-    expect(value("Flyer")).toBeUndefined();
-    const grid = tree.root.findByType(DocumentTiles);
-    expect(grid.findAllByType(PinGlyph)).toHaveLength(1);
-    expect(grid.findAllByType(StarGlyph)).toHaveLength(2);
-  });
-
-  it("keeps an upload in flight as a row above the tiles", () => {
-    permissions = ["*"];
-    documentRows = [
-      { id: "d1", title: "Bylaws", created_at: "2026-10-02T12:00:00Z" },
-    ];
-    act(() => setListLayout("documents", "grid"));
-    const tree = render();
-    act(() => {
-      tree.root
-        .find((node) => typeof node.props.onPending === "function")
-        .props.onPending({ title: "Look at this", failed: null });
-    });
-    const rows = tree.root.findAllByType(ListRow);
-    expect(rows.map((row) => [row.props.label, row.props.description])).toEqual(
-      [["Look at this", "Uploading…"]],
-    );
-    expect(tiles(tree).map((tile) => tile.props.accessibilityLabel)).toEqual([
-      "Bylaws",
-    ]);
-  });
-
-  it("takes no second press or long press on a tile whose file is opening", async () => {
-    documentRows = [
-      { id: "d1", title: "Bylaws", created_at: "2026-10-02T12:00:00Z" },
-      { id: "d2", title: "Minutes", created_at: "2026-10-01T12:00:00Z" },
-    ];
-    download.mockReturnValue(new Promise(() => undefined));
-    act(() => setListLayout("documents", "grid"));
-    const tree = render();
-    await act(async () => {
-      tiles(tree)[0]!.props.onPress();
-    });
-    const [opening, idle] = tiles(tree);
-    expect(opening!.props.disabled).toBe(true);
-    expect(opening!.props.accessibilityState).toEqual({ busy: true });
-    expect(opening!.props.onLongPress).toBeUndefined();
-    expect(opening!.props.accessibilityActions).toBeUndefined();
-    // The other tile still takes both, as the other rows do.
-    expect(idle!.props.disabled).toBe(false);
-    expect(idle!.props.onLongPress).toBeInstanceOf(Function);
-  });
-});
-
-/**
- * Who can see (#5216): the lock a list row wears (above) on the other places
- * a file or folder shows: folder chips, grid tiles, and Pinned and Starred
- * cards.
- */
 describe("Documents locks beyond the list (#5216)", () => {
   const locks = (node: { findAll: ReactTestRenderer["root"]["findAll"] }) =>
     node.findAll((child) => child.props.testID === "document-limited").length;
@@ -1818,50 +1653,6 @@ describe("Documents locks beyond the list (#5216)", () => {
       },
     ];
   };
-
-  it("locks a limited folder's chip and no other", () => {
-    limitedLibrary();
-    const tree = render();
-    const chips = tree.root
-      .findAllByType(FilterChips)
-      .find((node) => node.props.accessibilityLabel === "Filter by folder")!
-      .props.chips as { label: string; mark?: React.ReactElement }[];
-    const drawn = (mark: React.ReactElement) => {
-      let mounted!: ReactTestRenderer;
-      act(() => {
-        mounted = create(mark);
-      });
-      const count = locks(mounted.root);
-      act(() => mounted.unmount());
-      return count;
-    };
-    const marked = chips
-      .filter((chip) => chip.mark)
-      .map((chip) => [chip.label, drawn(chip.mark!)]);
-    expect(marked).toEqual([["Exec", 1]]);
-  });
-
-  it("locks a limited tile and says so", () => {
-    limitedLibrary();
-    act(() => setListLayout("documents", "grid"));
-    const tree = render();
-    const tiles = tree.root
-      .findByType(DocumentTiles)
-      .findAll(
-        (node) =>
-          (node.type as unknown) === "Pressable" &&
-          typeof node.props.accessibilityLabel === "string",
-      );
-    const budget = tiles.find((t) => t.props.accessibilityLabel === "Budget")!;
-    const schedule = tiles.find(
-      (t) => t.props.accessibilityLabel === "Schedule",
-    )!;
-    expect(locks(budget)).toBe(1);
-    expect(budget.props.accessibilityValue.text).toContain(
-      "Not everyone can see this",
-    );
-    expect(locks(schedule)).toBe(0);
-  });
 
   it("locks a limited Pinned card, folder or file", () => {
     limitedLibrary();
@@ -1920,11 +1711,9 @@ describe("Documents with minutes filed in it (#5949)", () => {
     storage_path: "c/d1/bylaws.pdf",
   };
   const row = (tree: ReactTestRenderer, label: string) =>
-    tree.root
-      .findAllByType(ListRow)
-      .find((entry) => entry.props.label === label)!;
+    listRows(tree).find((entry) => entry.props.label === label)!;
   const labels = (tree: ReactTestRenderer) =>
-    tree.root.findAllByType(ListRow).map((entry) => entry.props.label);
+    listRows(tree).map((entry) => entry.props.label);
   const params = vi.mocked(useLocalSearchParams);
 
   beforeEach(() => {
@@ -1948,7 +1737,7 @@ describe("Documents with minutes filed in it (#5949)", () => {
     expect(shareDocument).not.toHaveBeenCalled();
   });
 
-  it("opens the minutes from a Pinned card and a tile too", async () => {
+  it("opens the minutes from a Pinned card too", async () => {
     documentRows = [
       { ...MINUTES, pinned_at: "2026-11-11T00:00:00.000Z" },
       FILE,
@@ -1959,19 +1748,8 @@ describe("Documents with minutes filed in it (#5949)", () => {
       .findAllByType(PressableRow)
       .find((entry) => entry.props.accessibilityLabel === "Chapter meeting")!;
     await act(async () => pinned.props.onPress());
-    act(() => setListLayout("documents", "grid"));
-    const grid = render();
-    const tile = grid.root
-      .findByType(DocumentTiles)
-      .findAll(
-        (node) =>
-          (node.type as unknown) === "Pressable" &&
-          node.props.accessibilityLabel === "Chapter meeting",
-      )[0]!;
-    await act(async () => tile.props.onPress());
-    expect(useRouter().push).toHaveBeenCalledTimes(2);
+    expect(useRouter().push).toHaveBeenCalledTimes(1);
     expect(download).not.toHaveBeenCalled();
-    expect(tile.props.accessibilityValue.text).toContain("Meeting minutes");
   });
 
   it("reads the day the meeting met, its folder and what the minutes hold, and says it is minutes", () => {
@@ -2071,12 +1849,7 @@ describe("Documents with a Google Drive folder (#5583)", () => {
     const tree = render();
     // At the top the officer can open the folder itself, so no row there.
     expect(driveRow(tree)?.props.folder).toBeUndefined();
-    act(() =>
-      tree.root
-        .findAllByType(FilterChips)
-        .find((chips) => chips.props.accessibilityLabel === "Filter by folder")!
-        .props.onSelect("Rush"),
-    );
+    pick(tree, "folder", "Rush");
     expect(driveRow(tree)!.props.folder).toMatchObject({
       name: "Rush",
       drive_folder_id: "drive-rush",
@@ -2144,14 +1917,14 @@ describe("a long library (#6088)", () => {
     documentRows = many(400);
     const tree = render();
 
-    expect(tree.root.findAllByType(ListRow)).toHaveLength(RENDER_WINDOW.first);
+    expect(listRows(tree)).toHaveLength(RENDER_WINDOW.first);
 
     // Near the top: nothing more yet.
     scrollTo(tree, 0, 4000);
-    expect(tree.root.findAllByType(ListRow)).toHaveLength(RENDER_WINDOW.first);
+    expect(listRows(tree)).toHaveLength(RENDER_WINDOW.first);
 
     scrollTo(tree, 3000, 4000);
-    expect(tree.root.findAllByType(ListRow)).toHaveLength(
+    expect(listRows(tree)).toHaveLength(
       RENDER_WINDOW.first + RENDER_WINDOW.step,
     );
   });
@@ -2160,7 +1933,7 @@ describe("a long library (#6088)", () => {
     documentRows = many(400);
     const tree = render();
     scrollTo(tree, 3000, 4000);
-    expect(tree.root.findAllByType(ListRow)).toHaveLength(
+    expect(listRows(tree)).toHaveLength(
       RENDER_WINDOW.first + RENDER_WINDOW.step,
     );
 
@@ -2172,10 +1945,10 @@ describe("a long library (#6088)", () => {
         node.props.accessibilityLabel !== undefined,
     );
     act(() => field!.props.onChangeText("Doc"));
-    expect(tree.root.findAllByType(ListRow)).toHaveLength(RENDER_WINDOW.first);
+    expect(listRows(tree)).toHaveLength(RENDER_WINDOW.first);
 
     scrollTo(tree, 3000, 4000);
-    expect(tree.root.findAllByType(ListRow)).toHaveLength(
+    expect(listRows(tree)).toHaveLength(
       RENDER_WINDOW.first + RENDER_WINDOW.step,
     );
   });
@@ -2184,7 +1957,7 @@ describe("a long library (#6088)", () => {
     documentRows = many(12);
     const tree = render();
 
-    expect(tree.root.findAllByType(ListRow)).toHaveLength(12);
+    expect(listRows(tree)).toHaveLength(12);
   });
 });
 
@@ -2218,8 +1991,7 @@ describe("Documents upload a new version (#6055)", () => {
 
   const longPress = (tree: ReactTestRenderer, label: string) => {
     act(() =>
-      tree.root
-        .findAllByType(ListRow)
+      listRows(tree)
         .find((row) => row.props.label === label)!
         .props.onLongPress(),
     );
@@ -2313,8 +2085,7 @@ describe("Documents upload a new version (#6055)", () => {
     pickFile.mockResolvedValue({ status: "picked", image: PICKED });
     const tree = render();
     const busy = (label: string) =>
-      tree.root.findAllByType(ListRow).find((row) => row.props.label === label)!
-        .props.busy;
+      listRows(tree).find((row) => row.props.label === label)!.props.busy;
 
     // The first fails, and says so.
     requestVersion.mockRejectedValueOnce(new Error("nope"));
@@ -2386,8 +2157,7 @@ describe("Documents rename and move (#5563)", () => {
 
   const longPress = (tree: ReactTestRenderer, label: string) => {
     act(() =>
-      tree.root
-        .findAllByType(ListRow)
+      listRows(tree)
         .find((row) => row.props.label === label)!
         .props.onLongPress(),
     );
@@ -2432,9 +2202,7 @@ describe("Documents rename and move (#5563)", () => {
     documentRows = [MINE];
     const tree = render();
     expect(
-      tree.root
-        .findAllByType(ListRow)
-        .find((row) => row.props.label === "Chapter bylaws")!.props
+      listRows(tree).find((row) => row.props.label === "Chapter bylaws")!.props
         .longPressLabel,
     ).toBe("Star, rename or move");
   });

@@ -42,7 +42,7 @@ function render(screen: ListLayoutScreen) {
 
 describe("ListLayoutToggle: one round, no segmented control", () => {
   it("shows and names the layout a tap switches to, and says the current one", () => {
-    const { tree, button } = render("documents");
+    const { tree, button } = render("tasks");
     expect(button().props.accessibilityLabel).toBe("Show as grid");
     expect(button().props.accessibilityValue).toEqual({ text: "List" });
     expect(tree.root.findAllByType(GridGlyph)).toHaveLength(1);
@@ -53,15 +53,5 @@ describe("ListLayoutToggle: one round, no segmented control", () => {
     expect(button().props.accessibilityValue).toEqual({ text: "Grid" });
     expect(tree.root.findAllByType(ListGlyph)).toHaveLength(1);
     expect(tree.root.findAllByType(GridGlyph)).toHaveLength(0);
-  });
-
-  it("keeps the pick per screen", () => {
-    const tasks = render("tasks");
-    const documents = render("documents");
-    act(() => tasks.button().props.onPress());
-    expect(tasks.button().props.accessibilityValue).toEqual({ text: "Grid" });
-    expect(documents.button().props.accessibilityValue).toEqual({
-      text: "List",
-    });
   });
 });
