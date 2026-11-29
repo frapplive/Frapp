@@ -649,6 +649,21 @@ export class MeetingRecorderController {
     };
   }
 
+  /**
+   * Deletes the kept recording once its days on the phone have passed. The
+   * launch's `restore` does the same; this is for an app that stays alive
+   * for days, read when it comes back to the foreground and when the
+   * recording's minutes open (#5289). Whether it went.
+   */
+  async expire(): Promise<boolean> {
+    if (this.state.phase !== "kept" || !this.recording) return false;
+    const until =
+      this.recording.startedAt + MEETING_RECORDER_KEEP_DAYS * DAY_MS;
+    if (this.clock.now() <= until) return false;
+    await this.discard();
+    return true;
+  }
+
   /** Stops an upload under way. The file stays on the phone. */
   cancelUpload(): void {
     this.uploadAbort?.abort();

@@ -340,7 +340,9 @@ export const MEETING_RECORDER_NOTICE = {
   onPhone: {
     script:
       "This meeting is being recorded by Frapp. Tell the secretary if you object.",
-    whatHappens: `Frapp records until you tap Stop, with the screen locked or not. Writing out recordings isn't on for your chapter yet, so the audio stays on this phone for ${MEETING_RECORDER_KEEP_DAYS} days for you to listen back, and isn't sent anywhere. Nobody is notified unless you write it out later, which sends it to an AI provider and tells the members who were at the meeting.`,
+    // Said whether the chapter can't write it out or the officer said No to
+    // the AI question, so it names neither.
+    whatHappens: `Frapp records until you tap Stop, with the screen locked or not. This recording won't be written out: the audio stays on this phone for ${MEETING_RECORDER_KEEP_DAYS} days, or until the minutes are posted, for you to listen back, and isn't sent anywhere. Nobody is notified unless you write it out later, which sends it to an AI provider and tells the members who were at the meeting.`,
   },
   start: "Start recording",
   limit: (maxSeconds: number) =>
@@ -415,6 +417,11 @@ export const MEETING_RECORDER_COPY = {
   onPhoneUntil: (until: number) =>
     `On this phone until ${new Date(until).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}.`,
   writeOut: "Write it out",
+  /** Post on minutes whose recording is kept on this phone (#5289). */
+  postOnPhoneTitle: "Post the minutes?",
+  postOnPhoneBody:
+    "The recording kept on this phone is deleted when the minutes are posted.",
+  postOnPhoneConfirm: "Post",
   saving: "Saving the recording",
   uploading: (sentBytes: number, totalBytes: number) =>
     `Uploading the recording: ${totalBytes > 0 ? Math.floor((sentBytes / totalBytes) * 100) : 0}% of ${sizeLabel(totalBytes)}. Keep Frapp open until it finishes.`,
@@ -475,6 +482,10 @@ export const MEETING_RECORDER_COPY = {
   barKept: "Recording not uploaded",
   barKeptFull: (eventName: string) =>
     `The recording of ${eventName} is on this phone and hasn't been uploaded.`,
+  /** A recording kept on this phone on purpose (#5289). */
+  barOnPhone: "Recording on this phone",
+  barOnPhoneFull: (eventName: string) =>
+    `The recording of ${eventName} is kept on this phone. Delete it or post its minutes to record another meeting.`,
   barHint: "Opens the minutes this recording is for.",
 } as const;
 

@@ -754,6 +754,22 @@ describe("kept on the phone where it can't be written out (#5289)", () => {
     expect(h.controller.keptFile()).toBeNull();
   });
 
+  it("goes once its 7 days pass while the app stays open, and not before", async () => {
+    const h = harness();
+    await h.controller.start(onPhone, true);
+    h.recordTo(600);
+    await h.controller.stop();
+    h.time.now += MEETING_RECORDER_KEEP_DAYS * DAY_MS - 60_000;
+    expect(await h.controller.expire()).toBe(false);
+    expect(h.files.has(URI)).toBe(true);
+    h.time.now += 120_000;
+    expect(await h.controller.expire()).toBe(true);
+    expect(h.controller.getState()).toEqual({ phase: "idle", refusal: null });
+    expect(h.files.has(URI)).toBe(false);
+    expect(h.disk.value).toBeNull();
+    expect(h.api.start).not.toHaveBeenCalled();
+  });
+
   it("goes after its 7 days like any other", async () => {
     const first = harness();
     await first.controller.start(onPhone, true);

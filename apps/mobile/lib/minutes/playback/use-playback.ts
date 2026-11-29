@@ -36,7 +36,8 @@ export const PLAYBACK_LOAD_TIMEOUT_MS = 15_000;
 
 /**
  * Plays a meeting's recording back from its signed link (Paul, 2026-11-17:
- * "Keep audio until minutes are posted"). Nothing loads until the first
+ * "Keep audio until minutes are posted"), or from the file on this phone
+ * where it couldn't be written out (#5289), which never expires. Nothing loads until the first
  * press, so opening the minutes never downloads an hour of audio. A new
  * link (the server signs one per read, each lasting an hour) is kept off
  * the player while it plays, so a refetch doesn't restart it, and taken up

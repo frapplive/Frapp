@@ -36,7 +36,10 @@ import {
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
-import { canWriteOut } from "@/lib/minutes/recorder/row-view";
+import {
+  canWriteOut,
+  writeOutSettled,
+} from "@/lib/minutes/recorder/row-view";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import { useMeetingsOn } from "@/lib/minutes/meetings-on";
 import {
@@ -87,7 +90,8 @@ const REQUEST_LIVES_MS = 8000;
  * notes, no transcription on this server, or a No on the AI question) it is
  * kept on this phone to listen back to, and the notice says so (#5289).
  * While the phone holds a recording, Record isn't offered, so a second
- * recording is never started from here; the recording's own pill opens it.
+ * recording is never started from here; the recording's own pill opens it
+ * (one kept on the phone keeps a pill too, saying so).
  */
 export function useMeetingQuickActions({
   confirm,
@@ -112,10 +116,12 @@ export function useMeetingQuickActions({
   const availability = useMeetingRecorderAvailability({ enabled: asksServer });
   const writable =
     ai.meetingNotes && canWriteOut(availability.data ?? null);
-  // Record waits for the server's answer, so a recording it could write
-  // out is never kept on the phone by mistake.
+  // Record waits for the AI reads and the server's answer, as the minutes
+  // screen's does (`writeOutSettled`).
   const recordable =
-    mayStart && !!recorder && !(asksServer && availability.isPending);
+    mayStart &&
+    !!recorder &&
+    writeOutSettled(ai, asksServer ? availability : null);
   // Settled when Record is tapped, by the server and the AI question.
   const [onPhone, setOnPhone] = useState(false);
 

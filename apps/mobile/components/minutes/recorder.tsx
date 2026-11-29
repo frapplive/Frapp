@@ -70,7 +70,10 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * recorded, uploaded, transcribed, drafted, so it is plain that nothing was
  * lost and where it is.
  * Rare states (a refusal, a recording kept on the phone) say why in one line
- * and offer their one way on.
+ * and offer their one way on. A recording made where it can't be written
+ * out (#5289) skips the steps: it stays on the phone, played back from the
+ * file under "On this phone until <day>", with Delete and, once it can be,
+ * Write it out as quiet steps.
  *
  * The recorder itself lives above the screens (`lib/minutes/recorder`), so
  * leaving this screen, locking the phone or opening chat doesn't stop it;
@@ -145,6 +148,13 @@ export function useMeetingRecorderRow({
     button && (canRecord || button.does !== "record") ? button : null;
   const primary = offered(view.primary);
   const actions = view.actions.filter((action) => offered(action));
+
+  // A recording kept past its days goes before its row is drawn (#5289);
+  // the launch and the return to the foreground check too.
+  const keptPhase = state.phase === "kept";
+  useEffect(() => {
+    if (keptPhase) void recorder?.expire();
+  }, [keptPhase, recorder]);
 
   const autoAsked = useRef(false);
   const autoReady = autoRecord && canRecord && primary?.does === "record";

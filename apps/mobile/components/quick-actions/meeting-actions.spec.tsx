@@ -22,6 +22,8 @@ const data = vi.hoisted(() => ({
   meetingsOn: true,
   meetingNotes: true,
   available: true as boolean | null,
+  aiReady: true,
+  availabilitySettled: true,
   blocked: null as null | "consent_required" | "chapter_off",
   events: [] as object[],
   meetings: [] as object[],
@@ -107,6 +109,7 @@ vi.mock("@repo/hooks", () => ({
             max_bytes: 1,
             max_seconds: 3600,
           },
+    isSuccess: data.availabilitySettled,
     refetch: data.refetchAvailability,
   }),
   useStartMeeting: () => ({ mutateAsync: data.start, isPending: false }),
@@ -115,7 +118,10 @@ vi.mock("@/lib/minutes/meetings-on", () => ({
   useMeetingsOn: () => data.meetingsOn,
 }));
 vi.mock("@/lib/ai/availability", () => ({
-  useAiSurfaces: () => ({ meetingNotes: data.meetingNotes }),
+  useAiSurfaces: () => ({
+    meetingNotes: data.meetingNotes,
+    ready: data.aiReady,
+  }),
 }));
 vi.mock("@/components/ai/meet-frapp-ai", () => ({
   useAiConsentGate: () => ({ ensureConsent: data.consent, consentSheet: null }),
@@ -252,6 +258,8 @@ beforeEach(() => {
   data.meetingsOn = true;
   data.meetingNotes = true;
   data.available = true;
+  data.aiReady = true;
+  data.availabilitySettled = true;
   data.blocked = null;
   data.events = [];
   data.meetings = [];
@@ -277,6 +285,20 @@ async function record() {
 }
 
 describe("Record, on New minutes", () => {
+  it.each([
+    ["the AI reads are out", () => (data.aiReady = false)],
+    [
+      "the server's answer is out or failed",
+      () => (data.availabilitySettled = false),
+    ],
+  ])("is not offered while %s, so nothing is kept on the phone by mistake (#5289)", (_why, set) => {
+    set();
+    render();
+    act(() => latest.newMinutes());
+    expect(data.startButton).not.toBeNull();
+    expect(data.recordButton).toBeNull();
+  });
+
   it("is not offered on a build with no microphone, though New minutes is", () => {
     data.hasRecorder = false;
     render();

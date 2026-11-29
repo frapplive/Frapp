@@ -4,6 +4,7 @@ import { IDLE, type RecorderState, type RecordingSubject } from "./machine";
 import {
   recorderBusy,
   recordingBarView,
+  recordingPipeline,
   recordingRowView,
   type ServerRecording,
 } from "./row-view";
@@ -345,12 +346,13 @@ describe("kept on the phone where it can't be written out (#5289)", () => {
     expect(row.tone).toBe("quiet");
   });
 
-  it("offers Write it out once the server can write it out", () => {
+  it("offers Write it out once the server can, as a quiet step: never the bottom button, so Post keeps it", () => {
     const row = recordingRowView("meeting-1", local(), none, online);
-    expect(row.primary).toEqual({
-      label: MEETING_RECORDER_COPY.writeOut,
-      does: "upload",
-    });
+    expect(row.primary).toBeNull();
+    expect(row.actions).toEqual([
+      { label: MEETING_RECORDER_COPY.writeOut, does: "upload" },
+      { label: MEETING_RECORDER_COPY.delete, does: "delete" },
+    ]);
   });
 
   it("keeps why it stopped beside the day it goes", () => {
@@ -363,7 +365,7 @@ describe("kept on the phone where it can't be written out (#5289)", () => {
   it("says a Write it out that failed, and offers it again", () => {
     const row = recordingRowView("meeting-1", local("upload_failed"), none, online);
     expect(row.tone).toBe("problem");
-    expect(row.primary?.label).toBe(MEETING_RECORDER_COPY.tryAgain);
+    expect(row.actions[0]?.label).toBe(MEETING_RECORDER_COPY.tryAgain);
   });
 
   it("never holds the minutes back while it waits on the phone", () => {
@@ -377,9 +379,35 @@ describe("kept on the phone where it can't be written out (#5289)", () => {
     ).toBe(true);
   });
 
-  it("puts no pill over every screen while it is kept on purpose", () => {
-    expect(recordingBarView(local())).toBeNull();
-    expect(recordingBarView(local("recovered"))).toBeNull();
-    expect(recordingBarView(local("upload_failed"))).not.toBeNull();
+  it("keeps a pill that says it is on this phone, not that it wasn't uploaded, since it holds Record elsewhere", () => {
+    for (const reason of ["on_phone", "recovered"] as const) {
+      expect(recordingBarView(local(reason))).toEqual({
+        label: MEETING_RECORDER_COPY.barOnPhone,
+        description: MEETING_RECORDER_COPY.barOnPhoneFull("Chapter meeting"),
+        dot: "kept",
+      });
+    }
+    expect(recordingBarView(local("upload_failed"))?.label).toBe(
+      MEETING_RECORDER_COPY.barKept,
+    );
+  });
+
+  it("draws no steps to an upload while its file closes, and the steps for a Write it out", () => {
+    expect(
+      recordingPipeline(
+        "meeting-1",
+        { phase: "saving", subject: onPhone, seconds: 60 },
+        null,
+        { drafting: false },
+      ),
+    ).toBeNull();
+    expect(
+      recordingPipeline(
+        "meeting-1",
+        { phase: "uploading", subject: onPhone, seconds: 60, sent: 1, total: 2 },
+        null,
+        { drafting: false },
+      ),
+    ).not.toBeNull();
   });
 });

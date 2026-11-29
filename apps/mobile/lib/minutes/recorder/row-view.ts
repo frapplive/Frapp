@@ -114,6 +114,21 @@ export function canWriteOut(
   return !!server && server.available && server.blocked !== "chapter_off";
 }
 
+/**
+ * Whether it is settled that a recording made now could, or couldn't, be
+ * written out: the AI reads have answered, and the server's own read (when
+ * it is asked) answered rather than failed. Until then Record isn't
+ * offered, so a recording that could be written out is never kept on the
+ * phone by mistake, and a failed read never reads as "isn't on" (#5289).
+ * `read` is null when the server isn't asked (drafting off, AI off).
+ */
+export function writeOutSettled(
+  ai: { ready: boolean },
+  read: { isSuccess: boolean } | null,
+): boolean {
+  return ai.ready && (read === null || read.isSuccess);
+}
+
 const WRITABLE: RowOptions = { writable: true, keptUntil: null };
 
 const RECORD: RowButton = { label: MEETING_RECORDER_COPY.record, does: "record" };
@@ -186,26 +201,11 @@ export function recordingRowView(
 
     case "kept": {
       if (local.subject.keepOnPhone) return keptOnPhone(local, options);
-      const failed =
-        local.reason === "upload_failed" || local.reason === "upload_refused";
-      const text =
-        local.reason === "recovered"
-          ? MEETING_RECORDER_COPY.recovered(local.seconds)
-          : local.reason === "max_reached"
-            ? MEETING_RECORDER_COPY.maxReached(local.subject.maxSeconds)
-            : local.reason === "storage"
-              ? MEETING_RECORDER_COPY.storageStopped
-              : local.reason === "outside"
-                ? MEETING_RECORDER_COPY.stoppedOutside
-                : local.reason === "upload_failed"
-                  ? MEETING_RECORDER_COPY.uploadFailed
-                  : local.reason === "upload_refused"
-                    ? (local.message ?? MEETING_RECORDER_COPY.uploadRefused)
-                    : MEETING_RECORDER_COPY.kept(local.seconds);
+      const failed = keptFailed(local);
       return {
         ...base,
-        text,
-        tone: failed || local.reason === "storage" ? "problem" : "quiet",
+        text: keptReasonText(local) ?? MEETING_RECORDER_COPY.kept(local.seconds),
+        tone: keptTone(local),
         primary: {
           label: failed
             ? MEETING_RECORDER_COPY.tryAgain
@@ -326,48 +326,65 @@ export function recordingRowView(
   }
 }
 
+type Kept = Extract<RecorderState, { phase: "kept" }>;
+
+const keptFailed = (local: Kept) =>
+  local.reason === "upload_failed" || local.reason === "upload_refused";
+
+const keptTone = (local: Kept): RecordingRowView["tone"] =>
+  keptFailed(local) || local.reason === "storage" ? "problem" : "quiet";
+
+/**
+ * Why a finished recording is on the phone, in the row's words, or null for
+ * a plain Stop (the caller says what that means for its recording).
+ */
+function keptReasonText(local: Kept): string | null {
+  switch (local.reason) {
+    case "recovered":
+      return MEETING_RECORDER_COPY.recovered(local.seconds);
+    case "max_reached":
+      return MEETING_RECORDER_COPY.maxReached(local.subject.maxSeconds);
+    case "storage":
+      return MEETING_RECORDER_COPY.storageStopped;
+    case "outside":
+      return MEETING_RECORDER_COPY.stoppedOutside;
+    case "upload_failed":
+      return MEETING_RECORDER_COPY.uploadFailed;
+    case "upload_refused":
+      return local.message ?? MEETING_RECORDER_COPY.uploadRefused;
+    case "stopped":
+    case "on_phone":
+    case "upload_cancelled":
+      return null;
+  }
+}
+
 /**
  * A recording kept on this phone because it couldn't be written out
- * (#5289): played back from the file, with the day it goes and Delete, and
- * Write it out only once the server could write it out.
+ * (#5289): played back from the file, with the day it goes, Delete, and
+ * Write it out once the server could write it out. Both are quiet steps,
+ * never the button at the bottom, so posting the minutes is never held
+ * behind sending the audio.
  */
-function keptOnPhone(
-  local: Extract<RecorderState, { phase: "kept" }>,
-  options: RowOptions,
-): RecordingRowView {
-  const failed =
-    local.reason === "upload_failed" || local.reason === "upload_refused";
+function keptOnPhone(local: Kept, options: RowOptions): RecordingRowView {
   const until =
     options.keptUntil === null
       ? null
       : MEETING_RECORDER_COPY.onPhoneUntil(options.keptUntil);
-  const why =
-    local.reason === "upload_failed"
-      ? MEETING_RECORDER_COPY.uploadFailed
-      : local.reason === "upload_refused"
-        ? (local.message ?? MEETING_RECORDER_COPY.uploadRefused)
-        : local.reason === "recovered"
-          ? MEETING_RECORDER_COPY.recovered(local.seconds)
-          : local.reason === "max_reached"
-            ? MEETING_RECORDER_COPY.maxReached(local.subject.maxSeconds)
-            : local.reason === "storage"
-              ? MEETING_RECORDER_COPY.storageStopped
-              : local.reason === "outside"
-                ? MEETING_RECORDER_COPY.stoppedOutside
-                : null;
+  const writeOut: RowButton = {
+    label: keptFailed(local)
+      ? MEETING_RECORDER_COPY.tryAgain
+      : MEETING_RECORDER_COPY.writeOut,
+    does: "upload",
+  };
   return {
     ...base,
-    text: [why, until].filter(Boolean).join(" "),
-    tone: failed || local.reason === "storage" ? "problem" : "quiet",
-    primary: options.writable
-      ? {
-          label: failed
-            ? MEETING_RECORDER_COPY.tryAgain
-            : MEETING_RECORDER_COPY.writeOut,
-          does: "upload",
-        }
-      : null,
-    actions: [{ label: MEETING_RECORDER_COPY.delete, does: "delete" }],
+    text: [keptReasonText(local), until].filter(Boolean).join(" "),
+    tone: keptTone(local),
+    actions: [
+      ...(options.writable ? [writeOut] : []),
+      { label: MEETING_RECORDER_COPY.delete, does: "delete" },
+    ],
     onPhone: true,
   };
 }
@@ -377,8 +394,7 @@ function heldOnPhone(local: RecorderState): boolean {
   return (
     local.phase === "kept" &&
     !!local.subject.keepOnPhone &&
-    local.reason !== "upload_failed" &&
-    local.reason !== "upload_refused"
+    !keptFailed(local)
   );
 }
 
@@ -438,10 +454,18 @@ export function recordingBarView(
         dot: "kept",
       };
     case "kept":
-      // Kept on purpose where it can't be written out: nothing is waiting
-      // to be sent, so no pill follows the officer round the app for a
-      // week (#5289). A Write it out that failed still shows.
-      if (heldOnPhone(local)) return null;
+      // Kept on purpose where it can't be written out (#5289): nothing is
+      // waiting to be sent, but it holds Record on every other meeting, so
+      // the pill still points to it, in words that don't say "not uploaded".
+      if (heldOnPhone(local)) {
+        return {
+          label: MEETING_RECORDER_COPY.barOnPhone,
+          description: MEETING_RECORDER_COPY.barOnPhoneFull(
+            local.subject.eventName,
+          ),
+          dot: "kept",
+        };
+      }
       return {
         label: MEETING_RECORDER_COPY.barKept,
         description: MEETING_RECORDER_COPY.barKeptFull(local.subject.eventName),
@@ -474,6 +498,11 @@ export function recordingPipeline(
   draft: { drafting: boolean },
 ): PipelineStep[] | null {
   const mine = local.phase !== "idle" && local.subject.meetingId === meetingId;
+  // A recording kept on the phone is never sent: no steps to an upload
+  // (#5289).
+  if (mine && local.subject.keepOnPhone && local.phase !== "uploading") {
+    return null;
+  }
   const status = server?.status ?? "none";
   let at: number;
   let uploadProgress: number | null = null;

@@ -30,6 +30,7 @@ const session = vi.hoisted(() => ({
     discard: vi.fn(),
     clearRefusal: vi.fn(),
     keptFile: vi.fn(() => null as { uri: string; until: number } | null),
+    expire: vi.fn(async () => false),
   },
 }));
 vi.mock("@/lib/minutes/recorder/session", () => ({
