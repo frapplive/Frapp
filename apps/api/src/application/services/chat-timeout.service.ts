@@ -145,7 +145,7 @@ export class ChatTimeoutService {
       }`,
     });
 
-    return { member_id: member.id, ...stateOf(updated) };
+    return { member_id: member.id, ...stateOf(updated, input.now) };
   }
 
   /**
@@ -173,7 +173,7 @@ export class ChatTimeoutService {
     if (!cleared) {
       return {
         member_id: member.id,
-        ...stateOf(await this.memberRepo.findById(member.id)),
+        ...stateOf(await this.memberRepo.findById(member.id), input.now),
       };
     }
 
