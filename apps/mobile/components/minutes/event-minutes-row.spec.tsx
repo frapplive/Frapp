@@ -188,15 +188,15 @@ describe("EventMinutesRow", () => {
     expect(rows(tree)).toHaveLength(0);
   });
 
-  it("offers Write minutes without drafting too: the note is the Summary (#5288)", () => {
+  it("offers Write minutes without drafting too, and Record minutes where the phone can record (#5288, #5289)", () => {
     state.canDraft = false;
     expect(screenText(render())).toContain(MEETING_ENTRY_COPY.write);
-    // A phone that can record still writes here: recording waits on drafting
-    // (#5289), so Record minutes would open on nothing recording.
+    // A phone that can record records here too: without drafting the
+    // recording stays on the phone (#5289).
     state.recorder = {};
     const text = screenText(render());
-    expect(text).toContain(MEETING_ENTRY_COPY.write);
-    expect(text).not.toContain(MEETING_ENTRY_COPY.record);
+    expect(text).toContain(MEETING_ENTRY_COPY.record);
+    expect(text).not.toContain(MEETING_ENTRY_COPY.write);
   });
 
   it("starts minutes in one tap for an officer who can draft, and opens them", async () => {

@@ -43,6 +43,8 @@ const state = vi.hoisted(() => ({
   recording: null as Record<string, unknown> | null,
   recordingEnabled: undefined as boolean | undefined,
   recordingPending: false,
+  recordingFailed: false,
+  phoneRecorder: { discard: vi.fn(async () => undefined) },
   recorder: { phase: "idle", refusal: null } as Record<string, unknown>,
   notesProps: null as Record<string, unknown> | null,
   panelDraft: vi.fn(),
@@ -100,6 +102,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     return {
       data: options.enabled ? (state.recording ?? undefined) : undefined,
       isPending: options.enabled && state.recordingPending,
+      isSuccess:
+        options.enabled && !state.recordingPending && !state.recordingFailed,
       refetch: vi.fn(),
     };
   },
@@ -264,7 +268,10 @@ vi.mock("@/components/minutes/recorder", () => ({
   },
 }));
 vi.mock("@/lib/minutes/recorder/session", () => ({
-  useMeetingRecorder: () => ({ state: state.recorder, recorder: null }),
+  useMeetingRecorder: () => ({
+    state: state.recorder,
+    recorder: state.phoneRecorder,
+  }),
 }));
 vi.mock("@/components/ai/meet-frapp-ai", () => ({
   useAiConsentGate: () => ({
@@ -353,6 +360,8 @@ beforeEach(() => {
   state.notesSheet = 0;
   state.recording = null;
   state.recordingPending = false;
+  state.recordingFailed = false;
+  state.permissions = ["meetings:record"];
   state.row = recorderRow();
   state.rowArgs = null;
   state.stage = null;
@@ -433,20 +442,24 @@ describe("Recording on the minutes screen", () => {
     expect(state.rowArgs).toMatchObject({ autoRecord: true });
   });
 
-  it("offers none where transcription isn't set up, and hands the notes none", () => {
+  it("records on the phone where transcription isn't set up, and hands the notes no recording (#5289)", () => {
     state.recording = { ...available, available: false };
     render();
-    expect(state.rowArgs).toMatchObject({ server: null });
-    expect(state.stage).toBeNull();
+    // The row keeps it on the phone: it reads `available` itself.
+    expect(state.rowArgs).toMatchObject({
+      server: { available: false },
+      mayRecord: true,
+    });
+    expect(state.stage).not.toBeNull();
     expect(state.notesProps).toMatchObject({ recording: null });
   });
 
-  it("never asks about a recording for a member, for posted minutes, or with drafting off", () => {
+  it("never asks about a recording, or records, for a member or on posted minutes", () => {
     state.recording = available;
     state.meeting = meeting({ can_edit: false });
     render();
     expect(state.recordingEnabled).toBe(false);
-    expect(state.stage).toBeNull();
+    expect(state.rowArgs).toMatchObject({ server: null, mayRecord: false });
 
     state.meeting = meeting({
       status: "posted",
@@ -454,20 +467,88 @@ describe("Recording on the minutes screen", () => {
     });
     render();
     expect(state.recordingEnabled).toBe(false);
+    expect(state.rowArgs).toMatchObject({ server: null, mayRecord: false });
+  });
 
-    state.meeting = meeting();
+  it("with drafting off, asks the server nothing and records on the phone (#5289)", () => {
+    state.recording = available;
     state.surfaces = { available: true, meetingNotes: false, ready: true };
     render();
     expect(state.recordingEnabled).toBe(false);
-    expect(state.stage).toBeNull();
+    expect(state.rowArgs).toMatchObject({ server: null, mayRecord: true });
   });
 
   it("offers no Record while the server's answer is out", () => {
     state.recordingPending = true;
     state.meeting = meeting({ content: EMPTY });
     render();
-    expect(state.stage).toBeNull();
-    expect(state.controls).toBe(0);
+    expect(state.rowArgs).toMatchObject({ mayRecord: false });
+  });
+
+  it("offers no Record when the server's answer failed: a failed read is not \"isn't on\" (#5289)", () => {
+    state.recordingFailed = true;
+    render();
+    expect(state.rowArgs).toMatchObject({ mayRecord: false });
+  });
+
+  it("offers no Record while the AI reads are out, with drafting off (#5289)", () => {
+    state.surfaces = { available: true, meetingNotes: false, ready: false };
+    render();
+    expect(state.rowArgs).toMatchObject({ mayRecord: false });
+  });
+
+  it("offers no Record to an editor without meetings:record", () => {
+    state.recording = available;
+    state.permissions = ["meetings:edit"];
+    render();
+    expect(state.rowArgs).toMatchObject({ mayRecord: false });
+  });
+
+  describe("posting with a recording kept on this phone (#5289)", () => {
+    const keptHere = {
+      phase: "kept",
+      subject: {
+        meetingId: "m1",
+        eventName: "Chapter meeting",
+        maxSeconds: 7200,
+        keepOnPhone: true,
+      },
+      seconds: 1800,
+      bytes: 1000,
+      reason: "on_phone",
+      message: null,
+    };
+
+    it("keeps Post at the bottom, says the recording goes, and deletes it once posted", async () => {
+      state.recorder = keptHere;
+      // Write it out is a quiet step on the row, never the bottom button.
+      state.row = recorderRow({
+        primary: null,
+        actions: [{ does: "upload", label: "Write it out" }],
+      });
+      state.post.mockResolvedValue({});
+      confirm.mockResolvedValue(true);
+      const tree = render();
+      expect(button(tree, MEETING_COPY.post)).toBeDefined();
+      await act(async () => button(tree, MEETING_COPY.post).props.onPress());
+      expect(confirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: MEETING_RECORDER_COPY.postOnPhoneBody,
+        }),
+      );
+      expect(state.post).toHaveBeenCalled();
+      expect(state.phoneRecorder.discard).toHaveBeenCalled();
+    });
+
+    it("posts nothing, and keeps the recording, when the officer says no", async () => {
+      state.recorder = keptHere;
+      state.row = recorderRow({ primary: null, actions: [] });
+      confirm.mockResolvedValue(false);
+      const tree = render();
+      await act(async () => button(tree, MEETING_COPY.post).props.onPress());
+      expect(state.post).not.toHaveBeenCalled();
+      expect(state.phoneRecorder.discard).not.toHaveBeenCalled();
+    });
   });
 
   describe("while this phone holds this meeting's recording", () => {
@@ -499,7 +580,7 @@ describe("Recording on the minutes screen", () => {
       state.row = recorderRow(LIVE_ROW);
       state.recording = { ...available, available: false };
       render();
-      expect(state.rowArgs).toMatchObject({ server: null });
+      expect(state.rowArgs).toMatchObject({ server: { available: false } });
       expect(state.stage).not.toBeNull();
     });
 
@@ -525,6 +606,7 @@ describe("Recording on the minutes screen", () => {
         posted_at: "2026-11-10T02:00:00Z",
       });
       render();
+      expect(state.rowArgs).toMatchObject({ server: null, mayRecord: false });
       expect(state.stage).toBeNull();
     });
   });

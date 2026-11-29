@@ -131,6 +131,7 @@ import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import {
   recorderBusy,
   recordingPipeline,
+  writeOutSettled,
 } from "@/lib/minutes/recorder/row-view";
 import { seriesRows } from "@/lib/minutes/series";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
@@ -163,7 +164,9 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * at the bottom: the recorder's bar (pause, the live level, the clock, stop)
  * while recording, Post once there is something to post, Draft minutes for
  * typed notes, Record the meeting to begin. After Stop a card ticks off the
- * upload and the transcript, and a finished transcript drafts by itself.
+ * upload and the transcript, and a finished transcript drafts by itself;
+ * where the recording can't be written out it stays on the phone with a
+ * player instead (#5289), and Post deletes it once the minutes post.
  * Edit minutes in the ⋯ menu turns the screen into the web's section editor
  * in place (#4412): every section, decisions with their vote count, action
  * items with who and a due day.
@@ -314,28 +317,41 @@ function LoadedMinutes({
   const draftState = (notesOffered ? draftQuery.data : null) ?? null;
   const drafting = draftState?.status === "drafting";
 
-  // The recorder is offered with drafting, which is what a transcript is for,
-  // and only where the server can transcribe.
+  // A recording is written out with drafting, which is what a transcript is
+  // for, and only where the server can transcribe. Anywhere else Record
+  // still records, and the audio stays on this phone (#5289).
   const recordingQuery = useMeetingRecording(meeting.id, {
     enabled: finishing && notesOffered,
   });
   const recordingState =
     (finishing && notesOffered ? recordingQuery.data : null) ?? null;
   const recorderOffered = recordingState?.available === true;
+  const aiKnown =
+    ai.available === false || (ai.available === true && ai.ready);
+  // Recording takes `meetings:record`, as starting minutes any way does
+  // (§ Permissions): editing a draft (`can_edit`) isn't enough.
+  const mayRecordMinutes = can("meetings:record", usePermissionList());
   const { ensureConsent, consentSheet } = useAiConsentGate();
   const recorder = useMeetingRecorderRow({
     meetingId: meeting.id,
     eventName: meeting.event_name,
-    server: recorderOffered ? recordingState : null,
+    server: recordingState,
+    mayRecord:
+      finishing &&
+      mayRecordMinutes &&
+      writeOutSettled(ai, notesOffered ? recordingQuery : null),
     ensureConsent,
     autoRecord,
   });
   // A recording this phone holds for this meeting always has its controls
   // here, whatever the server says or hasn't said yet: the pill steps aside
   // on this screen, so without them an open microphone would have no Stop.
-  const recorderState = useMeetingRecorder().state;
+  const { state: recorderState, recorder: phoneRecorder } =
+    useMeetingRecorder();
   const heldHere = recorderMeetingId(recorderState) === meeting.id;
-  const recorderShown = (recorderOffered || heldHere) && recorder.shown;
+  // On a draft the row says what it can (Record, or another meeting's
+  // recording to finish first); on posted minutes only this meeting's own.
+  const recorderShown = recorder.shown && (finishing || heldHere);
   const busy = recorderBusy(meeting.id, recorderState, recordingState);
   const transcript =
     recordingState?.status === "ready" ? recordingState.transcript : null;
@@ -406,10 +422,7 @@ function LoadedMinutes({
   // (#5288); Edit minutes writes the other sections. Only once the AI
   // reads have answered that drafting is off: while they load, or when one
   // failed, an officer's notes must not land in the Summary members read.
-  const summaryShown =
-    finishing &&
-    (ai.available === false || (ai.available === true && ai.ready)) &&
-    !notesOffered;
+  const summaryShown = finishing && aiKnown && !notesOffered;
   const rest = useMemo(() => ({ ...content, summary: "" }), [content]);
   const writtenHere = summaryShown && summaryWritten;
 
@@ -558,6 +571,22 @@ function LoadedMinutes({
     // The Summary typed here is saved first; a save refused as stale stops
     // the post, and the note offers their version. Then the version to post
     // is whatever the server holds now, read fresh.
+    // Audio kept on this phone goes when the minutes post (§ Retention:
+    // kept until the minutes are posted), so the officer is told first.
+    const keptOnPhone =
+      recorderState.phase === "kept" &&
+      recorderState.subject.meetingId === meeting.id &&
+      !!recorderState.subject.keepOnPhone;
+    if (
+      keptOnPhone &&
+      !(await confirmAlert({
+        title: MEETING_RECORDER_COPY.postOnPhoneTitle,
+        body: MEETING_RECORDER_COPY.postOnPhoneBody,
+        confirmLabel: MEETING_RECORDER_COPY.postOnPhoneConfirm,
+      }))
+    ) {
+      return;
+    }
     if (summaryOnPage && !(await summaryRef.current?.flush())) {
       setProblem(MEETING_COPY.postFailed);
       return;
@@ -590,6 +619,7 @@ function LoadedMinutes({
       setProblem(errorCopy(error, MEETING_COPY.postFailed));
       return;
     }
+    if (keptOnPhone) await phoneRecorder?.discard();
     setReviewingDates(true);
   }
 

@@ -332,6 +332,18 @@ export const MEETING_RECORDER_NOTICE = {
   standards:
     "Never record a Standards hearing. Those minutes are written by hand.",
   unconfirmed: "Tell the room first. If anyone objects, don't record.",
+  /**
+   * Where the recording can't be written out (#5289): it stays on the
+   * phone, so the script drops "and transcribed" and nobody is told of an
+   * upload that isn't happening.
+   */
+  onPhone: {
+    script:
+      "This meeting is being recorded by Frapp. Tell the secretary if you object.",
+    // Said whether the chapter can't write it out or the officer said No to
+    // the AI question, so it names neither.
+    whatHappens: `Frapp records until you tap Stop, with the screen locked or not. This recording won't be written out: the audio stays on this phone for ${MEETING_RECORDER_KEEP_DAYS} days, or until the minutes are posted, for you to listen back, and isn't sent anywhere. Nobody is notified unless you write it out later, which sends it to an AI provider and tells the members who were at the meeting.`,
+  },
   start: "Start recording",
   limit: (maxSeconds: number) =>
     `Up to ${meetingRecordingLengthLabel(maxSeconds).toLowerCase()}. Keep the phone on the table, near whoever is speaking.`,
@@ -395,6 +407,21 @@ export const MEETING_RECORDER_COPY = {
   transcriptRow: (seconds: number) => `Transcript, ${lengthInWords(seconds)}`,
   stopTitle: "Stop recording?",
   stopBody: "The recording is uploaded and written out as your notes.",
+  /**
+   * Recording where it can't be written out (#5289): the audio stays on
+   * this phone to listen back to.
+   */
+  offerOnPhone: `Writing out recordings isn't on for your chapter yet. The audio stays on this phone for ${MEETING_RECORDER_KEEP_DAYS} days so you can listen back; it isn't sent anywhere.`,
+  stopBodyOnPhone: `The recording stays on this phone for ${MEETING_RECORDER_KEEP_DAYS} days.`,
+  /** `until` in milliseconds: the day a kept recording leaves the phone. */
+  onPhoneUntil: (until: number) =>
+    `On this phone until ${new Date(until).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}.`,
+  writeOut: "Write it out",
+  /** Post on minutes whose recording is kept on this phone (#5289). */
+  postOnPhoneTitle: "Post the minutes?",
+  postOnPhoneBody:
+    "The recording kept on this phone is deleted when the minutes are posted.",
+  postOnPhoneConfirm: "Post",
   saving: "Saving the recording",
   uploading: (sentBytes: number, totalBytes: number) =>
     `Uploading the recording: ${totalBytes > 0 ? Math.floor((sentBytes / totalBytes) * 100) : 0}% of ${sizeLabel(totalBytes)}. Keep Frapp open until it finishes.`,
@@ -443,6 +470,7 @@ export const MEETING_RECORDER_COPY = {
   /** The play control's names, said by a screen reader. */
   playAudio: "Play the recording",
   pauseAudio: "Pause the recording",
+  scrubAudio: "Position in the recording",
   audioGone: "The recording can't be played right now.",
   /** The bar shown on every other screen while the phone records. */
   bar: (eventName: string) => `Recording ${eventName}`,
@@ -454,6 +482,10 @@ export const MEETING_RECORDER_COPY = {
   barKept: "Recording not uploaded",
   barKeptFull: (eventName: string) =>
     `The recording of ${eventName} is on this phone and hasn't been uploaded.`,
+  /** A recording kept on this phone on purpose (#5289). */
+  barOnPhone: "Recording on this phone",
+  barOnPhoneFull: (eventName: string) =>
+    `The recording of ${eventName} is kept on this phone. Delete it or post its minutes to record another meeting.`,
   barHint: "Opens the minutes this recording is for.",
 } as const;
 
