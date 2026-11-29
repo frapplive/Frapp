@@ -1,0 +1,142 @@
+import {
+  findPossibleExistingMember,
+  normalizedFullName,
+  possibleExistingMemberMessage,
+  type ExistingMemberCandidate,
+} from './possible-existing-member';
+
+const member = (
+  over: Partial<ExistingMemberCandidate> = {},
+): ExistingMemberCandidate => ({
+  user_id: 'user-9',
+  display_name: 'Kamryn Gavin',
+  emails: ['kg@gmail.com'],
+  ...over,
+});
+
+describe('normalizedFullName (#5775)', () => {
+  it.each([
+    ['Kamryn Gavin', 'kamryn gavin'],
+    ['  KAMRYN   gavin ', 'kamryn gavin'],
+    ['Zoë Saldaña', 'zoe saldana'],
+    ["Sean O'Brien", 'sean obrien'],
+    ['Mary-Kate Olsen', 'marykate olsen'],
+    ['J. R. Smith', 'j r smith'],
+  ])('%s reads as %s', (name, expected) => {
+    expect(normalizedFullName(name)).toBe(expected);
+  });
+
+  it.each(['Kamryn', '', '   ', null, undefined, "O'Brien"])(
+    'a single word or nothing (%p) is no full name',
+    (name) => {
+      expect(normalizedFullName(name)).toBeNull();
+    },
+  );
+});
+
+describe('findPossibleExistingMember (#5775)', () => {
+  it('matches the same full name across case, spacing and accents', () => {
+    const match = findPossibleExistingMember(
+      { display_name: 'kamryn  GAVIN', email: null, verified_email: null },
+      [member({ display_name: 'Kamryn Gavin' })],
+    );
+    expect(match?.user_id).toBe('user-9');
+  });
+
+  it('never matches on a first name alone', () => {
+    expect(
+      findPossibleExistingMember(
+        { display_name: 'Kamryn', email: null, verified_email: null },
+        [member({ display_name: 'Kamryn' })],
+      ),
+    ).toBeNull();
+  });
+
+  it('never matches a name the person never gave', () => {
+    // The stand-in, and the email before the @.
+    expect(
+      findPossibleExistingMember(
+        { display_name: 'Member', email: null, verified_email: null },
+        [member({ display_name: 'Member' })],
+      ),
+    ).toBeNull();
+    expect(
+      findPossibleExistingMember(
+        {
+          display_name: 'kamryn.gavin',
+          email: 'kamryn.gavin@gmail.com',
+          verified_email: null,
+        },
+        [member({ display_name: 'kamryn gavin' })],
+      ),
+    ).toBeNull();
+  });
+
+  it('matches a verified address against any of a member’s, ignoring case', () => {
+    const match = findPossibleExistingMember(
+      {
+        display_name: 'Member',
+        email: null,
+        verified_email: 'K.Gavin@Uni.edu',
+      },
+      [
+        member({ user_id: 'a', display_name: 'Ann Lee', emails: [] }),
+        member({
+          user_id: 'b',
+          display_name: 'Kam Gavin',
+          emails: ['kg@gmail.com', 'k.gavin@uni.edu'],
+        }),
+      ],
+    );
+    expect(match?.user_id).toBe('b');
+  });
+
+  it('prefers the address match to a name match', () => {
+    const match = findPossibleExistingMember(
+      {
+        display_name: 'Kamryn Gavin',
+        email: 'kg2@uni.edu',
+        verified_email: 'kg2@uni.edu',
+      },
+      [
+        member({ user_id: 'name', emails: [] }),
+        member({
+          user_id: 'address',
+          display_name: 'K Gavin',
+          emails: ['kg2@uni.edu'],
+        }),
+      ],
+    );
+    expect(match?.user_id).toBe('address');
+  });
+
+  it('finds nobody in an empty chapter', () => {
+    expect(
+      findPossibleExistingMember(
+        {
+          display_name: 'Kamryn Gavin',
+          email: null,
+          verified_email: 'kg@gmail.com',
+        },
+        [],
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('possibleExistingMemberMessage (#5775)', () => {
+  it('names the member and the chapter', () => {
+    expect(
+      possibleExistingMemberMessage(
+        { display_name: 'Kamryn Gavin' },
+        'Sigma Chi',
+      ),
+    ).toBe('Kamryn Gavin is already a member of Sigma Chi.');
+  });
+
+  it('says "someone with your email" for a member with no name', () => {
+    expect(
+      possibleExistingMemberMessage({ display_name: 'Member' }, 'Sigma Chi'),
+    ).toBe('Someone with your email is already a member of Sigma Chi.');
+  });
+});

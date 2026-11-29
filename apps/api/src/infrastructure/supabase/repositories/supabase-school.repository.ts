@@ -113,6 +113,28 @@ export class SupabaseSchoolRepository implements ISchoolRepository {
     return data ?? [];
   }
 
+  async findLiveVerifiedEmailsByUsers(
+    userIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const byUser = new Map<string, string[]>();
+    if (userIds.length === 0) return byUser;
+    const { data, error } = await this.supabase
+      .from('school_members')
+      .select('user_id, verified_email')
+      .in('user_id', userIds)
+      .is('left_at', null)
+      .not('verified_email', 'is', null);
+    if (error) throw new SupabaseQueryError(error);
+    for (const row of data ?? []) {
+      if (!row.verified_email) continue;
+      byUser.set(row.user_id, [
+        ...(byUser.get(row.user_id) ?? []),
+        row.verified_email,
+      ]);
+    }
+    return byUser;
+  }
+
   async findLiveMembership(
     schoolId: string,
     userId: string,

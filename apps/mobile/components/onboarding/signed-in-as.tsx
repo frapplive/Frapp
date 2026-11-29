@@ -4,7 +4,10 @@ import { useRouter } from "expo-router";
 import { SignetTokens } from "@repo/theme/signet";
 import { OnboardingPressable } from "@/components/onboarding/onboarding-pressable";
 import { useAuthSession } from "@/lib/auth-session";
-import { consumeRememberedInviteToken } from "@/lib/onboarding/invite-token";
+import {
+  consumeRememberedInviteToken,
+  rememberInviteToken,
+} from "@/lib/onboarding/invite-token";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
@@ -18,9 +21,13 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * whatever locks its controls, so a Join, a Create or a Delete can't start
  * under a session that is going away. A second call while one runs does
  * nothing.
+ *
+ * `keepInvite` is the invite card's "Sign in another way" (#5775): the invite
+ * stays remembered, unmarked, so sign-in sends the signed-out visitor straight
+ * back to its card and its ways in, and nothing joins until they tap one.
  */
 export function useOnboardingSignOut(): {
-  signOut: () => Promise<void>;
+  signOut: (options?: { keepInvite?: string }) => Promise<void>;
   signingOut: boolean;
 } {
   const router = useRouter();
@@ -29,21 +36,25 @@ export function useOnboardingSignOut(): {
   // A ref as well as the state: two taps in one frame both read the state
   // before it re-renders.
   const running = useRef(false);
-  const signOut = useCallback(async () => {
-    if (running.current) return;
-    running.current = true;
-    setSigningOut(true);
-    try {
-      consumeRememberedInviteToken();
-      await endSession();
-      // `signOut` drops the query cache itself (`lib/auth-session.tsx`), so
-      // every sign-out path gets it without each screen remembering to.
-      router.replace("/(auth)/sign-in");
-    } finally {
-      running.current = false;
-      setSigningOut(false);
-    }
-  }, [endSession, router]);
+  const signOut = useCallback(
+    async (options?: { keepInvite?: string }) => {
+      if (running.current) return;
+      running.current = true;
+      setSigningOut(true);
+      try {
+        consumeRememberedInviteToken();
+        if (options?.keepInvite) rememberInviteToken(options.keepInvite);
+        await endSession();
+        // `signOut` drops the query cache itself (`lib/auth-session.tsx`), so
+        // every sign-out path gets it without each screen remembering to.
+        router.replace("/(auth)/sign-in");
+      } finally {
+        running.current = false;
+        setSigningOut(false);
+      }
+    },
+    [endSession, router],
+  );
   return { signOut, signingOut };
 }
 

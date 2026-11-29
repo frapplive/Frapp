@@ -25,7 +25,19 @@ import { resolveRedirectPath } from "@/lib/auth/redirect";
  * `failed` is set when the sign-out throws, so a screen can say so; the button
  * re-enables only then; on success the page is already navigating away.
  */
-export function useSignOutToSignIn(returnTo?: string) {
+export function useSignOutToSignIn(
+  returnTo?: string,
+  {
+    landOnReturn = false,
+  }: {
+    /**
+     * Land on `returnTo` itself rather than on `/sign-in`: the invite card's
+     * "Sign in another way" (#5775), whose signed-out card is its own sign-in
+     * and offers every way in under the chapter.
+     */
+    landOnReturn?: boolean;
+  } = {},
+) {
   const [signingOut, setSigningOut] = useState(false);
   const [failed, setFailed] = useState(false);
   const { confirmDrop, confirmDropDialog } = useConfirmDropBulkUploads();
@@ -36,6 +48,10 @@ export function useSignOutToSignIn(returnTo?: string) {
     setFailed(false);
     try {
       await signOutCurrentSession({ scope: "local" });
+      if (landOnReturn && returnTo) {
+        window.location.assign(resolveRedirectPath(returnTo));
+        return;
+      }
       const url = new URL("/sign-in", window.location.origin);
       if (returnTo) {
         url.searchParams.set("redirectTo", resolveRedirectPath(returnTo));

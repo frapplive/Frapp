@@ -138,9 +138,18 @@ export function termsPromptErrorCopy(error: unknown): string {
  * acceptance and every such join carries it. The server records it only when
  * the user hasn't accepted the current version already.
  */
-export function joinRedeemBody(token: string): {
+export function joinRedeemBody(
+  token: string,
+  { checkExistingMember = false }: { checkExistingMember?: boolean } = {},
+): {
   token: string;
   accept_terms_privacy: true;
+  check_existing_member?: true;
 } {
-  return { token, accept_terms_privacy: true };
+  // "Already a member?" (#5775): a join's first press asks the API whether
+  // someone in the chapter looks like this person under another account;
+  // "Join as a new member" sends it without.
+  return checkExistingMember
+    ? { token, accept_terms_privacy: true, check_existing_member: true }
+    : { token, accept_terms_privacy: true };
 }

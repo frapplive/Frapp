@@ -29,6 +29,8 @@ const h = vi.hoisted(() => ({
   replace: vi.fn(),
   selectChapter: vi.fn(),
   toast: vi.fn(),
+  signOut: vi.fn(),
+  signOutReturnTo: null as unknown,
   phone: null as "ios" | "android" | null,
   search: new URLSearchParams(),
   auth: {
@@ -82,6 +84,17 @@ vi.mock("@/components/auth/signed-in-as", () => ({
   SignedInAs: ({ email }: { email: string | null }) => (
     <p>Signed in as {email}</p>
   ),
+}));
+vi.mock("@/components/auth/use-sign-out", () => ({
+  useSignOutToSignIn: (returnTo: string, options: unknown) => {
+    h.signOutReturnTo = { returnTo, options };
+    return {
+      signOut: h.signOut,
+      signingOut: false,
+      failed: false,
+      confirmDropDialog: null,
+    };
+  },
 }));
 vi.mock("@/lib/app-install", () => ({
   useAppInstall: () => ({
@@ -222,6 +235,7 @@ describe("the invite card, signed out (#5625)", () => {
       expect(h.redeem).toHaveBeenCalledWith({
         token: "tok-1",
         accept_terms_privacy: true,
+        check_existing_member: true,
       }),
     );
     await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/welcome"));
@@ -308,6 +322,7 @@ describe("the invite card, signed in (#5625)", () => {
       expect(h.redeem).toHaveBeenCalledWith({
         token: "tok-1",
         accept_terms_privacy: true,
+        check_existing_member: true,
       }),
     );
     await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/welcome"));
@@ -389,6 +404,71 @@ describe("the invite card, signed in (#5625)", () => {
     );
 
     await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/chat"));
+  });
+});
+
+describe("already a member under another account (#5775)", () => {
+  const POSSIBLE = {
+    statusCode: 409,
+    code: "invite.possible_existing_member",
+    message: "Kamryn Gavin is already a member of Phi Gamma Delta.",
+  };
+
+  beforeEach(() => {
+    signedIn();
+    h.search = new URLSearchParams("token=tok-1");
+  });
+
+  async function joinAndWarn() {
+    h.redeem.mockRejectedValueOnce(POSSIBLE);
+    render(<JoinWithInvite token="tok-1" />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Join chapter" }),
+    );
+    await screen.findByRole("heading", {
+      name: "Already a member? Sign in with your other account",
+    });
+  }
+
+  it("stops before joining, names who is already in, and opens nothing", async () => {
+    await joinAndWarn();
+
+    expect(
+      screen.getByText("Kamryn Gavin is already a member of Phi Gamma Delta."),
+    ).toBeTruthy();
+    expect(h.replace).not.toHaveBeenCalled();
+    expect(h.selectChapter).not.toHaveBeenCalled();
+    // Nothing failed: the funnel records no failed join.
+    expect(steps()).not.toContainEqual(
+      expect.objectContaining({ step: "join-failed" }),
+    );
+  });
+
+  it("signs out back to this card's ways in", async () => {
+    await joinAndWarn();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in another way" }));
+
+    expect(h.signOut).toHaveBeenCalledTimes(1);
+    expect(h.signOutReturnTo).toEqual({
+      returnTo: "/join?token=tok-1",
+      options: { landOnReturn: true },
+    });
+  });
+
+  it("joins a true namesake without asking again", async () => {
+    await joinAndWarn();
+    h.redeem.mockResolvedValueOnce({ chapterId: CHAPTER_ID, memberId: "m-2" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Join as a new member" }),
+    );
+
+    await waitFor(() =>
+      expect(h.redeem).toHaveBeenLastCalledWith({
+        token: "tok-1",
+        accept_terms_privacy: true,
+      }),
+    );
+    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/welcome"));
   });
 });
 

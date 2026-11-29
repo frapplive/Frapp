@@ -46,6 +46,8 @@ import type { IChapterRepository } from '#domain/repositories/chapter.repository
 import type { Chapter } from '#domain/entities/chapter.entity';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
+import { SCHOOL_REPOSITORY } from '#domain/repositories/school.repository.interface';
+import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 import type { Invite } from '#domain/entities/invite.entity';
 import type { Role } from '#domain/entities/role.entity';
 import type { Member } from '#domain/entities/member.entity';
@@ -93,6 +95,9 @@ describe('InviteService', () => {
   let mockEmailProvider: jest.Mocked<IEmailProvider>;
   let mockConfig: jest.Mocked<Pick<ConfigService, 'get'>>;
   let mockUserRepo: jest.Mocked<IUserRepository>;
+  let mockSchoolRepo: jest.Mocked<
+    Pick<ISchoolRepository, 'findLiveVerifiedEmailsByUsers'>
+  >;
   let mockChapterRepo: jest.Mocked<IChapterRepository>;
   let mockLegalAcceptance: jest.Mocked<
     Pick<LegalAcceptanceService, 'requireOrAccept'>
@@ -224,6 +229,9 @@ describe('InviteService', () => {
       anonymize: jest.fn(),
       compareAndSetWhatsNewSeen: jest.fn(),
     };
+    mockSchoolRepo = {
+      findLiveVerifiedEmailsByUsers: jest.fn().mockResolvedValue(new Map()),
+    };
     // #422: `resolveInviteRole` reads `chapters.default_invite_role_id`
     // through the chapter repository whenever the caller does not name a
     // role. Defaults to "no default configured", which is the pre-#422 world
@@ -274,6 +282,7 @@ describe('InviteService', () => {
         { provide: ConfigService, useValue: mockConfig },
         { provide: LegalAcceptanceService, useValue: mockLegalAcceptance },
         { provide: RbacService, useValue: mockRbac },
+        { provide: SCHOOL_REPOSITORY, useValue: mockSchoolRepo },
       ],
     }).compile();
 
@@ -1518,6 +1527,114 @@ describe('InviteService', () => {
   // #2302: every member accepts the Terms before they can post. The rule lives
   // in LegalAcceptanceService; what redeem owns is when it runs, and that a
   // refusal leaves the token usable.
+  describe('redeem asks "Already a member?" when the screen checks (#5775)', () => {
+    beforeEach(() => {
+      arrangeRedeem({
+        member: memberFixture({ id: 'member-new', user_id: 'user-2' }),
+      });
+      mockChapterRepo.findById.mockResolvedValue({
+        id: 'ch-1',
+        name: 'Sigma Chi',
+        default_invite_role_id: null,
+      } as Chapter);
+      mockUserRepo.findById.mockResolvedValue(
+        userFixture({
+          id: 'user-2',
+          display_name: 'Kamryn Gavin',
+          email: 'abc123@privaterelay.appleid.com',
+        }),
+      );
+      mockMemberRepo.findChapterMemberIdentities.mockResolvedValue([
+        { user_id: 'user-9', display_name: 'Kamryn  Gavin', role_ids: [] },
+        { user_id: 'user-8', display_name: 'Member', role_ids: [] },
+      ]);
+      mockUserRepo.findContactsByIds.mockResolvedValue([
+        { id: 'user-9', display_name: 'Kamryn Gavin', email: 'kg@gmail.com' },
+        { id: 'user-8', display_name: 'Member', email: 'k.gavin@uni.edu' },
+      ]);
+    });
+
+    it('refuses with the member’s name, before the token is used', async () => {
+      await expect(
+        service.redeem('test-uuid', 'user-2', true, { verifiedEmail: null }),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: {
+          code: 'invite.possible_existing_member',
+          message: 'Kamryn Gavin is already a member of Sigma Chi.',
+        },
+      });
+      expect(mockInviteRepo.markUsedAtomically).not.toHaveBeenCalled();
+      expect(mockMemberRepo.create).not.toHaveBeenCalled();
+      // No verified address, so no address is read.
+      expect(mockUserRepo.findContactsByIds).not.toHaveBeenCalled();
+      expect(
+        mockSchoolRepo.findLiveVerifiedEmailsByUsers,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('matches a verified address on a member’s school email, without naming the address', async () => {
+      mockUserRepo.findById.mockResolvedValue(
+        userFixture({ id: 'user-2', display_name: 'Member', email: '' }),
+      );
+      mockSchoolRepo.findLiveVerifiedEmailsByUsers.mockResolvedValue(
+        new Map([['user-8', ['K.Gavin@uni.edu']]]),
+      );
+      mockUserRepo.findContactsByIds.mockResolvedValue([]);
+
+      await expect(
+        service.redeem('test-uuid', 'user-2', true, {
+          verifiedEmail: 'k.gavin@uni.edu',
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'invite.possible_existing_member',
+          message: 'Someone with your email is already a member of Sigma Chi.',
+        },
+      });
+    });
+
+    it('joins a true namesake who chose to (no check sent)', async () => {
+      await expect(
+        service.redeem('test-uuid', 'user-2', true, null),
+      ).resolves.toEqual({ chapterId: 'ch-1', memberId: 'member-new' });
+      expect(mockMemberRepo.findChapterMemberIdentities).not.toHaveBeenCalled();
+    });
+
+    it('joins when nobody matches', async () => {
+      mockUserRepo.findById.mockResolvedValue(
+        userFixture({ id: 'user-2', display_name: 'Kamryn Smith' }),
+      );
+
+      await expect(
+        service.redeem('test-uuid', 'user-2', true, {
+          verifiedEmail: 'ks@example.com',
+        }),
+      ).resolves.toEqual({ chapterId: 'ch-1', memberId: 'member-new' });
+    });
+
+    it('joins when the members can’t be read: a warning never blocks', async () => {
+      mockMemberRepo.findChapterMemberIdentities.mockRejectedValue(
+        new Error('read failed'),
+      );
+
+      await expect(
+        service.redeem('test-uuid', 'user-2', true, { verifiedEmail: null }),
+      ).resolves.toEqual({ chapterId: 'ch-1', memberId: 'member-new' });
+    });
+
+    it('answers a dead token with 410 before any match is read', async () => {
+      mockInviteRepo.findByToken.mockResolvedValue(
+        inviteRow({ used_at: '2026-01-01T00:00:00.000Z' }),
+      );
+
+      await expect(
+        service.redeem('test-uuid', 'user-2', true, { verifiedEmail: null }),
+      ).rejects.toMatchObject({ status: 410 });
+      expect(mockMemberRepo.findChapterMemberIdentities).not.toHaveBeenCalled();
+    });
+  });
+
   describe('redeem requires the current Terms (#2302)', () => {
     const liveInvite = (): Invite =>
       inviteRow({

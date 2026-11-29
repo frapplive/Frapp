@@ -48,6 +48,14 @@ export interface ISchoolRepository {
   findVerifiedDomains(schoolIds: string[]): Promise<Map<string, string[]>>;
   /** The user's live memberships (no `left_at`), newest first. */
   findLiveMembershipsByUser(userId: string): Promise<SchoolMember[]>;
+  /**
+   * The school addresses these people verified and still hold (no `left_at`),
+   * by user id (#5775: the join screens' "Already a member?" match). People
+   * with none are absent.
+   */
+  findLiveVerifiedEmailsByUsers(
+    userIds: string[],
+  ): Promise<Map<string, string[]>>;
   /** The user's live membership at one school, or null. */
   findLiveMembership(
     schoolId: string,

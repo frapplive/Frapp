@@ -7,8 +7,10 @@ import { codeOf, statusOf } from "@repo/api-sdk";
 import {
   askForNewLinkCopy,
   deadInviteCopy,
+  EXISTING_MEMBER_COPY,
   joinErrorCopy,
   joinRedeemBody,
+  possibleExistingMemberLine,
   redeemChapterId,
   UNKNOWN_INVITE_COPY,
   useAccessibleChapters,
@@ -29,6 +31,8 @@ import {
 } from "@/lib/auth/join-visit";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { SignedInAs } from "@/components/auth/signed-in-as";
+import { TERMS_PROMPT_SIGN_OUT_FAILED } from "@/components/auth/terms-prompt";
+import { useSignOutToSignIn } from "@/components/auth/use-sign-out";
 import { useConfirmDropBulkUploads } from "@/components/backwork/bulk/use-confirm-drop-bulk-uploads";
 import { ErrorState, OfflineState } from "@/components/shared/async-states";
 import { Button } from "@/components/ui/button";
@@ -76,6 +80,11 @@ type SessionState = "checking" | "signed-out" | "ready" | "failed";
  *   own. The email code signs this tab in without leaving it.
  * - **Signed in.** The card and one Join. Someone already in the chapter is
  *   told so and offered it instead of a Join that would fail.
+ * - **Already a member under another account** (#5775). When the join finds
+ *   someone in the chapter with this person's full name or verified address,
+ *   it stops before joining: "Already a member? Sign in with your other
+ *   account", the member's name, **Sign in another way** (signs out, back to
+ *   this card's ways in) and **Join as a new member** for a true namesake.
  * - **Dead link** (expired, used, turned off). The card still names the
  *   chapter and its sender, and "Ask Paul for a new link" notifies them by
  *   name. Asking needs an account, so the sender knows who; signed out, the
@@ -128,6 +137,9 @@ export function JoinWithInvite({ token }: { token: string }) {
   // join, so the Join button never flashes before it presses itself.
   const [busy, setBusy] = useState(() => then === "join");
   const [joinError, setJoinError] = useState<string | null>(null);
+  // "Kamryn Gavin is already a member of Sigma Chi.": the join stopped to ask
+  // whether this is a second account (#5775).
+  const [existingLine, setExistingLine] = useState<string | null>(null);
   const [askOpen, setAskOpen] = useState(false);
   const [asked, setAsked] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
@@ -204,7 +216,7 @@ export function JoinWithInvite({ token }: { token: string }) {
   );
 
   const join = useCallback(
-    async (card: InviteDetails) => {
+    async (card: InviteDetails, { asNew = false } = {}) => {
       setBusy(true);
       setJoinError(null);
       try {
@@ -213,7 +225,9 @@ export function JoinWithInvite({ token }: { token: string }) {
           setBusy(false);
           return;
         }
-        const result = await redeem.mutateAsync(joinRedeemBody(token));
+        const result = await redeem.mutateAsync(
+          joinRedeemBody(token, { checkExistingMember: !asNew }),
+        );
         record({ step: "joined" });
         const chapterId = redeemChapterId(result) ?? card.chapter_id;
         await selectChapter(chapterId);
@@ -222,6 +236,14 @@ export function JoinWithInvite({ token }: { token: string }) {
         router.replace(WELCOME_PATH);
         router.refresh();
       } catch (error) {
+        // Someone in the chapter may be this person under another account:
+        // ask before joining. Nothing failed, so the funnel records nothing.
+        const existing = possibleExistingMemberLine(error);
+        if (existing) {
+          setExistingLine(existing);
+          setBusy(false);
+          return;
+        }
         // Already in, from another tab's join or an earlier visit: open it.
         if (statusOf(error) === 409) {
           await selectChapter(card.chapter_id);
@@ -325,6 +347,9 @@ export function JoinWithInvite({ token }: { token: string }) {
     setSessionState("checking");
     setAttempt((n) => n + 1);
   }, []);
+
+  const returnHere = joinPathWithoutThen(searchParams);
+  const otherAccount = useSignOutToSignIn(returnHere, { landOnReturn: true });
 
   const signedInAs = ready ? (
     <SignedInAs
@@ -527,6 +552,56 @@ export function JoinWithInvite({ token }: { token: string }) {
           record={record}
         />
         <TermsLine action="continuing" className="mt-4" />
+      </AuthScreen>
+    );
+  }
+
+  // ── A live link, signed in, maybe already in under another account ──────
+  if (existingLine) {
+    return (
+      <AuthScreen toggle={signedInAs} hero={<InviteHero details={invite} />}>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-base font-semibold text-foreground">
+              {EXISTING_MEMBER_COPY.title}
+            </h2>
+            <p className="text-sm text-muted-foreground">{existingLine}</p>
+          </div>
+          <Button
+            type="button"
+            className="h-11 w-full"
+            disabled={busy || otherAccount.signingOut}
+            onClick={() => void otherAccount.signOut()}
+          >
+            {EXISTING_MEMBER_COPY.signInOther}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-11 w-full"
+            disabled={busy || otherAccount.signingOut}
+            aria-busy={busy}
+            onClick={() => void join(invite, { asNew: true })}
+          >
+            {busy ? <Loader2 className="animate-spin" /> : null}
+            {busy
+              ? `Joining ${invite.chapter_name}…`
+              : EXISTING_MEMBER_COPY.joinAsNew}
+          </Button>
+          {otherAccount.failed ? (
+            <p role="alert" className="text-sm text-destructive">
+              {TERMS_PROMPT_SIGN_OUT_FAILED}
+            </p>
+          ) : null}
+          {joinError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {joinError}
+            </p>
+          ) : null}
+          <TermsLine action="joining" className="mt-1" />
+        </div>
+        {confirmDropDialog}
+        {otherAccount.confirmDropDialog}
       </AuthScreen>
     );
   }

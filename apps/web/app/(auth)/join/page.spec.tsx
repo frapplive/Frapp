@@ -433,6 +433,7 @@ describe("web join — the Terms line (#2302, #5625)", () => {
       expect(redeemMutate).toHaveBeenCalledWith({
         token: "invite-token-1",
         accept_terms_privacy: true,
+        check_existing_member: true,
       }),
     );
   });
@@ -522,9 +523,35 @@ describe("web join — invites for the verified address (#3776)", () => {
       expect(redeemMutate).toHaveBeenCalledWith({
         token: "emailed-token",
         accept_terms_privacy: true,
+        check_existing_member: true,
       }),
     );
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/welcome"));
+  });
+
+  it("hands a possible second account to the invite's card, marked to join (#5775)", async () => {
+    redeemMutate.mockRejectedValueOnce({
+      statusCode: 409,
+      code: "invite.possible_existing_member",
+      message: "Kamryn Gavin is already a member of Sigma Chi Alpha.",
+    });
+    pending.data = [OFFER];
+    renderPage();
+    await screen.findByText("You've been invited to Sigma Chi Alpha");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Join Sigma Chi Alpha" }),
+    );
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(
+        "/join?token=emailed-token&then=join",
+      ),
+    );
+    // The mark that lets the card carry on with the join.
+    expect(
+      JSON.parse(window.localStorage.getItem("frapp.join-then") ?? "{}"),
+    ).toMatchObject({ token: "emailed-token", then: "join" });
+    expect(screen.queryByText(/already a member of this chapter/)).toBeNull();
   });
 
   it("shows one Join, with the Terms line under it, and keeps the paste field behind a link (#5076)", async () => {
