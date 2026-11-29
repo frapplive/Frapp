@@ -51,7 +51,10 @@ import { isNavItemVisible } from "@/components/layout/protected-nav-item";
 import { useChapterTheme } from "@/lib/hooks/use-chapter-theme";
 import { useChapterModuleGate } from "@/lib/hooks/use-chapter-module-gate";
 import { useTenantKind } from "@/lib/hooks/use-tenant-kind";
-import { ChapterWizardGate } from "@/components/onboarding/chapter-wizard-gate";
+import {
+  ChapterDecisionPending,
+  ChapterWizardGate,
+} from "@/components/onboarding/chapter-wizard-gate";
 import { NoAccessRedirect } from "@/components/layout/no-access-redirect";
 import { CouncilRouteGate } from "@/components/layout/council-route-gate";
 import { TermsPromptGate } from "@/components/auth/terms-prompt";
@@ -138,7 +141,21 @@ type DashboardShellProps = {
 const PANEL_ENTER_MS = signetDarkTokens.motion.duration.context;
 const PANEL_EXIT_MS = signetDarkTokens.motion.duration.standard;
 
-export function DashboardShell(props: DashboardShellProps) {
+export function DashboardShell({
+  startsWithoutChapter = false,
+  ...props
+}: DashboardShellProps & {
+  /**
+   * The request's token names no chapter (`(dashboard)/layout.tsx`): the
+   * shell waits on `ChapterDecisionPending` instead of painting `/chat` for
+   * an account about to be sent to `/join` (#5077). Once the shell has
+   * rendered it never goes back to waiting.
+   */
+  startsWithoutChapter?: boolean;
+}) {
+  const [decided, setDecided] = useState(!startsWithoutChapter);
+  const settle = useCallback(() => setDecided(true), []);
+  if (!decided) return <ChapterDecisionPending onSettled={settle} />;
   return (
     // Find's dialog and the channel list's slot are the shell's, so the
     // sidebar, the drawer and the top bar all reach the same ones.
@@ -332,8 +349,9 @@ function Shell({
   // a row drawn from kept permissions isn't one a switched-off module then
   // takes back (#5049).
   const liveModuleGate = useChapterModuleGate();
-  const keptModules = useShellCached<{ enabled_modules?: unknown }>("chapter")
-    ?.enabled_modules;
+  const keptModules = useShellCached<{ enabled_modules?: unknown }>(
+    "chapter",
+  )?.enabled_modules;
   const keptModuleGate = useMemo(() => {
     if (!keptModules || typeof keptModules !== "object") return undefined;
     const modules = keptModules as Record<string, boolean>;

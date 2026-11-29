@@ -204,8 +204,15 @@ vi.mock("@/lib/stores/chapter-store", () => ({
 }));
 // Onboarding and Terms gates render their own dialogs off their own queries;
 // none is part of the shell's chrome contract.
+const { decision } = vi.hoisted(() => ({
+  decision: { settle: null as null | (() => void) },
+}));
 vi.mock("@/components/onboarding/chapter-wizard-gate", () => ({
   ChapterWizardGate: () => null,
+  ChapterDecisionPending: ({ onSettled }: { onSettled: () => void }) => {
+    decision.settle = onSettled;
+    return <p>deciding</p>;
+  },
 }));
 vi.mock("@/components/auth/terms-prompt", () => ({
   TermsPromptGate: () => null,
@@ -292,6 +299,17 @@ const chatPanel = (container: HTMLElement) =>
   container.querySelector("[data-chat-panel]") as HTMLElement | null;
 
 describe("DashboardShell", () => {
+  it("paints neither chat nor the route for a token with no chapter until the gate decides (#5077)", () => {
+    shell(<p>route content</p>, { startsWithoutChapter: true });
+    expect(screen.getByText("deciding")).toBeInTheDocument();
+    expect(screen.queryByText("route content")).toBeNull();
+    expect(screen.queryByRole("main")).toBeNull();
+
+    act(() => decision.settle?.());
+    expect(screen.getByText("route content")).toBeInTheDocument();
+    expect(screen.queryByText("deciding")).toBeNull();
+  });
+
   it("mounts the desktop app's runtime, which decides for itself where it runs (#4842)", () => {
     shell();
     expect(screen.getByTestId("desktop-runtime")).toBeInTheDocument();

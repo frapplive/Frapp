@@ -21,7 +21,13 @@ vi.mock("@/components/onboarding/chapter-wizard", () => ({
 }));
 
 const { chapters } = vi.hoisted(() => ({
-  chapters: { data: [] as unknown[], isSuccess: true, isFetching: false },
+  chapters: {
+    data: [] as unknown[],
+    isSuccess: true,
+    isFetching: false,
+    isError: false,
+    isPaused: false,
+  },
 }));
 const { invites, invitesCalls } = vi.hoisted(() => ({
   invites: {
@@ -29,6 +35,7 @@ const { invites, invitesCalls } = vi.hoisted(() => ({
     isSuccess: true,
     isError: false,
     isFetching: false,
+    isPaused: false,
   },
   invitesCalls: [] as Array<string | null>,
 }));
@@ -43,6 +50,7 @@ vi.mock("@repo/hooks", () => ({
           isSuccess: false,
           isError: false,
           isFetching: false,
+          isPaused: false,
         };
   },
 }));
@@ -67,7 +75,11 @@ vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ linkOnline: true }),
 }));
 
-import { ChapterWizardGate } from "@/components/onboarding/chapter-wizard-gate";
+import {
+  CHAPTER_DECISION_MAX_WAIT_MS,
+  ChapterDecisionPending,
+  ChapterWizardGate,
+} from "@/components/onboarding/chapter-wizard-gate";
 
 function chunkLoadError() {
   const error = new Error("Failed to load chunk chapter-wizard-a1b2c3.js");
@@ -80,10 +92,13 @@ beforeEach(() => {
   chapters.data = [];
   chapters.isSuccess = true;
   chapters.isFetching = false;
+  chapters.isError = false;
+  chapters.isPaused = false;
   invites.data = [];
   invites.isSuccess = true;
   invites.isError = false;
   invites.isFetching = false;
+  invites.isPaused = false;
   auth.userId = "user-1";
   invitesCalls.length = 0;
   replace.mockClear();
@@ -306,5 +321,84 @@ describe("an account with an invite waiting", () => {
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/join"));
     expect(screen.queryByText("chapter wizard")).toBeNull();
+  });
+});
+
+describe("before the shell, for a token that names no chapter (#5077)", () => {
+  function pending() {
+    const onSettled = vi.fn();
+    const view = render(<ChapterDecisionPending onSettled={onSettled} />);
+    return { onSettled, ...view };
+  }
+
+  it("goes to /join with an invite waiting, and never lets the shell (chat) paint", async () => {
+    invites.data = [{ token: "tok", chapterName: "Beta" }];
+    const { onSettled } = pending();
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/join"));
+    expect(onSettled).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toBeTruthy();
+  });
+
+  it("holds while either read is out", () => {
+    chapters.isSuccess = false;
+    const first = pending();
+    expect(first.onSettled).not.toHaveBeenCalled();
+    first.unmount();
+
+    chapters.isSuccess = true;
+    invites.data = undefined;
+    invites.isSuccess = false;
+    const second = pending();
+    expect(second.onSettled).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("hands over to the shell with no invite, where the gate opens setup", async () => {
+    const { onSettled } = pending();
+    await waitFor(() => expect(onSettled).toHaveBeenCalled());
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("hands over at once for an account that has a chapter after all", async () => {
+    chapters.data = [{ id: "c1" }];
+    const { onSettled } = pending();
+    await waitFor(() => expect(onSettled).toHaveBeenCalled());
+    expect(invitesCalls.every((id) => id === null)).toBe(true);
+  });
+
+  it("hands over on a Create a chapter visit without reading invites", async () => {
+    search.value = "setup=chapter";
+    invites.data = [{ token: "tok", chapterName: "Beta" }];
+    const { onSettled } = pending();
+    await waitFor(() => expect(onSettled).toHaveBeenCalled());
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("never locks anyone out: a failed or paused read hands over", async () => {
+    chapters.isSuccess = false;
+    chapters.isError = true;
+    const failed = pending();
+    await waitFor(() => expect(failed.onSettled).toHaveBeenCalled());
+    failed.unmount();
+
+    chapters.isError = false;
+    chapters.isPaused = true;
+    const paused = pending();
+    await waitFor(() => expect(paused.onSettled).toHaveBeenCalled());
+  });
+
+  it("hands over after the longest wait if a read never answers", () => {
+    vi.useFakeTimers();
+    try {
+      chapters.isSuccess = false;
+      const { onSettled } = pending();
+      vi.advanceTimersByTime(CHAPTER_DECISION_MAX_WAIT_MS - 1);
+      expect(onSettled).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(onSettled).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SegmentError } from "@/components/shared/segment-error";
+import { SkeletonText } from "@/components/shared/async-states";
 import { asArray } from "@/lib/utils";
 
 /**
@@ -307,5 +308,95 @@ export function ChapterWizardGate() {
     <ChapterWizardBoundary onDismiss={() => setDismissed(true)}>
       <ChapterWizard onComplete={() => setOpen(false)} />
     </ChapterWizardBoundary>
+  );
+}
+
+/**
+ * How long the pending screen may hold before the shell renders anyway. The
+ * reads behind the decision normally answer in well under a second; this
+ * only keeps a stalled one from leaving a member on a skeleton.
+ */
+export const CHAPTER_DECISION_MAX_WAIT_MS = 8_000;
+
+/**
+ * What a signed-in account whose token names no chapter sees before the
+ * shell (#5077): a blank page with a loading line, instead of `/chat`.
+ *
+ * An account with no chapter used to get `/chat` painted for half a second
+ * while `GET /v1/chapters` and then `GET /v1/invites/mine` were in flight,
+ * and only then did {@link ChapterWizardGate} send it to `/join` or open the
+ * wizard over it. The server layout knows from the token, before anything
+ * paints, that this account has no chapter picked
+ * (`(dashboard)/layout.tsx`), so the shell starts here instead. This makes
+ * the same two reads the gate makes, from the same cache:
+ * - an invite waiting goes straight to `/join`, and this screen stays until
+ *   the shell unmounts, so chat never shows;
+ * - otherwise (a chapter after all, which a member with several and none
+ *   picked has, no invite, a Create a chapter visit, a read that failed or
+ *   is paused offline, or {@link CHAPTER_DECISION_MAX_WAIT_MS}) it calls
+ *   `onSettled` and the shell renders, where the gate opens the wizard as
+ *   before. A failed read never locks anyone out.
+ */
+export function ChapterDecisionPending({
+  onSettled,
+}: {
+  onSettled: () => void;
+}) {
+  const chaptersQuery = useAccessibleChapters();
+  const authUserId = useAuthUserId();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const choseCreate = isCreateChapterVisit(searchParams.toString());
+
+  const chaptersRead = chaptersQuery.isSuccess && !chaptersQuery.isFetching;
+  const hasChapter =
+    chaptersRead && asArray<unknown>(chaptersQuery.data).length > 0;
+  const noChapters =
+    chaptersRead && asArray<unknown>(chaptersQuery.data).length === 0;
+  const chaptersUnread = chaptersQuery.isError || chaptersQuery.isPaused;
+
+  const checkInvites = noChapters && !choseCreate;
+  const pendingInvites = usePendingInvites(checkInvites ? authUserId : null);
+  const invitesRead =
+    !pendingInvites.isFetching &&
+    (pendingInvites.isSuccess || pendingInvites.isError);
+  const inviteWaiting =
+    checkInvites &&
+    invitesRead &&
+    asArray<unknown>(pendingInvites.data).length > 0;
+
+  const settled =
+    hasChapter ||
+    chaptersUnread ||
+    (noChapters && choseCreate) ||
+    (checkInvites &&
+      ((invitesRead && !inviteWaiting) || pendingInvites.isPaused));
+
+  useEffect(() => {
+    if (inviteWaiting) router.replace("/join");
+  }, [inviteWaiting, router]);
+
+  useEffect(() => {
+    if (settled) onSettled();
+  }, [settled, onSettled]);
+
+  useEffect(() => {
+    if (inviteWaiting) return;
+    const timer = window.setTimeout(onSettled, CHAPTER_DECISION_MAX_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [inviteWaiting, onSettled]);
+
+  return (
+    <div className="flex min-h-dvh bg-background px-6 pt-24">
+      <div
+        role="status"
+        aria-busy="true"
+        aria-live="polite"
+        className="mx-auto w-full max-w-[400px]"
+      >
+        <span className="sr-only">Loading your chapter…</span>
+        <SkeletonText lines={3} />
+      </div>
+    </div>
   );
 }
