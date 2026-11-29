@@ -515,7 +515,7 @@ describe('RushBidService (#5973)', () => {
 
     it('previews without confirming, then confirms on the tap', async () => {
       const token = await recorded();
-      await expect(service.previewByToken(token)).resolves.toEqual({
+      await expect(service.previewByToken(token, LATER)).resolves.toEqual({
         chapter_name: 'FIJI',
         recorded_by_name: 'Chris',
         expires_at: '2026-12-01T15:00:00.000Z',

@@ -158,7 +158,12 @@ describe('ChatTimeoutService', () => {
           category: CHAT_TIMEOUT_NOTIFICATION_CATEGORY,
         }),
       );
-      expect(result.member_id).toBe(MEMBER.brother);
+      // Judged at `now`, not the wall clock: this until is long past (#6250).
+      expect(result).toEqual({
+        member_id: MEMBER.brother,
+        until: '2026-11-25T16:00:00.000Z',
+        reason: 'spamming #general',
+      });
     });
 
     it('keeps the reason out of the audit row, which Logs readers see', async () => {
@@ -264,6 +269,34 @@ describe('ChatTimeoutService', () => {
         CHAPTER_ID,
         expect.objectContaining({ title: 'Timeout lifted' }),
       );
+    });
+
+    it('answers the timeout that replaced it when another officer got there first', async () => {
+      memberRepo.clearChatTimeout.mockResolvedValue(null);
+      members = members.map((m) =>
+        m.id === MEMBER.brother
+          ? {
+              ...m,
+              chat_timeout_until: '2026-11-25T18:00:00.000Z',
+              chat_timeout_reason: 'again',
+            }
+          : m,
+      );
+      // Judged at `now`, not the wall clock (#6250).
+      await expect(
+        service.lift({
+          chapterId: CHAPTER_ID,
+          memberId: MEMBER.brother,
+          actorUserId: USER.vicePresident,
+          now: NOW,
+        }),
+      ).resolves.toEqual({
+        member_id: MEMBER.brother,
+        until: '2026-11-25T18:00:00.000Z',
+        reason: 'again',
+      });
+      expect(auditLog.record).not.toHaveBeenCalled();
+      expect(notifications.notifyUser).not.toHaveBeenCalled();
     });
 
     it('leaves one already over to the sweep', async () => {
