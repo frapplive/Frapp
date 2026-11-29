@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { readActiveChapterClaim } from "./active-chapter-claim";
+import {
+  readActiveChapterClaim,
+  tokenStartsWithoutChapter,
+} from "./active-chapter-claim";
 
 const b64url = (obj: Record<string, unknown>) =>
   Buffer.from(JSON.stringify(obj)).toString("base64url");
@@ -9,7 +12,12 @@ const jwt = (payload: Record<string, unknown>) =>
 describe("readActiveChapterClaim", () => {
   it("returns the claim from a well-formed token", () => {
     expect(
-      readActiveChapterClaim(jwt({ sub: "u", active_chapter_id: "3d95bcb8-39dc-48c1-9c71-ec3842241561" })),
+      readActiveChapterClaim(
+        jwt({
+          sub: "u",
+          active_chapter_id: "3d95bcb8-39dc-48c1-9c71-ec3842241561",
+        }),
+      ),
     ).toBe("3d95bcb8-39dc-48c1-9c71-ec3842241561");
   });
 
@@ -33,5 +41,22 @@ describe("readActiveChapterClaim", () => {
     // 'ĝ' forces multi-byte UTF-8 and an unpadded length.
     const token = jwt({ name: "Σ ĝ", active_chapter_id: "chap-Σ" });
     expect(readActiveChapterClaim(token)).toBe("chap-Σ");
+  });
+});
+
+describe("tokenStartsWithoutChapter (#5077)", () => {
+  it("is true only for a signed-in token that names no chapter", () => {
+    expect(tokenStartsWithoutChapter(jwt({ sub: "u" }))).toBe(true);
+    expect(
+      tokenStartsWithoutChapter(jwt({ sub: "u", active_chapter_id: "c1" })),
+    ).toBe(false);
+  });
+
+  it("is false for no token or an unreadable one, so the shell paints at once", () => {
+    expect(tokenStartsWithoutChapter(null)).toBe(false);
+    expect(tokenStartsWithoutChapter("not-a-jwt")).toBe(false);
+    expect(tokenStartsWithoutChapter(jwt({ active_chapter_id: "c1" }))).toBe(
+      false,
+    );
   });
 });

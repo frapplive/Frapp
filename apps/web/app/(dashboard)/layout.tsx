@@ -18,10 +18,7 @@ import {
 } from "@/lib/chat/members-panel";
 import { ChapterAccentStyle } from "@/lib/theme/chapter-accent-style";
 import { readCachedAccentPaint } from "@/lib/theme/server-accent";
-import {
-  readActiveChapterClaim,
-  readAuthSubjectClaim,
-} from "@/lib/auth/active-chapter-claim";
+import { tokenStartsWithoutChapter } from "@/lib/auth/active-chapter-claim";
 import { readAccessTokenFromCookies } from "@/lib/auth/access-token-cookie";
 
 export default async function DashboardLayout({
@@ -61,10 +58,9 @@ export default async function DashboardLayout({
   // sees chat flash first (#5077). Nearly every member's token names their
   // chapter and never waits. Decoded, not verified: it only picks what paints
   // first, and the API decides everything else.
-  const token = readAccessTokenFromCookies(cookieStore.getAll());
-  const startsWithoutChapter =
-    readAuthSubjectClaim(token) !== null &&
-    readActiveChapterClaim(token) === null;
+  const startsWithoutChapter = tokenStartsWithoutChapter(
+    readAccessTokenFromCookies(cookieStore.getAll()),
+  );
 
   // Presence is published for as long as the app is open on any dashboard
   // route, not only while the Directory is mounted — otherwise the dot would

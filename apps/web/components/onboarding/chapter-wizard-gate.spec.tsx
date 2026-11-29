@@ -26,7 +26,9 @@ const { chapters } = vi.hoisted(() => ({
     isSuccess: true,
     isFetching: false,
     isError: false,
-    isPaused: false,
+    isPending: false,
+    fetchStatus: "idle",
+    failureCount: 0,
   },
 }));
 const { invites, invitesCalls } = vi.hoisted(() => ({
@@ -35,7 +37,9 @@ const { invites, invitesCalls } = vi.hoisted(() => ({
     isSuccess: true,
     isError: false,
     isFetching: false,
-    isPaused: false,
+    isPending: false,
+    fetchStatus: "idle",
+    failureCount: 0,
   },
   invitesCalls: [] as Array<string | null>,
 }));
@@ -50,7 +54,9 @@ vi.mock("@repo/hooks", () => ({
           isSuccess: false,
           isError: false,
           isFetching: false,
-          isPaused: false,
+          isPending: true,
+          fetchStatus: "idle",
+          failureCount: 0,
         };
   },
 }));
@@ -93,12 +99,16 @@ beforeEach(() => {
   chapters.isSuccess = true;
   chapters.isFetching = false;
   chapters.isError = false;
-  chapters.isPaused = false;
+  chapters.isPending = false;
+  chapters.fetchStatus = "idle";
+  chapters.failureCount = 0;
   invites.data = [];
   invites.isSuccess = true;
   invites.isError = false;
   invites.isFetching = false;
-  invites.isPaused = false;
+  invites.isPending = false;
+  invites.fetchStatus = "idle";
+  invites.failureCount = 0;
   auth.userId = "user-1";
   invitesCalls.length = 0;
   replace.mockClear();
@@ -375,17 +385,63 @@ describe("before the shell, for a token that names no chapter (#5077)", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it("never locks anyone out: a failed or paused read hands over", async () => {
+  it("never locks anyone out: a chapters read that failed once, errored or is paused hands over", async () => {
     chapters.isSuccess = false;
+    chapters.failureCount = 1;
+    const retrying = pending();
+    await waitFor(() => expect(retrying.onSettled).toHaveBeenCalled());
+    retrying.unmount();
+
+    chapters.failureCount = 0;
     chapters.isError = true;
     const failed = pending();
     await waitFor(() => expect(failed.onSettled).toHaveBeenCalled());
     failed.unmount();
 
     chapters.isError = false;
-    chapters.isPaused = true;
+    chapters.isPending = true;
+    chapters.fetchStatus = "paused";
     const paused = pending();
     await waitFor(() => expect(paused.onSettled).toHaveBeenCalled());
+  });
+
+  it("never locks anyone out on the invites read either", async () => {
+    invites.data = undefined;
+    invites.isSuccess = false;
+    invites.isError = true;
+    const failed = pending();
+    await waitFor(() => expect(failed.onSettled).toHaveBeenCalled());
+    failed.unmount();
+
+    invites.isError = false;
+    invites.isPending = true;
+    invites.fetchStatus = "paused";
+    const paused = pending();
+    await waitFor(() => expect(paused.onSettled).toHaveBeenCalled());
+  });
+
+  it("decides nothing from a cached [] whose refetch is out (#5078)", () => {
+    chapters.isFetching = true;
+    invites.data = [{ token: "tok", chapterName: "Beta" }];
+    const { onSettled } = pending();
+    expect(onSettled).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("never hands over while an invite is waiting, even offline or past the longest wait", () => {
+    vi.useFakeTimers();
+    try {
+      invites.data = [{ token: "tok", chapterName: "Beta" }];
+      // A refetch of the cached [] failed once: the chapters read reads as
+      // stalled, which alone would hand over.
+      chapters.failureCount = 1;
+      const { onSettled } = pending();
+      vi.advanceTimersByTime(CHAPTER_DECISION_MAX_WAIT_MS * 2);
+      expect(onSettled).not.toHaveBeenCalled();
+      expect(replace).toHaveBeenCalledWith("/join");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("hands over after the longest wait if a read never answers", () => {

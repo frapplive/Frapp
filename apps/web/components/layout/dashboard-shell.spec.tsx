@@ -203,7 +203,9 @@ vi.mock("@/lib/stores/chapter-store", () => ({
   ) => selector({ activeChapterId: "chap-1" }),
 }));
 // Onboarding and Terms gates render their own dialogs off their own queries;
-// none is part of the shell's chrome contract.
+// none is part of the shell's chrome contract. The exception is the pending
+// screen (#5077): for a token with no chapter it is the shell's whole first
+// paint, so the mock hands its `onSettled` to the test.
 const { decision } = vi.hoisted(() => ({
   decision: { settle: null as null | (() => void) },
 }));
