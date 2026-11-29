@@ -32,6 +32,7 @@ import type { QueryKey } from "@tanstack/react-query";
 import {
   currentChapterQueryKey,
   eventsQueryKey,
+  keptEventList,
   myPermissionsQueryKey,
   rosterQueryKey,
 } from "@repo/hooks";
@@ -99,57 +100,16 @@ function chapterHead(data: unknown): unknown {
   };
 }
 
-/**
- * The fields the Calendar's list draws and files a row by (its line, its
- * timing, its series, who it's for). An event's notes, agenda, description,
- * attachments and check-in zone are left out: the list never reads them, and
- * the detail sheet loads its own copy (Paul, 2026-11-26: "leave out anything
- * sensitive").
- */
-const EVENT_LIST_FIELDS = [
-  "id",
-  "name",
-  "location",
-  "start_time",
-  "end_time",
-  "timing",
-  "start_date",
-  "end_date",
-  "is_tentative",
-  "calendar_only",
-  "recurrence_rule",
-  "parent_event_id",
-  "event_type_id",
-  "point_value",
-  "check_in_opens_minutes",
-  "is_mandatory",
-  "required_role_ids",
-  "optional_role_ids",
-  "excluded_role_ids",
-  "others_invited",
-  "attendance_picks",
-] as const;
-
-/** The events list, each row cut to {@link EVENT_LIST_FIELDS}. */
-function eventList(data: unknown): unknown {
-  if (!Array.isArray(data)) return undefined;
-  return data.map((event: unknown) => {
-    if (!event || typeof event !== "object") return event;
-    const row = event as Record<string, unknown>;
-    const kept: Record<string, unknown> = {};
-    for (const field of EVENT_LIST_FIELDS) {
-      if (field in row) kept[field] = row[field];
-    }
-    return kept;
-  });
-}
-
 /** The queries kept. */
 export const SHELL_QUERY_PARTS: readonly ShellQueryPart[] = [
   { name: "roster", key: (c) => rosterQueryKey(c) },
   { name: "permissions", key: (c) => myPermissionsQueryKey(c) },
   { name: "chapter", key: (c) => currentChapterQueryKey(c), keep: chapterHead },
-  { name: "events", key: (c) => eventsQueryKey(c), keep: eventList },
+  {
+    name: "events",
+    key: (c) => eventsQueryKey(c),
+    keep: (data) => keptEventList(data),
+  },
 ];
 
 /** The member's own name and photo, the one identity row (never `["user","me"]`). */

@@ -79,7 +79,12 @@ export const ME_KEY = "frapp.firstpaint.me";
  */
 export const FIRST_PAINT_FORMAT = 2;
 
-type ScopedPart = "channels" | "blocks" | "tails";
+/**
+ * The parts kept under a member and chapter. `roster` and `events` are the
+ * shell's rows (`kept-shell.ts`): read, never seeded, but filed under this
+ * prefix so `forgetFirstPaint` drops them with the rest.
+ */
+type ScopedPart = "channels" | "blocks" | "tails" | "roster" | "events";
 
 export interface KeptAnswer<T> {
   cachedAt: number;
