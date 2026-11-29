@@ -24,6 +24,7 @@ import {
 import {
   RELEASE_NOTE_AREAS,
   releaseNoteArea,
+  releaseNoteChangesByDate,
   WHATS_NEW_PREVIEW_LIMIT,
   whatsNewPreview,
 } from "./release-note-areas";
@@ -527,6 +528,13 @@ describe("releaseNoteArea", () => {
     );
   });
 
+  it("doesn't read the verb \"points you to\" as Points", () => {
+    expect(
+      releaseNoteArea("The dashboard now points you to the app.").area,
+    ).toBe("chapter");
+    expect(releaseNoteArea("You earn 10 points.").area).toBe("points");
+  });
+
   it("falls back to the chapter's mark, labelled Frapp", () => {
     expect(releaseNoteArea("The app opens faster.")).toEqual({
       area: "chapter",
@@ -571,31 +579,69 @@ describe("whatsNewPreview", () => {
     phone: [`${date} phone`],
     ...extra,
   });
+  const lines = (preview: ReturnType<typeof whatsNewPreview>) =>
+    preview.changes.map((change) => change.line);
 
-  it("takes the newest changes in place order, and counts the rest", () => {
-    const preview = whatsNewPreview([note("2026-11-29"), note("2026-11-28")]);
-    expect(preview.changes).toEqual([
-      { date: "2026-11-29", place: "everywhere", line: "2026-11-29 both" },
-      { date: "2026-11-29", place: "web", line: "2026-11-29 web" },
-      { date: "2026-11-29", place: "phone", line: "2026-11-29 phone" },
+  it("leads with changes for both and for the asking app, newest first", () => {
+    const notes = [note("2026-11-29"), note("2026-11-28")];
+    const web = whatsNewPreview(notes, "web");
+    expect(lines(web)).toEqual([
+      "2026-11-29 both",
+      "2026-11-29 web",
+      "2026-11-28 both",
     ]);
-    expect(preview.more).toBe(3);
-  });
-
-  it("leads with the lines this update brought when an entry grew", () => {
-    const preview = whatsNewPreview([note("2026-11-29")], ["2026-11-29 phone"]);
-    expect(preview.changes.map((change) => change.line)).toEqual([
+    expect(web.more).toBe(3);
+    expect(lines(whatsNewPreview(notes, "phone"))).toEqual([
+      "2026-11-29 both",
       "2026-11-29 phone",
+      "2026-11-28 both",
     ]);
-    expect(preview.more).toBe(0);
   });
 
-  it("is everything when an entry is new as a whole", () => {
+  it("falls back to the other app's changes when there is room", () => {
+    const preview = whatsNewPreview([note("2026-11-29")], "phone");
+    expect(preview.changes.map((change) => change.place)).toEqual([
+      "everywhere",
+      "phone",
+      "web",
+    ]);
+  });
+
+  it("puts the lines this update brought first, and hides none", () => {
+    const grown = note("2026-11-29", {
+      changes: ["a", "b", "c"],
+      web: [],
+      phone: ["fresh"],
+    });
+    const preview = whatsNewPreview([grown], "web", ["fresh"]);
+    // A lower place rank never beats freshness, and the older lines stay in
+    // the glance: "fresh" can run ahead of what this device showed.
+    expect(lines(preview)).toEqual(["fresh", "a", "b"]);
+    expect(preview.more).toBe(1);
+  });
+
+  it("is everything, in place order, when an entry is new as a whole", () => {
     const preview = whatsNewPreview(
       [note("2026-11-29")],
+      "web",
       ["2026-11-29 both", "2026-11-29 web", "2026-11-29 phone"],
       WHATS_NEW_PREVIEW_LIMIT,
     );
     expect(preview.changes).toHaveLength(3);
+  });
+});
+
+describe("releaseNoteChangesByDate", () => {
+  it("groups under each date, newest first, keeping order within a date", () => {
+    expect(
+      releaseNoteChangesByDate([
+        { date: "2026-11-28", place: "everywhere", line: "old" },
+        { date: "2026-11-29", place: "everywhere", line: "a" },
+        { date: "2026-11-29", place: "web", line: "b" },
+      ]).map((group) => [group.date, group.changes.map((c) => c.line)]),
+    ).toEqual([
+      ["2026-11-29", ["a", "b"]],
+      ["2026-11-28", ["old"]],
+    ]);
   });
 });

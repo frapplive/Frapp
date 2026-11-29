@@ -86,7 +86,7 @@ export const RELEASE_NOTE_AREAS: readonly AreaRule[] = Object.freeze([
     label: "Recruitment",
     words: /\b(rush|recruitment|recruiting|prospects?|bids?)\b/i,
   },
-  { area: "points", label: "Points", words: /\b(points?|leaderboard)\b/i },
+  { area: "points", label: "Points", words: /\b(points?(?! (you|to|at)\b)|leaderboard)\b/i },
   {
     area: "billing",
     label: "Dues",
@@ -152,23 +152,60 @@ export interface ReleaseNoteChange {
 export const WHATS_NEW_PREVIEW_LIMIT = 3;
 
 /**
- * The changes the dialog and sheet lead with, newest first in each entry's
- * place order, and how many more the full page holds. Where an entry sets
- * lines apart as new with this update ({@link freshReleaseNoteLines}), only
- * those count: the rest were shown before.
+ * The changes the dialog and sheet lead with, and how many more the full page
+ * holds. `here` is the app asking. The order is the member's news first:
+ *
+ * 1. lines this update brought, where an entry grew
+ *    ({@link freshReleaseNoteLines}), so a day that gained a line leads with
+ *    it;
+ * 2. then changes for both apps and for `here`, before the other app's, so a
+ *    phone's glance isn't spent on web-only changes;
+ * 3. then newest entry first, each in its place order.
+ *
+ * It ranks and never filters: "fresh" is new since this device last loaded,
+ * which can run ahead of what it last showed (a load where the dialog stood
+ * down), so a line set apart as old may never have been seen here. Every
+ * line stays reachable, at worst behind See all updates.
  */
 export function whatsNewPreview(
   notes: readonly ReleaseNote[],
+  here: Exclude<ReleaseNotePlace, "everywhere">,
   fresh: readonly string[] = [],
   limit = WHATS_NEW_PREVIEW_LIMIT,
 ): { changes: ReleaseNoteChange[]; more: number } {
-  const all = notes.flatMap((note) => {
-    const marked = freshReleaseNoteLines(note, fresh);
-    return releaseNoteGroups(note).flatMap((group) =>
-      group.lines
-        .filter((line) => marked.size === 0 || marked.has(line))
-        .map((line) => ({ date: note.date, place: group.place, line })),
-    );
-  });
-  return { changes: all.slice(0, limit), more: Math.max(0, all.length - limit) };
+  const placeRank = (place: ReleaseNotePlace) =>
+    place === "everywhere" || place === here ? 0 : 1;
+  const ranked = notes
+    .flatMap((note) => {
+      const marked = freshReleaseNoteLines(note, fresh);
+      return releaseNoteGroups(note).flatMap((group) =>
+        group.lines.map((line) => ({
+          change: { date: note.date, place: group.place, line },
+          rank: (marked.has(line) ? 0 : 2) + placeRank(group.place),
+        })),
+      );
+    })
+    // Stable: equal ranks keep newest-first, place order.
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ change }) => change);
+  return {
+    changes: ranked.slice(0, limit),
+    more: Math.max(0, ranked.length - limit),
+  };
+}
+
+/**
+ * Changes grouped under their entry's date, newest date first, for the
+ * dialog and sheet to label each run of cards with its day, as the page does.
+ */
+export function releaseNoteChangesByDate(
+  changes: readonly ReleaseNoteChange[],
+): { date: string; changes: ReleaseNoteChange[] }[] {
+  const byDate = new Map<string, ReleaseNoteChange[]>();
+  for (const change of changes) {
+    byDate.set(change.date, [...(byDate.get(change.date) ?? []), change]);
+  }
+  return [...byDate.entries()]
+    .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
+    .map(([date, list]) => ({ date, changes: list }));
 }

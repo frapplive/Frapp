@@ -14,6 +14,8 @@ import {
   RELEASE_NOTES,
   accountHasSeenNewest,
   decideWhatsNew,
+  formatReleaseNoteDate,
+  releaseNoteChangesByDate,
   type ReleaseNote,
   whatsNewPreview,
 } from "@repo/validation";
@@ -25,6 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EYEBROW } from "@/components/ui/typography";
 import { ReleaseNoteChangeCard } from "@/components/whats-new/release-note-change-card";
 import { isWelcomeDue } from "@/lib/onboarding/welcome-due";
 import { useChapterStore } from "@/lib/stores/chapter-store";
@@ -52,8 +55,9 @@ import {
  * browser feeds it. Mounted in the dashboard shell.
  *
  * A small dialog, closed by Esc, the X or a click outside, that glances at
- * what this browser hasn't shown: the first few changes as cards
- * (`whatsNewPreview`, the same cards the page draws) and a link to the rest.
+ * what this browser hasn't shown: the first few changes as cards under their
+ * dates (`whatsNewPreview`, the same cards the page draws, web's own and the
+ * latest deploy's first) and a link to the rest.
  * The page at `/whats-new` is the one full list (#5571: one surface, not the
  * same content twice).
  *
@@ -190,7 +194,7 @@ export function WhatsNewHost() {
 
   if (!shown) return null;
   const close = () => setShown(null);
-  const preview = whatsNewPreview(shown, fresh);
+  const preview = whatsNewPreview(shown, "web", fresh);
 
   return (
     <Dialog
@@ -207,16 +211,30 @@ export function WhatsNewHost() {
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-6">
-          <ul className="space-y-2">
-            {preview.changes.map((change) => (
-              <ReleaseNoteChangeCard
-                key={`${change.date}-${change.line}`}
-                line={change.line}
-                place={change.place}
-                showPlace
-              />
-            ))}
-          </ul>
+          {releaseNoteChangesByDate(preview.changes).map((day) => (
+            <section
+              key={day.date}
+              aria-labelledby={`whats-new-dialog-${day.date}`}
+              className="space-y-2"
+            >
+              <h3
+                id={`whats-new-dialog-${day.date}`}
+                className={`${EYEBROW} text-muted`}
+              >
+                {formatReleaseNoteDate(day.date)}
+              </h3>
+              <ul className="space-y-2">
+                {day.changes.map((change) => (
+                  <ReleaseNoteChangeCard
+                    key={change.line}
+                    line={change.line}
+                    place={change.place}
+                    showPlace
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
           {/*
             No Got it: the X, Esc and a click outside close a read-only
             dialog, and a button would be a second close (components.md

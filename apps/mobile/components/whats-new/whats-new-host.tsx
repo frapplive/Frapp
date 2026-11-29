@@ -11,6 +11,8 @@ import {
   RELEASE_NOTES,
   accountHasSeenNewest,
   decideWhatsNew,
+  formatReleaseNoteDate,
+  releaseNoteChangesByDate,
   type ReleaseNote,
   whatsNewPreview,
 } from "@repo/validation";
@@ -25,6 +27,7 @@ import {
   useSheetClose,
   useTallSheetProps,
 } from "@/components/sheet-scaffold";
+import { SectionHeader } from "@/components/list-section";
 import { ReleaseNoteChangeCard } from "@/components/whats-new/release-note-change-card";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { isWelcomeDueForMember } from "@/lib/onboarding/welcome-due";
@@ -51,8 +54,9 @@ import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
  * launch jumped into), with the X pinned in its header
  * (`spec/ui/design-system/components.md` § Surface size). It also closes by a
  * swipe, Android back and VoiceOver's escape. It glances at what this phone
- * hasn't shown: the first few changes as cards (`whatsNewPreview`, the same
- * cards the screen draws) and See all updates, which opens Settings → What's
+ * hasn't shown: the first few changes as cards under their dates
+ * (`whatsNewPreview`, the same cards the screen draws, the phone's own and
+ * the latest update's first) and See all updates, which opens Settings → What's
  * new, the one full list (#5571: one surface, not the same content twice;
  * web's dialog does the same).
  *
@@ -152,7 +156,7 @@ export function WhatsNewHost() {
     recordOnAccount(shown.record);
   }, [shown, recordOnAccount]);
 
-  const preview = whatsNewPreview(shown?.notes ?? [], fresh);
+  const preview = whatsNewPreview(shown?.notes ?? [], "phone", fresh);
 
   return (
     <BottomSheetModal
@@ -176,13 +180,18 @@ export function WhatsNewHost() {
         <View style={styles.stickyHeader}>
           <TallSheetHeader title="What's new" onClose={closeSheet} />
         </View>
-        {preview.changes.map((change) => (
-          <ReleaseNoteChangeCard
-            key={`${change.date}-${change.line}`}
-            line={change.line}
-            place={change.place}
-            showPlace
-          />
+        {releaseNoteChangesByDate(preview.changes).map((day) => (
+          <View key={day.date} style={styles.day}>
+            <SectionHeader>{formatReleaseNoteDate(day.date)}</SectionHeader>
+            {day.changes.map((change) => (
+              <ReleaseNoteChangeCard
+                key={change.line}
+                line={change.line}
+                place={change.place}
+                showPlace
+              />
+            ))}
+          </View>
         ))}
         {shown ? (
           <Pressable
@@ -216,6 +225,9 @@ function createStyles(tokens: SignetTokens) {
     body: {
       paddingHorizontal: tokens.spacing.lg,
       paddingBottom: tokens.spacing.xl,
+      gap: tokens.spacing.sm,
+    },
+    day: {
       gap: tokens.spacing.sm,
     },
     // A text link sized to its words (rulebook § 7: no full-width button),

@@ -17,7 +17,7 @@ import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
  * bullets. The lines true on both come first; the web-only
  * and phone-only ones follow under a Web and a Mobile subheading
  * (`releaseNoteGroups`), as on the phone. An entry from before the split is
- * one list. `idPrefix` keeps the label ids apart.
+ * one list.
  *
  * Lines that came with this browser's latest deploy are bold, under a
  * one-line caption saying so, when the entry also holds older lines (`freshReleaseNoteLines`; Paul, 2026-11-16). `fresh`
@@ -25,14 +25,12 @@ import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
  */
 export function ReleaseNoteEntry({
   note,
-  idPrefix,
   fresh,
 }: {
   note: ReleaseNote;
-  idPrefix: string;
   fresh?: readonly string[];
 }) {
-  const labelId = `${idPrefix}-${note.date}`;
+  const labelId = `whats-new-${note.date}`;
   const browserFresh = useFreshReleaseLines();
   const marked = freshReleaseNoteLines(note, fresh ?? browserFresh);
   return (

@@ -4,10 +4,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   RELEASE_NOTES,
+  formatReleaseNoteDate,
+  RELEASE_NOTE_PLACES,
   releaseNoteGroups,
-  releaseNoteLineCount,
   releaseNoteVersion,
-  WHATS_NEW_PREVIEW_LIMIT,
+  whatsNewPreview,
   type ReleaseNote,
 } from "@repo/validation";
 import {
@@ -128,14 +129,20 @@ describe("WhatsNewHost", () => {
     expect(dialog).not.toHaveTextContent(OLDER_LINE);
   });
 
-  it("glances at the first few changes as cards and leaves the rest to the page", () => {
+  it("glances at web's first few changes under their date, naming where each one is", () => {
     renderHost();
     wait();
     const dialog = screen.getByRole("dialog");
+    const expected = whatsNewPreview([NEWEST], "web").changes;
     const cards = within(dialog).getAllByRole("listitem");
-    expect(cards).toHaveLength(
-      Math.min(WHATS_NEW_PREVIEW_LIMIT, releaseNoteLineCount(NEWEST)),
-    );
+    expect(cards).toHaveLength(expected.length);
+    expected.forEach((change, i) => {
+      const place = RELEASE_NOTE_PLACES.find((p) => p.place === change.place);
+      expect(cards[i]).toHaveTextContent(change.line);
+      if (place?.label) expect(cards[i]).toHaveTextContent(`· ${place.label}`);
+      else expect(cards[i]).not.toHaveTextContent("·");
+    });
+    within(dialog).getByRole("heading", { name: formatReleaseNoteDate(NEWEST.date) });
     within(dialog).getByRole("link", { name: "See all updates" });
   });
 

@@ -10,7 +10,6 @@ describe("ReleaseNoteEntry", () => {
   it("lists the cards for both first, then Web and Mobile under subheadings", () => {
     const { container } = render(
       <ReleaseNoteEntry
-        idPrefix="t"
         note={{
           date: "2026-11-12",
           title: "A title",
@@ -34,7 +33,6 @@ describe("ReleaseNoteEntry", () => {
   it("leads each card with the area its line names", () => {
     render(
       <ReleaseNoteEntry
-        idPrefix="t"
         note={{
           date: "2026-11-07",
           title: "Old",
@@ -51,7 +49,6 @@ describe("ReleaseNoteEntry", () => {
   it("shows an entry from before the split as one list with no subheadings", () => {
     render(
       <ReleaseNoteEntry
-        idPrefix="t"
         note={{ date: "2026-11-07", title: "Old", changes: ["A.", "B."] }}
       />,
     );
@@ -62,7 +59,6 @@ describe("ReleaseNoteEntry", () => {
   it("bolds the cards the latest deploy brought, under a caption saying so", () => {
     render(
       <ReleaseNoteEntry
-        idPrefix="t"
         fresh={["Web two."]}
         note={{
           date: "2026-11-16",
@@ -85,7 +81,6 @@ describe("ReleaseNoteEntry", () => {
   it("marks nothing when every line of the entry is new", () => {
     render(
       <ReleaseNoteEntry
-        idPrefix="t"
         fresh={["A.", "B."]}
         note={{ date: "2026-11-16", title: "New", changes: ["A.", "B."] }}
       />,

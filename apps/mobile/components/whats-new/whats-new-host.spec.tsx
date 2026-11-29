@@ -10,7 +10,7 @@ import {
   RELEASE_NOTES,
   releaseNoteGroups,
   releaseNoteVersion,
-  WHATS_NEW_PREVIEW_LIMIT,
+  whatsNewPreview,
 } from "@repo/validation";
 import { useRouter } from "expo-router";
 import { FrappThemeProvider } from "@/lib/theme";
@@ -136,8 +136,20 @@ describe("WhatsNewHost", () => {
     values.set(WHATS_NEW_SEEN_STORAGE_KEY, "2000-01-01#1");
     vi.mocked(vi.mocked(useRouter)().push).mockClear();
     const tree = await mount();
-    expect(tree.root.findAllByType(ReleaseNoteChangeCard).length).toBe(
-      WHATS_NEW_PREVIEW_LIMIT,
+    // The phone's own changes before web-only ones, each card naming where
+    // it is when that's only one app.
+    expect(
+      tree.root.findAllByType(ReleaseNoteChangeCard).map((card) => ({
+        line: card.props.line,
+        place: card.props.place,
+        showPlace: card.props.showPlace,
+      })),
+    ).toEqual(
+      whatsNewPreview([NEWEST], "phone").changes.map((change) => ({
+        line: change.line,
+        place: change.place,
+        showPlace: true,
+      })),
     );
     const link = tree.root.find(
       (node) =>

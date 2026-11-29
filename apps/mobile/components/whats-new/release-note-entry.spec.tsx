@@ -96,3 +96,22 @@ describe("ReleaseNoteEntry", () => {
     ).toEqual(["November 16, 2026", "T", "Frapp", "A."]);
   });
 });
+
+describe("ReleaseNoteChangeCard", () => {
+  it("names the app after the area when asked and the change is only there", () => {
+    const label = (place: "everywhere" | "web" | "phone") => {
+      let tree!: ReactTestRenderer;
+      act(() => {
+        tree = create(
+          <FrappThemeProvider>
+            <ReleaseNoteChangeCard line="Tasks repeat." place={place} showPlace />
+          </FrappThemeProvider>,
+        );
+      });
+      return [tree.root.findAllByType(Text)[0]!.props.children].flat().join("");
+    };
+    expect(label("everywhere")).toBe("Tasks");
+    expect(label("web")).toBe("Tasks · Web");
+    expect(label("phone")).toBe("Tasks · Mobile");
+  });
+});
