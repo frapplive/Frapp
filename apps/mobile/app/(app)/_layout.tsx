@@ -261,6 +261,13 @@ export default function AppLayout() {
         name="rush-prospect"
         options={{ title: SCREEN_TITLES["rush-prospect"] }}
       />
+      {/* Photos (#6263): the chapter's albums, and one album. Registered
+          ahead of their screens, which fill these files in. */}
+      <Stack.Screen name="photos" options={{ title: SCREEN_TITLES.photos }} />
+      <Stack.Screen
+        name="photo-album"
+        options={{ title: SCREEN_TITLES["photo-album"] }}
+      />
     </Stack>
   );
 }

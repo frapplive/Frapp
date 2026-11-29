@@ -240,9 +240,20 @@ describe("app stack", () => {
       // `ask` only redirects to Chat home, `chat` (a message's link,
       // #3723) only hands off to the thread, `tasks` only redirects to
       // Activity (#5948), and `minutes` only forwards to Documents on the
-      // Minutes file type (#5949): none draws a screen.
+      // Minutes file type (#5949): none draws a screen. `photos` and
+      // `photo-album` are registered ahead of their screens (#6263) and only
+      // pop down to You until those fill them in.
       .filter(
-        (name) => !["(tabs)", "ask", "chat", "minutes", "tasks"].includes(name),
+        (name) =>
+          ![
+            "(tabs)",
+            "ask",
+            "chat",
+            "minutes",
+            "tasks",
+            "photos",
+            "photo-album",
+          ].includes(name),
       );
 
     // A route that only re-exports a screen kept outside `app/` (so its

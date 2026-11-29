@@ -22,6 +22,9 @@ const NO_SCREEN: Readonly<Record<string, string>> = {
   ask: "opens the Ask sheet over Chat home and dismisses back to it",
   chat: "forwards to Chat home or a thread and draws nothing",
   minutes: "forwards to Documents on the Minutes file type and draws nothing",
+  // Registered ahead of their screens (#6263); each pops to You until then.
+  "photo-album": "pops down to You until the album screen fills it in, and draws nothing",
+  photos: "pops down to You until the Photos screen fills it in, and draws nothing",
   tasks: "redirects to the Activity tab, where tasks live (#5948), and draws nothing",
 };
 
