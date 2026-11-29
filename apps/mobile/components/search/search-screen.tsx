@@ -23,6 +23,9 @@ import { SETTINGS_SEARCH_COPY } from "@repo/hooks/settings-search";
 import { ASK_COPY, isModuleEnabled, SECTION_NAMES } from "@repo/validation";
 import { FilterChips, SearchField } from "@/components/filter-chips";
 import { PressableRow } from "@/components/list-section";
+import { SearchGlyph } from "@/components/control-glyphs";
+import { PlaceEmptyState } from "@/components/place-empty-state";
+import { EMPTY_STATE_HUE } from "@/lib/more/destination-hue";
 import { FrappCrest } from "@/components/frapp-crest";
 import { AskSheet } from "@/components/ask/ask-sheet";
 import { useAiSurfaces } from "@/lib/ai/availability";
@@ -92,6 +95,12 @@ export const SEARCH_COPY = {
     `Stopped looking in ${groups.join(", ")}. Results may be incomplete.`,
   partialUnnamed: "Some sources timed out. Results may be incomplete.",
   askAbout: (query: string) => `${ASK_COPY.name}: “${query}”`,
+  /**
+   * Nothing typed, nothing searched on this phone and no channel unread or
+   * opened lately (#5574): what will show up here, in place of one line.
+   */
+  emptyTitle: "Your recent searches show up here",
+  emptyBody: "Find channels, members, messages and events.",
 } as const;
 
 const DEBOUNCE_MS = 200;
@@ -186,6 +195,15 @@ export function SearchScreen() {
 
   // ---- The search -----------------------------------------------------
   const typed = query.trim();
+  // Nothing to list before a word is typed: no recent search, and no channel
+  // unread or opened lately (once the counts are known, since unknown is not
+  // "nothing unread"). The screen says what will be here instead (#5574).
+  const firstVisit =
+    typed === "" &&
+    recent.length === 0 &&
+    jump.countsKnown &&
+    jump.unread.length === 0 &&
+    jump.recent.length === 0;
   const debounced = useDebouncedValue(typed, DEBOUNCE_MS);
   // A lone # or `#ab` is still Jump to a channel (#6053), not a search.
   const runnable = isSearchRunnable(typed) && jumpMode === null;
@@ -343,7 +361,15 @@ export function SearchScreen() {
         searchGlyph
       />
 
-      {jumpMode !== null ? (
+      {firstVisit ? (
+        <PlaceEmptyState
+          testID="search-empty"
+          hue={EMPTY_STATE_HUE.search}
+          glyph={(color) => <SearchGlyph color={color} />}
+          title={SEARCH_COPY.emptyTitle}
+          body={SEARCH_COPY.emptyBody}
+        />
+      ) : jumpMode !== null ? (
         <ChannelJumpList
           letters={jumpMode === "letters" ? jumpLetters : ""}
           jump={jump}

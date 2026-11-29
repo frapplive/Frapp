@@ -379,4 +379,31 @@ describe("SearchScreen", () => {
     expect(text).toContain("#rush");
     expect(text.indexOf("#rush")).toBeLessThan(text.indexOf("formal"));
   });
+  it("says what will show up before a first search, and steps aside for a word (#5574)", async () => {
+    const tree = await render();
+    const empty = tree.root.findByProps({ testID: "search-empty" });
+    expect(empty.props.title).toBe(SEARCH_COPY.emptyTitle);
+    expect(empty.props.body).toBe(SEARCH_COPY.emptyBody);
+    // It stands in for the jump list's one line, not beside it.
+    expect(tree.root.findAllByProps({ testID: "channel-jump" })).toHaveLength(
+      0,
+    );
+    await type(tree, "rush");
+    expect(tree.root.findAllByProps({ testID: "search-empty" })).toHaveLength(
+      0,
+    );
+  });
+
+  it("keeps the lists, not the empty state, once there is something to list", async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue(
+      JSON.stringify(["formal"]),
+    );
+    const tree = await render();
+    expect(tree.root.findAllByProps({ testID: "search-empty" })).toHaveLength(
+      0,
+    );
+    expect(
+      tree.root.findAllByProps({ testID: "recent-searches" }),
+    ).toHaveLength(1);
+  });
 });

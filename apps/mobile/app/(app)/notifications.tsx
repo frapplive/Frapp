@@ -25,6 +25,7 @@ import {
   NOTIFICATION_BADGE,
   NOTIFICATION_KIND_LABEL,
   NOTIFICATION_TILE_GLYPH,
+  NOTIFICATIONS_EMPTY_COPY,
   NOTIFICATION_TILE_HUE,
   isTileKind,
   notificationLook,
@@ -69,6 +70,9 @@ import { NavGlyph } from "@/components/nav-glyph";
 import { AnnouncementGlyph } from "@/components/chat/card-glyphs";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { InlineNote } from "@/components/inline-note";
+import { NotificationsGlyph } from "@/components/more/more-glyphs";
+import { PlaceEmptyState } from "@/components/place-empty-state";
+import { EMPTY_STATE_HUE } from "@/lib/more/destination-hue";
 import { createUnreadDotStyles, unreadDotSize } from "@/components/unread-dot";
 
 /**
@@ -199,7 +203,18 @@ export default function NotificationsScreen() {
     }
     const list =
       groups.length === 0 ? (
-        <InlineNote>{"You're all caught up."}</InlineNote>
+        filter === "unread" ? (
+          // A filter that empties a list that has rows is a done state: one
+          // line, as rulebook § States keeps it.
+          <InlineNote>{"You're all caught up."}</InlineNote>
+        ) : (
+          <PlaceEmptyState
+            hue={EMPTY_STATE_HUE.notifications}
+            glyph={(color) => <NotificationsGlyph color={color} />}
+            title={NOTIFICATIONS_EMPTY_COPY.title}
+            body={NOTIFICATIONS_EMPTY_COPY.body}
+          />
+        )
       ) : (
         groups.map((group) => (
           <View key={group.heading} style={styles.group}>

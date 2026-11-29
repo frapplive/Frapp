@@ -215,7 +215,9 @@ These cause most of the iterations, so they come first.
 - **Empty states keep the real layout at zero** and put the first action where the first item would go.
   A done state or a search miss is one inline line; a card survives only for errors. Don't "customise the
   shit that was already bad" with nicer copy on the same card. Hide features a member can't use or set
-  up. (11-05, P1.3, P1.4)
+  up. (11-05, P1.3, P1.4) A place with nothing in it yet says what will be there: its glyph on a tile in
+  its hue, a short title, one line, and the one action that starts it, not a card (phone
+  `place-empty-state.tsx`; web has no shared one yet). (11-19, #5574)
 - **One connection indicator**, the pill in the sidebar's head (in the top bar below `lg`). Never draw your
   own offline notice. (11-06; changed 11-24, #5946)
 - **Plain-words errors:** what happened and what to do, never a permission key, status code or raw

@@ -303,3 +303,13 @@ export function dmChannelIdOf(data: unknown): string | null {
   const id = (data as { id?: unknown }).id;
   return typeof id === "string" && id.length > 0 ? id : null;
 }
+
+/**
+ * The Messages list with no conversation yet (#5574): what will show up, and
+ * the verb that starts one, the header's New message.
+ */
+export const MESSAGES_EMPTY_COPY = {
+  title: "No messages yet",
+  body: "Conversations with one person or a small group show up here.",
+  action: "New message",
+} as const;

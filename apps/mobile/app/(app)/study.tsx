@@ -1180,7 +1180,7 @@ export default function StudyScreen() {
 
         {history.length > 0 ? (
           <>
-            <SectionHeader>RECENT SESSIONS</SectionHeader>
+            <SectionHeader>Recent sessions</SectionHeader>
             <View style={styles.rows}>
               {history.slice(0, 10).map((row, index, all) => (
                 <SessionRow
@@ -1197,7 +1197,7 @@ export default function StudyScreen() {
         ) : (
           // Rules 1 and 7: the section keeps its place and says it's empty.
           <>
-            <SectionHeader>RECENT SESSIONS</SectionHeader>
+            <SectionHeader>Recent sessions</SectionHeader>
             <InlineNote>No sessions yet.</InlineNote>
           </>
         )}

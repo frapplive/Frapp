@@ -122,6 +122,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 import { signetDarkTokens } from "@repo/theme/signet";
 import { InlineNote } from "@/components/inline-note";
+import { PlaceEmptyState } from "@/components/place-empty-state";
+import { EMPTY_STATE_HUE } from "@/lib/more/destination-hue";
+import { NOTIFICATIONS_EMPTY_COPY } from "@repo/hooks/notification-rows";
 import NotificationsScreen, {
   NotificationListRow,
 } from "@/app/(app)/notifications";
@@ -305,13 +308,17 @@ describe("Notifications empty inbox", () => {
     inbox.data = null;
   });
 
-  it("says it in one line, with nothing under it", () => {
+  it("says what will show up there, with no action to take (#5574)", () => {
     inbox.data = [];
     const tree = render();
-    const empty = tree.root.findByType(InlineNote);
+    const empty = tree.root.findByType(PlaceEmptyState);
 
-    expect(empty.props.children).toBe("You're all caught up.");
+    expect(empty.props.title).toBe(NOTIFICATIONS_EMPTY_COPY.title);
+    expect(empty.props.body).toBe(NOTIFICATIONS_EMPTY_COPY.body);
+    expect(empty.props.hue).toBe(EMPTY_STATE_HUE.notifications);
     expect(empty.props.action).toBeUndefined();
+    // Not the done state's line: there is nothing to be caught up on.
+    expect(tree.root.findAllByType(InlineNote)).toHaveLength(0);
   });
 });
 

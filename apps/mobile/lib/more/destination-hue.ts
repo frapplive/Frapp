@@ -80,3 +80,16 @@ export const SHARED_HUE_PAIRS: readonly (readonly [
 export function destinationHue(place: YouDestination): RoleColorHex {
   return YOU_DESTINATION_HUE[place];
 }
+
+/**
+ * The hue each screen's own empty state wears on its tile
+ * (`components/place-empty-state.tsx`, #5574). These places are screens, not
+ * You rows, and each empty state is the only hued tile on its screen, so a
+ * hue here may repeat one You uses (the rule is never two places on one
+ * screen). None is gold or red, like the rest of the palette.
+ */
+export const EMPTY_STATE_HUE = {
+  messages: roleColor("periwinkle"),
+  notifications: roleColor("orange"),
+  search: roleColor("sky"),
+} as const satisfies Record<string, RoleColorHex>;

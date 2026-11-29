@@ -429,7 +429,7 @@ describe("Event details layout", () => {
 
   it("leads with check-in while it's open, as web's sheet lifts its row (Paul 2026-11-22)", () => {
     const text = screenText(render());
-    const details = text.indexOf("DETAILS");
+    const details = text.indexOf("Details");
     const checkIn = text.indexOf("Scan code");
     expect(details).toBeGreaterThan(-1);
     expect(checkIn).toBeGreaterThan(-1);
@@ -446,16 +446,16 @@ describe("Event details layout", () => {
     };
     const text = screenText(render());
     expect(text.indexOf("Check-in opens")).toBeGreaterThan(
-      text.indexOf("DETAILS"),
+      text.indexOf("Details"),
     );
   });
 
   it("lists who's coming, and keeps a member off the roster (Paul 2026-11-22)", () => {
     const text = screenText(render());
     expect(text).toContain("2 people");
-    expect(text).toContain("WHO'S COMING · 2 PEOPLE");
+    expect(text).toContain("Who's coming · 2 people");
     expect(text).toContain("Ava Brooks");
-    expect(text).not.toContain("ATTENDANCE ·");
+    expect(text).not.toContain("Attendance ·");
   });
 
   it("gives an officer the roster once check-in opens, one status a person", () => {
@@ -464,10 +464,10 @@ describe("Event details layout", () => {
       { user_id: "u-1", status: "PRESENT", check_in_time: START.toISOString() },
     ];
     const text = screenText(render());
-    expect(text).toContain("ATTENDANCE · 1 OF 2 CHECKED IN");
+    expect(text).toContain("Attendance · 1 of 2 checked in");
     expect(text).toContain("1 present · 1 not here yet");
     expect(text).toContain("Not here");
-    expect(text).not.toContain("WHO'S COMING");
+    expect(text).not.toContain("Who's coming ·");
     roster.value = [];
   });
 
@@ -512,7 +512,7 @@ describe("Event details layout", () => {
     autoAbsent.mockClear();
     const tree = render();
     const text = screenText(tree);
-    expect(text).toContain("ATTENDANCE · 1 OF 2 CAME");
+    expect(text).toContain("Attendance · 1 of 2 came");
     // Who didn't come reads first.
     expect(text.indexOf("Marcus Lee")).toBeLessThan(text.indexOf("Ava Brooks"));
     const [button] = tree.root.findAll(
@@ -539,8 +539,8 @@ describe("Event details layout", () => {
       ).toISOString(),
     };
     const text = screenText(render());
-    expect(text).not.toContain("ATTENDANCE ·");
-    expect(text).toContain("WHO'S COMING · 2 PEOPLE");
+    expect(text).not.toContain("Attendance ·");
+    expect(text).toContain("Who's coming · 2 people");
   });
 
   it("carries the Now pill while the event is on, then Ended for the rest of the day (#5777)", () => {
@@ -1308,10 +1308,10 @@ describe("Event details agenda and attachments (#4934)", () => {
     event = WITH_LISTS;
     const tree = render();
     const text = screenText(tree);
-    expect(text).toContain("AGENDA");
+    expect(text).toContain("Agenda");
     expect(text).toContain("Treasurer's report");
     expect(text).toContain("Formal date");
-    expect(text).toContain("ATTACHMENTS");
+    expect(text).toContain("Attachments");
     expect(text).toContain("Budget");
     expect(text).toContain("example.com");
     expect(text).toContain("Bylaws");
@@ -1327,14 +1327,14 @@ describe("Event details agenda and attachments (#4934)", () => {
 
   it("leaves both sections out for a member when the event has none", () => {
     const text = screenText(render());
-    expect(text).not.toContain("AGENDA");
-    expect(text).not.toContain("ATTACHMENTS");
+    expect(text).not.toContain("Agenda");
+    expect(text).not.toContain("Attachments");
   });
 
   it("labels the notes NOTES, never internal, while minutes are their own record", () => {
     event = WITH_LISTS;
     const text = screenText(render());
-    expect(text).toContain("NOTES");
+    expect(text).toContain("Notes");
     expect(text).not.toContain("INTERNAL");
     expect(text).toContain("Bring dues");
   });
@@ -1342,7 +1342,7 @@ describe("Event details agenda and attachments (#4934)", () => {
   it("labels the notes MEETING MINUTES with the meetings module off", () => {
     event = WITH_LISTS;
     enabledModules = { meetings: false };
-    expect(screenText(render())).toContain("MEETING MINUTES");
+    expect(screenText(render())).toContain("Meeting minutes");
   });
 
   it("shows where a tabled agenda item came from, to a member (#5534)", () => {
@@ -1389,11 +1389,11 @@ describe("Event details agenda and attachments (#4934)", () => {
       start_time: "2099-01-01T18:00:00.000Z",
       end_time: "2099-01-01T19:00:00.000Z",
     };
-    expect(screenText(render())).not.toContain("SUGGESTED");
+    expect(screenText(render())).not.toContain("Suggested");
     // An editor, on a meeting that has ended.
     permissions = ["members:view", "events:update"];
     event = WITH_LISTS;
-    expect(screenText(render())).not.toContain("SUGGESTED");
+    expect(screenText(render())).not.toContain("Suggested");
     agendaSuggestions = [];
   });
 
@@ -1416,7 +1416,7 @@ describe("Event details agenda and attachments (#4934)", () => {
       },
     ];
     const tree = render();
-    expect(screenText(tree)).not.toContain("SUGGESTED");
+    expect(screenText(tree)).not.toContain("Suggested");
     agendaSuggestions = [];
   });
 
@@ -1439,7 +1439,7 @@ describe("Event details agenda and attachments (#4934)", () => {
     ];
     const tree = render();
     const text = screenText(tree);
-    expect(text).toContain("SUGGESTED");
+    expect(text).toContain("Suggested");
     expect(text).toContain("Venue check-in");
     expect(text).toContain("Still open from last week");
     const dismiss = tree.root.find(
@@ -1488,7 +1488,7 @@ describe("Event details agenda and attachments (#4934)", () => {
     permissions = ["members:view", "events:update"];
     const tree = render();
     // An editor sees the empty agenda, to start it.
-    expect(screenText(tree)).toContain("AGENDA");
+    expect(screenText(tree)).toContain("Agenda");
     const field = tree.root.find(
       (node) =>
         node.props.accessibilityLabel === "Add an agenda item" &&
@@ -1704,8 +1704,8 @@ describe("Event details agenda and attachments (#4934)", () => {
     enabledModules = null;
     const text = screenText(render());
     expect(text).toMatch(/\bAttach\b/);
-    expect(text).toContain("NOTES");
-    expect(text).not.toContain("MEETING MINUTES");
+    expect(text).toContain("Notes");
+    expect(text).not.toContain("Meeting minutes");
   });
 
   function attachmentRow(tree: ReactTestRenderer, prefix: string) {

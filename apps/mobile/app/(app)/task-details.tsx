@@ -861,7 +861,7 @@ function TaskScreen({
         {edit.attachments.length > 0 || controls.edit ? (
           <View style={styles.section}>
             <Text style={styles.sectionLabel} accessibilityRole="header">
-              {FRAPP_LINK_COPY.field.toUpperCase()}
+              {FRAPP_LINK_COPY.field}
             </Text>
             <ListPanel>
               <FrappLinksEditor

@@ -410,7 +410,7 @@ export default function EventDetailsScreen() {
           // Every member the event invites reads these, so never "internal"
           // (#4934); labeled as web's sheet labels them.
           <DetailSection
-            label={notesLabel.toUpperCase()}
+            label={notesLabel}
             body={event.notes}
             styles={styles}
           />
@@ -758,7 +758,7 @@ function DetailsSection({
 
   return (
     <View style={styles.section} accessibilityLabel="Details">
-      <Text style={styles.sectionLabel}>DETAILS</Text>
+      <Text style={styles.sectionLabel}>Details</Text>
       <ListPanel>
         {key ? (
           <DetailRow glyph="repeat" label={EVENT_FORM_ROW_LABELS.repeat}>

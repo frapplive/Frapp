@@ -49,6 +49,16 @@ export type NotificationKind =
   | "recap"
   | "other";
 
+/**
+ * The history with nothing in it yet (#5574), on both clients: what will
+ * show up there. A filter that empties a list with rows says "You're all
+ * caught up." instead, one line.
+ */
+export const NOTIFICATIONS_EMPTY_COPY = {
+  title: "No notifications yet",
+  body: "Mentions, tasks, events, dues and points show up here.",
+} as const;
+
 /** A kind drawn as a tile: no person is behind the notice. */
 export type NotificationTileKind = Exclude<
   NotificationKind,
