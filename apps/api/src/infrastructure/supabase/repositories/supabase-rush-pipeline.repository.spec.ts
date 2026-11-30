@@ -9,6 +9,13 @@ import {
   type Row,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import {
+  pagedAt,
+  pagedId,
+  pagedIds,
+  pagedNs,
+  pagedRows,
+} from '#test/helpers/paged-rows.fixture';
 
 const STAGE_A = '0a000000-0000-4000-8000-000000005924';
 const STAGE_B = '0b000000-0000-4000-8000-000000005924';
@@ -382,5 +389,79 @@ describe('SupabaseRushPipelineRepository — tenant scope', () => {
       expect(row('rush_candidate_notes', NOTE_A)).toBeDefined();
       expect(row('rush_candidate_notes', NOTE_B)).toBeDefined();
     });
+  });
+});
+
+describe('SupabaseRushPipelineRepository — chapter-wide board reads across pages', () => {
+  // Every row in a pair shares a candidate, so the second key decides.
+  const candidate = (n: number) => pagedId('0c', Math.floor(n / 2));
+  const other = (n: number) => pagedId('0e', n);
+  const harness = () =>
+    createTenantHarness({
+      tables: {
+        rush_candidates: pagedRows(
+          (n) => ({ created_at: pagedAt(n) }),
+          'descending',
+        ),
+        rush_candidate_tags: pagedRows(
+          (n) => ({
+            candidate_id: candidate(n),
+            tag_id: other(n),
+          }),
+          'ascending',
+        ),
+        rush_candidate_ratings: pagedRows(
+          (n) => ({
+            candidate_id: candidate(n),
+            rater_id: other(n),
+            rating: 3,
+          }),
+          'ascending',
+        ),
+        rush_candidate_votes: pagedRows(
+          (n) => ({
+            candidate_id: candidate(n),
+            voter_id: other(n),
+          }),
+          'ascending',
+        ),
+      },
+      maxRows: 2,
+    });
+
+  it('listCandidates reads every candidate, newest first', async () => {
+    const h = harness();
+    const rows = await h.expectTenantScoped(CHAPTER_A, () =>
+      new SupabaseRushPipelineRepository(h.client).listCandidates(CHAPTER_A),
+    );
+    expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
+  });
+
+  it('listCandidateTags reads every tag link', async () => {
+    const h = harness();
+    const rows = await h.expectTenantScoped(CHAPTER_A, () =>
+      new SupabaseRushPipelineRepository(h.client).listCandidateTags(CHAPTER_A),
+    );
+    expect(rows.map((r) => r.tag_id)).toEqual(pagedNs('ascending').map(other));
+  });
+
+  it('listRatings reads every rating', async () => {
+    const h = harness();
+    const rows = await h.expectTenantScoped(CHAPTER_A, () =>
+      new SupabaseRushPipelineRepository(h.client).listRatings(CHAPTER_A),
+    );
+    expect(rows.map((r) => r.rater_id)).toEqual(
+      pagedNs('ascending').map(other),
+    );
+  });
+
+  it('listVotes reads every vote', async () => {
+    const h = harness();
+    const rows = await h.expectTenantScoped(CHAPTER_A, () =>
+      new SupabaseRushPipelineRepository(h.client).listVotes(CHAPTER_A),
+    );
+    expect(rows.map((r) => r.voter_id)).toEqual(
+      pagedNs('ascending').map(other),
+    );
   });
 });

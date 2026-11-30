@@ -14,6 +14,7 @@ import type {
 import { Event } from '#domain/entities/event.entity';
 import type { EventExcuse } from '#domain/entities/event-excuse.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchCountedPages } from '../supabase.utils';
 
 @Injectable()
 export class SupabaseEventRepository implements IEventRepository {
@@ -37,20 +38,29 @@ export class SupabaseEventRepository implements IEventRepository {
     chapterId: string,
     window?: { endsAfter: string; startsBefore: string },
   ): Promise<Event[]> {
-    let query = this.supabase
-      .from('events')
-      .select('*')
-      .eq('chapter_id', chapterId);
-    if (window) {
-      query = query
-        .gte('end_time', window.endsAfter)
-        .lte('start_time', window.startsBefore);
-    }
-    const { data, error } = await query.order('start_time', {
-      ascending: true,
-    });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+    // Paged: PostgREST caps a response at 1000 rows with no error, and a chapter's
+    // events add up over the years (every occurrence of a series is a row), so
+    // the unwindowed list lost its latest events past the cap. `id` breaks a
+    // `start_time` tie, so the order is total across pages.
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) => {
+        let query = this.supabase
+          .from('events')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .eq('chapter_id', chapterId);
+        if (window) {
+          query = query
+            .gte('end_time', window.endsAfter)
+            .lte('start_time', window.startsBefore);
+        }
+        return query
+          .order('start_time', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to);
+      },
+      { pageSize: 1000 },
+    );
+    return rows;
   }
 
   async findByIds(ids: readonly string[], chapterId: string): Promise<Event[]> {
