@@ -30929,7 +30929,7 @@
             }
           },
           "required_user_ids": {
-            "description": "Members required one by one (#6304); beats every role list. Absent on a row from before the column: read it as `[]`.",
+            "description": "Members required one by one (#6304); beats every role list.",
             "type": "array",
             "items": {
               "type": "string"
@@ -31149,7 +31149,7 @@
             }
           },
           "required_user_ids": {
-            "description": "Members required one by one (#6304); beats every role list. Absent on a row from before the column: read it as `[]`.",
+            "description": "Members required one by one (#6304); beats every role list.",
             "type": "array",
             "items": {
               "type": "string"
@@ -31547,7 +31547,7 @@
             }
           },
           "required_user_ids": {
-            "description": "Members required one by one (#6304); beats every role list. Absent on a row from before the column: read it as `[]`.",
+            "description": "Members required one by one (#6304); beats every role list.",
             "type": "array",
             "items": {
               "type": "string"

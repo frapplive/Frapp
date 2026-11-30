@@ -1,4 +1,10 @@
-import { attendanceCreate, attendanceUpdate } from './event-input';
+import { BadRequestException } from '@nestjs/common';
+import {
+  attendanceCreate,
+  attendanceUpdate,
+  calendarOnlyRolesProblem,
+  normalizePeople,
+} from './event-input';
 
 /**
  * Who's coming by tier (Paul, 2026-11-22; `spec/behavior/events.md`
@@ -110,5 +116,33 @@ describe('attendanceUpdate', () => {
         { ...plain, others_invited: null },
       ).others_invited,
     ).toBe(false);
+  });
+});
+
+describe('normalizePeople (#6304)', () => {
+  it('drops repeats and leaves an unsent list out', () => {
+    expect(
+      normalizePeople({
+        required_user_ids: ['A1', 'a1'],
+        excluded_user_ids: [],
+      }),
+    ).toEqual({ required_user_ids: ['a1'], excluded_user_ids: [] });
+    expect(normalizePeople({})).toEqual({});
+  });
+
+  it('refuses one person in two lists', () => {
+    expect(() =>
+      normalizePeople({
+        required_user_ids: ['a1'],
+        excluded_user_ids: ['a1'],
+      }),
+    ).toThrow(BadRequestException);
+  });
+
+  it('keeps a calendar-only event free of Required or Optional people', () => {
+    expect(calendarOnlyRolesProblem({ optional_user_ids: ['a1'] })).toMatch(
+      /people/,
+    );
+    expect(calendarOnlyRolesProblem({ required_user_ids: [] })).toBeNull();
   });
 });

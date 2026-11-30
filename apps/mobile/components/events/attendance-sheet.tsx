@@ -1,8 +1,14 @@
 import { forwardRef, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { BottomSheetModal, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { SignetTokens } from "@repo/theme/signet";
-import { useRoleTiers, useRoles } from "@repo/hooks";
+import { useMembers, useRoleTiers, useRoles } from "@repo/hooks";
+import {
+  attendancePeopleRows,
+  attendancePeopleToAdd,
+  attendancePersonName,
+  attendancePersonStart,
+} from "@repo/hooks/attendance-people";
 import {
   attendanceTargets,
   type AttendanceTargetRow,
@@ -11,16 +17,20 @@ import {
   ALUMNI_FOLLOWING_NOTE,
   ATTENDANCE_SEARCH_FROM,
   EVENT_ATTENDANCE_ANSWER_LABELS,
+  EVENT_ATTENDANCE_LABELS,
   alumniRoleIdOf,
   attendanceAnswerChoices,
   attendanceFloorOf,
   describeAttendance,
   everyoneAnswer,
+  personAnswerChoices,
   roleAnswer,
+  withPerson,
   withEveryoneAnswer,
   withRoleAnswer,
   type EventAttendanceAnswer,
   type EventAttendanceDraft,
+  type EventAttendanceStatus,
 } from "@repo/validation";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { useChapterBranding } from "@/lib/chapter-branding";
@@ -37,6 +47,11 @@ import {
 } from "@/components/sheet-scaffold";
 import { Segmented } from "@/components/segmented";
 import { BottomSheetFlatList } from "@/lib/sheet-scrollables";
+import { IconButton, ICON_BUTTON_SIZE } from "@/components/icon-button";
+import { CloseGlyph } from "@/components/control-glyphs";
+
+/** How many matches "Add a person" lists under its field at once. */
+const PEOPLE_MATCHES_SHOWN = 6;
 
 /**
  * "Who's coming": an event's attendance by tier and role
@@ -56,6 +71,13 @@ import { BottomSheetFlatList } from "@/lib/sheet-scrollables";
  * top says the whole rule in words. Comparable: Discord's channel permission
  * overrides, a row per role with the same three-way switch and @everyone
  * first.
+ *
+ * Under the roles, People (#6304), in the order web's editor has them:
+ * members named one by one, each with the same answers and beating every
+ * role of theirs, and "Add a person", a search over the chapter's members
+ * whose matches list under it. The × takes a person off the list, so they
+ * follow their roles again. Comparable: Google Calendar's guest list beside
+ * a group invite.
  *
  * Done, a swipe down and Android back all close it onto the New event sheet,
  * which stays presented underneath (`SHEET_STACK_BEHAVIOR`), with the
@@ -144,6 +166,23 @@ function AttendanceBody({
   const rolesQuery = useRoles();
   const tiersQuery = useRoleTiers();
   const [search, setSearch] = useState("");
+  const membersQuery = useMembers();
+  const [personQuery, setPersonQuery] = useState("");
+  const people = attendancePeopleRows(value, membersQuery.data);
+  const personName = useMemo(
+    () => attendancePersonName(membersQuery.data),
+    [membersQuery.data],
+  );
+  const toAdd = useMemo(
+    () => attendancePeopleToAdd(value, membersQuery.data),
+    [value, membersQuery.data],
+  );
+  const needle = personQuery.trim().toLowerCase();
+  const matches = needle
+    ? toAdd
+        .filter((member) => member.name.toLowerCase().includes(needle))
+        .slice(0, PEOPLE_MATCHES_SHOWN)
+    : [];
   // The tiers and roles set apart as the sheet opens lead the list for this
   // visit.
   const [pinned] = useState(() => Object.keys(value.roles));
@@ -189,7 +228,7 @@ function AttendanceBody({
         numberOfLines={2}
         accessibilityLiveRegion="polite"
       >
-        {describeAttendance(value, nameOf)}
+        {describeAttendance(value, nameOf, personName)}
       </Text>
       {/* The name over its answers: four answers, one of them "On the
           calendar only", need the sheet's whole width. */}
@@ -243,6 +282,93 @@ function AttendanceBody({
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       ListHeaderComponent={header}
+      ListFooterComponent={
+        <View style={styles.people}>
+          <Text style={styles.sectionLabel}>People</Text>
+          {people.map((person) => (
+            <View key={person.userId} style={[styles.row, styles.personRow]}>
+              <Text
+                style={[styles.nameColumn, styles.roleName]}
+                numberOfLines={1}
+              >
+                {person.name}
+              </Text>
+              <View style={styles.choice}>
+                <Segmented
+                  options={personAnswerChoices(
+                    value,
+                    person.status,
+                    allowRequired,
+                  ).map((answer) => ({
+                    value: answer,
+                    label: EVENT_ATTENDANCE_LABELS[answer],
+                  }))}
+                  value={person.status}
+                  onChange={(next: EventAttendanceStatus) =>
+                    onChange(withPerson(value, person.userId, next))
+                  }
+                  dense
+                  accessibilityLabel={`Attendance for ${person.name}`}
+                />
+              </View>
+              <IconButton
+                label={`Take ${person.name} off the list`}
+                onPress={() => onChange(withPerson(value, person.userId, null))}
+              >
+                <CloseGlyph
+                  color={tokens.color.text.muted}
+                  size={ICON_BUTTON_SIZE}
+                />
+              </IconButton>
+            </View>
+          ))}
+          <BottomSheetTextInput
+            value={personQuery}
+            onChangeText={setPersonQuery}
+            placeholder="Add a person"
+            placeholderTextColor={tokens.color.text.muted}
+            accessibilityLabel="Add a person"
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={[styles.field, styles.personField]}
+          />
+          {needle && membersQuery.isPending ? (
+            <Text style={styles.caption}>Loading members…</Text>
+          ) : needle && membersQuery.isError ? (
+            <Text style={styles.caption}>
+              Couldn&apos;t load your chapter&apos;s members.
+            </Text>
+          ) : needle && matches.length === 0 ? (
+            <Text style={styles.caption}>No member matches that name.</Text>
+          ) : null}
+          {matches.map((member) => (
+            <Pressable
+              key={member.userId}
+              accessibilityRole="button"
+              accessibilityLabel={`Add ${member.name}`}
+              onPress={() => {
+                onChange(
+                  withPerson(
+                    value,
+                    member.userId,
+                    attendancePersonStart(value, allowRequired),
+                  ),
+                );
+                setPersonQuery("");
+              }}
+              style={({ pressed }) => [
+                styles.row,
+                styles.personRow,
+                pressed ? styles.pressed : null,
+              ]}
+            >
+              <Text style={styles.roleName} numberOfLines={1}>
+                {member.name}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      }
       stickyHeaderIndices={[0]}
       ListEmptyComponent={
         <Text style={styles.caption}>
@@ -376,6 +502,24 @@ function createStyles(tokens: SignetTokens, accent: string) {
     },
     following: {
       color: tokens.color.text.mutedForeground,
+    },
+    people: {
+      paddingTop: tokens.spacing.md,
+      gap: tokens.spacing.xs,
+    },
+    sectionLabel: {
+      ...typeRole(tokens.typography.role.caption),
+      color: tokens.color.text.muted,
+      paddingHorizontal: tokens.spacing.lg,
+    },
+    personRow: {
+      paddingHorizontal: tokens.spacing.lg,
+    },
+    personField: {
+      marginHorizontal: tokens.spacing.lg,
+    },
+    pressed: {
+      opacity: 0.6,
     },
     // Wide enough for "Not invited" in full at the caption size, and for
     // "On the calendar only" beside it while the event is calendar-only.

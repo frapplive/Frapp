@@ -9662,7 +9662,7 @@ export interface components {
             required_role_ids: string[] | null;
             optional_role_ids: string[] | null;
             excluded_role_ids: string[] | null;
-            /** @description Members required one by one (#6304); beats every role list. Absent on a row from before the column: read it as `[]`. */
+            /** @description Members required one by one (#6304); beats every role list. */
             required_user_ids: string[];
             /** @description Members invited, not required, one by one (#6304). */
             optional_user_ids: string[];
@@ -9734,7 +9734,7 @@ export interface components {
             required_role_ids: string[] | null;
             optional_role_ids: string[] | null;
             excluded_role_ids: string[] | null;
-            /** @description Members required one by one (#6304); beats every role list. Absent on a row from before the column: read it as `[]`. */
+            /** @description Members required one by one (#6304); beats every role list. */
             required_user_ids: string[];
             /** @description Members invited, not required, one by one (#6304). */
             optional_user_ids: string[];
@@ -9882,7 +9882,7 @@ export interface components {
             required_role_ids: string[] | null;
             optional_role_ids: string[] | null;
             excluded_role_ids: string[] | null;
-            /** @description Members required one by one (#6304); beats every role list. Absent on a row from before the column: read it as `[]`. */
+            /** @description Members required one by one (#6304); beats every role list. */
             required_user_ids: string[];
             /** @description Members invited, not required, one by one (#6304). */
             optional_user_ids: string[];

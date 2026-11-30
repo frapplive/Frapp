@@ -26,6 +26,8 @@ import {
   roleAnswer,
   withEveryoneAnswer,
   withRoleAnswer,
+  withPerson,
+  personAnswerChoices,
 } from "./event-attendance";
 
 describe("eventAttendanceFor", () => {
@@ -114,10 +116,14 @@ describe("attendanceToWire / attendanceFromEvent", () => {
       required_role_ids: ["officer"],
       optional_role_ids: [],
       excluded_role_ids: ["new"],
+      required_user_ids: [],
+      optional_user_ids: [],
+      excluded_user_ids: [],
     });
     expect(attendanceFromEvent(wire)).toEqual({
       everyone: "optional",
       roles: { officer: "required", new: "not_invited" },
+      people: {},
     });
   });
 
@@ -128,7 +134,11 @@ describe("attendanceToWire / attendanceFromEvent", () => {
         required_role_ids: ["exec"],
         others_invited: false,
       }),
-    ).toEqual({ everyone: "not_invited", roles: { exec: "required" } });
+    ).toEqual({
+      everyone: "not_invited",
+      roles: { exec: "required" },
+      people: {},
+    });
   });
 });
 
@@ -387,6 +397,7 @@ describe("tiers in Who's coming (Paul, 2026-11-22)", () => {
     expect(attendanceFromEvent(fields)).toEqual({
       everyone: "not_invited",
       roles: { [cabinet]: "required" },
+      people: {},
     });
   });
 
@@ -488,6 +499,7 @@ describe("On the calendar only (#6098)", () => {
       calendarOnly: true,
       everyone: "optional",
       roles: { pledges: "not_invited" },
+      people: {},
     });
     expect(everyoneAnswer(draft)).toBe("calendar_only");
     expect(roleAnswer(draft, "exec")).toBe("calendar_only");
@@ -502,6 +514,9 @@ describe("On the calendar only (#6098)", () => {
       required_role_ids: [],
       optional_role_ids: [],
       excluded_role_ids: ["pledges"],
+      required_user_ids: [],
+      optional_user_ids: [],
+      excluded_user_ids: [],
     });
     expect(describeAttendance(draft, (id) => id)).toBe(
       "pledges not invited, everyone else on the calendar only",
@@ -525,6 +540,7 @@ describe("On the calendar only (#6098)", () => {
       calendarOnly: true,
       everyone: "optional",
       roles: { pledges: "not_invited" },
+      people: {},
     });
   });
 
@@ -579,6 +595,7 @@ describe("On the calendar only (#6098)", () => {
     expect(draft).toEqual({
       everyone: "optional",
       roles: { pledges: "not_invited" },
+      people: {},
     });
     expect(
       withRoleAnswer(
@@ -587,5 +604,152 @@ describe("On the calendar only (#6098)", () => {
         "not_invited",
       ).roles,
     ).toEqual({ pledges: "not_invited", exec: "not_invited" });
+  });
+});
+
+describe("people one by one (#6304)", () => {
+  const cabinetOptional = {
+    others_invited: false,
+    is_mandatory: false,
+    optional_role_ids: ["cabinet"],
+  };
+
+  it("lets a person's own answer beat every role's", () => {
+    const event = {
+      ...cabinetOptional,
+      required_user_ids: ["alex"],
+      excluded_user_ids: ["sam"],
+      optional_user_ids: ["guest"],
+    };
+    // Three of Cabinet required, the rest optional (Paul, 2026-11-30).
+    expect(eventAttendanceFor(event, ["cabinet"], "alex")).toEqual({
+      status: "required",
+      byRole: true,
+    });
+    expect(eventAttendanceFor(event, ["cabinet"], "kim").status).toBe(
+      "optional",
+    );
+    // One member of an invited role left out.
+    expect(eventAttendanceFor(event, ["cabinet"], "sam").status).toBe(
+      "not_invited",
+    );
+    // A guest outside the invited roles is asked.
+    expect(eventAttendanceFor(event, ["member"], "guest").status).toBe(
+      "optional",
+    );
+    expect(eventAttendanceFor(event, ["member"], "other").status).toBe(
+      "not_invited",
+    );
+    // No member in hand reads the roles alone.
+    expect(eventAttendanceFor(event, ["cabinet"], null).status).toBe(
+      "optional",
+    );
+  });
+
+  it("counts named people in the audience and requirement checks", () => {
+    expect(eventLimitsAudience({ excluded_user_ids: ["sam"] })).toBe(true);
+    expect(eventLimitsAudience({ optional_user_ids: ["sam"] })).toBe(false);
+    expect(eventRequiresAnyone({ required_user_ids: ["alex"] })).toBe(true);
+    expect(eventRequiresAnyone({ optional_user_ids: ["alex"] })).toBe(false);
+    expect(
+      attendanceInvitesNobody(
+        attendanceToWire(
+          withPerson(
+            { everyone: "not_invited", roles: {} },
+            "guest",
+            "optional",
+          ),
+        ),
+      ),
+    ).toBe(false);
+  });
+
+  it("round-trips through the wire and back into a draft", () => {
+    const draft = withPerson(
+      withPerson(
+        withPerson(emptyAttendanceDraft(), "alex", "required"),
+        "sam",
+        "not_invited",
+      ),
+      "kim",
+      "optional",
+    );
+    const wire = attendanceToWire(draft);
+    expect(wire).toMatchObject({
+      required_user_ids: ["alex"],
+      optional_user_ids: ["kim"],
+      excluded_user_ids: ["sam"],
+    });
+    expect(attendanceFromEvent(wire).people).toEqual({
+      alex: "required",
+      kim: "optional",
+      sam: "not_invited",
+    });
+    // Off the list, they follow their roles again.
+    expect(withPerson(draft, "alex", null).people).toEqual({
+      kim: "optional",
+      sam: "not_invited",
+    });
+  });
+
+  it("names people after the roles in their answer", () => {
+    const draft = withPerson(
+      withPerson(
+        { everyone: "not_invited", roles: { cabinet: "optional" } },
+        "alex",
+        "required",
+      ),
+      "sam",
+      "not_invited",
+    );
+    const people: Record<string, string> = { alex: "Alex Kim", sam: "Sam Lee" };
+    expect(
+      describeAttendance(
+        draft,
+        (id) => (id === "cabinet" ? "Cabinet" : undefined),
+        (id) => people[id],
+      ),
+    ).toBe(
+      "Alex Kim required, Cabinet optional, Sam Lee not invited, nobody else invited",
+    );
+    expect(
+      describeAttendance(
+        withPerson(emptyAttendanceDraft(), "alex", "required"),
+        () => undefined,
+        (id) => people[id],
+      ),
+    ).toBe("Alex Kim required, everyone else optional");
+  });
+
+  it("keeps only the people left out on the calendar only", () => {
+    const draft = withEveryoneAnswer(
+      withPerson(
+        withPerson(emptyAttendanceDraft(), "alex", "required"),
+        "sam",
+        "not_invited",
+      ),
+      "calendar_only",
+    );
+    expect(draft.people).toEqual({ sam: "not_invited" });
+    expect(withPerson(draft, "alex", "required").people).toEqual({
+      sam: "not_invited",
+    });
+    expect(personAnswerChoices(draft, "not_invited", true)).toEqual([
+      "not_invited",
+    ]);
+    expect(attendanceToWire(draft)).toMatchObject({
+      required_user_ids: [],
+      optional_user_ids: [],
+      excluded_user_ids: ["sam"],
+    });
+  });
+
+  it("reads the people lists off a loose row", () => {
+    expect(
+      attendanceFieldsOf({
+        required_user_ids: ["alex", 3],
+        excluded_user_ids: null,
+      }),
+    ).toMatchObject({ required_user_ids: ["alex"], excluded_user_ids: null });
   });
 });

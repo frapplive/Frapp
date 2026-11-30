@@ -573,19 +573,19 @@ export class EventResponseDto implements Event {
     type: [String],
     description: 'Members required one by one (#6304); beats every role list.',
   })
-  required_user_ids: string[];
+  required_user_ids?: string[];
 
   @ApiProperty({
     type: [String],
     description: 'Members invited, not required, one by one (#6304).',
   })
-  optional_user_ids: string[];
+  optional_user_ids?: string[];
 
   @ApiProperty({
     type: [String],
     description: 'Members left out one by one (#6304).',
   })
-  excluded_user_ids: string[];
+  excluded_user_ids?: string[];
 
   @ApiProperty({
     type: Boolean,

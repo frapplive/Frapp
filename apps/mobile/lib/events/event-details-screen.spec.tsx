@@ -141,6 +141,8 @@ const frappLinkNames = vi.hoisted(() => ({
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // The member list Who's coming names people from (#6304).
+  useMembers: () => ({ data: [], isLoading: false, isError: false }),
   // Frapp links: names read live, and what the attach picker offers.
   useFrappLinks: () => ({ resolved: frappLinkNames.value, isLoading: false }),
   useFrappLinkCandidates: (...args: unknown[]) => {

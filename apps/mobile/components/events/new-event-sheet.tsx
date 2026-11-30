@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { attendancePersonName } from "@repo/hooks/attendance-people";
 import {
   Alert,
   Keyboard,
@@ -29,6 +30,7 @@ import {
   useRoleTiers,
   useRoles,
   useUpdateEvent,
+  useMembers,
 } from "@repo/hooks";
 import {
   addEventDays,
@@ -405,6 +407,11 @@ export const NewEventSheet = forwardRef<BottomSheetModal, NewEventSheetProps>(
     const typeRef = useRef<BottomSheetModal>(null);
     // A tier's key reads its name (`tier:<id>`, Paul 2026-11-22).
     const tiersQuery = useRoleTiers();
+    const membersForNames = useMembers();
+    const personName = useMemo(
+      () => attendancePersonName(membersForNames.data),
+      [membersForNames.data],
+    );
     const roleName = useMemo(
       () =>
         attendanceNamesFrom(rolesQuery.data, tiersQuery.data, {
@@ -990,7 +997,7 @@ export const NewEventSheet = forwardRef<BottomSheetModal, NewEventSheetProps>(
           <PropertyRow
             glyph="attendance"
             label={EVENT_FORM_ROW_LABELS.attendance}
-            value={describeAttendance(draft.attendance, roleName)}
+            value={describeAttendance(draft.attendance, roleName, personName)}
             invalid={!!errors.attendance}
             disabled={pending}
             accessibilityHint="Sets who must attend, by role."

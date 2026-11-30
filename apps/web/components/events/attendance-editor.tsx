@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { Plus, X } from "lucide-react";
 import {
   ALUMNI_FOLLOWING_NOTE,
   ATTENDANCE_SEARCH_FROM,
@@ -10,13 +11,25 @@ import {
   attendanceFloorOf,
   describeAttendance,
   everyoneAnswer,
+  EVENT_ATTENDANCE_LABELS,
+  personAnswerChoices,
   roleAnswer,
+  withPerson,
   withEveryoneAnswer,
   withRoleAnswer,
   type EventAttendanceAnswer,
   type EventAttendanceDraft,
 } from "@repo/validation";
 import { attendanceTargets } from "@repo/hooks/attendance-targets";
+import {
+  attendancePeopleRows,
+  attendancePeopleToAdd,
+  attendancePersonName,
+  attendancePersonStart,
+} from "@repo/hooks/attendance-people";
+import { useMembers } from "@repo/hooks";
+import { SearchablePicker } from "@/components/shared/searchable-picker";
+import { FOCUS_RING } from "@/components/ui/focus";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SegmentedChoice } from "@/components/ui/segmented";
@@ -37,6 +50,14 @@ import { cn } from "@/lib/utils";
  * holds its answer in neutral ink, a role set apart is lit in the accent.
  * Comparable: Discord's channel permission overrides, a row per role with the
  * same three-way switch and @everyone first.
+ *
+ * Under the roles, People (#6304): members named one by one, each with the
+ * same answers, beating every role of theirs, so Cabinet can be Optional
+ * with three of its members Required, a guest outside the invited roles can
+ * be asked, and one member of an invited role left out. "Add a person" picks
+ * from the chapter's members; the × takes a person off the list, so they
+ * follow their roles again. Comparable: Google Calendar's and Outlook's guest
+ * list beside a group invite, where one guest can be marked optional.
  *
  * At real scale (an imported chapter brings a hundred roles) the rows flow
  * with the panel's body (nothing scrolls inside a panel, `components.md`
@@ -104,6 +125,13 @@ export function AttendanceEditor({
       }),
     [rolesData, tiersData, pinned, search, ready, tiersLoaded],
   );
+  const membersQuery = useMembers();
+  const people = attendancePeopleRows(value, membersQuery.data);
+  const toAdd = useMemo(
+    () => attendancePeopleToAdd(value, membersQuery.data),
+    [value, membersQuery.data],
+  );
+  const personName = attendancePersonName(membersQuery.data);
   const searching = search.trim() !== "";
   const collapsedCount = Math.max(ATTENDANCE_SEARCH_FROM, pinned.length);
   const shown = showAll || searching ? rows : rows.slice(0, collapsedCount);
@@ -128,7 +156,7 @@ export function AttendanceEditor({
         className="line-clamp-2 min-h-[2lh] text-sm text-muted-foreground"
         aria-live="polite"
       >
-        {describeAttendance(value, nameOf)}
+        {describeAttendance(value, nameOf, personName)}
       </p>
       {rolesState === "error" ? (
         <p className="text-caption text-warning">
@@ -225,6 +253,94 @@ export function AttendanceEditor({
                   : "No tiers or roles match that search."}
           </p>
         ) : null}
+      </div>
+
+      <div className="rounded-md border border-border">
+        <p className="px-3 pt-2 pb-1 text-caption font-medium text-muted-foreground">
+          People
+        </p>
+        {people.length > 0 ? (
+          <ul aria-label="People">
+            {people.map((person) => (
+              <li key={person.userId} className="border-t border-border">
+                <AttendanceRow name={person.name}>
+                  <SegmentedChoice
+                    dense
+                    label={`Attendance for ${person.name}`}
+                    options={personAnswerChoices(
+                      value,
+                      person.status,
+                      allowRequired,
+                    ).map((answer) => ({
+                      value: answer,
+                      label: EVENT_ATTENDANCE_LABELS[answer],
+                    }))}
+                    value={person.status}
+                    onChange={(next) =>
+                      emit(withPerson(value, person.userId, next))
+                    }
+                    disabled={disabled}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7"
+                    aria-label={`Take ${person.name} off the list`}
+                    onClick={() => emit(withPerson(value, person.userId, null))}
+                    disabled={disabled}
+                  >
+                    <X className="h-4 w-4" aria-hidden />
+                  </Button>
+                </AttendanceRow>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className="border-t border-border">
+          <SearchablePicker
+            trigger={
+              <button
+                type="button"
+                disabled={disabled}
+                className={cn(
+                  "flex min-h-9 w-full items-center gap-2 rounded-b-md px-3 py-1.5 text-left text-sm text-muted-foreground transition hover:bg-card-hover hover:text-foreground",
+                  FOCUS_RING,
+                )}
+              >
+                <Plus className="h-4 w-4 shrink-0" aria-hidden />
+                Add a person
+              </button>
+            }
+            align="start"
+            label="Person to add"
+            placeholder="Find a member"
+            items={toAdd}
+            nameOf={(member) => member.name}
+            keyOf={(member) => member.userId}
+            itemClassName="min-h-control-row gap-2 text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
+            renderItem={(member) => (
+              <span className="min-w-0 flex-1 break-words">{member.name}</span>
+            )}
+            onPick={(member) =>
+              emit(
+                withPerson(
+                  value,
+                  member.userId,
+                  attendancePersonStart(value, allowRequired),
+                ),
+              )
+            }
+            status={
+              membersQuery.isLoading
+                ? "Loading members…"
+                : membersQuery.isError
+                  ? "Couldn't load your chapter's members."
+                  : undefined
+            }
+            emptyText="Everyone is already on the list."
+          />
+        </div>
       </div>
     </div>
   );

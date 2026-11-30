@@ -46,6 +46,8 @@ const {
 }));
 
 vi.mock("@repo/hooks", async () => ({
+  // The member list Who's coming names people from (#6304).
+  useMembers: () => ({ data: [], isLoading: false, isError: false }),
   useRoleTiers: () => ({ data: [], isSuccess: true }),
   EVENT_CREATE_UNCONFIRMED: "unconfirmed-sentinel",
   useCreateEvent: () => ({ mutateAsync: createMutate, isPending: false }),

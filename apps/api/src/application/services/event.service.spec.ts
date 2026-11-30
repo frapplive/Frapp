@@ -494,6 +494,9 @@ describe('EventService', () => {
       required_role_ids: null,
       optional_role_ids: null,
       excluded_role_ids: null,
+      required_user_ids: [],
+      optional_user_ids: [],
+      excluded_user_ids: [],
       // No tier picked: nothing to keep live.
       attendance_picks: null,
       // Omitted, stored null: read with the older meaning on every read.
@@ -517,6 +520,71 @@ describe('EventService', () => {
 
   // #3709: any member with `events:create` makes an event, but making anyone
   // required and attaching points stay with `events:update` holders.
+  describe('people one by one (#6304)', () => {
+    const create = (extra: Record<string, unknown> = {}) =>
+      service.create({
+        chapter_id: 'ch-1',
+        name: 'Cabinet',
+        start_time: baseEvent.start_time,
+        end_time: baseEvent.end_time,
+        created_by: 'user-officer',
+        ...extra,
+      });
+
+    beforeEach(() => {
+      mockEventRepo.create.mockResolvedValue(baseEvent);
+      mockMemberRepo.findByChapter.mockResolvedValue([
+        { user_id: 'user-a', role_ids: [] },
+        { user_id: 'user-b', role_ids: [] },
+      ]);
+    });
+
+    it('stores the people lists an officer sends', async () => {
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
+      await create({
+        required_user_ids: ['user-a'],
+        excluded_user_ids: ['user-b'],
+      });
+      expect(mockEventRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          required_user_ids: ['user-a'],
+          optional_user_ids: [],
+          excluded_user_ids: ['user-b'],
+        }),
+      );
+    });
+
+    it('refuses someone who is not a member of the chapter', async () => {
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
+      await expect(
+        create({ optional_user_ids: ['user-stranger'] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockEventRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('lowers a required person to optional for a member who cannot require', async () => {
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(false);
+      await create({ required_user_ids: ['user-a'] });
+      expect(mockEventRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          required_user_ids: [],
+          optional_user_ids: ['user-a'],
+        }),
+      );
+    });
+
+    it('refuses a chat card for an event that leaves a person out', async () => {
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
+      await expect(
+        create({
+          excluded_user_ids: ['user-b'],
+          channel_id: 'chan-1',
+          client_message_id: 'msg-1',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
   describe('a member who cannot edit events', () => {
     const create = (extra: Record<string, unknown> = {}) =>
       service.create({

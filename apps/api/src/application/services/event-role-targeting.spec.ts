@@ -2,9 +2,11 @@ import { NotFoundException } from '@nestjs/common';
 import type { EventAttendanceFields } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
+  checkInAdmits,
   filterVisibleEvents,
   isEventVisibleTo,
   isEventVisibleWith,
+  memberAttendance,
   visibleEventOrNotFound,
   type EventViewerLookups,
 } from './event-role-targeting';
@@ -228,5 +230,75 @@ describe('event read gate', () => {
         ).rejects.toThrow(new NotFoundException('Event not found'));
       }
     });
+  });
+});
+
+describe('people one by one (#6304)', () => {
+  const NAMED: EventAttendanceFields & { id: string } = {
+    id: 'named',
+    others_invited: false,
+    optional_role_ids: ['role-officer'],
+    required_user_ids: ['user-guest'],
+    excluded_user_ids: ['user-left-out'],
+  };
+
+  it('shows the event to a guest named outside the invited roles', async () => {
+    await expect(
+      isEventVisibleTo(
+        NAMED,
+        'ch-1',
+        'user-guest',
+        lookups({ member: { role_ids: ['role-member'] } }),
+      ),
+    ).resolves.toBe(true);
+  });
+
+  it('hides it from a member of an invited role who is left out', async () => {
+    await expect(
+      isEventVisibleTo(
+        NAMED,
+        'ch-1',
+        'user-left-out',
+        lookups({ member: { role_ids: ['role-officer'] } }),
+      ),
+    ).resolves.toBe(false);
+    // The rest of the role still see it.
+    await expect(
+      isEventVisibleTo(
+        NAMED,
+        'ch-1',
+        'user-other',
+        lookups({ member: { role_ids: ['role-officer'] } }),
+      ),
+    ).resolves.toBe(true);
+  });
+
+  it('admits a named guest to check-in, alumnus or not, and nobody left out', () => {
+    const timed = { ...NAMED, timing: 'timed' as const, calendar_only: false };
+    expect(checkInAdmits(timed, ['role-alumni'], true, 'user-guest')).toBe(
+      true,
+    );
+    expect(checkInAdmits(timed, ['role-officer'], false, 'user-left-out')).toBe(
+      false,
+    );
+  });
+
+  it('holds a named person to the event even when the default is what requires', () => {
+    expect(
+      memberAttendance(
+        { is_mandatory: true, required_user_ids: ['user-alum'] },
+        ['role-alumni'],
+        'role-alumni',
+        'user-alum',
+      ),
+    ).toBe('required');
+    expect(
+      memberAttendance(
+        { is_mandatory: true },
+        ['role-alumni'],
+        'role-alumni',
+        'user-alum',
+      ),
+    ).toBe('optional');
   });
 });

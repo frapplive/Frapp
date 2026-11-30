@@ -30,6 +30,8 @@ vi.mock("./use-chapters", () => ({
   }),
 }));
 
+vi.mock("./use-user", () => ({ useViewerUserId: () => "viewer-1" }));
+
 import { useRequiredOfViewer } from "./use-event-excuses";
 
 const requiredOf = (ids: string[]) => {
@@ -43,6 +45,21 @@ describe("useRequiredOfViewer", () => {
     required_role_ids: ["officer"],
     others_invited: true,
   };
+
+  it("reads the viewer's own pick before their roles (#6304)", () => {
+    expect(
+      requiredOf(["member"])({
+        ...officersRequired,
+        required_user_ids: ["viewer-1"],
+      }),
+    ).toBe(true);
+    expect(
+      requiredOf(["officer"])({
+        ...officersRequired,
+        optional_user_ids: ["viewer-1"],
+      }),
+    ).toBe(false);
+  });
 
   it("marks an event required of the viewer's role", () => {
     expect(requiredOf(["officer"])(officersRequired)).toBe(true);
