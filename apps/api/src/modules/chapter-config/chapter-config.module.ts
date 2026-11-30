@@ -13,6 +13,9 @@ import { CustomFieldService } from '../../application/services/custom-field.serv
 import { CustomFieldController } from '../../interface/controllers/custom-field.controller';
 import { ChapterAuditLogService } from '../../application/services/chapter-audit-log.service';
 import { ChapterAuditLogController } from '../../interface/controllers/chapter-audit-log.controller';
+import { ChapterLogLabelService } from '../../application/services/chapter-log-labels.service';
+import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
+import { SupabaseUserRepository } from '../../infrastructure/supabase/repositories/supabase-user.repository';
 import { CHAPTER_AUDIT_LOG_REPOSITORY } from '#domain/repositories/chapter-audit-log.repository.interface';
 import { SupabaseChapterAuditLogRepository } from '../../infrastructure/supabase/repositories/supabase-chapter-audit-log.repository';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
@@ -56,6 +59,10 @@ import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/rep
       provide: CHAPTER_AUDIT_LOG_REPOSITORY,
       useClass: SupabaseChapterAuditLogRepository,
     },
+    // Names who or what each Logs entry was about (#5817), reading the
+    // members, roles and users below.
+    ChapterLogLabelService,
+    { provide: USER_REPOSITORY, useClass: SupabaseUserRepository },
     // `ChapterAuditLogService.list` resolves the chapter's President role to
     // decide who sees exec-only rows (#1773), and `ChapterConfigService`
     // checks a default invite role belongs to the chapter (#422).
