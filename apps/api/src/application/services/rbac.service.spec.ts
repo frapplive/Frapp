@@ -2626,7 +2626,7 @@ describe('RbacService', () => {
           chapter_id: 'ch-1',
           group_id: 'g-floor',
           user_id: 'user-1',
-          kind: 'manual',
+          kind: 'pledge_class',
         },
         {
           chapter_id: 'ch-1',

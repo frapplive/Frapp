@@ -80,8 +80,7 @@ describe('ChannelAccessListService.listOptions — groups (#4076)', () => {
       group('g-major', 'Music', 'major'),
       group('g-class', 'Alpha', 'pledge_class'),
       group('g-empty', 'Beta', 'pledge_class'),
-      group('g-floor', 'Third floor', 'manual'),
-      { ...group('g-other', 'Elsewhere', 'manual'), chapter_id: 'ch-2' },
+      { ...group('g-other', 'Elsewhere', 'pledge_class'), chapter_id: 'ch-2' },
     ]);
     groups.findMemberships.mockResolvedValue([
       {
@@ -134,7 +133,6 @@ describe('ChannelAccessListService.listOptions — groups (#4076)', () => {
       })),
     ).toEqual([
       { entry: 'role:r-chair', kind: 'role', user_ids: [], hidden: false },
-      { entry: 'group:g-floor', kind: 'group', user_ids: [], hidden: false },
       {
         entry: 'group:g-class',
         kind: 'group',
@@ -154,14 +152,14 @@ describe('ChannelAccessListService.normalize — groups (#4076)', () => {
   const service = () => {
     const groups = createChapterGroupRepoMock();
     groups.findByChapter.mockResolvedValue([
-      { id: FLOOR, chapter_id: 'ch-1', kind: 'manual', name: 'Third floor' },
+      { id: FLOOR, chapter_id: 'ch-1', kind: 'pledge_class', name: 'Third floor' },
       {
         id: YEAR,
         chapter_id: 'ch-1',
         kind: 'class_year',
         name: 'Class of 2027',
       },
-      { id: FOREIGN, chapter_id: 'ch-2', kind: 'manual', name: 'Elsewhere' },
+      { id: FOREIGN, chapter_id: 'ch-2', kind: 'pledge_class', name: 'Elsewhere' },
       { id: MAJOR, chapter_id: 'ch-1', kind: 'major', name: 'Music' },
     ]);
     return new ChannelAccessListService(
