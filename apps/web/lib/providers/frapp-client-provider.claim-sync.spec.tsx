@@ -21,6 +21,9 @@ vi.mock("@repo/api-sdk", () => ({
 }));
 
 vi.mock("@repo/hooks", () => ({
+  EventHueProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
   FrappClientProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   PermissionPreviewProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   CachedRosterProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,

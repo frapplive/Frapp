@@ -51,7 +51,9 @@ export class SupabaseEventTypeRepository implements IEventTypeRepository {
   async update(
     id: string,
     chapterId: string,
-    data: Partial<Pick<EventType, 'name' | 'point_value' | 'is_mandatory' | 'color'>>,
+    data: Partial<
+      Pick<EventType, 'name' | 'point_value' | 'is_mandatory' | 'color'>
+    >,
   ): Promise<EventType | null | undefined> {
     const { data: updated, error } = await this.supabase
       .from('event_types')

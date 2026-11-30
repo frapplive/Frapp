@@ -27,6 +27,7 @@ const BASE: EventRow = {
   attendance: { others_invited: true },
   recurrence_rule: null,
   parent_event_id: null,
+  event_type_id: null,
   timing: "timed",
 };
 

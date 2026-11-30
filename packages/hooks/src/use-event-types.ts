@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useMemo,
+  type ReactNode,
+} from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { eventTypeHues, type EventTypeHue } from "@repo/validation";
 import type { components } from "@repo/api-sdk";
@@ -114,19 +121,36 @@ export function useDeleteEventType() {
   });
 }
 
+type EventHueOf = (eventTypeId: string | null | undefined) => string;
+
+const skyOf: EventHueOf = () => NOTIFICATION_TILE_HUE.events;
+
+const EventHueContext = createContext<EventHueOf>(skyOf);
+
+/**
+ * Reads the chapter's event types once, for every row under it, so
+ * {@link useEventHue} costs a row no query of its own. Mounted inside the API
+ * client's provider on both apps; a tree without it (a spec, a screen before
+ * sign-in) draws every event sky.
+ */
+export function EventHueProvider({ children }: { children: ReactNode }) {
+  const { data } = useEventTypes();
+  const hues = useMemo(() => eventTypeHues(data ?? []), [data]);
+  const hueOf = useCallback<EventHueOf>(
+    (eventTypeId) =>
+      (eventTypeId ? hues.get(eventTypeId) : undefined) ??
+      NOTIFICATION_TILE_HUE.events,
+    [hues],
+  );
+  return createElement(EventHueContext.Provider, { value: hueOf }, children);
+}
+
 /**
  * The hue an event leads with on Activity and the Calendar (#5311): its
  * type's, picked or derived (`eventTypeHues`), or the Events kind's sky when
  * it has no type, the type list hasn't loaded, or it can't be read.
  * `foundations.md` § A place's hue: a hue names a kind, never a state.
  */
-export function useEventHue(): (eventTypeId: string | null | undefined) => string {
-  const { data } = useEventTypes();
-  const hues = useMemo(() => eventTypeHues(data ?? []), [data]);
-  return useCallback(
-    (eventTypeId) =>
-      (eventTypeId ? hues.get(eventTypeId) : undefined) ??
-      NOTIFICATION_TILE_HUE.events,
-    [hues],
-  );
+export function useEventHue(): EventHueOf {
+  return useContext(EventHueContext);
 }

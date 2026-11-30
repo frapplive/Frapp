@@ -50,6 +50,8 @@ export type CalendarEventFacts = {
   eventId: string;
   eventName: string;
   isMandatory: boolean;
+  /** Its type's hue, or sky with no type (#5311, `useEventHue`). */
+  hue: string;
   isSeriesHead: boolean;
   isSeriesInstance: boolean;
   clockLabel: string | null;
@@ -70,6 +72,7 @@ export type CalendarEventFacts = {
 export function calendarEventFacts(
   event: EventRow,
   requiredOf: (event: EventAttendanceFields) => boolean,
+  hueOf: (eventTypeId: string | null) => string = () => EVENT_HUE,
 ): CalendarEventFacts {
   const eventName = String(event.name ?? "Untitled event");
   // Required of this viewer, by default or by a role of theirs (#4132).
@@ -90,6 +93,9 @@ export function calendarEventFacts(
     eventId: eventIdOf(event),
     eventName,
     isMandatory,
+    hue: hueOf(
+      typeof event.event_type_id === "string" ? event.event_type_id : null,
+    ),
     // The series head carries `recurrence_rule`; every generated occurrence
     // carries `parent_event_id` instead (and a null `recurrence_rule`), see
     // `event-series.service.ts`. Distinct icons so the two don't read as the
@@ -428,8 +434,8 @@ export function EventsTimeGrid({
                         FOCUS_RING,
                       )}
                       style={{
-                        ...eventKindStyle(facts.isMandatory),
-                        borderLeft: `2px solid ${EVENT_HUE}`,
+                        ...eventKindStyle(facts.isMandatory, facts.hue),
+                        borderLeft: `2px solid ${facts.hue}`,
                         top,
                         height: height - 1,
                         left: `calc(${(span.lane / span.lanes) * 100}% + 2px)`,
@@ -561,8 +567,8 @@ export function EventChip({
         className,
       )}
       style={{
-        ...eventKindStyle(facts.isMandatory),
-        borderLeft: `2px solid ${EVENT_HUE}`,
+        ...eventKindStyle(facts.isMandatory, facts.hue),
+        borderLeft: `2px solid ${facts.hue}`,
       }}
       onClick={onSelect}
     >

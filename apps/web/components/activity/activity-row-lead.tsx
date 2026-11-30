@@ -7,8 +7,13 @@ import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 import {
   ACTIVITY_GLYPH_NAV,
   activityDetailParts,
+  activityRowHue,
   type ActivityRow,
 } from "@repo/hooks/activity-rows";
+// Modules, not the barrel, for the same reason: the hue reads a context the
+// provider fills (`EventHueProvider`), and a spec without it draws sky.
+import { useEventHue } from "@repo/hooks/use-event-types";
+import { memberAvatarTint } from "@repo/hooks/member-avatar-color";
 import { activityFaceStack, type ActivityFace } from "@repo/hooks";
 // The module, not the barrel: page specs mock the barrel whole.
 import { activityRowFixedDeadline } from "@repo/hooks/activity-rows";
@@ -37,15 +42,23 @@ const LEAD_TILE =
  * as a calendar draws it; the face of who the row is from, with its kind's
  * glyph small on the corner, as Teams' and Slack's Activity draw the actor
  * (#4402, item 4); else the kind's glyph alone (`ACTIVITY_GLYPH_NAV`, from
- * the shared nav set). All are neutral apart from the member's own tint:
- * colour on this page is for what asks something of the member
- * (`ActivityAsk`) and for status, never for a kind. Decoration: the title
+ * the shared nav set). The date and glyph tiles wear their kind's hue at
+ * avatar strength (`activityRowHue`, #5311): an event its type's, a task
+ * green, a poll or form violet; the other kinds stay neutral and a face keeps
+ * the person's tint. A hue names the kind, never a state, so the accent
+ * (`ActivityAsk`) and red keep their meaning. Decoration: the title
  * says what the row is, and the detail names the person, except on a poll,
  * whose detail is its channel, so a poll's poster is said to a screen reader
  * here ("From Olive Officer.").
  */
 export function ActivityRowLead({ row }: { row: ActivityRow }) {
   const faceFor = useContext(ActivityFaces);
+  const hue = activityRowHue(row, useEventHue());
+  const tint = hue ? memberAvatarTint(hue) : null;
+  // No edge of its own when hued: the fill is the whole mark, as on an avatar.
+  const tileStyle = tint
+    ? { backgroundColor: tint.fill, borderColor: tint.fill }
+    : undefined;
   const face = !row.dateBlock && row.faceId ? faceFor(row.faceId) : null;
   if (face) {
     return (
@@ -70,10 +83,15 @@ export function ActivityRowLead({ row }: { row: ActivityRow }) {
     return (
       <span
         className={cn(LEAD_TILE, "flex-col gap-0.5")}
+        style={tileStyle}
         aria-hidden="true"
         data-testid="activity-date-block"
+        data-hue={hue ?? undefined}
       >
-        <span className="text-caption font-semibold uppercase leading-none text-muted-foreground">
+        <span
+          className="text-caption font-semibold uppercase leading-none text-muted-foreground"
+          style={hue ? { color: hue } : undefined}
+        >
           {row.dateBlock.month}
         </span>
         <span className="text-label font-bold leading-none tabular-nums text-foreground">
@@ -85,8 +103,10 @@ export function ActivityRowLead({ row }: { row: ActivityRow }) {
   return (
     <span
       className={cn(LEAD_TILE, "text-muted-foreground")}
+      style={tint ? { ...tileStyle, color: hue ?? undefined } : undefined}
       aria-hidden="true"
       data-glyph={row.glyph}
+      data-hue={hue ?? undefined}
     >
       <NavGlyph
         paths={NAV_GLYPHS[ACTIVITY_GLYPH_NAV[row.glyph]]}
