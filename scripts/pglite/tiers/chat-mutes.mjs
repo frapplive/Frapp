@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: chat mutes and the Moderator role (20261130070554, #6334) ──
+// ─── Functional: chat mutes and the Moderator role (20261130155103, #6334) ──
 //
 // Replay runs the migration against empty tables, so replay alone proves
 // nothing about its backfills. This tier seeds two chapters and a council,
@@ -18,7 +18,7 @@ import { db, miss } from "../harness.mjs";
 //   - a mute row goes when its channel or its membership does.
 //
 // Everything runs inside one transaction and is rolled back.
-console.log("\n=== Functional: chat mutes and Moderator (20261130070554) ===");
+console.log("\n=== Functional: chat mutes and Moderator (20261130155103) ===");
 {
   const ID = (n) => `a6334000-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const CH = ID(1);
@@ -37,7 +37,7 @@ console.log("\n=== Functional: chat mutes and Moderator (20261130070554) ===");
   const SCHOOL = ID(14);
   const HELD_BACK = ID(15);
   const sql = readFileSync(
-    join(process.cwd(), "supabase/migrations/20261130070554_chat_mutes.sql"),
+    join(process.cwd(), "supabase/migrations/20261130155103_chat_mutes.sql"),
     "utf8",
   );
   const results = [];
