@@ -158,7 +158,7 @@ So a member's own open task offers Mark done, and Ask for more time where § Ask
 - **What.** A task holds a list of Frapp links (`attachments`, at most 10): web links, and the chapter's documents, minutes, events and chat messages. [`frapp-links.md`](frapp-links.md) owns what an entry stores, how each name is read for the member looking (a record they can't open says "You don't have access", never its name), and the checks on a write.
 - **Who.** A `tasks:manage` holder attaches and removes; everyone who can read the task reads the list. A group task's copies share one list, and a group edit changes it on every copy. A repeating task's copies are made with the series' list.
 - **On the web.** The task panel's **Attached** row, under Notes: the links, each opening where it points, and for an officer a quiet **Attach** that opens the shared picker, with a remove control on each row. A change shows at once and saves like any panel field (a repeating copy asks "This task only" or "All upcoming tasks"). Hidden for a member when nothing is attached.
-- **On the phone.** The task screen's **ATTACHED** section, under the description, the same rows and picker, edited in place by an officer as the steps are. Hidden for a member when nothing is attached.
+- **On the phone.** The task screen's **Attached** section, under the description, the same rows and picker, edited in place by an officer as the steps are. Hidden for a member when nothing is attached.
 - **Not yet.** New task forms and Ask's card don't attach yet; Ask attaching the docs a member names is the next step ([`frapp-links.md` § Not yet](frapp-links.md#not-yet)).
 
 ## Up for grabs

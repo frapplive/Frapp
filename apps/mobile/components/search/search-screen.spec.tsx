@@ -29,6 +29,8 @@ const hooks = vi.hoisted(() => ({
   present: vi.fn(),
   // Jump to a channel's Unread list (#6053), empty unless a case fills it.
   jumpUnread: [] as { id: string; name: string; type: string }[],
+  jumpRecent: [] as { id: string; name: string; type: string }[],
+  countsKnown: true,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -60,8 +62,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
       channels,
       findChannels: channels.map((c) => ({ ...c, category: undefined })),
       unread: hooks.jumpUnread,
-      recent: [],
-      countsKnown: true,
+      recent: hooks.jumpRecent,
+      countsKnown: hooks.countsKnown,
       countsFor: () => undefined,
       looksUnread: () => false,
       isMuted: () => false,
@@ -152,6 +154,8 @@ const results = (tree: ReactTestRenderer) =>
 
 beforeEach(() => {
   hooks.jumpUnread = [];
+  hooks.jumpRecent = [];
+  hooks.countsKnown = true;
   hooks.payload = PAYLOAD;
   hooks.fetching = false;
   hooks.error = false;
@@ -378,5 +382,61 @@ describe("SearchScreen", () => {
     expect(text).toContain("Unread");
     expect(text).toContain("#rush");
     expect(text.indexOf("#rush")).toBeLessThan(text.indexOf("formal"));
+  });
+  it("says what will show up before a first search, with the channels as quick links (#5574)", async () => {
+    const tree = await render();
+    const empty = tree.root.findByProps({ testID: "search-empty" });
+    expect(empty.props.title).toBe(SEARCH_COPY.emptyTitle);
+    expect(empty.props.body).toBe(SEARCH_COPY.emptyBody);
+    // The chapter's channels stand in for the jump list's one line.
+    const jump = drawnText(tree.root.findByProps({ testID: "channel-jump" }));
+    expect(jump).toContain("Channels");
+    expect(jump).toContain("#rush");
+    expect(jump).not.toContain("Nothing unread");
+    const link = tree.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityHint === "Opens the channel.",
+    );
+    await act(async () => link.props.onPress());
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledTimes(1);
+    await type(tree, "rush");
+    expect(tree.root.findAllByProps({ testID: "search-empty" })).toHaveLength(
+      0,
+    );
+  });
+
+  it("keeps the lists, not the empty state, once there is something to list", async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue(
+      JSON.stringify(["formal"]),
+    );
+    const tree = await render();
+    expect(tree.root.findAllByProps({ testID: "search-empty" })).toHaveLength(
+      0,
+    );
+    expect(
+      tree.root.findAllByProps({ testID: "recent-searches" }),
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    ["a channel is unread", () => (hooks.jumpUnread = [CHANNELS[0]!])],
+    ["a channel was opened lately", () => (hooks.jumpRecent = [CHANNELS[0]!])],
+    ["the unread counts aren't known yet", () => (hooks.countsKnown = false)],
+  ])("draws no empty state while %s", async (_case, arrange) => {
+    arrange();
+    const tree = await render();
+    expect(tree.root.findAllByProps({ testID: "search-empty" })).toHaveLength(
+      0,
+    );
+  });
+
+  it("waits for the stored searches before saying there are none", async () => {
+    // A read that never answers: the list is unknown, not empty.
+    vi.mocked(AsyncStorage.getItem).mockReturnValue(new Promise(() => {}));
+    const tree = await render();
+    expect(tree.root.findAllByProps({ testID: "search-empty" })).toHaveLength(
+      0,
+    );
   });
 });

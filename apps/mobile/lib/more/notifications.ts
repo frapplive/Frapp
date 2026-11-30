@@ -71,7 +71,7 @@ export interface NotificationRow {
 }
 
 export interface NotificationGroup {
-  /** `TODAY` / `EARLIER`, as drawn. */
+  /** `Today` / `Earlier`, as drawn. */
   heading: string;
   rows: NotificationRow[];
 }
@@ -112,14 +112,14 @@ function toRow(
 }
 
 /**
- * Entries grouped TODAY / EARLIER, newest first within each, as drawn.
+ * Entries grouped Today / Earlier, newest first within each, as drawn.
  *
  * One entry per conversation (`groupNotificationsBySource`, shared with the
  * web drawer, #3948): a channel's rows collapse into its newest, which says
  * how many messages it stands for and is unread while any of them is. Under
  * `"unread"` read rows are left out first. An entry sits on its newest row's
  * day. Empty groups are dropped so a member with only older activity does not
- * see a TODAY heading over nothing.
+ * see a Today heading over nothing.
  */
 export function selectNotificationGroups(
   data: unknown,
@@ -143,8 +143,8 @@ export function selectNotificationGroups(
   }));
 
   const groups: NotificationGroup[] = [
-    { heading: "TODAY", rows: rows.filter((row) => row.isToday) },
-    { heading: "EARLIER", rows: rows.filter((row) => !row.isToday) },
+    { heading: "Today", rows: rows.filter((row) => row.isToday) },
+    { heading: "Earlier", rows: rows.filter((row) => !row.isToday) },
   ];
   return groups.filter((group) => group.rows.length > 0);
 }

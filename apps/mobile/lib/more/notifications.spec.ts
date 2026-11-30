@@ -73,7 +73,7 @@ describe("selectNotificationGroups", () => {
       NOW,
     );
 
-    expect(groups.map((group) => group.heading)).toEqual(["TODAY", "EARLIER"]);
+    expect(groups.map((group) => group.heading)).toEqual(["Today", "Earlier"]);
     expect(groups[0]?.rows.map((r) => r.id)).toEqual(["today"]);
     expect(groups[1]?.rows.map((r) => r.id)).toEqual(["earlier"]);
   });
@@ -84,7 +84,7 @@ describe("selectNotificationGroups", () => {
       [row({ id: "earlier", created_at: iso(at(2026, 8, 1, 18)) })],
       NOW,
     );
-    expect(groups.map((group) => group.heading)).toEqual(["EARLIER"]);
+    expect(groups.map((group) => group.heading)).toEqual(["Earlier"]);
   });
 
   it("orders newest first within a group", () => {
@@ -111,7 +111,7 @@ describe("selectNotificationGroups", () => {
       ],
       now,
     );
-    expect(groups.map((group) => group.heading)).toEqual(["TODAY", "EARLIER"]);
+    expect(groups.map((group) => group.heading)).toEqual(["Today", "Earlier"]);
     expect(groups[0]?.rows.map((r) => r.id)).toEqual(["newer"]);
     expect(groups[1]?.rows.map((r) => r.id)).toEqual(["older"]);
   });

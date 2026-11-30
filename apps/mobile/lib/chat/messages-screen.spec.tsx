@@ -218,6 +218,9 @@ import { ChannelListSkeleton, ChannelRow } from "@/components/chat/channel-row";
 import { ScreenShell } from "@/components/screen-shell";
 import { ErrorState } from "@/components/state-block";
 import { InlineNote } from "@/components/inline-note";
+import { PlaceEmptyState } from "@/components/place-empty-state";
+import { EMPTY_STATE_HUE } from "@/lib/more/destination-hue";
+import { MESSAGES_EMPTY_COPY } from "@repo/hooks";
 import { SearchField } from "@/components/filter-chips";
 
 const dmAlice = {
@@ -580,7 +583,7 @@ describe("Messages hide conversation (#2303)", () => {
     channelsData.value = [dmBobHidden];
     const tree = render();
 
-    expect(screenText(tree)).not.toContain("No messages yet.");
+    expect(tree.root.findAllByType(PlaceEmptyState)).toHaveLength(0);
     expect(hiddenToggle(tree).props.accessibilityState).toEqual({
       expanded: false,
     });
@@ -742,13 +745,22 @@ describe("Messages header, empty and error states", () => {
     });
   });
 
-  it("says there are no messages, and where to start one", () => {
+  it("says what will show up, and offers New message (#5574)", () => {
     channelsData.value = [general];
-    const empty = render().root.findByType(InlineNote);
+    const tree = render();
+    const empty = tree.root.findByType(PlaceEmptyState);
 
-    expect(empty.props.children).toBe(
-      "No messages yet. Search for someone above to start one.",
+    expect(empty.props.title).toBe(MESSAGES_EMPTY_COPY.title);
+    expect(empty.props.body).toBe(MESSAGES_EMPTY_COPY.body);
+    expect(empty.props.hue).toBe(EMPTY_STATE_HUE.messages);
+    expect(empty.props.action.label).toBe("New message");
+    // The same verb as the header's pencil, a step nearer the thumb.
+    const pencil = tree.root.find(
+      (node) =>
+        node.props.label === "New message" && node.props.children !== undefined,
     );
+    expect(empty.props.action.onPress).toBe(pencil.props.onPress);
+    expect(tree.root.findAllByType(InlineNote)).toHaveLength(0);
   });
 
   it("loads on skeletons", () => {
