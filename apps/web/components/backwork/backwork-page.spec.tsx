@@ -656,7 +656,7 @@ describe("BackworkPage subscription gating", () => {
     chapter.incomplete();
     render(<BackworkPage />);
 
-    expect(screen.getByRole("button", { name: /^course$/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^filter backwork$/i })).toBeEnabled();
     expect(
       screen.getByRole("button", { name: /^download cs 3320 midterm$/i }),
     ).toBeEnabled();
@@ -1164,19 +1164,40 @@ describe("BackworkPage library (2026-11-05 redesign)", () => {
     await waitFor(() => expect(titles()).toEqual(["Data Structures Exam 1"]));
   });
 
-  it("applies a filter chip the moment it is picked, and clears it", async () => {
+  it("filters from the one Filter menu, shows the filter as a chip, and clears it (#5739)", async () => {
     const user = userEvent.setup();
     render(<BackworkPage />);
 
-    await user.click(screen.getByRole("button", { name: /^professor$/i }));
-    await user.click(await screen.findByRole("menuitem", { name: "Thompson" }));
+    // The five chips are gone: one Filter button holds their rows.
+    expect(screen.queryByRole("button", { name: /^professor$/i })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^filter backwork$/i }));
+    const rows = (await screen.findAllByRole("menuitem")).map(
+      (item) => item.textContent ?? "",
+    );
+    expect(rows.map((row) => row.split(/Any /)[0])).toEqual([
+      "Course",
+      "Professor",
+      "Term",
+      "Type",
+      "Copy",
+    ]);
+
+    const professor = screen.getByRole("menuitem", { name: /^professor/i });
+    professor.focus();
+    await user.keyboard("{ArrowRight}");
+    await user.click(await screen.findByRole("menuitemradio", { name: "Thompson" }));
+    for (let i = 0; i < 3 && screen.queryAllByRole("menu").length > 0; i++) {
+      await user.keyboard("{Escape}");
+    }
 
     await waitFor(() => expect(titles()).toEqual(["Data Structures Exam 1"]));
     expect(
-      screen.getByRole("button", { name: /^professor: thompson$/i }),
+      screen.getByRole("button", { name: /^filter backwork, 1 on$/i }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /^clear$/i }));
+    await user.click(
+      screen.getByRole("button", { name: /^remove filter professor: thompson$/i }),
+    );
     await waitFor(() => expect(titles()).toHaveLength(2));
   });
 
@@ -1646,7 +1667,9 @@ describe("BackworkPage library (2026-11-05 redesign)", () => {
     rerender(<BackworkPage />);
 
     await waitFor(() => expect(titles()).toHaveLength(2));
-    expect(screen.getByRole("button", { name: /^professor$/i })).toBeInTheDocument();
+    // No chip names the deleted professor, and the Filter button counts none.
+    expect(screen.queryByRole("group", { name: "Filters on" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^filter backwork$/i })).toBeInTheDocument();
   });
 
   it("ties a disabled row write to the notice, and gates the clean-up entry", async () => {

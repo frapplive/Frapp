@@ -57,7 +57,8 @@ import {
   RowMenu,
   type RowMenuEntry,
 } from "@/components/shared/row-menu";
-import { FilterChip } from "@/components/shared/filter-chip";
+import { ActiveFilterChips, FilterMenu } from "@/components/shared/filter-menu";
+import { anyFilterRow, type FilterRow } from "@repo/hooks/filter-rows";
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Can } from "@/components/shared/can";
 import {
@@ -137,9 +138,13 @@ import { ResourcesViews } from "@/components/documents/resources-views";
  *   drawer moved from a header button into the page's ⋯ menu.
  */
 
-type ChipKey = keyof LibraryFilters;
+type FilterKey = keyof LibraryFilters;
 
-const CHIPS: { key: ChipKey; label: string; anyLabel: string }[] = [
+/**
+ * The rows of the page's one Filter menu (`components.md` § Filter bar,
+ * #5739), in the order the chips they replaced stood.
+ */
+const FILTERS: { key: FilterKey; label: string; anyLabel: string }[] = [
   { key: "course", label: "Course", anyLabel: "Any course" },
   { key: "professorId", label: "Professor", anyLabel: "Any professor" },
   { key: "term", label: "Term", anyLabel: "Any term" },
@@ -303,9 +308,20 @@ function BackworkPageBody() {
   const narrowed = deferredQuery.trim() !== "" || hasActiveFilters(applied);
   const truncated = rows.length >= BACKWORK_LIST_CAP;
 
-  function setFilter(key: ChipKey, value: string | null) {
+  function setFilter(key: FilterKey, value: string | null) {
     setFilters((prev) => ({ ...prev, [key]: value }));
   }
+
+  const filterRows: FilterRow[] = FILTERS.map((filter) =>
+    anyFilterRow({
+      key: filter.key,
+      label: filter.label,
+      anyLabel: filter.anyLabel,
+      options: options[OPTION_FOR[filter.key]],
+      value: applied[filter.key],
+      onChange: (value) => setFilter(filter.key, value),
+    }),
+  );
 
   function clearAll() {
     setFilters(NO_FILTERS);
@@ -649,28 +665,12 @@ function BackworkPageBody() {
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {CHIPS.map((chip) => (
-            <FilterChip
-              key={chip.key}
-              label={chip.label}
-              anyLabel={chip.anyLabel}
-              options={options[OPTION_FOR[chip.key]]}
-              value={applied[chip.key]}
-              onChange={(value) => setFilter(chip.key, value)}
-            />
-          ))}
-          {narrowed ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="toolbar"
-              onClick={clearAll}
-            >
-              Clear
-            </Button>
-          ) : null}
-        </div>
+        {/*
+          One Filter button beside the search (`components.md` § Filter bar,
+          #5739), as the Directory, Tasks and Events filter; what's on shows
+          as chips under the toolbar.
+        */}
+        <FilterMenu filters={filterRows} thing="backwork" />
 
         <div className="ml-auto flex items-center gap-2">
           <span
@@ -708,6 +708,8 @@ function BackworkPageBody() {
           ) : null}
         </div>
       </section>
+
+      <ActiveFilterChips filters={filterRows} />
 
       {/* Documents and Backwork, the two views of Resources (#5949). */}
       <ResourcesViews />
