@@ -53,7 +53,7 @@ Reach for these before writing markup. A screen that hand-builds one of these jo
 | Kept form drafts               | `useKeptFormDraft` (`@repo/hooks`)                                                                     | `useKeptSheetDraft` (`lib/kept-sheet-draft.ts`)                                                                |
 | A page's or a list's views     | `shared/view-labels.tsx` `ViewLabels`, in a page header inside `layout/page-actions.tsx` `PageViews`   | `view-labels.tsx` `ViewLabels`, in a screen header as `ScreenShell`'s `views`                                  |
 | A short pick inside a form     | `ui/segmented.tsx` `SegmentedChoice` (2 to 4 answers, never a view)                                    | `segmented.tsx` `Segmented`                                                                                    |
-| Filter chips                   | `shared/filter-chip.tsx`                                                                               | `filter-chips.tsx`                                                                                             |
+| Filtering a list               | `shared/filter-menu.tsx` `FilterMenu` + `ActiveFilterChips` (`shared/filter-chip.tsx` is legacy, #5739) | `filter-sheet.tsx` `FilterSheet` + `ActiveFilterChips` (`filter-chips.tsx` is legacy, #6235)                   |
 
 Where frontend code lives and the conventions that aren't obvious from reading it. For which
 tokens and typefaces are current, which reference board is visual truth, and how a cutover

@@ -82,6 +82,18 @@ describe("filterValueLabel", () => {
     expect(filterValueLabel(row({ value: "pending" }))).toBe("Pending");
     expect(filterValueLabel(row({ value: "gone" }))).toBe("");
   });
+
+  it("reads an option's short label once it is picked, when it has one", () => {
+    const course = row({
+      options: [
+        { value: "any", label: "Any course" },
+        { value: "COGS 2120", label: "COGS 2120 · Cognitive Science", short: "COGS 2120" },
+      ],
+      anyValue: "any",
+      value: "COGS 2120",
+    });
+    expect(filterValueLabel(course)).toBe("COGS 2120");
+  });
 });
 
 describe("searching a row's options", () => {
