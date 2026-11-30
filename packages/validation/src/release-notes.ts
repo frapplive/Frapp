@@ -131,10 +131,14 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     ],
     web: [
       "Signing in with an email you were invited on takes you straight to your invite, without chat showing first.",
+      "Backwork shows each course code once, and every kind of file wears its own tag colour.",
     ],
     phone: [
       "You can now record a meeting even where Frapp can't write recordings out: the audio stays on your phone for a week so you can listen back, and you can have it written out later once that's turned on.",
       "Opening the app with no connection after a while away no longer signs you out; it picks your session back up once you're online.",
+      "Opening a chat that was deleted now says it's no longer available instead of trying to load it.",
+      "Check-in now shows the event's name above a scan frame, with the check-in zone as a small tag, instead of a paragraph of instructions.",
+      "Opening the app names everyone in chat straight away, and the Calendar shows your month while it refreshes.",
     ],
   },
   {
