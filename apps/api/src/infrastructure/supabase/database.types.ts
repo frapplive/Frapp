@@ -427,6 +427,21 @@ export interface Database {
         Returns: ActivityEventReads;
       };
       /**
+       * `20261129003217` (#6061 step 2). The caller's own Activity rows (due
+       * and waiting reminders, snoozes, unread start) in one round trip;
+       * service role only.
+       */
+      activity_member_reads: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_now: string;
+          p_snoozes_ended_after: string;
+          p_reminder_limit: number;
+        };
+        Returns: ActivityMemberReads;
+      };
+      /**
        * `20261130231253` (#6061 step 2). Activity's Minutes reads (which
        * ended meetings have minutes or are marked "No minutes", the caller's
        * drafts and their facts, the caller's note rows) in one round trip;
@@ -442,21 +457,6 @@ export interface Database {
           p_notes: boolean;
         };
         Returns: ActivityMinutesReadRows;
-      };
-      /**
-       * `20261129003217` (#6061 step 2). The caller's own Activity rows (due
-       * and waiting reminders, snoozes, unread start) in one round trip;
-       * service role only.
-       */
-      activity_member_reads: {
-        Args: {
-          p_chapter_id: string;
-          p_user_id: string;
-          p_now: string;
-          p_snoozes_ended_after: string;
-          p_reminder_limit: number;
-        };
-        Returns: ActivityMemberReads;
       };
       /**
        * `20261128043840` (#6061). Every task list Activity draws for one
