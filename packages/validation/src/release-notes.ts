@@ -144,6 +144,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Chat hints offer to make a task when you ask someone in a message to do something.",
       "An event that runs past midnight stays on today's events list while its check-in is open.",
       "Chat notifications can now ring for every message in every channel, set once in Settings.",
+      "Officers can choose who can @mention a pledge class, class year or major in Pledge class settings.",
     ],
     web: [
       "Hover a chat message's time to see its full date and time.",
