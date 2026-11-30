@@ -693,3 +693,23 @@ cliTest("the offline path gives npm a budget measured in seconds, not minutes", 
   );
   assert.ok(hard.npmArgv.includes("--fetch-retries=0"));
 });
+
+test("both jobs that run the gate give it its whole retry budget (#3571)", async () => {
+  const { workflowJobs } = await import("./helpers/workflow-yaml.mjs");
+  const workflows = join(fileURLToPath(new URL("../../../.github/workflows/", import.meta.url)));
+  const budgetMs =
+    AUDIT_ATTEMPTS * AUDIT_TIMEOUT_MS + AUDIT_BACKOFF_MS.slice(0, AUDIT_ATTEMPTS - 1).reduce((a, b) => a + b, 0);
+  for (const [file, jobId] of [
+    ["ci.yml", "dependency-audit"],
+    ["npm-audit-watch.yml", "audit"],
+  ]) {
+    const job = workflowJobs(join(workflows, file)).find((j) => j.jobId === jobId);
+    assert.ok(job, `${file} has no ${jobId} job`);
+    const capMs = Number(job.keys.get("timeout-minutes")) * 60_000;
+    // A minute of slack for checkout and Node setup before the gate starts.
+    assert.ok(
+      capMs >= budgetMs + 60_000,
+      `${file} ${jobId}: timeout-minutes ${capMs / 60_000} is under the gate's ${Math.ceil(budgetMs / 60_000)}-minute budget plus setup`,
+    );
+  }
+});

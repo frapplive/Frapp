@@ -58,6 +58,14 @@
  *   spawn cap sits just ABOVE that ceiling — it fires only for a process that
  *   is genuinely stuck, never for one still inside npm's own budget.
  *
+ *   Worst case is AUDIT_ATTEMPTS × AUDIT_TIMEOUT_MS plus the backoff, about
+ *   18 minutes. Both jobs that run this, `dependency-audit` in ci.yml and the
+ *   daily npm-audit-watch.yml, set `timeout-minutes: 20` to cover it, so a
+ *   slow registry ends in this gate's exit 2 rather than a cancelled job
+ *   (#3571). A job cap below the budget would hide that verdict; a budget cut
+ *   to fit a short cap would fail audits npm was about to finish. Raise both
+ *   caps with any change here (a test checks they still cover it).
+ *
  *   Only the transport is ever re-asked. A report npm actually produced is
  *   never retried: re-rolling a verdict until it is convenient is how a gate
  *   stops being one.
