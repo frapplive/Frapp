@@ -433,6 +433,20 @@ describe("an album (#6263)", () => {
     act(() => pressables(tree, "Photo 2 of 3")[0]!.props.onPress());
     const layer = tree.root.findByType(InOverlayLayer);
     expect(drawnText(layer)).toContain("2 of 3");
+    // Each page is the original, letterboxed, not the grid's cropped copy.
+    const list = layer.find((node) => (node.type as unknown) === "FlatList");
+    const page = (
+      list.props.renderItem as (info: {
+        item: unknown;
+        index: number;
+      }) => React.ReactElement<{ children: React.ReactElement }>
+    )({ item: photo("p-2"), index: 1 });
+    expect(page.props.children.type).toBe(AlbumImage);
+    expect(page.props.children.props).toMatchObject({
+      cacheKey: "p-2",
+      contentFit: "contain",
+      full: true,
+    });
     act(() => pressables(tree, "Close photo")[0]!.props.onPress());
     expect(tree.root.findAllByType(InOverlayLayer)).toHaveLength(0);
   });

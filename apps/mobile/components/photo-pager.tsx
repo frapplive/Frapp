@@ -19,8 +19,11 @@ import {
 import { InOverlayLayer } from "@/components/overlay-layer";
 import { useHoldSwipeBack } from "@/lib/back-target";
 import {
+  focusReturnOf,
   useBackToClose,
   useFocusOnOpen,
+  useReturnFocusOnClose,
+  type FocusReturn,
   type FocusTarget,
 } from "@/lib/overlay";
 import { typeRole, useFrappTheme } from "@/lib/theme";
@@ -32,13 +35,20 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * (`app/(app)/photo-album.tsx`, `spec/behavior/photos.md` § Screens) and a
  * task's photos and proof (`components/tasks/task-photos.tsx`,
  * `spec/behavior/tasks.md` § Photos) both open in it. Chat's viewer
- * (`components/chat/image-viewer.tsx`) is its own: one image that zooms.
+ * (`components/chat/image-viewer.tsx`) is its own: a message's images
+ * stepped with chevrons, each one pinch-zoomed, where a sideways swipe pans
+ * the zoomed photo rather than paging.
  */
 
 /** Which photo the pager shows, or none while it is closed. */
 export interface PhotoPagerState {
   index: number | null;
-  open: (index: number) => void;
+  /**
+   * Opens on photo `index`. Pass the press event, and a screen reader's focus
+   * goes back to the control it landed on when the pager closes, as a
+   * dismissed `Modal` did.
+   */
+  open: (index: number, from?: { currentTarget?: unknown }) => void;
   close: () => void;
   show: (index: number) => void;
 }
@@ -52,15 +62,17 @@ export interface PhotoPagerState {
  *
  * `count` is how many photos there are now. A photo removed while it showed
  * (another officer's edit) leaves the pager on the one now in its place, and
- * removing the last closes it. That lives here, not in the pager's body:
+ * removing the last closes it, for good. That lives here, not in the pager's body:
  * with no photos the pager draws nothing, so an effect inside it would never
  * run, and the index left set would hold the screen hidden from a screen
  * reader, Android's back and the iOS swipe.
  */
 export function usePhotoPager(count: number): PhotoPagerState {
   const [index, setIndex] = useState<number | null>(null);
-  const open = useCallback((at: number) => {
+  const [opener, setOpener] = useState<FocusReturn | null>(null);
+  const open = useCallback((at: number, from?: { currentTarget?: unknown }) => {
     Keyboard.dismiss();
+    setOpener(focusReturnOf(from));
     setIndex(at);
   }, []);
   const close = useCallback(() => setIndex(null), []);
@@ -70,11 +82,14 @@ export function usePhotoPager(count: number): PhotoPagerState {
   );
   // Adjusted in render, React's pattern for state that follows a prop: the
   // last photo gone closes the pager for good (a photo added later doesn't
-  // reopen it), and one past the end shows the last.
+  // reopen it), and one past the end moves onto the last, kept, so a photo
+  // added after doesn't move the count off the page the list is showing.
   if (index !== null && count === 0) setIndex(null);
+  else if (index !== null && index > count - 1) setIndex(count - 1);
   const at = index === null || count === 0 ? null : Math.min(index, count - 1);
   useBackToClose(at !== null, close, "layer");
   useHoldSwipeBack(at !== null);
+  useReturnFocusOnClose(opener, at !== null);
   return { index: at, open, close, show };
 }
 
@@ -216,7 +231,7 @@ function PagerBody<T extends { id: string }>({
 }
 
 /** The pager's ground: black in both themes, as chat's viewer is. */
-const PAGER_GROUND = "#000000";
+export const PAGER_GROUND = "#000000";
 
 function createStyles(tokens: SignetTokens) {
   return StyleSheet.create({

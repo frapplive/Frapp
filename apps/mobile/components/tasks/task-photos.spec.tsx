@@ -11,8 +11,13 @@ import { screenText } from "@/test/screen-text";
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // "pending-" photos are still signing; "broken-" ones failed to.
   useTaskPhotoUrl: (_taskId: string, photoId: string | null) => ({
-    data: photoId ? `https://signed/${photoId}` : undefined,
+    data:
+      photoId && !/^(pending|broken)-/.test(photoId)
+        ? `https://signed/${photoId}`
+        : undefined,
+    isError: Boolean(photoId?.startsWith("broken-")),
   }),
 }));
 
@@ -170,6 +175,43 @@ describe("TaskProof (#4635)", () => {
     });
     act(() => byLabel(tree, "Close photo").props.onPress());
     expect(tree.root.findAllByType(InOverlayLayer)).toHaveLength(0);
+  });
+
+  it("never leaves a pager page just black: a spinner while its link signs, a line if it can't", () => {
+    const tree = render(
+      <TaskProof
+        task={{
+          ...TASK,
+          photos: [photo("pending-1", "proof"), photo("broken-2", "proof")],
+        }}
+        showProof
+        sentBack={false}
+      />,
+    );
+    act(() =>
+      byLabel(tree, "Proof, photo 1 of 2, opens full size").props.onPress(),
+    );
+    const list = tree.root
+      .findByType(InOverlayLayer)
+      .find((node) => (node.type as unknown) === "FlatList");
+    const pageOf = (item: LiveTaskPhoto, index: number) =>
+      render(
+        (
+          list.props.renderItem as (info: {
+            item: LiveTaskPhoto;
+            index: number;
+          }) => React.ReactElement
+        )({ item, index }),
+      );
+    const pending = pageOf(photo("pending-1", "proof"), 0);
+    expect(
+      pending.root.findAll(
+        (node) => (node.type as unknown) === "ActivityIndicator",
+      ),
+    ).toHaveLength(1);
+    expect(screenText(pageOf(photo("broken-2", "proof"), 1))).toContain(
+      "Couldn't load this photo.",
+    );
   });
 });
 

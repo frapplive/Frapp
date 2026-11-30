@@ -359,7 +359,7 @@ function AlbumPage({
               accessibilityRole="imagebutton"
               accessibilityLabel={`Cover of ${album.title}`}
               accessibilityHint="Opens it full screen."
-              onPress={() => viewer.open(Math.max(coverIndex, 0))}
+              onPress={(event) => viewer.open(Math.max(coverIndex, 0), event)}
               style={({ pressed }) => (pressed ? styles.pressed : null)}
             >
               <AlbumImage

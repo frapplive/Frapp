@@ -1,4 +1,11 @@
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useTaskPhotoUrl, type LiveTaskPhoto } from "@repo/hooks";
 import {
   LINK_NOT_WORKING_CAPTION,
@@ -9,6 +16,7 @@ import {
 } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
 import { CloseGlyph, LinkGlyph } from "@/components/control-glyphs";
+import { VIEWER_COUNTER_COLOR } from "@/components/chat/viewer-glyphs";
 import { IconButton } from "@/components/icon-button";
 import { PhotoPager, usePhotoPager } from "@/components/photo-pager";
 import { CameraGlyph } from "@/components/service-hours/camera-glyph";
@@ -39,15 +47,26 @@ function StoredTaskPhoto({
 }) {
   const url = useTaskPhotoUrl(taskId, photoId);
   const { tokens } = useFrappTheme();
+  const styles = createStyles(tokens);
+  if (!url.data && contain) {
+    // Full size in the pager, on its black ground: a spinner while the link
+    // loads, and a line once it can't, so a page is never just black.
+    return (
+      <View style={[style, styles.pagerState]}>
+        {url.isError ? (
+          <Text style={styles.pagerStateText}>
+            {"Couldn't load this photo."}
+          </Text>
+        ) : (
+          <ActivityIndicator color={VIEWER_COUNTER_COLOR} />
+        )}
+      </View>
+    );
+  }
   if (!url.data) {
-    // Full size in the pager, the pager's black ground is the quiet box.
     return (
       <View
-        style={
-          contain
-            ? style
-            : [style, { backgroundColor: tokens.color.surface.surface1 }]
-        }
+        style={[style, { backgroundColor: tokens.color.surface.surface1 }]}
       />
     );
   }
@@ -87,7 +106,7 @@ function TaskPhotoStrip({
             key={photo.id}
             accessibilityRole="imagebutton"
             accessibilityLabel={`${label}, photo ${i + 1} of ${photos.length}, opens full size`}
-            onPress={() => pager.open(i)}
+            onPress={(event) => pager.open(i, event)}
             style={({ pressed }) => (pressed ? styles.pressed : null)}
           >
             <StoredTaskPhoto
@@ -431,6 +450,14 @@ function createStyles(tokens: SignetTokens) {
     full: {
       width: "100%",
       height: "100%",
+    },
+    pagerState: {
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    pagerStateText: {
+      ...typeRole(tokens.typography.role.caption),
+      color: VIEWER_COUNTER_COLOR,
     },
   });
 }

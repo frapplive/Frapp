@@ -2,12 +2,18 @@
 import React from "react";
 import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
-import { StyleSheet, Text } from "react-native";
-import { describe, expect, it } from "vitest";
+import { AccessibilityInfo, BackHandler, StyleSheet, Text } from "react-native";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InOverlayLayer } from "@/components/overlay-layer";
 import { FrappThemeProvider } from "@/lib/theme";
 import { screenText } from "@/test/screen-text";
-import { PhotoPager, usePhotoPager, type PhotoPagerState } from "./photo-pager";
+import { stackScreen } from "@/test/stack-screen";
+import {
+  PAGER_GROUND,
+  PhotoPager,
+  usePhotoPager,
+  type PhotoPagerState,
+} from "./photo-pager";
 
 interface Shot {
   id: string;
@@ -57,6 +63,9 @@ type RenderItem = (info: {
 }) => React.ReactElement<{ accessibilityLabel: string; style: unknown }>;
 
 describe("PhotoPager (#6330)", () => {
+  beforeEach(() => vi.mocked(BackHandler.addEventListener).mockClear());
+  afterEach(() => vi.useRealTimers());
+
   it("draws nothing until opened, then opens in the overlay layer on the photo asked for", () => {
     const tree = render(<Host photos={shots(3)} />);
     expect(tree.root.findAllByType(InOverlayLayer)).toHaveLength(0);
@@ -140,12 +149,93 @@ describe("PhotoPager (#6330)", () => {
     expect(tree.root.findAllByType(InOverlayLayer)).toHaveLength(0);
   });
 
+  it("covers the window on an opaque black ground, so nothing reads through a letterbox", () => {
+    const tree = render(<Host photos={shots(2)} />);
+    act(() => pager.open(0));
+    const ground = tree.root
+      .findByType(InOverlayLayer)
+      .find(
+        (node) =>
+          (node.type as unknown) === "View" &&
+          node.props.accessibilityViewIsModal === true,
+      );
+    expect(StyleSheet.flatten(ground.props.style)).toMatchObject({
+      position: "absolute",
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: PAGER_GROUND,
+    });
+    expect(PAGER_GROUND).toBe("#000000");
+  });
+
+  it("closes on Android's back button, ahead of any sheet, and holds it only while open", () => {
+    const tree = render(<Host photos={shots(2)} />);
+    const addListener = vi.mocked(BackHandler.addEventListener);
+    expect(addListener).not.toHaveBeenCalled();
+    act(() => pager.open(0));
+    expect(addListener).toHaveBeenCalledWith(
+      "hardwareBackPress",
+      expect.any(Function),
+    );
+    const handler = addListener.mock.calls.at(-1)![1] as () => boolean;
+    let handled = false;
+    act(() => {
+      handled = handler();
+    });
+    expect(handled).toBe(true);
+    expect(pager.index).toBeNull();
+    expect(tree.root.findAllByType(InOverlayLayer)).toHaveLength(0);
+  });
+
+  it("holds the iOS edge swipe only while open", () => {
+    const { navigation } = stackScreen([{ name: "(tabs)" }], null);
+    const onStack = () =>
+      stackScreen(
+        [{ name: "(tabs)" }],
+        <Host photos={shots(2)} />,
+        "stack",
+        navigation,
+      ).element;
+    render(onStack());
+    expect(navigation.setOptions).not.toHaveBeenCalled();
+    act(() => pager.open(0));
+    expect(navigation.setOptions).toHaveBeenLastCalledWith({
+      gestureEnabled: false,
+    });
+    act(() => pager.close());
+    expect(navigation.setOptions).toHaveBeenLastCalledWith({
+      gestureEnabled: true,
+    });
+  });
+
+  it("hands a screen reader's focus back to the control that opened it", () => {
+    vi.useFakeTimers();
+    const send = vi.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
+    render(<Host photos={shots(2)} />);
+    const thumbnail = { id: "thumbnail" };
+    act(() => pager.open(1, { currentTarget: thumbnail }));
+    act(() => vi.runOnlyPendingTimers());
+    send.mockClear();
+    act(() => pager.close());
+    act(() => vi.runOnlyPendingTimers());
+    expect(send).toHaveBeenCalledWith(thumbnail, "focus");
+    send.mockRestore();
+  });
+
   it("moves onto the last photo when the one it showed goes, and closes for good when none are left", () => {
     const tree = render(<Host photos={shots(3)} />);
     act(() => pager.open(2));
     rerender(tree, <Host photos={shots(2)} />);
     expect(pager.index).toBe(1);
     expect(screenText(tree)).toContain("2 of 2");
+    // Kept there: a photo added after doesn't move the count off the page
+    // the list is showing.
+    rerender(tree, <Host photos={shots(3)} />);
+    expect(pager.index).toBe(1);
+    expect(screenText(tree)).toContain("2 of 3");
+    rerender(tree, <Host photos={shots(2)} />);
 
     rerender(tree, <Host photos={[]} />);
     expect(pager.index).toBeNull();
