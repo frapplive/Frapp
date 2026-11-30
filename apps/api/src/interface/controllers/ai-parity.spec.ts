@@ -120,6 +120,9 @@ const CREATE_EVENT = {
   optional_role_ids: { arg: 'invite' },
   excluded_role_ids: { arg: 'invite' },
   others_invited: { arg: 'invite', note: 'everyone_else' },
+  required_user_ids: { gap: EVENT_CREATE_REST },
+  optional_user_ids: { gap: EVENT_CREATE_REST },
+  excluded_user_ids: { gap: EVENT_CREATE_REST },
   notes: { gap: EVENT_CREATE_REST },
   agenda: { gap: EVENT_CREATE_REST },
   attachments: { gap: EVENT_CREATE_REST },
@@ -149,6 +152,9 @@ const UPDATE_EVENT = {
   optional_role_ids: { gap: EDIT_DELETE_EVENT },
   excluded_role_ids: { gap: EDIT_DELETE_EVENT },
   others_invited: { gap: EDIT_DELETE_EVENT },
+  required_user_ids: { gap: EDIT_DELETE_EVENT },
+  optional_user_ids: { gap: EDIT_DELETE_EVENT },
+  excluded_user_ids: { gap: EDIT_DELETE_EVENT },
   notes: { gap: EDIT_DELETE_EVENT },
   agenda: { gap: EDIT_DELETE_EVENT },
   attachments: { gap: EDIT_DELETE_EVENT },
@@ -183,6 +189,7 @@ const UPDATE_OPEN_TASK = {
   point_reward: { gap: UP_FOR_GRABS },
   proof_kind: { gap: UP_FOR_GRABS },
   subtasks: { gap: UP_FOR_GRABS },
+  claim_scope: { gap: UP_FOR_GRABS },
 } satisfies Record<keyof UpdateOpenTaskDto, Coverage>;
 
 /**
