@@ -246,6 +246,10 @@ const latestReads = vi.hoisted(() => ({
   // A background refetch that failed after a good answer, which keeps data.
   failedRefetch: false,
 }));
+// The rail's New channel "+" (#3838, #5849), captured like the row actions.
+const railCreate = vi.hoisted(() => ({
+  value: undefined as ((categoryId: string | null) => void) | undefined,
+}));
 // The rail's drag-to-reorder controls (#4178), captured like the row actions.
 const railReorder = vi.hoisted(() => ({
   value: undefined as
@@ -1030,8 +1034,10 @@ vi.mock("./channel-list", () => ({
     unreadByChannelId,
     rowActions,
     reorder,
+    onCreateChannel,
     threads,
   }: {
+    onCreateChannel?: (categoryId: string | null) => void;
     threads?: {
       byChannel: ReadonlyMap<string, unknown[]>;
       onOpen: (channelId: string, rootId: string) => void;
@@ -1081,6 +1087,7 @@ vi.mock("./channel-list", () => ({
       ref={() => {
         railRowActions.value = rowActions;
         railReorder.value = reorder;
+        railCreate.value = onCreateChannel;
       }}
     >
       {/* The rail's pin control and the muted set it filters with (#2877). */}
@@ -6333,6 +6340,25 @@ describe("ChatShell rail reorder (#4178)", () => {
     railReorder.channels.mockReset();
     railReorder.categories.mockReset();
     mockToast.mockClear();
+  });
+
+  it("offers New channel only with channels:create and channels:manage (#5849)", () => {
+    // `POST /v1/channels` needs channels:create: manage alone would get a
+    // form that fails on save.
+    mockUseMyPermissions.mockReturnValue({
+      data: { permissions: ["channels:manage"] },
+    });
+    railCreate.value = undefined;
+    const { unmount } = render(<ChatShell initialChannelId="chan-general" />);
+    expect(screen.getByTestId("channel-list")).toBeTruthy();
+    expect(railCreate.value).toBeUndefined();
+    unmount();
+
+    mockUseMyPermissions.mockReturnValue({
+      data: { permissions: ["channels:create", "channels:manage"] },
+    });
+    render(<ChatShell initialChannelId="chan-general" />);
+    expect(railCreate.value).toBeDefined();
   });
 
   it("offers no drag to a member without channels:manage", () => {

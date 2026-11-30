@@ -91,6 +91,28 @@ export const CHAT_REPORT_QUEUE_PERMISSIONS = [
 ] as const;
 
 /**
+ * What making a channel takes (#5849): `POST /v1/channels` requires
+ * `channels:create`, and the New channel sheet's who-can-see and who-can-post
+ * lists read `GET /v1/channels/access-options`, which requires
+ * `channels:manage`. **The one spelling** for every New channel door, so none
+ * offers a form that fails on save: web's rail heading "+" (`chat-shell.tsx`)
+ * and Chat settings' New channel button (`chat-admin-page.tsx`), and the
+ * phone's Chat home "+" (`apps/mobile/app/(app)/(tabs)/index.tsx`) and
+ * Chapter settings → New channel (`apps/mobile/lib/more/chapter-settings.ts`).
+ */
+export const CREATE_CHANNEL_PERMISSIONS = [
+  "channels:create",
+  "channels:manage",
+] as const;
+
+/** Can this member make a channel? See `CREATE_CHANNEL_PERMISSIONS`. */
+export function canCreateChannel(
+  permissions: readonly string[] | null | undefined,
+): boolean {
+  return canAll(CREATE_CHANNEL_PERMISSIONS, permissions);
+}
+
+/**
  * Who is told a member joined the chapter (#3656), and so who gets the
  * "Someone joins the chapter" notification switch (#4008): whoever can open the roster the push
  * links to (`members:view`) **and** can act on the join, by inviting more

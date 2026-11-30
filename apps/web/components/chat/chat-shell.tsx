@@ -109,6 +109,7 @@ import {
   replyAskRefusal,
   can,
   canAll,
+  canCreateChannel,
   isAnnouncementChannel,
   CHAT_CATCH_UP_OFFER_AT,
   chatCatchUpOfferLine,
@@ -1832,6 +1833,9 @@ export function ChatShell({
     "channels:manage",
     permissionsPayload?.permissions,
   );
+  // New channel takes `channels:create` as well (#5849), or the form would
+  // fail on save for a role holding `channels:manage` alone.
+  const canCreateChannels = canCreateChannel(permissionsPayload?.permissions);
 
   // Chat timeouts (#6006): Time out on a message's sender, in a channel, for
   // a viewer holding `members:timeout`; and the viewer's own timeout, which
@@ -3959,7 +3963,7 @@ export function ChatShell({
                 // that order (#5947), so their rows always drag.
                 reorder={direct ? undefined : railReorder}
                 onCreateChannel={
-                  canManageChannel && !direct
+                  canCreateChannels && !direct
                     ? (categoryId) => setCreateChannelIn(categoryId)
                     : undefined
                 }
@@ -5126,7 +5130,7 @@ export function ChatShell({
 
       {catchUp.dialogs}
       {confirmDialog}
-      {canManageChannel ? (
+      {canCreateChannels ? (
         <CreateChannelSheet
           open={createChannelIn !== undefined}
           docked="here"
