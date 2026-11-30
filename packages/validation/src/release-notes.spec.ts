@@ -100,6 +100,7 @@ describe("releaseNoteLineProblem", () => {
   it("passes a plain member sentence, with or without a trailing newline", () => {
     expect(releaseNoteLineProblem("Polls can allow more than one choice.")).toBeNull();
     expect(releaseNoteLineProblem("Shift+F10 opens a channel's menu on the Galaxy S10.")).toBeNull();
+    expect(releaseNoteLineProblem("Tag a post class05 or 2026s12 and it stays put.")).toBeNull();
     expect(releaseNoteLineProblem("Polls can allow more than one choice.\n")).toBeNull();
   });
 
