@@ -40,8 +40,8 @@ describe("anyReadUncached", () => {
   });
 
   it("treats placeholder data as uncached", () => {
-    // `useAlumni`'s `keepPreviousData` shape: `data` is defined, but it is the
-    // previous filter's rows rather than this query's answer.
+    // A `keepPreviousData` read's shape: `data` is defined, but it is the
+    // previous key's rows rather than this query's answer.
     expect(
       anyReadUncached({ data: [{ id: "a" }], isPlaceholderData: true }),
     ).toBe(true);

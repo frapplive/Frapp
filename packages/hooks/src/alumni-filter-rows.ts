@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { normalizeWords } from "./fuzzy-match";
 import {
   anyFilterRow,
@@ -164,20 +165,13 @@ export function filterAlumni<T extends AlumnusFacts>(
   );
 }
 
-/** How many picks are on. */
-export function alumniFiltersOn(filter: AlumniFilter): number {
-  return Object.values(filter).filter((value) => value !== null).length;
-}
-
 /**
  * The rows, in both apps' order: Graduation year, City, Company. `onChange`
- * receives only the pick that changed, so a caller applies it to its state as
- * that state reads then (a functional update): Clear all writes once per row,
- * and each write has to land on the last. Apply it over the effective filter,
- * so a stale pick goes with the next change instead of coming back when its
- * option does.
+ * receives only the pick that changed, applied by `useAlumniFilters` as its
+ * state reads then: Clear all writes once per row, and each write has to land
+ * on the last.
  */
-export function alumniFilterRows({
+function alumniFilterRows({
   options,
   filter,
   onChange,
@@ -205,4 +199,51 @@ export function alumniFilterRows({
     ...row("city", "City", "Any city"),
     ...row("company", "Company", "Any company"),
   ];
+}
+
+/**
+ * The Alumni view's filters, whole, for both apps: the picks, their rows for
+ * `FilterMenu` or `FilterSheet`, and the alumni they leave. Pass the whole
+ * `GET /v1/alumni` list (`undefined` while it loads).
+ *
+ * A pick whose option is gone (the last alumnus in that city moved) reads as
+ * unpicked rather than emptying the list for a reason nobody can see, and is
+ * dropped from the picks on the next change; until then it is remembered, so
+ * a refetch that brings the option back brings the pick back too, as the
+ * Actives filters do.
+ */
+export function useAlumniFilters<T extends AlumnusFacts>(
+  everyAlumnus: readonly T[] | undefined,
+): {
+  rows: FilterRow[];
+  /** The alumni every pick matches. */
+  alumni: T[];
+  /** How many filters are on. */
+  on: number;
+  clear: () => void;
+} {
+  const [picks, setPicks] = useState<AlumniFilter>(NO_ALUMNI_FILTER);
+  const all = useMemo(() => everyAlumnus ?? [], [everyAlumnus]);
+  const options = useMemo(() => alumniFilterOptions(all), [all]);
+  const filter = useMemo(
+    () => effectiveAlumniFilter(picks, options),
+    [picks, options],
+  );
+  const alumni = useMemo(() => filterAlumni(all, filter), [all, filter]);
+  const rows = alumniFilterRows({
+    options,
+    filter,
+    // Functional, so Clear all's one write per row each land on the last.
+    onChange: (patch) =>
+      setPicks((current) => ({
+        ...effectiveAlumniFilter(current, options),
+        ...patch,
+      })),
+  });
+  return {
+    rows,
+    alumni,
+    on: Object.values(filter).filter((value) => value !== null).length,
+    clear: () => setPicks(NO_ALUMNI_FILTER),
+  };
 }

@@ -14,15 +14,7 @@ import { DIRECTORY_COPY, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import { useMemo, useState } from "react";
 import { useAlumni, useMemberDisplayNames } from "@repo/hooks";
-import {
-  alumniFilterOptions,
-  alumniFilterRows,
-  alumniFiltersOn,
-  effectiveAlumniFilter,
-  filterAlumni,
-  NO_ALUMNI_FILTER,
-  type AlumniFilter,
-} from "@repo/hooks/alumni-filter-rows";
+import { useAlumniFilters } from "@repo/hooks/alumni-filter-rows";
 import { memberLabel } from "@repo/hooks/display-names";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { FOCUS_RING_OFFSET } from "@/components/ui/focus";
@@ -95,41 +87,21 @@ export function AlumniDirectory() {
   const setSheetOpen = (open: boolean) => {
     if (!open) closeAddress([MEMBER_PARAM]);
   };
-  // Graduation year, city and company, picked from what the alumni have
-  // (#6265), through the header's one Filter menu as the Actives view's
-  // filters are. The whole list is read once and narrowed here, so a pick
-  // lands at once and the options are every value on the list.
-  const [picks, setPicks] = useState<AlumniFilter>(NO_ALUMNI_FILTER);
   const query = useAlumni();
-
   const everyAlumnus = useMemo(
     () => asArray<AlumniRow>(query.data),
     [query.data],
   );
-  const filterOptions = useMemo(
-    () => alumniFilterOptions(everyAlumnus),
-    [everyAlumnus],
-  );
-  // A pick whose option is gone (the last alumnus in that city moved)
-  // reads as unpicked rather than emptying the list.
-  const filter = useMemo(
-    () => effectiveAlumniFilter(picks, filterOptions),
-    [picks, filterOptions],
-  );
-  const alumni = useMemo(
-    () => filterAlumni(everyAlumnus, filter),
-    [everyAlumnus, filter],
-  );
-  const filters = alumniFilterRows({
-    options: filterOptions,
-    filter,
-    // Functional, so Clear all's one write per row each land on the last.
-    onChange: (patch) =>
-      setPicks((current) => ({
-        ...effectiveAlumniFilter(current, filterOptions),
-        ...patch,
-      })),
-  });
+  // Graduation year, city and company, picked from what the alumni have
+  // (#6265), through the header's one Filter menu as the Actives view's
+  // filters are. The whole list is read once and narrowed here, so a pick
+  // lands at once and the options are every value on the list.
+  const {
+    rows: filters,
+    alumni,
+    on: filtersOnCount,
+    clear: clearFilters,
+  } = useAlumniFilters(everyAlumnus);
   // An alumnus the address names who isn't on the unfiltered list (left, or
   // hidden from this viewer): said, and taken out of the address.
   const deadAlumnus = useDeadAddressParam(
@@ -144,16 +116,12 @@ export function AlumniDirectory() {
   // A filter that is on is the difference between "this chapter has no
   // alumni" and "nothing matched what you asked for" — the two states the
   // board draws separately (`3b`).
-  const filtered = alumniFiltersOn(filter) > 0;
+  const filtered = filtersOnCount > 0;
   // Below a 52rem page the header's count goes, as on the Actives view.
   const [pageRef, narrowMeasured] = useIsNarrow<HTMLElement>(
     HEADER_SEARCH_FOLD_BELOW,
   );
   const narrow = narrowMeasured === true;
-
-  function clearFilters() {
-    setPicks(NO_ALUMNI_FILTER);
-  }
 
   if (!activeChapterId) {
     // With no chapter there is nothing to list, and not an error: one line

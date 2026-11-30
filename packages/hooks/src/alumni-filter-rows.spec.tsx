@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { act, renderHook } from "@testing-library/react";
 import {
   alumniFilterOptions,
-  alumniFilterRows,
-  alumniFiltersOn,
   effectiveAlumniFilter,
   filterAlumni,
   NO_ALUMNI_FILTER,
+  useAlumniFilters,
   type AlumniFilter,
 } from "./alumni-filter-rows";
-import { ANY_FILTER, clearFilters, filtersOn } from "./filter-rows";
+import { ANY_FILTER, clearFilters } from "./filter-rows";
 
 const alumni = [
   {
@@ -88,44 +88,63 @@ describe("effectiveAlumniFilter", () => {
   });
 });
 
-describe("alumniFilterRows", () => {
+describe("useAlumniFilters", () => {
+  const pick = (
+    result: { current: ReturnType<typeof useAlumniFilters> },
+    key: string,
+    label: string,
+  ) => {
+    const row = result.current.rows.find((r) => r.key === key)!;
+    act(() => row.onChange(row.options.find((o) => o.label === label)!.value));
+  };
+
   it("lists Graduation year, City, Company, leaving out a row with nothing", () => {
-    const options = alumniFilterOptions(alumni);
-    const rows = alumniFilterRows({
-      options,
-      filter: NO_ALUMNI_FILTER,
-      onChange: () => {},
-    });
-    expect(rows.map((r) => r.label)).toEqual([
+    const { result } = renderHook(() => useAlumniFilters(alumni));
+    expect(result.current.rows.map((r) => r.label)).toEqual([
       "Graduation year",
       "City",
       "Company",
     ]);
-    expect(rows[0]?.options[0]).toEqual({
+    expect(result.current.rows[0]?.options[0]).toEqual({
       value: ANY_FILTER,
       label: "Any year",
     });
-    expect(
-      alumniFilterRows({
-        options: { ...options, company: [] },
-        filter: NO_ALUMNI_FILTER,
-        onChange: () => {},
-      }).map((r) => r.key),
-    ).toEqual(["year", "city"]);
+    const bare = renderHook(() =>
+      useAlumniFilters(alumni.map((a) => ({ ...a, current_company: null }))),
+    );
+    expect(bare.result.current.rows.map((r) => r.key)).toEqual([
+      "year",
+      "city",
+    ]);
   });
 
-  it("clears every pick through Clear all's one write per row", () => {
-    let state: AlumniFilter = { year: "2018", city: "austin", company: null };
-    const rows = alumniFilterRows({
-      options: alumniFilterOptions(alumni),
-      filter: state,
-      onChange: (patch) => {
-        state = { ...state, ...patch };
-      },
-    });
-    expect(filtersOn(rows)).toHaveLength(2);
-    expect(alumniFiltersOn(state)).toBe(2);
-    clearFilters(rows);
-    expect(state).toEqual(NO_ALUMNI_FILTER);
+  it("narrows on each pick, counts them, and clears through Clear all's one write per row", () => {
+    const { result } = renderHook(() => useAlumniFilters(alumni));
+    pick(result, "city", "Austin");
+    pick(result, "year", "2018");
+    expect(result.current.on).toBe(2);
+    expect(result.current.alumni.map((a) => a.id)).toEqual(["a"]);
+
+    act(() => clearFilters(result.current.rows));
+    expect(result.current.on).toBe(0);
+    expect(result.current.alumni).toHaveLength(5);
+  });
+
+  it("reads a pick whose option is gone as off", () => {
+    const { result, rerender } = renderHook(
+      ({ list }) => useAlumniFilters(list),
+      { initialProps: { list: alumni as readonly (typeof alumni)[number][] } },
+    );
+    pick(result, "company", "Globex");
+    expect(result.current.on).toBe(1);
+    rerender({ list: alumni.filter((a) => a.id !== "c") });
+    expect(result.current.on).toBe(0);
+    expect(result.current.alumni).toHaveLength(4);
+  });
+
+  it("lists nothing while the read is pending", () => {
+    const { result } = renderHook(() => useAlumniFilters(undefined));
+    expect(result.current.rows).toEqual([]);
+    expect(result.current.alumni).toEqual([]);
   });
 });

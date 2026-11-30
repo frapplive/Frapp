@@ -49,7 +49,7 @@ export function MembersRosterSkeleton() {
   );
 }
 
-/** The Alumni view's rows, under its live filter form. */
+/** The Alumni view's rows, right under the header (its filters are the header's menu). */
 export function AlumniRowsSkeleton() {
   return (
     <SectionSkeleton label="Loading alumni directory">

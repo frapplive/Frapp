@@ -81,14 +81,7 @@ import {
 } from "@/components/filter-sheet";
 import { filtersOn } from "@repo/hooks/filter-rows";
 import { directoryFilterRows } from "@repo/hooks/directory-filter-rows";
-import {
-  alumniFilterOptions,
-  alumniFilterRows,
-  effectiveAlumniFilter,
-  filterAlumni,
-  NO_ALUMNI_FILTER,
-  type AlumniFilter,
-} from "@repo/hooks/alumni-filter-rows";
+import { useAlumniFilters } from "@repo/hooks/alumni-filter-rows";
 import {
   PHONE_REACH_FILTER_OPTIONS,
   PHONE_REACH_LABEL,
@@ -255,11 +248,6 @@ export default function DirectoryScreen() {
   // re-runs once React has caught up with the keystrokes.
   const deferredQuery = useDeferredValue(query.trim());
 
-  // The Alumni view's picks (#6265): graduation year, city and company,
-  // each from what the alumni have, as web's Alumni Filter menu offers them.
-  const [alumniFilterPicks, setAlumniFilterPicks] =
-    useState<AlumniFilter>(NO_ALUMNI_FILTER);
-
   const membersQuery = useMembers();
   // A council has no pledge classes or alumni, and those routes refuse it
   // (#5933): its directory is its members, filtered by status and role.
@@ -418,47 +406,23 @@ export default function DirectoryScreen() {
           phoneReach.byUserId,
         )
       : null;
-  const alumniOptions = useMemo(
-    () =>
-      alumniFilterOptions(
-        Array.isArray(alumniQuery.data)
-          ? (alumniQuery.data as Record<string, unknown>[])
-          : [],
-      ),
-    [alumniQuery.data],
+  // The Alumni view's filters (#6265): graduation year, city and company,
+  // each from what the alumni have, as web's Alumni Filter menu offers them.
+  const alumniView = useAlumniFilters(
+    Array.isArray(alumniQuery.data)
+      ? (alumniQuery.data as Record<string, unknown>[])
+      : undefined,
   );
-  // A pick whose option is gone reads as unpicked, as on web.
-  const alumniFilter = useMemo(
-    () => effectiveAlumniFilter(alumniFilterPicks, alumniOptions),
-    [alumniFilterPicks, alumniOptions],
-  );
-  const filteredAlumni = useMemo(
-    () =>
-      Array.isArray(alumniQuery.data)
-        ? filterAlumni(
-            alumniQuery.data as Record<string, unknown>[],
-            alumniFilter,
-          )
-        : alumniQuery.data,
-    [alumniQuery.data, alumniFilter],
-  );
-  const alumniFilters: FilterSheetFilter[] = alumniFilterRows({
-    options: alumniOptions,
-    filter: alumniFilter,
-    // Functional, so Clear all's one write per row each land on the last.
-    onChange: (patch) =>
-      setAlumniFilterPicks((picks) => ({
-        ...effectiveAlumniFilter(picks, alumniOptions),
-        ...patch,
-      })),
-  });
-  const alumniFilterCount = filtersOn(alumniFilters).length;
-  const shownAlumni = Array.isArray(filteredAlumni) ? filteredAlumni.length : 0;
+  const alumniFilters: FilterSheetFilter[] = alumniView.rows;
+  const alumniFilterCount = alumniView.on;
+  const shownAlumni = alumniView.alumni.length;
   const listData = isSearching
     ? activeQuery.data
     : tab === "actives"
       ? filteredActives
-      : filteredAlumni;
+      : alumniQuery.data === undefined
+        ? undefined
+        : alumniView.alumni;
   // Asked of the actives, the list the chip sorts: a chapter whose only
   // numbered members are alumni would otherwise get a chip that does nothing.
   const orderOffered =
@@ -800,7 +764,7 @@ export default function DirectoryScreen() {
         <InlineNote
           action={{
             label: "Clear filters",
-            onPress: () => setAlumniFilterPicks(NO_ALUMNI_FILTER),
+            onPress: alumniView.clear,
           }}
         >
           {DIRECTORY_COPY.alumniNoFilterMatches}
