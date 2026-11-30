@@ -40070,6 +40070,12 @@
               }
             ]
           },
+          "cover_photo_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The photo `cover` shows, so a client can key its cached image by it: the cover changes when this does."
+          },
           "created_by": {
             "type": "string",
             "format": "uuid",
@@ -40093,6 +40099,7 @@
           "title",
           "photo_count",
           "cover",
+          "cover_photo_id",
           "created_by",
           "can_edit",
           "created_at",

@@ -174,6 +174,8 @@ describe('PhotoAlbumService (#6263)', () => {
         expect.any(Number),
         true,
       );
+      // The cover's photo id, which the phone keys its cached cover by.
+      expect(summary.cover_photo_id).toBe('p1');
       expect(summary.can_edit).toBe(false);
     });
 

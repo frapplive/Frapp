@@ -100,6 +100,7 @@ export interface AlbumSummaryView {
   title: string;
   photo_count: number;
   cover: AlbumPhotoImage | null;
+  cover_photo_id: string | null;
   created_by: string | null;
   can_edit: boolean;
   created_at: string;
@@ -203,6 +204,7 @@ export class PhotoAlbumService {
               thumbhash: summary.cover_thumbhash,
             })
           : null,
+      cover_photo_id: summary.cover_id,
       created_by: summary.created_by,
       can_edit: managesAll || summary.created_by === userId,
       created_at: summary.created_at,

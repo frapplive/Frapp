@@ -284,12 +284,15 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     path: "/photos",
     params: Object.values(P.photos),
     phone: [
+      // `panel=add` is web's Add photos over the album, which the phone
+      // opens from the album's own +: implied, so the link still lands.
       {
         when: [P.photos.album],
         pathname: "/photo-album",
         params: { [P.photos.album]: "id" },
+        implied: [P.photos.panel],
       },
-      { pathname: "/photos" },
+      { pathname: "/photos", implied: [P.photos.panel] },
     ],
   },
   {

@@ -195,8 +195,6 @@ export function useUpdatePhotoAlbum() {
 /** Delete an album and the photos uploaded into it. Chat's stay in chat. */
 export function useDeletePhotoAlbum() {
   const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
   const refresh = useRefreshAlbums();
   return useMutation({
     mutationKey: ["photo-albums", "delete"],
@@ -207,12 +205,10 @@ export function useDeletePhotoAlbum() {
       if (error) throw error;
       return id;
     },
-    onSuccess: (id) => {
-      queryClient.removeQueries({
-        queryKey: photoAlbumKeys.detail(chapterId ?? "", id),
-      });
-      return refresh();
-    },
+    // The album's own read is left to expire, not removed: the screen that
+    // deleted it is still mounted until the caller closes it, and a removed
+    // query under a live observer is fetched again, a 404 for nothing.
+    onSuccess: () => refresh(),
   });
 }
 

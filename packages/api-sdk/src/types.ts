@@ -12917,6 +12917,11 @@ export interface components {
             photo_count: number;
             /** @description The cover: the photo chosen as cover while it shows, else the first one added. Null for an album with nothing to show. */
             cover: components["schemas"]["AlbumPhotoImageDto"] | null;
+            /**
+             * Format: uuid
+             * @description The photo `cover` shows, so a client can key its cached image by it: the cover changes when this does.
+             */
+            cover_photo_id: string | null;
             /** Format: uuid */
             created_by: string | null;
             /** @description Whether the caller may rename it, change its cover, remove its photos and delete it: its creator, or a holder of `albums:manage`. */
