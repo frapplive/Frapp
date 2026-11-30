@@ -47,8 +47,6 @@ export function rolesHeld(
 }
 
 const GROUP_KIND_WORDS: Record<ChapterGroupView['kind'], string> = {
-  // Never shown: manual groups are gone (#6290) and never served.
-  manual: 'group',
   pledge_class: 'class',
   class_year: 'class year',
   // Never shown: `askableGroups` keeps majors away from the model.

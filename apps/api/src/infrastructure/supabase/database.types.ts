@@ -42,7 +42,6 @@ import type {
   ChapterDuesConfig,
   ChapterGoalRow,
   ChapterGroup,
-  ChapterGroupMember,
   ChapterGroupMembership,
   ChapterInterestForm,
   ChapterInterestFormLabel,
@@ -260,7 +259,6 @@ export interface Database {
       chapter_drive_links: TableDefinition<ChapterDriveLink>;
       chapter_dues_config: TableDefinition<ChapterDuesConfig>;
       chapter_goals: TableDefinition<ChapterGoalRow>;
-      chapter_group_members: TableDefinition<ChapterGroupMember>;
       chapter_groups: TableDefinition<ChapterGroup>;
       chapter_interest_form_labels: TableDefinition<ChapterInterestFormLabel>;
       chapter_interest_forms: TableDefinition<ChapterInterestForm>;
@@ -385,7 +383,7 @@ export interface Database {
       users: TableDefinition<User>;
     };
     Views: {
-      /** `20261113040007` (#4076): one row per (group, member), every kind. */
+      /** `20261113040007` (#4076), `20261130163446`: one row per (group, member). */
       chapter_group_memberships: {
         Row: TableRow<ChapterGroupMembership>;
         Relationships: [];
@@ -1676,18 +1674,6 @@ export interface Database {
           outcome: 'ok' | 'not_assignable' | 'alumni' | 'no_member';
           role_ids: string[] | null;
         }[];
-      };
-      /**
-       * `20261113040007` (#4076): a manual group's members set to exactly
-       * `p_user_ids`, all or none. Returns the `users.id`s after.
-       */
-      set_chapter_group_members: {
-        Args: {
-          p_chapter_id: string;
-          p_group_id: string;
-          p_user_ids: string[];
-        };
-        Returns: string[];
       };
       /**
        * `20261111233000` (#3722). Sets a category's who-can-see and

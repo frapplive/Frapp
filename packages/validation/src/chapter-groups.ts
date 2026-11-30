@@ -4,11 +4,10 @@
  */
 
 /**
- * Every kind a `chapter_groups` row can hold. `GET /v1/groups` never returns
- * `manual` (#6290); the kind stays until the schema step drops it (#6294).
+ * Every kind a `chapter_groups` row can hold: the groups Frapp keeps from
+ * member details. Manual groups were removed (#6290, 20261130163446).
  */
 export const CHAPTER_GROUP_KINDS = [
-  "manual",
   "pledge_class",
   "class_year",
   "major",
@@ -20,12 +19,8 @@ export type ChapterGroupKind = (typeof CHAPTER_GROUP_KINDS)[number];
  * Whether a group of this kind can open a channel that lists it, or be what
  * a task is "From". A class year or a major can't: members set their own,
  * so a list naming one would let anyone in by changing theirs. Both are for
- * `@`-mentions and task audiences only. A manual group opens nothing either:
- * manual groups are gone (#6290), and one an older API made after
- * `20261130024358_remove_manual_groups.sql` ran is never served.
- * `can_read_chat_channel` (`20261121173330_major_groups.sql`) still keeps out
- * only class years and majors, so it would admit such a manual group's
- * members; step 3 (#6294) makes it allow pledge classes only.
+ * `@`-mentions and task audiences only. `can_read_chat_channel`
+ * (`20261130163446_remove_manual_group_schema.sql`) holds the same rule.
  * A kind this build doesn't know opens nothing.
  */
 export function groupKindOpensChannels(kind: string): boolean {

@@ -18,9 +18,8 @@ function groupsKey(chapterId: string | null | undefined) {
  * pledge class, class year and major, left out while nobody is in them.
  * Needs `members:view`, like the Directory.
  *
- * Manual groups are gone (Paul, 2026-11-30, #6290): a role with no
- * permissions does the same job. The API serves none since #6293; an older
- * API's are dropped here, so no picker or profile offers one.
+ * Manual groups were removed (Paul, 2026-11-30, #6290): a role with no
+ * permissions does the same job.
  */
 export function useGroups(options?: { enabled?: boolean }) {
   const client = useFrappClient();
@@ -32,7 +31,6 @@ export function useGroups(options?: { enabled?: boolean }) {
       if (error) throw error;
       return data;
     },
-    select: (data) => data.filter((group) => group.kind !== "manual"),
     staleTime: 60_000,
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
