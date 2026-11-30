@@ -20,7 +20,7 @@ describe("parseUpdateChannel", () => {
 
 describe("updateMenuItem", () => {
   it("offers a check while nothing is happening", () => {
-    expect(updateMenuItem({ kind: "idle" })).toEqual({
+    expect(updateMenuItem({ kind: "idle" }, "Frapp Staging")).toEqual({
       label: "Check for Updates…",
       enabled: true,
       action: "check",
@@ -28,19 +28,19 @@ describe("updateMenuItem", () => {
   });
 
   it("shows progress without a second click to make", () => {
-    expect(updateMenuItem({ kind: "checking" })).toMatchObject({
+    expect(updateMenuItem({ kind: "checking" }, "Frapp Staging")).toMatchObject({
       enabled: false,
       action: null,
     });
-    expect(updateMenuItem({ kind: "downloading", version: "0.2.0" })).toEqual({
-      label: "Downloading Frapp 0.2.0…",
+    expect(updateMenuItem({ kind: "downloading", version: "0.2.0" }, "Frapp Staging")).toEqual({
+      label: "Downloading Frapp Staging 0.2.0…",
       enabled: false,
       action: null,
     });
   });
 
   it("offers the restart once the update is on disk", () => {
-    expect(updateMenuItem({ kind: "ready", version: "0.2.0" })).toEqual({
+    expect(updateMenuItem({ kind: "ready", version: "0.2.0" }, "Frapp Staging")).toEqual({
       label: "Restart to Update to 0.2.0",
       enabled: true,
       action: "restart",

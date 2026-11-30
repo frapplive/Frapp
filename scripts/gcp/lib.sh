@@ -10,11 +10,13 @@ CLOUD_RUN_SERVICE="frapp-api"
 # the uptime check both use it.
 GCP_STAGING_HOST="api-staging.frapp.live"
 GCP_PRODUCTION_HOST="api.frapp.live"
-# The desktop app's releases (scripts/gcp/desktop-downloads.sh). The same name
-# is in .github/workflows/desktop-release.yml and
+# The desktop apps' releases, one bucket per environment: Frapp's in
+# production, Frapp Staging's in staging (scripts/gcp/desktop-downloads.sh).
+# The same names are in .github/workflows/desktop-release.yml and
 # apps/api/src/domain/constants/desktop-updates.ts; a test in
 # scripts/ci/__tests__/desktop-publish.test.mjs holds them together.
-DESKTOP_RELEASES_BUCKET="frapp-live-downloads"
+DESKTOP_RELEASES_BUCKET_PRODUCTION="frapp-live-downloads"
+DESKTOP_RELEASES_BUCKET_STAGING="frapp-live-downloads-staging"
 
 step() { printf '\n==> %s\n' "$*"; }
 

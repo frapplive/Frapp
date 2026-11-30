@@ -16,7 +16,8 @@ import { DESKTOP_AUTH_ERROR_PARAM, desktopAuthLink } from "@/lib/desktop/bridge"
  *
  * The desktop app can't show the provider's page itself, so it opened this
  * browser. The session belongs in the app, not here: this page exchanges
- * nothing. It opens the app with the code (`frapp-desktop://auth/callback`),
+ * nothing. It opens the app with the code (`frapp-desktop://auth/callback`, or
+ * Frapp Staging's `frapp-desktop-staging://` on the staging origin),
  * and the app finishes the exchange against the verifier it has held since
  * the member pressed the button, so the code is no use to this browser or to
  * anyone who reads it here. Slack, Discord and Linear land on the same kind
@@ -29,7 +30,12 @@ import { DESKTOP_AUTH_ERROR_PARAM, desktopAuthLink } from "@/lib/desktop/bridge"
  */
 function DesktopSignInContent() {
   const params = useSearchParams();
-  const link = desktopAuthLink(params);
+  // This page renders in the browser only (`useSearchParams` under Suspense),
+  // so the host is there to read. It picks which desktop app the link opens.
+  const link = desktopAuthLink(
+    params,
+    typeof window === "undefined" ? "" : window.location.hostname,
+  );
   const authError = params.get(DESKTOP_AUTH_ERROR_PARAM);
 
   useEffect(() => {

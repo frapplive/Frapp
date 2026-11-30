@@ -152,8 +152,8 @@ export function startUpdater(options: {
     setState({ kind: "ready", version: info.version });
     if (!Notification.isSupported()) return;
     notice = new Notification({
-      title: `Frapp ${info.version} is ready`,
-      body: "Restart Frapp to update.",
+      title: `${app.getName()} ${info.version} is ready`,
+      body: `Restart ${app.getName()} to update.`,
     });
     notice.on("click", restart);
     notice.show();
@@ -164,7 +164,7 @@ export function startUpdater(options: {
 
   return {
     menuItems: () => {
-      const row = updateMenuItem(state);
+      const row = updateMenuItem(state, app.getName());
       return [
         {
           label: row.label,

@@ -21,6 +21,9 @@ has no web manifest and no service worker.
 > and 8 are built but have not run: no signed release exists until Paul adds the signing secrets
 > and the bucket ([`desktop-releases.md`](../../../docs/ops/deployment/desktop-releases.md)).
 > Decision 8 changed, with a dated note under it.
+>
+> **Updated 2026-11-30.** Decision 3 changed, with a dated note under it: there are two desktop
+> apps, Frapp and Frapp Staging.
 
 **Decision.**
 
@@ -40,6 +43,18 @@ has no web manifest and no service worker.
    said the option was allow-listed to `*.frapp.live`; the shell accepts exactly
    `https://app.frapp.live` and `https://app.staging.frapp.live`, plus `http://localhost:3000`
    from an unpackaged run (`apps/desktop/src/shared/app-url.ts`).
+   *Changed 2026-11-30 by Paul:* there are two desktop apps, as there are two phone apps
+   ([#4917](https://github.com/frapplive/Frapp/issues/4917)). **Frapp Staging** is a separate
+   build that opens `app.staging.frapp.live`, with its own name, id (`live.frapp.desktop.staging`),
+   sign-in link (`frapp-desktop-staging://`), settings folder and update feed (staging's API and
+   bucket), so it installs beside **Frapp** and neither touches the other. Paul's chapter lives
+   on staging and will stay there, so a launch option only the builders can use was not an app
+   his members could install. This sets aside ADR-24 rule I2 for the shell, on the same ground as
+   the phone: an installed app is tied to one environment by its id, its sign-in link and its
+   updates, which a run-time switch can't carry. The variant is fixed when the shell is built
+   (`apps/desktop/src/shared/variant.ts`), and a packaged app opens only its own origin; the
+   `--app-url` option is now for unpackaged runs alone. The update channels in decision 8 are
+   still feeds, not environments: each app has its own `beta` and `latest`.
 4. **The renderer is locked down.** `contextIsolation` and `sandbox` on, `nodeIntegration` off.
    Navigation stays on the app's origin; every other link opens in the system browser. The web app
    reaches the OS only through a small preload bridge, `window.frappDesktop`, whose presence is
