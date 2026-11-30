@@ -66,7 +66,7 @@ export function RushRecruitmentPicks({
 }) {
   const settingsQuery = useRushSettings();
   const rolesQuery = useRoles({ enabled: canSeeRoles });
-  const groupsQuery = useGroups({ enabled: canSeeRoles });
+  const groupsQuery = useGroups({ enabled: canSeeRoles, includeManual: true });
   const channelsQuery = useChannels();
   const save = useSaveRushSettings();
   const settings = settingsQuery.data;

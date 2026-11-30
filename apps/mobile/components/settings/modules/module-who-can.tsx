@@ -342,7 +342,7 @@ export function WhoCanPermissionPage({
 
 function createStyles(tokens: SignetTokens) {
   return StyleSheet.create({
-    // The role's own color, drawn as Roles and groups draws it beside a name.
+    // The role's own color, drawn as Roles draws it beside a name.
     dot: {
       width: 10,
       height: 10,

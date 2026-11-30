@@ -38,7 +38,7 @@ export interface NameSheetProps {
 }
 
 /**
- * Name one thing and make it (#6029): Roles and groups' Add tier and New
+ * Name one thing and make it (#6029): Roles' Add tier and New
  * group on the phone, where web's rows open a name field in place. The
  * single-field form of Add role's sheet (`new-role-sheet.tsx`), on the same
  * scaffold: the name outlives a close, not a Cancel

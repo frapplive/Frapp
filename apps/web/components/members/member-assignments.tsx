@@ -10,16 +10,14 @@ import {
   memberAssignmentSections,
   NO_BASE_ROLE_LABEL,
   needsBaseRole,
-  memberGroupChips,
+  memberAboutChips,
   memberRoleChips,
-  useGroups,
-  useMyPermissions,
-  useSetGroupMembership,
+  usePledgeClasses,
   useUpdateMemberRoles,
   type AssignmentChip,
   type AssignmentRow,
 } from "@repo/hooks";
-import { can, rolesAfterSave } from "@repo/validation";
+import { rolesAfterSave } from "@repo/validation";
 import { useRolesData } from "@/components/roles/use-roles-data";
 import { Input } from "@/components/ui/input";
 import { FOCUS_RING_OFFSET } from "@/components/ui/focus";
@@ -32,22 +30,23 @@ import { useToast } from "@/lib/hooks/use-toast";
 import { cn, getErrorMessage } from "@/lib/utils";
 
 /**
- * A member's roles and groups, set from the person (Paul, 2026-11-19: roles
- * and groups are managed in one place, and from the profile, without an Edit
- * mode). Two rows of chips, Roles then Groups; a viewer who may change them
- * gets an x on each chip they can take away and one "+ Add" that opens a
- * single searchable list of the roles under their tiers and the chapter's
- * groups (`memberAssignmentSections`, shared with the phone). Every tick and
- * every x saves at once, as Slack's and Discord's role pickers do.
+ * A member's roles, set from the person (Paul, 2026-11-19: from the profile,
+ * without an Edit mode), then their About row. A viewer who may change roles
+ * gets an x on each chip they can take away and "+ Add role", which opens a
+ * searchable list of the roles under their tiers (`memberAssignmentSections`,
+ * shared with the phone). Every tick and every x saves at once, as Slack's
+ * and Discord's role pickers do.
  *
  * The list opens on the member's base role (New Member, Actives, Alumni),
  * picked as one: choosing one takes the others away, and a member with none
  * shows "No base role" among their chips, since they see only what the whole
  * chapter may (Paul, 2026-11-21). Roles follow the rank rules: a role the
- * viewer can't give is listed, disabled, with why. Groups grant nothing, so
- * they need only
- * `groups:manage`, plus `channels:manage` for one a channel's access list
- * names, which the API answers.
+ * viewer can't give is listed, disabled, with why.
+ *
+ * Under the roles, apart from them, the About row shows the member's pledge
+ * class, class year and major (`memberAboutChips`; Shawn, 2026-11-30,
+ * #6290), read-only: they change with the member's details. They were the
+ * Groups row's automatic chips until Paul removed Groups (#6290).
  *
  * Used by the profile card that opens from a Directory row or a name in chat
  * (`MemberPopout`, `compact`) and by the full profile.
@@ -57,26 +56,30 @@ export function MemberAssignments({
   userId,
   roleIds,
   displayName,
+  about,
   compact = false,
   editable = true,
 }: {
   /** The membership id `PATCH /v1/members/:id/roles` takes. */
   memberId: string | null;
-  /** The member's `users.id`, which groups are keyed by. */
+  /** The member's `users.id`, which the rank rules place them by. */
   userId: string;
   roleIds: readonly string[];
   displayName: string;
+  /** The member's details the About row shows; `null` until they load. */
+  about: {
+    pledgeClassId: string | null;
+    graduationYear: number | null;
+    major: string | null;
+  } | null;
   /** The card: smaller headings, and the empty rows left out. */
   compact?: boolean;
   /** False while the profile read that `roleIds` came from is not in yet. */
   editable?: boolean;
 }) {
   const data = useRolesData();
-  const groupsQuery = useGroups();
-  const permissions = useMyPermissions().data?.permissions;
-  const canManageGroups = can("groups:manage", permissions);
   const canManageRoles = data.canManage && editable && !!memberId;
-  const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
+  const pledgeClasses = usePledgeClasses({ enabled: !!about?.pledgeClassId });
 
   // What this card last saved, kept until the profile read catches up. A
   // save resolves before its re-read lands, so a second tick built from the
@@ -99,13 +102,19 @@ export function MemberAssignments({
       }),
     [data.roles, data.tiers, heldRoleIds, data.reach, canManageRoles, userId],
   );
-  const groupChips = useMemo(
-    () => memberGroupChips(groups, userId, canManageGroups && editable),
-    [groups, userId, canManageGroups, editable],
-  );
+  const aboutChips = useMemo(() => {
+    if (!about) return [];
+    const pledgeClassName =
+      pledgeClasses.data?.find((row) => row.id === about.pledgeClassId)?.name ??
+      null;
+    return memberAboutChips({
+      pledgeClassName,
+      graduationYear: about.graduationYear,
+      major: about.major,
+    });
+  }, [about, pledgeClasses.data]);
 
   const updateRoles = useUpdateMemberRoles();
-  const setMembership = useSetGroupMembership();
   const { toast } = useToast();
   // Ticks and x's waiting to save, by `kind:id`, with the state each asked
   // for. The list draws a row in that state at once (#5752), and only that
@@ -159,33 +168,14 @@ export function MemberAssignments({
     }
   }
 
-  async function setGroup(groupId: string, add: boolean) {
-    try {
-      await setMembership.mutateAsync({ groupId, userId, in: add });
-    } catch (error) {
-      toast({
-        title: add ? ASSIGN_COPY.groupAddFailed : ASSIGN_COPY.groupRemoveFailed,
-        description: getErrorMessage(
-          error,
-          "Something went wrong. Please retry.",
-        ),
-        variant: "destructive",
-      });
-    }
-  }
-
-  function toggle(row: Pick<AssignmentRow, "kind" | "id">, on: boolean) {
-    const key = `${row.kind}:${row.id}`;
+  function toggle(row: Pick<AssignmentRow, "id">, on: boolean) {
+    const key = `role:${row.id}`;
     if (pending.has(key)) return;
     markPending(key, on);
     queue.current = queue.current
-      .then(() =>
-        row.kind === "role" ? setRole(row.id, on) : setGroup(row.id, on),
-      )
+      .then(() => setRole(row.id, on))
       .finally(() => markPending(key, null));
   }
-
-  const canAddAnything = canManageRoles || (canManageGroups && editable);
 
   return (
     <div className={cn("space-y-4", !compact && "mt-6")}>
@@ -214,19 +204,16 @@ export function MemberAssignments({
         pending={pending}
         onRemove={(chip) => toggle(chip, false)}
         add={
-          canAddAnything ? (
+          canManageRoles ? (
             <AddPicker
               label="Add role"
               displayName={displayName}
-              focus="roles"
               sections={(query) =>
                 memberAssignmentSections({
                   roles: data.roles,
                   tiers: data.tiers,
-                  groups,
                   reach: data.reach,
                   canManageRoles,
-                  canManageGroups: canManageGroups && editable,
                   heldRoleIds,
                   userId,
                   query,
@@ -238,40 +225,16 @@ export function MemberAssignments({
           ) : null
         }
       />
-      {/* Nothing until the groups list is in: an empty row before then
-          would claim the member is in none. */}
-      {groupsQuery.data !== undefined ? (
+      {/* Only the facts the member has; one with none shows no row. */}
+      {aboutChips.length > 0 ? (
         <ChipRow
-          title="Groups"
-          chips={groupChips}
-          empty="No groups"
+          title="About"
+          chips={aboutChips}
+          empty=""
           compact={compact}
           pending={pending}
-          onRemove={(chip) => toggle(chip, false)}
-          add={
-            canAddAnything ? (
-              <AddPicker
-                label="Add to group"
-                displayName={displayName}
-                focus="groups"
-                sections={(query) =>
-                  memberAssignmentSections({
-                    roles: data.roles,
-                    tiers: data.tiers,
-                    groups,
-                    reach: data.reach,
-                    canManageRoles,
-                    canManageGroups: canManageGroups && editable,
-                    heldRoleIds,
-                    userId,
-                    query,
-                  })
-                }
-                pending={pending}
-                onToggle={(row, on) => toggle(row, on)}
-              />
-            ) : null
-          }
+          onRemove={() => {}}
+          add={null}
         />
       ) : null}
     </div>
@@ -288,7 +251,7 @@ function ChipRow({
   onRemove,
   add,
 }: {
-  title: "Roles" | "Groups";
+  title: "Roles" | "About";
   chips: AssignmentChip[];
   /** A muted, dashed chip first, for a missing base role. */
   notice?: string | null;
@@ -304,7 +267,6 @@ function ChipRow({
   // same cut as the phone's). Opened, every chip the viewer may take away
   // shows its x, so editing still reaches the whole list.
   const [expanded, setExpanded] = useState(false);
-  const noun = title === "Roles" ? "roles" : "groups";
   if (compact && chips.length === 0 && !add) return null;
   const cut = cutChips(chips, expanded);
   return (
@@ -373,7 +335,7 @@ function ChipRow({
               type="button"
               aria-expanded={expanded}
               aria-controls={listId}
-              aria-label={chipToggleName(cut.toggle, noun)}
+              aria-label={chipToggleName(cut.toggle, "roles")}
               onClick={() => setExpanded(cut.toggle?.expands ?? false)}
               className={cn(
                 "inline-flex items-center rounded-full px-2 py-1 text-caption font-semibold text-muted-foreground hover:bg-card-hover hover:text-foreground",
@@ -393,22 +355,16 @@ function ChipRow({
   );
 }
 
-/**
- * "+ Add role" or "+ Add to group": the same one list either way, opened at
- * the part it was pressed for, since a role and a group are given from one
- * place.
- */
+/** "+ Add role": the roles under their tiers, each ticked to give or take. */
 function AddPicker({
   label,
   displayName,
-  focus,
   sections,
   pending,
   onToggle,
 }: {
   label: string;
   displayName: string;
-  focus: "roles" | "groups";
   sections: (query: string) => ReturnType<typeof memberAssignmentSections>;
   pending: ReadonlyMap<string, boolean>;
   onToggle: (row: AssignmentRow, on: boolean) => void;
@@ -416,15 +372,7 @@ function AddPicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const searchId = useId();
-  const all = sections(query);
-  // Opened from "Add to group", the groups come first.
-  const ordered =
-    focus === "groups"
-      ? [
-          ...all.filter((s) => s.key === "groups"),
-          ...all.filter((s) => s.key !== "groups"),
-        ]
-      : all;
+  const ordered = sections(query);
   return (
     <Popover
       open={open}
@@ -448,18 +396,18 @@ function AddPicker({
       <PopoverContent
         align="start"
         className="flex max-h-[min(420px,var(--radix-popover-content-available-height))] w-72 flex-col p-0"
-        aria-label={`Roles and groups for ${displayName}`}
+        aria-label={`Roles for ${displayName}`}
       >
         <div className="border-b border-border p-2">
           <label htmlFor={searchId} className="sr-only">
-            Search roles and groups
+            Search roles
           </label>
           <Input
             id={searchId}
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search roles and groups"
+            placeholder="Search roles"
             className="h-control-row"
           />
         </div>

@@ -78,7 +78,7 @@ export function ColorDot({ color }: { color: string | null | undefined }) {
 }
 
 /**
- * Chapter settings → Roles and groups, its roles (#3990; in the settings
+ * Chapter settings → Roles, its roles (#3990; in the settings
  * shape since #6029): one group per tier in rank order, then the roles
  * outside the tiers, then Non-chapter business.
  *

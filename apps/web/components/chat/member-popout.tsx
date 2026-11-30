@@ -140,7 +140,7 @@ export function MemberPopout({
         sideOffset={8}
         collisionPadding={16}
         aria-label={`${displayName}'s profile`}
-        // Every role and group is on the card now, so a member with many
+        // Every role is on the card now, so a member with many
         // scrolls inside it rather than pushing Message off the screen.
         className="flex max-h-[var(--radix-popover-content-available-height)] w-72 flex-col gap-3 overflow-y-auto p-4"
         data-testid="member-popout"
@@ -182,6 +182,18 @@ export function MemberPopout({
             userId={userId}
             roleIds={memberRoleIds}
             displayName={displayName}
+            about={
+              member
+                ? {
+                    pledgeClassId: stringField(member, "pledge_class_id"),
+                    graduationYear:
+                      typeof member.graduation_year === "number"
+                        ? member.graduation_year
+                        : null,
+                    major: stringField(member, "major"),
+                  }
+                : null
+            }
             editable={member !== null && !memberQuery.isError}
           />
         ) : null}

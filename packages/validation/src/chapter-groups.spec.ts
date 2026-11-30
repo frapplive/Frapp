@@ -5,6 +5,7 @@ import {
   majorSuggestions,
   classStanding,
   groupDisplayName,
+  classYearLabel,
   seniorClassYear,
 } from "./chapter-groups";
 
@@ -123,5 +124,17 @@ describe("groupDisplayName (#5786)", () => {
         fall,
       ),
     ).toBe("Seniors");
+  });
+});
+
+describe("classYearLabel (#6290)", () => {
+  const NOW = new Date("2026-11-30T12:00:00Z");
+  it("leads with the standing while the class has one", () => {
+    expect(classYearLabel(2029, NOW)).toBe("Sophomores · Class of 2029");
+    expect(classYearLabel(2027, NOW)).toBe("Seniors · Class of 2027");
+  });
+  it("is just the year once the class has none", () => {
+    expect(classYearLabel(2020, NOW)).toBe("Class of 2020");
+    expect(classYearLabel(2034, NOW)).toBe("Class of 2034");
   });
 });

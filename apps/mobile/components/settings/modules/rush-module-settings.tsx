@@ -218,7 +218,7 @@ function RushRecruitmentPicks({
   canSeeRoles: boolean;
 }) {
   const rolesQuery = useRoles({ enabled: canSeeRoles });
-  const groupsQuery = useGroups({ enabled: canSeeRoles });
+  const groupsQuery = useGroups({ enabled: canSeeRoles, includeManual: true });
   const channelsQuery = useChannels();
   const save = useSaveRushSettings();
   const roleSheet = useRef<BottomSheetModal>(null);

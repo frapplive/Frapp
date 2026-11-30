@@ -123,3 +123,17 @@ export function groupDisplayName(
   const standing = classStanding(group.class_year, now);
   return standing ? `${standing} · ${group.name}` : group.name;
 }
+
+/**
+ * A graduation year as a member's profile shows it (#6290): "Class of 2029",
+ * led by its standing while it has one, "Sophomores · Class of 2029"
+ * (in 2026-27).
+ */
+export function classYearLabel(
+  classYear: number,
+  now: Date = new Date(),
+): string {
+  const standing = classStanding(classYear, now);
+  const name = `Class of ${classYear}`;
+  return standing ? `${standing} · ${name}` : name;
+}

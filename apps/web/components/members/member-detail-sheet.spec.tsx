@@ -172,7 +172,7 @@ vi.mock("@/lib/hooks/use-toast", () => ({
   useToast: () => ({ toast: mockToast }),
 }));
 
-// Roles and groups have their own spec (`member-assignments.spec.tsx`); here
+// Roles and About have their own spec (`member-assignments.spec.tsx`); here
 // the section only has to sit in the profile's order with the member's ids.
 vi.mock("@/components/members/member-assignments", () => ({
   MemberAssignments: ({
@@ -182,7 +182,7 @@ vi.mock("@/components/members/member-assignments", () => ({
     roleIds: string[];
     editable?: boolean;
   }) => (
-    <section aria-label="Roles and groups" data-editable={String(editable)}>
+    <section aria-label="Roles" data-editable={String(editable)}>
       Roles {roleIds.join(",")}
     </section>
   ),
@@ -339,7 +339,7 @@ describe("MemberDetailSheet layout follows mobile's order", () => {
       screen.getByRole("heading", { name: "Jane Smith" }),
       screen.getByText("Economics · '27"),
       screen.getByRole("button", { name: /Message/ }),
-      screen.getByRole("region", { name: "Roles and groups" }),
+      screen.getByRole("region", { name: "Roles" }),
       screen.getByText("(518) 555-0142"),
       screen.getByText("jane@example.com"),
       screen.getByText("Member since"),
@@ -1023,7 +1023,7 @@ describe("MemberDetailSheet docked in the Directory (2026-11-12)", () => {
 describe("MemberDetailSheet roles and groups", () => {
   it("hands the member's roles to the section, editable once the profile read answers", () => {
     renderProfile({ ...baseMember, role_ids: ["r-pres"] });
-    const section = screen.getByRole("region", { name: "Roles and groups" });
+    const section = screen.getByRole("region", { name: "Roles" });
     expect(section).toHaveTextContent("Roles r-pres");
     expect(section).toHaveAttribute("data-editable", "true");
   });

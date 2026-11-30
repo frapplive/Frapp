@@ -170,13 +170,9 @@ export const SETTINGS_SUBPAGE_PARAMS = [
   "module",
   // A page opened from one of the Chapter tab's or a module page's rows.
   "page",
-  // Roles and groups' pages: a tier, a role, a group, the automatic groups,
-  // and where a group's page was opened from (#6029).
+  // Roles' pages: a tier and a role (#6029).
   "tier",
   "role",
-  "group",
-  "groups",
-  "from",
   // A pledge class's page and a member field's page (#6029).
   "class",
   "field",

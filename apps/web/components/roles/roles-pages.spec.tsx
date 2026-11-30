@@ -548,9 +548,10 @@ describe("a tier's page", () => {
     expect(
       screen.getByRole("heading", { name: "Officers and chairs" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Roles and groups" }),
-    ).toHaveAttribute("href", BACK);
+    expect(screen.getByRole("link", { name: "Roles" })).toHaveAttribute(
+      "href",
+      BACK,
+    );
     expect(screen.getByRole("heading", { name: "Events" })).toBeInTheDocument();
     const approve = screen.getByRole("switch", {
       name: /approve service hours for officers and chairs/i,

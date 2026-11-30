@@ -46,7 +46,7 @@ vi.mock("@/lib/hooks/use-toast", () => ({
   useToast: () => ({ toast: mockToast }),
 }));
 
-// Roles and groups on the card have their own spec
+// Roles on the card have their own spec
 // (`member-assignments.spec.tsx`); here they only have to get the member.
 vi.mock("@/components/members/member-assignments", () => ({
   MemberAssignments: (props: { roleIds: string[] }) => {
