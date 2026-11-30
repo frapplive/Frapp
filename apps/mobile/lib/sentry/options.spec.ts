@@ -77,6 +77,24 @@ describe("environment tagging", () => {
     const { buildMobileSentryOptions } = await loadOptions();
     expect(buildMobileSentryOptions(DSN).environment).toBe("development");
   });
+
+  it("files a Test Lab device under test-lab, out of every production and staging rule (#3749)", async () => {
+    // Google Play's pre-launch robot runs the production and staging store
+    // builds alike; its test network's 504s paged as a sign-in outage
+    // (FRAPP-MOBILE-X, 2026-11-30).
+    for (const profile of ["production", "staging"]) {
+      vi.stubEnv("EXPO_PUBLIC_SENTRY_ENVIRONMENT", profile);
+      const { buildMobileSentryOptions, TEST_LAB_SENTRY_ENVIRONMENT } =
+        await loadOptions();
+      expect(TEST_LAB_SENTRY_ENVIRONMENT).toBe("test-lab");
+      expect(
+        buildMobileSentryOptions(DSN, { testLab: true }).environment,
+      ).toBe("test-lab");
+      expect(
+        buildMobileSentryOptions(DSN, { testLab: false }).environment,
+      ).toBe(profile);
+    }
+  });
 });
 
 describe("shipped options", () => {

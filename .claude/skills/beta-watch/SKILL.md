@@ -2,7 +2,7 @@
 name: beta-watch
 description: >
   Run the Beta Watch routine (1 of 3): once a day, read what beta testers and production hit since
-  the last run (Sentry production issues, TestFlight feedback and crashes, Google Play crashes and
+  the last run (Sentry production and staging issues, TestFlight feedback and crashes, Google Play crashes and
   ANRs, store reviews, the team's own Development channel in Frapp, slow database queries, and
   repeated per-item requests),
   file or update one GitHub issue per real problem or team idea, and tell the owner only when
@@ -59,7 +59,7 @@ App identifiers: iOS bundle and Android package are both `live.frapp.mobile`
 
 | Source | Tool | What to pull |
 | --- | --- | --- |
-| Sentry | `search_issues` | `environment:production is:unresolved`, with `firstSeen` or `is:regressed` inside the window, per project. In `frapp-web` and `frapp-mobile`, also pull unresolved `status_class:5xx` issues with events inside the window (`lastSeen`), because their grouping folds new failures into old issues. Then `get_sentry_resource` on each candidate for the frame, release and user count. Also pull the signed-out auth refusals: `environment:production auth_expected:true` in `frapp-web` and `frapp-mobile` with events inside the window, and each one's event count for the window and for the 7 days before it ([below](#what-counts-as-a-problem)). |
+| Sentry | `search_issues` | `environment:[production,staging] is:unresolved`, with `firstSeen` or `is:regressed` inside the window, per project: staging is where the owner's chapter really uses the app while production has no members (owner, 2026-11-24), and both page ([alert-routing § Primary channels](../../../docs/ops/alert-routing.md#primary-channels)). A Firebase Test Lab device files under `environment:test-lab` and is never read ([`observability.md` § Test Lab devices](../../../spec/behavior/observability.md#test-lab-devices)); a 288×448 "OnePlus8Pro" signing in from Google addresses on a build before 0.16.0 is the same robot, not a member. In `frapp-web` and `frapp-mobile`, also pull unresolved `status_class:5xx` issues with events inside the window (`lastSeen`), because their grouping folds new failures into old issues. Then `get_sentry_resource` on each candidate for the frame, release and user count. Also pull the signed-out auth refusals: `environment:[production,staging] auth_expected:true` in `frapp-web` and `frapp-mobile` with events inside the window, and each one's event count for the window and for the 7 days before it ([below](#what-counts-as-a-problem)). |
 | TestFlight feedback | Expo `testflight_feedback` | Submissions inside the window. |
 | TestFlight crashes | Expo `testflight_crashes` | Crashes inside the window; fetch the log for any new one. |
 | Play crashes and ANRs | Expo `playstore_crashes` | Issues new or growing inside the window. |
@@ -278,8 +278,8 @@ group by sev, code, msg order by n desc limit 25
 
 File (or update) an issue for:
 
-- A Sentry production issue at level error or above that isn't already tracked, unless it is
-  clearly noise (a bot, a browser extension, a single event from a dev build). That includes a
+- A Sentry production or staging issue at level error or above that isn't already tracked, unless it is
+  clearly noise (a bot, Google Play's pre-launch robot, a browser extension, a single event from a dev build). That includes a
   `ClientContractError` in `frapp-web` or `frapp-mobile` (tag `api_error_class: client-contract`):
   the API refused a request a correct client never sends, so it is a client bug however few users
   hit it ([`observability.md` § Error Tracking](../../../spec/behavior/observability.md#error-tracking)).

@@ -114,6 +114,22 @@ function environment(): string {
 }
 
 /**
+ * The environment a Firebase Test Lab device reports under, whatever build it
+ * runs (#3749).
+ *
+ * Google Play's pre-launch report installs every store build, production and
+ * Frapp Staging alike, on Test Lab devices and drives it with a robot that
+ * taps every button, signs in as `crawlerrobo@gmail.com`, and runs on Google's
+ * own network. That network answered two of its sign-in requests with a 504
+ * that never reached Supabase (FRAPP-MOBILE-X and FRAPP-MOBILE-W, 2026-11-30),
+ * and the production paging rule emailed it as a sign-in outage. Filing the
+ * robot under its own environment takes it out of every rule that names
+ * `production` or `staging` at once, with no rule having to know about it,
+ * while its crashes stay readable in Sentry under `test-lab`.
+ */
+export const TEST_LAB_SENTRY_ENVIRONMENT = "test-lab";
+
+/**
  * Tracing sample rate.
  *
  * A constant rather than an environment variable, which is a deliberate
@@ -140,6 +156,11 @@ export type MobileSentryReleaseExtras = {
   dist?: string;
   /** Git SHA as metadata, never as `release`. */
   gitSha?: string;
+  /**
+   * Running on a Firebase Test Lab device (`lib/test-lab.ts`), which files
+   * every event under {@link TEST_LAB_SENTRY_ENVIRONMENT}.
+   */
+  testLab?: boolean;
 };
 
 /**
@@ -185,7 +206,8 @@ export type MobileSentryReleaseExtras = {
  *
  * `release` / `dist` are optional extras resolved at init from expo-application
  * so this module stays free of native imports. Git SHA is a tag, not the
- * release name.
+ * release name. `testLab` is read the same way, from the app's own native
+ * module, and replaces the environment when it is set.
  */
 export function buildMobileSentryOptions(
   dsn: string,
@@ -193,7 +215,7 @@ export function buildMobileSentryOptions(
 ): ReactNativeOptions {
   return {
     dsn,
-    environment: environment(),
+    environment: extras.testLab ? TEST_LAB_SENTRY_ENVIRONMENT : environment(),
     tracesSampleRate: TRACES_SAMPLE_RATE,
     sendDefaultPii: false,
     ...(SENTRY_REPLAY_ENABLED

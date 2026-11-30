@@ -267,6 +267,14 @@ Changed for #5663 by pdcarlson's ask, 2026-11-19 (pending Paul's review): the in
 - **Grouping and counting.** Fingerprint `['signed-out-auth', <flow>, <code or kind>]`, plus the provider for a flow that names one (`oauth_start` on mobile), one Sentry issue per flow and failure. A day's count of a code is its issue's event count for that day, so `email_not_confirmed` on `password_sign_in` is one series. Beta Watch reads those counts and files a spike ([its filing bar](../../.claude/skills/beta-watch/SKILL.md#what-counts-as-a-problem)).
 - **Rate limit.** One report per fingerprint per minute for each client reporter (the same limiter as the query reporter's, `createKeyedRateLimiter` in `packages/observability/src/rate-limit.ts`) (one per tab on web, one per app process on mobile), so a double submit or a retry loop counts once and a member who tries again a minute later counts again. The count is attempts a minute apart, not raw requests.
 
+### Test Lab devices
+
+Google Play's pre-launch report installs every store build the app uploads, production and Frapp Staging alike, on Firebase Test Lab devices, and a robot drives it: it taps every control, signs in as `crawlerrobo@gmail.com`, and runs on Google's own network. That network can answer a request itself, as it answered two sign-in requests with a 504 that never reached Supabase on 2026-11-30 (FRAPP-MOBILE-X, FRAPP-MOBILE-W), and those events paged as a members' sign-in outage ([#3749](https://github.com/frapplive/Frapp/issues/3749)).
+
+- **How a device is told apart.** Test Lab sets the Android system setting `firebase.test.lab` to `"true"`, which Firebase documents as the way an app knows it is under test there, pre-launch reports included ([Firebase: Run tests with Android Studio](https://firebase.google.com/docs/test-lab/android-studio)). Reading `Settings.System` needs native code, so the app carries its own Expo module, `apps/mobile/modules/test-lab`, read through `apps/mobile/lib/test-lab.ts`.
+- **What changes.** On such a device the mobile Sentry `environment` is `test-lab` instead of the build profile's (`TEST_LAB_SENTRY_ENVIRONMENT` in `apps/mobile/lib/sentry/options.ts`). Every alert rule and the Beta Watch read name `production` or `staging`, so a robot's event pages no one and counts in no member series, and its crashes stay readable under `test-lab`.
+- **What never changes.** A phone is filed as a robot only when the module reads the marker as true. iOS, a build without the module (any build before 0.16.0, which an update can still reach), and a read that throws all keep the profile's environment, so a member's event is never hidden.
+
 ## Metrics
 
 Key metrics exported for monitoring dashboards:
