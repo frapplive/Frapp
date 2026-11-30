@@ -91,6 +91,67 @@ describe("ChatHintLine", () => {
     });
   });
 
+  describe("with a weekly card on offer (#6300)", () => {
+    const withWeekly = {
+      ...proposed,
+      weekly: {
+        id: "s2",
+        new_event: { name: "Cabinet Meeting", start_time: TOMORROW_9PM },
+      } as never,
+    };
+
+    it("offers Make it weekly beside Make it an event", () => {
+      seedChatHintForTest("m1", withWeekly);
+      renderLine();
+
+      expect(
+        screen.getByRole("button", { name: "Make it weekly" }),
+      ).toBeTruthy();
+    });
+
+    it("opens the weekly card and dismisses the one-time card", () => {
+      seedChatHintForTest("m1", withWeekly);
+      const { POST } = renderLine();
+
+      fireEvent.click(screen.getByRole("button", { name: "Make it weekly" }));
+
+      expect(screen.getByTestId("hint-card").textContent).toBe("s2");
+      expect(POST).toHaveBeenCalledWith("/v1/ai/suggestions/{id}/dismiss", {
+        params: { path: { id: "s1" } },
+        body: {},
+      });
+    });
+
+    it("opening the one-time card dismisses the weekly one", () => {
+      seedChatHintForTest("m1", withWeekly);
+      const { POST } = renderLine();
+
+      fireEvent.click(screen.getByRole("button", { name: "Make it an event" }));
+
+      expect(screen.getByTestId("hint-card").textContent).toBe("s1");
+      expect(POST).toHaveBeenCalledWith("/v1/ai/suggestions/{id}/dismiss", {
+        params: { path: { id: "s2" } },
+        body: {},
+      });
+    });
+
+    it("dismissing the line dismisses both cards", () => {
+      seedChatHintForTest("m1", withWeekly);
+      const { POST } = renderLine();
+
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss hint" }));
+
+      expect(POST).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("offers no weekly card when there is none", () => {
+    seedChatHintForTest("m1", proposed);
+    renderLine();
+
+    expect(screen.queryByRole("button", { name: "Make it weekly" })).toBeNull();
+  });
+
   it("links an event already on the calendar", () => {
     seedChatHintForTest("m1", {
       status: "on_calendar",

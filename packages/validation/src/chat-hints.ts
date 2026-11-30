@@ -61,6 +61,11 @@ export function chatHintGate(text: string): boolean {
 export const CHAT_HINT_COPY = {
   /** The action on a hint for an event not on the calendar. */
   makeEvent: "Make it an event",
+  /**
+   * The second action, when the chapter has met weekly under that name with
+   * no series (#6300): the same meeting, repeating weekly.
+   */
+  makeWeekly: "Make it weekly",
   /** The action on a hint for an event already there. */
   openEvent: "Open",
   /** The dismiss control's accessible name. */

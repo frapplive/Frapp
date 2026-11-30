@@ -3,9 +3,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   chatHintLine,
   endChatHint,
-  openChatHint,
   useChatHint,
   useDismissChatHint,
+  useOpenChatHint,
   useNowDate,
   type AskCardEnd,
   type ChatHintState,
@@ -58,6 +58,7 @@ function HintLine({
   state: ChatHintState;
 }) {
   const dismiss = useDismissChatHint();
+  const open = useOpenChatHint();
   const router = useRouter();
   const { tokens } = useFrappTheme();
   const now = useNowDate();
@@ -85,7 +86,7 @@ function HintLine({
         hitSlop={ACTION_SLOP}
         onPress={() =>
           hint.status === "proposed"
-            ? openChatHint(messageId)
+            ? open(messageId)
             : openHref(
                 router,
                 asRoute(
@@ -100,6 +101,15 @@ function HintLine({
             : CHAT_HINT_COPY.openEvent}
         </Text>
       </Pressable>
+      {hint.status === "proposed" && hint.weekly ? (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={ACTION_SLOP}
+          onPress={() => open(messageId, "weekly")}
+        >
+          <Text style={styles.action}>{CHAT_HINT_COPY.makeWeekly}</Text>
+        </Pressable>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={CHAT_HINT_COPY.dismiss}

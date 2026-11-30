@@ -984,6 +984,12 @@ Comparable: Gmail and Apple Mail finding an event in a message and offering Add 
   A message that names no gathering, an event with no time, or an answer that is not an event is no hint.
 - **The calendar first.**
   An event the member can see within two hours of that start whose name is the same (or holds the other), whose name holds a mentioned role's, or that invites a mentioned role, is the same meeting: the hint says it is on the calendar and proposes nothing.
+  Failing that, an event of the same name on the same day in the member's zone, at another time, is that meeting too (#6300): a series' meeting moved this week, or a time the member misremembered. The hint names it at its own time ("Cabinet Meeting is on the calendar tomorrow at 7 PM"), and Open takes the member to it, where the event's own editor moves it.
+- **Series** (#6300).
+  A meeting that belongs to a series and has no meeting that day is offered as a one-time event of the series' name, copying the series' points and invitees as above; the event routes don't link a one-time event to a series, so it stands beside it.
+  When the chapter meets weekly under that name with no series (the last three events of that name before the proposed start fell a week apart, on its weekday in the member's zone, the last of them in the past 28 days, and none of that name repeats or belongs to a series), the hint offers a second card beside the first: the same meeting repeating weekly, with the event form's own Weekly rule.
+  The repeat comes from the chapter's records, never the reading, so the rule that a repeat is kept only when the message says one still holds; a message that says one gets it on its one card and no second.
+  The second card is keyed to the message as well (`chat-hint:<message id>:weekly`), so asking again returns both.
 - **A card only the sender can open.**
   The proposal is saved as Ask's are, as the member's own request, waiting a day, and keyed to the message, so a message is read once: asking again returns the same card, and once it is decided there is no hint left.
   The change log keeps none of its words, as for any card drawn from chat.
@@ -992,8 +998,8 @@ Comparable: Gmail and Apple Mail finding an event in a message and offering Add 
   It is not counted as an officer's typed request in analytics (`ai-act-proposed`).
   Confirming goes through the card's own accept, which checks `events:create` again at that moment.
 - **How it looks** (web and the phone alike, #6299).
-  One quiet line under the sender's own message, last under it: the event glyph, the fact ("No Cabinet Meeting on the calendar tomorrow at 9 PM", or "Cabinet Meeting is on the calendar tomorrow at 9 PM"), one action ("Make it an event", or "Open" for the event already there) and a dismiss ([`components.md` § What rides the row](../ui/design-system/components.md#what-rides-the-row)).
-  "Make it an event" draws Ask's own event card in the line's place, with Create event, Edit and its ··· menu; dismissing the line dismisses a card not yet opened.
+  One quiet line under the sender's own message, last under it: the event glyph, the fact ("No Cabinet Meeting on the calendar tomorrow at 9 PM", or "Cabinet Meeting is on the calendar tomorrow at 9 PM"), one action ("Make it an event", or "Open" for the event already there), "Make it weekly" after it when a weekly card is on offer, and a dismiss ([`components.md` § What rides the row](../ui/design-system/components.md#what-rides-the-row)).
+  "Make it an event" (or "Make it weekly") draws Ask's own event card in the line's place, with Create event, Edit and its ··· menu, and dismisses the card not picked, so the meeting can't be made twice from the member's requests; dismissing the line dismisses every card not yet opened.
   The line lives on the device that sent, for that session: a reload, or the same member on another device, shows none, and the card waits among their own requests for the day.
   Deleting or editing the message takes the line away.
   A thread reply gets none yet.
@@ -1002,6 +1008,8 @@ Comparable: Gmail and Apple Mail finding an event in a message and offering Add 
 
 > **Added 2026-11-30 (#6298, the building session's, Paul's to change).**
 > The choices here: a request after the send rather than a realtime event (the API has no per-user data topic, and the hint belongs on the device that sent); `ai:use` without `ai:act`; the 10-minute, 1,000-character and 20-an-hour limits; the two-hour window for the same meeting; and showing the chapter's event names to the reading.
+>
+> **Added 2026-11-30 (#6300, the building session's, Paul's to change).** A same-name meeting the same day counts as the one meant; three weekly meetings in a row, the last within 28 days, make a weekly habit; and a meeting not on its series' day is a one-time event rather than a change to the series, since moving a series' meeting in one tap is `update_event` (#6100), not this.
 
 ## Suggestions
 

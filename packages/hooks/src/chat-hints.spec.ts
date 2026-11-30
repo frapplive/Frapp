@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   askChatHint,
   chatHintLine,
+  chatHintStateForTest,
   resetChatHintsForTest,
   type ChatHint,
 } from "./chat-hints";
@@ -35,6 +36,24 @@ describe("askChatHint", () => {
     expect(POST).toHaveBeenCalledTimes(1);
     expect(POST).toHaveBeenCalledWith("/v1/ai/chat-hints", {
       body: { message_id: "m1" },
+    });
+  });
+
+  it("keeps a weekly card the answer offers (#6300)", async () => {
+    const suggestion = { id: "s1" };
+    const weekly = { id: "s2" };
+    const { client } = clientAnswering({
+      status: "proposed",
+      suggestion,
+      weekly_suggestion: weekly,
+    });
+
+    await askChatHint(client, { id: "m3", content: "meet tomorrow at 9pm" });
+
+    expect(chatHintStateForTest("m3")?.hint).toEqual({
+      status: "proposed",
+      suggestion,
+      weekly,
     });
   });
 

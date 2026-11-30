@@ -121,6 +121,27 @@ describe("ChatHintLine (phone)", () => {
     );
   });
 
+  it("opens the weekly card when offered, and dismisses the one-time card (#6300)", () => {
+    seedChatHintForTest("m1", {
+      ...proposed,
+      weekly: {
+        id: "s2",
+        new_event: { name: "Cabinet Meeting", start_time: TOMORROW_9PM },
+      } as never,
+    });
+    const tree = render();
+
+    act(() => pressable(tree, "Make it weekly").props.onPress());
+
+    expect(tree.root.findByProps({ testID: "hint-card" }).props.children).toBe(
+      "s2",
+    );
+    expect(client.POST).toHaveBeenCalledWith(
+      "/v1/ai/suggestions/{id}/dismiss",
+      { params: { path: { id: "s1" } }, body: {} },
+    );
+  });
+
   it("opens an event already on the calendar", () => {
     const router = useRouter();
     seedChatHintForTest("m1", {
