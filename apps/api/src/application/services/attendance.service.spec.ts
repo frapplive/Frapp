@@ -947,6 +947,26 @@ describe('AttendanceService', () => {
         'Chapter Meeting',
         'admin-1',
       );
+      // An untick could follow, and a withdrawn excuse is gone for good, so
+      // a pending one is left for its receiver while check-in is open.
+      expect(mockExcuseRepo.withdrawAtomic).not.toHaveBeenCalled();
+    });
+
+    it('still ticks after check-in has closed, as a mark with no check-in time', async () => {
+      jest.setSystemTime(new Date('2026-02-27T12:00:00.000Z'));
+      await expect(
+        service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
+      ).resolves.toEqual(ticked);
+      expect(mockAttendanceRepo.rollCallCheckInAtomic).toHaveBeenCalledWith(
+        'evt-1',
+        'u-1',
+        'ch-1',
+        null,
+        10,
+        'Chapter Meeting',
+        'admin-1',
+      );
+      // No untick after the close, so the excuse goes as a check-in's does.
       expect(mockExcuseRepo.withdrawAtomic).toHaveBeenCalledWith(
         'ch-1',
         'evt-1',
@@ -954,11 +974,17 @@ describe('AttendanceService', () => {
       );
     });
 
-    it('still ticks after check-in has closed', async () => {
-      jest.setSystemTime(new Date('2026-02-27T12:00:00.000Z'));
+    it('leaves another status to its own change: a 409 of its own', async () => {
+      mockAttendanceRepo.findByEventAndUser.mockResolvedValue({
+        ...baseAttendance,
+        status: 'EXCUSED',
+      });
       await expect(
         service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
-      ).resolves.toEqual(ticked);
+      ).rejects.toMatchObject({
+        response: { code: 'attendance.roll_call.has_row' },
+      });
+      expect(mockAttendanceRepo.rollCallCheckInAtomic).not.toHaveBeenCalled();
     });
 
     it('refuses before check-in opens', async () => {

@@ -579,14 +579,21 @@ export class AttendanceService {
     return this.recordCheckIn(event, userId, now);
   }
 
-  /** The write every accepted check-in ends in. */
+  /**
+   * The write every accepted check-in ends in: a member's own, and an
+   * officer's roll-call tick (`rollCall`), which records the officer, stamps
+   * no time once check-in has closed (a late tick is a mark, not a check-in
+   * at that hour), and leaves a pending excuse alone while the tick can still
+   * be taken back (see below).
+   */
   private async recordCheckIn(
     event: Event,
     userId: string,
     now: Date,
+    rollCall?: { officerId: string; open: boolean },
   ): Promise<EventAttendance> {
     const eventId = event.id;
-    const checkInTime = now.toISOString();
+    const checkInTime = rollCall && !rollCall.open ? null : now.toISOString();
 
     // Insert the attendance row and award the event's ATTENDANCE points
     // atomically in one DB transaction, so a partial failure can't leave points
@@ -596,14 +603,24 @@ export class AttendanceService {
     // double check-in; the duplicate read above is only a friendly fast path. A
     // lost race (the row already exists) returns null, which maps to the same
     // 409 as the fast-path guard.
-    const attendance = await this.attendanceRepo.checkInAtomic(
-      eventId,
-      userId,
-      event.chapter_id,
-      checkInTime,
-      event.point_value,
-      event.name,
-    );
+    const attendance = rollCall
+      ? await this.attendanceRepo.rollCallCheckInAtomic(
+          eventId,
+          userId,
+          event.chapter_id,
+          checkInTime,
+          event.point_value,
+          event.name,
+          rollCall.officerId,
+        )
+      : await this.attendanceRepo.checkInAtomic(
+          eventId,
+          userId,
+          event.chapter_id,
+          now.toISOString(),
+          event.point_value,
+          event.name,
+        );
     if (!attendance) {
       throw new ConflictException({
         code: 'attendance.already_checked_in',
@@ -616,6 +633,13 @@ export class AttendanceService {
     // while the roster says present. An approved one can't be here, since its
     // EXCUSED row refuses the check-in above. Best-effort: the check-in has
     // landed, and a leftover excuse only reaches the receiver's list.
+    //
+    // A roll-call tick made while check-in is open can still be unticked as
+    // a mis-tap, and a withdrawn excuse is deleted, so an untick couldn't
+    // bring it back and the no-shows sweep would then mark the member absent.
+    // So that tick leaves the excuse for its receiver: deciding it never
+    // overwrites a Present row (`decide_event_excuse`).
+    if (rollCall?.open) return attendance;
     try {
       await this.excuseRepo.withdrawAtomic(event.chapter_id, eventId, userId);
     } catch (error) {
@@ -696,7 +720,7 @@ export class AttendanceService {
    * keeps it, so a hand mark never overwrites a check-in. Each member is held
    * to the rules a check-in is: in this chapter, invited by the event's
    * roles, and not an alumnus the event doesn't name. Like every officer
-   * mark, it moves no points (§ Attendance by role). A member's pending
+   * mark but the roll call's tick, it moves no points (§ Attendance by role). A member's pending
    * excuse is withdrawn, as a check-in withdraws it, so it never strands on
    * the receiver's list beside a row that settles it.
    */
@@ -850,7 +874,7 @@ export class AttendanceService {
       });
     }
     const now = new Date();
-    const { opensAt } = checkInWindowBounds(
+    const { opensAt, closesAt } = checkInWindowBounds(
       new Date(event.start_time),
       new Date(event.end_time),
       event.check_in_opens_minutes,
@@ -874,39 +898,34 @@ export class AttendanceService {
         message: "This member isn't on this event's list.",
       });
     }
+    // A member who already has a row keeps it. One who checked in (or was
+    // ticked) is in, which the clients read as done; any other row (an
+    // excuse, an officer's mark) is a decision the tick doesn't overwrite, so
+    // it gets its own code and the client changes that row's status instead.
     const existing = await this.attendanceRepo.findByEventAndUser(
       eventId,
       userId,
     );
-    const attendance = existing
-      ? null
-      : await this.attendanceRepo.rollCallCheckInAtomic(
-          eventId,
-          userId,
-          chapterId,
-          now.toISOString(),
-          event.point_value,
-          event.name,
-          officerId,
-        );
-    if (!attendance) {
+    if (
+      existing &&
+      existing.status !== 'PRESENT' &&
+      existing.status !== 'LATE'
+    ) {
+      throw new ConflictException({
+        code: 'attendance.roll_call.has_row',
+        message: 'This member already has a status for this event.',
+      });
+    }
+    if (existing) {
       throw new ConflictException({
         code: 'attendance.already_checked_in',
         message: 'Already checked in for this event',
       });
     }
-    // As a check-in does: they came, so a pending excuse asks nothing more.
-    try {
-      await this.excuseRepo.withdrawAtomic(chapterId, eventId, userId);
-    } catch (error) {
-      reportCaughtFailure(this.logger, {
-        level: 'warning',
-        site: 'roll-call-drop-pending-excuse',
-        message: `Could not drop the pending excuse of ${userId} for event ${eventId} after a roll-call tick`,
-        error,
-      });
-    }
-    return attendance;
+    return this.recordCheckIn(event, userId, now, {
+      officerId,
+      open: now <= closesAt,
+    });
   }
 
   /**

@@ -1,7 +1,6 @@
 "use client";
 
 import { Check, Loader2 } from "lucide-react";
-import type { ReactNode } from "react";
 import {
   selectOwnAttendance,
   useMyAttendance,
@@ -181,7 +180,7 @@ export function MyCheckIn({
   eventUnavailable = false,
   eventPending = false,
   shape,
-  rollCall = null,
+  quiet = false,
 }: {
   eventId: string;
   start: unknown;
@@ -203,10 +202,10 @@ export function MyCheckIn({
    */
   eventPending?: boolean;
   /**
-   * Take roll call, for whoever takes attendance (#6288): it leads the row,
-   * and their own Check in steps down beside it.
+   * For whoever takes attendance once check-in opens: Take roll call is the
+   * row's main action (#6288), so their own Check in steps down to secondary.
    */
-  rollCall?: ReactNode;
+  quiet?: boolean;
 }) {
   const mine = useMyAttendance(eventId);
   const checkIn = useSelfCheckIn();
@@ -300,12 +299,11 @@ export function MyCheckIn({
         {detail ? (
           <span className="text-muted-foreground">{detail}</span>
         ) : null}
-        {rollCall ? <span className="ml-auto">{rollCall}</span> : null}
         {canCheckIn ? (
           <Button
             size="sm"
-            variant={rollCall ? "secondary" : undefined}
-            className={rollCall ? undefined : "ml-auto"}
+            variant={quiet ? "secondary" : undefined}
+            className="ml-auto"
             {...gate.controlProps(checkIn.isPending)}
             onClick={() => void checkIn.run(eventId, pointValue)}
           >

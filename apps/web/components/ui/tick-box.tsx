@@ -22,7 +22,9 @@ export function TickBox({
       aria-hidden="true"
       className={cn(
         "flex h-4 w-4 shrink-0 items-center justify-center border",
-        kind === "radio" ? "rounded-full" : "rounded",
+        // A fixed corner, not the radius scale: at 16px the scale's step
+        // rounds a checkbox into a radio.
+        kind === "radio" ? "rounded-full" : "rounded-[4px]",
         on
           ? "border-primary bg-primary text-primary-foreground"
           : "border-control-edge",

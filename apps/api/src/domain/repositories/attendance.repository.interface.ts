@@ -46,7 +46,7 @@ export interface IAttendanceRepository {
     eventId: string,
     userId: string,
     chapterId: string,
-    checkInTime: string,
+    checkInTime: string | null,
     pointValue: number,
     eventName: string,
     checkedInBy: string,

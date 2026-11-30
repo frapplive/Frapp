@@ -156,7 +156,7 @@ function EventRoster({
   const attendanceQuery = useAttendance(eventId, {
     refetchInterval: phase === "live" ? 15_000 : false,
   });
-  const markRow = useMarkEventRosterRow(eventId);
+  const markRow = useMarkEventRosterRow(eventId, viewerId);
   const tickRow = useTickEventRosterRow(eventId);
   const autoAbsent = useAutoAbsent();
   const [marked, setMarked] = useState<Record<string, EventRosterStatus>>({});

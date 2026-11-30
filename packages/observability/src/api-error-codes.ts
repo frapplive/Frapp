@@ -282,6 +282,7 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // ahead), a member whose roles changed since the roster was read, and an
   // untick after check-in closed or of a row another officer has changed.
   "attendance.roll_call.not_open",
+  "attendance.roll_call.has_row",
   "attendance.roll_call.not_invited",
   "attendance.roll_call.closed",
   "attendance.roll_call.not_undoable",

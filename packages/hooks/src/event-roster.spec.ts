@@ -153,9 +153,12 @@ describe("the roll call (#6288)", () => {
     });
   });
 
-  it("never offers the viewer their own row", () => {
+  it("never offers the viewer their own row, nor any row before the viewer is known", () => {
     expect(
       eventRosterTick(row("UNRECORDED", null, "me"), "live", "me").enabled,
     ).toBe(false);
+    expect(eventRosterTick(row("UNRECORDED"), "live", null).enabled).toBe(
+      false,
+    );
   });
 });

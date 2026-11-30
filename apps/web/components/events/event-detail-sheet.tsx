@@ -416,6 +416,10 @@ export function EventDetailSheet({
   const showRoster =
     takesAttendance && phase !== "upcoming" && !!eventId && !usingPreviewData;
 
+  // Whoever takes attendance runs the roll call from the Check-in row once
+  // check-in opens, and after it closes (#6288).
+  const takesRollCall = showRoster && !!canTakeAttendance && !eventUnavailable;
+
   // The check-in row, said once: first among the details while check-in is
   // open, since it's the one thing a member does then, and in its form order
   // otherwise. The zone only matters while a check-in can be made.
@@ -436,11 +440,7 @@ export function EventDetailSheet({
           zone={zoneState}
           eventPending={checkInReadPending}
           shape={shape}
-          rollCall={
-            showRoster && canTakeAttendance && !eventUnavailable ? (
-              <TakeRollCall />
-            ) : null
-          }
+          quiet={takesRollCall}
         />
       ) : null}
       {checkInZoneIsMalformed && phase !== "past" ? (
@@ -467,6 +467,12 @@ export function EventDetailSheet({
           No zone, so members can check in from anywhere.
         </p>
       )}
+      {/* After the row's facts, so it never splits them (#6288). */}
+      {takesRollCall ? (
+        <div className="mt-1">
+          <TakeRollCall />
+        </div>
+      ) : null}
     </DetailRow>
   );
 

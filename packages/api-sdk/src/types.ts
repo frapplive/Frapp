@@ -2958,7 +2958,7 @@ export interface paths {
         put?: never;
         /**
          * Mark members who were there, after the fact
-         * @description Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark.
+         * @description Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark but the roll call's tick.
          */
         post: operations["AttendanceController_markByHand_v1"];
         delete?: never;
@@ -2978,7 +2978,7 @@ export interface paths {
         put?: never;
         /**
          * Tick a member off in the roll call
-         * @description Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes. 409 when the member already has a row; never the caller's own.
+         * @description Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.
          */
         post: operations["AttendanceController_rollCallCheckIn_v1"];
         /**

@@ -21,7 +21,7 @@ const withRow = {
 const noRow = { userId: "u-2", displayName: "Marcus Lee", attendanceId: null };
 
 function markRow() {
-  return renderHook(() => useMarkEventRosterRow("evt-1")).result.current;
+  return renderHook(() => useMarkEventRosterRow("evt-1", "me")).result.current;
 }
 
 describe("useMarkEventRosterRow", () => {
@@ -68,6 +68,21 @@ describe("useMarkEventRosterRow", () => {
     expect(byHand).not.toHaveBeenCalled();
   });
 
+  it("marks the viewer's own row Present by hand, never as a roll-call tick", async () => {
+    byHand.mockResolvedValue({
+      marked: ["me"],
+      already_marked: 0,
+      not_invited: 0,
+    });
+    await markRow()({ ...noRow, userId: "me" }, "PRESENT");
+    expect(rollCall).not.toHaveBeenCalled();
+    expect(byHand).toHaveBeenCalledWith({
+      eventId: "evt-1",
+      userIds: ["me"],
+      status: "PRESENT",
+    });
+  });
+
   it("changes the row when they checked in since the roster was read", async () => {
     byHand.mockResolvedValue({ marked: [], already_marked: 1, not_invited: 0 });
     await markRow()(noRow, "LATE");
@@ -94,6 +109,7 @@ describe("useTickEventRosterRow", () => {
 
   beforeEach(() => {
     rollCall.mockReset();
+    update.mockReset().mockResolvedValue({});
   });
 
   it("ticks and unticks", async () => {
@@ -109,6 +125,23 @@ describe("useTickEventRosterRow", () => {
   it("takes a tick that finds them already in as done", async () => {
     rollCall.mockRejectedValue(refusal("attendance.already_checked_in"));
     await expect(tickRow()({ userId: "u-2" }, true)).resolves.toBeUndefined();
+  });
+
+  it("sets Present over a status someone set since the roster was read", async () => {
+    rollCall.mockRejectedValue(refusal("attendance.roll_call.has_row"));
+    await tickRow()({ userId: "u-2" }, true);
+    expect(update).toHaveBeenCalledWith({
+      eventId: "evt-1",
+      userId: "u-2",
+      body: { status: "PRESENT" },
+    });
+  });
+
+  it("never takes a refused untick as done", async () => {
+    rollCall.mockRejectedValue(refusal("attendance.already_checked_in"));
+    await expect(tickRow()({ userId: "u-2" }, false)).rejects.toThrow(
+      "refused",
+    );
   });
 
   it("passes any other refusal on", async () => {

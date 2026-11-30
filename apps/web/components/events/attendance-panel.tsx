@@ -98,7 +98,7 @@ export function AttendancePanel({
   const { toast } = useToast();
   const attendanceQuery = useAttendance(eventId);
   const membersQuery = useMembers();
-  const markRow = useMarkEventRosterRow(eventId);
+  const markRow = useMarkEventRosterRow(eventId, viewerId);
   const tickRow = useTickEventRosterRow(eventId);
   const autoAbsent = useAutoAbsent();
   // `PATCH /v1/events/:eventId/attendance/:userId` and the auto-absent POST
@@ -418,7 +418,9 @@ export function AttendancePanel({
                     aria-describedby={rowGate["aria-describedby"]}
                     disabled={rowGate.disabled || !rollCall.enabled}
                     data-roll-call-start={
-                      rows.length < ATTENDANCE_SEARCH_FROM && rollCall.enabled
+                      rows.length < ATTENDANCE_SEARCH_FROM &&
+                      rollCall.enabled &&
+                      !rollCall.ticked
                         ? ""
                         : undefined
                     }

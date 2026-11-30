@@ -224,7 +224,8 @@ export function eventRosterTick(
   viewerId: string | null,
 ): { ticked: boolean; enabled: boolean } {
   const ticked = rosterRowCame(row);
-  if (viewerId !== null && row.userId === viewerId) {
+  // Until the viewer is known, any row could be their own.
+  if (viewerId === null || row.userId === viewerId) {
     return { ticked, enabled: false };
   }
   if (row.status === "UNRECORDED") return { ticked, enabled: true };

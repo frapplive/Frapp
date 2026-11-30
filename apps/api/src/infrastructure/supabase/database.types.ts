@@ -1574,7 +1574,7 @@ export interface Database {
           p_event_id: string;
           p_user_id: string;
           p_chapter_id: string;
-          p_check_in_time: string;
+          p_check_in_time: string | null;
           p_point_value: number;
           p_event_name: string;
           p_checked_in_by: string;

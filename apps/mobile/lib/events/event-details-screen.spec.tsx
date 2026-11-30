@@ -821,6 +821,16 @@ describe("Event details layout", () => {
     });
   });
 
+  it("still offers the roll call once check-in has closed, without the code (#6288)", () => {
+    permissions = ["members:view", "events:update"];
+    vi.setSystemTime(new Date(START.getTime() + 3 * 86_400_000));
+    const tree = render();
+
+    expect(textNode(tree, "Take roll call")).toBeDefined();
+    expect(textNode(tree, "Show check-in code")).toBeUndefined();
+    expect(textNode(tree, "Host check-in")).toBeUndefined();
+  });
+
   it("keeps Host check-in before check-in opens, when there is no roll call yet", () => {
     permissions = ["events:update"];
     vi.setSystemTime(new Date(START.getTime() - 30 * 60_000));
