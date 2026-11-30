@@ -146,6 +146,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Chat notifications can now ring for every message in every channel, set once in Settings.",
       "Officers can choose who can @mention a pledge class, class year or major in Pledge class settings.",
       "Photo albums: anyone can make one for the chapter from their own photos or photos already posted in a channel everyone can read.",
+      "Events wear their type's color on Activity and the Calendar, and officers can pick each type's color.",
     ],
     web: [
       "Hover a chat message's time to see its full date and time.",
