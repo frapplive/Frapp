@@ -29,6 +29,7 @@ import {
 } from "@repo/chat-core/chat-timeout";
 import { CHAT_MUTE_COPY, namedMutes } from "@repo/chat-core/chat-mute";
 import { TimeoutMemberDialog } from "./timeout-member-dialog";
+import { MuteMemberDialog } from "./mute-member-dialog";
 import {
   BIRTHDAY_COPY,
   can,
@@ -388,10 +389,11 @@ export function MemberDetailSheet({
     now,
   );
 
-  // Mutes (#6334): each channel the member is muted in, named from the
-  // viewer's own channel list (one they can't read stays unnamed and
-  // unlisted), to the member and to whoever can mute. Unmute sits in the
-  // `⋯` beside Time out; muting starts from a message, where the channel is.
+  // Mutes (#6334): each of the member's mutes, the one on all channels first,
+  // a channel's named from the viewer's own channel list (one they can't
+  // read stays unlisted), to the member and to whoever can mute. The `⋯`
+  // offers Mute in all channels while there's none, and Unmute for each;
+  // muting in one channel starts from a message, where the channel is.
   const canMute =
     !!memberId &&
     !memberQuery.isError &&
@@ -402,8 +404,14 @@ export function MemberDetailSheet({
   const channelsQuery = useChannels({ enabled: hasMutes });
   const mutes = hasMutes ? namedMutes(rawMutes, channelsQuery.data) : [];
   const unmute = useUnmuteMember();
+  const mutedEverywhere = mutes.some((mute) => mute.channelId === null);
+  const [mutingEverywhere, setMutingEverywhere] = useState(false);
+  if (!open && mutingEverywhere) setMutingEverywhere(false);
 
-  async function handleUnmute(channelId: string, channelName: string) {
+  async function handleUnmute(
+    channelId: string | null,
+    channelName: string | null,
+  ) {
     if (!memberId) return;
     const confirmed = await confirm({
       title: CHAT_MUTE_COPY.unmuteConfirmTitle(displayName, channelName),
@@ -504,7 +512,7 @@ export function MemberDetailSheet({
             canCorrect ||
             canAdjustPoints ||
             canTimeOut ||
-            (canMute && mutes.length > 0) ? (
+            canMute ? (
               <ActionMenuButton
                 label={memberMenuButtonLabel(displayName)}
                 busy={
@@ -559,10 +567,21 @@ export function MemberDetailSheet({
                             },
                       ]
                     : []),
+                  ...(canMute && !mutedEverywhere
+                    ? [
+                        {
+                          type: "item" as const,
+                          key: "mute-everywhere",
+                          label: CHAT_MUTE_COPY.action(null),
+                          icon: MessageSquareOff,
+                          onSelect: () => setMutingEverywhere(true),
+                        },
+                      ]
+                    : []),
                   ...(canMute
                     ? mutes.map((mute) => ({
                         type: "item" as const,
-                        key: `unmute-${mute.channelId}`,
+                        key: `unmute-${mute.channelId ?? "everywhere"}`,
                         label: CHAT_MUTE_COPY.unmute(mute.channelName),
                         icon: MessageSquareOff,
                         onSelect: () =>
@@ -614,7 +633,10 @@ export function MemberDetailSheet({
               <p className="text-caption text-warning">{timeoutLine}</p>
             ) : null}
             {mutes.map((mute) => (
-              <p key={mute.channelId} className="text-caption text-warning">
+              <p
+                key={mute.channelId ?? "everywhere"}
+                className="text-caption text-warning"
+              >
                 {CHAT_MUTE_COPY.mutedIn(mute.channelName, mute.reason)}
               </p>
             ))}
@@ -876,6 +898,16 @@ export function MemberDetailSheet({
               timingOut ? { userId: dmTargetUserId, name: displayName } : null
             }
             onClose={() => setTimingOut(false)}
+          />
+        ) : null}
+        {canMute && dmTargetUserId ? (
+          <MuteMemberDialog
+            target={
+              mutingEverywhere
+                ? { userId: dmTargetUserId, name: displayName, channel: null }
+                : null
+            }
+            onClose={() => setMutingEverywhere(false)}
           />
         ) : null}
         {memberId && canCorrect ? (

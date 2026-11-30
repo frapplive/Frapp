@@ -1,48 +1,52 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
-import type { IChatChannelMuteRepository } from '#domain/repositories/chat-channel-mute.repository.interface';
-import type { ChatChannelMute } from '#domain/entities/chat-channel-mute.entity';
+import type { IChatMuteRepository } from '#domain/repositories/chat-mute.repository.interface';
+import type { ChatMute } from '#domain/entities/chat-mute.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+
+/** Postgres' unique-violation code: the mute is already there. */
+const UNIQUE_VIOLATION = '23505';
 
 /**
  * Chat mutes (#6334, `spec/behavior/chat/README.md` § Mutes). Every query
  * filters on `chapter_id` beside the row's keys, so a channel or member id
- * from another chapter matches nothing.
+ * from another chapter matches nothing. A null `channel_id` is the mute on
+ * every channel.
  *
  * The table enables RLS with no policy and the API reaches it with the
  * service role: a mute's reason is the member's and the moderators' business,
  * served by the API to exactly them.
  */
 @Injectable()
-export class SupabaseChatChannelMuteRepository implements IChatChannelMuteRepository {
+export class SupabaseChatMuteRepository implements IChatMuteRepository {
   constructor(
     @Inject(SUPABASE_CLIENT)
     private readonly supabase: FrappSupabaseClient,
   ) {}
 
-  async find(
+  async findApplying(
     chapterId: string,
     channelId: string,
     memberId: string,
-  ): Promise<ChatChannelMute | null> {
+  ): Promise<ChatMute | null> {
     const { data, error } = await this.supabase
-      .from('chat_channel_mutes')
+      .from('chat_mutes')
       .select('*')
       .eq('chapter_id', chapterId)
-      .eq('channel_id', channelId)
       .eq('member_id', memberId)
-      .maybeSingle();
+      .or(`channel_id.eq.${channelId},channel_id.is.null`)
+      .limit(1);
     if (error) throw new SupabaseQueryError(error);
-    return data ?? null;
+    return data?.[0] ?? null;
   }
 
   async listForMember(
     chapterId: string,
     memberId: string,
-  ): Promise<ChatChannelMute[]> {
+  ): Promise<ChatMute[]> {
     const { data, error } = await this.supabase
-      .from('chat_channel_mutes')
+      .from('chat_mutes')
       .select('*')
       .eq('chapter_id', chapterId)
       .eq('member_id', memberId)
@@ -52,19 +56,19 @@ export class SupabaseChatChannelMuteRepository implements IChatChannelMuteReposi
   }
 
   /**
-   * An insert that does nothing on the primary key `(channel_id, member_id)`,
-   * so only one of two racing requests gets the row back as created; the
-   * other, or a repeat, then updates the reason and the officer, and
-   * `created_at` keeps the first mute's time.
+   * An insert, which the partial unique indexes refuse when the mute is
+   * already there; only one of two racing requests gets the row back as
+   * created. The other, or a repeat, then updates the reason and the officer,
+   * and `created_at` keeps the first mute's time.
    */
   async upsert(input: {
     chapterId: string;
-    channelId: string;
+    channelId: string | null;
     memberId: string;
     reason: string | null;
     mutedBy: string;
-  }): Promise<{ mute: ChatChannelMute; created: boolean }> {
-    const payload: TablesInsert<'chat_channel_mutes'> = {
+  }): Promise<{ mute: ChatMute; created: boolean }> {
+    const payload: TablesInsert<'chat_mutes'> = {
       chapter_id: input.chapterId,
       channel_id: input.channelId,
       member_id: input.memberId,
@@ -72,40 +76,44 @@ export class SupabaseChatChannelMuteRepository implements IChatChannelMuteReposi
       muted_by: input.mutedBy,
     };
     const { data: inserted, error: insertError } = await this.supabase
-      .from('chat_channel_mutes')
-      .upsert(payload, {
-        onConflict: 'channel_id,member_id',
-        ignoreDuplicates: true,
-      })
-      .select();
-    if (insertError) throw new SupabaseQueryError(insertError);
-    const created = inserted?.[0];
-    if (created) return { mute: created, created: true };
-
-    const { data, error } = await this.supabase
-      .from('chat_channel_mutes')
-      .update({ reason: input.reason, muted_by: input.mutedBy })
-      .eq('chapter_id', input.chapterId)
-      .eq('channel_id', input.channelId)
-      .eq('member_id', input.memberId)
+      .from('chat_mutes')
+      .insert(payload)
       .select()
       .single();
+    if (!insertError) return { mute: inserted, created: true };
+    if (insertError.code !== UNIQUE_VIOLATION) {
+      throw new SupabaseQueryError(insertError);
+    }
+
+    let update = this.supabase
+      .from('chat_mutes')
+      .update({ reason: input.reason, muted_by: input.mutedBy })
+      .eq('chapter_id', input.chapterId)
+      .eq('member_id', input.memberId);
+    update =
+      input.channelId === null
+        ? update.is('channel_id', null)
+        : update.eq('channel_id', input.channelId);
+    const { data, error } = await update.select().single();
     if (error) throw new SupabaseQueryError(error);
     return { mute: data, created: false };
   }
 
   async delete(
     chapterId: string,
-    channelId: string,
+    channelId: string | null,
     memberId: string,
   ): Promise<boolean> {
-    const { data, error } = await this.supabase
-      .from('chat_channel_mutes')
+    let query = this.supabase
+      .from('chat_mutes')
       .delete()
       .eq('chapter_id', chapterId)
-      .eq('channel_id', channelId)
-      .eq('member_id', memberId)
-      .select('member_id');
+      .eq('member_id', memberId);
+    query =
+      channelId === null
+        ? query.is('channel_id', null)
+        : query.eq('channel_id', channelId);
+    const { data, error } = await query.select('id');
     if (error) throw new SupabaseQueryError(error);
     return (data ?? []).length > 0;
   }

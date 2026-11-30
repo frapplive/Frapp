@@ -28,8 +28,8 @@ import type {
 } from '#domain/repositories/chat.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
-import { CHAT_CHANNEL_MUTE_REPOSITORY } from '#domain/repositories/chat-channel-mute.repository.interface';
-import type { IChatChannelMuteRepository } from '#domain/repositories/chat-channel-mute.repository.interface';
+import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
+import type { IChatMuteRepository } from '#domain/repositories/chat-mute.repository.interface';
 import type {
   ChatChannel,
   ChatChannelView,
@@ -341,8 +341,8 @@ export class ChannelAccessService {
     @Inject(MEMBER_REPOSITORY)
     private readonly memberRepo: IMemberRepository,
     private readonly rbac: RbacService,
-    @Inject(CHAT_CHANNEL_MUTE_REPOSITORY)
-    private readonly muteRepo: IChatChannelMuteRepository,
+    @Inject(CHAT_MUTE_REPOSITORY)
+    private readonly muteRepo: IChatMuteRepository,
   ) {}
 
   /**
@@ -420,9 +420,9 @@ export class ChannelAccessService {
       throw chatTimedOutRefusal();
     }
 
-    // A mute (#6334) refuses the same writes in this one channel. One read by
-    // the table's primary key, only on a write from a member in a channel a
-    // mute can reach: reads, and every DM, pay nothing.
+    // A mute (#6334) refuses the same writes, in this channel or in every
+    // channel. One read, only on a write from a member in a channel a mute
+    // can reach: reads, and every DM, pay nothing.
     // Never on a `*` holder: nobody may mute the President, so a mute left
     // from before they held it (a transfer of the presidency) can't hold.
     if (
@@ -430,7 +430,7 @@ export class ChannelAccessService {
       !holder.wildcard &&
       TIMEOUT_REFUSES.has(access) &&
       chatMuteApplies(channel) &&
-      (await this.muteRepo.find(chapterId, channel.id, member.id))
+      (await this.muteRepo.findApplying(chapterId, channel.id, member.id))
     ) {
       throw chatMutedRefusal();
     }

@@ -27,7 +27,9 @@ export type MemberMenuAction =
   | "edit"
   | "time-out"
   | "lift-timeout"
-  // Unmute in one channel (#6334), by its id.
+  // Chat mutes (#6334): mute in all channels, and unmute in one channel by
+  // its id or in all channels (`unmute:everywhere`).
+  | "mute-everywhere"
   | `unmute:${string}`
   | "block"
   | "unblock"
@@ -64,18 +66,33 @@ export function memberMenuActions({
   if (canEdit) actions.push("edit");
   // Moderation, before Block and the removal it stops short of (as on web).
   if (canTimeOut) actions.push(timedOut ? "lift-timeout" : "time-out");
-  // Muting starts from a message, where the channel is; the profile unmutes.
+  // Muting in one channel starts from a message, where the channel is; the
+  // profile mutes in all channels and unmutes each.
   if (canMute) {
-    for (const mute of mutes) actions.push(`unmute:${mute.channelId}`);
+    if (!mutes.some((mute) => mute.channelId === null)) {
+      actions.push("mute-everywhere");
+    }
+    for (const mute of mutes) {
+      actions.push(`unmute:${mute.channelId ?? EVERYWHERE}`);
+    }
   }
   if (canBlock) actions.push(isBlocked ? "unblock" : "block");
   if (canRemove) actions.push("remove");
   return actions;
 }
 
-/** The channel id an Unmute row is for, or `null` for any other row. */
-export function unmuteChannelOf(action: MemberMenuAction): string | null {
-  return action.startsWith("unmute:") ? action.slice("unmute:".length) : null;
+const EVERYWHERE = "everywhere";
+
+/**
+ * What an Unmute row lifts: `{ channelId }`, `null` for the mute on all
+ * channels; or `null` for any other row.
+ */
+export function unmuteChannelOf(
+  action: MemberMenuAction,
+): { channelId: string | null } | null {
+  if (!action.startsWith("unmute:")) return null;
+  const id = action.slice("unmute:".length);
+  return { channelId: id === EVERYWHERE ? null : id };
 }
 
 /** A row's label: `Block <name>` is `block-copy`'s on every surface. */
@@ -87,9 +104,13 @@ function memberMenuLabel(
   const unmuteChannel = unmuteChannelOf(action);
   if (unmuteChannel !== null) {
     const channelName =
-      mutes.find((mute) => mute.channelId === unmuteChannel)?.channelName ?? "";
+      unmuteChannel.channelId === null
+        ? null
+        : (mutes.find((mute) => mute.channelId === unmuteChannel.channelId)
+            ?.channelName ?? "");
     return CHAT_MUTE_COPY.unmute(channelName);
   }
+  if (action === "mute-everywhere") return CHAT_MUTE_COPY.action(null);
   switch (action) {
     case "edit":
       return CORRECTION_MENU_LABEL;
@@ -185,7 +206,8 @@ export function confirmUnmute({
   run,
 }: {
   name: string;
-  channelName: string;
+  /** `null` for the mute on all channels. */
+  channelName: string | null;
   run: () => void;
 }): void {
   Alert.alert(

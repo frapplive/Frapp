@@ -116,6 +116,50 @@ export class ChatTimeoutController {
     return this.timeouts.lift({ chapterId, memberId, actorUserId: userId });
   }
 
+  // Before the `:channelId` routes, so `everywhere` never reaches their
+  // UUID check.
+  @Put('members/:id/chat-mutes/everywhere')
+  @ApiOperation({
+    summary:
+      "Mute a member in every channel of the chapter until unmuted (#6334): they can't post, reply or react in any channel; DMs are untouched. Only a member ranked below you, never the President.",
+  })
+  @ApiOkResponse({ type: MemberChatMuteDto })
+  @RequirePermissions(SystemPermissions.MEMBERS_MUTE)
+  async muteEverywhere(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) memberId: string,
+    @Body() dto: SetChatMuteDto,
+  ) {
+    return this.mutes.mute({
+      chapterId,
+      memberId,
+      channelId: null,
+      actorUserId: userId,
+      reason: dto.reason ?? null,
+    });
+  }
+
+  @Delete('members/:id/chat-mutes/everywhere')
+  @ApiOperation({
+    summary:
+      "Lift a member's every-channel mute. Under the same rank rule as muting.",
+  })
+  @ApiOkResponse({ type: MemberChatMuteDto })
+  @RequirePermissions(SystemPermissions.MEMBERS_MUTE)
+  async unmuteEverywhere(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) memberId: string,
+  ) {
+    return this.mutes.unmute({
+      chapterId,
+      memberId,
+      channelId: null,
+      actorUserId: userId,
+    });
+  }
+
   @Put('members/:id/chat-mutes/:channelId')
   @ApiOperation({
     summary:

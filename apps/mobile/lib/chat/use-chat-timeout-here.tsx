@@ -73,8 +73,7 @@ export function useChatTimeoutHere(
         ? {
             userId: message.sender_id,
             name: name ?? "this member",
-            channelId,
-            channelName,
+            channel: { id: channelId, name: channelName },
           }
         : null,
     [muteOffered, channelId, channelName],

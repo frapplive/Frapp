@@ -51,6 +51,10 @@ import {
   TimeoutMemberSheet,
   type TimeoutSheetTarget,
 } from "@/components/chat/timeout-member-sheet";
+import {
+  MuteMemberSheet,
+  type MuteSheetTarget,
+} from "@/components/chat/mute-member-sheet";
 import { BIRTHDAY_COPY, can } from "@repo/validation";
 import { parseChapterRoles } from "@repo/hooks/chapter-roles";
 import { ExtensionRestore } from "@/components/directory/extension-restore";
@@ -326,6 +330,9 @@ export function MemberProfile({
   const mutes =
     rawMutes.length > 0 ? namedMutes(rawMutes, channelsQuery.data) : [];
   const unmute = useUnmuteMember();
+  // Mute in all channels (#6334): the sheet a message's long-press opens too.
+  const muteSheetRef = useRef<BottomSheetModal>(null);
+  const [muteTarget, setMuteTarget] = useState<MuteSheetTarget | null>(null);
   // Folded on every visit: logistics are a tap away, not the first read.
   const [detailsOpen, setDetailsOpen] = useState(false);
   // Distinct from "no role" (`[]` once the read has settled): while it is
@@ -398,15 +405,18 @@ export function MemberProfile({
         const unmuteChannel = unmuteChannelOf(action);
         if (unmuteChannel !== null && target.memberId) {
           const memberId = target.memberId;
+          const { channelId } = unmuteChannel;
           const channelName =
-            mutes.find((mute) => mute.channelId === unmuteChannel)
-              ?.channelName ?? "";
+            channelId === null
+              ? null
+              : (mutes.find((mute) => mute.channelId === channelId)
+                  ?.channelName ?? "");
           confirmUnmute({
             name: target.displayName,
             channelName,
             run: () =>
               unmute.mutate(
-                { memberId, channelId: unmuteChannel },
+                { memberId, channelId },
                 {
                   onError: (error) =>
                     Alert.alert(
@@ -418,6 +428,13 @@ export function MemberProfile({
                 },
               ),
           });
+        } else if (action === "mute-everywhere") {
+          setMuteTarget({
+            userId: target.userId,
+            name: target.displayName,
+            channel: null,
+          });
+          muteSheetRef.current?.present();
         } else if (action === "edit" && target.memberId) {
           setCorrectionSession({
             memberId: target.memberId,
@@ -625,7 +642,10 @@ export function MemberProfile({
           ) : null}
           {mutes.map((mute) => (
             // The member and whoever can mute see it (#6334), as on web.
-            <Text key={mute.channelId} style={styles.timeoutLine}>
+            <Text
+              key={mute.channelId ?? "everywhere"}
+              style={styles.timeoutLine}
+            >
               {CHAT_MUTE_COPY.mutedIn(mute.channelName, mute.reason)}
             </Text>
           ))}
@@ -839,6 +859,7 @@ export function MemberProfile({
         session={correctionSession}
       />
       <TimeoutMemberSheet ref={timeoutSheetRef} target={timeoutTarget} />
+      <MuteMemberSheet ref={muteSheetRef} target={muteTarget} />
     </>
   );
 }

@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ChatTimeoutService } from '../../application/services/chat-timeout.service';
 import { ChatMuteService } from '../../application/services/chat-mute.service';
-import { SupabaseChatChannelMuteRepository } from '../../infrastructure/supabase/repositories/supabase-chat-channel-mute.repository';
-import { CHAT_CHANNEL_MUTE_REPOSITORY } from '#domain/repositories/chat-channel-mute.repository.interface';
+import { SupabaseChatMuteRepository } from '../../infrastructure/supabase/repositories/supabase-chat-mute.repository';
+import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import { ChatTimeoutSweepService } from '../../application/workers/chat-timeout-sweep.service';
 import { ChatTimeoutController } from '../../interface/controllers/chat-timeout.controller';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -38,8 +38,8 @@ import { ChannelAccessModule } from '../channel-access/channel-access.module';
     // Chat mutes (#6334): one channel, until unmuted.
     ChatMuteService,
     {
-      provide: CHAT_CHANNEL_MUTE_REPOSITORY,
-      useClass: SupabaseChatChannelMuteRepository,
+      provide: CHAT_MUTE_REPOSITORY,
+      useClass: SupabaseChatMuteRepository,
     },
     { provide: USER_REPOSITORY, useClass: SupabaseUserRepository },
   ],

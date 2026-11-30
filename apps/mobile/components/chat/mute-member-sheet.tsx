@@ -21,24 +21,29 @@ import {
   SHEET_STACK_BEHAVIOR,
 } from "@/components/sheet-scaffold";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
+import { Segmented } from "@/components/segmented";
 
-/** Who and where the sheet is about: a member, by `users.id`, and the channel. */
+/**
+ * Who the sheet is about, by `users.id`, and the channel it opened from: a
+ * message's channel, or `null` from the profile, which mutes in all
+ * channels.
+ */
 export interface MuteSheetTarget {
   userId: string;
   name: string;
-  channelId: string;
-  channelName: string;
+  channel: { id: string; name: string } | null;
 }
 
 /** A field and a button: a fixed detent tall enough with the keyboard up. */
-const SNAP_POINTS = ["50%"];
+const SNAP_POINTS = ["60%"];
 
 /**
- * Mute a member in one channel (#6334, `spec/behavior/chat/README.md`
- * § Mutes), from a message's long-press. The phone half of web's
- * `MuteMemberDialog`, with the same words (`CHAT_MUTE_COPY`): an optional
- * reason the member sees and Mute, or Unmute when they're muted there
- * already.
+ * Mute a member in one channel or in all channels (#6334,
+ * `spec/behavior/chat/README.md` § Mutes), from a message's long-press (both,
+ * the message's channel first) or the profile (all channels). The phone half
+ * of web's `MuteMemberDialog`, with the same words (`CHAT_MUTE_COPY`): where,
+ * an optional reason the member sees and Mute, or Unmute when they're muted
+ * there already.
  *
  * It reads the member's profile first, so a member ranked too high is told
  * so here, before anything is sent (`viewer_can_mute`); the server checks
@@ -60,15 +65,19 @@ export const MuteMemberSheet = forwardRef<
     useSheetVisit(ref);
   const sending = useRef(false);
 
+  const [scope, setScope] = useState<"channel" | "everywhere">("channel");
   const [reason, setReason] = useState("");
   const [focused, setFocused] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
   // Each opening starts fresh, reset while rendering when the target changes.
-  const openedKey = target ? `${target.userId}:${target.channelId}` : null;
+  const openedKey = target
+    ? `${target.userId}:${target.channel?.id ?? "everywhere"}`
+    : null;
   const [openedFor, setOpenedFor] = useState(openedKey);
   if (openedKey !== openedFor) {
     setOpenedFor(openedKey);
+    setScope("channel");
     setReason("");
     setFailure(null);
   }
@@ -76,8 +85,11 @@ export const MuteMemberSheet = forwardRef<
   const member = profile.data;
   const memberId = member?.id ?? null;
   const allowed = member?.viewer_can_mute === true;
-  const current = muteIn(member?.chat_mutes, target?.channelId);
-  const channelName = target?.channelName ?? "";
+  const channel = target?.channel ?? null;
+  // Where it points: the message's channel, or all channels (`null`).
+  const where = channel && scope === "channel" ? channel : null;
+  const channelName = where?.name ?? null;
+  const current = muteIn(member?.chat_mutes, where?.id ?? null);
   const pending = mute.isPending || unmute.isPending;
 
   function run(write: "mute" | "unmute") {
@@ -104,9 +116,9 @@ export const MuteMemberSheet = forwardRef<
       },
     };
     if (write === "unmute") {
-      unmute.mutate({ memberId, channelId: target.channelId }, settle);
+      unmute.mutate({ memberId, channelId: where?.id ?? null }, settle);
     } else {
-      mute.mutate({ memberId, channelId: target.channelId, reason }, settle);
+      mute.mutate({ memberId, channelId: where?.id ?? null, reason }, settle);
     }
   }
 
@@ -133,7 +145,27 @@ export const MuteMemberSheet = forwardRef<
           title={CHAT_MUTE_COPY.title(target?.name ?? "", channelName)}
           onCancel={dismiss}
         />
-        <Text style={styles.note}>{CHAT_MUTE_COPY.effect}</Text>
+        <Text style={styles.note}>{CHAT_MUTE_COPY.effect(channelName)}</Text>
+
+        {channel ? (
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>{CHAT_MUTE_COPY.where}</Text>
+            <Segmented
+              options={[
+                { value: "channel" as const, label: `#${channel.name}` },
+                {
+                  value: "everywhere" as const,
+                  label: CHAT_MUTE_COPY.everywhere,
+                },
+              ]}
+              value={scope}
+              onChange={setScope}
+              accessibilityLabel={CHAT_MUTE_COPY.where}
+              disabled={pending}
+              dense
+            />
+          </View>
+        ) : null}
 
         {current ? (
           <Text style={styles.running}>

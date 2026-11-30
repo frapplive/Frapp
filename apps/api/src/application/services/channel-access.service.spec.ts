@@ -19,7 +19,7 @@ import type {
   IChatMessageRepository,
 } from '#domain/repositories/chat.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
-import { CHAT_CHANNEL_MUTE_REPOSITORY } from '#domain/repositories/chat-channel-mute.repository.interface';
+import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import type { ChatChannel, ChatMessage } from '#domain/entities/chat.entity';
 import type { Member } from '#domain/entities/member.entity';
@@ -52,7 +52,7 @@ describe('ChannelAccessService', () => {
   let mockChannelRepo: jest.Mocked<IChatChannelRepository>;
   let mockMessageRepo: jest.Mocked<IChatMessageRepository>;
   let mockMemberRepo: jest.Mocked<IMemberRepository>;
-  let mockMuteRepo: { find: jest.Mock };
+  let mockMuteRepo: { findApplying: jest.Mock };
   let mockRbac: {
     getChannelAccessHolder: jest.Mock;
     getChapterMemberAccess: jest.Mock;
@@ -168,7 +168,7 @@ describe('ChannelAccessService', () => {
     };
 
     // Default: nobody is muted anywhere (#6334).
-    mockMuteRepo = { find: jest.fn().mockResolvedValue(null) };
+    mockMuteRepo = { findApplying: jest.fn().mockResolvedValue(null) };
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       providers: [
@@ -177,7 +177,7 @@ describe('ChannelAccessService', () => {
         { provide: CHAT_MESSAGE_REPOSITORY, useValue: mockMessageRepo },
         { provide: MEMBER_REPOSITORY, useValue: mockMemberRepo },
         { provide: RbacService, useValue: mockRbac },
-        { provide: CHAT_CHANNEL_MUTE_REPOSITORY, useValue: mockMuteRepo },
+        { provide: CHAT_MUTE_REPOSITORY, useValue: mockMuteRepo },
       ],
     }).compile();
 
@@ -1503,6 +1503,7 @@ describe('ChannelAccessService', () => {
   // Chat mutes (#6334, spec/behavior/chat/README.md § Mutes).
   describe('assertChannelAccess — chat mute', () => {
     const mute = {
+      id: 'mute-1',
       channel_id: 'ch-public',
       member_id: member.id,
       chapter_id: 'chap-1',
@@ -1515,7 +1516,7 @@ describe('ChannelAccessService', () => {
       mockRbac.getChannelAccessHolder.mockResolvedValue(MEMBER_ACCESS_HOLDER);
       mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
       mockChannelRepo.findById.mockResolvedValue(publicChannel);
-      mockMuteRepo.find.mockImplementation(
+      mockMuteRepo.findApplying.mockImplementation(
         async (_chapter: string, channelId: string, memberId: string) =>
           channelId === mute.channel_id && memberId === mute.member_id
             ? mute
@@ -1531,7 +1532,7 @@ describe('ChannelAccessService', () => {
             .assertChannelAccess('ch-public', 'chap-1', 'user-1', operation)
             .catch((error: ForbiddenException) => error.getResponse()),
         ).resolves.toEqual(expect.objectContaining({ code: 'chat.muted' }));
-        expect(mockMuteRepo.find).toHaveBeenCalledWith(
+        expect(mockMuteRepo.findApplying).toHaveBeenCalledWith(
           'chap-1',
           'ch-public',
           member.id,
@@ -1543,7 +1544,7 @@ describe('ChannelAccessService', () => {
       await expect(
         service.assertChannelAccess('ch-public', 'chap-1', 'user-1', 'read'),
       ).resolves.toBe(publicChannel);
-      expect(mockMuteRepo.find).not.toHaveBeenCalled();
+      expect(mockMuteRepo.findApplying).not.toHaveBeenCalled();
     });
 
     it('lets the member post in any other channel', async () => {
@@ -1567,7 +1568,7 @@ describe('ChannelAccessService', () => {
       await expect(
         service.assertChannelAccess('ch-dm', 'chap-1', 'user-1', 'post'),
       ).resolves.toBe(dm);
-      expect(mockMuteRepo.find).not.toHaveBeenCalled();
+      expect(mockMuteRepo.findApplying).not.toHaveBeenCalled();
     });
   });
 });

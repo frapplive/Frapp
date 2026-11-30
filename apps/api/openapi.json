@@ -15800,6 +15800,106 @@
         ]
       }
     },
+    "/v1/members/{id}/chat-mutes/everywhere": {
+      "put": {
+        "operationId": "ChatTimeoutController_muteEverywhere_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetChatMuteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChatMuteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mute a member in every channel of the chapter until unmuted (#6334): they can't post, reply or react in any channel; DMs are untouched. Only a member ranked below you, never the President.",
+        "tags": [
+          "Chat"
+        ]
+      },
+      "delete": {
+        "operationId": "ChatTimeoutController_unmuteEverywhere_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChatMuteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lift a member's every-channel mute. Under the same rank rule as muting.",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/members/{id}/chat-mutes/{channelId}": {
       "put": {
         "operationId": "ChatTimeoutController_mute_v1",
@@ -29528,7 +29628,9 @@
         "properties": {
           "channel_id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "The muted channel, or null for every channel."
           },
           "reason": {
             "type": "string",
@@ -29671,7 +29773,7 @@
             "description": "Whether the requesting viewer may mute or unmute this member in a channel (PUT/DELETE /v1/members/{id}/chat-mutes/{channelId}): they hold members:mute, it is not their own profile, the member is not the President, and the member ranks below them. Present only on single-member reads."
           },
           "chat_mutes": {
-            "description": "The channels the member is muted in, by id. Set only for the member themselves and for a viewer who can mute; empty otherwise.",
+            "description": "The member's mutes, each a channel id or null for every channel. Set only for the member themselves and for a viewer who can mute, and only for channels that viewer reads; empty otherwise.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ChatMuteEntryDto"
@@ -40649,7 +40751,7 @@
             "nullable": true
           },
           "mutes": {
-            "description": "The channels the caller can't post, reply or react in until an officer unmutes them. Empty when none.",
+            "description": "The caller's mutes: each a channel, or null for every channel, they can't post, reply or react in until an officer unmutes them. Empty when none.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ChatMuteEntryDto"
@@ -40730,7 +40832,9 @@
           },
           "channel_id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "The channel, or null for every channel."
           },
           "muted": {
             "type": "boolean",

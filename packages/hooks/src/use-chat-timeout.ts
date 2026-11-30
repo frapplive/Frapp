@@ -106,10 +106,10 @@ export function useLiftChatTimeout() {
 }
 
 /**
- * Mute a member in one channel (#6334), by their membership id. Offer it
- * where the profile read says `viewer_can_mute`, or from a message's menu
- * (`canMuteSender`), where the server's rank rule answers a 403 the form
- * shows.
+ * Mute a member in one channel, or in every channel when `channelId` is
+ * `null` (#6334), by their membership id. Offer it where the profile read
+ * says `viewer_can_mute`, or from a message's menu (`canMuteSender`), where
+ * the server's rank rule answers a 403 the form shows.
  */
 export function useMuteMember() {
   const client = useFrappClient();
@@ -123,16 +123,20 @@ export function useMuteMember() {
       reason,
     }: {
       memberId: string;
-      channelId: string;
+      channelId: string | null;
       reason?: string | null;
     }) => {
-      const { data, error } = await client.PUT(
-        "/v1/members/{id}/chat-mutes/{channelId}",
-        {
-          params: { path: { id: memberId, channelId } },
-          body: { reason: reason?.trim() || null },
-        },
-      );
+      const body = { reason: reason?.trim() || null };
+      const { data, error } =
+        channelId === null
+          ? await client.PUT("/v1/members/{id}/chat-mutes/everywhere", {
+              params: { path: { id: memberId } },
+              body,
+            })
+          : await client.PUT("/v1/members/{id}/chat-mutes/{channelId}", {
+              params: { path: { id: memberId, channelId } },
+              body,
+            });
       if (error) throw error;
       return data;
     },
@@ -143,7 +147,7 @@ export function useMuteMember() {
   });
 }
 
-/** Unmute a member in one channel, by their membership id. */
+/** Unmute a member in one channel, or everywhere when `channelId` is `null`. */
 export function useUnmuteMember() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
@@ -155,12 +159,16 @@ export function useUnmuteMember() {
       channelId,
     }: {
       memberId: string;
-      channelId: string;
+      channelId: string | null;
     }) => {
-      const { data, error } = await client.DELETE(
-        "/v1/members/{id}/chat-mutes/{channelId}",
-        { params: { path: { id: memberId, channelId } } },
-      );
+      const { data, error } =
+        channelId === null
+          ? await client.DELETE("/v1/members/{id}/chat-mutes/everywhere", {
+              params: { path: { id: memberId } },
+            })
+          : await client.DELETE("/v1/members/{id}/chat-mutes/{channelId}", {
+              params: { path: { id: memberId, channelId } },
+            });
       if (error) throw error;
       return data;
     },

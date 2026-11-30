@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ChannelAccessService } from './channel-access.service';
-import { CHAT_CHANNEL_MUTE_REPOSITORY } from '#domain/repositories/chat-channel-mute.repository.interface';
+import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import {
   NotFoundException,
   ForbiddenException,
@@ -183,7 +183,7 @@ describe('MemberService', () => {
         { provide: CHAT_CHANNEL_REPOSITORY, useValue: mockChannelRepo },
         { provide: ChannelCacheService, useValue: mockChannelCache },
         // The profile's `chat_mutes` (#6334): none unless a test says so.
-        { provide: CHAT_CHANNEL_MUTE_REPOSITORY, useValue: muteRows },
+        { provide: CHAT_MUTE_REPOSITORY, useValue: muteRows },
         // Which muted channels the viewer reads (#6334): all of them unless a
         // test says so.
         { provide: ChannelAccessService, useValue: channelReads },
@@ -1861,6 +1861,7 @@ describe('MemberService', () => {
     it('answers viewer_can_mute from members:mute alone, with the mutes', async () => {
       muteRows.listForMember.mockResolvedValue([
         {
+          id: 'mute-1',
           channel_id: 'ch-general',
           member_id: TIERED_MEMBER.brother,
           chapter_id: CHAPTER_ID,
@@ -1892,6 +1893,7 @@ describe('MemberService', () => {
     it('leaves out a mute in a channel the viewer can’t read', async () => {
       muteRows.listForMember.mockResolvedValue([
         {
+          id: 'mute-1',
           channel_id: 'ch-exec',
           member_id: TIERED_MEMBER.brother,
           chapter_id: CHAPTER_ID,
@@ -1912,6 +1914,7 @@ describe('MemberService', () => {
     it('serves no mutes to a mute holder who can’t mute this member', async () => {
       muteRows.listForMember.mockResolvedValue([
         {
+          id: 'mute-1',
           channel_id: 'ch-general',
           member_id: TIERED_MEMBER.vicePresident,
           chapter_id: CHAPTER_ID,

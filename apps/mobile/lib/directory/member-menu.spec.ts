@@ -61,11 +61,13 @@ describe("memberMenuActions", () => {
     });
     expect(actions).toEqual([
       "time-out",
+      "mute-everywhere",
       "unmute:ch-1",
       "unmute:ch-2",
       "block",
     ]);
-    expect(unmuteChannelOf("unmute:ch-2")).toBe("ch-2");
+    expect(unmuteChannelOf("unmute:ch-2")).toEqual({ channelId: "ch-2" });
+    expect(unmuteChannelOf("unmute:everywhere")).toEqual({ channelId: null });
     expect(unmuteChannelOf("block")).toBeNull();
     expect(
       memberMenuActions({
@@ -82,6 +84,23 @@ describe("memberMenuActions", () => {
     expect(currentItemMenu()?.actions.map((a) => a.label)).toContain(
       "Unmute in #random",
     );
+    dismissItemMenu();
+  });
+
+  it("offers Unmute in all channels, and no second Mute in all channels, once muted everywhere (#6334)", () => {
+    const mutes = [{ channelId: null, channelName: null, reason: null }];
+    const actions = memberMenuActions({
+      canMute: true,
+      mutes,
+      canBlock: false,
+      isBlocked: false,
+      canRemove: false,
+    });
+    expect(actions).toEqual(["unmute:everywhere"]);
+    showMemberMenu("Alex", actions, vi.fn(), undefined, mutes);
+    expect(currentItemMenu()?.actions.map((a) => a.label)).toEqual([
+      "Unmute in all channels",
+    ]);
     dismissItemMenu();
   });
 

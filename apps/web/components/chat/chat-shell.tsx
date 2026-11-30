@@ -1877,14 +1877,13 @@ export function ChatShell({
     () =>
       muteHere && muteChannelId
         ? {
-            label: CHAT_MUTE_COPY.action(muteChannelName),
+            label: CHAT_MUTE_COPY.menu,
             onSelect: (message: ChatMessage) => {
               if (!message.sender_id) return;
               setMuteTarget({
                 userId: message.sender_id,
                 name: resolveAuthorName(message, nameFor) ?? "this member",
-                channelId: muteChannelId,
-                channelName: muteChannelName,
+                channel: { id: muteChannelId, name: muteChannelName },
               });
             },
           }

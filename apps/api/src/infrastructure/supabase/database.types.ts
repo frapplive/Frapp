@@ -51,7 +51,6 @@ import type {
   ChapterWorkflow,
   ChatChannel,
   ChatChannelCategory,
-  ChatChannelMute,
   ChatFormResponse,
   ChatForwardedMessage,
   ChatLinkMemberState,
@@ -64,6 +63,7 @@ import type {
   ChatMessageLink,
   ChatMessageReminder,
   ChatMessageReport,
+  ChatMute,
   ChatNotificationPreference,
   ChatPushDispatch,
   ChatScheduledMessage,
@@ -270,7 +270,6 @@ export interface Database {
       chapter_workflows: TableDefinition<ChapterWorkflow>;
       chapters: TableDefinition<Chapter>;
       chat_channel_categories: TableDefinition<ChatChannelCategory>;
-      chat_channel_mutes: TableDefinition<ChatChannelMute>;
       chat_channels: TableDefinition<ChatChannel>;
       chat_form_responses: TableDefinition<ChatFormResponse>;
       chat_link_member_states: TableDefinition<ChatLinkMemberState>;
@@ -283,6 +282,7 @@ export interface Database {
       chat_message_reminders: TableDefinition<ChatMessageReminder>;
       chat_message_reports: TableDefinition<ChatMessageReport>;
       chat_messages: TableDefinition<ChatMessage>;
+      chat_mutes: TableDefinition<ChatMute>;
       chat_notification_preferences: TableDefinition<ChatNotificationPreference>;
       chat_push_dispatches: TableDefinition<ChatPushDispatch>;
       chat_scheduled_messages: TableDefinition<ChatScheduledMessage>;

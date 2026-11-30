@@ -44,10 +44,15 @@ export class ChatTimeoutStateDto {
   reason: string | null;
 }
 
-/** One channel the caller (or a member) is muted in (#6334). */
+/** One mute the caller (or a member) has (#6334). */
 export class ChatMuteEntryDto {
-  @ApiProperty({ format: 'uuid' })
-  channel_id: string;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The muted channel, or null for every channel.',
+  })
+  channel_id: string | null;
 
   @ApiProperty({
     type: String,
@@ -67,12 +72,12 @@ export class MyChatModerationDto extends ChatTimeoutStateDto {
   @ApiProperty({
     type: [ChatMuteEntryDto],
     description:
-      "The channels the caller can't post, reply or react in until an officer unmutes them. Empty when none.",
+      "The caller's mutes: each a channel, or null for every channel, they can't post, reply or react in until an officer unmutes them. Empty when none.",
   })
   mutes: ChatMuteEntryDto[];
 }
 
-/** `PUT /v1/members/{id}/chat-mutes/{channelId}`: why (#6334). */
+/** `PUT /v1/members/{id}/chat-mutes/{channelId}` (or `/everywhere`): why (#6334). */
 export class SetChatMuteDto {
   @ApiPropertyOptional({
     type: String,
@@ -91,8 +96,13 @@ export class MemberChatMuteDto {
   @ApiProperty({ format: 'uuid' })
   member_id: string;
 
-  @ApiProperty({ format: 'uuid' })
-  channel_id: string;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The channel, or null for every channel.',
+  })
+  channel_id: string | null;
 
   @ApiProperty({ description: 'Whether they are muted there now.' })
   muted: boolean;

@@ -10,9 +10,9 @@ import {
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
 import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
-import { CHAT_CHANNEL_MUTE_REPOSITORY } from '#domain/repositories/chat-channel-mute.repository.interface';
-import type { IChatChannelMuteRepository } from '#domain/repositories/chat-channel-mute.repository.interface';
-import type { ChatChannelMute } from '#domain/entities/chat-channel-mute.entity';
+import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
+import type { IChatMuteRepository } from '#domain/repositories/chat-mute.repository.interface';
+import type { ChatMute } from '#domain/entities/chat-mute.entity';
 import { ChannelAccessService } from './channel-access.service';
 import { ChannelCacheService } from './channel-cache.service';
 import {
@@ -158,10 +158,11 @@ export interface MemberProfile {
    */
   viewer_can_mute?: boolean;
   /**
-   * The channels the member is muted in (#6334), for the member themselves
-   * and a viewer who can mute; empty for anyone else.
+   * The member's mutes (#6334), each on a channel or (`channel_id` null) on
+   * every channel, for the member themselves and a viewer who can mute;
+   * empty for anyone else.
    */
-  chat_mutes?: { channel_id: string; reason: string | null }[];
+  chat_mutes?: { channel_id: string | null; reason: string | null }[];
 }
 
 /**
@@ -222,8 +223,8 @@ export class MemberService {
     private readonly channelRepo: IChatChannelRepository,
     private readonly channelCache: ChannelCacheService,
     private readonly photoUrls: ProfilePhotoUrlService,
-    @Inject(CHAT_CHANNEL_MUTE_REPOSITORY)
-    private readonly muteRepo: IChatChannelMuteRepository,
+    @Inject(CHAT_MUTE_REPOSITORY)
+    private readonly muteRepo: IChatMuteRepository,
     private readonly channelAccess: ChannelAccessService,
   ) {}
 
@@ -1076,14 +1077,21 @@ export class MemberService {
    * member usually has none or one, so this is a read or two at most.
    */
   private async mutesVisibleTo(
-    mutes: readonly ChatChannelMute[],
+    mutes: readonly ChatMute[],
     chapterId: string,
     viewerUserId: string,
-  ): Promise<ChatChannelMute[]> {
+  ): Promise<ChatMute[]> {
     if (mutes.length === 0) return [];
+    // A mute on every channel names none, so anyone it is served to sees it.
     const readable = await Promise.all(
       mutes.map((mute) =>
-        this.channelAccess.canRead(mute.channel_id, chapterId, viewerUserId),
+        mute.channel_id === null
+          ? Promise.resolve(true)
+          : this.channelAccess.canRead(
+              mute.channel_id,
+              chapterId,
+              viewerUserId,
+            ),
       ),
     );
     return mutes.filter((_, index) => readable[index]);

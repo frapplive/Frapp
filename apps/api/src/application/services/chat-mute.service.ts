@@ -6,14 +6,14 @@ import {
   Logger,
 } from '@nestjs/common';
 import { CHAT_MUTE_REASON_MAX, chatMuteApplies } from '@repo/validation';
-import { CHAT_CHANNEL_MUTE_REPOSITORY } from '#domain/repositories/chat-channel-mute.repository.interface';
-import type { IChatChannelMuteRepository } from '#domain/repositories/chat-channel-mute.repository.interface';
+import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
+import type { IChatMuteRepository } from '#domain/repositories/chat-mute.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import type { ChatChannel } from '#domain/entities/chat.entity';
-import type { ChatChannelMute } from '#domain/entities/chat-channel-mute.entity';
+import type { ChatMute } from '#domain/entities/chat-mute.entity';
 import type { Member } from '#domain/entities/member.entity';
 import { ChannelAccessService } from './channel-access.service';
 import { ChapterAuditLogService } from './chapter-audit-log.service';
@@ -27,22 +27,26 @@ import {
 } from './chat-moderation';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 
-/** One channel a member is muted in, as the member and moderators read it. */
+/** One mute a member has, as the member and moderators read it. */
 export interface ChatMuteEntry {
-  channel_id: string;
+  /** The muted channel, or `null` for every channel. */
+  channel_id: string | null;
   reason: string | null;
 }
 
-/** A member's mute in one channel after an officer set or lifted it. */
+/** A member's mute after an officer set or lifted it. */
 export interface MemberChatMute {
   member_id: string;
-  channel_id: string;
+  /** The channel, or `null` for every channel. */
+  channel_id: string | null;
   /** Whether they are muted there now. */
   muted: boolean;
   reason: string | null;
 }
 
-/** The officer-facing refusals, in the rank rule's order. */
+/** Where a mute reaches, as a push and Logs name it. */
+const EVERY_CHANNEL = 'every channel';
+
 export const CHAT_MUTE_REFUSALS = {
   self: "You can't mute yourself.",
   wildcard: "You can't mute the President.",
@@ -55,8 +59,9 @@ export const CHAT_MUTE_REFUSALS = {
  * Chat mutes (#6334, `spec/behavior/chat/README.md` § Mutes; Slack's channel
  * posting restrictions and Telegram's restrict-member are the models). An
  * officer holding `members:mute` stops a member ranked below them from
- * posting, replying or reacting in one channel until an officer unmutes them.
- * DMs and group DMs are never muted, and the member still reads the channel.
+ * posting, replying or reacting in one channel, or in every channel of the
+ * chapter, until an officer unmutes them. DMs and group DMs are never muted,
+ * and the member still reads.
  *
  * This service mutes, unmutes and reads mutes. `ChannelAccessService`
  * enforces one on every channel write. The rank rule is a timeout's
@@ -67,8 +72,8 @@ export class ChatMuteService {
   private readonly logger = new Logger(ChatMuteService.name);
 
   constructor(
-    @Inject(CHAT_CHANNEL_MUTE_REPOSITORY)
-    private readonly muteRepo: IChatChannelMuteRepository,
+    @Inject(CHAT_MUTE_REPOSITORY)
+    private readonly muteRepo: IChatMuteRepository,
     @Inject(MEMBER_REPOSITORY) private readonly memberRepo: IMemberRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
     private readonly channelAccess: ChannelAccessService,
@@ -101,20 +106,24 @@ export class ChatMuteService {
   }
 
   /**
-   * Mute `memberId` in `channelId`, or replace the reason on a mute already
-   * there. The caller must read the channel themselves, so a mute never names
-   * a channel to someone who can't see it; the rank rule
-   * ({@link refusalFor}) decides on whom. The route's guard is
+   * Mute `memberId` in `channelId`, or in every channel when it is `null`,
+   * or replace the reason on that mute when it is already there. For one
+   * channel, the caller and the member must both read it, so a mute never
+   * names a channel to someone who can't see it. The rank rule
+   * ({@link refusalFor}) decides on whom; the route's guard is
    * `members:mute`.
    */
   async mute(input: {
     chapterId: string;
     memberId: string;
-    channelId: string;
+    channelId: string | null;
     actorUserId: string;
     reason?: string | null;
   }): Promise<MemberChatMute> {
-    const channel = await this.channelFor(input);
+    const channel =
+      input.channelId === null
+        ? null
+        : await this.channelFor({ ...input, channelId: input.channelId });
     const member = await moderatedMember(
       this.memberRepo,
       input.memberId,
@@ -124,6 +133,7 @@ export class ChatMuteService {
     // The push and their banner name the channel, so it must be one they
     // read: a mute never tells a member a channel they can't see exists.
     if (
+      channel &&
       !(await this.channelAccess.canRead(
         channel.id,
         input.chapterId,
@@ -142,7 +152,7 @@ export class ChatMuteService {
     }
     const { mute: saved, created } = await this.muteRepo.upsert({
       chapterId: input.chapterId,
-      channelId: channel.id,
+      channelId: channel?.id ?? null,
       memberId: member.id,
       reason,
       mutedBy: input.actorUserId,
@@ -151,6 +161,7 @@ export class ChatMuteService {
     // A changed reason on a mute already there is not a new mute: nothing to
     // log, and nothing new to tell the member.
     if (created) {
+      const where = channel ? `#${channel.name}` : EVERY_CHANNEL;
       await this.auditLog.record({
         chapterId: input.chapterId,
         actorUserId: input.actorUserId,
@@ -161,39 +172,43 @@ export class ChatMuteService {
         // be able to mute (as for a timeout, #6006).
         diff: {
           user_id: member.user_id,
-          channel_id: channel.id,
-          channel: `#${channel.name}`,
+          channel_id: channel?.id ?? null,
+          channel: where,
         },
       });
       const actor = await this.nameOf(input.actorUserId);
       await this.push(member, input.chapterId, {
-        title: `Muted in #${channel.name}`,
-        body: `${actor} muted you in #${channel.name}.${
-          reason ? ` Reason: ${reason}` : ''
-        }`,
+        title: channel ? `Muted in ${where}` : 'Muted in every channel',
+        body: `${actor} muted you in ${
+          channel ? where : "every one of the chapter's channels"
+        }.${reason ? ` Reason: ${reason}` : ''}`,
       });
     }
 
     return {
       member_id: member.id,
-      channel_id: channel.id,
+      channel_id: channel?.id ?? null,
       muted: true,
       reason: saved.reason ?? null,
     };
   }
 
   /**
-   * Unmute `memberId` in `channelId`. Under the same rank rule as muting, so
-   * a member can't be let out by someone who couldn't have put them there.
-   * Unmuting where there's no mute changes nothing and tells nobody.
+   * Unmute `memberId` in `channelId`, or lift their every-channel mute when
+   * it is `null`. Under the same rank rule as muting, so a member can't be
+   * let out by someone who couldn't have put them there. Unmuting where
+   * there's no mute changes nothing and tells nobody.
    */
   async unmute(input: {
     chapterId: string;
     memberId: string;
-    channelId: string;
+    channelId: string | null;
     actorUserId: string;
   }): Promise<MemberChatMute> {
-    const channel = await this.channelFor(input);
+    const channel =
+      input.channelId === null
+        ? null
+        : await this.channelFor({ ...input, channelId: input.channelId });
     const member = await moderatedMember(
       this.memberRepo,
       input.memberId,
@@ -205,10 +220,11 @@ export class ChatMuteService {
 
     const removed = await this.muteRepo.delete(
       input.chapterId,
-      channel.id,
+      channel?.id ?? null,
       member.id,
     );
     if (removed) {
+      const where = channel ? `#${channel.name}` : EVERY_CHANNEL;
       await this.auditLog.record({
         chapterId: input.chapterId,
         actorUserId: input.actorUserId,
@@ -217,30 +233,33 @@ export class ChatMuteService {
         targetId: member.id,
         diff: {
           user_id: member.user_id,
-          channel_id: channel.id,
-          channel: `#${channel.name}`,
+          channel_id: channel?.id ?? null,
+          channel: where,
         },
       });
-      // Told only while they still read it (a role taken away since can
-      // leave a mute behind), so the push never names a channel they can't
-      // see.
+      // A channel's unmute is told only while they still read it (a role
+      // taken away since can leave a mute behind), so the push never names a
+      // channel they can't see.
       if (
-        await this.channelAccess.canRead(
+        !channel ||
+        (await this.channelAccess.canRead(
           channel.id,
           input.chapterId,
           member.user_id,
-        )
+        ))
       ) {
         const actor = await this.nameOf(input.actorUserId);
         await this.push(member, input.chapterId, {
-          title: `Unmuted in #${channel.name}`,
-          body: `${actor} unmuted you. You can post in #${channel.name} again.`,
+          title: channel ? `Unmuted in ${where}` : 'Unmuted everywhere',
+          body: channel
+            ? `${actor} unmuted you. You can post in ${where} again.`
+            : `${actor} unmuted you. You can post in the chapter's channels again.`,
         });
       }
     }
     return {
       member_id: member.id,
-      channel_id: channel.id,
+      channel_id: channel?.id ?? null,
       muted: false,
       reason: null,
     };
@@ -330,7 +349,7 @@ export class ChatMuteService {
 }
 
 /** Mute rows as the API serves them: the channel and the reason. */
-export function entriesOf(rows: readonly ChatChannelMute[]): ChatMuteEntry[] {
+export function entriesOf(rows: readonly ChatMute[]): ChatMuteEntry[] {
   return rows.map((row) => ({
     channel_id: row.channel_id,
     reason: row.reason ?? null,

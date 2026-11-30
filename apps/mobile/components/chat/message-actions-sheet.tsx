@@ -255,8 +255,9 @@ export interface MessageActionsTarget {
    */
   timeOut?: TimeoutSheetTarget | null;
   /**
-   * Mute in #channel (#6334): the sender and this channel, where the viewer
-   * holds `members:mute` (`canMuteSender`). Absent draws no row.
+   * Mute… (#6334): the sender and this channel, where the viewer holds
+   * `members:mute` (`canMuteSender`); the sheet then picks this channel or
+   * all. Absent draws no row.
    */
   mute?: MuteSheetTarget | null;
   /** Resolved display name, or `null` when the roster cannot name them. */
@@ -975,7 +976,7 @@ export const MessageActionsSheet = forwardRef<
               ) : null}
               {target.mute && onMute ? (
                 <ListRow
-                  label={CHAT_MUTE_COPY.action(target.mute.channelName)}
+                  label={CHAT_MUTE_COPY.menu}
                   action
                   onPress={() => {
                     const mute = target.mute;

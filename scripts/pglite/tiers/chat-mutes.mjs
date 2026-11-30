@@ -37,10 +37,7 @@ console.log("\n=== Functional: chat mutes and Moderator (20261130070554) ===");
   const SCHOOL = ID(14);
   const HELD_BACK = ID(15);
   const sql = readFileSync(
-    join(
-      process.cwd(),
-      "supabase/migrations/20261130070554_chat_channel_mutes.sql",
-    ),
+    join(process.cwd(), "supabase/migrations/20261130070554_chat_mutes.sql"),
     "utf8",
   );
   const results = [];
@@ -176,14 +173,14 @@ console.log("\n=== Functional: chat mutes and Moderator (20261130070554) ===");
     );
 
     await db.query(
-      `insert into chat_channel_mutes (channel_id, member_id, chapter_id, reason) values ($1, $2, $3, 'Spam')`,
+      `insert into chat_mutes (channel_id, member_id, chapter_id, reason) values ($1, $2, $3, 'Spam')`,
       [CHANNEL, MEMBER_ROW, CH],
     );
     let tooLong = false;
     try {
       await db.exec("savepoint long_reason");
       await db.query(
-        `update chat_channel_mutes set reason = repeat('x', 201) where channel_id = $1`,
+        `update chat_mutes set reason = repeat('x', 201) where channel_id = $1`,
         [CHANNEL],
       );
     } catch {
@@ -192,19 +189,47 @@ console.log("\n=== Functional: chat mutes and Moderator (20261130070554) ===");
       await db.exec("rollback to savepoint long_reason");
     }
     check("a reason over 200 characters is refused", tooLong, null);
+    // One mute per member per channel, and one on every channel (null).
+    const refused = async (sql, params) => {
+      await db.exec("savepoint dup");
+      try {
+        await db.query(sql, params);
+        return false;
+      } catch {
+        return true;
+      } finally {
+        await db.exec("rollback to savepoint dup");
+      }
+    };
+    await db.query(
+      `insert into chat_mutes (channel_id, member_id, chapter_id) values (null, $1, $2)`,
+      [MEMBER_ROW, CH],
+    );
+    check(
+      "a member has one mute per channel and one on every channel",
+      (await refused(
+        `insert into chat_mutes (channel_id, member_id, chapter_id) values ($1, $2, $3)`,
+        [CHANNEL, MEMBER_ROW, CH],
+      )) &&
+        (await refused(
+          `insert into chat_mutes (channel_id, member_id, chapter_id) values (null, $1, $2)`,
+          [MEMBER_ROW, CH],
+        )),
+      null,
+    );
     await db.query(`delete from members where id = $1`, [MEMBER_ROW]);
-    const left = await rows(`select 1 from chat_channel_mutes`);
+    const left = await rows(`select 1 from chat_mutes`);
     check("a mute goes with its membership", left.length === 0, left);
     await db.query(
       `insert into members (id, user_id, chapter_id, role_ids) values ($1, $2, $3, $4)`,
       [MEMBER_ROW, U, CH, [ACTIVES]],
     );
     await db.query(
-      `insert into chat_channel_mutes (channel_id, member_id, chapter_id) values ($1, $2, $3)`,
+      `insert into chat_mutes (channel_id, member_id, chapter_id) values ($1, $2, $3)`,
       [CHANNEL, MEMBER_ROW, CH],
     );
     await db.query(`delete from chat_channels where id = $1`, [CHANNEL]);
-    const afterChannel = await rows(`select 1 from chat_channel_mutes`);
+    const afterChannel = await rows(`select 1 from chat_mutes`);
     check("and with its channel", afterChannel.length === 0, afterChannel);
   } catch (e) {
     check("the tier ran to the end", false, {

@@ -5,10 +5,10 @@ import {
 } from '@nestjs/common';
 import { CHAT_MUTE_REFUSALS, ChatMuteService } from './chat-mute.service';
 import { CHAT_TIMEOUT_NOTIFICATION_CATEGORY } from './chat-timeout.service';
-import type { IChatChannelMuteRepository } from '#domain/repositories/chat-channel-mute.repository.interface';
+import type { IChatMuteRepository } from '#domain/repositories/chat-mute.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
-import type { ChatChannelMute } from '#domain/entities/chat-channel-mute.entity';
+import type { ChatMute } from '#domain/entities/chat-mute.entity';
 import type { Member } from '#domain/entities/member.entity';
 import type { ChannelAccessService } from './channel-access.service';
 import type { RbacService } from './rbac.service';
@@ -27,9 +27,9 @@ const CHANNEL_ID = '0c000000-0000-4000-8000-000000000001';
 /** Chat mutes (#6334, spec/behavior/chat/README.md § Mutes). */
 describe('ChatMuteService', () => {
   let members: Member[];
-  let mutes: ChatChannelMute[];
+  let mutes: ChatMute[];
   let channel: { id: string; name: string; type: string };
-  let muteRepo: jest.Mocked<IChatChannelMuteRepository>;
+  let muteRepo: jest.Mocked<IChatMuteRepository>;
   let channelAccess: { assertChannelAccess: jest.Mock; canRead: jest.Mock };
   let memberReads: boolean;
   let auditLog: { record: jest.Mock };
@@ -43,10 +43,12 @@ describe('ChatMuteService', () => {
     mutes = [];
     channel = { id: CHANNEL_ID, name: 'general', type: 'PUBLIC' };
     muteRepo = {
-      find: jest.fn(
+      findApplying: jest.fn(
         async (_c: string, channelId: string, memberId: string) =>
           mutes.find(
-            (m) => m.channel_id === channelId && m.member_id === memberId,
+            (m) =>
+              (m.channel_id === channelId || m.channel_id === null) &&
+              m.member_id === memberId,
           ) ?? null,
       ),
       listForMember: jest.fn(async (_c: string, memberId: string) =>
@@ -57,7 +59,8 @@ describe('ChatMuteService', () => {
           (m) =>
             m.channel_id === input.channelId && m.member_id === input.memberId,
         );
-        const row: ChatChannelMute = {
+        const row: ChatMute = {
+          id: before?.id ?? `mute-${mutes.length + 1}`,
           channel_id: input.channelId,
           member_id: input.memberId,
           chapter_id: input.chapterId,
@@ -69,7 +72,7 @@ describe('ChatMuteService', () => {
         return { mute: row, created: !before };
       }),
       delete: jest.fn(
-        async (_c: string, channelId: string, memberId: string) => {
+        async (_c: string, channelId: string | null, memberId: string) => {
           const before = mutes.length;
           mutes = mutes.filter(
             (m) => !(m.channel_id === channelId && m.member_id === memberId),
@@ -212,6 +215,7 @@ describe('ChatMuteService', () => {
 
     mutes = [
       {
+        id: 'mute-1',
         channel_id: CHANNEL_ID,
         member_id: MEMBER.brother,
         chapter_id: CHAPTER_ID,
@@ -271,6 +275,7 @@ describe('ChatMuteService', () => {
   it('refuses an unmute from someone who couldn’t have muted them', async () => {
     mutes = [
       {
+        id: 'mute-1',
         channel_id: CHANNEL_ID,
         member_id: MEMBER.vicePresident,
         chapter_id: CHAPTER_ID,
@@ -288,6 +293,66 @@ describe('ChatMuteService', () => {
       }),
     ).rejects.toThrow(new ForbiddenException(CHAT_MUTE_REFUSALS.outOfReach));
     expect(muteRepo.delete).not.toHaveBeenCalled();
+  });
+
+  // Every channel (#6334): no channel to read, so no read checks; the push
+  // and Logs say "every channel".
+  it('mutes and unmutes a member in every channel', async () => {
+    const result = await service.mute({
+      chapterId: CHAPTER_ID,
+      memberId: MEMBER.brother,
+      channelId: null,
+      actorUserId: USER.vicePresident,
+      reason: 'Spam',
+    });
+    expect(result).toEqual({
+      member_id: MEMBER.brother,
+      channel_id: null,
+      muted: true,
+      reason: 'Spam',
+    });
+    expect(channelAccess.assertChannelAccess).not.toHaveBeenCalled();
+    expect(channelAccess.canRead).not.toHaveBeenCalled();
+    expect(auditLog.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'member_muted',
+        diff: {
+          user_id: byId(MEMBER.brother)!.user_id,
+          channel_id: null,
+          channel: 'every channel',
+        },
+      }),
+    );
+    expect(notifications.notifyUser).toHaveBeenCalledWith(
+      byId(MEMBER.brother)!.user_id,
+      CHAPTER_ID,
+      expect.objectContaining({ title: 'Muted in every channel' }),
+    );
+
+    notifications.notifyUser.mockClear();
+    await service.unmute({
+      chapterId: CHAPTER_ID,
+      memberId: MEMBER.brother,
+      channelId: null,
+      actorUserId: USER.vicePresident,
+    });
+    expect(mutes).toEqual([]);
+    expect(notifications.notifyUser).toHaveBeenCalledWith(
+      expect.any(String),
+      CHAPTER_ID,
+      expect.objectContaining({ title: 'Unmuted everywhere' }),
+    );
+  });
+
+  it('holds the rank rule for a mute in every channel too', async () => {
+    await expect(
+      service.mute({
+        chapterId: CHAPTER_ID,
+        memberId: MEMBER.vicePresident,
+        channelId: null,
+        actorUserId: USER.riskChair,
+      }),
+    ).rejects.toThrow(new ForbiddenException(CHAT_MUTE_REFUSALS.outOfReach));
   });
 
   it('reads the caller’s own mutes', async () => {

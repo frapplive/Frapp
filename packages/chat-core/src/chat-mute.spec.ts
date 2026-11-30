@@ -59,4 +59,29 @@ describe("chat mutes", () => {
     ).toEqual([{ channelId: "ch-1", channelName: "general", reason: "Spam" }]);
     expect(namedMutes(undefined, [general])).toEqual([]);
   });
+
+  it("puts a mute on every channel first, named even before the channel list loads", () => {
+    expect(
+      namedMutes(
+        [
+          { channel_id: "ch-1", reason: null },
+          { channel_id: null, reason: "Spam" },
+        ],
+        undefined,
+      ),
+    ).toEqual([{ channelId: null, channelName: null, reason: "Spam" }]);
+  });
+
+  it("says a mute on every channel in every channel but a DM", () => {
+    const everywhere = [{ channel_id: null, reason: null }];
+    expect(chatMuteNotice(everywhere, { ...general, id: "ch-9" })).toEqual({
+      title: "You're muted in all channels",
+      detail: null,
+    });
+    expect(chatMuteNotice(everywhere, { ...general, type: "DM" })).toBeNull();
+    expect(CHAT_MUTE_COPY.action(null)).toBe("Mute in all channels");
+    expect(CHAT_MUTE_COPY.mutedIn(null, "Spam")).toBe(
+      "Muted in all channels · Spam",
+    );
+  });
 });

@@ -504,7 +504,7 @@ const chatTimeout: {
   current: {
     until: string | null;
     reason: string | null;
-    mutes?: { channel_id: string; reason: string | null }[];
+    mutes?: { channel_id: string | null; reason: string | null }[];
   };
 } = { current: { until: null, reason: null } };
 
@@ -942,6 +942,23 @@ describe("chat thread in the audit log", () => {
       expect(composer.props.disabledHint).toMatch(
         /^You're muted in .+ · Reason: spamming$/,
       );
+      act(() => tree.unmount());
+    } finally {
+      chatTimeout.current = { until: null, reason: null };
+    }
+  });
+
+  it("holds the composer while the viewer is muted in all channels (#6334)", () => {
+    chatTimeout.current = {
+      until: null,
+      reason: null,
+      mutes: [{ channel_id: null, reason: null }],
+    };
+    try {
+      const tree = render();
+      const composer = tree.root.findByType(ChatComposer);
+      expect(composer.props.canSend).toBe(false);
+      expect(composer.props.disabledHint).toBe("You're muted in all channels");
       act(() => tree.unmount());
     } finally {
       chatTimeout.current = { until: null, reason: null };

@@ -175,8 +175,9 @@ export class MemberProfileDto {
   @ApiPropertyOptional({
     type: [ChatMuteEntryDto],
     description:
-      'The channels the member is muted in, by id. Set only for the member ' +
-      'themselves and for a viewer who can mute; empty otherwise.',
+      "The member's mutes, each a channel id or null for every channel. " +
+      'Set only for the member themselves and for a viewer who can mute, and ' +
+      'only for channels that viewer reads; empty otherwise.',
   })
   chat_mutes?: ChatMuteEntryDto[];
 }

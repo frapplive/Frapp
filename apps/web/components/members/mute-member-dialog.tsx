@@ -16,23 +16,27 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { SegmentedChoice } from "@/components/ui/segmented";
 
 /**
- * Who and where the dialog is about: a member, by their `users.id`, their
- * name, and the channel.
+ * Who the dialog is about, by their `users.id`, and the channel it opened
+ * from: a message's channel, or `null` from the profile, which mutes in all
+ * channels.
  */
 export interface MuteTarget {
   userId: string;
   name: string;
-  channelId: string;
-  channelName: string;
+  channel: { id: string; name: string } | null;
 }
 
+type Scope = "channel" | "everywhere";
+
 /**
- * Mute a member in one channel (#6334, `spec/behavior/chat/README.md`
- * § Mutes), from a message's More menu: an optional reason the member sees,
- * and Mute. A member already muted there shows it, and Unmute ends it, as
- * the timeout dialog offers Lift timeout.
+ * Mute a member (#6334, `spec/behavior/chat/README.md` § Mutes) in one
+ * channel or in all channels. From a message's More menu it offers both,
+ * the message's channel first; from the profile, all channels. An optional
+ * reason the member sees, and Mute. A member already muted where it points
+ * shows it, and Unmute ends it, as the timeout dialog offers Lift timeout.
  *
  * It reads the member's profile first, so a member ranked too high is told
  * so here, before anything is sent (`viewer_can_mute`, the server's own rank
@@ -48,17 +52,21 @@ export function MuteMemberDialog({
   const profile = useMemberByUserId(target?.userId ?? "");
   const mute = useMuteMember();
   const unmute = useUnmuteMember();
+  const [scope, setScope] = useState<Scope>("channel");
   const [reason, setReason] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
   const reasonId = useId();
   const pending = mute.isPending || unmute.isPending;
 
   // Each opening starts fresh, as the timeout dialog does.
-  const openedKey = target ? `${target.userId}:${target.channelId}` : null;
+  const openedKey = target
+    ? `${target.userId}:${target.channel?.id ?? "everywhere"}`
+    : null;
   const [openedFor, setOpenedFor] = useState(openedKey);
   if (openedKey !== openedFor) {
     setOpenedFor(openedKey);
     if (openedKey) {
+      setScope("channel");
       setReason("");
       setFailure(null);
     }
@@ -67,16 +75,19 @@ export function MuteMemberDialog({
   const member = profile.data;
   const memberId = member?.id ?? null;
   const allowed = member?.viewer_can_mute === true;
-  const current = muteIn(member?.chat_mutes, target?.channelId);
-  const channelName = target?.channelName ?? "";
+  const channel = target?.channel ?? null;
+  // Where it points: the message's channel, or all channels (`null`).
+  const where = channel && scope === "channel" ? channel : null;
+  const whereName = where?.name ?? null;
+  const current = muteIn(member?.chat_mutes, where?.id ?? null);
 
   async function submit() {
-    if (!memberId || !target || !allowed || pending) return;
+    if (!memberId || !allowed || pending) return;
     setFailure(null);
     try {
       await mute.mutateAsync({
         memberId,
-        channelId: target.channelId,
+        channelId: where?.id ?? null,
         reason,
       });
       onClose();
@@ -90,10 +101,10 @@ export function MuteMemberDialog({
   }
 
   async function unmuteNow() {
-    if (!memberId || !target || pending) return;
+    if (!memberId || pending) return;
     setFailure(null);
     try {
-      await unmute.mutateAsync({ memberId, channelId: target.channelId });
+      await unmute.mutateAsync({ memberId, channelId: where?.id ?? null });
       onClose();
     } catch (error) {
       setFailure(
@@ -121,13 +132,28 @@ export function MuteMemberDialog({
         >
           <DialogHeader>
             <DialogTitle>
-              {CHAT_MUTE_COPY.title(target?.name ?? "", channelName)}
+              {CHAT_MUTE_COPY.title(target?.name ?? "", whereName)}
             </DialogTitle>
-            <DialogDescription>{CHAT_MUTE_COPY.effect}</DialogDescription>
+            <DialogDescription>
+              {CHAT_MUTE_COPY.effect(whereName)}
+            </DialogDescription>
           </DialogHeader>
+          {channel ? (
+            <SegmentedChoice
+              label={CHAT_MUTE_COPY.where}
+              options={[
+                { value: "channel", label: `#${channel.name}` },
+                { value: "everywhere", label: CHAT_MUTE_COPY.everywhere },
+              ]}
+              value={scope}
+              onChange={setScope}
+              disabled={pending}
+              fill
+            />
+          ) : null}
           {current ? (
             <p className="text-sm text-foreground">
-              {CHAT_MUTE_COPY.mutedIn(channelName, current.reason)}
+              {CHAT_MUTE_COPY.mutedIn(whereName, current.reason)}
             </p>
           ) : null}
           {member && !allowed ? (
@@ -177,7 +203,7 @@ export function MuteMemberDialog({
                     aria-hidden="true"
                   />
                 ) : null}
-                {CHAT_MUTE_COPY.unmute(channelName)}
+                {CHAT_MUTE_COPY.unmute(whereName)}
               </Button>
             ) : (
               <Button type="submit" disabled={!allowed || pending}>

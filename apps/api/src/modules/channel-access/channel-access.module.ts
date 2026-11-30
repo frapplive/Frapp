@@ -2,8 +2,8 @@ import { Module } from '@nestjs/common';
 import { ChannelAccessService } from '../../application/services/channel-access.service';
 import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/repositories/supabase-chat-channel.repository';
 import { SupabaseChatMessageRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message.repository';
-import { SupabaseChatChannelMuteRepository } from '../../infrastructure/supabase/repositories/supabase-chat-channel-mute.repository';
-import { CHAT_CHANNEL_MUTE_REPOSITORY } from '#domain/repositories/chat-channel-mute.repository.interface';
+import { SupabaseChatMuteRepository } from '../../infrastructure/supabase/repositories/supabase-chat-mute.repository';
+import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import {
   CHAT_CHANNEL_REPOSITORY,
   CHAT_MESSAGE_REPOSITORY,
@@ -37,8 +37,8 @@ import { RbacModule } from '../rbac/rbac.module';
     // Chat mutes (#6334): `assertChannelAccess` refuses a muted member's
     // writes in that channel.
     {
-      provide: CHAT_CHANNEL_MUTE_REPOSITORY,
-      useClass: SupabaseChatChannelMuteRepository,
+      provide: CHAT_MUTE_REPOSITORY,
+      useClass: SupabaseChatMuteRepository,
     },
   ],
   exports: [ChannelAccessService],
