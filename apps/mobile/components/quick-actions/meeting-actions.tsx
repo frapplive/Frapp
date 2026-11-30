@@ -98,6 +98,8 @@ export function useMeetingQuickActions({
   confirm: (text: string) => void;
 }): {
   newMinutes: () => void;
+  /** Whether this member can start minutes here: the module on and `meetings:record`. */
+  canStart: boolean;
   sheets: ReactNode;
 } {
   const router = useRouter();
@@ -333,7 +335,7 @@ export function useMeetingQuickActions({
     </>
   );
 
-  return { newMinutes, sheets };
+  return { newMinutes, canStart: mayStart, sheets };
 }
 
 /**

@@ -160,6 +160,21 @@ vi.mock("@/lib/more/document-file", () => ({
     shareDocument(...args),
 }));
 
+// The +'s New minutes (#6281): the empty Minutes view borrows the + menu's
+// own hook, whose gate is `meetings:record` with the module on (its own spec
+// holds the rest). This stand-in keeps the gate's permission half.
+const newMinutes = vi.hoisted(() => vi.fn());
+vi.mock("@/components/quick-actions/meeting-actions", async () => {
+  const { can } = await import("@repo/validation");
+  return {
+    useMeetingQuickActions: () => ({
+      newMinutes,
+      canStart: can("meetings:record", permissions),
+      sheets: null,
+    }),
+  };
+});
+
 // A purple stand-in, so a glyph painted house gold (`gold.askText`) fails.
 vi.mock("@/lib/chapter-branding", () => ({
   useChapterBranding: () => ({
@@ -170,9 +185,17 @@ vi.mock("@/lib/chapter-branding", () => ({
 }));
 
 import DocumentsScreen from "@/app/(app)/documents";
-import { ChipRow, FilterChips, MenuChip } from "@/components/filter-chips";
+import {
+  ChipRow,
+  FilterChips,
+  MenuChip,
+  SearchField,
+} from "@/components/filter-chips";
 import { ListRow, PressableRow } from "@/components/list-section";
 import { InlineNote } from "@/components/inline-note";
+import { PlaceEmptyState } from "@/components/place-empty-state";
+import { EMPTY_STATE_HUE } from "@/lib/more/destination-hue";
+import { MINUTES_EMPTY_COPY } from "@repo/validation";
 import { ActiveFilterChips, FilterSheet } from "@/components/filter-sheet";
 import { UploadDocumentSheet } from "@/components/documents/upload-document-sheet";
 import { DocumentActionsSheet } from "@/components/documents/document-actions-sheet";
@@ -263,6 +286,7 @@ const sheets = (tree: ReactTestRenderer) =>
 
 afterEach(() => {
   permissions = [];
+  newMinutes.mockClear();
   driveStatus = undefined;
   folderRows = [];
   documentRows = [];
@@ -1863,14 +1887,49 @@ describe("Documents with minutes filed in it (#5949)", () => {
     expect(labels(plain)).toEqual(["Bylaws", "Chapter meeting"]);
   });
 
-  it("says no minutes are filed yet on the Minutes type, not that a filter missed", () => {
+  it("says what will be filed on the Minutes type, not that a filter missed (#6281)", () => {
     params.mockReturnValue({ type: "minutes" });
     documentRows = [FILE];
     const tree = render();
-    expect(screenText(tree)).toContain(
-      "No minutes yet. Posted minutes are filed here.",
-    );
+    const empty = tree.root.findByType(PlaceEmptyState);
+    expect(empty.props.title).toBe(MINUTES_EMPTY_COPY.title);
+    expect(empty.props.body).toBe(MINUTES_EMPTY_COPY.body);
+    expect(empty.props.hue).toBe(EMPTY_STATE_HUE.minutes);
+    expect(empty.findAllByType(MinutesGlyph)).toHaveLength(1);
     expect(screenText(tree)).not.toContain("No documents match");
+    params.mockReturnValue({});
+  });
+
+  it("offers New minutes on the empty Minutes type to a member who records minutes", () => {
+    params.mockReturnValue({ type: "minutes" });
+    permissions = ["meetings:record"];
+    documentRows = [];
+    const tree = render();
+    const action = tree.root.findByType(PlaceEmptyState).props.action;
+    expect(action.label).toBe("New minutes");
+    act(() => action.onPress());
+    expect(newMinutes).toHaveBeenCalledTimes(1);
+    params.mockReturnValue({});
+  });
+
+  it("offers no New minutes to a member who can't record minutes", () => {
+    params.mockReturnValue({ type: "minutes" });
+    permissions = ["chapter_docs:upload"];
+    documentRows = [];
+    const tree = render();
+    expect(tree.root.findByType(PlaceEmptyState).props.action).toBeUndefined();
+    expect(screenText(tree)).not.toContain("New minutes");
+    params.mockReturnValue({});
+  });
+
+  it("keeps a search miss on the Minutes type to one line", () => {
+    params.mockReturnValue({ type: "minutes" });
+    permissions = ["meetings:record"];
+    documentRows = [MINUTES];
+    const tree = render();
+    act(() => tree.root.findByType(SearchField).props.onChangeText("zzz"));
+    expect(tree.root.findAllByType(PlaceEmptyState)).toHaveLength(0);
+    expect(screenText(tree)).toContain("No documents match");
     params.mockReturnValue({});
   });
 
