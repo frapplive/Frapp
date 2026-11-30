@@ -18,17 +18,25 @@ export type ChatNotificationLevel = (typeof CHAT_NOTIFICATION_LEVELS)[number];
  * A member's chapter-wide chat level (#3840), set in the phone's Settings →
  * Notifications and web's Settings → Notifications (#4124, #6032).
  *
- * - `all`: "All messages", each channel at its own default.
+ * - `every`: "Every message" (#6372). Every channel the member can read
+ *   notifies on every message, above an officer's channel default. Stored as
+ *   the `scope='chapter'` row with `level='all'`.
+ * - `all`: "Each channel's default", each channel at its own default. The
+ *   absence of a row. Its wire name predates `every`; it keeps it so a phone
+ *   build that sends `all` for this choice still means the same thing.
  * - `mentions`: "Mentions and DMs only". Every ordinary channel acts as
  *   `mentions` (a reply counts as a mention, #3844); DMs, group DMs and
- *   the announcements channel keep notifying. A level the member set on one
- *   channel still wins.
+ *   the announcements channel keep notifying.
+ *
+ * In all three, a level the member set on one channel still wins, and the
+ * kinds that are off by design (`system_audit`, `imported`, `ask_answer`)
+ * stay off.
  *
  * No `off`: the owner dropped the switch that silenced all of chat on
  * 2026-11-06 (`notification-categories.ts` says why), and quiet hours are how
  * a member goes silent.
  */
-export const CHAT_CHAPTER_LEVELS = ["all", "mentions"] as const;
+export const CHAT_CHAPTER_LEVELS = ["every", "all", "mentions"] as const;
 export type ChatChapterLevel = (typeof CHAT_CHAPTER_LEVELS)[number];
 
 /** The words both settings screens draw for each {@link ChatChapterLevel}. */
@@ -38,8 +46,13 @@ export const CHAT_CHAPTER_LEVEL_OPTIONS: readonly {
   description: string;
 }[] = [
   {
+    level: "every",
+    label: "Every message",
+    description: "Every channel you can read notifies for every message.",
+  },
+  {
     level: "all",
-    label: "All messages",
+    label: "Each channel's default",
     description:
       "Each channel notifies as it's set, #general for every message.",
   },

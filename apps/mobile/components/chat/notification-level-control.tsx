@@ -95,7 +95,7 @@ export function selectChannelNotificationLevel(
 
 /**
  * Whether `channelId`'s level comes from the member's chapter-wide chat level
- * (#3840, "Mentions and DMs only"), so the menu can mark it "your default".
+ * (#3840, #6372), so the menu can mark it "your default".
  */
 export function selectFromChapterLevel(
   rows: { channel_id: string; from_chapter_level?: boolean }[] | undefined,

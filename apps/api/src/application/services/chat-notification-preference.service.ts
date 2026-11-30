@@ -131,9 +131,9 @@ export class ChatNotificationPreferenceService {
   }
 
   /**
-   * The caller's chapter-wide chat level (#3840). No row is `all`: "All
-   * messages" means each channel at its own default, which is what a member
-   * who never chose has.
+   * The caller's chapter-wide chat level (#3840, #6372). No row is `all`,
+   * "Each channel's default": each channel at its own default, which is what a
+   * member who never chose has. A stored `all` is `every`, "Every message".
    */
   async getChapterChatLevel(
     chapterId: string,
@@ -144,10 +144,11 @@ export class ChatNotificationPreferenceService {
       chapterId,
     );
     const stored = rows[0]?.level;
-    // Only `mentions` is writable today. A stored `off` (the CHECK allows it,
-    // for a later "Off") must not read back as "All messages" while the
-    // worker silences every channel, so it fails loudly instead.
+    // A stored `off` (the CHECK allows it, for a later "Off") is writable by
+    // nothing here, and must not read back as a choice while the worker
+    // silences every channel, so it fails loudly instead.
     if (stored === undefined) return { level: 'all' };
+    if (stored === 'all') return { level: 'every' };
     if (stored === 'mentions') return { level: 'mentions' };
     throw new Error(
       `chat-prefs: chapter row for user ${userId} holds '${stored}', ` +
@@ -156,9 +157,10 @@ export class ChatNotificationPreferenceService {
   }
 
   /**
-   * Set it. `all` deletes the row rather than storing one, so "All messages"
-   * is exactly the never-chosen state and no stored `all` can outrank
-   * anything. Keyed on the authenticated `userId`, like every setter here.
+   * Set it. `all` ("Each channel's default") deletes the row rather than
+   * storing one, so it is exactly the never-chosen state; `every` stores
+   * `level='all'` and `mentions` stores `mentions`. Keyed on the
+   * authenticated `userId`, like every setter here.
    */
   async setChapterChatLevel(
     chapterId: string,
@@ -171,7 +173,7 @@ export class ChatNotificationPreferenceService {
       await this.chatNotificationPrefs.upsertChapterLevel(
         userId,
         chapterId,
-        level,
+        level === 'every' ? 'all' : level,
       );
     }
     return { level };
