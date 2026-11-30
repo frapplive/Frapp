@@ -21,6 +21,15 @@ export interface IRoleRepository {
   createMany(data: Partial<Role>[]): Promise<Role[]>;
   update(id: string, data: Partial<Role>): Promise<Role>;
   /**
+   * Set each role's `display_order` in one transaction (`reorder_roles`,
+   * #4596), returning the rows written. `'stale'` when a role is no longer
+   * the chapter's (deleted since the caller read it).
+   */
+  reorder(
+    chapterId: string,
+    orders: readonly { id: string; display_order: number }[],
+  ): Promise<Role[] | 'stale'>;
+  /**
    * Delete a non-system role of the chapter and take it off its holders, in
    * one transaction (`delete_role`, #4547): a holder it leaves with no
    * member-access role gets Everyone. `null` when the chapter has no such

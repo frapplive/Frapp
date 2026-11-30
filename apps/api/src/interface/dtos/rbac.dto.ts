@@ -1,5 +1,6 @@
 import {
   ArrayMaxSize,
+  ArrayNotEmpty,
   ArrayUnique,
   IsArray,
   IsInt,
@@ -298,6 +299,28 @@ export class UpdateRoleTierDto {
   @IsArray()
   @IsString({ each: true })
   permissions?: string[];
+}
+
+/**
+ * A bound on one reorder's list, far above any chapter's roles (a Discord
+ * import brings at most a server's 250), so a request can't make the API sort
+ * an unbounded array.
+ */
+const ROLE_ORDER_MAX = 500;
+
+export class ReorderRolesDto {
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      "Every role in one list (a tier's roles, the roles outside the tiers, or the roles members pick themselves), in its new order, first at the top. Not the Everyone role.",
+  })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(ROLE_ORDER_MAX)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  role_ids: string[];
 }
 
 export class ReorderRoleTiersDto {

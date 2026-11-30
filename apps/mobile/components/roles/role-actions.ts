@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useDeleteRole, useUpdateRole } from "@repo/hooks";
+import { useDeleteRole, useReorderRoles, useUpdateRole } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { planRoleStep } from "@repo/hooks/role-step";
 import {
@@ -41,10 +41,12 @@ const MOVE_FAILED = "The role stayed where it was. Try again in a moment.";
 export function useRoleActions(data: RolesData) {
   const { roles, tiers, reach, canManage, words } = data;
   const updateRole = useUpdateRole();
+  const reorderRoles = useReorderRoles();
   const deleteRole = useDeleteRole();
   const [failure, setFailure] = useState<RoleFailure>(null);
   // One step at a time: a second Move built from the list before the first
-  // one's writes land would interleave with them (web's `useStepRole`).
+  // one lands would send an order planned from the stale list (web's
+  // `useStepRole`), which the API answers 409.
   const [stepping, setStepping] = useState(false);
   const tierIds = new Set(tiers.map((tier) => tier.id));
   const byId = new Map(roles.map((role) => [role.id, role]));
@@ -71,8 +73,8 @@ export function useRoleActions(data: RolesData) {
     canManage && reachesRole(reach, role, tiers) && !isEveryoneRole(role);
 
   // A step writes its neighbour too (every role in the list, on a tie):
-  // offered only when the officer reaches each one, as on web, so the API
-  // never refuses half a swap. The President role is no one's to edit, but
+  // offered only when the officer reaches each one, as on web, since the API
+  // refuses the whole step otherwise. The President role is no one's to edit, but
   // a wildcard caller may still move it past a neighbour.
   const writable = (role: TieredRole) =>
     canManage &&
@@ -80,30 +82,23 @@ export function useRoleActions(data: RolesData) {
 
   function stepPlan(role: TieredRole, by: -1 | 1) {
     if (stepping) return null;
-    const writes = planRoleStep(roles, tierIds, role, by);
-    if (!writes) return null;
-    return writes.every((write) => {
+    const plan = planRoleStep(roles, tierIds, role, by);
+    if (!plan) return null;
+    return plan.writes.every((write) => {
       const target = byId.get(write.id);
       return !!target && writable(target);
     })
-      ? writes
+      ? plan
       : null;
   }
 
   function step(role: TieredRole, by: -1 | 1) {
-    const writes = stepPlan(role, by);
-    if (!writes) return;
+    const plan = stepPlan(role, by);
+    if (!plan) return;
     setStepping(true);
     void attempt(
       role,
-      async () => {
-        for (const write of writes) {
-          await updateRole.mutateAsync({
-            id: write.id,
-            body: { display_order: write.display_order },
-          });
-        }
-      },
+      () => reorderRoles.mutateAsync(plan.roleIds),
       MOVE_FAILED,
     ).finally(() => setStepping(false));
   }

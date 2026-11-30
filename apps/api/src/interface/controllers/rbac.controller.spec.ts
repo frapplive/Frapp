@@ -21,6 +21,7 @@ describe('RbacController', () => {
       createAsMember: jest.fn(),
       updateAsMember: jest.fn(),
       deleteAsMember: jest.fn(),
+      reorderAsMember: jest.fn(),
       setOwnSelfAssignableRole: jest.fn(),
       transferPresidency: jest.fn(),
       getPresidencyClaimStatus: jest.fn(),
@@ -90,6 +91,28 @@ describe('RbacController', () => {
       const permissions = Reflect.getMetadata(
         PERMISSIONS_KEY,
         controller.create,
+      );
+      expect(permissions).toEqual([SystemPermissions.ROLES_MANAGE]);
+    });
+  });
+
+  describe('reorder (#4596)', () => {
+    it("passes one list's new order to the service", async () => {
+      rbacService.reorderAsMember.mockResolvedValue([]);
+      await controller.reorder('chapter-1', 'user-1', {
+        role_ids: ['role-b', 'role-a'],
+      });
+      expect(rbacService.reorderAsMember).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+        ['role-b', 'role-a'],
+      );
+    });
+
+    it('should require ROLES_MANAGE permission', () => {
+      const permissions = Reflect.getMetadata(
+        PERMISSIONS_KEY,
+        controller.reorder,
       );
       expect(permissions).toEqual([SystemPermissions.ROLES_MANAGE]);
     });

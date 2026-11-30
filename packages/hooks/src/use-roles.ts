@@ -85,20 +85,48 @@ export function useUpdateRole() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["roles", chapterId] });
-      // The roster's `role_color` is computed from role colors and order
-      // (#3485), so a role edit or delete repaints chat names now, not after
-      // the roster's 60s staleTime.
-      queryClient.invalidateQueries({
-        queryKey: rosterQueryKey(chapterId),
+    onSuccess: () => invalidateAfterRoleEdit(queryClient, chapterId),
+  });
+}
+
+/**
+ * Move up and Move down (#4596): one list's role ids in their new order,
+ * saved in one request that fully applies or fully fails. `planRoleStep`
+ * (`@repo/hooks/role-step`) gives the order.
+ */
+export function useReorderRoles() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useMutation({
+    mutationKey: ["roles", "reorder-roles"],
+    mutationFn: async (roleIds: string[]) => {
+      const { data, error } = await client.PUT("/v1/roles/order", {
+        body: { role_ids: roleIds },
       });
-      // A role's permissions decide who reads a ROLE_GATED channel, and its
-      // order ranks the channel member list (#3536).
-      queryClient.invalidateQueries({
-        queryKey: ["members", chapterId, "channel"],
-      });
+      if (error) throw error;
+      return data;
     },
+    onSuccess: () => invalidateAfterRoleEdit(queryClient, chapterId),
+  });
+}
+
+/** What a role edit or reorder leaves stale. */
+function invalidateAfterRoleEdit(
+  queryClient: ReturnType<typeof useQueryClient>,
+  chapterId: string | null,
+): void {
+  queryClient.invalidateQueries({ queryKey: ["roles", chapterId] });
+  // The roster's `role_color` is computed from role colors and order
+  // (#3485), so a role edit or delete repaints chat names now, not after
+  // the roster's 60s staleTime.
+  queryClient.invalidateQueries({
+    queryKey: rosterQueryKey(chapterId),
+  });
+  // A role's permissions decide who reads a ROLE_GATED channel, and its
+  // order ranks the channel member list (#3536).
+  queryClient.invalidateQueries({
+    queryKey: ["members", chapterId, "channel"],
   });
 }
 

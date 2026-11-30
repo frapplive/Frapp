@@ -71,7 +71,8 @@ describe('RbacService', () => {
 
     mockRoleRepo = {
       findById: jest.fn(),
-      findByChapter: jest.fn(),
+      reorder: jest.fn(),
+      findByChapter: jest.fn().mockResolvedValue([]),
       findByIds: jest.fn(),
       findByChapterAndName: jest.fn(),
       findByChapterAndSystemKey: jest.fn(),

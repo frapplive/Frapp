@@ -30,6 +30,7 @@ export type TieredRoleRepoMock = {
   create: jest.Mock;
   createMany: jest.Mock;
   update: jest.Mock;
+  reorder: jest.Mock;
   delete: jest.Mock;
 };
 
@@ -93,6 +94,17 @@ export async function createTieredRbacHarness(
       }
       return next;
     }),
+    // What `reorder_roles` does: writes each order, returns the rows.
+    reorder: jest.fn(
+      async (
+        _chapterId: string,
+        orders: { id: string; display_order: number }[],
+      ) =>
+        orders.map((order) => ({
+          ...roles.find((role) => role.id === order.id)!,
+          display_order: order.display_order,
+        })),
+    ),
     delete: jest.fn().mockResolvedValue({
       strippedMemberIds: [],
       givenEveryoneMemberIds: [],

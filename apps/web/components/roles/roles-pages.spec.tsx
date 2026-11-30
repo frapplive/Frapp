@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
   aiConsent: null as object | null,
   vocabulary: undefined as { vocabulary: Record<string, string> } | undefined,
   updateRole: vi.fn(),
+  reorderRoles: vi.fn(),
   createRole: vi.fn(),
   deleteRole: vi.fn(),
   updateTier: vi.fn(),
@@ -70,6 +71,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useViewerDisplayName: () => "Me",
     useChapterRoleColors: () => [],
     useUpdateRole: () => mutation(h.updateRole),
+    useReorderRoles: () => mutation(h.reorderRoles),
     useCreateRole: () => mutation(h.createRole),
     useDeleteRole: () => mutation(h.deleteRole),
     useUpdateRoleTier: () => mutation(h.updateTier),
@@ -164,6 +166,7 @@ beforeEach(() => {
   h.vocabulary = undefined;
   for (const fn of [
     h.updateRole,
+    h.reorderRoles,
     h.createRole,
     h.deleteRole,
     h.updateTier,
@@ -440,7 +443,7 @@ describe("the tier list", () => {
   });
 
   // Two roles added at once share an order (every role here is 1): Move up
-  // renumbers the tier from 0, writing only the roles whose place changed.
+  // still moves, sending the tier's new order in one request (#4596).
   it("moves a role up past a neighbour that shares its order", async () => {
     const user = userEvent.setup();
     overview();
@@ -459,14 +462,10 @@ describe("the tier list", () => {
     );
     await user.click(screen.getByRole("menuitem", { name: "Move up" }));
     await waitFor(() =>
-      // Both sit at 1: the list is numbered afresh from 1 in its new
-      // order, so only the President, now second, is written.
-      expect(h.updateRole).toHaveBeenCalledWith({
-        id: "pres",
-        body: { display_order: 2 },
-      }),
+      expect(h.reorderRoles).toHaveBeenCalledWith(["vp", "pres"]),
     );
-    expect(h.updateRole).toHaveBeenCalledTimes(1);
+    expect(h.reorderRoles).toHaveBeenCalledTimes(1);
+    expect(h.updateRole).not.toHaveBeenCalled();
   });
 
   it("keeps Move up and Move down inside a role's own list", async () => {
@@ -1074,15 +1073,10 @@ describe("a role's page", () => {
       "data-disabled",
     );
     await user.click(screen.getByRole("menuitem", { name: "Move up" }));
-    await waitFor(() => expect(h.updateRole).toHaveBeenCalledTimes(2));
-    expect(h.updateRole).toHaveBeenNthCalledWith(1, {
-      id: "vp",
-      body: { display_order: 1 },
-    });
-    expect(h.updateRole).toHaveBeenNthCalledWith(2, {
-      id: "pres",
-      body: { display_order: 2 },
-    });
+    await waitFor(() =>
+      expect(h.reorderRoles).toHaveBeenCalledWith(["vp", "pres"]),
+    );
+    expect(h.reorderRoles).toHaveBeenCalledTimes(1);
   });
 
   it("deletes a role only after a confirmation, then goes back", async () => {

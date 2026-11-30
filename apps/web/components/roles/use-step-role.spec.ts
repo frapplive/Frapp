@@ -4,12 +4,13 @@ import type { TieredRole } from "@repo/hooks/role-tiers";
 
 /**
  * Move up and Move down on a role (#6029): a role steps only within the list
- * the overview draws it in, and a tie on `display_order` still moves.
+ * the overview draws it in, a tie on `display_order` still moves, and the
+ * step is one `PUT /v1/roles/order` with the list's new order (#4596).
  */
 
-const updateRole = vi.fn();
+const reorderRoles = vi.fn();
 vi.mock("@repo/hooks", () => ({
-  useUpdateRole: () => ({ mutateAsync: updateRole, isPending: false }),
+  useReorderRoles: () => ({ mutateAsync: reorderRoles, isPending: false }),
 }));
 
 import { useStepRole } from "@/components/roles/use-step-role";
@@ -45,7 +46,7 @@ function stepper(
 }
 
 beforeEach(() => {
-  updateRole.mockReset().mockResolvedValue({});
+  reorderRoles.mockReset().mockResolvedValue({});
 });
 
 describe("useStepRole", () => {
@@ -56,10 +57,7 @@ describe("useStepRole", () => {
     expect(step.canStep(b, -1)).toBe(true);
     expect(step.canStep(b, 1)).toBe(false);
     await step.step(b, -1);
-    expect(updateRole.mock.calls).toEqual([
-      [{ id: "b", body: { display_order: 1 } }],
-      [{ id: "a", body: { display_order: 2 } }],
-    ]);
+    expect(reorderRoles.mock.calls).toEqual([[["b", "a"]]]);
   });
 
   it("never steps a role into another tier", () => {
@@ -79,12 +77,9 @@ describe("useStepRole", () => {
     expect(step.canStep(pick, 1)).toBe(false);
     expect(step.canStep(pick, -1)).toBe(false);
     await step.step(alum, -1);
-    expect(updateRole).not.toHaveBeenCalled();
+    expect(reorderRoles).not.toHaveBeenCalled();
     await step.step(advisor, -1);
-    expect(updateRole.mock.calls).toEqual([
-      [{ id: "advisor", body: { display_order: 1 } }],
-      [{ id: "alum", body: { display_order: 2 } }],
-    ]);
+    expect(reorderRoles.mock.calls).toEqual([[["advisor", "alum"]]]);
   });
 
   it("counts a role naming a missing tier as outside the tiers", async () => {
@@ -94,10 +89,7 @@ describe("useStepRole", () => {
     const step = stepper([stray, alum, tiered]);
     expect(step.canStep(alum, -1)).toBe(true);
     await step.step(alum, -1);
-    expect(updateRole.mock.calls).toEqual([
-      [{ id: "alum", body: { display_order: 1 } }],
-      [{ id: "stray", body: { display_order: 2 } }],
-    ]);
+    expect(reorderRoles.mock.calls).toEqual([[["alum", "stray"]]]);
   });
 
   it("renumbers a list whose roles tie at 0, so Move up moves", async () => {
@@ -106,11 +98,8 @@ describe("useStepRole", () => {
     const c = role("c", 0, { tier_id: "t1", name: "Charlie" });
     const step = stepper([a, b, c]);
     await step.step(b, -1);
-    // New order Bravo, Alpha, Charlie numbered 0, 1, 2; Bravo already holds 0.
-    expect(updateRole.mock.calls).toEqual([
-      [{ id: "a", body: { display_order: 1 } }],
-      [{ id: "c", body: { display_order: 2 } }],
-    ]);
+    // New order Bravo, Alpha, Charlie; the API numbers it 0, 1, 2.
+    expect(reorderRoles.mock.calls).toEqual([[["b", "a", "c"]]]);
   });
 
   it("renumbers a tie on Move down too, writing only the roles that move", async () => {
@@ -119,10 +108,7 @@ describe("useStepRole", () => {
     const c = role("c", 1, { tier_id: "t1", name: "Charlie" });
     const step = stepper([a, b, c]);
     await step.step(b, 1);
-    // Alpha, Charlie, Bravo: Alpha keeps 0 and Charlie keeps 1.
-    expect(updateRole.mock.calls).toEqual([
-      [{ id: "b", body: { display_order: 2 } }],
-    ]);
+    expect(reorderRoles.mock.calls).toEqual([[["a", "c", "b"]]]);
   });
 
   it("offers no step that would write a role the officer can't reach", async () => {
@@ -134,6 +120,6 @@ describe("useStepRole", () => {
     );
     expect(step.canStep(vp, -1)).toBe(false);
     await step.step(vp, -1);
-    expect(updateRole).not.toHaveBeenCalled();
+    expect(reorderRoles).not.toHaveBeenCalled();
   });
 });

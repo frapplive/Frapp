@@ -1814,6 +1814,47 @@
         ]
       }
     },
+    "/v1/roles/order": {
+      "put": {
+        "description": "One list's roles (a tier's, the roles outside the tiers, or the roles members pick themselves) in their new order, saved in one transaction (#4596). Every role whose place changes must rank below the caller's own; 400 when the ids aren't one list or name the Everyone role; 409 when the list changed since the caller read it. Order is within the list only: it changes no rank or permission.",
+        "operationId": "RbacController_reorder_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderRolesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reorder the roles in one list",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      }
+    },
     "/v1/roles/{id}": {
       "patch": {
         "description": "Only a role ranked below the caller's own, and only granting permissions the caller holds (#4071). Send `permissions` (the whole list), or `tier_id` and `permission_overrides`, not both.",
@@ -29512,6 +29553,22 @@
         "required": [
           "name",
           "permissions"
+        ]
+      },
+      "ReorderRolesDto": {
+        "type": "object",
+        "properties": {
+          "role_ids": {
+            "description": "Every role in one list (a tier's roles, the roles outside the tiers, or the roles members pick themselves), in its new order, first at the top. Not the Everyone role.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "role_ids"
         ]
       },
       "UpdateRoleDto": {

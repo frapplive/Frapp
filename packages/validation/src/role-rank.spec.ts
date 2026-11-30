@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   compareRolesByRank,
   highestRankedRole,
+  roleListKey,
+  roleOrderWrites,
   sortRolesByRank,
   tierPositionsOf,
 } from "./role-rank";
@@ -133,5 +135,44 @@ describe("the Everyone floor (#5802)", () => {
       sortRolesByRank([floor, firstFloor, guest], positions).at(-1)?.id,
     ).toBe("floor-everyone");
     expect(highestRankedRole([floor], positions)?.id).toBe("floor-everyone");
+  });
+});
+
+describe("roleListKey (#4596)", () => {
+  const tiers = new Set(["t1"]);
+  it("files a role under its tier, outside, or the pickable list", () => {
+    expect(roleListKey({ tier_id: "t1" }, tiers)).toBe("tier:t1");
+    expect(roleListKey({ tier_id: "gone" }, tiers)).toBe("outside");
+    expect(roleListKey({ tier_id: null }, tiers)).toBe("outside");
+    expect(roleListKey({ tier_id: null, self_assignable: true }, tiers)).toBe(
+      "pickable",
+    );
+  });
+});
+
+describe("roleOrderWrites (#4596)", () => {
+  it("hands the same numbers round while they all differ, writing only what moved", () => {
+    const current = [
+      { id: "a", display_order: 1 },
+      { id: "b", display_order: 4 },
+      { id: "c", display_order: 9 },
+    ];
+    expect(roleOrderWrites(current, ["a", "c", "b"])).toEqual([
+      { id: "c", display_order: 4 },
+      { id: "b", display_order: 9 },
+    ]);
+    expect(roleOrderWrites(current, ["a", "b", "c"])).toEqual([]);
+  });
+
+  it("numbers a list with a tie afresh from its lowest order", () => {
+    const current = [
+      { id: "a", display_order: 0 },
+      { id: "b", display_order: 0 },
+      { id: "c", display_order: 3 },
+    ];
+    expect(roleOrderWrites(current, ["b", "a", "c"])).toEqual([
+      { id: "a", display_order: 1 },
+      { id: "c", display_order: 2 },
+    ]);
   });
 });

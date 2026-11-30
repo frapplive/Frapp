@@ -95,3 +95,68 @@ export function highestRankedRole<T extends RankableRole>(
   }
   return best;
 }
+
+/** The fields that decide which list a role is ordered in. */
+export interface ListedRole {
+  tier_id?: string | null;
+  self_assignable?: boolean | null;
+}
+
+/**
+ * The list a role is ordered in on Roles (#6029, #4596): its tier, or, when
+ * it has none or names a tier the chapter doesn't have, outside the tiers,
+ * where the roles members pick themselves (Non-chapter business) are a list
+ * of their own. `display_order` orders roles only inside one list, which Move
+ * up and Move down (`planRoleStep` in `@repo/hooks/role-step`) and
+ * `PUT /v1/roles/order` both keep to. The Everyone role is in no list; callers
+ * leave it out (`isEveryoneRole`).
+ */
+export function roleListKey(
+  role: ListedRole,
+  tierIds: ReadonlySet<string>,
+): string {
+  if (role.tier_id && tierIds.has(role.tier_id)) return `tier:${role.tier_id}`;
+  return role.self_assignable ? "pickable" : "outside";
+}
+
+/** One `display_order` write: the role's id and its new order. */
+export type RoleOrderWrite = { id: string; display_order: number };
+
+/**
+ * The writes that put one list's roles in `orderedIds`' order (#4596), shared
+ * by Move up and Move down on both apps and `PUT /v1/roles/order`, so the
+ * apps offer a move only when the API will make exactly these writes.
+ * `current` is the list as it stands, in any order; `orderedIds` names each
+ * of its roles once.
+ *
+ * - While the list's orders all differ, the new order takes the same numbers,
+ *   smallest first, so only the roles that moved are written: a swap writes
+ *   two.
+ * - Two roles added at once can share an order, and handing the numbers
+ *   round would leave them tied, so with any tie the list is numbered afresh
+ *   from its lowest order, and only the roles whose order changes are
+ *   written.
+ */
+export function roleOrderWrites(
+  current: readonly { id: string; display_order: number }[],
+  orderedIds: readonly string[],
+): RoleOrderWrite[] {
+  const byId = new Map(current.map((role) => [role.id, role]));
+  const orders = current
+    .map((role) => role.display_order)
+    .sort((a, b) => a - b);
+  const distinct = orders.every(
+    (order, index) => index === 0 || order > orders[index - 1]!,
+  );
+  const start = orders[0] ?? 0;
+  const writes: RoleOrderWrite[] = [];
+  orderedIds.forEach((id, index) => {
+    const role = byId.get(id);
+    if (!role) return;
+    const next = distinct ? orders[index]! : start + index;
+    if (role.display_order !== next) {
+      writes.push({ id, display_order: next });
+    }
+  });
+  return writes;
+}
