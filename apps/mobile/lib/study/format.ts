@@ -1,6 +1,5 @@
 /**
- * The week s10 counts. Durations are drawn through `@repo/formatting`'s
- * `formatMinutesRounded`, the one format both apps share (#5579).
+ * The week s10 counts.
  */
 
 import { localWeekStart } from "@repo/hooks";

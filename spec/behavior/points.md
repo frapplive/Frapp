@@ -78,9 +78,11 @@ When a user checks into an event:
   slot.
 - Rank is the member's position on the **whole** board for the selected window.
   Filtering the view never renumbers it.
-  **Equal totals share a rank** (1, 1, 3), in the Directory's standings and on
-  the mobile task board's points line alike, so a roster tied at 0 is everyone
-  at `#1` (2026-11-06).
+  **Equal totals share a rank** (1, 1, 3) (2026-11-06). Until #5579 a roster
+  tied at 0 read as everyone at `#1`, on the phone's points line too.
+  *Changed in #5579 by gampheadband, 2026-11-30:* the phone's points line is
+  gone (You's Points gauge says the rank), a tie is shown once, and nobody at 0
+  or less has a place anywhere (§ Standings).
   *Changed in #5950 by pdcarlson, 2026-11-24:* in the Directory's standings a
   member with nothing in the period (a total of 0 or less) gets no place: their
   row lists after the ranked ones, unnumbered, and a member's own points show

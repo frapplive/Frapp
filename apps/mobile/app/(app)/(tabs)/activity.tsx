@@ -146,7 +146,7 @@ import type { ActivityCardKey } from "@repo/validation";
  * chapter's tasks by status (`EveryonesTasks`), offered beside the title as
  * plain words (`ViewLabels`) to whoever `everyoneOffered` lets see it; anyone
  * else sees no labels. `/tasks` only sends its links here (`?task=` opens
- * that task's screen over the tab), and its points line is on You.
+ * that task's screen over the tab), and its rank is You's Points gauge.
  *
  * Cut to one home per question on 2026-11-20 (#5779, Paul's direction A):
  * the week strip, the week card, This semester, Last week, Links and the

@@ -312,7 +312,8 @@ describe("standingPlace (#5579)", () => {
   });
 
   it("reads an API from before ties as holding the place alone", () => {
-    expect(standingPlace({ total: 5, rank: 2, tied: 1, ranked: 9 })?.text).toBe(
+    // No `tied` at all, as an API from before #5579 answers.
+    expect(standingPlace({ total: 5, rank: 2, ranked: 9 })?.text).toBe(
       "#2 of 9",
     );
   });
