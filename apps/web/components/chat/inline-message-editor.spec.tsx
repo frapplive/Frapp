@@ -170,7 +170,7 @@ describe("InlineMessageEditor", () => {
     const attributes = options.editorProps?.attributes ?? {};
     expect(attributes["aria-label"]).toBe("Edit message");
     expect(attributes.role).toBe("textbox");
-    // Grows with the draft up to the composer's cap, on the body's 25px line
+    // Grows with the draft up to its cap, on the body's 25px line
     // box so the draft wraps near where the message wrapped.
     expect(attributes.class).toContain("leading-[25px]");
     expect(attributes.class).toContain("max-h-40");

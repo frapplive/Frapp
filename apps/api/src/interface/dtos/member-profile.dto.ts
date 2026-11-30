@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { MemberCustomFieldValueDto } from './custom-field.dto';
+import { ChatMuteEntryDto } from './chat-timeout.dto';
 
 export class MemberProfileDto {
   @ApiProperty()
@@ -160,6 +161,25 @@ export class MemberProfileDto {
     description: 'The reason the officer gave, under the same rule.',
   })
   chat_timeout_reason?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether the requesting viewer may mute or unmute this member in a ' +
+      'channel (PUT/DELETE /v1/members/{id}/chat-mutes/{channelId}): they ' +
+      'hold members:mute, it is not their own profile, the member is not ' +
+      'the President, and the member ranks below them. Present only on ' +
+      'single-member reads.',
+  })
+  viewer_can_mute?: boolean;
+
+  @ApiPropertyOptional({
+    type: [ChatMuteEntryDto],
+    description:
+      "The member's mutes, each a channel id or null for every channel. " +
+      'Set only for the member themselves and for a viewer who can mute, and ' +
+      'only for channels that viewer reads; empty otherwise.',
+  })
+  chat_mutes?: ChatMuteEntryDto[];
 }
 
 /**

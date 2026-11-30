@@ -6,6 +6,7 @@ import * as expoRouter from "expo-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ACTIVITY_KEPT_MS,
   activityArchiveKeys,
   activityKeys,
 } from "@repo/hooks";
@@ -152,5 +153,41 @@ describe("useActivityRereadOnTab (#4610)", () => {
     expect(invalidate).not.toHaveBeenCalled();
     act(() => tree.update(draw("index-1")));
     expect(invalidate).toHaveBeenCalledTimes(1);
+  });
+
+  describe("a kept copy (#6061)", () => {
+    const key = activityKeys.chapter("chapter-1");
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("isn't read again on a change of tab while it is fresh", () => {
+      queryClient.setQueryData(key, { needs_you_count: 2, unavailable: [] });
+      act(() => tree.update(draw("events-1")));
+      act(() => refocus());
+      expect(invalidate).not.toHaveBeenCalled();
+    });
+
+    it("is read again once a write has marked it stale", async () => {
+      queryClient.setQueryData(key, { needs_you_count: 2, unavailable: [] });
+      await queryClient.invalidateQueries({
+        queryKey: key,
+        refetchType: "none",
+      });
+      invalidate.mockClear();
+      act(() => tree.update(draw("events-1")));
+      expect(invalidate).toHaveBeenCalledTimes(1);
+    });
+
+    it("is read again once it is older than ACTIVITY_KEPT_MS", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      queryClient.setQueryData(key, { needs_you_count: 2, unavailable: [] });
+      vi.setSystemTime(Date.now() + ACTIVITY_KEPT_MS - 1);
+      act(() => tree.update(draw("events-1")));
+      expect(invalidate).not.toHaveBeenCalled();
+      vi.setSystemTime(Date.now() + 1);
+      act(() => tree.update(draw("index-1")));
+      expect(invalidate).toHaveBeenCalledTimes(1);
+    });
   });
 });

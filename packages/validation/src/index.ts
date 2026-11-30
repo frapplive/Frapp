@@ -66,6 +66,7 @@ export * from "./chat-catch-up";
 export * from "./chat-hints";
 export * from "./chat-message";
 export * from "./chat-message-flags";
+export * from "./chat-mute";
 export * from "./chat-notification-defaults";
 export * from "./chat-sidebar";
 export * from "./chat-timeout";

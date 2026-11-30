@@ -56,10 +56,12 @@ import { FrappThemeProvider, tint } from "@/lib/theme";
 import { FrappCrest } from "@/components/frapp-crest";
 import {
   ChatComposer,
+  inputMaxHeight,
   type ChatComposerProps,
   type ComposerContext,
 } from "./chat-composer";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
+import { reactNativeStub } from "@/test/react-native-stub";
 
 /**
  * The composer's attachment half, pinned where review alone would not catch a
@@ -423,29 +425,134 @@ describe("ChatComposer accent", () => {
   });
 });
 
+/** The input and the box around it that draws its border and padding. */
+function field(tree: ReactTestRenderer) {
+  const input = tree.root.findByType("TextInput" as never);
+  const flat = (style: unknown) =>
+    Object.assign({}, ...[style].flat(Infinity)) as Record<string, number>;
+  return {
+    input: flat(input.props.style),
+    box: flat(input.parent!.props.style),
+  };
+}
+
 describe("ChatComposer input", () => {
   it("measures one line at exactly the buttons' 44pt, so the three line up", () => {
     const { tree } = renderComposer();
-    const input = tree.root.findByType("TextInput" as never);
-    const style = input.props.style as {
-      minHeight: number;
-      paddingTop: number;
-      paddingBottom: number;
-      lineHeight: number;
-      borderWidth: number;
-      includeFontPadding: boolean;
-      textAlignVertical: string;
-    };
+    const { input, box } = field(tree);
     expect(
-      style.paddingTop +
-        style.paddingBottom +
-        style.lineHeight +
-        2 * style.borderWidth,
+      box.paddingTop +
+        box.paddingBottom +
+        input.lineHeight +
+        2 * box.borderWidth,
     ).toBe(44);
-    expect(style.minHeight).toBe(44);
+    expect(box.minHeight).toBe(44);
     // Android's font padding would add to that line; off, it can't.
-    expect(style.includeFontPadding).toBe(false);
-    expect(style.textAlignVertical).toBe("center");
+    expect(input.includeFontPadding).toBe(false);
+  });
+
+  // #6371: the input had `flex: 1` inside the box, which pinned it at the 44pt
+  // floor, so a long draft scrolled at about two lines.
+  it("grows with its text, six lines before it scrolls, with no padding of its own", () => {
+    const { tree } = renderComposer({ value: "a\nb\nc\nd\ne\nf\ng" });
+    const { input } = field(tree);
+    expect(input.flex).toBeUndefined();
+    expect(input.height).toBeUndefined();
+    // The scroll frame is whole lines, so no line shows half-cut at its top.
+    expect(input.paddingTop).toBe(0);
+    expect(input.paddingBottom).toBe(0);
+    expect(input.maxHeight).toBe(6 * input.lineHeight);
+  });
+});
+
+describe("ChatComposer field size", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function windowOf(height: number, fontScale: number) {
+    vi.spyOn(reactNativeStub, "useWindowDimensions").mockReturnValue({
+      width: 402,
+      height,
+      scale: 3,
+      fontScale,
+    });
+  }
+
+  it("holds one line while empty, however long the placeholder", () => {
+    const { tree } = renderComposer({
+      value: "",
+      placeholder: "Message Casey Smith, Jordan Lee and Sam Patel",
+    });
+    expect(field(tree).input.maxHeight).toBe(20);
+  });
+
+  it("counts the cap in lines at the phone's text size", () => {
+    windowOf(874, 1.25);
+    const { tree } = renderComposer({ value: "long" });
+    // Six lines of 25pt, the 20pt line at 125%.
+    expect(field(tree).input.maxHeight).toBe(6 * 25);
+  });
+
+  it("keeps the box within a third of a short window", () => {
+    windowOf(600, 1);
+    const { tree } = renderComposer({
+      value: "fixed",
+      context: {
+        kind: "edit",
+        title: "Editing message",
+        preview: null,
+        onCancel: () => {},
+      },
+    });
+    // 200pt, less the box's 19pt of padding and border, fits seven 25pt lines.
+    expect(field(tree).input.maxHeight).toBe(7 * 25);
+  });
+
+  it("keeps + and send on the box's bottom line as it grows", () => {
+    const { tree } = renderComposer({ value: "a\nb\nc" });
+    const box = tree.root.findByType("TextInput" as never).parent!;
+    const row = Object.assign({}, ...[box.parent!.props.style].flat()) as {
+      alignItems: string;
+    };
+    expect(row.alignItems).toBe("flex-end");
+  });
+
+  it("focuses the input from a tap on the box's padding, only while it can send", () => {
+    const focus = vi.fn();
+    const render = (canSend: boolean) => {
+      let tree!: ReactTestRenderer;
+      act(() => {
+        tree = create(
+          <FrappThemeProvider>
+            <ChatComposer
+              value=""
+              onChangeText={vi.fn()}
+              onSend={vi.fn()}
+              canSend={canSend}
+              placeholder="Message"
+            />
+          </FrappThemeProvider>,
+          {
+            createNodeMock: (el) =>
+              el.type === "TextInput" ? { focus, setSelection: vi.fn() } : null,
+          },
+        );
+      });
+      return tree.root.findByType("TextInput" as never).parent!;
+    };
+    const box = render(true);
+    act(() => box.props.onPress());
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(render(false).props.onPress).toBeUndefined();
+  });
+});
+
+describe("inputMaxHeight", () => {
+  it("caps at whole lines: the max, or fewer when the room is short, never none", () => {
+    expect(inputMaxHeight(20, 6, 500)).toBe(120);
+    expect(inputMaxHeight(20, 6, 99)).toBe(80);
+    expect(inputMaxHeight(25, 10, 10)).toBe(25);
   });
 });
 
@@ -459,24 +566,17 @@ describe("ChatComposer editing (2026-11-07)", () => {
 
   it("types an edit at the message's own line height, still 44pt for one line", () => {
     const { tree } = renderComposer({ value: "fixed", context: edit });
-    const input = tree.root.findByType("TextInput" as never);
-    const style = Object.assign({}, ...[input.props.style].flat()) as {
-      paddingTop: number;
-      paddingBottom: number;
-      lineHeight: number;
-      borderWidth: number;
-      maxHeight: number;
-    };
+    const { input, box } = field(tree);
     // Body type's 25, the line a message is read at, not the draft's 20.
-    expect(style.lineHeight).toBe(25);
+    expect(input.lineHeight).toBe(25);
     expect(
-      style.paddingTop +
-        style.paddingBottom +
-        style.lineHeight +
-        2 * style.borderWidth,
+      box.paddingTop +
+        box.paddingBottom +
+        input.lineHeight +
+        2 * box.borderWidth,
     ).toBe(44);
-    // Room for a long message, where a draft stops at 120.
-    expect(style.maxHeight).toBeGreaterThan(120);
+    // Ten message lines, where a draft stops at six of its shorter ones.
+    expect(input.maxHeight).toBe(10 * 25);
   });
 
   it("opens the keyboard the moment Edit or Reply is chosen", () => {

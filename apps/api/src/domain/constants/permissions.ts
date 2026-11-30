@@ -29,6 +29,10 @@ export const SystemPermissions = {
   // reacting in the chapter's channels for a while. `ChatTimeoutService`
   // applies the rank rule; `ChannelAccessService` enforces it.
   MEMBERS_TIMEOUT: 'members:timeout',
+  // Chat mutes (#6334): stop a member ranked below you from posting, replying
+  // or reacting in one channel until you unmute them. `ChatMuteService`
+  // applies the rank rule; `ChannelAccessService` enforces it.
+  MEMBERS_MUTE: 'members:mute',
 
   POINTS_ADJUST: 'points:adjust',
   POINTS_VIEW_ALL: 'points:view_all',
@@ -209,6 +213,10 @@ const OFFICER_DEFAULT_PERMISSIONS = [
   // message. Migration `20261125014212_chat_timeouts.sql` gives it to every
   // existing tier and role that manages channels.
   SystemPermissions.MEMBERS_TIMEOUT,
+  // Chat mutes (#6334): the same officers. Migration
+  // `20261130215135_chat_mutes.sql` gives it to every existing tier
+  // and role that can time out.
+  SystemPermissions.MEMBERS_MUTE,
   // Photos (#6263): the officers who moderate channels also keep the
   // chapter's albums. Migration `20261129223009_photo_albums.sql` gives it
   // to every existing tier and role that manages channels.
@@ -256,8 +264,14 @@ const MEMBER_DEFAULT_PERMISSIONS = [
  * edits a role or tier ranked at or above their own, so the Vice President
  * cannot edit the President's role or the Exec board itself.
  *
- * The top three also carry {@link MEMBER_DEFAULT_PERMISSIONS}, what every
- * member can do (#3709); New members get `members:view` and
+ * Between the chairs and the members sits Moderators (#6334), the Moderator
+ * role's tier: the member defaults plus `members:timeout` and
+ * `members:mute`, so a moderator outranks the members they moderate and
+ * lends nothing else. Migration `20261130215135_chat_mutes.sql`
+ * inserted it into existing chapters above their Actives role's tier.
+ *
+ * Every tier but New members also carries {@link MEMBER_DEFAULT_PERMISSIONS},
+ * what every member can do (#3709); New members get `members:view` and
  * `backwork:upload` only. The top one also edits and deletes any event,
  * which is what makes an event required or worth points (#3709), so the
  * Vice President and Secretary can and a member can't.
@@ -298,6 +312,22 @@ export const STARTING_ROLE_TIERS = [
     ],
   },
   {
+    // Moderators (#6334; Winston's pick, option D, 2026-11-30): a tier of its
+    // own for the Moderator role, between the chairs and the members. Rank is
+    // by tier position (`role-rank.ts`), so a moderator outranks the actives
+    // and new members they keep chat in order for, and not the chairs. No
+    // channel, document or task list starts out naming it, so it lends no
+    // access: a member holds `tier:<id>` for every role they hold in a tier,
+    // which is why the role isn't in the chairs' tier.
+    name: 'Moderators',
+    permissions: [
+      ...MEMBER_DEFAULT_PERMISSIONS,
+      SystemPermissions.AI_USE,
+      SystemPermissions.MEMBERS_TIMEOUT,
+      SystemPermissions.MEMBERS_MUTE,
+    ],
+  },
+  {
     name: 'Members',
     permissions: [...MEMBER_DEFAULT_PERMISSIONS, SystemPermissions.AI_USE],
   },
@@ -313,6 +343,9 @@ export const STARTING_ROLE_TIERS = [
   name: string;
   permissions: readonly string[];
 }[];
+
+/** The Moderator role's seeded name (#6334). Display only: a chapter renames it. */
+export const MODERATOR_ROLE_NAME = 'Moderator';
 
 /**
  * The seeded roles as authored: each role's starting tier (an index into
@@ -375,7 +408,7 @@ const SEEDED_ROLES = [
     // Members tier follows its switch.
     name: ACTIVE_ROLE_NAME,
     system_key: SystemRoleKeys.MEMBER,
-    starting_tier: 2,
+    starting_tier: 3,
     extra_permissions: [],
     is_system: true,
     display_order: 5,
@@ -385,7 +418,7 @@ const SEEDED_ROLES = [
   {
     name: 'New Member',
     system_key: SystemRoleKeys.NEW_MEMBER,
-    starting_tier: 3,
+    starting_tier: 4,
     extra_permissions: [],
     is_system: true,
     display_order: 6,
@@ -421,6 +454,19 @@ const SEEDED_ROLES = [
     color: null,
     mentionable: false,
   },
+  {
+    // Moderator (#6334): an assignable role a chapter gives to someone who
+    // should keep chat in order, cabinet or not. Its tier (Moderators) gives
+    // it what an active holds plus timing out and muting. Not a system role:
+    // a chapter renames or deletes it like any other.
+    name: MODERATOR_ROLE_NAME,
+    system_key: null,
+    starting_tier: 2,
+    extra_permissions: [],
+    is_system: false,
+    display_order: 9,
+    color: roleColor('violet'),
+  },
 ] as const satisfies readonly {
   starting_tier: number | null;
   extra_permissions: readonly string[];
@@ -434,7 +480,8 @@ const SEEDED_ROLES = [
  * database applies on every later save (`role_effective_permissions`).
  *
  * Colors come from the role palette in `@repo/validation` (#3485): the five
- * officer and Alumni roles get one, while Actives, New Member and Everyone stay uncolored
+ * officer and Alumni roles get one (and the Moderator, violet, #6334), while
+ * Actives, New Member and Everyone stay uncolored
  * so most of a chapter's chat reads in the plain foreground and the officers
  * stand out. Migration `20261105200000_role_color_palette_defaults.sql` moves
  * existing chapters' untouched seeds onto the same values.
@@ -503,7 +550,7 @@ export const DEFAULT_CHANNELS = [
   {
     name: 'alumni',
     description: 'Alumni and actives keeping in touch.',
-    who_can_see: { tiers: [0, 1, 2, 3], alumni: true },
+    who_can_see: { tiers: [0, 1, 2, 3, 4], alumni: true },
     who_can_post: null,
   },
 ] as const satisfies readonly {

@@ -20,6 +20,7 @@ import type {
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import type { IStorageProvider } from '#domain/adapters/storage.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
+import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import { CHAT_MESSAGE_REPORT_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
 import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-scheduled-message.repository.interface';
 import type { ChatChannel, ChatMessage } from '#domain/entities/chat.entity';
@@ -350,6 +351,11 @@ export async function createChatServiceFixture() {
       // existing PRIVATE / ROLE_GATED rejection tests still exercise the
       // predicate end-to-end.
       ChannelAccessService,
+      // Chat mutes (#6334): nobody is muted.
+      {
+        provide: CHAT_MUTE_REPOSITORY,
+        useValue: { findApplying: jest.fn().mockResolvedValue(null) },
+      },
       ChannelAccessListService,
       { provide: ROLE_REPOSITORY, useValue: mockRoleRepo },
       { provide: ROLE_TIER_REPOSITORY, useValue: mockTierRepo },

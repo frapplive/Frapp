@@ -265,6 +265,7 @@ export function MessageThreadScreen({
   const timeoutHere = useChatTimeoutHere(openChannel?.channel ?? null);
   const timedOutHint = timeoutHere.hint;
   const timeOutTargetFor = timeoutHere.targetFor;
+  const muteTargetFor = timeoutHere.muteTargetFor;
   const channelTitle = threadTitleFor(openChannel, channelQuery.isFetching);
 
   // The viewer's block list, as s05 applies it: a held row isn't drawn, a
@@ -758,6 +759,11 @@ export function MessageThreadScreen({
           viewerId,
           resolveAuthorName(message, nameFor),
         ),
+        mute: muteTargetFor(
+          message,
+          viewerId,
+          resolveAuthorName(message, nameFor),
+        ),
         senderName: resolveAuthorName(message, nameFor),
         senderLabel: resolveAuthorLabel(message, nameFor, viewerId),
         sentAt: message.created_at,
@@ -779,6 +785,7 @@ export function MessageThreadScreen({
       refetchRoster,
       nameFor,
       timeOutTargetFor,
+      muteTargetFor,
     ],
   );
   // Save message on the root and on replies (#3723), as web's thread panel
@@ -1198,6 +1205,7 @@ export function MessageThreadScreen({
         onSetSaved={setSaved}
         onRemind={remind}
         onTimeOut={timeoutHere.open}
+        onMute={timeoutHere.openMute}
       />
       {timeoutHere.sheet}
       <FormFillPage state={formFill} message={filledRow} nameFor={nameFor} />

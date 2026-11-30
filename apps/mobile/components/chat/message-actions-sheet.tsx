@@ -8,6 +8,8 @@ import {
 } from "react";
 import { CHAT_TIMEOUT_COPY } from "@repo/chat-core/chat-timeout";
 import type { TimeoutSheetTarget } from "./timeout-member-sheet";
+import { CHAT_MUTE_COPY } from "@repo/chat-core/chat-mute";
+import type { MuteSheetTarget } from "./mute-member-sheet";
 import {
   AccessibilityInfo,
   Alert,
@@ -253,6 +255,12 @@ export interface MessageActionsTarget {
    * and this is a channel (`canTimeOutSender`). Absent draws no row.
    */
   timeOut?: TimeoutSheetTarget | null;
+  /**
+   * Mute… (#6334): the sender and this channel, where the viewer holds
+   * `members:mute` (`canMuteSender`); the sheet then picks this channel or
+   * all. Absent draws no row.
+   */
+  mute?: MuteSheetTarget | null;
   /** Resolved display name, or `null` when the roster cannot name them. */
   senderName: string | null;
   /**
@@ -362,6 +370,8 @@ export interface MessageActionsSheetProps {
   onMention?: (messageId: string) => void;
   /** Opens the timeout sheet on the sender (#6006). */
   onTimeOut?: (target: TimeoutSheetTarget) => void;
+  /** Opens the mute sheet on the sender in this channel (#6334). */
+  onMute?: (target: MuteSheetTarget) => void;
   /** Mark the channel unread from this message on (#3723). */
   onMarkUnread?: (messageId: string) => void;
   /**
@@ -401,6 +411,7 @@ export const MessageActionsSheet = forwardRef<
     onDelete,
     onMention,
     onTimeOut,
+    onMute,
     onMarkUnread,
     onReact,
     onUnreact,
@@ -952,7 +963,8 @@ export const MessageActionsSheet = forwardRef<
           ) : null}
           {target?.canReport ||
           target?.canDelete ||
-          (target?.timeOut && onTimeOut) ? (
+          (target?.timeOut && onTimeOut) ||
+          (target?.mute && onMute) ? (
             <ListSection>
               {target.timeOut && onTimeOut ? (
                 <ListRow
@@ -962,6 +974,17 @@ export const MessageActionsSheet = forwardRef<
                     const timeOut = target.timeOut;
                     menuRef.current?.dismiss();
                     if (timeOut) onTimeOut(timeOut);
+                  }}
+                />
+              ) : null}
+              {target.mute && onMute ? (
+                <ListRow
+                  label={CHAT_MUTE_COPY.menu}
+                  action
+                  onPress={() => {
+                    const mute = target.mute;
+                    menuRef.current?.dismiss();
+                    if (mute) onMute(mute);
                   }}
                 />
               ) : null}

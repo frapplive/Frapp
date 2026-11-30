@@ -62,6 +62,7 @@ import type {
   ChatMessageLink,
   ChatMessageReminder,
   ChatMessageReport,
+  ChatMute,
   ChatNotificationPreference,
   ChatPushDispatch,
   ChatScheduledMessage,
@@ -280,6 +281,7 @@ export interface Database {
       chat_message_reminders: TableDefinition<ChatMessageReminder>;
       chat_message_reports: TableDefinition<ChatMessageReport>;
       chat_messages: TableDefinition<ChatMessage>;
+      chat_mutes: TableDefinition<ChatMute>;
       chat_notification_preferences: TableDefinition<ChatNotificationPreference>;
       chat_push_dispatches: TableDefinition<ChatPushDispatch>;
       chat_scheduled_messages: TableDefinition<ChatScheduledMessage>;

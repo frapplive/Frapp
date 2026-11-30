@@ -1,4 +1,4 @@
-import { app, Menu, type MenuItemConstructorOptions } from "electron";
+import { app, Menu, type MenuItemConstructorOptions, type WebContents } from "electron";
 
 /**
  * The application menu. macOS needs one for Copy, Paste and Undo to work at
@@ -9,6 +9,12 @@ import { app, Menu, type MenuItemConstructorOptions } from "electron";
 export function installAppMenu(options: {
   isPackaged: boolean;
   showWindow: () => void;
+  /**
+   * The web app's page. Reload, zoom and the developer tools act on it by
+   * hand: the roles of those names act on the window's own page, which is
+   * only the title strip (`shared/title-strip.ts`).
+   */
+  appContents: () => WebContents | null;
   onChange: () => void;
   /** The self-update rows (`updater.ts`); none where the build doesn't update. */
   updateItems: () => MenuItemConstructorOptions[];
@@ -20,12 +26,20 @@ export function installAppMenu(options: {
   const loginItem = openAtLoginItem(options.onChange);
   const login: MenuItemConstructorOptions[] = loginItem ? [loginItem, { type: "separator" }] : [];
   const view: MenuItemConstructorOptions[] = [
-    { role: "reload" },
-    ...(options.isPackaged ? [] : [{ role: "toggleDevTools" } as const]),
+    { label: "Reload", accelerator: "CmdOrCtrl+R", click: () => options.appContents()?.reload() },
+    ...(options.isPackaged
+      ? []
+      : [
+          {
+            label: "Toggle Developer Tools",
+            accelerator: isMac ? "Alt+Command+I" : "Ctrl+Shift+I",
+            click: () => options.appContents()?.toggleDevTools(),
+          },
+        ]),
     { type: "separator" },
-    { role: "resetZoom" },
-    { role: "zoomIn" },
-    { role: "zoomOut" },
+    { label: "Actual Size", accelerator: "CmdOrCtrl+0", click: () => zoom(options.appContents(), null) },
+    { label: "Zoom In", accelerator: "CmdOrCtrl+Plus", click: () => zoom(options.appContents(), 0.5) },
+    { label: "Zoom Out", accelerator: "CmdOrCtrl+-", click: () => zoom(options.appContents(), -0.5) },
     { type: "separator" },
     { role: "togglefullscreen" },
   ];
@@ -61,6 +75,12 @@ export function installAppMenu(options: {
     },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+/** Step the page's zoom, or put it back to actual size with `null`. */
+function zoom(contents: WebContents | null, step: number | null): void {
+  if (contents === null) return;
+  contents.setZoomLevel(step === null ? 0 : contents.getZoomLevel() + step);
 }
 
 const HIDDEN_FLAG = "--hidden";

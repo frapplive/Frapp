@@ -168,6 +168,15 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "Time out members",
     "Stop a member ranked below them from posting or reacting in channels for up to a week. DMs aren't affected.",
   ),
+  // Chat mutes (#6334; Winston's ask, 2026-11-30): one channel, until
+  // unmuted. Its own switch beside timeouts, so a chapter can give one
+  // without the other.
+  chapterPermission(
+    "members:mute",
+    "members",
+    "Mute members",
+    "Stop a member ranked below them from posting or reacting in one channel until they're unmuted. DMs aren't affected.",
+  ),
   chapterPermission(
     "channels:create",
     "chat",
@@ -485,6 +494,8 @@ export const COUNCIL_SHARED_PERMISSIONS: ReadonlySet<string> = new Set([
   "members:remove",
   // Chat timeouts (#6006): a council's channels are chat like a chapter's.
   "members:timeout",
+  // Chat mutes (#6334), likewise.
+  "members:mute",
   "channels:create",
   "channels:manage",
   "events:create",
