@@ -620,7 +620,7 @@ Both renderers apply it, from `packages/chat-core/src/markdown-parse-budget.ts`.
   An attachment whose declared type is on `isViewableImage`'s raster list (`@repo/chat-core/attachments`: JPEG, PNG, GIF, WebP, BMP) previews inline, and clicking or tapping it opens it large.
   Both clients open it full screen, with no card around the image and no filename drawn: web over a dim backdrop, with the filename as the image's accessible name; mobile in the shared photo pager (below).
   Every control is an icon with no words: close, download or share sit together in the top corner, and on web the step arrows (when the message has more than one image) sit at the sides (2026-11-05).
-  Mobile's step arrows sat at the bottom until it moved onto the photo pager, which steps by a sideways swipe (Changed in #PRNUM by gampheadband, 2026-11-30).
+  Mobile's step arrows sat at the bottom until it moved onto the photo pager, which steps by a sideways swipe (Changed in #6418 by gampheadband, 2026-11-30).
   Web draws the image at its own size, shrunk to fit and never enlarged past it; mobile fits it to the screen, as a phone's photo viewer does, and pinch zooms from there.
   Web's viewer (`apps/web/components/chat/image-viewer.tsx`, built on the full-screen frame `apps/web/components/shared/media-viewer.tsx` that chapter documents also open in, [chapter-docs § Preview](../chapter-docs.md#preview)) is hosted by the timeline above its virtualized rows so a row scrolling away can't take it with it.
   Esc, a press on the backdrop (one that starts and ends there) or the close icon dismisses it;

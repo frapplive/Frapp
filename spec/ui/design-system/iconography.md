@@ -307,7 +307,7 @@ with `ChevronLeft` and `ChevronRight`, as §6.2.2's furniture rule says.
 
 The pager steps by a sideways swipe, so it draws no chevrons; chat's viewer
 drew `ChevronGlyph` as its previous and next image at the bottom until it
-moved onto the pager (Changed in #PRNUM by gampheadband, 2026-11-30).
+moved onto the pager (Changed in #6418 by gampheadband, 2026-11-30).
 
 ### 6.1.5 Mobile control glyphs (stroke recipe, shipped)
 
