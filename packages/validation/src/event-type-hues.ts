@@ -1,6 +1,5 @@
 import {
   ROLE_COLOR_PALETTE,
-  roleColor,
   type RoleColorHex,
   type RoleColorKey,
 } from "./role-colors";
@@ -24,16 +23,28 @@ export const EVENT_TYPE_HUE_KEYS = [
   "slate",
 ] as const satisfies readonly RoleColorKey[];
 
-/** The six hues as stored (`#RRGGBB`), as the API validates them. */
-export const EVENT_TYPE_HUES: readonly RoleColorHex[] =
-  EVENT_TYPE_HUE_KEYS.map(roleColor);
+/**
+ * The six hues as stored (`#RRGGBB`), as the API validates them, in
+ * {@link EVENT_TYPE_HUE_KEYS}' order. Spelled out so the contract's enum is
+ * exact; `event-type-hues.spec.ts` holds them to the palette.
+ */
+export const EVENT_TYPE_HUES = [
+  "#F2994A",
+  "#8FA8FF",
+  "#3DD6C4",
+  "#C5E06A",
+  "#D9B99B",
+  "#A9B4C2",
+] as const satisfies readonly RoleColorHex[];
 
-const BY_UPPER = new Map<string, RoleColorHex>(
+export type EventTypeHue = (typeof EVENT_TYPE_HUES)[number];
+
+const BY_UPPER = new Map<string, EventTypeHue>(
   EVENT_TYPE_HUES.map((hex) => [hex.toUpperCase(), hex]),
 );
 
 /** The stored hex as the list spells it, or null for anything else. */
-export function eventTypeHueOrNull(value: unknown): RoleColorHex | null {
+export function eventTypeHueOrNull(value: unknown): EventTypeHue | null {
   return typeof value === "string"
     ? (BY_UPPER.get(value.toUpperCase()) ?? null)
     : null;
@@ -64,9 +75,9 @@ export interface EventTypeHueSource {
  */
 export function eventTypeHues(
   types: readonly EventTypeHueSource[],
-): Map<string, RoleColorHex> {
-  const hues = new Map<string, RoleColorHex>();
-  const taken = new Set<RoleColorHex>();
+): Map<string, EventTypeHue> {
+  const hues = new Map<string, EventTypeHue>();
+  const taken = new Set<EventTypeHue>();
   for (const type of types) {
     const picked = eventTypeHueOrNull(type.color);
     if (picked) {

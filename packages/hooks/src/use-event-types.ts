@@ -1,9 +1,12 @@
 "use client";
 
+import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { eventTypeHues, type EventTypeHue } from "@repo/validation";
 import type { components } from "@repo/api-sdk";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { eventsQueryKey } from "./use-events";
+import { NOTIFICATION_TILE_HUE } from "./notification-rows";
 
 /** One of the chapter's event types, as `GET /v1/event-types` serves it. */
 export type EventType = components["schemas"]["EventTypeDto"];
@@ -13,6 +16,8 @@ export type EventTypeFields = {
   name: string;
   point_value: number;
   is_mandatory: boolean;
+  /** One of `EVENT_TYPE_HUES`; null goes back to the derived hue (#5311). */
+  color?: EventTypeHue | null;
 };
 
 const eventTypesKey = (chapterId: string | null | undefined) =>
@@ -107,4 +112,21 @@ export function useDeleteEventType() {
         queryClient.invalidateQueries({ queryKey: eventsQueryKey(chapterId) }),
       ]),
   });
+}
+
+/**
+ * The hue an event leads with on Activity and the Calendar (#5311): its
+ * type's, picked or derived (`eventTypeHues`), or the Events kind's sky when
+ * it has no type, the type list hasn't loaded, or it can't be read.
+ * `foundations.md` § A place's hue: a hue names a kind, never a state.
+ */
+export function useEventHue(): (eventTypeId: string | null | undefined) => string {
+  const { data } = useEventTypes();
+  const hues = useMemo(() => eventTypeHues(data ?? []), [data]);
+  return useCallback(
+    (eventTypeId) =>
+      (eventTypeId ? hues.get(eventTypeId) : undefined) ??
+      NOTIFICATION_TILE_HUE.events,
+    [hues],
+  );
 }

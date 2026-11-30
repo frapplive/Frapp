@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { Check } from "lucide-react";
 import {
   useCreateEventType,
   useDeleteEventType,
@@ -15,6 +16,10 @@ import {
   EVENT_FORM_PLACEHOLDERS,
   EVENT_FORM_ROW_LABELS,
   EVENT_TYPE_DELETE_CONSEQUENCE,
+  EVENT_TYPE_HUES,
+  eventTypeHueLabel,
+  eventTypeHues,
+  type EventTypeHue,
   EVENT_TYPE_NAME_MAX_LENGTH,
   EVENT_TYPE_POINTS_INVALID,
   EVENT_TYPES_MAX,
@@ -32,7 +37,8 @@ import {
 } from "@/components/events/event-form-rows";
 import { Label } from "@/components/ui/label";
 import { SegmentedChoice } from "@/components/ui/segmented";
-import { guardIntDraft } from "@/lib/utils";
+import { FOCUS_RING } from "@/components/ui/focus";
+import { cn, guardIntDraft } from "@/lib/utils";
 
 /**
  * The Type row of the event form (`spec/behavior/events.md` § Event types,
@@ -87,6 +93,7 @@ export function EventTypeRow({
   // A chapter with no types and nobody to make them sees no row at all.
   if (!canManage && types.length === 0) return null;
   const held = types.find((type) => type.id === value) ?? null;
+  const hues = eventTypeHues(types);
 
   return (
     <PropertyRow glyph="type" label={EVENT_FORM_ROW_LABELS.type}>
@@ -121,6 +128,7 @@ export function EventTypeRow({
                 <EventTypeEdit
                   key={type.id}
                   type={type}
+                  hue={hues.get(type.id) ?? null}
                   handle={handle}
                   held={type.id === value}
                   onDeleted={() => onPick(null)}
@@ -156,11 +164,14 @@ const ATTENDANCE_OPTIONS = [
  */
 function EventTypeEdit({
   type,
+  hue,
   handle,
   held,
   onDeleted,
 }: {
   type: EventType;
+  /** The hue it wears now: picked, or the chapter's next unused (#5311). */
+  hue: EventTypeHue | null;
   handle: TypeEditorHandle;
   /** Whether the form holds this type. */
   held: boolean;
@@ -171,20 +182,29 @@ function EventTypeEdit({
   const [name, setName] = useState(type.name);
   const [points, setPoints] = useState(String(type.point_value));
   const [required, setRequired] = useState(type.is_mandatory);
+  // Unchanged until the officer picks one, so a derived hue isn't stored by
+  // a save of the name alone.
+  const [color, setColor] = useState<EventTypeHue | null>(null);
   const tidy = tidyTypeName(name);
   const editor = useTypeEditor({
     handle,
     changed:
       tidy !== type.name ||
       points.trim() !== String(type.point_value) ||
-      required !== type.is_mandatory,
+      required !== type.is_mandatory ||
+      (color !== null && color !== hue),
     save: async () => {
       if (!tidy) return TYPE_NAME_REQUIRED;
       const pointValue = eventTypePoints(points);
       if (pointValue === undefined) return EVENT_TYPE_POINTS_INVALID;
       await updateType.mutateAsync({
         id: type.id,
-        body: { name: tidy, point_value: pointValue, is_mandatory: required },
+        body: {
+          name: tidy,
+          point_value: pointValue,
+          is_mandatory: required,
+          ...(color !== null && color !== hue ? { color } : {}),
+        },
       });
       return null;
     },
@@ -238,6 +258,84 @@ function EventTypeEdit({
         onChange={(next) => setRequired(next === "required")}
         fill
       />
+      <EventTypeHueSwatches
+        idBase={idBase}
+        value={color ?? hue}
+        onPick={(next) => {
+          editor.clearError();
+          setColor(next);
+        }}
+      />
     </TypeEditPane>
+  );
+}
+
+/**
+ * The type's hue (#5311): the six event-type hues as swatches, the one it
+ * wears ringed. Its events lead with it on Activity and the Calendar. The
+ * swatch is the role colour picker's and the accent picker's shape
+ * (`accent-swatches.tsx`), at the small size a menu pane fits.
+ */
+function EventTypeHueSwatches({
+  idBase,
+  value,
+  onPick,
+}: {
+  idBase: string;
+  value: string | null;
+  onPick: (hex: EventTypeHue) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <span id={`${idBase}-hue`} className="w-16 shrink-0 text-sm font-semibold leading-none">
+        Color
+      </span>
+      <div
+        role="group"
+        aria-labelledby={`${idBase}-hue`}
+        className="flex flex-wrap gap-1"
+      >
+        {EVENT_TYPE_HUES.map((hex) => {
+          const selected = value?.toUpperCase() === hex.toUpperCase();
+          const label = eventTypeHueLabel(hex) ?? hex;
+          return (
+            <button
+              key={hex}
+              type="button"
+              aria-pressed={selected}
+              aria-label={label}
+              title={label}
+              data-hue={hex}
+              onClick={() => onPick(hex)}
+              className={cn(
+                "group flex size-control-row items-center justify-center rounded-full pointer-coarse:size-11",
+                FOCUS_RING,
+              )}
+            >
+              <span
+                className={cn(
+                  "flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors",
+                  selected
+                    ? "border-foreground"
+                    : "border-transparent group-hover:border-input",
+                )}
+              >
+                <span
+                  className="flex h-4 w-4 items-center justify-center rounded-full"
+                  style={{ backgroundColor: hex }}
+                >
+                  {selected ? (
+                    <Check
+                      className="h-3 w-3 text-background"
+                      aria-hidden
+                    />
+                  ) : null}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }

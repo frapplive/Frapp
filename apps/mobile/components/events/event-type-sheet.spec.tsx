@@ -48,6 +48,7 @@ const TYPES = [
     name: "Chapter meeting",
     point_value: 10,
     is_mandatory: true,
+    color: null,
     position: 0,
     created_at: "",
     updated_at: "",
@@ -58,6 +59,7 @@ const TYPES = [
     name: "Social",
     point_value: 0,
     is_mandatory: false,
+    color: null,
     position: 1,
     created_at: "",
     updated_at: "",
@@ -258,6 +260,32 @@ describe("EventTypeSheet", () => {
     });
     // Back on the list.
     expect(screenText(tree)).toContain("No type");
+  });
+
+  it("picks a type's colour, ringing the derived one until then (#5311)", async () => {
+    const tree = render(vi.fn());
+    act(() => pressable(tree, "Edit Social").props.onPress());
+    const swatch = (label: string) =>
+      tree.root.find(
+        (node) =>
+          node.props.accessibilityLabel === label &&
+          node.props.accessibilityRole === "radio",
+      );
+    // Social is second in the list, so it wears the second hue.
+    expect(swatch("Periwinkle").props.accessibilityState).toEqual({
+      selected: true,
+    });
+    act(() => swatch("Teal").props.onPress());
+    await act(async () => pressable(tree, "Back to types").props.onPress());
+    expect(mockUpdate).toHaveBeenCalledWith({
+      id: "t-2",
+      body: {
+        name: "Social",
+        point_value: 0,
+        is_mandatory: false,
+        color: "#3DD6C4",
+      },
+    });
   });
 
   it("leaves an unchanged type without saving", async () => {

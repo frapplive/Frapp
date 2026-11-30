@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  EVENT_TYPE_HUE_KEYS,
   EVENT_TYPE_HUES,
   eventTypeHueLabel,
   eventTypeHueOrNull,
@@ -12,7 +13,7 @@ describe("EVENT_TYPE_HUES", () => {
     for (const key of ["sky", "green", "violet", "rose"] as const) {
       expect(EVENT_TYPE_HUES).not.toContain(roleColor(key));
     }
-    expect(EVENT_TYPE_HUES).toHaveLength(6);
+    expect(EVENT_TYPE_HUES).toEqual(EVENT_TYPE_HUE_KEYS.map(roleColor));
   });
 });
 
