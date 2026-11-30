@@ -34,6 +34,7 @@ vi.mock("@repo/hooks", async () => {
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
   return {
     ...actual,
+    useAutoplayGifs: () => true,
     useChannels: () => ({ data: CHANNELS, isPending: false }),
     useMessageAttachments: () => ({
       isPending: false,

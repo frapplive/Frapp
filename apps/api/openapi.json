@@ -30667,6 +30667,10 @@
           "read_receipts": {
             "type": "boolean",
             "description": "Read receipts on direct messages (#5519). `true` until the member turns them off."
+          },
+          "autoplay_gifs": {
+            "type": "boolean",
+            "description": "Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped."
           }
         },
         "required": [
@@ -30678,7 +30682,8 @@
           "status_expires_at",
           "custom_status",
           "custom_status_expires_at",
-          "read_receipts"
+          "read_receipts",
+          "autoplay_gifs"
         ]
       },
       "UpdateUserSettingsDto": {
@@ -30741,6 +30746,10 @@
           "read_receipts": {
             "type": "boolean",
             "description": "Read receipts on direct messages (#5519). Off is two-way: the member's reads are not reported to anyone, and they are told about no one's. Null or absent leaves it as it is."
+          },
+          "autoplay_gifs": {
+            "type": "boolean",
+            "description": "Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is."
           }
         }
       },
