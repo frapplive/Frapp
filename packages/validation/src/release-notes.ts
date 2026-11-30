@@ -986,6 +986,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
 const EMOJI = /\p{Extended_Pictographic}/u;
 // Leaks members should never read: issue/PR numbers, versions, Signet.
 const INTERNALS = /#\d|\bv?\d+\.\d+\.\d+\b|signet|\bPR\b|\bOTA\b|\bAPI\b/i;
+// Spec ids: screen ids (s05) and feature codes (F12). Case-sensitive, so a
+// line saying "F keys" or "S10" is left alone.
+const SPEC_IDS = /\bs\d{2}\b|\bF\d+\b/;
 
 /**
  * What's wrong with one line (or a title) by the writing rules a machine can
@@ -1001,6 +1004,7 @@ export function releaseNoteLineProblem(line: string): string | null {
   if (EMOJI.test(line)) return "has an emoji";
   if (INTERNALS.test(line))
     return "names an issue number, a version or an internal term";
+  if (SPEC_IDS.test(line)) return "names a screen id or a feature code";
   if (line.includes("\u2014")) return "has an em dash";
   return null;
 }
