@@ -12,3 +12,13 @@
  */
 export const DOCUMENTS_TYPE_PARAM = "type";
 export const MINUTES_TYPE_PARAM_VALUE = "minutes";
+
+/**
+ * What Documents says opened on the Minutes file type with none posted yet
+ * (#6281): the phone's `PlaceEmptyState` draws the title over the body, and
+ * web's one line reads them as two sentences, so both apps say the same.
+ */
+export const MINUTES_EMPTY_COPY = {
+  title: "No minutes yet",
+  body: "Posted minutes are filed here.",
+} as const;

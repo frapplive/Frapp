@@ -111,6 +111,7 @@ import {
   SectionHeader,
 } from "@/components/list-section";
 import { InlineNote } from "@/components/inline-note";
+import { useMinutesEmptyState } from "@/components/minutes/minutes-empty-state";
 import { ErrorState, SkeletonRegion } from "@/components/state-block";
 import {
   LEAD_TILE_GLYPH,
@@ -346,6 +347,9 @@ export default function DocumentsScreen() {
     message: string;
   } | null>(null);
   const canManage = can("chapter_docs:manage", usePermissionList());
+  // The empty Minutes view's New minutes (#6281); its sheets stay mounted with
+  // the screen, below, so a row arriving mid-flow doesn't take them away.
+  const minutesEmpty = useMinutesEmptyState();
   // A folder's long press, spoken: Star, and Pin for an officer.
   const folderHint = canManage ? "Star or pin" : "Star or unstar";
 
@@ -949,19 +953,15 @@ export default function DocumentsScreen() {
       // Uploading lives on the screen's + (writing.md § Chapter Documents).
       // The Minutes filter alone, where the Minutes screen and a minutes
       // page's back land (#5949): a chapter with none filed has nothing
-      // filtered out, so say what goes here. Minutes start from the + menu
-      // or the event, as before.
+      // filtered out, so it says what will be filed here and, to a member
+      // who records minutes, offers the +'s New minutes (#6281).
       if (
         kind === "minutes" &&
         !folder &&
         !deferredSearch &&
         narrowing.length === 1
       ) {
-        return (
-          <InlineNote>
-            No minutes yet. Posted minutes are filed here.
-          </InlineNote>
-        );
+        return minutesEmpty.emptyState;
       }
       if (filtering) {
         const what = deferredSearch ? `“${deferredSearch}”` : "these filters";
@@ -1304,6 +1304,7 @@ export default function DocumentsScreen() {
             keptDraft="documents-upload"
           />
         ) : null}
+        {minutesEmpty.sheets}
       </ScreenShell>
     </ScreenScrollWatchProvider>
   );
