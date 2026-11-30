@@ -15776,7 +15776,9 @@ export interface components {
             status: string;
             /** @description The proposal, when `proposed`. Only the caller can open it. Confirm it with `POST /v1/ai/suggestions/{id}/accept`, or drop it with `.../dismiss`. */
             suggestion: components["schemas"]["AiSuggestionDto"] | null;
-            /** @description The event already on the calendar, when `on_calendar`. */
+            /** @description When `proposed` and the chapter has met weekly under this name with no series: a second card, the same meeting repeating weekly. Only the caller can open it. Accepting either card leaves the other for the caller to dismiss; the clients dismiss it. */
+            weekly_suggestion: components["schemas"]["AiSuggestionDto"] | null;
+            /** @description The event already on the calendar, when `on_calendar`: near the time the message names, or of the same name on that day at another time. */
             event: components["schemas"]["ChatHintEventDto"] | null;
         };
         ChatCatchUpUnreadDto: {

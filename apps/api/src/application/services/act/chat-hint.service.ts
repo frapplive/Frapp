@@ -18,7 +18,7 @@ import { ChannelAccessService } from '../channel-access.service';
 import { EventService } from '../event.service';
 import { ActAudienceResolver, type AudienceOptions } from './act-audience';
 import { ActPlanSchema, type ActPlan } from './act-prompt';
-import { ActService, type ActMember } from './act.service';
+import { ActService, type ActMember, type ChatHintOffer } from './act.service';
 import {
   CHAT_HINT_EVENT_NAMES_MAX,
   CHAT_HINT_NO_EVENT,
@@ -26,6 +26,7 @@ import {
   chatHintKey,
   chatHintMessage,
   chatHintSystem,
+  chatHintWeeklyKey,
 } from './chat-hint-prompt';
 
 const MINUTE_MS = 60_000;
@@ -37,6 +38,12 @@ const SAME_TIME_WINDOW_MS = 2 * HOUR_MS;
 const EVENT_NAMES_BACK_DAYS = 120;
 /** And how far ahead. */
 const EVENT_NAMES_AHEAD_DAYS = 60;
+/** How many past meetings, a week apart, make a weekly habit (#6300). */
+const WEEKLY_HABIT_MEETINGS = 3;
+/** How far "a week apart" may drift: a DST change moves a UTC gap an hour. */
+const WEEK_DRIFT_MS = 2 * HOUR_MS;
+/** The last of those meetings is this recent, or the habit is over. */
+const WEEKLY_HABIT_RECENT_DAYS = 28;
 /** Message kinds a hint reads: a member's own words, plain or announced. */
 const READ_KINDS = new Set<string | null | undefined>([
   undefined,
@@ -54,7 +61,15 @@ export interface ChatHintEvent {
 }
 
 export type ChatHintResult =
-  | { status: 'proposed'; suggestion: AiSuggestion }
+  | {
+      status: 'proposed';
+      suggestion: AiSuggestion;
+      /**
+       * The same meeting repeating weekly, when the chapter has met weekly
+       * under its name with no series (#6300); else null.
+       */
+      weekly: AiSuggestion | null;
+    }
   | { status: 'on_calendar'; event: ChatHintEvent }
   | { status: 'none' };
 
@@ -81,7 +96,12 @@ const NONE: ChatHintResult = { status: 'none' };
  *    caps first. Its answer is Ask's plan, drafted by Ask's `create_event`.
  * 5. **The calendar first.** An event the member can see near that time
  *    whose name, or invited role, matches is "on the calendar"; nothing is
- *    proposed.
+ *    proposed. So is one of the same name on the same day at another time
+ *    (a series' meeting moved this week, #6300): the member opens it to
+ *    move it.
+ * 5a. **A weekly habit** (#6300). When the chapter has met under that name a
+ *    week apart on that weekday, three times running and lately, with no
+ *    series, a second card offers the same meeting repeating weekly.
  * 6. **A card only they can open,** keyed to the message, gone in a day.
  *    It is never posted into chat.
  */
@@ -116,11 +136,7 @@ export class ChatHintService {
       'new_event',
       key,
     );
-    if (earlier) {
-      return earlier.status === 'pending'
-        ? { status: 'proposed', suggestion: earlier }
-        : NONE;
-    }
+    if (earlier) return this.answerFrom(earlier, member, message.id);
 
     const offer = await this.act.chatHintOffer(member);
     if (!offer) return NONE;
@@ -129,7 +145,8 @@ export class ChatHintService {
       groups: false,
     });
     const mentioned = mentionedAudience(message.content, options);
-    const eventNames = await this.recentEventNames(member, now);
+    const recent = await this.recentEvents(member, now);
+    const eventNames = namesOf(recent);
     const read = await this.read(
       member,
       message.content,
@@ -147,9 +164,7 @@ export class ChatHintService {
     // else.
     const known = new Set(eventNames.map(plainName));
     const isNew = !known.has(plainName(plan.title ?? ''));
-    const draft = await this.act.draftChatHint(
-      member,
-      offer,
+    const drafted: ActPlan =
       isNew && mentioned.length > 0
         ? {
             ...plan,
@@ -160,19 +175,14 @@ export class ChatHintService {
               everyone_else: 'not_invited',
             },
           }
-        : plan,
-      now,
-    );
+        : plan;
+    const draft = await this.act.draftChatHint(member, offer, drafted, now);
     if (draft.status !== 'draft') return NONE;
 
     const start = readStart(draft.payload);
     if (!start) return NONE;
-    const existing = await this.onCalendar(
-      member,
-      start,
-      readName(draft.payload),
-      mentioned,
-    );
+    const name = readName(draft.payload);
+    const existing = await this.onCalendar(member, start, name, mentioned);
     if (existing) {
       return {
         status: 'on_calendar',
@@ -185,6 +195,7 @@ export class ChatHintService {
       };
     }
 
+    let suggestion: AiSuggestion;
     try {
       const outcome = await this.act.proposeChatHint(
         offer.tool,
@@ -192,11 +203,11 @@ export class ChatHintService {
         member,
         key,
       );
-      return outcome.status === 'proposed'
-        ? { status: 'proposed', suggestion: outcome.suggestion }
-        : NONE;
+      if (outcome.status !== 'proposed') return NONE;
+      suggestion = outcome.suggestion;
     } catch (error) {
-      // Two asks for one message at once: the second finds the first's card.
+      // Two asks for one message at once: the second finds the first's
+      // card, and the first offers the weekly one.
       if (!isUniqueViolation(error)) throw error;
       const first = await this.suggestions.findRequestKeyed(
         member.chapterId,
@@ -204,10 +215,88 @@ export class ChatHintService {
         'new_event',
         key,
       );
-      return first?.status === 'pending'
-        ? { status: 'proposed', suggestion: first }
-        : NONE;
+      return first ? this.answerFrom(first, member, message.id) : NONE;
     }
+
+    // The repeat comes from the chapter's own records, never the reading:
+    // a message that said one already has it on the first card.
+    const weekly =
+      !plan.repeats &&
+      name !== null &&
+      weeklyHabit(recent, name, start, member.timeZone, now)
+        ? await this.proposeWeekly(
+            member,
+            offer,
+            drafted,
+            name,
+            message.id,
+            now,
+          )
+        : null;
+    return { status: 'proposed', suggestion, weekly };
+  }
+
+  /** What an earlier reading of this message left: its cards, if waiting. */
+  private async answerFrom(
+    first: AiSuggestion,
+    member: ActMember,
+    messageId: string,
+  ): Promise<ChatHintResult> {
+    if (first.status !== 'pending') return NONE;
+    return {
+      status: 'proposed',
+      suggestion: first,
+      weekly: await this.pendingWeekly(member, messageId),
+    };
+  }
+
+  /**
+   * The weekly card: the same plan drafted again with Ask's weekly repeat,
+   * so it is what the event form's Weekly makes. Keyed apart from the first
+   * card. One that comes out under another name is not offered.
+   */
+  private async proposeWeekly(
+    member: ActMember,
+    offer: ChatHintOffer,
+    plan: ActPlan,
+    name: string,
+    messageId: string,
+    now: Date,
+  ): Promise<AiSuggestion | null> {
+    const draft = await this.act.draftChatHint(
+      member,
+      offer,
+      { ...plan, repeats: 'weekly' },
+      now,
+    );
+    if (draft.status !== 'draft' || readName(draft.payload) !== name) {
+      return null;
+    }
+    try {
+      const outcome = await this.act.proposeChatHint(
+        offer.tool,
+        draft,
+        member,
+        chatHintWeeklyKey(messageId),
+      );
+      return outcome.status === 'proposed' ? outcome.suggestion : null;
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      return this.pendingWeekly(member, messageId);
+    }
+  }
+
+  private async pendingWeekly(
+    member: ActMember,
+    messageId: string,
+  ): Promise<AiSuggestion | null> {
+    const weekly = await this.suggestions.findRequestKeyed(
+      member.chapterId,
+      member.userId,
+      'new_event',
+      chatHintWeeklyKey(messageId),
+    );
+    return weekly?.status === 'pending' ? weekly : null;
   }
 
   private isReadable(message: ChatMessage, userId: string, now: Date) {
@@ -224,35 +313,16 @@ export class ChatHintService {
     return chatHintGate(message.content ?? '');
   }
 
-  /** The names of events the member can see, most recent first, once each. */
-  private async recentEventNames(
-    member: ActMember,
-    now: Date,
-  ): Promise<string[]> {
-    const events = await this.events.findByChapter(
-      member.chapterId,
-      member.userId,
-      {
-        endsAfter: new Date(
-          now.getTime() - EVENT_NAMES_BACK_DAYS * DAY_MS,
-        ).toISOString(),
-        startsBefore: new Date(
-          now.getTime() + EVENT_NAMES_AHEAD_DAYS * DAY_MS,
-        ).toISOString(),
-      },
-    );
-    const seen = new Set<string>();
-    const names: string[] = [];
-    for (const event of [...events].sort(
-      (a, b) => Date.parse(b.start_time) - Date.parse(a.start_time),
-    )) {
-      const key = plainName(event.name);
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      names.push(event.name);
-      if (names.length >= CHAT_HINT_EVENT_NAMES_MAX) break;
-    }
-    return names;
+  /** The events the member can see, from four months back to two ahead. */
+  private recentEvents(member: ActMember, now: Date): Promise<Event[]> {
+    return this.events.findByChapter(member.chapterId, member.userId, {
+      endsAfter: new Date(
+        now.getTime() - EVENT_NAMES_BACK_DAYS * DAY_MS,
+      ).toISOString(),
+      startsBefore: new Date(
+        now.getTime() + EVENT_NAMES_AHEAD_DAYS * DAY_MS,
+      ).toISOString(),
+    });
   }
 
   /**
@@ -307,6 +377,9 @@ export class ChatHintService {
    * An event the member can see within two hours of `start` that is this
    * one: the same name (or one holding the other), or one that invites a
    * role the message mentioned, or one whose name holds that role's name.
+   * Failing that, one of the same name on the same day at another time: a
+   * series' meeting moved this week, or the member's time is the one that's
+   * off. Either way it is that meeting, opened to move it (#6300).
    */
   private async onCalendar(
     member: ActMember,
@@ -314,16 +387,13 @@ export class ChatHintService {
     name: string | null,
     mentioned: readonly MentionedEntry[],
   ): Promise<Event | null> {
+    // A day either side covers the member's whole local day in any zone.
     const nearby = await this.events.findByChapter(
       member.chapterId,
       member.userId,
       {
-        endsAfter: new Date(
-          start.getTime() - SAME_TIME_WINDOW_MS,
-        ).toISOString(),
-        startsBefore: new Date(
-          start.getTime() + SAME_TIME_WINDOW_MS,
-        ).toISOString(),
+        endsAfter: new Date(start.getTime() - DAY_MS).toISOString(),
+        startsBefore: new Date(start.getTime() + DAY_MS).toISOString(),
       },
     );
     const roleIds = new Set(mentioned.flatMap((entry) => entry.roleIds));
@@ -346,14 +416,90 @@ export class ChatHintService {
         ...(event.optional_role_ids ?? []),
       ].some((id) => roleIds.has(id));
     });
-    return (
-      matches.sort(
-        (a, b) =>
-          Math.abs(Date.parse(a.start_time) - start.getTime()) -
-          Math.abs(Date.parse(b.start_time) - start.getTime()),
-      )[0] ?? null
-    );
+    const day = localDateIn(start, member.timeZone);
+    const sameDay = nearby.filter((event) => {
+      const theirs = plainName(event.name);
+      return (
+        wanted !== '' &&
+        theirs !== '' &&
+        namesOverlap(wanted, theirs) &&
+        localDateIn(new Date(event.start_time), member.timeZone) === day
+      );
+    });
+    return closestTo(start, matches) ?? closestTo(start, sameDay);
   }
+}
+
+function closestTo(start: Date, events: Event[]): Event | null {
+  return (
+    [...events].sort(
+      (a, b) =>
+        Math.abs(Date.parse(a.start_time) - start.getTime()) -
+        Math.abs(Date.parse(b.start_time) - start.getTime()),
+    )[0] ?? null
+  );
+}
+
+/** The events' names, most recent first, once each, for the reading. */
+function namesOf(events: readonly Event[]): string[] {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const event of [...events].sort(
+    (a, b) => Date.parse(b.start_time) - Date.parse(a.start_time),
+  )) {
+    const key = plainName(event.name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    names.push(event.name);
+    if (names.length >= CHAT_HINT_EVENT_NAMES_MAX) break;
+  }
+  return names;
+}
+
+/**
+ * Whether the chapter meets weekly under `name` without a series (#6300):
+ * no event of that name repeats or belongs to a series, and the last
+ * {@link WEEKLY_HABIT_MEETINGS} before `start` fell a week apart, on
+ * `start`'s weekday in the member's zone, the last of them lately.
+ */
+export function weeklyHabit(
+  events: readonly Event[],
+  name: string,
+  start: Date,
+  timeZone: string,
+  now: Date,
+): boolean {
+  const wanted = plainName(name);
+  if (!wanted) return false;
+  const same = events.filter((event) => {
+    const theirs = plainName(event.name);
+    return theirs !== '' && namesOverlap(wanted, theirs);
+  });
+  if (same.some((event) => event.recurrence_rule || event.parent_event_id)) {
+    return false;
+  }
+  const past = same
+    .map((event) => Date.parse(event.start_time))
+    .filter((at) => Number.isFinite(at) && at < start.getTime())
+    .sort((a, b) => b - a)
+    .slice(0, WEEKLY_HABIT_MEETINGS);
+  if (past.length < WEEKLY_HABIT_MEETINGS) return false;
+  if (now.getTime() - past[0] > WEEKLY_HABIT_RECENT_DAYS * DAY_MS) {
+    return false;
+  }
+  const weekday = weekdayIn(start, timeZone);
+  for (let i = 0; i < past.length; i += 1) {
+    if (weekdayIn(new Date(past[i]), timeZone) !== weekday) return false;
+    if (i > 0 && Math.abs(past[i - 1] - past[i] - 7 * DAY_MS) > WEEK_DRIFT_MS) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function weekdayIn(at: Date, timeZone: string): number {
+  const [year, month, day] = localDateIn(at, timeZone).split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 }
 
 /** A role or tier the message mentioned, with the role ids it stands for. */

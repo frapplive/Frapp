@@ -47906,9 +47906,19 @@
               }
             ]
           },
+          "weekly_suggestion": {
+            "nullable": true,
+            "description": "When `proposed` and the chapter has met weekly under this name with no series: a second card, the same meeting repeating weekly. Only the caller can open it. Accepting either card leaves the other for the caller to dismiss; the clients dismiss it.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiSuggestionDto"
+              }
+            ]
+          },
           "event": {
             "nullable": true,
-            "description": "The event already on the calendar, when `on_calendar`.",
+            "description": "The event already on the calendar, when `on_calendar`: near the time the message names, or of the same name on that day at another time.",
             "type": "object",
             "allOf": [
               {
@@ -47920,6 +47930,7 @@
         "required": [
           "status",
           "suggestion",
+          "weekly_suggestion",
           "event"
         ]
       },
