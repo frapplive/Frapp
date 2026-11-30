@@ -15,11 +15,24 @@
 # The job calls GitHub's workflow-dispatch API, which needs a GitHub token:
 # a fine-grained personal access token, resource owner `frapplive`, only the
 # `frapplive/Frapp` repository, permission Actions: Read and write, nothing
-# else. The script asks for it without echoing it, checks it can read the
-# workflow, and hands it to curl on stdin and to gcloud through a private
-# temporary flags file, so it never sits in shell history or a process list. Cloud Scheduler stores it
-# in the job's Authorization header, readable by anyone who can view the
-# job's configuration in the prod project.
+# else. The script asks for it without echoing it, checks with GitHub that the
+# token may dispatch the workflow, and hands it to curl on stdin and to gcloud
+# through a private temporary flags file, with gcloud's output and log file
+# off, so it never sits in shell history, a process list, the terminal or a
+# log.
+#
+# What the token can do: Actions: Read and write is the narrowest permission
+# GitHub accepts for a dispatch, and it covers EVERY workflow in the
+# repository, not only this one. Its holder can start any workflow that has
+# `workflow_dispatch` (Deploy production still waits for its reviewers; a
+# workflow in the reviewer-free `automation` environment, such as the mobile
+# rollback, does not), dispatch this one with its guard-relaxing Storage
+# inputs, disable any workflow's schedule (backups and watchdogs included),
+# cancel runs and delete their logs. Cloud Scheduler stores it in the job's
+# Authorization header, readable by anyone with `cloudscheduler.jobs.get` in
+# the prod project: its owners, and anyone ever given Viewer or a Cloud
+# Scheduler role there. Keep those roles off that project, or move the token
+# behind Secret Manager first.
 #
 # Run it in Cloud Shell, signed in as an owner of the frapp.live organization,
 # once, against the prod project:
@@ -54,28 +67,38 @@ usage() {
 [[ $# -eq 1 ]] || usage
 PROJECT_ID="$1"
 
-step "Checking project $PROJECT_ID"
-PROJECT_NAME="$(gcloud projects describe "$PROJECT_ID" --format='value(name)')"
-require_project_for_environment production "$PROJECT_ID" "$PROJECT_NAME"
+require_project production
 echo "\"$PROJECT_NAME\""
 
 step "Reading the GitHub token"
 echo "Paste the fine-grained token (frapplive/Frapp only, Actions: Read and write). Nothing is shown as you paste."
-read -rs TOKEN
+read -rs TOKEN || true
 echo
 [[ -n "$TOKEN" ]] || { echo "No token given." >&2; exit 1; }
 
-# The header comes in on stdin (-H @-), so the token isn't on curl's command line.
-status="$(printf 'Authorization: Bearer %s\n' "$TOKEN" | curl -s -o /dev/null -w '%{http_code}' \
+# Prove the token may dispatch, without starting a run: a dispatch on a branch
+# that doesn't exist answers 422 ("No ref found") to a token allowed to
+# dispatch, and 403 or 404 to one that isn't. A plain read would prove
+# nothing, because the repository is public. The header comes in on stdin
+# (-H @-), so the token isn't on curl's command line.
+status="$(printf 'Authorization: Bearer %s\n' "$TOKEN" | curl -sS -o /dev/null -w '%{http_code}' \
+  -X POST \
   -H @- \
   -H "Accept: application/vnd.github+json" \
   -H "X-GitHub-Api-Version: 2022-11-28" \
-  "$API")"
-if [[ "$status" != "200" ]]; then
-  echo "The token can't read $REPO's $WORKFLOW (HTTP $status). Check its resource owner is frapplive, it covers $REPO, and that an organization owner approved it if frapplive requires approval." >&2
-  exit 1
-fi
-echo "The token can read $WORKFLOW."
+  -d '{"ref":"refs/heads/backup-trigger-probe-no-such-branch"}' \
+  "$API/dispatches")" || status="000"
+case "$status" in
+  422) echo "The token may start $WORKFLOW." ;;
+  000)
+    echo "Couldn't reach api.github.com (curl's error is above). Try again." >&2
+    exit 1
+    ;;
+  *)
+    echo "GitHub refused the token (HTTP $status). It needs resource owner frapplive, repository frapplive/Frapp, and Actions: Read and write; a token waiting for the organization's approval is refused too." >&2
+    exit 1
+    ;;
+esac
 
 step "Enabling the Cloud Scheduler API"
 gc services enable cloudscheduler.googleapis.com
@@ -111,6 +134,11 @@ EOF
 fi
 unset TOKEN
 
+# gcloud prints the job it made, Authorization header included, and logs every
+# command's arguments to a file under ~/.config/gcloud/logs. --format=none and
+# CLOUDSDK_CORE_DISABLE_FILE_LOGGING keep the token out of both.
+export CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1
+
 # Cloud Scheduler replaces User-Agent with its own, which GitHub accepts, and
 # would send the body as application/octet-stream without the Content-Type
 # above. Retries: GitHub answers a dispatch with 204. A 5xx or a timeout is retried
@@ -126,7 +154,8 @@ gc scheduler jobs "$verb" http "$JOB_NAME" \
   --max-retry-attempts=3 \
   --min-backoff=300s \
   --description="Starts Nightly Backup (db-backup.yml) on $REPO. Source: scripts/gcp/backup-trigger.sh" \
-  --flags-file="$FLAGS_FILE"
+  --flags-file="$FLAGS_FILE" \
+  --format=none
 
 cat <<EOF
 

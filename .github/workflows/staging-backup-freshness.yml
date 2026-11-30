@@ -21,6 +21,10 @@ name: Staging backup freshness
 # on a night it lands first it judges the previous night's dump, and a missed
 # night still opens the alert the next day, once the last success passes 36
 # hours. Do not change `db-backup.yml` to make this job green.
+# Once Google Cloud Scheduler dispatches the run at 06:30
+# (scripts/gcp/backup-trigger.sh; docs/ops/deployment/cloud-run.md § Nightly
+# backup trigger), the late window above is only the fallback run's, and
+# this watch normally judges that same night's run.
 #
 # ── Why this job names no environment ───────────────────────────────────────
 # The dump job runs under `environment: staging`, which holds the Infisical

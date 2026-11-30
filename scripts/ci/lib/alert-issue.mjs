@@ -427,7 +427,7 @@ export async function raiseAlert({
  *   clean read closes them. "unread" is kept apart from "failed" because the
  *   callers' policies differ. Every daily watchdog goes red on it (the
  *   conformance pair, check-migration-drift, production-guardrails,
- *   production-backup-env, both backup-freshness watchdogs,
+ *   production-backup-env, the four backup-freshness watchdogs,
  *   production-release-pin, routine-heartbeat, supabase-quota and
  *   npm-audit-watch): one failed
  *   read is usually transient, but a

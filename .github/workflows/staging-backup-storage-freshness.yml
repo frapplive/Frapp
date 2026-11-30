@@ -22,6 +22,10 @@ name: Staging backup storage freshness
 # and 01:35 UTC over the same days), so on most nights it lands after the
 # mirror; on a night it lands first it judges the previous night's, and a
 # missed night still opens the alert the next day.
+# Once Google Cloud Scheduler dispatches the run at 06:30
+# (scripts/gcp/backup-trigger.sh; docs/ops/deployment/cloud-run.md § Nightly
+# backup trigger), the late window above is only the fallback run's, and
+# this watch normally judges that same night's run.
 #
 # `timeout-minutes: 60` on that job (`db-backup.yml`) is a ceiling, not a
 # duration — do not re-derive this slot from it. Do not move this watch onto

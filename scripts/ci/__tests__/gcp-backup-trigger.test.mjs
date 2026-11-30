@@ -27,14 +27,19 @@ for a in "$@"; do case "$a" in --flags-file=*) cp "\${a#--flags-file=}" "$LOG.fl
 case "$*" in
   *"projects describe"*) echo "$STUB_PROJECT_NAME" ;;
   *"scheduler jobs describe"*) [ "$STUB_EXISTS" = 1 ] || exit 1 ;;
+  *"scheduler jobs create"*|*"scheduler jobs update"*)
+    echo "file-logging-disabled=$CLOUDSDK_CORE_DISABLE_FILE_LOGGING" >> "$LOG"
+    # Real gcloud prints the job it made, headers included, unless told not to.
+    case " $* " in *" --format=none "*) ;; *) cat "$LOG.flags" ;; esac ;;
 esac
 `;
 const CURL = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$LOG.curl"
+[ "$STUB_HTTP" = fail ] && { echo "curl: (6) Could not resolve host: api.github.com" >&2; exit 6; }
 printf '%s' "$STUB_HTTP"
 `;
 
-function run({ projectName = "prod", exists = false, http = "200", token = TOKEN } = {}) {
+function run({ projectName = "prod", exists = false, http = "422", token = TOKEN } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "backup-trigger-"));
   try {
     for (const [name, body] of [["gcloud", GCLOUD], ["curl", CURL]]) {
@@ -92,6 +97,8 @@ test("the token never reaches a command line or the output", () => {
   assert.ok(!out.gcloud.includes(TOKEN), "token on a gcloud command line");
   assert.ok(!out.curl.includes(TOKEN), "token on a curl command line");
   assert.ok(out.curl.includes("-H @-"), out.curl);
+  assert.match(out.gcloud, /--format=none/);
+  assert.match(out.gcloud, /file-logging-disabled=1/);
   assert.ok(!out.stdout.includes(TOKEN) && !out.stderr.includes(TOKEN), "token printed");
   assert.match(out.flags, new RegExp(`Authorization: Bearer ${TOKEN}`));
 });
@@ -110,15 +117,33 @@ test("refuses a project that isn't prod", () => {
   assert.ok(!out.gcloud.includes("scheduler jobs"), out.gcloud);
 });
 
-test("refuses a token that can't read the workflow, before touching Cloud Scheduler", () => {
-  const out = run({ http: "404" });
+test("probes dispatch rights with a dispatch on a branch that doesn't exist, so no run starts", () => {
+  const out = run();
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.curl, /-X POST/);
+  assert.match(out.curl, /refs\/heads\/backup-trigger-probe-no-such-branch/);
+  assert.match(out.curl, /db-backup\.yml\/dispatches/);
+});
+
+for (const http of ["200", "403", "404"]) {
+  test(`refuses a token GitHub answers ${http} to, before touching Cloud Scheduler`, () => {
+    const out = run({ http });
+    assert.notEqual(out.status, 0);
+    assert.match(out.stderr, new RegExp(`HTTP ${http}`));
+    assert.ok(!out.gcloud.includes("scheduler jobs"), out.gcloud);
+  });
+}
+
+test("says so when GitHub can't be reached, instead of exiting silently", () => {
+  const out = run({ http: "fail" });
   assert.notEqual(out.status, 0);
-  assert.match(out.stderr, /HTTP 404/);
+  assert.match(out.stderr, /Couldn't reach api\.github\.com/);
   assert.ok(!out.gcloud.includes("scheduler jobs"), out.gcloud);
 });
 
 test("refuses an empty token", () => {
   const out = run({ token: "" });
+  assert.match(out.stderr, /No token given/);
   assert.notEqual(out.status, 0);
   assert.ok(!out.gcloud.includes("scheduler jobs"), out.gcloud);
 });
