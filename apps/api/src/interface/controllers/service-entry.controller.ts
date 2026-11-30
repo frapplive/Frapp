@@ -165,6 +165,7 @@ export class ServiceEntryController {
   @ApiCreatedResponse({ type: ProofUploadUrlResponseDto })
   async requestProofUploadUrl(
     @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
     @Body() dto: RequestProofUploadUrlDto,
   ): Promise<ProofUploadUrlResponseDto> {
     // Same mapping as BackworkController.requestUploadUrl (#2129) — the
@@ -174,6 +175,7 @@ export class ServiceEntryController {
     // hand-narrow `signedUrl` / `storagePath` off an untyped body.
     const ticket = await this.serviceEntryService.requestProofUploadUrl({
       chapterId,
+      userId,
       filename: dto.filename,
       contentType: dto.content_type,
       sizeBytes: dto.size_bytes,

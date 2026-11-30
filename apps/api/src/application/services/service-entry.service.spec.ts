@@ -216,7 +216,7 @@ describe('ServiceEntryService', () => {
     });
 
     it('should create entry with a valid uploaded proof_path', async () => {
-      const proofPath = 'chapters/ch-1/service/proof-1/proof.pdf';
+      const proofPath = 'chapters/ch-1/service/user-1/proof-1/proof.pdf';
       const withProof = { ...baseEntry, proof_path: proofPath };
       mockServiceEntryRepo.create.mockResolvedValue(withProof);
       mockStorageProvider.listFiles.mockResolvedValue([proofPath]);
@@ -232,7 +232,7 @@ describe('ServiceEntryService', () => {
 
       expect(mockStorageProvider.listFiles).toHaveBeenCalledWith(
         'service',
-        'chapters/ch-1/service/proof-1',
+        'chapters/ch-1/service/user-1/proof-1',
       );
       expect(mockServiceEntryRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({ proof_path: proofPath }),
@@ -270,19 +270,85 @@ describe('ServiceEntryService', () => {
             proof_path: proofPath,
           }),
         ).rejects.toThrow(
-          'proof_path must be a storage path within the chapter service-proof folder',
+          'proof_path must be a proof file you uploaded in this chapter',
         );
       }
       expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
       expect(mockStorageProvider.listFiles).not.toHaveBeenCalled();
     });
 
+    // #4550: the path must have been minted for this member. One minted for
+    // another member, uploaded but not yet on an entry (so the holder check
+    // below can't see it), is refused before storage is even listed.
+    it("should reject another member's uploaded proof_path", async () => {
+      mockStorageProvider.listFiles.mockResolvedValue([
+        'chapters/ch-1/service/user-2/proof-1/proof.pdf',
+      ]);
+
+      await expect(
+        service.create({
+          chapter_id: 'ch-1',
+          user_id: 'user-1',
+          date: '2026-02-26',
+          duration_minutes: 60,
+          description: 'Test',
+          proof_path: 'chapters/ch-1/service/user-2/proof-1/proof.pdf',
+        }),
+      ).rejects.toThrow(
+        'proof_path must be a proof file you uploaded in this chapter',
+      );
+      expect(mockServiceEntryRepo.findByProofPath).not.toHaveBeenCalled();
+      expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
+      expect(mockStorageProvider.listFiles).not.toHaveBeenCalled();
+    });
+
+    // Paths minted before #4550 sat straight under the chapter folder with no
+    // owner in them, so a new create can't tell whose they are and refuses
+    // them; entries that already hold one keep working.
+    it('should reject an ownerless proof_path from before uploads were per member', async () => {
+      await expect(
+        service.create({
+          chapter_id: 'ch-1',
+          user_id: 'user-1',
+          date: '2026-02-26',
+          duration_minutes: 60,
+          description: 'Test',
+          proof_path: 'chapters/ch-1/service/proof-1/proof.pdf',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('should accept an uppercase user id by matching the lowercased folder', async () => {
+      const proofPath = 'chapters/ch-1/service/user-a/proof-1/proof.pdf';
+      mockServiceEntryRepo.create.mockResolvedValue({
+        ...baseEntry,
+        user_id: 'USER-A',
+        proof_path: proofPath,
+      });
+      mockStorageProvider.listFiles.mockResolvedValue([proofPath]);
+
+      await service.create({
+        chapter_id: 'ch-1',
+        user_id: 'USER-A',
+        date: '2026-02-26',
+        duration_minutes: 60,
+        description: 'Test',
+        proof_path: proofPath,
+      });
+
+      expect(mockServiceEntryRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ proof_path: proofPath }),
+      );
+    });
+
     it('should reject a proof_path that traverses out of the prefix', async () => {
       for (const proofPath of [
-        'chapters/ch-1/service/../../ch-2/service/proof-1/proof.pdf',
-        'chapters/ch-1/service/./proof.pdf',
-        'chapters/ch-1/service//proof.pdf',
-        'chapters/ch-1/service/',
+        'chapters/ch-1/service/user-1/../../ch-2/service/proof-1/proof.pdf',
+        'chapters/ch-1/service/user-1/../user-2/proof-1/proof.pdf',
+        'chapters/ch-1/service/user-1/./proof.pdf',
+        'chapters/ch-1/service/user-1//proof.pdf',
+        'chapters/ch-1/service/user-1/',
       ]) {
         await expect(
           service.create({
@@ -309,7 +375,7 @@ describe('ServiceEntryService', () => {
           date: '2026-02-26',
           duration_minutes: 60,
           description: 'Test',
-          proof_path: 'chapters/ch-1/service/proof-1/proof.pdf',
+          proof_path: 'chapters/ch-1/service/user-1/proof-1/proof.pdf',
         }),
       ).rejects.toThrow('proof_path does not reference an uploaded proof file');
       expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
@@ -391,11 +457,11 @@ describe('ServiceEntryService', () => {
       mockChapterWorkflows.getWorkflow.mockResolvedValue(receiptWorkflow(true));
       const withProof = {
         ...baseEntry,
-        proof_path: 'chapters/ch-1/service/se-1/proof.pdf',
+        proof_path: 'chapters/ch-1/service/user-1/se-1/proof.pdf',
       };
       mockServiceEntryRepo.create.mockResolvedValue(withProof);
       mockStorageProvider.listFiles.mockResolvedValue([
-        'chapters/ch-1/service/se-1/proof.pdf',
+        'chapters/ch-1/service/user-1/se-1/proof.pdf',
       ]);
 
       await service.create({
@@ -404,12 +470,12 @@ describe('ServiceEntryService', () => {
         date: '2026-02-26',
         duration_minutes: 60,
         description: 'Community cleanup',
-        proof_path: 'chapters/ch-1/service/se-1/proof.pdf',
+        proof_path: 'chapters/ch-1/service/user-1/se-1/proof.pdf',
       });
 
       expect(mockServiceEntryRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          proof_path: 'chapters/ch-1/service/se-1/proof.pdf',
+          proof_path: 'chapters/ch-1/service/user-1/se-1/proof.pdf',
         }),
       );
       // Proof satisfies the policy regardless of the toggle, so the lookup
@@ -418,7 +484,7 @@ describe('ServiceEntryService', () => {
     });
 
     describe('a proof file already on an entry', () => {
-      const proofPath = 'chapters/ch-1/service/se-1/proof.pdf';
+      const proofPath = 'chapters/ch-1/service/user-1/se-1/proof.pdf';
       const saved: ServiceEntry = { ...baseEntry, proof_path: proofPath };
       const resend = {
         chapter_id: 'ch-1',
@@ -526,7 +592,7 @@ describe('ServiceEntryService', () => {
     it('should store trimmed proof', async () => {
       mockServiceEntryRepo.create.mockResolvedValue(baseEntry);
       mockStorageProvider.listFiles.mockResolvedValue([
-        'chapters/ch-1/service/se-1/proof.pdf',
+        'chapters/ch-1/service/user-1/se-1/proof.pdf',
       ]);
 
       await service.create({
@@ -535,12 +601,12 @@ describe('ServiceEntryService', () => {
         date: '2026-02-26',
         duration_minutes: 60,
         description: 'Community cleanup',
-        proof_path: '  chapters/ch-1/service/se-1/proof.pdf  ',
+        proof_path: '  chapters/ch-1/service/user-1/se-1/proof.pdf  ',
       });
 
       expect(mockServiceEntryRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          proof_path: 'chapters/ch-1/service/se-1/proof.pdf',
+          proof_path: 'chapters/ch-1/service/user-1/se-1/proof.pdf',
         }),
       );
     });
@@ -749,16 +815,17 @@ describe('ServiceEntryService', () => {
   });
 
   describe('requestProofUploadUrl', () => {
-    it('should return a signed URL under the chapter service-proof prefix', async () => {
+    it("should return a signed URL in the uploader's own folder of the chapter service-proof prefix", async () => {
       const result = await service.requestProofUploadUrl({
         chapterId: 'ch-1',
+        userId: 'user-1',
         filename: 'receipt.pdf',
         contentType: 'application/pdf',
       });
 
       expect(result.signedUrl).toBe('https://signed-upload');
       expect(result.storagePath).toMatch(
-        /^chapters\/ch-1\/service\/[0-9a-f-]{36}\/receipt\.pdf$/,
+        /^chapters\/ch-1\/service\/user-1\/[0-9a-f-]{36}\/receipt\.pdf$/,
       );
       expect(result.storagePath).toContain(result.proofId);
       expect(mockStorageProvider.getSignedUploadUrl).toHaveBeenCalledWith(
@@ -771,41 +838,45 @@ describe('ServiceEntryService', () => {
     it('should strip directory components from the filename', async () => {
       const result = await service.requestProofUploadUrl({
         chapterId: 'ch-1',
+        userId: 'user-1',
         filename: '../../x.pdf',
         contentType: 'application/pdf',
       });
 
       expect(result.storagePath).toMatch(
-        /^chapters\/ch-1\/service\/[0-9a-f-]{36}\/x\.pdf$/,
+        /^chapters\/ch-1\/service\/user-1\/[0-9a-f-]{36}\/x\.pdf$/,
       );
     });
 
     it('should squash storage-unsafe filename characters to underscores', async () => {
       const result = await service.requestProofUploadUrl({
         chapterId: 'ch-1',
+        userId: 'user-1',
         filename: 'Résumé #3 50%.pdf',
         contentType: 'application/pdf',
       });
 
       expect(result.storagePath).toMatch(
-        /^chapters\/ch-1\/service\/[0-9a-f-]{36}\/R_sum_ _3 50_\.pdf$/,
+        /^chapters\/ch-1\/service\/user-1\/[0-9a-f-]{36}\/R_sum_ _3 50_\.pdf$/,
       );
     });
 
     it('should mint a lowercase chapter prefix for a non-canonical chapterId', async () => {
       const result = await service.requestProofUploadUrl({
         chapterId: 'CH-1',
+        userId: 'USER-1',
         filename: 'proof.pdf',
         contentType: 'application/pdf',
       });
 
-      expect(result.storagePath).toMatch(/^chapters\/ch-1\/service\//);
+      expect(result.storagePath).toMatch(/^chapters\/ch-1\/service\/user-1\//);
     });
 
     it('should reject a disallowed file extension', async () => {
       await expect(
         service.requestProofUploadUrl({
           chapterId: 'ch-1',
+          userId: 'user-1',
           filename: 'malware.exe',
           contentType: 'application/pdf',
         }),
@@ -817,6 +888,7 @@ describe('ServiceEntryService', () => {
       await expect(
         service.requestProofUploadUrl({
           chapterId: 'ch-1',
+          userId: 'user-1',
           filename: 'proof.pdf',
           contentType: 'application/zip',
         }),
@@ -827,6 +899,7 @@ describe('ServiceEntryService', () => {
     it('should accept a declared size at exactly the upload ceiling', async () => {
       const result = await service.requestProofUploadUrl({
         chapterId: 'ch-1',
+        userId: 'user-1',
         filename: 'receipt.pdf',
         contentType: 'application/pdf',
         sizeBytes: MAX_UPLOAD_BYTES,
@@ -839,6 +912,7 @@ describe('ServiceEntryService', () => {
       await expect(
         service.requestProofUploadUrl({
           chapterId: 'ch-1',
+          userId: 'user-1',
           filename: 'receipt.pdf',
           contentType: 'application/pdf',
           sizeBytes: MAX_UPLOAD_BYTES + 1,

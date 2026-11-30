@@ -867,11 +867,16 @@ export class BackworkService {
       throw new NotFoundException('Backwork resource not found');
     }
 
-    await this.storageProvider.deleteFile(
-      BACKWORK_BUCKET,
-      resource.storage_path,
-    );
+    // The row first, then its file only if no other row still names it
+    // (#4550): a row confirmed with another resource's path before confirm
+    // refused one in use would otherwise take that resource's file with it
+    // when an admin deletes it. Same order and rule as a draft's delete.
     await this.resourceRepo.delete(id, chapterId);
+    await this.deleteFileIfUnused(
+      chapterId,
+      resource.storage_path,
+      `Backwork delete ${id}`,
+    );
   }
 
   async getDepartments(chapterId: string): Promise<BackworkDepartment[]> {

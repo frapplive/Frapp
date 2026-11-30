@@ -865,6 +865,41 @@ describe('BackworkService', () => {
         baseResource.storage_path,
       );
       expect(mockResourceRepo.delete).toHaveBeenCalledWith('res-1', 'ch-1');
+      // The file is checked for other users only after the row is gone.
+      expect(mockResourceRepo.delete.mock.invocationCallOrder[0]).toBeLessThan(
+        mockResourceRepo.countByStoragePath.mock.invocationCallOrder[0],
+      );
+      expect(mockResourceRepo.countByStoragePath).toHaveBeenCalledWith(
+        'ch-1',
+        baseResource.storage_path,
+      );
+    });
+
+    // #4550: a junk row a member confirmed with a real resource's path (from
+    // before confirm refused a path in use) must not take that resource's
+    // file with it when an admin deletes the junk row.
+    it("keeps the file when another row still names it, so that resource's download survives", async () => {
+      mockResourceRepo.findById.mockResolvedValue({
+        ...baseResource,
+        id: 'junk-1',
+        file_hash: 'made-up',
+      });
+      mockResourceRepo.delete.mockResolvedValue();
+      mockResourceRepo.countByStoragePath.mockResolvedValue(1);
+
+      await service.delete('junk-1', 'ch-1');
+
+      expect(mockResourceRepo.delete).toHaveBeenCalledWith('junk-1', 'ch-1');
+      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+    });
+
+    it('still deletes the row when storage refuses the file delete', async () => {
+      mockResourceRepo.findById.mockResolvedValue(baseResource);
+      mockResourceRepo.delete.mockResolvedValue();
+      mockStorageProvider.deleteFile.mockRejectedValue(new Error('down'));
+
+      await expect(service.delete('res-1', 'ch-1')).resolves.toBeUndefined();
+      expect(mockResourceRepo.delete).toHaveBeenCalledWith('res-1', 'ch-1');
     });
 
     it('should throw NotFoundException when resource not found', async () => {
@@ -873,6 +908,8 @@ describe('BackworkService', () => {
       await expect(service.delete('res-x', 'ch-1')).rejects.toThrow(
         NotFoundException,
       );
+      expect(mockResourceRepo.delete).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
     });
   });
 
