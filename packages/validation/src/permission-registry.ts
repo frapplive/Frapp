@@ -189,6 +189,14 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "Manage channels and pins",
     "Edit and delete channels, pin messages, close anyone's poll, and set who can use a channel.",
   ),
+  // Photos (#6263, `spec/behavior/photos.md`): any member makes an album and
+  // adds photos; this edits anyone's album, as its creator can their own.
+  chapterPermission(
+    "albums:manage",
+    "chat",
+    "Manage photo albums",
+    "Rename any album, change its cover, remove its photos and delete it.",
+  ),
   chapterPermission(
     "alumni:post",
     "chat",

@@ -549,6 +549,21 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ['reset', { body: { has_completed_onboarding: false } }, null],
     ],
   },
+  'PhotoAlbumController.addPhotos': {
+    'album-photos-added': [
+      [
+        'two uploads and one chat photo',
+        {
+          body: {
+            uploads: [{ storage_path: 'a' }, { storage_path: 'b' }],
+            chat_attachment_ids: ['c'],
+          },
+        },
+        { upload_count: 2, chat_count: 1 },
+      ],
+      ['no body', {}, { upload_count: 0, chat_count: 0 }],
+    ],
+  },
   'PointsController.adjust': {
     'points-adjusted': [
       [

@@ -42,6 +42,7 @@ const MEMBER = [
 ];
 const EXEC_BOARD = [
   ...MEMBER,
+  'albums:manage',
   'announcements:post',
   'channels:create',
   'channels:manage',

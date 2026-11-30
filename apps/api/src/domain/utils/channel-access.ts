@@ -365,3 +365,22 @@ export function canAccessChannel(input: ChannelAccessInput): boolean {
   }
   return listAdmits(channel.who_can_post, holder);
 }
+
+/**
+ * Whether every member of the chapter can read `channel`: a PUBLIC channel
+ * with no who-can-see list (ROLE_GATED is exactly "has a list"), and not the
+ * audit log. Photos (#6263) pulls only from these, so a channel's photos never
+ * reach a member it doesn't show to. Its database twin is the channel test in
+ * `visible_photo_album_photos` and `channel_photo_attachments` (migration
+ * `20261129223009`), which also stops showing a pulled photo once its channel
+ * closes.
+ */
+export function isOpenToWholeChapter(
+  channel: Pick<ChannelAccessRecord, 'type' | 'who_can_see' | 'is_audit_log'>,
+): boolean {
+  return (
+    channel.type === 'PUBLIC' &&
+    channel.who_can_see === null &&
+    !channel.is_audit_log
+  );
+}

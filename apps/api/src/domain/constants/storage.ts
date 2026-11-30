@@ -252,6 +252,8 @@ export function storedFilename(storagePath: string): string {
 /**
  * Where a chat photo's preview copy lives: `preview/preview.jpg` inside the
  * folder the original's upload URL minted (`chapters/…/chat/<channel>/<id>/`).
+ * Photos' album uploads (#6263) keep theirs at the same place in their own
+ * folder, so one client preview step serves both.
  *
  * One function for the mint, the claim check and the purge, so a preview is
  * bound to exactly one original. A key the mint builds is that folder plus one
@@ -313,3 +315,12 @@ export function archiveMediaObjectPath(
     relativePath,
   )}-${flattenArchiveRelativePath(relativePath)}`;
 }
+
+/**
+ * Photos' album uploads (#6263), under `chapters/{chapterId}/photos/` with a
+ * preview copy beside each (`chatPreviewPathFor`). Private; every read and
+ * write is an API-signed URL, and the bucket pins image types and the size
+ * cap (migration `20261129223009_photo_albums.sql`). A photo pulled from chat
+ * stays chat's object and is never copied here.
+ */
+export const PHOTOS_BUCKET = 'photos';
