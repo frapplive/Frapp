@@ -30,6 +30,7 @@ import type {
   ChatMessage,
   ChatThreadFollowRowState,
 } from '#domain/entities/chat.entity';
+import type { Member } from '#domain/entities/member.entity';
 import {
   CHAT_THREAD_REPOSITORY,
   type IChatThreadRepository,
@@ -47,9 +48,7 @@ import {
 } from '@repo/validation';
 import {
   canAccessChannel,
-  EMPTY_ACCESS_HOLDER,
   listsNameGroups,
-  needsAccessHolder,
   type ChannelAccessHolder,
 } from '#domain/utils/channel-access';
 import { RbacService } from '../services/rbac.service';
@@ -729,7 +728,11 @@ export class ChatPushWorkerService
     // false because the worker read a `mentions` field that did not exist —
     // so resolving mentions for real is exactly what would have turned a
     // latent chapter-wide fan-out into a real one.
-    const readerIds = await this.filterCanReadChannel(channel, candidateIds);
+    const readerIds = await this.filterCanReadChannel(
+      channel,
+      candidateIds,
+      members,
+    );
     if (readerIds.length === 0) return outcome;
 
     // Then drop anyone who has blocked the sender (#2257,
@@ -878,16 +881,18 @@ export class ChatPushWorkerService
    * Reduce candidates to those allowed to `read` the channel, via the shared
    * `canAccessChannel` predicate: the same one the chat and poll surfaces
    * authorize through, so the push audience cannot drift from the read
-   * audience.
+   * audience, `members:view` included (#5643): a member whose roles carry
+   * neither it nor `*` gets no push from any channel, DMs included.
    *
-   * What members hold is read only for a channel with a who-can-see list, and
-   * then once for the whole chapter (`getChapterMemberAccess`, three reads)
-   * rather than once per candidate. A channel everyone sees short-circuits,
-   * and DM / GROUP_DM / PRIVATE are decided by `member_ids` alone.
+   * What members hold is read once for the whole chapter
+   * (`getChapterMemberAccess`) rather than once per candidate, for every
+   * channel type, since `members:view` decides each of them. The roster
+   * `fanOut` already read is handed in, so the roles are the only added read.
    */
   private async filterCanReadChannel(
     channel: ChannelRow,
     candidateIds: string[],
+    roster: readonly Member[],
   ): Promise<string[]> {
     const shape = {
       id: channel.id,
@@ -897,23 +902,12 @@ export class ChatPushWorkerService
       who_can_post: channel.who_can_post ?? null,
     };
 
-    if (!needsAccessHolder(shape, 'read')) {
-      return candidateIds.filter((userId) =>
-        canAccessChannel({
-          channel: shape,
-          userId,
-          isChapterMember: true,
-          holder: EMPTY_ACCESS_HOLDER,
-          operation: 'read',
-        }),
-      );
-    }
-
     let holders: Map<string, ChannelAccessHolder>;
     try {
       const access = await this.rbac.getChapterMemberAccess(
         channel.chapter_id,
         listsNameGroups(shape),
+        () => Promise.resolve(roster),
       );
       holders = new Map(
         access.map((member) => [member.user_id, member.channel_access]),

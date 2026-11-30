@@ -32,9 +32,15 @@ import type { QueryKey } from "@tanstack/react-query";
 import {
   currentChapterQueryKey,
   eventsQueryKey,
+  keptEventList,
   myPermissionsQueryKey,
   rosterQueryKey,
 } from "@repo/hooks";
+import {
+  KEPT_ROW_MAX_CHARS,
+  usableKeptRow,
+  type KeptRow,
+} from "@repo/hooks/kept-rows";
 import {
   removeShellKey,
   SHELL_CACHE_PREFIX,
@@ -44,15 +50,6 @@ import {
 } from "./shell-cache-clear";
 
 export { SHELL_CACHE_PREFIX, clearShellCache } from "./shell-cache-clear";
-
-/** A row older than this is dropped unread, as the first-chunk cache does. */
-export const SHELL_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-
-/**
- * A row bigger than this isn't kept. The answers here are a few kilobytes to a
- * few hundred; a chapter whose events list outgrows this just loads it live.
- */
-export const SHELL_CACHE_MAX_ROW_CHARS = 500_000;
 
 /**
  * The build that wrote a row. A row from another build is dropped unread, so
@@ -99,57 +96,16 @@ function chapterHead(data: unknown): unknown {
   };
 }
 
-/**
- * The fields the Calendar's list draws and files a row by (its line, its
- * timing, its series, who it's for). An event's notes, agenda, description,
- * attachments and check-in zone are left out: the list never reads them, and
- * the detail sheet loads its own copy (Paul, 2026-11-26: "leave out anything
- * sensitive").
- */
-const EVENT_LIST_FIELDS = [
-  "id",
-  "name",
-  "location",
-  "start_time",
-  "end_time",
-  "timing",
-  "start_date",
-  "end_date",
-  "is_tentative",
-  "calendar_only",
-  "recurrence_rule",
-  "parent_event_id",
-  "event_type_id",
-  "point_value",
-  "check_in_opens_minutes",
-  "is_mandatory",
-  "required_role_ids",
-  "optional_role_ids",
-  "excluded_role_ids",
-  "others_invited",
-  "attendance_picks",
-] as const;
-
-/** The events list, each row cut to {@link EVENT_LIST_FIELDS}. */
-function eventList(data: unknown): unknown {
-  if (!Array.isArray(data)) return undefined;
-  return data.map((event: unknown) => {
-    if (!event || typeof event !== "object") return event;
-    const row = event as Record<string, unknown>;
-    const kept: Record<string, unknown> = {};
-    for (const field of EVENT_LIST_FIELDS) {
-      if (field in row) kept[field] = row[field];
-    }
-    return kept;
-  });
-}
-
 /** The queries kept. */
 export const SHELL_QUERY_PARTS: readonly ShellQueryPart[] = [
   { name: "roster", key: (c) => rosterQueryKey(c) },
   { name: "permissions", key: (c) => myPermissionsQueryKey(c) },
   { name: "chapter", key: (c) => currentChapterQueryKey(c), keep: chapterHead },
-  { name: "events", key: (c) => eventsQueryKey(c), keep: eventList },
+  {
+    name: "events",
+    key: (c) => eventsQueryKey(c),
+    keep: (data) => keptEventList(data),
+  },
 ];
 
 /** The member's own name and photo, the one identity row (never `["user","me"]`). */
@@ -167,13 +123,11 @@ export interface ShellScope {
   chapterId: string;
 }
 
-interface StoredRow {
-  /** When the answer was fetched, ms since the epoch. */
-  at: number;
-  /** The {@link SHELL_CACHE_BUILD} that wrote it. */
-  build: string;
-  data: unknown;
-}
+/**
+ * One stored answer. How old, how big and from which build a row may be are
+ * the rules both kept-answer caches share (`@repo/hooks` kept-rows).
+ */
+type StoredRow = KeptRow;
 
 function scopePrefix(scope: ShellScope): string {
   return `${SHELL_CACHE_PREFIX}${scope.authUserId}|${scope.chapterId}|`;
@@ -201,7 +155,7 @@ export function writeShellRow(
       build: SHELL_CACHE_BUILD,
       data,
     } satisfies StoredRow);
-    if (value.length > SHELL_CACHE_MAX_ROW_CHARS) {
+    if (value.length > KEPT_ROW_MAX_CHARS) {
       store.removeItem(rowKey(scope, part));
       return;
     }
@@ -213,7 +167,7 @@ export function writeShellRow(
 
 /**
  * This scope's rows, by part, with anything older than
- * {@link SHELL_CACHE_MAX_AGE_MS} dropped. Then every row of another scope is
+ * `KEPT_ROW_MAX_AGE_MS` dropped. Then every row of another scope is
  * deleted: the read can't reach them (it looks up this scope's keys), so the
  * sweep is hygiene after the paint, as `pruneForeignScopes` is for chat's.
  */
@@ -233,14 +187,8 @@ export function readShellRows(
     }
     const part = key.slice(mine.length);
     try {
-      const row = JSON.parse(store.getItem(key) ?? "null") as StoredRow | null;
-      if (
-        !row ||
-        typeof row.at !== "number" ||
-        row.build !== SHELL_CACHE_BUILD ||
-        now - row.at > SHELL_CACHE_MAX_AGE_MS ||
-        row.at > now + 60_000
-      ) {
+      const row = JSON.parse(store.getItem(key) ?? "null") as unknown;
+      if (!usableKeptRow(row, SHELL_CACHE_BUILD, now)) {
         removeShellKey(store, key);
         continue;
       }

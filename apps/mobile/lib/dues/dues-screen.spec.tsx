@@ -383,14 +383,14 @@ describe("Dues with more than one open invoice", () => {
     expect(second).toContain("Social fee");
     expect(second).toContain("$50.00");
     expect(second).toMatch(/Due October\s?1/);
-    expect(screenText(tree)).toContain("OPEN");
+    expect(screenText(tree).split("\n")).toContain("Open");
   });
 
-  it("draws no OPEN list for a single open bill, which the card already shows whole", () => {
+  it("draws no Open list for a single open bill, which the card already shows whole", () => {
     const tree = mount();
 
     expect(tree.root.findAllByType(OpenInvoiceRow)).toHaveLength(0);
-    expect(screenText(tree)).not.toContain("OPEN");
+    expect(screenText(tree).split("\n")).not.toContain("Open");
   });
 });
 

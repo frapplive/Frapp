@@ -16,6 +16,9 @@ vi.mock("@/lib/chat/use-unread-first-paint-runtime", () => ({
 vi.mock("@/lib/launch/use-first-paint-cache-runtime", () => ({
   useFirstPaintCacheRuntime: () => calls.push("first-paint-cache"),
 }));
+vi.mock("@/lib/launch/kept-shell-provider", () => ({
+  useKeptShellRuntime: () => calls.push("kept-shell"),
+}));
 vi.mock("@/lib/chat/use-chat-runtime", () => ({
   useChatRealtimeBinding: () => calls.push("chat"),
 }));
@@ -70,6 +73,14 @@ describe("AppRuntime", () => {
     renderHook(() => AppRuntime());
     expect(calls).toContain("unread-first-paint");
     expect(calls).toContain("first-paint-cache");
+  });
+
+  // #6061 step 4: right behind the first paint, so its listener is on the
+  // query cache before any runtime here starts a fetch it should keep.
+  it("keeps the roster and events right after the first paint, ahead of every other runtime", () => {
+    calls.length = 0;
+    renderHook(() => AppRuntime());
+    expect(calls.slice(0, 2)).toEqual(["first-paint-cache", "kept-shell"]);
   });
 
   it("runs chapter presence app-wide, so the dots mean online (#3917)", () => {

@@ -61,17 +61,8 @@ export interface FilterChip {
   count?: number | null;
   /** A small glyph before the label, e.g. s12's pin or star (#3934). */
   mark?: ReactNode;
-  /** A small glyph after the label, e.g. s12's chevron on a folder that holds folders (#5337). */
-  trailing?: ReactNode;
   /** What a screen reader says instead of the label, when the glyphs carry meaning. */
   accessibilityLabel?: string;
-  /**
-   * A long press's action, e.g. s12's folder actions (#3934). Also offered
-   * as a named accessibility action, so it is never press-and-hold only.
-   */
-  onLongPress?: () => void;
-  /** The spoken name of `onLongPress`'s action. */
-  longPressLabel?: string;
 }
 
 /**
@@ -103,8 +94,6 @@ export function Chip({
   accessibilityHint,
   mark,
   trailing,
-  onLongPress,
-  longPressLabel,
   onLayout,
   onCard = false,
   quiet = false,
@@ -119,8 +108,6 @@ export function Chip({
   mark?: ReactNode;
   /** A small glyph after the label: a menu chip's chevron (#5278). */
   trailing?: ReactNode;
-  onLongPress?: () => void;
-  longPressLabel?: string;
   /** Where the chip landed, for a row that scrolls to its lit chip. */
   onLayout?: (event: LayoutChangeEvent) => void;
   /** The chip is drawn on a card, not on a screen or a sheet's own fill. */
@@ -146,19 +133,6 @@ export function Chip({
       hitSlop={{ top: slop, bottom: slop }}
       onLayout={onLayout}
       onPress={onPress}
-      onLongPress={onLongPress}
-      accessibilityActions={
-        onLongPress
-          ? [{ name: "longpress", label: longPressLabel ?? "More actions" }]
-          : undefined
-      }
-      onAccessibilityAction={
-        onLongPress
-          ? (event) => {
-              if (event.nativeEvent.actionName === "longpress") onLongPress();
-            }
-          : undefined
-      }
       // The idle chip's own fill is the input step, on a screen and in a
       // sheet, and the step above the card when it is drawn on one.
       onControl
@@ -334,10 +308,7 @@ export function FilterChips({
             quiet={quiet}
             onPress={() => onSelect(chip.value)}
             mark={chip.mark}
-            trailing={chip.trailing}
             accessibilityLabel={chip.accessibilityLabel}
-            onLongPress={chip.onLongPress}
-            longPressLabel={chip.longPressLabel}
             // A count is omitted rather than shown as `· 0` while its query
             // is still loading — a populated tab must not advertise empty.
             label={
@@ -355,7 +326,8 @@ export function FilterChips({
 /**
  * A filter chip that opens its choices in a sheet (#5278): its name at rest,
  * the pick once set, lit while set, with a down chevron, as Google Drive's
- * Type, People and Modified chips read on a phone. Documents and Logs use it.
+ * Type, People and Modified chips read on a phone. Logs uses it, until it
+ * moves onto `FilterSheet` (#6235).
  */
 export function MenuChip({
   name,

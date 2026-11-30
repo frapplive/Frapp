@@ -5,6 +5,7 @@ import type { IChatMemberBlockRepository } from '#domain/repositories/chat-moder
 import type { ChatMemberBlockRef } from '#domain/entities/chat-moderation.entity';
 import { chunkIds } from '#domain/utils/chunk-ids';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
 import { omitColumns } from '../supabase.utils';
 
 /**
@@ -38,9 +39,20 @@ export class SupabaseChatMemberBlockRepository implements IChatMemberBlockReposi
    *
    * Served by the `(chapter_id, blocker_user_id, blocked_user_id)` unique
    * constraint's implicit index — which is why the migration deliberately does
-   * *not* add a second `(blocker_user_id, chapter_id)` index for it.
+   * *not* add a second `(blocker_user_id, chapter_id)` index for it. Shared
+   * inside a bootstrap's sections (`readOnceShared`, #5755).
    */
-  async findBlockedUserIds(
+  findBlockedUserIds(
+    chapterId: string,
+    blockerUserId: string,
+  ): Promise<string[]> {
+    return readOnceShared(
+      `chat_member_blocks:${chapterId}:${blockerUserId}`,
+      () => this.findBlockedUserIdsQuery(chapterId, blockerUserId),
+    );
+  }
+
+  private async findBlockedUserIdsQuery(
     chapterId: string,
     blockerUserId: string,
   ): Promise<string[]> {

@@ -220,6 +220,12 @@ export const FEATURE_EVENTS = {
     properties: ['assignment_type', 'is_redacted', 'tag_count'],
   },
   'backwork-viewed': { feature: 'backwork', properties: [] },
+  // Photos (#6263): counts only, never a title or a file.
+  'album-created': { feature: 'chat', properties: [] },
+  'album-photos-added': {
+    feature: 'chat',
+    properties: ['upload_count', 'chat_count'],
+  },
   // One per publish call from the drafts table (#5208): counts only.
   'backwork-drafts-published': {
     feature: 'backwork',

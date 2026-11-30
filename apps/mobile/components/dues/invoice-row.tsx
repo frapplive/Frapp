@@ -4,7 +4,7 @@ import { StatusChip } from "@/components/status-chip";
 import { historyMeta, type InvoiceRow as InvoiceRowModel } from "@/lib/dues/invoices";
 
 /**
- * One HISTORY row on s11 — title, settlement meta, and a status chip, drawn
+ * One History row on s11 — title, settlement meta, and a status chip, drawn
  * by the shared `HistoryRow`.
  *
  * The drawn rows are all `Paid`. A real history also holds `VOID` invoices,

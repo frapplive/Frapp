@@ -9,6 +9,7 @@ import {
   type MeetingSummary,
   type SeriesOpenActionItems,
 } from "@repo/hooks";
+import { formatDay } from "@repo/formatting";
 import { memberLabel } from "@repo/hooks/display-names";
 import { SignetTokens } from "@repo/theme/signet";
 import {
@@ -187,7 +188,9 @@ function OpenActionItems({
     body = <InlineNote>{MEETING_LIST_COPY.seriesActionsNone}</InlineNote>;
   } else {
     body = open.map((source) => {
-      const day = minutesRowTime(source.event_start_time, now);
+      // The meeting's date alone: the line is one phrase among facts
+      // joined by " · ", so the row title's "Today · 7:00 PM" won't fit it.
+      const day = formatDay(source.event_start_time, new Date(now)) ?? "";
       return (
         <ListSection key={source.meeting_id}>
           {source.items.map((item) => (

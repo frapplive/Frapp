@@ -26,6 +26,7 @@ the targets resolve — so add the row in the same change that adds the topic fi
 | Study sessions and geofences                         | [`study-sessions.md`](study-sessions.md)   |
 | Events, attendance, recurring events, calendar       | [`events.md`](events.md)                   |
 | Onboarding wizard + invites + walkthrough            | [`onboarding.md`](onboarding.md)           |
+| Photos (chapter photo albums)                        | [`photos.md`](photos.md)                   |
 | Polls and voting                                     | [`polls.md`](polls.md)                     |
 | Predictions (API only, no screen; parked)            | [`predictions.md`](predictions.md)         |
 | Member directory and profiles                        | [`members.md`](members.md)                 |

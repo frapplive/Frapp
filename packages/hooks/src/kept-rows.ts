@@ -1,0 +1,86 @@
+import type { QueryKey } from "@tanstack/react-query";
+
+/**
+ * The rules both kept-answer caches follow: web's shell cache
+ * (`apps/web/lib/shell-cache/`, #5049) and the phone's kept shell rows
+ * (`apps/mobile/lib/launch/kept-shell.ts`, #6061). Each keeps a query's last
+ * answer as a named row filed under the member and chapter it was read for,
+ * and only ever draws from it (`spec/ui/resilience/caching.md` § Shell cache).
+ * Storage, keying and clearing stay with each client; what a row is, how long
+ * it lives and when it is rewritten live here, so the two can't drift apart.
+ */
+
+/** A row older than this is dropped unread. */
+export const KEPT_ROW_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * A row bigger than this isn't kept. The answers kept are a few kilobytes to
+ * a few hundred; a chapter whose answer outgrows this loads it live.
+ */
+export const KEPT_ROW_MAX_CHARS = 500_000;
+
+/** How long an unchanged answer goes before its row is written again. */
+export const KEPT_ROW_REWRITE_AFTER_MS = 60 * 60 * 1000;
+
+/** How far ahead of this device's clock a row's time may be (clock skew). */
+const KEPT_ROW_FUTURE_SLACK_MS = 60_000;
+
+/** One kept answer, as stored. */
+export interface KeptRow {
+  /** When the answer was fetched, ms since the epoch. */
+  at: number;
+  /** The build that wrote it; a row from any other is dropped unread. */
+  build: string;
+  data: unknown;
+}
+
+/**
+ * Whether a stored row may be drawn: written by this build, at most
+ * {@link KEPT_ROW_MAX_AGE_MS} old, and not from the future.
+ */
+export function usableKeptRow(
+  row: unknown,
+  build: string,
+  now: number,
+): row is KeptRow {
+  if (!row || typeof row !== "object") return false;
+  const { at, build: rowBuild } = row as Partial<KeptRow>;
+  return (
+    typeof at === "number" &&
+    rowBuild === build &&
+    at <= now + KEPT_ROW_FUTURE_SLACK_MS &&
+    now - at <= KEPT_ROW_MAX_AGE_MS
+  );
+}
+
+/** Same query key, element by element (these keys are flat strings and nulls). */
+export function sameQueryKey(a: QueryKey, b: QueryKey): boolean {
+  return a.length === b.length && a.every((part, i) => part === b[i]);
+}
+
+/**
+ * Decides whether a fetched answer is written again. A refetch whose answer
+ * didn't change keeps the same object (structural sharing), so it isn't
+ * serialised and written again, except to move the row's age on once every
+ * {@link KEPT_ROW_REWRITE_AFTER_MS}. Call it once an answer is known to be
+ * worth keeping; a `true` records the write.
+ */
+export function createKeptRowRewriteGate(): (
+  part: string,
+  answer: unknown,
+  now: number,
+) => boolean {
+  const written = new Map<string, { answer: unknown; at: number }>();
+  return (part, answer, now) => {
+    const last = written.get(part);
+    if (
+      last &&
+      last.answer === answer &&
+      now - last.at < KEPT_ROW_REWRITE_AFTER_MS
+    ) {
+      return false;
+    }
+    written.set(part, { answer, at: now });
+    return true;
+  };
+}

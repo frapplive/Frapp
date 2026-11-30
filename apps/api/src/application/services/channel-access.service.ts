@@ -36,7 +36,6 @@ import {
   canAccessChannel,
   EMPTY_ACCESS_HOLDER,
   listsNameGroups,
-  needsAccessHolder,
 } from '#domain/utils/channel-access';
 import type { ChannelOperation } from '#domain/utils/channel-access';
 import { RbacService, type ChapterMemberAccess } from './rbac.service';
@@ -352,19 +351,17 @@ export class ChannelAccessService {
     );
     const isChapterMember = Boolean(member);
 
-    // What the caller holds (roles, tiers, `*`, Alumni) is read only when a
-    // list or the Alumni rule can decide: a read of a channel everyone sees,
-    // and anything in a DM, skip it, so the chat hot path adds no query there.
-    // Reuses the member row already fetched above.
+    // What the caller holds (roles, tiers, `*`, Alumni, `members:view`):
+    // every channel needs it, since `members:view` decides every read
+    // (#5643). Reuses the member row already fetched above.
     const predicateChannel = toPredicateChannel(channel);
-    const holder =
-      isChapterMember && needsAccessHolder(predicateChannel, operation)
-        ? await this.rbac.getChannelAccessHolder(
-            chapterId,
-            member,
-            listsNameGroups(predicateChannel),
-          )
-        : EMPTY_ACCESS_HOLDER;
+    const holder = isChapterMember
+      ? await this.rbac.getChannelAccessHolder(
+          chapterId,
+          member,
+          listsNameGroups(predicateChannel),
+        )
+      : EMPTY_ACCESS_HOLDER;
 
     const allowed = canAccessChannel({
       channel: predicateChannel,
@@ -421,9 +418,9 @@ export class ChannelAccessService {
    * never one role lookup per member: a listed channel in a chapter of 150
    * would otherwise cost ~300 queries per open.
    *
-   * Each member's holder is passed for every type, which only matters for a
-   * channel with a who-can-see list: the predicate decides PRIVATE / DM /
-   * GROUP_DM on `member_ids`, ignoring it.
+   * Each member's holder is passed for every type and decides every one:
+   * `members:view` admits a reader of any channel (#5643), and a who-can-see
+   * list reads it again. Passing an empty holder would list nobody.
    */
   async listChannelMembers(
     channelId: string,
@@ -632,8 +629,9 @@ export class ChannelAccessService {
    * content of private, DM, or role-gated channels the caller is not in.
    *
    * Loads membership, then the requested channel rows (not the chapter's
-   * full channel list), and the caller's roles at most once each; roles are
-   * only read when a candidate has a who-can-see list. Membership resolves *before* the channel load so a caller from
+   * full channel list), and the caller's roles at most once each; the roles
+   * are read for any candidate, since `members:view` decides every channel
+   * (#5643). Membership resolves *before* the channel load so a caller from
    * outside the chapter never queries `chat_channels`.
    */
   async filterAccessibleChannelIds(
@@ -753,21 +751,12 @@ export class ChannelAccessService {
   ): Promise<ChatChannelView[]> {
     if (channels.length === 0) return [];
 
-    // Same short-circuit `assertChannelAccess` uses: one role read, and only
-    // when some channel's answer can depend on it (a list, or the Alumni rule
-    // outside DMs), so a list of DMs carries no extra query.
-    const needsHolder = channels.some((channel) =>
-      needsAccessHolder(toPredicateChannel(channel), 'post'),
+    // One role read for the whole list, as `assertChannelAccess` makes.
+    const holder = await this.holderFor(
+      chapterId,
+      userId,
+      channels.some((channel) => listsNameGroups(toPredicateChannel(channel))),
     );
-    const holder = needsHolder
-      ? await this.holderFor(
-          chapterId,
-          userId,
-          channels.some((channel) =>
-            listsNameGroups(toPredicateChannel(channel)),
-          ),
-        )
-      : EMPTY_ACCESS_HOLDER;
 
     return channels.map((channel) => ({
       ...channel,
@@ -783,8 +772,8 @@ export class ChannelAccessService {
 
   /**
    * Shared predicate loop for both batch entry points. The caller has already
-   * proven chapter membership, so `isChapterMember` holds by construction, and
-   * the holder is resolved only when a candidate has a who-can-see list.
+   * proven chapter membership, so `isChapterMember` holds by construction;
+   * the holder is one role read for every candidate.
    */
   private async applyReadPredicate(
     chapterId: string,
@@ -792,18 +781,14 @@ export class ChannelAccessService {
     roleIds: string[] | null | undefined,
     candidates: ChatChannel[],
   ): Promise<ChatChannel[]> {
-    const needsHolder = candidates.some((channel) =>
-      needsAccessHolder(toPredicateChannel(channel), 'read'),
+    if (candidates.length === 0) return [];
+    const holder = await this.rbac.getChannelAccessHolder(
+      chapterId,
+      { user_id: userId, role_ids: roleIds ?? [] },
+      candidates.some((channel) =>
+        listsNameGroups(toPredicateChannel(channel)),
+      ),
     );
-    const holder = needsHolder
-      ? await this.rbac.getChannelAccessHolder(
-          chapterId,
-          { user_id: userId, role_ids: roleIds ?? [] },
-          candidates.some((channel) =>
-            listsNameGroups(toPredicateChannel(channel)),
-          ),
-        )
-      : EMPTY_ACCESS_HOLDER;
 
     return candidates.filter((channel) =>
       canAccessChannel({

@@ -141,7 +141,7 @@ function CardList({
           item.kind === "folder" ? `f:${item.folder.id}` : `d:${item.doc.id}`;
         /*
           A folder card reads the folder's own name and says where it sits,
-          as web's cards and the folder chips do (#5337): a synced folder's
+          as web's cards do (#5337): a synced folder's
           whole path would truncate before its own name.
         */
         const card =

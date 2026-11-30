@@ -91,6 +91,7 @@ describe('SchoolService', () => {
         .fn()
         .mockResolvedValue(new Map([[SCHOOL_ID, ['rpi.edu']]])),
       findLiveMembershipsByUser: jest.fn().mockResolvedValue([]),
+      findLiveVerifiedEmailsByUsers: jest.fn().mockResolvedValue(new Map()),
       findLiveMembership: jest.fn().mockResolvedValue(membership()),
       findLatestVerification: jest.fn().mockResolvedValue({
         id: 'v-1',

@@ -64,6 +64,9 @@ import {
   resolveAuthorName,
   useActiveChapterId,
   useAuthorAvatars,
+  forgetChannel,
+  isChannelGone,
+  isChannelGoneError,
   useChannel,
   useChapterRoster,
   useMentionRoles,
@@ -347,7 +350,11 @@ function ChannelThreadScreen() {
   // quote reply is a post (#3722). `selectPostCapability` parses the payload defensively
   // the same way `selectChannels` does — `GET /v1/channels/{id}` infers as
   // `never` in the generated SDK.
-  const channelQuery = useChannel(channelId ?? "");
+  // Not read again on each return to the app while it shows the channel is
+  // gone (#5936): it would only answer 404 again.
+  const channelQuery = useChannel(channelId ?? "", {
+    refetchOnWindowFocus: !(channelId && isChannelGone(channelId)),
+  });
   const postCapability = useMemo(
     () => selectPostCapability(channelQuery.data),
     [channelQuery.data],
@@ -416,10 +423,20 @@ function ChannelThreadScreen() {
     typingUsers,
     emitTyping,
     connection,
-    unavailable,
+    unavailable: refused,
     retry,
     discard,
   } = useChatChannel(channelId);
+  /*
+    The channel is gone (#5936): Realtime refused it (#5765), or its own read
+    answered 404 (deleted, here or by someone else) or 403 (the member's
+    access went), which comes first when the thread opens on such a channel. The
+    thread shows the same "no longer available" block either way, and sends
+    nothing more for it: no read stamp, no important-strip read.
+  */
+  const channelGone =
+    channelId !== null && isChannelGoneError(channelQuery.error);
+  const unavailable = refused || channelGone;
 
   // What's new in the threads the viewer follows here, for each card (#4297).
   const threadUnread = useThreadUnread(channelId, messages);
@@ -602,13 +619,23 @@ function ChannelThreadScreen() {
   // re-stamping, and the blur skips its stamp, or leaving would read the
   // channel straight back. The next focus clears the hold, so opening the
   // channel again reads it, as on Discord.
+  //
+  // The opening stamp waits for the channel's own read to settle (#5936), so a
+  // thread opened on a channel that no longer exists stamps nothing: its read
+  // answers 404 first. Any other failure still stamps, as before. A detail
+  // cached from a visit inside the last minute is taken as it is, so a
+  // channel deleted elsewhere since can still get one stamp, which answers
+  // 404. The stamp on the way out asks again at that moment, since the
+  // channel may have gone while it was open (`isChannelGone`).
   const markRead = useMarkChannelRead();
   const markReadMutate = markRead.mutate;
   const unreadHeldFor = useRef<string | null>(null);
   const releaseViewedRef = useRef<(() => void) | null>(null);
+  const channelSettled =
+    (channelQuery.data !== undefined || channelQuery.isError) && !unavailable;
   useFocusEffect(
     useCallback(() => {
-      if (!channelId) return;
+      if (!channelId || !channelSettled) return;
       unreadHeldFor.current = null;
       releaseChannelUnread(channelId);
       markReadMutate(channelId);
@@ -617,10 +644,17 @@ function ChannelThreadScreen() {
       return () => {
         releaseViewed();
         releaseViewedRef.current = null;
-        if (unreadHeldFor.current !== channelId) markReadMutate(channelId);
+        if (unreadHeldFor.current !== channelId && !isChannelGone(channelId)) {
+          markReadMutate(channelId);
+        }
       };
-    }, [channelId, markReadMutate]),
+    }, [channelId, channelSettled, markReadMutate]),
   );
+  // Gone: its reads stop and the channel list is read again around them, so
+  // chat home drops the row (#5936). Once per channel.
+  useEffect(() => {
+    if (channelId && channelGone) forgetChannel(queryClient, channelId);
+  }, [channelId, channelGone, queryClient]);
   // The channel the next launch opens (`lib/chat/last-channel.ts`). On focus,
   // like the read mark, for the read mark's reason.
   useFocusEffect(
@@ -832,10 +866,14 @@ function ChannelThreadScreen() {
   useEffect(() => {
     importantFocusedRef.current = importantFocused;
   }, [importantFocused]);
-  const important = useImportantMessages(channelId, messages, {
-    isOnScreen: () =>
-      importantFocusedRef.current && AppState.currentState === "active",
-  });
+  const important = useImportantMessages(
+    unavailable ? null : channelId,
+    messages,
+    {
+      isOnScreen: () =>
+        importantFocusedRef.current && AppState.currentState === "active",
+    },
+  );
   const { next: nextImportant, markSeen: markImportantSeen } = important;
   const { jumpToImportant } = useJumpToImportant({
     rows: inverted,

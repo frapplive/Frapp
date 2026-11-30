@@ -136,6 +136,25 @@ export function hydrateRememberedInvite(now = Date.now()): Promise<void> {
 }
 
 /**
+ * Set while an invite is kept across "Sign in another way" (#5775): the card
+ * signs out and back in to the same invite, so a screen that forgets its
+ * invite when it closes (`/join-another`) must leave this one. Cleared by the
+ * next remember or consume.
+ */
+let keptThroughSignOut = false;
+
+/** Remember `token`, unmarked, for the sign-in after this sign-out (#5775). */
+export function keepInviteThroughSignOut(token: string): void {
+  rememberInviteToken(token);
+  keptThroughSignOut = true;
+}
+
+/** Whether the remembered invite is being kept across a sign-out (#5775). */
+export function inviteKeptThroughSignOut(): boolean {
+  return keptThroughSignOut && remembered !== null;
+}
+
+/**
  * Remembers an invite until it is joined or declined: across the sign-in on
  * the invite card, and across a relaunch. `then` marks a sign-in started from
  * the card, which carries on with what the member tapped.
@@ -145,6 +164,7 @@ export function rememberInviteToken(
   then: JoinThen | null = null,
 ): void {
   if (!token || token.length === 0) return;
+  keptThroughSignOut = false;
   remembered = { token, then, at: Date.now() };
   persist();
   changed();
@@ -178,6 +198,7 @@ export function peekRememberedInviteThen(now = Date.now()): JoinThen | null {
 
 /** Forgets the invite: it was joined, declined, or the member signed out. */
 export function consumeRememberedInviteToken(): string | null {
+  keptThroughSignOut = false;
   const token = remembered?.token ?? null;
   if (remembered) {
     remembered = null;

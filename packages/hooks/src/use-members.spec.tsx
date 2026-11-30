@@ -1,5 +1,5 @@
 import type React from "react";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, onlineManager } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -7,6 +7,7 @@ import {
   useChapterRoster,
   useCorrectMemberProfile,
   useMemberDisplayNames,
+  useMemberByUserId,
   useMembers,
   useMemberSearch,
   resetRosterCatchUpForTests,
@@ -248,6 +249,49 @@ describe("useChapterRoster / useMemberDisplayNames", () => {
     await waitFor(() =>
       expect(afterFailure.current.nameFor("user-1")).toBeNull(),
     );
+  });
+
+  // #6061 step 4: the phone's reads are `offlineFirst`, so offline a failed
+  // first attempt pauses its retry instead of failing. That is still the
+  // first read under way, so the kept names stay.
+  it("keeps the kept names while an offline first read waits to retry", async () => {
+    const kept = [
+      {
+        user_id: "user-1",
+        display_name: "Kept Name",
+        avatar_url: null,
+        role_color: null,
+      },
+    ];
+    const offline = new QueryClient({
+      defaultOptions: {
+        queries: { networkMode: "offlineFirst", retry: 1, retryDelay: 0 },
+      },
+    });
+    const GET = vi.fn().mockResolvedValue({ data: null, error: { status: 0 } });
+    stubClient = { GET };
+    onlineManager.setOnline(false);
+    try {
+      const Base = createWrapper(offline);
+      const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <Base>
+          <CachedRosterProvider value={kept}>{children}</CachedRosterProvider>
+        </Base>
+      );
+      const { result } = renderHook(
+        () => ({ names: useMemberDisplayNames(), roster: useChapterRoster() }),
+        { wrapper },
+      );
+      await waitFor(() =>
+        expect(result.current.roster.fetchStatus).toBe("paused"),
+      );
+      expect(GET).toHaveBeenCalledTimes(1);
+      expect(result.current.names.nameFor("user-1")).toBe("Kept Name");
+      expect(result.current.names.rosterLoading).toBe(true);
+    } finally {
+      onlineManager.setOnline(true);
+      offline.clear();
+    }
   });
 
   it("reads the narrow roster endpoint, not the member list", async () => {
@@ -684,6 +728,43 @@ describe("membership writes refetch the alumni list", () => {
     });
     expect(keys()).toEqual(expect.arrayContaining([["members"], ["alumni"]]));
     expect(keys()).not.toContainEqual(["user", "me"]);
+  });
+
+  it("useRemoveMember never re-reads the removed member's profile (#5936)", async () => {
+    const queryClient = createTestQueryClient();
+    const get = vi.fn(async (path: string) => ({
+      data:
+        path === "/v1/members/by-user/{userId}"
+          ? { id: "member-1", user_id: "user-1" }
+          : [],
+      error: null,
+    }));
+    stubClient = {
+      GET: get,
+      DELETE: vi.fn().mockResolvedValue({ data: {}, error: null }),
+    };
+    const { result } = renderHook(
+      () => ({
+        profile: useMemberByUserId("user-1"),
+        roster: useMembers(),
+        remove: useRemoveMember(),
+      }),
+      { wrapper: createWrapper(queryClient) },
+    );
+    await waitFor(() => {
+      expect(result.current.profile.isSuccess).toBe(true);
+      expect(result.current.roster.isSuccess).toBe(true);
+    });
+    get.mockClear();
+
+    await result.current.remove.mutateAsync("member-1");
+
+    await waitFor(() =>
+      expect(get.mock.calls.map(([path]) => path)).toContain(MEMBERS_ENDPOINT),
+    );
+    expect(get.mock.calls.map(([path]) => path)).not.toContain(
+      "/v1/members/by-user/{userId}",
+    );
   });
 
   it("useRemoveMember invalidates members, alumni and the leaderboard", async () => {

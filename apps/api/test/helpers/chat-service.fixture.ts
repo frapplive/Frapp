@@ -38,7 +38,7 @@ import { ActivationService } from '../../src/application/services/activation.ser
 import { RbacService } from '../../src/application/services/rbac.service';
 import { ChannelAccessService } from '../../src/application/services/channel-access.service';
 import { ChannelAccessListService } from '../../src/application/services/channel-access-list.service';
-import { EMPTY_ACCESS_HOLDER } from '#domain/utils/channel-access';
+import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
 import { ROLE_TIER_REPOSITORY } from '#domain/repositories/role-tier.repository.interface';
 import { CHAPTER_GROUP_REPOSITORY } from '#domain/repositories/chapter-group.repository.interface';
@@ -225,7 +225,7 @@ export async function createChatServiceFixture() {
   };
 
   const mockChatNotificationPrefs = {
-    findChannelPreferencesForUser: jest.fn().mockResolvedValue([]),
+    findPreferencesForUser: jest.fn().mockResolvedValue([]),
     upsertChannelLevel: jest.fn(),
     findKindPreferencesForUser: jest.fn().mockResolvedValue([]),
     upsertKindLevel: jest.fn(),
@@ -282,7 +282,7 @@ export async function createChatServiceFixture() {
     getEffectivePermissions: jest.fn(),
     // What the caller holds for a channel's lists (#3722). Nothing by
     // default; tests on a who-can-see list override it.
-    getChannelAccessHolder: jest.fn().mockResolvedValue(EMPTY_ACCESS_HOLDER),
+    getChannelAccessHolder: jest.fn().mockResolvedValue(MEMBER_ACCESS_HOLDER),
     // The chapter's roles, for `@`-role resolution (`ChatMentionService`).
     findByChapter: jest.fn().mockResolvedValue([]),
     // Active (non-alumni) member by default; alumni posting is covered in

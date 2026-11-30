@@ -11,6 +11,7 @@ import type {
 } from '#domain/entities/chapter-group.entity';
 import { CHAPTER_GROUP_KINDS, groupKindOpensChannels } from '@repo/validation';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { hasSharedRead, readOnceShared } from '../request-reads';
 import { fetchAllPages } from '../supabase.utils';
 import {
   PG_CHECK_VIOLATION,
@@ -25,6 +26,10 @@ import {
  * rule opens it.
  */
 const CHANNEL_KINDS = CHAPTER_GROUP_KINDS.filter(groupKindOpensChannels);
+
+/** `findMemberships`' shared-read key (#5755). */
+const membershipsByChapterKey = (chapterId: string) =>
+  `chapter_group_memberships:chapter:${chapterId}`;
 
 /** Rows per membership page; the server's own cap may be lower. */
 const MEMBERSHIP_PAGE = 1000;
@@ -104,7 +109,16 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
     if (error) throw new SupabaseQueryError(error);
   }
 
-  async findMemberships(chapterId: string): Promise<ChapterGroupMembership[]> {
+  /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
+  findMemberships(chapterId: string): Promise<ChapterGroupMembership[]> {
+    return readOnceShared(membershipsByChapterKey(chapterId), () =>
+      this.findMembershipsQuery(chapterId),
+    );
+  }
+
+  private findMembershipsQuery(
+    chapterId: string,
+  ): Promise<ChapterGroupMembership[]> {
     // Paged: the view has a row per member per automatic group plus every
     // manual pick, past PostgREST's `max_rows` in a chapter of a few hundred,
     // and a short read would drop members from a group's list without error.
@@ -137,7 +151,33 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
     return rows.map((row) => row.user_id);
   }
 
+  /**
+   * Shared inside a bootstrap's sections (`readOnceShared`, #5755). When the
+   * load is already reading every membership in the chapter (its mention
+   * list), the caller's rows come from that read instead; if it fails, this
+   * reads its own as before.
+   */
   async findGroupIdsForUser(
+    chapterId: string,
+    userId: string,
+  ): Promise<string[]> {
+    if (hasSharedRead(membershipsByChapterKey(chapterId))) {
+      const all = await this.findMemberships(chapterId).catch(() => null);
+      if (all) {
+        return all
+          .filter(
+            (row) => row.user_id === userId && groupKindOpensChannels(row.kind),
+          )
+          .map((row) => row.group_id);
+      }
+    }
+    return readOnceShared(
+      `chapter_group_memberships:user:${chapterId}:${userId}`,
+      () => this.findGroupIdsForUserQuery(chapterId, userId),
+    );
+  }
+
+  private async findGroupIdsForUserQuery(
     chapterId: string,
     userId: string,
   ): Promise<string[]> {

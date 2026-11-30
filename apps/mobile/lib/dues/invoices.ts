@@ -97,7 +97,7 @@ export function selectOpenInvoices(rows: InvoiceRow[]): InvoiceRow[] {
   return rows.filter((row) => row.status === "OPEN");
 }
 
-/** Settled and cancelled rows — the drawn HISTORY list. */
+/** Settled and cancelled rows — the drawn History list. */
 export function selectInvoiceHistory(rows: InvoiceRow[]): InvoiceRow[] {
   return rows.filter((row) => row.status === "PAID" || row.status === "VOID");
 }

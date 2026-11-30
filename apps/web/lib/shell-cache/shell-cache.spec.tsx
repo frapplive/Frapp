@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { KEPT_ROW_MAX_AGE_MS, KEPT_ROW_MAX_CHARS } from "@repo/hooks/kept-rows";
 import {
   SHELL_CACHE_ROOT,
   closeShellCache,
@@ -10,8 +11,6 @@ import {
 import {
   clearShellCache,
   readShellRows,
-  SHELL_CACHE_MAX_AGE_MS,
-  SHELL_CACHE_MAX_ROW_CHARS,
   SHELL_CACHE_PREFIX,
   shellIdentityFrom,
   writeShellRow,
@@ -57,14 +56,14 @@ describe("shell cache rows", () => {
 
   it("drops a row older than seven days, or one dated in the future", () => {
     const now = Date.now();
-    writeShellRow(A, "roster", ROSTER, now - SHELL_CACHE_MAX_AGE_MS - 1);
+    writeShellRow(A, "roster", ROSTER, now - KEPT_ROW_MAX_AGE_MS - 1);
     writeShellRow(A, "events", [], now + 10 * 60_000);
     expect(readShellRows(A, now).size).toBe(0);
     expect(ownKeys()).toEqual([]);
   });
 
   it("keeps no row over the size cap", () => {
-    writeShellRow(A, "events", "x".repeat(SHELL_CACHE_MAX_ROW_CHARS));
+    writeShellRow(A, "events", "x".repeat(KEPT_ROW_MAX_CHARS));
     expect(ownKeys()).toEqual([]);
   });
 

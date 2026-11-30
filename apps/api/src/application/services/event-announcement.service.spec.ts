@@ -94,10 +94,10 @@ describe('EventAnnouncementService', () => {
       );
       expect(copyFor('user-a', 'America/New_York')).toEqual({
         title: 'Chapter',
-        body: 'Optional · Thu, Nov 26, 6–7 PM · The Lodge',
+        body: 'Optional · Thursday, November 26, 6–7 PM · The Lodge',
       });
       expect(copyFor('user-a', 'America/Los_Angeles').body).toBe(
-        'Optional · Thu, Nov 26, 3–4 PM · The Lodge',
+        'Optional · Thursday, November 26, 3–4 PM · The Lodge',
       );
     });
 
@@ -118,10 +118,10 @@ describe('EventAnnouncementService', () => {
       });
 
       expect(copyFor('user-a', 'America/New_York').body).toBe(
-        'Required · Thu, Nov 26, 6–7 PM',
+        'Required · Thursday, November 26, 6–7 PM',
       );
       expect(copyFor('user-alum', 'America/New_York').body).toBe(
-        'Optional · Thu, Nov 26, 6–7 PM',
+        'Optional · Thursday, November 26, 6–7 PM',
       );
     });
 
@@ -155,10 +155,10 @@ describe('EventAnnouncementService', () => {
 
       expect(recipients()).toEqual(['user-a', 'user-alum']);
       expect(copyFor('user-a', 'America/New_York').body).toBe(
-        'Optional · Thu, Nov 26, 6–7 PM',
+        'Optional · Thursday, November 26, 6–7 PM',
       );
       expect(copyFor('user-alum', 'America/New_York').body).toBe(
-        'Required · Thu, Nov 26, 6–7 PM',
+        'Required · Thursday, November 26, 6–7 PM',
       );
     });
 
@@ -178,7 +178,7 @@ describe('EventAnnouncementService', () => {
         'user-creator',
       );
       expect(copyFor('user-a', null).body).toBe(
-        'Optional · Thu, Nov 26, 5–6 PM CST',
+        'Optional · Thursday, November 26, 5–6 PM CST',
       );
     });
 
@@ -199,7 +199,7 @@ describe('EventAnnouncementService', () => {
 
       expect(mockNotificationService.notifyMembers).toHaveBeenCalledTimes(1);
       expect(copyFor('user-a', 'America/New_York').body).toBe(
-        'Optional · Every Thu, 6–7 PM, from Nov 26',
+        'Optional · Every Thursday, 6–7 PM, from November 26',
       );
     });
 
@@ -230,7 +230,7 @@ describe('EventAnnouncementService', () => {
       );
       expect(copyFor('user-a', 'America/New_York')).toEqual({
         title: 'Chapter rescheduled',
-        body: 'Now Fri, Nov 27, 6–7 PM · Optional',
+        body: 'Now Friday, November 27, 6–7 PM · Optional',
       });
     });
 
@@ -258,7 +258,7 @@ describe('EventAnnouncementService', () => {
         await createTimed();
 
         expect(copyFor('user-a', 'America/Los_Angeles').body).toMatch(
-          /^Optional · Mon, Jan 11(, 2027)? · All day$/,
+          /^Optional · Monday, January 11(, 2027)? · All day$/,
         );
       });
 
@@ -271,7 +271,7 @@ describe('EventAnnouncementService', () => {
         await createTimed();
 
         expect(copyFor('user-a', 'America/New_York').body).toMatch(
-          /^Optional · Jan 22 – Feb 12(, 2027)? · All day$/,
+          /^Optional · January 22 – February 12(, 2027)? · All day$/,
         );
       });
 
@@ -285,7 +285,7 @@ describe('EventAnnouncementService', () => {
         await createTimed();
 
         expect(copyFor('user-a', 'America/New_York').body).toMatch(
-          /^Optional · Thu, Jan 14(, 2027)? · Time TBD$/,
+          /^Optional · Thursday, January 14(, 2027)? · Time TBD$/,
         );
       });
 
@@ -297,7 +297,7 @@ describe('EventAnnouncementService', () => {
         await createTimed();
 
         expect(copyFor('user-a', 'America/New_York').body).toBe(
-          'Optional · Tentative · Thu, Nov 26, 6–7 PM',
+          'Optional · Tentative · Thursday, November 26, 6–7 PM',
         );
       });
 
@@ -310,7 +310,7 @@ describe('EventAnnouncementService', () => {
         await createTimed();
 
         const body = copyFor('user-a', 'America/New_York').body;
-        expect(body).toBe('Thu, Nov 26, 6–7 PM');
+        expect(body).toBe('Thursday, November 26, 6–7 PM');
         expect(body).not.toMatch(/Required|Optional/);
       });
     });
@@ -326,7 +326,7 @@ describe('EventAnnouncementService', () => {
 
       expect(copyFor('user-a', 'America/New_York')).toEqual({
         title: 'Chapter moved',
-        body: 'Now at The Lodge · Thu, Nov 26, 6–7 PM · Optional',
+        body: 'Now at The Lodge · Thursday, November 26, 6–7 PM · Optional',
       });
     });
 
@@ -462,7 +462,7 @@ describe('EventAnnouncementService', () => {
         expect(recipients()).toEqual(['user-officer']);
         expect(copyFor('user-officer', 'America/New_York')).toEqual({
           title: 'Exec Meeting',
-          body: 'Required · Thu, Nov 26, 6–7 PM',
+          body: 'Required · Thursday, November 26, 6–7 PM',
         });
       });
 

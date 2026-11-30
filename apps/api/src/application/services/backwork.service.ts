@@ -11,6 +11,7 @@ import {
   MAX_BACKWORK_UPLOAD_BYTES,
   MAX_BACKWORK_UPLOAD_LABEL,
   MAX_COURSE_NICKNAMES,
+  backworkCourseNumber,
   collapseCourseText,
   courseTextTooLong,
   departmentCodeKey,
@@ -744,8 +745,11 @@ export class BackworkService {
       title: fields.title ?? null,
       department_id: departmentId,
       // Trimmed like the course key (`lower(btrim(course_number))`), so the
-      // stored number and the course join agree.
-      course_number: fields.course_number?.trim() || null,
+      // stored number and the course join agree, and without the department
+      // code typed in again ("MATH 2010" under MATH is "2010", #5580).
+      course_number:
+        backworkCourseNumber(departmentCode, fields.course_number ?? '') ||
+        null,
       professor_id: professorId,
       year: fields.year ?? null,
       semester: (fields.semester as Semester) ?? null,
@@ -927,7 +931,12 @@ export class BackworkService {
     if (!department) {
       throw new NotFoundException('Department not found');
     }
-    const courseNumber = input.course_number.trim();
+    // Stored as files store it (#5580), so a course named from "MATH 2010"
+    // is the course the files under "2010" join.
+    const courseNumber = backworkCourseNumber(
+      department.code,
+      input.course_number,
+    );
     if (!courseNumber) {
       throw new BadRequestException('course_number must not be blank');
     }

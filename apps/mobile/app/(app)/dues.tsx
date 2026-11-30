@@ -850,11 +850,11 @@ function ChapterDues() {
         />
 
         {/* One open bill is the card. With more, the card can only count them
-            and name the one Pay settles, and HISTORY holds settled rows only,
+            and name the one Pay settles, and History holds settled rows only,
             so this is the one place the rest are listed. */}
         {open.length > 1 ? (
           <>
-            <SectionHeader>OPEN</SectionHeader>
+            <SectionHeader>Open</SectionHeader>
             <View style={styles.rows}>
               {open.map((invoice, index, all) => (
                 <OpenInvoiceRow
@@ -871,7 +871,7 @@ function ChapterDues() {
 
         {history.length > 0 ? (
           <>
-            <SectionHeader>HISTORY</SectionHeader>
+            <SectionHeader>History</SectionHeader>
             <View style={styles.rows}>
               {history.map((invoice, index, all) => (
                 <InvoiceHistoryRow

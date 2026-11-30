@@ -38,7 +38,7 @@ import {
   randomClientId,
   serverMessageOf,
 } from "@repo/api-sdk";
-import { localIsoDate } from "@repo/formatting";
+import { formatDay, localIsoDate } from "@repo/formatting";
 import type { ReplayRequest } from "./types";
 
 export interface DispatchResult {
@@ -97,7 +97,7 @@ export interface DispatchChoices {
 export interface DispatchChoice {
   /** The row's name. */
   label: string;
-  /** What tells it apart: "Met · added Nov 20". */
+  /** What tells it apart: "Met · added November 20". */
   detail: string;
   /** The command's arguments that run it for this one. */
   args: string;
@@ -1415,12 +1415,11 @@ async function resolveRushCandidate(
   }
 }
 
-/** "Met · added Nov 20", what tells two prospects with one name apart. */
+/** "Met · added November 20" (with the year from another one), what tells two prospects with one name apart. */
 function rushMatchDetail(match: RushNameMatch): string {
   const added = new Date(match.created_at);
-  const day = Number.isNaN(added.getTime())
-    ? null
-    : added.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  // The shared shape: the year appears once the prospect is from another one.
+  const day = formatDay(added);
   const stage = match.stage_label || "No stage";
   return day ? `${stage} · added ${day}` : stage;
 }

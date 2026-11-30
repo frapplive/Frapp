@@ -68,7 +68,7 @@ export async function createEventServiceFixture() {
     findById: jest.fn(),
     findByChapter: jest.fn(),
     findByIds: jest.fn(),
-    findCreatedBy: jest.fn(),
+    readActivityEvents: jest.fn(),
     findChildren: jest.fn().mockResolvedValue([]),
     create: jest.fn(),
     // Echoes the rows back with ids, as the real insert's `select()` does.

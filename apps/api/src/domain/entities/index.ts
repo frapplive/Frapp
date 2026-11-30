@@ -57,6 +57,7 @@ export * from './member-nudge.entity';
 export * from './member.entity';
 export * from './notification.entity';
 export * from './open-task.entity';
+export * from './photo-album.entity';
 export * from './pledge-class.entity';
 export * from './pnm.entity';
 export * from './point-transaction.entity';

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Text, View } from "react-native";
 import {
   ALL_GROUP_LIMIT,
+  jumpListsEmpty,
   JUMP_MORE_FROM_LETTERS,
   JUMP_NOTHING_YET,
   JUMP_RECENT_LABEL,
@@ -34,6 +35,7 @@ export function ChannelJumpList({
   jump,
   onOpen,
   showMoreNote,
+  quickLinks = false,
 }: {
   /** The letters to match (`jumpModeOf`), or "" for the lists. */
   letters: string;
@@ -41,11 +43,22 @@ export function ChannelJumpList({
   onOpen: (channel: JumpChannel) => void;
   /** The line saying a search starts from three letters (not in a council). */
   showMoreNote: boolean;
+  /**
+   * With nothing unread or opened lately, list the chapter's first few
+   * channels as quick links instead of the "nothing yet" line (#5574): Search's
+   * first visit, under its empty state.
+   */
+  quickLinks?: boolean;
 }) {
   const { tokens } = useFrappTheme();
   const styles = useMemo(() => createSearchStyles(tokens), [tokens]);
 
   const groups = useMemo((): { heading: string; rows: JumpChannel[] }[] => {
+    if (letters === "" && quickLinks && jumpListsEmpty(jump)) {
+      return [
+        { heading: "Channels", rows: jump.channels.slice(0, ALL_GROUP_LIMIT) },
+      ].filter((group) => group.rows.length > 0);
+    }
     if (letters === "") {
       return [
         { heading: JUMP_UNREAD_LABEL, rows: jump.unread },
@@ -58,13 +71,13 @@ export function ChannelJumpList({
         rows: rankChannelMatches(jump.channels, letters, ALL_GROUP_LIMIT * 2),
       },
     ];
-  }, [letters, jump]);
+  }, [letters, jump, quickLinks]);
 
   const typed = letters !== "";
   const none = typed && groups[0]!.rows.length === 0;
   // Nothing unread and nothing opened lately, said only once the counts
   // are known: unknown is not "nothing unread".
-  const nothingYet = !typed && groups.length === 0 && jump.countsKnown;
+  const nothingYet = !typed && groups.length === 0 && jumpListsEmpty(jump);
 
   return (
     <View testID="channel-jump">

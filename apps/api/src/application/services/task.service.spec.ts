@@ -2625,7 +2625,7 @@ describe('TaskService', () => {
             userId: 'user-1',
             timeZone: 'America/Chicago',
           }).body,
-        ).toContain('due Sun, Mar 15, 2099, 9 PM');
+        ).toContain('due Sunday, March 15, 2099, 9 PM');
       });
 
       it('refuses an instant that is not on the due day', async () => {
@@ -4138,7 +4138,7 @@ describe('TaskService', () => {
         'ch-1',
         expect.objectContaining({
           title: 'Test Task',
-          body: 'From Paul Carlson · due Sun, Mar 15, 2099 · 10 points',
+          body: 'From Paul Carlson · due Sunday, March 15, 2099 · 10 points',
           priority: 'NORMAL',
           category: 'tasks',
         }),

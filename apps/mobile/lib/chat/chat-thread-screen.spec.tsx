@@ -376,7 +376,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
 let viewerQuery = { isError: false, isFetching: false, refetch: vi.fn() };
 
 /** What `useChannel` hands back: the channel, or no row yet. */
-let channelRow: "found" | "reading" | "missing" = "found";
+let channelRow: "found" | "reading" | "missing" | "gone" | "failed" = "found";
 /** The open channel's type, for the member list's 1:1 DM rule (#3536). */
 let channelType = "PUBLIC";
 /** The single-channel read's Always formal flag and when it was read (#3787). */
@@ -438,6 +438,8 @@ const setNotificationLevel = {
   variables: undefined,
 };
 const markRead = { mutate: vi.fn() };
+/** Which channel the important strip was asked to read (#5936). */
+const importantReadFor = vi.fn();
 const markUnread = {
   mutateAsync: vi.fn<(messageId: string) => Promise<unknown>>(async () => ({})),
 };
@@ -570,9 +572,21 @@ vi.mock("@repo/hooks", async (importOriginal) => {
             dataUpdatedAt: channelReadAt,
             isFetching: false,
           }
-        : // No row and no cached list: a blank title while it is read, then the
-          // `Thread` fallback (`threadTitleFor`).
-          { data: undefined, isFetching: channelRow === "reading" },
+        : channelRow === "gone" || channelRow === "failed"
+          ? // The channel no longer exists (#5936), or the read failed some
+            // other way.
+            {
+              data: undefined,
+              error:
+                channelRow === "gone"
+                  ? { statusCode: 404, message: "Channel not found" }
+                  : { statusCode: 500, message: "Internal server error" },
+              isError: true,
+              isFetching: false,
+            }
+          : // No row and no cached list: a blank title while it is read, then the
+            // `Thread` fallback (`threadTitleFor`).
+            { data: undefined, isFetching: channelRow === "reading" },
     useCurrentUser: () => viewerQuery,
     useMemberDisplayNames: () => ROSTER,
     useChapterRoster: () => ({ data: MENTION_ROSTER }),
@@ -594,7 +608,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useRequestChatUploadUrl: () => requestUploadUrl,
     useChannelNotificationPreferences: () => ({ data: NOTIFICATION_PREFS }),
     useSetChannelNotificationLevel: () => setNotificationLevel,
-    useImportantMessages: () => importantState,
+    useImportantMessages: (channelId: string | null) => {
+      importantReadFor(channelId);
+      return importantState;
+    },
     useBlockedUserIds: () => BLOCK_LIST,
     // The viewer reads the message's images through the row's query.
     useMessageAttachments: () => ({ data: [IMAGE] }),
@@ -1060,6 +1077,74 @@ describe("chat thread whose channel can't be read any more (#5765)", () => {
     expect(skeletons(tree)).toHaveLength(0);
     expect(tree.root.findAllByType(ChatComposer)).toHaveLength(0);
     act(() => tree.unmount());
+  });
+});
+
+describe("chat thread on a channel that no longer exists (#5936)", () => {
+  afterEach(async () => {
+    channelRow = "found";
+    const { markChannelBack } =
+      await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+    markChannelBack(CHANNEL);
+  });
+
+  it("says it is gone, and sends no read stamp or important read, opening or leaving", async () => {
+    const { isChannelGone } =
+      await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+    channelRow = "gone";
+    channel = channelState({ messages: [] });
+    markRead.mutate.mockClear();
+    importantReadFor.mockClear();
+    const tree = render();
+
+    expect(screenText(tree)).toContain("This channel is no longer available");
+    expect(tree.root.findAllByType(ChatComposer)).toHaveLength(0);
+    expect(importantReadFor).not.toHaveBeenCalledWith(CHANNEL);
+    // Forgotten: chat home's list is read again without it, and no screen
+    // stamps it from now on.
+    expect(isChannelGone(CHANNEL)).toBe(true);
+    act(() => tree.unmount());
+    expect(markRead.mutate).not.toHaveBeenCalled();
+  });
+
+  it("sends no stamp on the way out once the channel went while it was open", async () => {
+    const { markChannelGone } =
+      await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+    channel = channelState({ messages: [] });
+    markRead.mutate.mockClear();
+    const tree = render();
+    expect(markRead.mutate).toHaveBeenCalledTimes(1);
+
+    // Its read now answers 404, which marks it gone as it lands.
+    markChannelGone(CHANNEL);
+    channelRow = "gone";
+    rerender(tree);
+    expect(screenText(tree)).toContain("This channel is no longer available");
+    act(() => tree.unmount());
+    expect(markRead.mutate).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the channel's own read before stamping it", () => {
+    channelRow = "reading";
+    channel = channelState({ messages: [] });
+    markRead.mutate.mockClear();
+    const tree = render();
+    expect(markRead.mutate).not.toHaveBeenCalled();
+
+    channelRow = "found";
+    rerender(tree);
+    expect(markRead.mutate).toHaveBeenCalledWith(CHANNEL);
+    act(() => tree.unmount());
+  });
+
+  it("still stamps when the channel's read fails some other way", () => {
+    channelRow = "failed";
+    channel = channelState({ messages: [] });
+    markRead.mutate.mockClear();
+    const tree = render();
+    expect(markRead.mutate).toHaveBeenCalledWith(CHANNEL);
+    act(() => tree.unmount());
+    expect(markRead.mutate).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -14,6 +14,7 @@ import {
 } from '#domain/entities/user.entity';
 import { chunkIds } from '#domain/utils/chunk-ids';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
 
 @Injectable()
 export class SupabaseUserRepository implements IUserRepository {
@@ -22,7 +23,12 @@ export class SupabaseUserRepository implements IUserRepository {
     private readonly supabase: FrappSupabaseClient,
   ) {}
 
-  async findById(id: string): Promise<User | null> {
+  /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
+  findById(id: string): Promise<User | null> {
+    return readOnceShared(`users:id:${id}`, () => this.findByIdQuery(id));
+  }
+
+  private async findByIdQuery(id: string): Promise<User | null> {
     const { data, error } = await this.supabase
       .from('users')
       .select('*')

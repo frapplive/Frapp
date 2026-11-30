@@ -776,6 +776,28 @@ describe("MemberProfile ⋯ menu", () => {
     act(() => tree.unmount());
   });
 
+  // #5936: the removed member's profile read isn't re-read, so the page
+  // can't stay on them; it goes once it is back in view.
+  it("goes back once shown again after a removal landed under another screen", () => {
+    state.removable = new Set([ADA]);
+    let land = () => {};
+    state.removeMutate.mockImplementation(
+      (_id: string, handlers: { onSuccess: () => void }) => {
+        land = handlers.onSuccess;
+      },
+    );
+    const tree = render(ADA);
+    openMenu(tree).pick("Remove from chapter");
+    pressAlert("Remove from chapter");
+    act(() => nav.__blur());
+    act(() => land());
+    expect(router.dismissTo).not.toHaveBeenCalled();
+    act(() => nav.__refocus());
+    expect(router.dismissTo).toHaveBeenCalledTimes(1);
+    expect(router.dismissTo).toHaveBeenCalledWith("/directory");
+    act(() => tree.unmount());
+  });
+
   it("says the removal failed when the API refuses it", () => {
     state.removable = new Set([ADA]);
     state.removeMutate.mockImplementation(

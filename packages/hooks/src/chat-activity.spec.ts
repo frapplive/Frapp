@@ -1,3 +1,4 @@
+import { isChannelGone, markChannelBack } from "./gone-record";
 import {
   chatActivityStampsSettled,
   holdChannelUnread,
@@ -17,6 +18,7 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import {
   CHAT_ACTIVITY_COALESCE_MS,
   CHAT_JOIN_CHECK_MS,
+  CHAT_READ_STAMP_INTERVAL_MS,
   claimViewedChannel,
   createChatActivityHandler,
   viewedChannelId,
@@ -100,6 +102,9 @@ describe("createChatActivityHandler (#3698)", () => {
     expect(invalidatedKeys()).toContainEqual(CHANNEL_LIST_KEY);
     await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
     expect(markRead).not.toHaveBeenCalled();
+    // Its own reads are passed over, and no screen stamps it now (#5936).
+    expect(isChannelGone("gone")).toBe(true);
+    markChannelBack("gone");
   });
 
   test("a stamp queued for a channel Mark unread then holds is never sent (#3723)", async () => {
@@ -569,5 +574,233 @@ describe("claimViewedChannel (#3698)", () => {
     expect(viewedChannelId()).toBe("b");
     releaseB();
     expect(viewedChannelId()).toBeNull();
+  });
+});
+
+describe("createChatActivityHandler: the read-stamp throttle (#5937)", () => {
+  let queryClient: QueryClient;
+  let invalidate: MockInstance<QueryClient["invalidateQueries"]>;
+  let markRead: Mock<(channelId: string) => Promise<unknown>>;
+  let viewing: string | null;
+  /** The channel a thread has claimed, in front or not. */
+  let claimed: string | null;
+  /** When each stamp was sent, in ms since the test began. */
+  let sentAt: number[];
+  let start: number;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    start = Date.now();
+    sentAt = [];
+    queryClient = new QueryClient();
+    invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    markRead = vi.fn<(channelId: string) => Promise<unknown>>(async () => {
+      sentAt.push(Date.now() - start);
+      return undefined;
+    });
+    viewing = "c1";
+    claimed = "c1";
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    queryClient.clear();
+  });
+
+  const handler = () =>
+    createChatActivityHandler({
+      queryClient,
+      viewerId: () => VIEWER,
+      viewing: () => viewing,
+      claimed: () => claimed,
+      markRead,
+    });
+
+  test("a message a second for a minute sends at most ten stamps, the last after the newest message", async () => {
+    const { handle } = handler();
+    for (let second = 0; second < 60; second++) {
+      handle(message("c1", OTHER));
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+
+    expect(markRead.mock.calls.length).toBeLessThanOrEqual(10);
+    expect(markRead.mock.calls.length).toBeGreaterThanOrEqual(7);
+    // The newest message arrived at 59 s: a stamp lands after it.
+    expect(sentAt.at(-1)).toBeGreaterThan(59_000);
+    // Never two inside one window, which runs from when a stamp was queued:
+    // the leading one waits out the coalescing window before it is sent.
+    for (let i = 1; i < sentAt.length; i++) {
+      expect(sentAt[i]! - sentAt[i - 1]!).toBeGreaterThanOrEqual(
+        CHAT_READ_STAMP_INTERVAL_MS - CHAT_ACTIVITY_COALESCE_MS,
+      );
+    }
+  });
+
+  test("the first message after a quiet spell stamps at once (leading)", async () => {
+    const { handle } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    expect(markRead).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    expect(markRead).toHaveBeenCalledTimes(2);
+  });
+
+  test("a held stamp holds the re-read with it, so the open channel never counts its own messages", async () => {
+    const { handle } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    invalidate.mockClear();
+
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    expect(markRead).toHaveBeenCalledTimes(1);
+    expect(invalidate).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(markRead).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+      exact: true,
+    });
+  });
+
+  test("a held stamp is dropped once the member has left the channel: leaving stamped it", async () => {
+    const { handle } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    handle(message("c1", OTHER));
+    viewing = null;
+
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(markRead).toHaveBeenCalledTimes(1);
+  });
+
+  test("flushStamps sends a held stamp at once, for the tab hiding", async () => {
+    const { handle, flushStamps } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    handle(message("c1", OTHER));
+    // Hidden: not looked at, but still the thread's channel.
+    viewing = null;
+
+    flushStamps();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(markRead).toHaveBeenCalledTimes(2);
+    // Nothing more when the window ends.
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(markRead).toHaveBeenCalledTimes(2);
+  });
+
+  test("flushStamps drops a held stamp for a channel the member already left", async () => {
+    const { handle, flushStamps } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    handle(message("c1", OTHER));
+    // Left c1 (its thread stamped on the way out), then the tab hides.
+    viewing = null;
+    claimed = null;
+
+    flushStamps();
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(markRead).toHaveBeenCalledTimes(1);
+  });
+
+  test("a message elsewhere while a stamp is held re-reads the counts only once the held stamp lands", async () => {
+    const { handle } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    handle(message("c1", OTHER));
+    invalidate.mockClear();
+
+    handle(message("c2", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    // A read now would count the held message in the channel being read.
+    expect(invalidate).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(markRead).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+      exact: true,
+    });
+  });
+
+  test("a re-read held behind a stamp that is then dropped still runs", async () => {
+    const { handle } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    handle(message("c1", OTHER));
+    handle(message("c2", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    invalidate.mockClear();
+    viewing = null;
+
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(markRead).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+      exact: true,
+    });
+  });
+
+  test("flushStamps with nothing held sends nothing", async () => {
+    const { handle, flushStamps } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+
+    flushStamps();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(markRead).toHaveBeenCalledTimes(1);
+  });
+
+  test("a held stamp Mark unread then holds is never sent (#3723)", async () => {
+    const { handle, flushStamps } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    handle(message("c1", OTHER));
+    holdChannelUnread("c1");
+
+    flushStamps();
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(markRead).toHaveBeenCalledTimes(1);
+    releaseChannelUnread("c1");
+  });
+
+  test("a resync is not throttled, and takes a held stamp's place", async () => {
+    const { handle } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    handle(message("c1", OTHER));
+    handle({ type: "resync" });
+
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    expect(markRead).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(markRead).toHaveBeenCalledTimes(2);
+  });
+
+  test("each channel has its own window", async () => {
+    const { handle } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    viewing = "c2";
+    handle(message("c2", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    expect(markRead.mock.calls.map(([id]) => id)).toEqual(["c1", "c2"]);
+  });
+
+  test("dispose drops a held stamp", async () => {
+    const { handle, dispose } = handler();
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    handle(message("c1", OTHER));
+    dispose();
+
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(markRead).toHaveBeenCalledTimes(1);
   });
 });

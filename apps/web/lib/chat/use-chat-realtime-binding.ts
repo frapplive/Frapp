@@ -26,7 +26,11 @@
 
 import { useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useChatActivityHandler, useFrappClient } from "@repo/hooks";
+import {
+  flushChatReadStamps,
+  useChatActivityHandler,
+  useFrappClient,
+} from "@repo/hooks";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
 import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
 import {
@@ -91,12 +95,15 @@ export function useChatRealtimeBinding(): void {
 
     While hidden (a background tab, the desktop app closed to its tray) the
     member isn't reading the channel left open, so they leave its presence and
-    its pushes go out again (#4842).
+    its pushes go out again (#4842). Going hidden also sends the read stamp
+    the activity handler was holding back for the open channel (#5937), so
+    what the member read before switching away doesn't count as unread.
   */
   useEffect(() => {
     const onVisibility = () => {
       chatRealtime.setViewerAway(!isTabVisible());
       if (isTabVisible()) chatRealtime.resume();
+      else flushChatReadStamps();
     };
     chatRealtime.setViewerAway(!isTabVisible());
     document.addEventListener("visibilitychange", onVisibility);

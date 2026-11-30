@@ -107,7 +107,7 @@ test("web: a spec may hold members' emoji and quoted bare-variable classes, and 
 });
 
 test("web: a grandfathered file is excused from its one rule only", async () => {
-  const file = "components/chat/schedule-send.tsx";
+  const file = "components/meetings/minutes-page.tsx";
   assert.deepEqual(
     await uiHits("web", file, 'export const A = () => <input type="date" />;'),
     [],

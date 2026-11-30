@@ -28,6 +28,13 @@ export type FilterRowOption = {
    * colour on the phone's Role list). `null` draws the neutral dot.
    */
   color?: string | null;
+  /**
+   * What the row and its applied chip read while this option is set, when
+   * the list's label is longer than a chip should be: Backwork's
+   * "COGS 2120 · Intro to Cognitive Science" lists whole and reads
+   * "COGS 2120" once picked.
+   */
+  short?: string;
 };
 
 /**
@@ -81,7 +88,8 @@ export function clearFilters(filters: readonly FilterRow[]): void {
 
 /** The label of a row's current option, for its value and its applied chip. */
 export function filterValueLabel(filter: FilterRow): string {
-  return filter.options.find((o) => o.value === filter.value)?.label ?? "";
+  const current = filter.options.find((o) => o.value === filter.value);
+  return current?.short ?? current?.label ?? "";
 }
 
 /** Whether a row's options get a search field (sorts never do). */

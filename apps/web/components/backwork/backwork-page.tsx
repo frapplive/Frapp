@@ -37,6 +37,7 @@ import {
   DOCKED_PANELS,
   MAX_BACKWORK_ZIP_LABEL,
   WEB_ADDRESS_PARAMS,
+  backworkCourseNumber,
   can,
 } from "@repo/validation";
 import {
@@ -57,7 +58,8 @@ import {
   RowMenu,
   type RowMenuEntry,
 } from "@/components/shared/row-menu";
-import { FilterChip } from "@/components/shared/filter-chip";
+import { ActiveFilterChips, FilterMenu } from "@/components/shared/filter-menu";
+import { anyFilterRow, type FilterRow } from "@repo/hooks/filter-rows";
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Can } from "@/components/shared/can";
 import {
@@ -122,9 +124,10 @@ import { ResourcesViews } from "@/components/documents/resources-views";
  * `/backwork`, rebuilt 2026-11-05 around the files instead of a filter form
  * (proposal: https://claude.ai/artifact/9v4Gv9Mr7UJcbVLNLfDFrX).
  *
- * - **One toolbar row.** Live search plus five filter chips that apply the
- *   moment one is picked; the six full-width selects and the Apply/Clear pair
- *   they needed are gone.
+ * - **One toolbar row.** Live search plus one Filter menu (Course, Professor,
+ *   Term, Type, Copy; #5739), applied the moment one is picked, with what's
+ *   on as removable chips under it; the six full-width selects and the
+ *   Apply/Clear pair they needed are gone.
  * - **Search forgives typos** and covers every field a row shows, tags
  *   included, which the old box's placeholder promised and the server never
  *   did (#585). It runs on the client over the library the list endpoint
@@ -137,9 +140,13 @@ import { ResourcesViews } from "@/components/documents/resources-views";
  *   drawer moved from a header button into the page's ⋯ menu.
  */
 
-type ChipKey = keyof LibraryFilters;
+type FilterKey = keyof LibraryFilters;
 
-const CHIPS: { key: ChipKey; label: string; anyLabel: string }[] = [
+/**
+ * The rows of the page's one Filter menu (`components.md` § Filter bar,
+ * #5739), in the order the chips they replaced stood.
+ */
+const FILTERS: { key: FilterKey; label: string; anyLabel: string }[] = [
   { key: "course", label: "Course", anyLabel: "Any course" },
   { key: "professorId", label: "Professor", anyLabel: "Any professor" },
   { key: "term", label: "Term", anyLabel: "Any term" },
@@ -303,9 +310,28 @@ function BackworkPageBody() {
   const narrowed = deferredQuery.trim() !== "" || hasActiveFilters(applied);
   const truncated = rows.length >= BACKWORK_LIST_CAP;
 
-  function setFilter(key: ChipKey, value: string | null) {
+  function setFilter(key: FilterKey, value: string | null) {
     setFilters((prev) => ({ ...prev, [key]: value }));
   }
+
+  // A filter with nothing to offer (no file carries a term yet) is left out,
+  // as the Directory's are, rather than a row whose only choice is "Any".
+  // A set filter keeps its row: `liveFilters` already dropped any value no
+  // file has, so a set one always has its option.
+  const filterRows: FilterRow[] = FILTERS.filter(
+    (filter) =>
+      options[OPTION_FOR[filter.key]].length > 0 ||
+      applied[filter.key] !== null,
+  ).map((filter) =>
+    anyFilterRow({
+      key: filter.key,
+      label: filter.label,
+      anyLabel: filter.anyLabel,
+      options: options[OPTION_FOR[filter.key]],
+      value: applied[filter.key],
+      onChange: (value) => setFilter(filter.key, value),
+    }),
+  );
 
   function clearAll() {
     setFilters(NO_FILTERS);
@@ -459,7 +485,12 @@ function BackworkPageBody() {
     // admin may also rename (#3848; the rule is the API's
     // `courseEditRefusal`, and the dialog shows a member a set name
     // read-only).
-    const courseNumber = row.resource.course_number?.trim();
+    // As the API stores it (#5580), so the dialog finds and saves the course
+    // this row joins even when its number still holds the code.
+    const courseNumber =
+      department && row.resource.course_number
+        ? backworkCourseNumber(department.code, row.resource.course_number)
+        : undefined;
     const courseName = row.courseEntry?.name;
     // Not until the course list has loaded: before then a named course looks
     // unnamed, and the entry and its dialog would offer the wrong thing.
@@ -649,28 +680,12 @@ function BackworkPageBody() {
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {CHIPS.map((chip) => (
-            <FilterChip
-              key={chip.key}
-              label={chip.label}
-              anyLabel={chip.anyLabel}
-              options={options[OPTION_FOR[chip.key]]}
-              value={applied[chip.key]}
-              onChange={(value) => setFilter(chip.key, value)}
-            />
-          ))}
-          {narrowed ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="toolbar"
-              onClick={clearAll}
-            >
-              Clear
-            </Button>
-          ) : null}
-        </div>
+        {/*
+          One Filter button beside the search (`components.md` § Filter bar,
+          #5739), as the Directory, Tasks and Events filter; what's on shows
+          as chips under the toolbar.
+        */}
+        <FilterMenu filters={filterRows} thing="backwork" />
 
         <div className="ml-auto flex items-center gap-2">
           <span
@@ -708,6 +723,8 @@ function BackworkPageBody() {
           ) : null}
         </div>
       </section>
+
+      <ActiveFilterChips filters={filterRows} />
 
       {/* Documents and Backwork, the two views of Resources (#5949). */}
       <ResourcesViews />

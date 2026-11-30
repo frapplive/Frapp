@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { INBOX_FIRST_PAGE_SIZE } from '@repo/validation';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { runWithSharedReads } from '../../infrastructure/supabase/request-reads';
 import { ChapterDocumentService } from './chapter-document.service';
 import { ChapterService } from './chapter.service';
 import { ChatBackgroundService } from './chat-background.service';
@@ -194,9 +195,17 @@ export type BootstrapSections = {
  * (#3752); this only makes an open one request, or two when web splits it
  * into the shell's sections and the page's (#5049, `first-screen-batch.ts`).
  *
- * The sections are independent and read at once: one that fails is `null`
- * and reported, and the rest still answer, because failing the whole open
- * over the inbox would blank the shell.
+ * The sections are read at once: one that fails is `null` and reported, and
+ * the rest still answer, because failing the whole open over the inbox would
+ * blank the shell.
+ *
+ * They also share the rows several of them read (#5755): the caller's `users`
+ * and `members` rows, the chapter, the role and tier lists, the channel list,
+ * the block list, the hidden channels and the caller's channel groups are
+ * each read once for the whole load (`runWithSharedReads`), where each section
+ * used to read them for itself. Every section is a read, which is what makes
+ * that safe; a section that writes must not join the scope. A shared read
+ * that fails fails each section waiting on it, and only those.
  */
 @Injectable()
 export class BootstrapService {
@@ -259,10 +268,14 @@ export class BootstrapService {
         ? [...BOOTSTRAP_SECTION_NAMES]
         : [...new Set(include)];
     const caller: Caller = { userId, chapterId };
-    const values = await Promise.all(
-      names.map((name) =>
-        this.settle(name, () =>
-          (this.readers[name] as (caller: Caller) => Promise<unknown>)(caller),
+    const values = await runWithSharedReads(() =>
+      Promise.all(
+        names.map((name) =>
+          this.settle(name, () =>
+            (this.readers[name] as (caller: Caller) => Promise<unknown>)(
+              caller,
+            ),
+          ),
         ),
       ),
     );

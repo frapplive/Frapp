@@ -211,4 +211,16 @@ describe("joinRedeemBody (#5625)", () => {
       accept_terms_privacy: true,
     });
   });
+
+  it("asks the existing-member check only when told to (#5775)", () => {
+    expect(joinRedeemBody("t", { checkExistingMember: true })).toEqual({
+      token: "t",
+      accept_terms_privacy: true,
+      check_existing_member: true,
+    });
+    expect(joinRedeemBody("t", { checkExistingMember: false })).toEqual({
+      token: "t",
+      accept_terms_privacy: true,
+    });
+  });
 });

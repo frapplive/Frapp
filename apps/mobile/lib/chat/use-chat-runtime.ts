@@ -32,6 +32,7 @@ import {
 import { AppState, type AppStateStatus } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  flushChatReadStamps,
   useChatActivityHandler,
   useFrappClient,
   useViewerUserId,
@@ -189,6 +190,10 @@ export function useChatRealtimeBinding(): void {
       if (next === "active" && previous === "background") {
         chatRealtime.resume();
       }
+      // Leaving the foreground (`inactive` included: the open thread stops
+      // counting as looked at there, `isForeground`) sends the read stamp the
+      // activity handler was holding back for it (#5937).
+      if (previous === "active" && next !== "active") flushChatReadStamps();
       previous = next;
     });
     return () => subscription.remove();

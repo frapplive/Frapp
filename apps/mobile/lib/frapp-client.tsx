@@ -4,6 +4,7 @@ import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { useEffect, useMemo, useRef } from "react";
 import { AskConversationHost } from "./ask/ask-conversation";
+import { KeptShellProvider } from "./launch/kept-shell-provider";
 import { readAuthToken } from "./auth-token";
 import { readClientVersion } from "./client-version";
 import { useAuthSession } from "./auth-session";
@@ -133,8 +134,14 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
         chapterId={chapterId}
         userId={userId}
       >
-        {/* The one Ask conversation, above every place that shows it. */}
-        <AskConversationHost>{children}</AskConversationHost>
+        {/*
+          The roster and events this phone last read, for the surfaces that
+          draw from them while their live read is out (#6061 step 4).
+        */}
+        <KeptShellProvider>
+          {/* The one Ask conversation, above every place that shows it. */}
+          <AskConversationHost>{children}</AskConversationHost>
+        </KeptShellProvider>
       </FrappClientProvider>
     </QueryClientProvider>
   );

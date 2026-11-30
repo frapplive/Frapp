@@ -6,6 +6,8 @@ import type {
   TablesUpdate,
 } from '../database.types';
 import type {
+  ActivityEventReads,
+  ActivityEventWindows,
   IEventRepository,
   OccurrenceCarry,
 } from '#domain/repositories/event.repository.interface';
@@ -62,22 +64,24 @@ export class SupabaseEventRepository implements IEventRepository {
     return data ?? [];
   }
 
-  async findCreatedBy(
+  async readActivityEvents(
     chapterId: string,
-    createdBy: string,
-    endsAfter: string,
-    limit: number,
-  ): Promise<Event[]> {
-    const { data, error } = await this.supabase
-      .from('events')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .eq('created_by', createdBy)
-      .gte('end_time', endsAfter)
-      .order('start_time', { ascending: true })
-      .limit(limit);
+    userId: string,
+    windows: ActivityEventWindows,
+  ): Promise<ActivityEventReads> {
+    const { data, error } = await this.supabase.rpc('activity_event_reads', {
+      p_chapter_id: chapterId,
+      p_user_id: userId,
+      p_invited_ends_after: windows.invited?.endsAfter ?? null,
+      p_invited_starts_before: windows.invited?.startsBefore ?? null,
+      p_made_ends_after: windows.made?.endsAfter ?? null,
+      p_made_limit: windows.made?.limit ?? 0,
+      p_ended_ends_after: windows.ended?.endsAfter ?? null,
+      p_ended_starts_before: windows.ended?.startsBefore ?? null,
+    });
     if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    if (!data) throw new Error('activity_event_reads returned nothing');
+    return data;
   }
 
   async findChildren(parentId: string, chapterId: string): Promise<Event[]> {

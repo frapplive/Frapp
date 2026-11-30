@@ -127,6 +127,21 @@ export class RedeemInviteDto {
     message: 'Terms of Service and Privacy Policy must be accepted',
   })
   accept_terms_privacy?: boolean;
+
+  /**
+   * The join screens' "Already a member?" check (#5775). When true, a member
+   * of the chapter with the caller's full name or verified address refuses the
+   * join with 409 `invite.possible_existing_member` before the token is used,
+   * and its message names that member. "Join as a new member" sends the redeem
+   * again without it. Older builds never send it and join as before.
+   */
+  @ApiPropertyOptional({
+    description:
+      "True to refuse the join (409 `invite.possible_existing_member`, the token left unused) when a member of the chapter has the caller's full name or verified address, so the join screen can ask whether they are already in under another account.",
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  check_existing_member?: boolean;
 }
 
 /**

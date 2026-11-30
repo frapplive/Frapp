@@ -295,7 +295,7 @@ export function UpNextStrip({
 
   return (
     <View style={styles.strip}>
-      <Text style={styles.eyebrow}>UP NEXT</Text>
+      <Text style={styles.eyebrow}>Up next</Text>
 
       <ListSection>
         {event ? (

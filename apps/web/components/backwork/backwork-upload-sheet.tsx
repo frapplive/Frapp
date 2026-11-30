@@ -67,6 +67,7 @@ import {
   MAX_COURSE_NAME_LENGTH,
   WEB_ADDRESS_PARAMS,
   acceptAttribute,
+  backworkCourseNumber,
   findDepartmentByCode,
   inspectUploadFile,
   readSignedUpload,
@@ -738,7 +739,7 @@ type CourseState =
  * field; anything else shows nothing (an unnamed course with files is named
  * from a row's menu). The department matches as the API resolves it on
  * upload (`findDepartmentByCode`: trimmed, any case, #3918); the number
- * trimmed and case-insensitively. The label keeps the department's stored
+ * as the API stores it (`backworkCourseNumber`), compared case-insensitively. The label keeps the department's stored
  * spelling.
  */
 function describeCourse(
@@ -749,7 +750,8 @@ function describeCourse(
   resources: readonly BackworkResource[],
 ): CourseState {
   const code = departmentCode.trim();
-  const number = courseNumber.trim();
+  // As the API will store it: "MATH 2010" under MATH is "2010" (#5580).
+  const number = backworkCourseNumber(code, courseNumber);
   if (!code || !number) return { kind: "none" };
   const key = number.toLowerCase();
   const department = findDepartmentByCode(departments, code);

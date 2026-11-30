@@ -45,6 +45,10 @@ export const SystemPermissions = {
   CHANNELS_CREATE: 'channels:create',
   CHANNELS_MANAGE: 'channels:manage',
 
+  // Photos (#6263): rename, change the cover of, remove photos from and
+  // delete anyone's album. Its creator may without it (`PhotoAlbumService`).
+  ALBUMS_MANAGE: 'albums:manage',
+
   // Gated the read-only post check until #3722; a channel's who can post
   // decides that now, and a chapter's existing posters were carried into
   // those lists. Still in the catalog until the registry drops it (#4286).
@@ -212,6 +216,10 @@ const OFFICER_DEFAULT_PERMISSIONS = [
   // Groups (#4076); migration `20261113040007_chapter_groups.sql` gives it
   // to every existing tier and role that manages roles or channels.
   SystemPermissions.GROUPS_MANAGE,
+  // Photos (#6263): the officers who moderate channels also keep the
+  // chapter's albums. Migration `20261129223009_photo_albums.sql` gives it
+  // to every existing tier and role that manages channels.
+  SystemPermissions.ALBUMS_MANAGE,
   // Reading recruitment notes (#5924). New chapters only: an existing
   // chapter opts in from its Recruitment settings page (#4068 decision 9).
   SystemPermissions.RUSH_READ_NOTES,

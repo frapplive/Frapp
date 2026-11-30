@@ -15,6 +15,7 @@ import {
 } from '#domain/repositories/chapter.repository.interface';
 import { Chapter } from '#domain/entities/chapter.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
 import { fetchAllPages } from '../supabase.utils';
 
 /**
@@ -30,7 +31,12 @@ export class SupabaseChapterRepository implements IChapterRepository {
     private readonly supabase: FrappSupabaseClient,
   ) {}
 
-  async findById(id: string): Promise<Chapter | null> {
+  /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
+  findById(id: string): Promise<Chapter | null> {
+    return readOnceShared(`chapters:id:${id}`, () => this.findByIdQuery(id));
+  }
+
+  private async findByIdQuery(id: string): Promise<Chapter | null> {
     const { data, error } = await this.supabase
       .from('chapters')
       .select('*')
@@ -68,6 +74,13 @@ export class SupabaseChapterRepository implements IChapterRepository {
 
   async findByIds(ids: string[]): Promise<Chapter[]> {
     if (!ids.length) return [];
+    // A member of one chapter asks for exactly that chapter, the row
+    // `findById` reads; going through it lets a bootstrap's sections share
+    // the one read (#5755).
+    if (ids.length === 1) {
+      const chapter = await this.findById(ids[0]);
+      return chapter ? [chapter] : [];
+    }
     const { data, error } = await this.supabase
       .from('chapters')
       .select('*')

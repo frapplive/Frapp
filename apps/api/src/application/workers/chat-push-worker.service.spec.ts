@@ -30,7 +30,10 @@ import {
 import { CHAT_PUSH_DISPATCH_REPOSITORY } from '#domain/repositories/chat-push-dispatch.repository.interface';
 import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
 import { RbacService } from '../services/rbac.service';
-import { EMPTY_ACCESS_HOLDER } from '#domain/utils/channel-access';
+import {
+  EMPTY_ACCESS_HOLDER,
+  MEMBER_ACCESS_HOLDER,
+} from '#domain/utils/channel-access';
 import { ChatBlockService } from '../services/chat-block.service';
 import {
   ChannelCacheService,
@@ -100,7 +103,17 @@ describe('ChatPushWorkerService', () => {
     // `__setChannelForTest`, so the read never runs for them.
     findPushRouting = jest.fn().mockResolvedValue(null);
     getEffectivePermissions = jest.fn().mockResolvedValue([]);
-    getChapterMemberAccess = jest.fn().mockResolvedValue([]);
+    getChapterMemberAccess = jest.fn(async () => {
+      // Default: the roster the case seeded through `findByChapter`, each an
+      // ordinary member holding `members:view` (#5643). Read off the mock's
+      // implementation, so the roster's own call count stays the worker's.
+      const roster: { user_id: string }[] =
+        (await findByChapter.getMockImplementation()?.()) ?? [];
+      return roster.map(({ user_id }) => ({
+        user_id,
+        channel_access: MEMBER_ACCESS_HOLDER,
+      }));
+    });
     // Default: nobody has blocked the sender. Answered from the recipients
     // actually passed in rather than a fixed array, for the reason `setPrefs`
     // gives below — a static answer would stay green if the worker started
@@ -1009,13 +1022,13 @@ describe('ChatPushWorkerService', () => {
     });
     setMembers(['sender', 'officer', 'pledge']);
     const exec = {
-      ...EMPTY_ACCESS_HOLDER,
+      ...MEMBER_ACCESS_HOLDER,
       entries: new Set(['tier:00000000-0000-4000-8000-0000000000e1']),
     };
     getChapterMemberAccess.mockResolvedValue([
       { user_id: 'sender', channel_access: exec },
       { user_id: 'officer', channel_access: exec },
-      { user_id: 'pledge', channel_access: EMPTY_ACCESS_HOLDER },
+      { user_id: 'pledge', channel_access: MEMBER_ACCESS_HOLDER },
     ]);
 
     await service.handleMessage({
@@ -1030,6 +1043,53 @@ describe('ChatPushWorkerService', () => {
 
     expect(notifyUser.mock.calls.map((c) => c[0])).toEqual(['officer']);
   });
+
+  // #5643: the chat routes and `can_read_chat_channel` refuse a member whose
+  // roles carry no `members:view`, so the push audience does too, for every
+  // channel type and even for a mention.
+  it.each([
+    ['a channel everyone sees', { type: 'PUBLIC', member_ids: null }],
+    ['a DM they are in', { type: 'DM', member_ids: ['sender', 'pledge'] }],
+  ] satisfies [string, Pick<CachedChannelRow, 'type' | 'member_ids'>][])(
+    'pushes nothing from %s to a member without members:view',
+    async (_label, shape) => {
+      service.__setChannelForTest({ ...CHANNEL, ...shape });
+      setMembers(['sender', 'officer', 'pledge']);
+      getChapterMemberAccess.mockResolvedValue([
+        { user_id: 'sender', channel_access: MEMBER_ACCESS_HOLDER },
+        { user_id: 'officer', channel_access: MEMBER_ACCESS_HOLDER },
+        { user_id: 'pledge', channel_access: EMPTY_ACCESS_HOLDER },
+      ]);
+
+      await service.handleMessage({
+        id: 'm1',
+        channel_id: CHANNEL.id,
+        sender_id: 'sender',
+        content: 'heads up @pledge @officer',
+        kind: 'text',
+        created_at: '',
+        mentions: ['pledge', 'officer'],
+      });
+
+      // One roster read: the worker hands the roster it already read to the
+      // chapter-wide resolve, which adds only the roles.
+      expect(findByChapter).toHaveBeenCalledTimes(1);
+      expect(getChapterMemberAccess).toHaveBeenCalledTimes(1);
+      const [, , roster] = getChapterMemberAccess.mock.calls[0] as [
+        string,
+        boolean,
+        () => Promise<{ user_id: string }[]>,
+      ];
+      expect((await roster()).map((m) => m.user_id)).toEqual([
+        'sender',
+        'officer',
+        'pledge',
+      ]);
+      expect(notifyUser.mock.calls.map((c) => c[0])).toEqual(
+        shape.type === 'DM' ? [] : ['officer'],
+      );
+    },
+  );
 
   it('exits on an imported message before loading the chapter roster', async () => {
     // The early exit is deliberately upstream of `decidePush`, unlike the

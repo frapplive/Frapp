@@ -117,9 +117,7 @@ describe('ChatNotificationPreferenceService', () => {
      * because the option it showed as current already looked selected.
      */
     it('resolves every accessible channel to its effective level, not just stored rows', async () => {
-      mockChatNotificationPrefs.findChannelPreferencesForUser.mockResolvedValue(
-        [],
-      );
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([]);
       mockChannelRepo.findByChapter.mockResolvedValue([
         baseChannel,
         announcements,
@@ -141,18 +139,16 @@ describe('ChatNotificationPreferenceService', () => {
     });
 
     it('lets a stored row override the channel default', async () => {
-      mockChatNotificationPrefs.findChannelPreferencesForUser.mockResolvedValue(
-        [
-          {
-            user_id: 'user-1',
-            chapter_id: 'ch-1',
-            scope: 'channel',
-            scope_id: 'ch-ann',
-            scope_kind: null,
-            level: 'off',
-          },
-        ],
-      );
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([
+        {
+          user_id: 'user-1',
+          chapter_id: 'ch-1',
+          scope: 'channel',
+          scope_id: 'ch-ann',
+          scope_kind: null,
+          level: 'off',
+        },
+      ]);
       mockChannelRepo.findByChapter.mockResolvedValue([
         baseChannel,
         announcements,
@@ -195,18 +191,16 @@ describe('ChatNotificationPreferenceService', () => {
         type: 'PRIVATE',
         member_ids: ['someone-else'],
       };
-      mockChatNotificationPrefs.findChannelPreferencesForUser.mockResolvedValue(
-        [
-          {
-            user_id: 'user-1',
-            chapter_id: 'ch-1',
-            scope: 'channel',
-            scope_id: 'ch-secret',
-            scope_kind: null,
-            level: 'off',
-          },
-        ],
-      );
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([
+        {
+          user_id: 'user-1',
+          chapter_id: 'ch-1',
+          scope: 'channel',
+          scope_id: 'ch-secret',
+          scope_kind: null,
+          level: 'off',
+        },
+      ]);
       mockChannelRepo.findByChapter.mockResolvedValue([baseChannel, secret]);
 
       const result =
@@ -222,9 +216,7 @@ describe('ChatNotificationPreferenceService', () => {
     });
 
     it('returns an empty list when the caller can read no channels', async () => {
-      mockChatNotificationPrefs.findChannelPreferencesForUser.mockResolvedValue(
-        [],
-      );
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([]);
       mockChannelRepo.findByChapter.mockResolvedValue([]);
 
       await expect(
@@ -245,10 +237,7 @@ describe('ChatNotificationPreferenceService', () => {
      * resolves defaults server-side to prevent.
      */
     it('honours a kind override for channels with no channel-scoped row', async () => {
-      mockChatNotificationPrefs.findChannelPreferencesForUser.mockResolvedValue(
-        [],
-      );
-      mockChatNotificationPrefs.findKindPreferencesForUser.mockResolvedValue([
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([
         {
           user_id: 'user-1',
           chapter_id: 'ch-1',
@@ -273,19 +262,15 @@ describe('ChatNotificationPreferenceService', () => {
 
     /** Precedence is channel-pref ▶ kind-pref ▶ chapter-wide ▶ default. */
     it('lets a channel-scoped row outrank a kind override', async () => {
-      mockChatNotificationPrefs.findChannelPreferencesForUser.mockResolvedValue(
-        [
-          {
-            user_id: 'user-1',
-            chapter_id: 'ch-1',
-            scope: 'channel',
-            scope_id: baseChannel.id,
-            scope_kind: null,
-            level: 'all',
-          },
-        ],
-      );
-      mockChatNotificationPrefs.findKindPreferencesForUser.mockResolvedValue([
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([
+        {
+          user_id: 'user-1',
+          chapter_id: 'ch-1',
+          scope: 'channel',
+          scope_id: baseChannel.id,
+          scope_kind: null,
+          level: 'all',
+        },
         {
           user_id: 'user-1',
           chapter_id: 'ch-1',
@@ -601,9 +586,9 @@ describe('ChatNotificationPreferenceService', () => {
     });
 
     it('marks a channel the chapter level lowered', async () => {
-      mockChatNotificationPrefs.findChapterPreferencesForUser.mockResolvedValue(
-        [chapterRow],
-      );
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([
+        chapterRow,
+      ]);
       // `baseChannel` is #general, all by default, so the chapter row lowers it.
       mockChannelRepo.findByChapter.mockResolvedValue([baseChannel]);
 

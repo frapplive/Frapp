@@ -15171,6 +15171,480 @@
         ]
       }
     },
+    "/v1/albums": {
+      "get": {
+        "operationId": "PhotoAlbumController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PhotoAlbumSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the chapter's albums, newest first, each with its cover and how many photos it has",
+        "tags": [
+          "Photos"
+        ]
+      },
+      "post": {
+        "operationId": "PhotoAlbumController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePhotoAlbumDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoAlbumDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Make an album; any member can",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/v1/albums/upload-urls": {
+      "post": {
+        "operationId": "PhotoAlbumController_uploadUrls_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestAlbumUploadUrlsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumUploadTicketsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Signed upload URLs for photos to add to an album, each with one for its smaller copy when asked",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/v1/albums/channels": {
+      "get": {
+        "operationId": "PhotoAlbumController_channels_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlbumSourceChannelDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The channels photos can be pulled from: those the whole chapter can read",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/v1/albums/channels/{channelId}/photos": {
+      "get": {
+        "operationId": "PhotoAlbumController_channelPhotos_v1",
+        "parameters": [
+          {
+            "name": "channelId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `next_before`, for the page after it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelPhotosPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A page of a channel's photos, newest first. Refused for a channel not open to the whole chapter",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/v1/albums/{id}": {
+      "get": {
+        "operationId": "PhotoAlbumController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoAlbumDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One album with its photos",
+        "tags": [
+          "Photos"
+        ]
+      },
+      "patch": {
+        "operationId": "PhotoAlbumController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePhotoAlbumDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoAlbumDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rename an album or change its cover: its creator, or `albums:manage`",
+        "tags": [
+          "Photos"
+        ]
+      },
+      "delete": {
+        "operationId": "PhotoAlbumController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an album and the photos uploaded into it; chat's photos stay in chat. Its creator, or `albums:manage`",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/v1/albums/{id}/photos": {
+      "post": {
+        "operationId": "PhotoAlbumController_addPhotos_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddAlbumPhotosDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoAlbumDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add uploaded photos and photos from an open channel to the end of an album; any member can",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/v1/albums/{id}/photos/{photoId}": {
+      "delete": {
+        "operationId": "PhotoAlbumController_removePhoto_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "photoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoAlbumDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a photo from an album: its creator, or `albums:manage`. An uploaded photo's file is deleted; a chat photo stays in chat",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
     "/v1/chat/timeout": {
       "get": {
         "operationId": "ChatTimeoutController_mine_v1",
@@ -28412,6 +28886,11 @@
           "member_visible": {
             "type": "boolean"
           },
+          "target_label": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of the member or role the entry is about, resolved when read (#5817). A member: the display name of the member the row records by `user_id` (named even after they leave, as every `member_removed` row is), else of the member its `chapter_members` id resolves to. A role: the name the row recorded, else the role's current name. `null` when the row is about neither, is about its own actor, or records only the id of a member who has since left."
+          },
           "created_at": {
             "type": "string"
           }
@@ -28426,6 +28905,7 @@
           "scope",
           "diff",
           "member_visible",
+          "target_label",
           "created_at"
         ]
       },
@@ -29598,6 +30078,10 @@
           "accept_terms_privacy": {
             "type": "boolean",
             "description": "True when the user agreed to the current Terms of Service and Privacy Policy: the join screens send it on every join, under their one-line Terms notice. Needed only if they have not accepted the current version."
+          },
+          "check_existing_member": {
+            "type": "boolean",
+            "description": "True to refuse the join (409 `invite.possible_existing_member`, the token left unused) when a member of the chapter has the caller's full name or verified address, so the join screen can ask whether they are already in under another account."
           }
         },
         "required": [
@@ -39527,6 +40011,472 @@
         "required": [
           "member_ids"
         ]
+      },
+      "AlbumPhotoImageDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Short-lived signed URL for the full photo. It forces a download when opened directly; draw it in an image element."
+          },
+          "preview_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Short-lived signed URL for a smaller copy, for grids. Null when the photo has none; draw `url` then."
+          },
+          "width": {
+            "type": "number",
+            "nullable": true
+          },
+          "height": {
+            "type": "number",
+            "nullable": true
+          },
+          "thumbhash": {
+            "type": "string",
+            "nullable": true,
+            "description": "A ThumbHash (base64) to draw while the photo loads."
+          }
+        },
+        "required": [
+          "url",
+          "preview_url",
+          "width",
+          "height",
+          "thumbhash"
+        ]
+      },
+      "PhotoAlbumSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "photo_count": {
+            "type": "number",
+            "description": "Photos the caller sees in it. A photo pulled from a channel that has since closed to part of the chapter, or by someone the caller blocked, is not counted."
+          },
+          "cover": {
+            "nullable": true,
+            "description": "The cover: the photo chosen as cover while it shows, else the first one added. Null for an album with nothing to show.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlbumPhotoImageDto"
+              }
+            ]
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "can_edit": {
+            "type": "boolean",
+            "description": "Whether the caller may rename it, change its cover, remove its photos and delete it: its creator, or a holder of `albums:manage`."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "photo_count",
+          "cover",
+          "created_by",
+          "can_edit",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "CreatePhotoAlbumDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "AlbumPhotoDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Short-lived signed URL for the full photo. It forces a download when opened directly; draw it in an image element."
+          },
+          "preview_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Short-lived signed URL for a smaller copy, for grids. Null when the photo has none; draw `url` then."
+          },
+          "width": {
+            "type": "number",
+            "nullable": true
+          },
+          "height": {
+            "type": "number",
+            "nullable": true
+          },
+          "thumbhash": {
+            "type": "string",
+            "nullable": true,
+            "description": "A ThumbHash (base64) to draw while the photo loads."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "upload",
+              "chat"
+            ],
+            "description": "`upload`: uploaded into the album. `chat`: pulled from a channel; it leaves the album when its message is deleted."
+          },
+          "added_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who added it to the album."
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "For a `chat` photo, the channel it was posted in."
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "For a `chat` photo, the message it was posted with."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was added."
+          }
+        },
+        "required": [
+          "url",
+          "preview_url",
+          "width",
+          "height",
+          "thumbhash",
+          "id",
+          "source",
+          "added_by",
+          "channel_id",
+          "message_id",
+          "created_at"
+        ]
+      },
+      "PhotoAlbumDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "cover_photo_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The photo the album shows as its cover: the chosen one while it shows, else the first. Null when it has no photos."
+          },
+          "cover_chosen": {
+            "type": "boolean",
+            "description": "Whether a photo was chosen as cover, rather than the first."
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "can_edit": {
+            "type": "boolean",
+            "description": "Whether the caller may rename it, change its cover, remove its photos and delete it."
+          },
+          "photos": {
+            "description": "Its photos in the order they were added.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumPhotoDto"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "cover_photo_id",
+          "cover_chosen",
+          "created_by",
+          "can_edit",
+          "photos",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "AlbumUploadFileDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "description": "Original filename"
+          },
+          "content_type": {
+            "type": "string",
+            "description": "MIME type: a JPEG, PNG, GIF or WebP image"
+          },
+          "size_bytes": {
+            "type": "number",
+            "description": "File size in bytes, if known. Refused against the upload size ceiling when present."
+          },
+          "with_preview": {
+            "type": "boolean",
+            "description": "Also mint an upload URL for a smaller JPEG copy, drawn in grids. The client makes the copy."
+          }
+        },
+        "required": [
+          "filename",
+          "content_type"
+        ]
+      },
+      "RequestAlbumUploadUrlsDto": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumUploadFileDto"
+            }
+          }
+        },
+        "required": [
+          "files"
+        ]
+      },
+      "AlbumUploadTicketDto": {
+        "type": "object",
+        "properties": {
+          "upload_url": {
+            "type": "string",
+            "description": "Short-lived signed URL; PUT the photo to it."
+          },
+          "storage_path": {
+            "type": "string",
+            "description": "Send back as `storage_path` when adding."
+          },
+          "preview_upload_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Signed URL for the smaller JPEG copy, when asked for and minted."
+          },
+          "preview_storage_path": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send back as `preview_storage_path` once the copy is uploaded."
+          }
+        },
+        "required": [
+          "upload_url",
+          "storage_path",
+          "preview_upload_url",
+          "preview_storage_path"
+        ]
+      },
+      "AlbumUploadTicketsDto": {
+        "type": "object",
+        "properties": {
+          "tickets": {
+            "description": "One per file, in the order asked.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumUploadTicketDto"
+            }
+          }
+        },
+        "required": [
+          "tickets"
+        ]
+      },
+      "AlbumSourceChannelDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ChannelPhotoDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Short-lived signed URL for the full photo. It forces a download when opened directly; draw it in an image element."
+          },
+          "preview_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Short-lived signed URL for a smaller copy, for grids. Null when the photo has none; draw `url` then."
+          },
+          "width": {
+            "type": "number",
+            "nullable": true
+          },
+          "height": {
+            "type": "number",
+            "nullable": true
+          },
+          "thumbhash": {
+            "type": "string",
+            "nullable": true,
+            "description": "A ThumbHash (base64) to draw while the photo loads."
+          },
+          "attachment_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The attachment, to send as `chat_attachment_ids`."
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was posted."
+          }
+        },
+        "required": [
+          "url",
+          "preview_url",
+          "width",
+          "height",
+          "thumbhash",
+          "attachment_id",
+          "message_id",
+          "created_at"
+        ]
+      },
+      "ChannelPhotosPageDto": {
+        "type": "object",
+        "properties": {
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelPhotoDto"
+            }
+          },
+          "next_before": {
+            "type": "string",
+            "nullable": true,
+            "description": "A cursor: pass it as `before` for the next page; null when this is the last."
+          }
+        },
+        "required": [
+          "photos",
+          "next_before"
+        ]
+      },
+      "UpdatePhotoAlbumDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "cover_photo_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "A photo in the album to show as its cover, or null to go back to the first photo."
+          }
+        }
+      },
+      "AlbumUploadedPhotoDto": {
+        "type": "object",
+        "properties": {
+          "storage_path": {
+            "type": "string",
+            "description": "The `storage_path` its ticket gave."
+          },
+          "preview_storage_path": {
+            "type": "string",
+            "nullable": true,
+            "description": "The `preview_storage_path` its ticket gave, once the copy is uploaded. Any other path is ignored."
+          },
+          "width": {
+            "type": "number",
+            "nullable": true
+          },
+          "height": {
+            "type": "number",
+            "nullable": true
+          },
+          "thumbhash": {
+            "type": "string",
+            "nullable": true,
+            "description": "A ThumbHash of the photo, base64. A malformed one is dropped."
+          }
+        },
+        "required": [
+          "storage_path"
+        ]
+      },
+      "AddAlbumPhotosDto": {
+        "type": "object",
+        "properties": {
+          "uploads": {
+            "description": "Photos uploaded through `POST /v1/albums/upload-urls`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumUploadedPhotoDto"
+            }
+          },
+          "chat_attachment_ids": {
+            "description": "Photos posted in a channel the whole chapter can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "ChatTimeoutStateDto": {
         "type": "object",

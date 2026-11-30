@@ -6,6 +6,8 @@ import {
   extractInviteToken,
   extractInviteTokenFromQuery,
   hydrateRememberedInvite,
+  inviteKeptThroughSignOut,
+  keepInviteThroughSignOut,
   JOIN_THEN_MS,
   peekRememberedInviteThen,
   peekRememberedInviteToken,
@@ -122,5 +124,25 @@ describe("takeInviteTokenFromLink", () => {
     expect(takeInviteTokenFromLink(null)).toBeNull();
     expect(takeInviteTokenFromLink("frapp://chat")).toBeNull();
     expect(takeInviteTokenFromLink("frapp://join?token=after")).toBe("after");
+  });
+});
+
+describe("keepInviteThroughSignOut (#5775)", () => {
+  it("remembers the invite unmarked and says it is being kept", () => {
+    rememberInviteToken("tok-1", "join");
+    keepInviteThroughSignOut("tok-1");
+    expect(peekRememberedInviteToken()).toBe("tok-1");
+    expect(peekRememberedInviteThen()).toBeNull();
+    expect(inviteKeptThroughSignOut()).toBe(true);
+  });
+
+  it("stops being kept once the invite is used or another is remembered", () => {
+    keepInviteThroughSignOut("tok-1");
+    consumeRememberedInviteToken();
+    expect(inviteKeptThroughSignOut()).toBe(false);
+
+    keepInviteThroughSignOut("tok-1");
+    rememberInviteToken("tok-2");
+    expect(inviteKeptThroughSignOut()).toBe(false);
   });
 });

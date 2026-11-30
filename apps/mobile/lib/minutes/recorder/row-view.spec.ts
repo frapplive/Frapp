@@ -59,13 +59,18 @@ describe("recordingRowView", () => {
       live: "recording",
     });
     // Pause and Stop are the round controls, never full-width buttons.
-    expect(does({ phase: "recording", subject, seconds: 1, paused: null })).toEqual([
-      null,
-    ]);
+    expect(
+      does({ phase: "recording", subject, seconds: 1, paused: null }),
+    ).toEqual([null]);
   });
 
   it("says Paused, never Recording, when the officer paused", () => {
-    const row = view({ phase: "recording", subject, seconds: 60, paused: "user" });
+    const row = view({
+      phase: "recording",
+      subject,
+      seconds: 60,
+      paused: "user",
+    });
     expect(row).toMatchObject({
       title: "Paused",
       dot: "paused",
@@ -110,13 +115,15 @@ describe("recordingRowView", () => {
     expect(row.progress).toBe(0.5);
     expect(row.text).toContain("50% of 28 MB");
     expect(row.working).toBe(true);
-    expect(does({
-      phase: "uploading",
-      subject,
-      seconds: 3600,
-      sent: 1,
-      total: 2,
-    })).toEqual([null, "cancel_upload"]);
+    expect(
+      does({
+        phase: "uploading",
+        subject,
+        seconds: 3600,
+        sent: 1,
+        total: 2,
+      }),
+    ).toEqual([null, "cancel_upload"]);
   });
 
   it.each([
@@ -125,7 +132,12 @@ describe("recordingRowView", () => {
     ["max_reached", MEETING_RECORDER_COPY.maxReached(7200), "quiet", "Upload"],
     ["storage", MEETING_RECORDER_COPY.storageStopped, "problem", "Upload"],
     ["outside", MEETING_RECORDER_COPY.stoppedOutside, "quiet", "Upload"],
-    ["upload_failed", MEETING_RECORDER_COPY.uploadFailed, "problem", "Try again"],
+    [
+      "upload_failed",
+      MEETING_RECORDER_COPY.uploadFailed,
+      "problem",
+      "Try again",
+    ],
     ["upload_cancelled", MEETING_RECORDER_COPY.kept(3600), "quiet", "Upload"],
   ] as const)(
     "a kept recording (%s) says why it is here and offers to send or delete it",
@@ -178,14 +190,21 @@ describe("recordingRowView", () => {
     ["too_short", ["record"]],
     ["lost", ["record"]],
     ["start_failed", ["record"]],
-  ] as const)("a refusal (%s) says why and offers the way on", (kind, buttons) => {
-    const state: RecorderState = {
-      phase: "idle",
-      refusal: { kind, meetingId: "meeting-1", neededBytes: 130 * 1024 * 1024 },
-    };
-    expect(does(state)).toEqual(buttons);
-    expect(view(state).text.length).toBeGreaterThan(20);
-  });
+  ] as const)(
+    "a refusal (%s) says why and offers the way on",
+    (kind, buttons) => {
+      const state: RecorderState = {
+        phase: "idle",
+        refusal: {
+          kind,
+          meetingId: "meeting-1",
+          neededBytes: 130 * 1024 * 1024,
+        },
+      };
+      expect(does(state)).toEqual(buttons);
+      expect(view(state).text.length).toBeGreaterThan(20);
+    },
+  );
 
   it("shows another meeting's refusal nowhere but on that meeting", () => {
     const state: RecorderState = {
@@ -245,7 +264,9 @@ describe("recorderBusy", () => {
         none,
       ),
     ).toBe(true);
-    expect(recorderBusy("meeting-1", IDLE, { status: "transcribing" })).toBe(true);
+    expect(recorderBusy("meeting-1", IDLE, { status: "transcribing" })).toBe(
+      true,
+    );
     expect(recorderBusy("meeting-1", IDLE, { status: "ready" })).toBe(false);
     // Another meeting's recording doesn't hold this one's minutes.
     expect(
@@ -271,7 +292,12 @@ describe("recordingBarView", () => {
 
   it("says Recording with the clock, and names the meeting to a screen reader", () => {
     expect(
-      recordingBarView({ phase: "recording", subject, seconds: 65, paused: null }),
+      recordingBarView({
+        phase: "recording",
+        subject,
+        seconds: 65,
+        paused: null,
+      }),
     ).toEqual({
       label: "Recording 1:05",
       description: "Recording Chapter meeting",
@@ -339,7 +365,7 @@ describe("kept on the phone where it can't be written out (#5289)", () => {
 
   it("says the day it leaves the phone, offers Delete and nothing to send", () => {
     const row = recordingRowView("meeting-1", local(), none, offline);
-    expect(row.text).toBe("On this phone until Sat, Dec 5.");
+    expect(row.text).toBe("On this phone until Saturday, December 5.");
     expect(row.primary).toBeNull();
     expect(row.actions.map((a) => a.does)).toEqual(["delete"]);
     expect(row.onPhone).toBe(true);
@@ -356,14 +382,24 @@ describe("kept on the phone where it can't be written out (#5289)", () => {
   });
 
   it("keeps why it stopped beside the day it goes", () => {
-    const row = recordingRowView("meeting-1", local("max_reached"), none, offline);
+    const row = recordingRowView(
+      "meeting-1",
+      local("max_reached"),
+      none,
+      offline,
+    );
     expect(row.text).toBe(
-      `${MEETING_RECORDER_COPY.maxReached(7200)} On this phone until Sat, Dec 5.`,
+      `${MEETING_RECORDER_COPY.maxReached(7200)} On this phone until Saturday, December 5.`,
     );
   });
 
   it("says a Write it out that failed, and offers it again", () => {
-    const row = recordingRowView("meeting-1", local("upload_failed"), none, online);
+    const row = recordingRowView(
+      "meeting-1",
+      local("upload_failed"),
+      none,
+      online,
+    );
     expect(row.tone).toBe("problem");
     expect(row.actions[0]?.label).toBe(MEETING_RECORDER_COPY.tryAgain);
   });
@@ -373,7 +409,13 @@ describe("kept on the phone where it can't be written out (#5289)", () => {
     expect(
       recorderBusy(
         "meeting-1",
-        { phase: "uploading", subject: onPhone, seconds: 60, sent: 1, total: 2 },
+        {
+          phase: "uploading",
+          subject: onPhone,
+          seconds: 60,
+          sent: 1,
+          total: 2,
+        },
         null,
       ),
     ).toBe(true);
@@ -404,7 +446,13 @@ describe("kept on the phone where it can't be written out (#5289)", () => {
     expect(
       recordingPipeline(
         "meeting-1",
-        { phase: "uploading", subject: onPhone, seconds: 60, sent: 1, total: 2 },
+        {
+          phase: "uploading",
+          subject: onPhone,
+          seconds: 60,
+          sent: 1,
+          total: 2,
+        },
         null,
         { drafting: false },
       ),

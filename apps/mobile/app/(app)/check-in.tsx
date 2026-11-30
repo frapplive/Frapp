@@ -1,4 +1,5 @@
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -26,7 +27,6 @@ import {
 } from "expo-router";
 import * as Location from "expo-location";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import Svg, { Circle, Path } from "react-native-svg";
 import { serverMessageOf, statusOf } from "@repo/api-sdk";
 import {
   isTransientCheckInFailure,
@@ -44,6 +44,9 @@ import { SignetTokens } from "@repo/theme/signet";
 import { useScreenBelow } from "@/lib/back-target";
 import { CheckInScanner } from "@/components/check-in/check-in-scanner";
 import { ManualCodeSheet } from "@/components/check-in/manual-code-sheet";
+import { LocationGlyph } from "@/components/chat/location-glyph";
+import { ScanFrame } from "@/components/check-in/scan-frame";
+import { HairlineChip, StatusChip } from "@/components/status-chip";
 import { useSheetVisit } from "@/components/sheet-scaffold";
 import { ErrorState } from "@/components/state-block";
 import { useChapterBranding } from "@/lib/chapter-branding";
@@ -54,6 +57,7 @@ import {
   CHECK_IN_CODE_REFUSED_MESSAGE,
   checkInFailure,
   checkInSuccess,
+  isOutsideZoneRefusal,
   needsLocationRefusal,
 } from "@/lib/events/check-in-outcome";
 import {
@@ -89,8 +93,15 @@ import {
  * so both paths send the same check-in from one place. The event's Scan code
  * opens the screen with the viewport already up (`scan=1`). Opened without a
  * token otherwise (the chat card or Activity once a code is required), the
- * screen offers Scan code, the phone's camera, and the typed code, for a
- * phone whose camera or link handling is broken.
+ * screen offers Scan code and the typed code, for a phone whose camera or
+ * link handling is broken. It no longer spells out the phone-camera path in a
+ * paragraph (#5572): the officer's screen is where that path starts.
+ *
+ * The screen draws where the code goes rather than saying it (#5572): the
+ * event's name, a scan frame with corner brackets (`scan-frame.tsx`), and Scan
+ * code under it, as Apple Wallet's and Eventbrite's scanners do. A drawn zone
+ * is a chip, not a sentence, and it turns to "Outside the zone" when the
+ * server refuses the check-in for being outside it.
  *
  * ## Location is asked for here, in context
  *
@@ -141,7 +152,14 @@ type Status =
    * again: a scanned link the member can't simply re-tap, because the camera
    * hands over the same link and it was sent once already.
    */
-  | { kind: "error"; message: string; attemptOnly: boolean; retryable: boolean }
+  | {
+      kind: "error";
+      message: string;
+      attemptOnly: boolean;
+      retryable: boolean;
+      /** Refused for standing outside the drawn zone: the zone chip says so. */
+      outsideZone?: boolean;
+    }
   /**
    * The subscription gate (#2297) or the module gate (#2393) refused the
    * write. Terminal until an officer acts, so it arms nothing.
@@ -196,7 +214,11 @@ function failureStatus(
   }
   const failure = checkInFailure(error);
   if (failure.kind === "error") {
-    return { ...failure, retryable: isTransientCheckInFailure(error) };
+    return {
+      ...failure,
+      retryable: isTransientCheckInFailure(error),
+      outsideZone: isOutsideZoneRefusal(error),
+    };
   }
   if (failure.kind !== "already") return failure;
   if (ownRow && (ownRow.status === "PRESENT" || ownRow.status === "LATE")) {
@@ -221,7 +243,7 @@ function failureStatus(
 
 /** The success mark: a circle big enough to read from arm's length. */
 const SUCCESS_MARK_SIZE = 72;
-/** The glyph above the camera and location states. */
+/** The glyph above the location state. */
 const STATE_GLYPH_SIZE = 56;
 
 export default function CheckInScreen() {
@@ -611,11 +633,26 @@ export default function CheckInScreen() {
     }
   };
 
-  const zoneLine = needsLocation
-    ? event?.check_in_zone_name
-      ? `You must be inside the ${event.check_in_zone_name} zone.`
-      : "You must be at the event location."
-    : null;
+  /**
+   * A drawn zone, as a chip under the event's name: the zone's name, or
+   * "Outside the zone" once the server refused a check-in for standing
+   * outside it. The phone can't say "inside" on its own: the server owns the
+   * zone test and the client never holds the fence (`select.ts`).
+   */
+  // Only with a drawn zone on this phone's copy of the event: otherwise there
+  // is no chip to carry it, and the error line says it instead.
+  const outsideZone =
+    needsLocation && status.kind === "error" && status.outsideZone === true;
+  const zoneName = event?.check_in_zone_name?.trim();
+  const zoneChip = !needsLocation ? null : outsideZone ? (
+    <StatusChip
+      label="Outside the zone"
+      hue={tokens.color.semantic.destructive}
+    />
+  ) : (
+    <HairlineChip label={zoneName ? `${zoneName} zone` : "Event location"} />
+  );
+  const eventTitle = event?.name ?? null;
 
   return (
     <SafeAreaView
@@ -699,7 +736,7 @@ export default function CheckInScreen() {
       ) : status.kind === "location" ? (
         <LocationState
           blocker={status.blocker}
-          zoneLine={zoneLine}
+          zoneChip={zoneChip}
           busy={sendingHere !== null}
           onAction={() => runLocationAction(status.blocker)}
           onManual={openManual}
@@ -711,28 +748,23 @@ export default function CheckInScreen() {
       ) : (
         <>
           <View style={styles.body}>
+            {eventTitle ? (
+              <Text numberOfLines={2} style={styles.title}>
+                {eventTitle}
+              </Text>
+            ) : null}
+            {zoneChip}
+            {/* The picture is the instruction: where the code goes, and the
+                camera inside it once Scan code is open. A link's own check-in
+                has nothing to scan. */}
             {scannerOpen ? (
               <CheckInScanner
                 active={focused && !manualOpen}
                 onScan={handleScan}
               />
             ) : linkToken ? null : (
-              <CameraGlyph color={tokens.color.text.mutedForeground} />
+              <ScanFrame />
             )}
-            <Text style={styles.title}>
-              {scannerOpen
-                ? "Point at the code on the officer's screen"
-                : linkToken
-                  ? (event?.name ?? "Check in")
-                  : "Scan the check-in code"}
-            </Text>
-            {scannerOpen || linkToken ? null : (
-              <Text style={styles.bodyText}>
-                Tap Scan code, or point your phone&apos;s Camera at the code on
-                the officer&apos;s screen and tap the Frapp link that appears.
-              </Text>
-            )}
-            {zoneLine ? <Text style={styles.hint}>{zoneLine}</Text> : null}
 
             {/* One muted line, no spinner, nothing that moves the layout. */}
             {sendingHere ? (
@@ -743,7 +775,8 @@ export default function CheckInScreen() {
               </Text>
             ) : linkToken && !eventLoaded ? (
               <Text style={styles.statusText}>Checking you in…</Text>
-            ) : status.kind === "error" || status.kind === "blocked" ? (
+            ) : status.kind === "blocked" ||
+              (status.kind === "error" && !outsideZone) ? (
               <Text style={styles.error}>{status.message}</Text>
             ) : null}
 
@@ -844,7 +877,7 @@ export default function CheckInScreen() {
  */
 function LocationState({
   blocker,
-  zoneLine,
+  zoneChip,
   busy,
   onAction,
   onManual,
@@ -854,7 +887,7 @@ function LocationState({
   accentOnPrimary,
 }: {
   blocker: LocationBlocker;
-  zoneLine: string | null;
+  zoneChip: ReactNode;
   busy: boolean;
   onAction: () => void;
   onManual: () => void;
@@ -867,10 +900,10 @@ function LocationState({
   return (
     <>
       <View style={styles.body}>
-        <LocationGlyph color={glyphColor} />
+        <LocationGlyph color={glyphColor} size={STATE_GLYPH_SIZE} />
         <Text style={styles.title}>{copy.title}</Text>
         <Text style={styles.bodyText}>{copy.body}</Text>
-        {zoneLine ? <Text style={styles.hint}>{zoneLine}</Text> : null}
+        {zoneChip}
       </View>
       <View style={styles.footer}>
         <Pressable
@@ -899,64 +932,6 @@ function LocationState({
         </Pressable>
       </View>
     </>
-  );
-}
-
-/** A phone camera, in the app's line-glyph style (iconography.md §1). */
-function CameraGlyph({ color }: { color: string }) {
-  return (
-    <Svg
-      width={STATE_GLYPH_SIZE}
-      height={STATE_GLYPH_SIZE}
-      viewBox="0 0 24 24"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Path
-        d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.3-2h6l1.3 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"
-        fill="none"
-        stroke={color}
-        strokeWidth={1.4}
-        strokeLinejoin="round"
-      />
-      <Circle
-        cx={12}
-        cy={13}
-        r={3.2}
-        fill="none"
-        stroke={color}
-        strokeWidth={1.4}
-      />
-    </Svg>
-  );
-}
-
-/** A location pin, for the state that asks for location. */
-function LocationGlyph({ color }: { color: string }) {
-  return (
-    <Svg
-      width={STATE_GLYPH_SIZE}
-      height={STATE_GLYPH_SIZE}
-      viewBox="0 0 24 24"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Path
-        d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"
-        fill="none"
-        stroke={color}
-        strokeWidth={1.4}
-        strokeLinejoin="round"
-      />
-      <Circle
-        cx={12}
-        cy={10}
-        r={2.2}
-        fill="none"
-        stroke={color}
-        strokeWidth={1.4}
-      />
-    </Svg>
   );
 }
 
@@ -996,11 +971,6 @@ function createStyles(tokens: SignetTokens, accent: string) {
     bodyText: {
       color: tokens.color.text.mutedForeground,
       ...typeRole(tokens.typography.role.body),
-      textAlign: "center",
-    },
-    hint: {
-      color: tokens.color.text.muted,
-      ...typeRole(tokens.typography.role.caption),
       textAlign: "center",
     },
     statusText: {
@@ -1064,8 +1034,11 @@ function createStyles(tokens: SignetTokens, accent: string) {
       ...typeRole(tokens.typography.role.body),
       textAlign: "center",
     },
+    // Sized to its label (rulebook § 7: no giant full-width buttons).
     primaryButton: {
+      alignSelf: "center",
       minHeight: tokens.touch.buttonLarge,
+      paddingHorizontal: tokens.spacing.xl,
       borderRadius: tokens.radius.control,
       alignItems: "center",
       justifyContent: "center",

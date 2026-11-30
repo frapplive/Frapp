@@ -39,6 +39,7 @@ import { CalendarKey } from "@/components/events/calendar-key";
 import { isCurrentOrUpcoming } from "@/lib/events/format";
 import { selectAllEventRows } from "@/lib/events/select";
 import { useFrappTheme } from "@/lib/theme";
+import { useKeptEvents } from "@/lib/launch/kept-shell-provider";
 
 /**
  * s06, the Calendar (`canvas-screens.dc.html:195`): the chapter's month and
@@ -96,9 +97,15 @@ export default function EventsScreen() {
   const taskMenu = useCalendarTaskMenu({
     aboveCreate: chapterId !== null && canCreateEvents,
   });
+  // While the live list is out, the month this phone last read (#6061 step
+  // 4), cut to what the list draws. Drawing only: a kept row opens its own
+  // live copy on a tap, and gets no long-press menu until the live list is in.
+  const keptEvents = useKeptEvents();
+  const drawingKept =
+    eventsQuery.data === undefined && eventsQuery.isPending && !!keptEvents;
   const allEvents = useMemo(
-    () => selectAllEventRows(eventsQuery.data),
-    [eventsQuery.data],
+    () => selectAllEventRows(drawingKept ? keptEvents : eventsQuery.data),
+    [drawingKept, keptEvents, eventsQuery.data],
   );
   const nothingAhead = useMemo(
     () =>
@@ -158,7 +165,9 @@ export default function EventsScreen() {
     // screen showed its loading state forever.
     if (!chapterId) return <NoChapterState noun="events" />;
 
-    if (eventsQuery.isPending) return <EventsCalendarSkeleton />;
+    if (eventsQuery.isPending && !drawingKept) {
+      return <EventsCalendarSkeleton />;
+    }
 
     if (eventsQuery.isError && eventsQuery.data === undefined) {
       // An explicit retry as well as the pull (#3385): a button is the
@@ -201,7 +210,7 @@ export default function EventsScreen() {
           setPickedMonth(startOfMonth(day));
         }}
         onOpen={openEvent}
-        eventMenuFor={eventMenu.menuFor}
+        eventMenuFor={drawingKept ? undefined : eventMenu.menuFor}
         taskMenuFor={taskMenu.menuForCalendarTask}
         onOpenDay={(day) =>
           router.push({

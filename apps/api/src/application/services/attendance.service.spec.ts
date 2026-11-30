@@ -125,7 +125,7 @@ describe('AttendanceService', () => {
       findById: jest.fn(),
       findByIds: jest.fn(),
       findByChapter: jest.fn(),
-      findCreatedBy: jest.fn(),
+      readActivityEvents: jest.fn(),
       create: jest.fn(),
       createMany: jest.fn(),
       update: jest.fn(),

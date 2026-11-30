@@ -270,3 +270,12 @@ function looksLikeBareToken(value: string): boolean {
   if (value.includes("://")) return false;
   return value.length >= 8;
 }
+
+/**
+ * The redeem's refusal when the joiner may already be in the chapter under
+ * another account (#5775): `POST /v1/invites/redeem` with
+ * `check_existing_member: true` answers 409 with this code, and the join
+ * screens show "Already a member? Sign in with your other account" instead of
+ * reading it as "you're already in".
+ */
+export const POSSIBLE_EXISTING_MEMBER_CODE = "invite.possible_existing_member";
