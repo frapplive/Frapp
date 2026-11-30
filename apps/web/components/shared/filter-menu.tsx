@@ -95,24 +95,55 @@ export function FilterMenu({
 
   const [open, setOpen] = useState(false);
   const inPlace = useMediaQuery(IN_PLACE_OPTIONS_QUERY);
-  // The filter whose options fill the menu, at phone widths only.
+  // The filter whose options fill the menu, at phone widths only, and the
+  // query typed there.
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  // Crossing the breakpoint drops a drill-in, so turning a phone back
+  // doesn't bring back a filter the person left.
+  const [wasInPlace, setWasInPlace] = useState(inPlace);
+  if (wasInPlace !== inPlace) {
+    setWasInPlace(inPlace);
+    setOpenKey(null);
+    setQuery("");
+  }
   const openFilter = inPlace
     ? (filters.find((filter) => filter.key === openKey) ?? null)
     : null;
+  // Every way the menu opens or closes comes through here, so each opening
+  // starts from the rows: Radix doesn't call `onOpenChange` when the search
+  // field's Enter closes it.
+  const openChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      setOpenKey(null);
+      setQuery("");
+    }
+  };
+  const close = () => openChange(false);
   const contentRef = useRef<HTMLDivElement>(null);
-  // The panel swaps under the focused row, so focus follows it: the first
-  // option going in, the row it came from coming back.
-  const focusAfterSwap = (selector: string) =>
+  // The panel swaps under the focused row, so focus follows it: going in, to
+  // the search field, else the option that's on; coming back, to the row it
+  // came from. Each selector is tried in turn, since one selector list would
+  // take whichever matches first in the page.
+  const focusAfterSwap = (...selectors: string[]) =>
     requestAnimationFrame(() => {
-      contentRef.current?.querySelector<HTMLElement>(selector)?.focus();
+      const content = contentRef.current;
+      for (const selector of selectors) {
+        const target = content?.querySelector<HTMLElement>(selector);
+        if (target) {
+          target.focus();
+          return;
+        }
+      }
     });
   const drillInto = (key: string) => {
     setQuery("");
     setOpenKey(key);
     focusAfterSwap(
-      '[data-filter-search], [role="menuitemradio"][data-state="checked"], [role="menuitemradio"]',
+      "[data-filter-search]",
+      '[role="menuitemradio"][data-state="checked"]',
+      '[role="menuitemradio"]',
     );
   };
   const back = () => {
@@ -123,13 +154,7 @@ export function FilterMenu({
   };
 
   return (
-    <DropdownMenu
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setOpenKey(null);
-      }}
-    >
+    <DropdownMenu open={open} onOpenChange={openChange}>
       <DropdownMenuTrigger asChild>
         {narrow ? (
           <IconButton
@@ -177,7 +202,7 @@ export function FilterMenu({
             query={query}
             setQuery={setQuery}
             back={back}
-            close={() => setOpen(false)}
+            close={close}
           />
         ) : (
           <>
@@ -205,11 +230,7 @@ export function FilterMenu({
                   />
                 </DropdownMenuItem>
               ) : (
-                <FilterSubmenu
-                  key={filter.key}
-                  filter={filter}
-                  close={() => setOpen(false)}
-                />
+                <FilterSubmenu key={filter.key} filter={filter} close={close} />
               ),
             )}
             {on.length > 0 ? (

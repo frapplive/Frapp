@@ -310,4 +310,49 @@ describe("FilterMenu at phone width", () => {
       screen.getByRole("menuitem", { name: /^Status/ }),
     ).toBeInTheDocument();
   });
+
+  it("starts from the rows after a pick made with Enter in the search field", async () => {
+    const user = userEvent.setup();
+    render(<Harness manyRoles />);
+    await user.click(screen.getByRole("button", { name: "Filter members" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Role/ }));
+    await user.type(screen.getByLabelText("Search role"), "role 1");
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Remove filter Role: Role 1" }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Filter members, 1 on" }),
+    );
+    expect(screen.queryByLabelText("Search role")).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /^Role/ })).toBeInTheDocument();
+  });
+
+  it("moves in with Right arrow onto the option that's on, and back with Left arrow", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await pick(user, "Status", "Active");
+    await user.click(
+      screen.getByRole("button", { name: "Filter members, 1 on" }),
+    );
+    screen.getByRole("menuitem", { name: /^Status/ }).focus();
+    await user.keyboard("{ArrowRight}");
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(screen.getByRole("menuitemradio", { name: "Active" })).toHaveFocus();
+
+    await user.keyboard("{ArrowLeft}");
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(screen.getByRole("menuitem", { name: /^Status/ })).toHaveFocus();
+  });
+
+  it("focuses the search field when a filter has one", async () => {
+    const user = userEvent.setup();
+    render(<Harness manyRoles />);
+    await user.click(screen.getByRole("button", { name: "Filter members" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Role/ }));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(screen.getByLabelText("Search role")).toHaveFocus();
+  });
 });
