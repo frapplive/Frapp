@@ -183,9 +183,12 @@ page on both clients. See [Week](#week).
   count spans every section. The page in front is read on every mount and window focus; behind it
   (the badge, or the phone's Activity screen under another tab) a focus or change of tab reads the
   copy again once it is two minutes old (`ACTIVITY_KEPT_MS`), or at once when the member has made
-  any write since, which marks it stale without reading it. What waits up to two minutes is a
-  change someone else made, which a push announces. Until then every focus and change of tab read
-  the whole page for the badge, about 15% of staging's database calls on 2026-11-24.
+  a write since: any write the API accepts from that client (chat's card votes and slash commands
+  included) marks it stale without reading it, except read receipts, which change no count. What
+  can wait up to two minutes is a change someone else made, such as a poll posted in a channel
+  that sends no push for it, until a change signal replaces the wait (#6061 step 5). Until then
+  every focus and change of tab read the whole page for the badge, about 15% of staging's database
+  calls on 2026-11-24.
 
 ## Now
 

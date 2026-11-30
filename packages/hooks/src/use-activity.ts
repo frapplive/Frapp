@@ -25,7 +25,9 @@ export const activityKeys = createChapterQueryKeys("activity");
  * The member's own writes don't wait for it: {@link useActivityCountChip}
  * marks the copy stale on each one, so the next focus or change of tab reads
  * it. What waits is a change someone else made (a task assigned to them, a
- * poll posted), which a push already announces.
+ * poll posted), and only a push names it sooner, which most channels don't
+ * send by default. Two minutes is the price of not reading the whole page on
+ * every focus until a change signal exists (#6061 step 5).
  */
 export const ACTIVITY_KEPT_MS = 2 * 60_000;
 
@@ -38,11 +40,36 @@ export const ACTIVITY_KEPT_MS = 2 * 60_000;
 export function isActivityCopyDue(
   queryClient: QueryClient,
   chapterId: string,
-  now: number = Date.now(),
 ): boolean {
-  const state = queryClient.getQueryState(activityKeys.chapter(chapterId));
-  if (!state || state.dataUpdatedAt === 0 || state.isInvalidated) return true;
-  return now - state.dataUpdatedAt >= ACTIVITY_KEPT_MS;
+  // TanStack's own rule, so this gate and a focus's refetch agree.
+  const query = queryClient
+    .getQueryCache()
+    .find({ queryKey: activityKeys.chapter(chapterId), exact: true });
+  return query ? query.isStaleByTime(ACTIVITY_KEPT_MS) : true;
+}
+
+/**
+ * A write that leaves `needs_you_count` alone and is sent on every channel
+ * opened, thread left or row seen: a read receipt (`/read`, `/reads`,
+ * `/unread`). Marking the copy on each would read the whole page again on
+ * nearly every focus, the cost the kept copy exists to save.
+ */
+const READ_RECEIPT_PATH = /\/(read|reads|unread)$/;
+
+/**
+ * Marks the kept copy stale after a write. Marked, not read, so a write is no
+ * reason to read the whole page now, only at the next focus or change of tab.
+ * A read already under way started before the write and would land as a
+ * fresh copy, clearing the mark, so that one is started again instead.
+ */
+function markActivityStale(queryClient: QueryClient, chapterId: string) {
+  const queryKey = activityKeys.chapter(chapterId);
+  const fetching =
+    queryClient.getQueryState(queryKey)?.fetchStatus === "fetching";
+  void queryClient.invalidateQueries(
+    { queryKey, exact: true, refetchType: fetching ? "active" : "none" },
+    { cancelRefetch: true },
+  );
 }
 
 /**
@@ -105,26 +132,29 @@ export function useActivity(
  *
  * A window focus (or, on the phone, a change of tab) reads the copy again
  * once it is older than {@link ACTIVITY_KEPT_MS}, or sooner when the member
- * has written anything since: every successful mutation marks it stale
- * without reading it, so the badge still drops at the next focus after a task
- * finished on the board or a vote in chat.
+ * has written anything since: every write the API accepts from this client
+ * marks it stale without reading it, so the badge still drops at the next
+ * focus after a task finished on the board or a vote in chat. That is watched
+ * on the API client, not the query client's mutations, because chat's card
+ * actions and slash commands (`@repo/chat-core`) post directly. Read receipts
+ * don't count ({@link READ_RECEIPT_PATH}).
  */
 export function useActivityCountChip(options: { enabled?: boolean } = {}) {
   const queryClient = useQueryClient();
+  const client = useFrappClient();
   const chapterId = useActiveChapterId();
   useEffect(() => {
     if (!chapterId) return undefined;
-    return queryClient.getMutationCache().subscribe((event) => {
-      if (event.type !== "updated" || event.action.type !== "success") return;
-      // Marked, not read: a write is no reason to read the whole page now,
-      // only at the next focus or change of tab.
-      void queryClient.invalidateQueries({
-        queryKey: activityKeys.chapter(chapterId),
-        exact: true,
-        refetchType: "none",
-      });
-    });
-  }, [chapterId, queryClient]);
+    const marker: Parameters<typeof client.use>[0] = {
+      onResponse({ request, response, schemaPath }) {
+        if (request.method === "GET" || request.method === "HEAD") return;
+        if (!response.ok || READ_RECEIPT_PATH.test(schemaPath)) return;
+        markActivityStale(queryClient, chapterId);
+      },
+    };
+    client.use(marker);
+    return () => client.eject(marker);
+  }, [chapterId, client, queryClient]);
   return activityCountChip(
     useActivity({ enabled: options.enabled, inFront: false }).data,
   );

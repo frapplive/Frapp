@@ -12,15 +12,17 @@ import {
  * Reads Activity again (`GET /v1/activity`), now and each time the screen
  * that calls this comes back into focus.
  *
- * `useActivity` is never served fresh from cache, but on web that rests on
- * the page mounting again each visit. On the phone a tab is never unmounted
- * and a pushed screen stays mounted under whatever it pushes, and none of
- * the records' own writers (a vote in chat, a task finished on the task
- * board, a check-in) knows about this read. So the Activity screen reads it
- * again whenever the member returns to it, and the tab bar, which carries the
- * count on Activity's tab (#4610), on every change of tab
- * (`useActivityRereadOnTab`). Back to the app is already covered: the query client re-reads on an
- * AppState focus (`lib/connection/query-connectivity.ts`).
+ * `useActivity` in front is never served fresh from cache, but on web that
+ * rests on the page mounting again each visit. On the phone a tab is never
+ * unmounted and a pushed screen stays mounted under whatever it pushes, and
+ * none of the records' own writers (a vote in chat, a task finished on the
+ * task board, a check-in) knows about this read. So the Activity screen reads
+ * it again whenever the member returns to it, and the tab bar, which carries
+ * the count on Activity's tab (#4610), on a change of tab once its kept copy
+ * is due (`useActivityRereadOnTab`, #6061). Back to the app is already
+ * covered: the query client re-reads on an AppState focus
+ * (`lib/connection/query-connectivity.ts`), the screen only while it is in
+ * front.
  *
  * The mount is skipped, since the query reads on mount by itself. Returns the
  * re-read, for a screen that also wants it after an action of its own. An

@@ -23,7 +23,7 @@ export { localWeekStart };
  * `spec/behavior/activity.md` § Standing), for This semester on You and
  * web's profile (on Activity until #5779).
  *
- * Never fresh, as `useActivity` isn't: points, attendance and hours change on
+ * Never fresh, as `useActivity` in front isn't: points, attendance and hours change on
  * other screens, none of which knows about this read, so it is read again
  * whenever the page mounts or the window regains focus.
  */
