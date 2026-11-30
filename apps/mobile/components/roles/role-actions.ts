@@ -44,9 +44,9 @@ export function useRoleActions(data: RolesData) {
   const reorderRoles = useReorderRoles();
   const deleteRole = useDeleteRole();
   const [failure, setFailure] = useState<RoleFailure>(null);
-  // One step at a time: a second Move built from the list before the first
-  // one lands would send an order planned from the stale list (web's
-  // `useStepRole`), which the API answers 409.
+  // One step at a time, each planned from the saved list: `useReorderRoles`
+  // settles only once the roles are read again (web's `useStepRole`). A list
+  // another officer moved meanwhile is answered 409 and read again.
   const [stepping, setStepping] = useState(false);
   const tierIds = new Set(tiers.map((tier) => tier.id));
   const byId = new Map(roles.map((role) => [role.id, role]));
@@ -98,7 +98,11 @@ export function useRoleActions(data: RolesData) {
     setStepping(true);
     void attempt(
       role,
-      () => reorderRoles.mutateAsync(plan.roleIds),
+      () =>
+        reorderRoles.mutateAsync({
+          roleIds: plan.roleIds,
+          previousRoleIds: plan.previousRoleIds,
+        }),
       MOVE_FAILED,
     ).finally(() => setStepping(false));
   }

@@ -10,12 +10,14 @@ import type { TieredRole } from "@repo/hooks/role-tiers";
  * tiers, or Non-chapter business): Move up and Move down in the role row's ⋯
  * and the role page's ⋯ (#6029). The list's new order is `planRoleStep`, the
  * phone's too, sent as one `PUT /v1/roles/order` that fully applies or fully
- * fails (#4596).
+ * fails, with the order it was planned from (#4596): the API answers 409
+ * when another officer has moved the list since.
  *
  * A step is offered only when the officer can reach every role it writes
  * (`canWrite`, the rank rules), since the API refuses the whole step
- * otherwise, and not while another step is still saving, so the next one is
- * planned from the saved order.
+ * otherwise, and not while another step is saving: `useReorderRoles`
+ * settles only once the roles are read again, so the next step is planned
+ * from the saved order.
  */
 export function useStepRole(
   roles: readonly TieredRole[],
@@ -46,7 +48,10 @@ export function useStepRole(
     if (!planned) return;
     setBusy(true);
     try {
-      await reorderRoles.mutateAsync(planned.roleIds);
+      await reorderRoles.mutateAsync({
+        roleIds: planned.roleIds,
+        previousRoleIds: planned.previousRoleIds,
+      });
     } finally {
       setBusy(false);
     }

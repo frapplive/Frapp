@@ -39,6 +39,7 @@ describe("planRoleStep (#6029, #4596)", () => {
     ]);
     expect(planRoleStep(roles, TIERS, roles[0]!, 1)).toEqual({
       roleIds: ["Bravo", "Alpha", "Charlie"],
+      previousRoleIds: ["Alpha", "Bravo", "Charlie"],
       writes: [
         { id: "Bravo", display_order: 1 },
         { id: "Alpha", display_order: 2 },

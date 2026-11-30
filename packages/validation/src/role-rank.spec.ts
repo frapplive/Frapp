@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   compareRolesByRank,
   highestRankedRole,
+  listStillReads,
+  nextRoleDisplayOrder,
   roleListKey,
   roleOrderWrites,
+  rolesInList,
   sortRolesByRank,
   tierPositionsOf,
 } from "./role-rank";
@@ -174,5 +177,39 @@ describe("roleOrderWrites (#4596)", () => {
       { id: "a", display_order: 1 },
       { id: "c", display_order: 2 },
     ]);
+  });
+});
+
+describe("rolesInList, nextRoleDisplayOrder, listStillReads (#4596)", () => {
+  const tiers = new Set(["t1"]);
+  it("lists one list's roles without the Everyone role", () => {
+    const roles = [
+      { id: "a", tier_id: "t1" },
+      { id: "b", tier_id: null },
+      { id: "e", tier_id: null, system_key: "EVERYONE" },
+    ];
+    expect(rolesInList(roles, tiers, "outside").map((r) => r.id)).toEqual([
+      "b",
+    ]);
+  });
+
+  it("puts a new role one past the chapter's highest order", () => {
+    expect(nextRoleDisplayOrder([])).toBe(1);
+    expect(
+      nextRoleDisplayOrder([{ display_order: 0 }, { display_order: 7 }]),
+    ).toBe(8);
+  });
+
+  it("accepts the list as it reads, ties either way, and refuses a stale one", () => {
+    const current = [
+      { id: "a", display_order: 1 },
+      { id: "b", display_order: 1 },
+      { id: "c", display_order: 2 },
+    ];
+    expect(listStillReads(current, ["a", "b", "c"])).toBe(true);
+    expect(listStillReads(current, ["b", "a", "c"])).toBe(true);
+    expect(listStillReads(current, ["c", "a", "b"])).toBe(false);
+    expect(listStillReads(current, ["a", "b"])).toBe(false);
+    expect(listStillReads(current, ["a", "a", "c"])).toBe(false);
   });
 });

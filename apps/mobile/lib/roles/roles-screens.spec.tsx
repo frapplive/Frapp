@@ -1193,7 +1193,10 @@ describe("Roles' structure on the phone (#6029)", () => {
       "Delete role",
     ]);
     await act(async () => pickItemMenuAction("Move down"));
-    expect(h.reorderRoles).toHaveBeenCalledWith(["r-sec", "r-tres"]);
+    expect(h.reorderRoles).toHaveBeenCalledWith({
+      roleIds: ["r-sec", "r-tres"],
+      previousRoleIds: ["r-tres", "r-sec"],
+    });
     expect(h.updateRole).not.toHaveBeenCalled();
   });
 
@@ -1362,7 +1365,10 @@ describe("Roles' structure on the phone (#6029)", () => {
       "Delete role",
     ]);
     await act(async () => pickItemMenuAction("Move up"));
-    expect(h.reorderRoles).toHaveBeenCalledWith(["r-sec", "r-tres"]);
+    expect(h.reorderRoles).toHaveBeenCalledWith({
+      roleIds: ["r-sec", "r-tres"],
+      previousRoleIds: ["r-tres", "r-sec"],
+    });
   });
 });
 

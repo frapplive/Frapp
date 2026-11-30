@@ -321,6 +321,19 @@ export class ReorderRolesDto {
   @ArrayUnique()
   @IsUUID('all', { each: true })
   role_ids: string[];
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      'The same roles in the order the caller planned the move from. 409 when the list no longer reads this way (another officer moved, added or removed a role in it since).',
+  })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(ROLE_ORDER_MAX)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  previous_role_ids: string[];
 }
 
 export class ReorderRoleTiersDto {

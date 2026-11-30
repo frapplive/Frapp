@@ -21,8 +21,9 @@ import { isEveryoneRole } from "./everyone-role";
  * 5. Its name, then its id, so two calls always agree.
  *
  * `display_order` alone is not a rank: roles imported from Discord or made
- * outside the tiers carry `0`, which used to put a "First Floor" above the
- * President and name it as the member's title.
+ * outside the tiers carried `0` (new roles go last since #4596; older rows
+ * still can), which used to put a "First Floor" above the President and name
+ * it as the member's title.
  */
 
 /** The fields a role is ranked by. */
@@ -117,6 +118,58 @@ export function roleListKey(
 ): string {
   if (role.tier_id && tierIds.has(role.tier_id)) return `tier:${role.tier_id}`;
   return role.self_assignable ? "pickable" : "outside";
+}
+
+/**
+ * The roles in list `key` (`roleListKey`), leaving out the Everyone role, in
+ * the order given. The one definition the apps plan a move from and the API
+ * checks a reorder against, so the two can't disagree on a list's members.
+ */
+export function rolesInList<T extends ListedRole>(
+  roles: readonly T[],
+  tierIds: ReadonlySet<string>,
+  key: string,
+): T[] {
+  return roles.filter(
+    (role) => !isEveryoneRole(role) && roleListKey(role, tierIds) === key,
+  );
+}
+
+/**
+ * A new role's `display_order`: one past the chapter's highest, so it goes
+ * last in whichever list it joins (#4596), never first at `0`.
+ */
+export function nextRoleDisplayOrder(
+  roles: readonly { display_order: number }[],
+): number {
+  return Math.max(0, ...roles.map((role) => role.display_order)) + 1;
+}
+
+/**
+ * Whether `seenIds`, a list as a caller saw it, top first, is still how the
+ * list stands: the same roles, in an order its current `display_order`s
+ * allow (ties may sit either way). `PUT /v1/roles/order` refuses a move
+ * planned from a list that fails this, so a stale page can't undo a newer
+ * move (#4596).
+ */
+export function listStillReads(
+  current: readonly { id: string; display_order: number }[],
+  seenIds: readonly string[],
+): boolean {
+  const byId = new Map(current.map((role) => [role.id, role]));
+  if (
+    seenIds.length !== current.length ||
+    new Set(seenIds).size !== current.length
+  ) {
+    return false;
+  }
+  let previous = Number.NEGATIVE_INFINITY;
+  for (const id of seenIds) {
+    const role = byId.get(id);
+    if (!role || role.display_order < previous) return false;
+    previous = role.display_order;
+  }
+  return true;
 }
 
 /** One `display_order` write: the role's id and its new order. */

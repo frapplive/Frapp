@@ -57,7 +57,9 @@ describe("useStepRole", () => {
     expect(step.canStep(b, -1)).toBe(true);
     expect(step.canStep(b, 1)).toBe(false);
     await step.step(b, -1);
-    expect(reorderRoles.mock.calls).toEqual([[["b", "a"]]]);
+    expect(reorderRoles.mock.calls).toEqual([
+      [{ roleIds: ["b", "a"], previousRoleIds: ["a", "b"] }],
+    ]);
   });
 
   it("never steps a role into another tier", () => {
@@ -79,7 +81,9 @@ describe("useStepRole", () => {
     await step.step(alum, -1);
     expect(reorderRoles).not.toHaveBeenCalled();
     await step.step(advisor, -1);
-    expect(reorderRoles.mock.calls).toEqual([[["advisor", "alum"]]]);
+    expect(reorderRoles.mock.calls).toEqual([
+      [{ roleIds: ["advisor", "alum"], previousRoleIds: ["alum", "advisor"] }],
+    ]);
   });
 
   it("counts a role naming a missing tier as outside the tiers", async () => {
@@ -89,7 +93,9 @@ describe("useStepRole", () => {
     const step = stepper([stray, alum, tiered]);
     expect(step.canStep(alum, -1)).toBe(true);
     await step.step(alum, -1);
-    expect(reorderRoles.mock.calls).toEqual([[["alum", "stray"]]]);
+    expect(reorderRoles.mock.calls).toEqual([
+      [{ roleIds: ["alum", "stray"], previousRoleIds: ["stray", "alum"] }],
+    ]);
   });
 
   it("renumbers a list whose roles tie at 0, so Move up moves", async () => {
@@ -99,7 +105,9 @@ describe("useStepRole", () => {
     const step = stepper([a, b, c]);
     await step.step(b, -1);
     // New order Bravo, Alpha, Charlie; the API numbers it 0, 1, 2.
-    expect(reorderRoles.mock.calls).toEqual([[["b", "a", "c"]]]);
+    expect(reorderRoles.mock.calls).toEqual([
+      [{ roleIds: ["b", "a", "c"], previousRoleIds: ["a", "b", "c"] }],
+    ]);
   });
 
   it("renumbers a tie on Move down too, writing only the roles that move", async () => {
@@ -108,7 +116,9 @@ describe("useStepRole", () => {
     const c = role("c", 1, { tier_id: "t1", name: "Charlie" });
     const step = stepper([a, b, c]);
     await step.step(b, 1);
-    expect(reorderRoles.mock.calls).toEqual([[["a", "c", "b"]]]);
+    expect(reorderRoles.mock.calls).toEqual([
+      [{ roleIds: ["a", "c", "b"], previousRoleIds: ["a", "b", "c"] }],
+    ]);
   });
 
   it("offers no step that would write a role the officer can't reach", async () => {

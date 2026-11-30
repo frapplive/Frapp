@@ -2,22 +2,29 @@ import {
   isEveryoneRole,
   roleListKey,
   roleOrderWrites,
+  rolesInList,
   type RoleOrderWrite,
 } from "@repo/validation";
 import { byDisplayOrder, type TieredRole } from "./role-tiers";
 
 /*
  * Move up and Move down for a role (#6029), on web and the phone: the list's
- * new order, which each app sends as one `PUT /v1/roles/order` (#4596), and
- * the `display_order` writes the API makes for it. Pure, so both apps share
- * one copy and its spec (`@repo/hooks/role-step`).
+ * new order, which each app sends as one `PUT /v1/roles/order` with the order
+ * it planned from (#4596), and the `display_order` writes the API makes for
+ * it. Pure, so both apps share one copy and its spec
+ * (`@repo/hooks/role-step`).
  */
 
-/** One write a step makes: the role's id and its new `display_order`. */
-export type RoleStepWrite = RoleOrderWrite;
-
-/** One step: the list's role ids in their new order, and what it writes. */
-export type RoleStep = { roleIds: string[]; writes: RoleStepWrite[] };
+/**
+ * One step: the list's role ids in their new order, the order they were in
+ * when it was planned (the API refuses the step once that no longer holds),
+ * and what it writes.
+ */
+export type RoleStep = {
+  roleIds: string[];
+  previousRoleIds: string[];
+  writes: RoleOrderWrite[];
+};
 
 /**
  * Moving `role` one place up (`-1`) or down (`1`) its own list, or `null`
@@ -33,19 +40,16 @@ export function planRoleStep(
   by: -1 | 1,
 ): RoleStep | null {
   if (isEveryoneRole(role)) return null;
-  const key = roleListKey(role, tierIds);
-  const list = roles
-    .filter(
-      (candidate) =>
-        !isEveryoneRole(candidate) && roleListKey(candidate, tierIds) === key,
-    )
-    .sort(byDisplayOrder);
+  const list = rolesInList(roles, tierIds, roleListKey(role, tierIds)).sort(
+    byDisplayOrder,
+  );
   const index = list.findIndex((candidate) => candidate.id === role.id);
   const neighbour = index < 0 ? undefined : list[index + by];
   if (!neighbour) return null;
 
-  const roleIds = list.map((candidate) => candidate.id);
+  const previousRoleIds = list.map((candidate) => candidate.id);
+  const roleIds = [...previousRoleIds];
   roleIds[index] = neighbour.id;
   roleIds[index + by] = role.id;
-  return { roleIds, writes: roleOrderWrites(list, roleIds) };
+  return { roleIds, previousRoleIds, writes: roleOrderWrites(list, roleIds) };
 }

@@ -22,12 +22,19 @@ export interface IRoleRepository {
   update(id: string, data: Partial<Role>): Promise<Role>;
   /**
    * Set each role's `display_order` in one transaction (`reorder_roles`,
-   * #4596), returning the rows written. `'stale'` when a role is no longer
-   * the chapter's (deleted since the caller read it).
+   * #4596), returning the rows written. `list` is the whole list as the
+   * caller read it; the write happens only while every one of its roles still
+   * has the order, tier and self-assignable flag it was read with, checked
+   * under the roles' lock. `'stale'` otherwise, or when a role is no longer
+   * the chapter's.
    */
   reorder(
     chapterId: string,
     orders: readonly { id: string; display_order: number }[],
+    list: readonly Pick<
+      Role,
+      'id' | 'display_order' | 'tier_id' | 'self_assignable'
+    >[],
   ): Promise<Role[] | 'stale'>;
   /**
    * Delete a non-system role of the chapter and take it off its holders, in

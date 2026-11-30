@@ -35,8 +35,11 @@ import {
   isCouncilPermission,
   keysForRecruitmentModel,
   COUNCIL_SHARED_PERMISSIONS,
+  listStillReads,
+  nextRoleDisplayOrder,
   roleListKey,
   roleOrderWrites,
+  rolesInList,
 } from '@repo/validation';
 import {
   AI_PERMISSIONS,
@@ -281,7 +284,13 @@ export class RbacService {
         permissions: holds,
       });
     }
-    return this.create(chapterId, actorUserId, { ...data, tier_id: tierId });
+    return this.create(chapterId, actorUserId, {
+      ...data,
+      // Last in its list (#4596), from the roles already read for the rank
+      // rules, so `create` needn't read them again.
+      display_order: data.display_order ?? nextRoleDisplayOrder(context.roles),
+      tier_id: tierId,
+    });
   }
 
   /**
@@ -571,49 +580,58 @@ export class RbacService {
    * order changes must rank below the caller (the rank rules), so a chair
    * can't reorder the chairs' own tier.
    *
-   * `display_order` orders roles only inside their list; rank reads the tier
-   * first (`compareRolesByRank`), so no reorder changes anyone's rank or
-   * permissions. 400 when `roleIds` isn't one list or names the Everyone
-   * role; 409 when the list changed since the caller read it.
+   * `previousRoleIds` is the list as the caller planned from it. A move
+   * planned from a page another officer has since reordered, added to or
+   * moved a role out of is refused (409), never written over the newer order;
+   * `reorder_roles` checks the list again under its lock.
+   *
+   * Order is not cosmetic: it breaks ties within a tier, so it can change
+   * which of a member's roles names their title and paints their name, and
+   * whose holders may claim a vacant presidency (`resolveEligibleClaimants`).
+   * The rank rules above are what keep that in the caller's reach. 400 when
+   * the ids aren't one list or name the Everyone role.
    */
   async reorderAsMember(
     chapterId: string,
     actorUserId: string,
     roleIds: string[],
+    previousRoleIds: string[],
   ): Promise<Role[]> {
     const context = await this.getRankContext(chapterId, actorUserId);
     const stale = () =>
       new ConflictException(
         "The chapter's roles changed since this page loaded. Reload and try again.",
       );
+    // Stored ids are lower-case; a request's may not be.
+    const asked = roleIds.map((id) => id.toLowerCase());
+    const seen = previousRoleIds.map((id) => id.toLowerCase());
     const byId = new Map(context.roles.map((role) => [role.id, role]));
-    const named = roleIds.map((id) => byId.get(id));
+    const named = asked.map((id) => byId.get(id));
     if (named.some((role) => role === undefined)) throw stale();
-    const asked = named as Role[];
-    if (asked.length === 0 || asked.some(isEveryoneRole)) {
+    const askedRoles = named as Role[];
+    if (askedRoles.length === 0 || askedRoles.some(isEveryoneRole)) {
       throw new BadRequestException(
         'role_ids must list the roles of one list, without the Everyone role',
       );
     }
     const tierIds = new Set(context.tiers.map((tier) => tier.id));
-    const key = roleListKey(asked[0], tierIds);
-    if (asked.some((role) => roleListKey(role, tierIds) !== key)) {
+    const key = roleListKey(askedRoles[0], tierIds);
+    if (askedRoles.some((role) => roleListKey(role, tierIds) !== key)) {
       throw new BadRequestException('role_ids must all be in one list');
     }
-    const list = context.roles.filter(
-      (role) => !isEveryoneRole(role) && roleListKey(role, tierIds) === key,
-    );
-    const askedIds = new Set(roleIds);
+    const list = rolesInList(context.roles, tierIds, key);
+    const askedIds = new Set(asked);
     if (
-      askedIds.size !== roleIds.length ||
-      list.length !== roleIds.length ||
-      list.some((role) => !askedIds.has(role.id))
+      askedIds.size !== asked.length ||
+      list.length !== asked.length ||
+      list.some((role) => !askedIds.has(role.id)) ||
+      !listStillReads(list, seen)
     ) {
       throw stale();
     }
 
-    const writes = roleOrderWrites(list, roleIds);
-    if (writes.length === 0) return list;
+    const writes = roleOrderWrites(list, asked);
+    if (writes.length === 0) return askedRoles;
     for (const write of writes) {
       const role = byId.get(write.id)!;
       if (!canReach(context.reach, roleRank(role, context.positions))) {
@@ -621,9 +639,10 @@ export class RbacService {
       }
     }
 
-    const written = await this.roleRepo.reorder(chapterId, writes);
+    const written = await this.roleRepo.reorder(chapterId, writes, list);
     if (written === 'stale') throw stale();
     const after = new Map(written.map((role) => [role.id, role]));
+    const names = (ids: string[]) => ids.map((id) => byId.get(id)!.name);
     await this.chapterAuditLogService.record({
       chapterId,
       actorUserId,
@@ -631,19 +650,10 @@ export class RbacService {
       targetType: AUDIT_TARGET_TYPE,
       targetId: null,
       diff: {
-        order: {
-          from: [...list]
-            .sort(
-              (a, b) =>
-                a.display_order - b.display_order ||
-                a.name.localeCompare(b.name),
-            )
-            .map((role) => role.name),
-          to: asked.map((role) => role.name),
-        },
+        order: { from: names(seen), to: names(asked) },
       } satisfies AuditDiff,
     });
-    return asked.map((role) => after.get(role.id) ?? role);
+    return askedRoles.map((role) => after.get(role.id) ?? role);
   }
 
   /** One of the chapter's tiers, or 400: a tier id is caller-supplied. */
@@ -765,7 +775,8 @@ export class RbacService {
       // (#4596): after every role in the chapter, since `display_order` is
       // one chapter-wide number that each list reads in order.
       display_order:
-        data.display_order ?? (await this.nextDisplayOrder(chapterId)),
+        data.display_order ??
+        nextRoleDisplayOrder(await this.roleRepo.findByChapter(chapterId)),
       chapter_id: chapterId,
       is_system: false,
       // A caller-supplied `system_key` would let `roles:manage` mint a role
@@ -787,12 +798,6 @@ export class RbacService {
       });
     }
     return role;
-  }
-
-  /** One past the chapter's highest `display_order`, for a new role. */
-  private async nextDisplayOrder(chapterId: string): Promise<number> {
-    const roles = await this.roleRepo.findByChapter(chapterId);
-    return Math.max(0, ...roles.map((role) => role.display_order)) + 1;
   }
 
   /**

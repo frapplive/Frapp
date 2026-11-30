@@ -86,7 +86,7 @@ export class RbacController {
   @ApiOperation({
     summary: 'Reorder the roles in one list',
     description:
-      "One list's roles (a tier's, the roles outside the tiers, or the roles members pick themselves) in their new order, saved in one transaction (#4596). Every role whose place changes must rank below the caller's own; 400 when the ids aren't one list or name the Everyone role; 409 when the list changed since the caller read it. Order is within the list only: it changes no rank or permission.",
+      "One list's roles (a tier's, the roles outside the tiers, or the roles members pick themselves) in their new order, with the order the caller planned from, saved in one transaction (#4596). Every role whose place changes must rank below the caller's own. 400 when the ids aren't one list or name the Everyone role; 409 when the list no longer reads as `previous_role_ids` (another officer moved, added or removed a role in it). Order breaks ties within a tier, so it can change a member's title and name color and who may claim a vacant presidency.",
   })
   @RequirePermissions(SystemPermissions.ROLES_MANAGE)
   async reorder(
@@ -94,7 +94,12 @@ export class RbacController {
     @CurrentUser('id') userId: string,
     @Body() dto: ReorderRolesDto,
   ) {
-    return this.rbacService.reorderAsMember(chapterId, userId, dto.role_ids);
+    return this.rbacService.reorderAsMember(
+      chapterId,
+      userId,
+      dto.role_ids,
+      dto.previous_role_ids,
+    );
   }
 
   @Patch(':id')

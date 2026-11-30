@@ -603,7 +603,7 @@ export interface paths {
         get?: never;
         /**
          * Reorder the roles in one list
-         * @description One list's roles (a tier's, the roles outside the tiers, or the roles members pick themselves) in their new order, saved in one transaction (#4596). Every role whose place changes must rank below the caller's own; 400 when the ids aren't one list or name the Everyone role; 409 when the list changed since the caller read it. Order is within the list only: it changes no rank or permission.
+         * @description One list's roles (a tier's, the roles outside the tiers, or the roles members pick themselves) in their new order, with the order the caller planned from, saved in one transaction (#4596). Every role whose place changes must rank below the caller's own. 400 when the ids aren't one list or name the Everyone role; 409 when the list no longer reads as `previous_role_ids` (another officer moved, added or removed a role in it). Order breaks ties within a tier, so it can change a member's title and name color and who may claim a vacant presidency.
          */
         put: operations["RbacController_reorder_v1"];
         post?: never;
@@ -9135,6 +9135,8 @@ export interface components {
         ReorderRolesDto: {
             /** @description Every role in one list (a tier's roles, the roles outside the tiers, or the roles members pick themselves), in its new order, first at the top. Not the Everyone role. */
             role_ids: string[];
+            /** @description The same roles in the order the caller planned the move from. 409 when the list no longer reads this way (another officer moved, added or removed a role in it since). */
+            previous_role_ids: string[];
         };
         UpdateRoleDto: {
             /** @description Must contain something besides whitespace. */

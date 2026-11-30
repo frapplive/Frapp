@@ -101,11 +101,13 @@ describe('RbacController', () => {
       rbacService.reorderAsMember.mockResolvedValue([]);
       await controller.reorder('chapter-1', 'user-1', {
         role_ids: ['role-b', 'role-a'],
+        previous_role_ids: ['role-a', 'role-b'],
       });
       expect(rbacService.reorderAsMember).toHaveBeenCalledWith(
         'chapter-1',
         'user-1',
         ['role-b', 'role-a'],
+        ['role-a', 'role-b'],
       );
     });
 

@@ -462,7 +462,10 @@ describe("the tier list", () => {
     );
     await user.click(screen.getByRole("menuitem", { name: "Move up" }));
     await waitFor(() =>
-      expect(h.reorderRoles).toHaveBeenCalledWith(["vp", "pres"]),
+      expect(h.reorderRoles).toHaveBeenCalledWith({
+        roleIds: ["vp", "pres"],
+        previousRoleIds: ["pres", "vp"],
+      }),
     );
     expect(h.reorderRoles).toHaveBeenCalledTimes(1);
     expect(h.updateRole).not.toHaveBeenCalled();
@@ -1074,7 +1077,10 @@ describe("a role's page", () => {
     );
     await user.click(screen.getByRole("menuitem", { name: "Move up" }));
     await waitFor(() =>
-      expect(h.reorderRoles).toHaveBeenCalledWith(["vp", "pres"]),
+      expect(h.reorderRoles).toHaveBeenCalledWith({
+        roleIds: ["vp", "pres"],
+        previousRoleIds: ["pres", "vp"],
+      }),
     );
     expect(h.reorderRoles).toHaveBeenCalledTimes(1);
   });
