@@ -1588,7 +1588,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's chapter-wide chat level: all (each channel at its default) or mentions (Mentions and DMs only) */
+        /** The caller's chapter-wide chat level: all (Every message, the default), default (each channel at its own default) or mentions (Mentions and DMs only) */
         get: operations["ChatController_getChapterChatLevel_v1"];
         /** Set the caller's chapter-wide chat level */
         put: operations["ChatController_setChapterChatLevel_v1"];
@@ -10192,7 +10192,7 @@ export interface components {
             channel_id: string;
             /** @enum {string} */
             level: "all" | "mentions" | "off";
-            /** @description True when the level comes from the member's chapter-wide chat level (GET /v1/channels/notification-preferences/chapter), not from this channel's own setting or default, so a client can label it "your default". */
+            /** @description True when the member's chapter-wide chat level (GET /v1/channels/notification-preferences/chapter) changed this channel's default, raising it with Every message or lowering it with Mentions and DMs only, so a client can label it "your default". */
             from_chapter_level?: boolean;
         };
         KindNotificationPreferenceDto: {
@@ -10228,14 +10228,14 @@ export interface components {
         };
         ChapterChatLevelDto: {
             /** @enum {string} */
-            level: "all" | "mentions";
+            level: "all" | "default" | "mentions";
         };
         SetChapterChatLevelDto: {
             /**
-             * @description all = each channel at its own default; mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
+             * @description all = "Every message", the default: every ordinary channel whose default is mentions acts as all (a channel muted by default stays muted); default = "Channel defaults": each channel at its own default; mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
              * @enum {string}
              */
-            level: "all" | "mentions";
+            level: "all" | "default" | "mentions";
         };
         CreateChannelDto: {
             name: string;

@@ -16,7 +16,10 @@ import {
   isAnnouncementChannel,
   isDirectChannel,
 } from '@repo/validation';
-import type { ChatNotificationLevel } from '#domain/entities/chat-notification-preference.entity';
+import type {
+  ChatNotificationLevel,
+  ChatStoredLevel,
+} from '#domain/entities/chat-notification-preference.entity';
 import type { ChatNotificationPreferenceRow } from '#domain/repositories/chat-notification-preference.repository.interface';
 
 /**
@@ -60,7 +63,10 @@ export type ChatLevelSource =
   | 'channel'
   /** The member's per-kind override. */
   | 'kind'
-  /** The member's chapter-wide chat level (#3840), "Mentions and DMs only". */
+  /**
+   * The member's chapter-wide chat level (#3840) changed the channel's
+   * default: "Every message" lifted it, or "Mentions and DMs only" lowered it.
+   */
   | 'chapter'
   /** Nobody chose: the officer's or the built-in channel default. */
   | 'default';
@@ -80,12 +86,16 @@ export type ChatLevelSource =
  * `system_audit` opt-in keeps reaching system messages posted into DMs (the
  * invite-accept notice, a DM poll's expiry), as it did before.
  *
- * **The chapter-wide row only ever lowers an ordinary channel's default**
- * (#3840). "Mentions and DMs only" means every channel acts as `mentions`,
- * while DMs, group DMs and the announcements channel (URGENT) keep notifying.
- * So it never reaches a DM or the announcements channel, and it never raises a
- * channel whose default is already quieter (`#chapter-audit`, an officer's
- * `off`, the `system_audit` kind's `off`).
+ * **The chapter-wide level moves an ordinary channel's default one way.**
+ * It never reaches a DM, and it never touches a default of `off`
+ * (`#chapter-audit`, an officer's `off`, the `system_audit` kind's `off`).
+ *
+ * - No row, or `all` ("Every message", the default since Paul's 2026-11-30
+ *   decision): a channel whose default is `mentions` acts as `all`.
+ * - `default` ("Channel defaults"): the channel's own default, untouched.
+ *   This is what no row meant before 2026-11-30.
+ * - `mentions` ("Mentions and DMs only", #3840): a channel whose default is
+ *   `all` acts as `mentions`, except the announcements channel (URGENT).
  */
 export function resolveLevel(
   channel: PushRuleChannel,
@@ -104,26 +114,43 @@ export function resolveLevelWithSource(
   const channelPref = preferences.find(
     (p) => p.scope === 'channel' && p.scope_id === channel.id,
   );
-  if (channelPref) return { level: channelPref.level, source: 'channel' };
+  if (channelPref) {
+    return { level: asPushLevel(channelPref.level), source: 'channel' };
+  }
   const kindPref = preferences.find(
     (p) => p.scope === 'kind' && p.scope_kind === messageKind,
   );
+  const kindLevel = kindPref ? asPushLevel(kindPref.level) : undefined;
   const fallback = defaultLevelFor(channel, messageKind);
   if (isDirectChannel(channel)) {
-    return kindPref && LOUDNESS[kindPref.level] > LOUDNESS[fallback]
-      ? { level: kindPref.level, source: 'kind' }
+    return kindLevel && LOUDNESS[kindLevel] > LOUDNESS[fallback]
+      ? { level: kindLevel, source: 'kind' }
       : { level: fallback, source: 'default' };
   }
-  if (kindPref) return { level: kindPref.level, source: 'kind' };
-  const chapterPref = preferences.find((p) => p.scope === 'chapter');
+  if (kindLevel) return { level: kindLevel, source: 'kind' };
+  const chapterLevel =
+    preferences.find((p) => p.scope === 'chapter')?.level ?? 'all';
+  if (chapterLevel === 'all' && fallback === 'mentions') {
+    return { level: 'all', source: 'chapter' };
+  }
   if (
-    chapterPref &&
+    chapterLevel === 'mentions' &&
     !isAnnouncementChannel(channel) &&
-    LOUDNESS[chapterPref.level] < LOUDNESS[fallback]
+    fallback === 'all'
   ) {
-    return { level: chapterPref.level, source: 'chapter' };
+    return { level: 'mentions', source: 'chapter' };
   }
   return { level: fallback, source: 'default' };
+}
+
+/**
+ * A channel or kind row's level. `default` is only ever written on a chapter
+ * row, so meeting one here means a bad row; it reads as `mentions`, the
+ * built-in default for an ordinary channel, rather than throwing inside the
+ * push worker's batch.
+ */
+function asPushLevel(level: ChatStoredLevel): ChatNotificationLevel {
+  return level === 'default' ? 'mentions' : level;
 }
 
 /** How much each level lets through, for comparing two of them. */

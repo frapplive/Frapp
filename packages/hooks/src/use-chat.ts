@@ -479,8 +479,9 @@ export function useSetChannelNotificationLevel() {
 const chapterChatLevelKeys = createChapterQueryKeys("chapter-chat-level");
 
 /**
- * The member's chapter-wide chat level (#3840): `all` (each channel at its own
- * default) or `mentions` ("Mentions and DMs only").
+ * The member's chapter-wide chat level (#3840): `all` ("Every message", the
+ * default), `default` ("Channel defaults") or `mentions` ("Mentions and DMs
+ * only").
  */
 export function useChapterChatLevel() {
   const client = useFrappClient();

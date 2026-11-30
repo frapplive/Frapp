@@ -70,8 +70,14 @@ describe('resolveLevel', () => {
     expect(r).toBe('all');
   });
 
-  it('falls back to default when both arms are absent', () => {
-    expect(resolveLevel(ch('random'), 'text', [])).toBe('mentions');
+  it('falls back to the channel default under "Channel defaults"', () => {
+    expect(
+      resolveLevel(
+        ch('random'),
+        'text',
+        prefs([{ scope: 'chapter', level: 'default' }]),
+      ),
+    ).toBe('mentions');
   });
 });
 
@@ -226,13 +232,24 @@ describe('decidePush', () => {
   });
 
   it('mentions level requires hasMention', () => {
+    // "Channel defaults", so the channel sits at its built-in `mentions`.
+    const preferences: ChatNotificationPreferenceRow[] = [
+      {
+        user_id: 'u',
+        chapter_id: 'c',
+        scope: 'chapter',
+        scope_id: null,
+        scope_kind: null,
+        level: 'default',
+      },
+    ];
     expect(
       decidePush({
         channel: ch('random'),
         messageKind: 'text',
         recipientIsPresent: false,
         hasMention: false,
-        preferences: [],
+        preferences,
       }),
     ).toBe('skip-level');
     expect(
@@ -241,7 +258,7 @@ describe('decidePush', () => {
         messageKind: 'text',
         recipientIsPresent: false,
         hasMention: true,
-        preferences: [],
+        preferences,
       }),
     ).toBe('send');
   });
@@ -614,5 +631,104 @@ describe('resolveLevel: the chapter-wide "Mentions and DMs only" row (#3840)', (
         preferences: [chapterRow],
       }),
     ).toBe('skip-level');
+  });
+});
+
+describe('resolveLevel: "Every message", the default chapter level (2026-11-30)', () => {
+  const row = (
+    level: ChatNotificationPreferenceRow['level'],
+  ): ChatNotificationPreferenceRow => ({
+    user_id: 'u',
+    chapter_id: 'c',
+    scope: 'chapter',
+    scope_id: null,
+    scope_kind: null,
+    level,
+  });
+
+  it('lifts a mentions channel to every message with no row at all', () => {
+    expect(resolveLevelWithSource(ch('random'), 'text', [])).toEqual({
+      level: 'all',
+      source: 'chapter',
+    });
+  });
+
+  it('lifts an officer-set mentions default too', () => {
+    expect(
+      resolveLevel(
+        ch('general', { default_notification_level: 'mentions' }),
+        'text',
+        [],
+      ),
+    ).toBe('all');
+  });
+
+  it('reads a stored all the same as no row', () => {
+    expect(resolveLevel(ch('random'), 'text', [row('all')])).toBe('all');
+  });
+
+  it('leaves a channel already at every message to its default', () => {
+    expect(resolveLevelWithSource(ch('general'), 'text', [])).toEqual({
+      level: 'all',
+      source: 'default',
+    });
+  });
+
+  it('never wakes a channel muted by default', () => {
+    expect(resolveLevel(ch('chapter-audit'), 'text', [])).toBe('off');
+    expect(
+      resolveLevel(
+        ch('random', { default_notification_level: 'off' }),
+        'text',
+        [],
+      ),
+    ).toBe('off');
+    expect(resolveLevel(ch('random'), 'system_audit', [])).toBe('off');
+    expect(resolveLevel(ch('random'), 'imported', [])).toBe('off');
+  });
+
+  it("loses to the member's own channel and kind picks", () => {
+    expect(
+      resolveLevel(ch('random'), 'text', [
+        {
+          ...row('all'),
+          scope: 'channel',
+          scope_id: 'ch-1',
+          level: 'mentions',
+        },
+      ]),
+    ).toBe('mentions');
+    expect(
+      resolveLevel(ch('random'), 'text', [
+        { ...row('all'), scope: 'kind', scope_kind: 'text', level: 'off' },
+      ]),
+    ).toBe('off');
+  });
+
+  it('"Channel defaults" keeps each channel at its own default', () => {
+    expect(
+      resolveLevelWithSource(ch('random'), 'text', [row('default')]),
+    ).toEqual({ level: 'mentions', source: 'default' });
+    expect(resolveLevel(ch('general'), 'text', [row('default')])).toBe('all');
+  });
+
+  it('a stray default on a channel row reads as mentions', () => {
+    expect(
+      resolveLevel(ch('random'), 'text', [
+        { ...row('default'), scope: 'channel', scope_id: 'ch-1' },
+      ]),
+    ).toBe('mentions');
+  });
+
+  it('pushes an ordinary channel message with no mention', () => {
+    expect(
+      decidePush({
+        channel: ch('random'),
+        messageKind: 'text',
+        recipientIsPresent: false,
+        hasMention: false,
+        preferences: [],
+      }),
+    ).toBe('send');
   });
 });

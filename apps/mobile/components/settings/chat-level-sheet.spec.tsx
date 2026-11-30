@@ -41,13 +41,15 @@ function renderSheet(level: ChatChapterLevel | undefined) {
 }
 
 describe("ChatLevelSheet", () => {
-  it("draws both levels and checks the current one", () => {
+  it("draws the three levels and checks the current one", () => {
     const { radios } = renderSheet("mentions");
     expect(radios.map((r) => r.props.accessibilityLabel)).toEqual([
-      "All messages",
+      "Every message",
+      "Channel defaults",
       "Mentions and DMs only",
     ]);
     expect(radios.map((r) => r.props.accessibilityState.checked)).toEqual([
+      false,
       false,
       true,
     ]);
@@ -55,7 +57,7 @@ describe("ChatLevelSheet", () => {
 
   it("saves a new level and closes", () => {
     const { radios, onPick, dismiss } = renderSheet("all");
-    act(() => radios[1].props.onPress());
+    act(() => radios[2].props.onPress());
     expect(onPick).toHaveBeenCalledWith("mentions");
     expect(dismiss).toHaveBeenCalled();
   });

@@ -287,7 +287,7 @@ export class ChatController {
   @Get('notification-preferences/chapter')
   @ApiOperation({
     summary:
-      "The caller's chapter-wide chat level: all (each channel at its default) or mentions (Mentions and DMs only)",
+      "The caller's chapter-wide chat level: all (Every message, the default), default (each channel at its own default) or mentions (Mentions and DMs only)",
   })
   @ApiOkResponse({ type: ChapterChatLevelDto })
   async getChapterChatLevel(

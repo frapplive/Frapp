@@ -165,9 +165,10 @@ describe('SetChapterChatLevelDto (#3840)', () => {
   const transform = (body: Record<string, unknown>) =>
     pipe.transform(body, { type: 'body', metatype: SetChapterChatLevelDto });
 
-  it('accepts all and mentions', async () => {
+  it('accepts all, default and mentions', async () => {
     await expect(transform({ level: 'all' })).resolves.toBeDefined();
     await expect(transform({ level: 'mentions' })).resolves.toBeDefined();
+    await expect(transform({ level: 'default' })).resolves.toBeDefined();
   });
 
   // No "Off" (notifications.md § Chapter-wide chat level): the read could not

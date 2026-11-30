@@ -537,6 +537,46 @@ describe('ChatNotificationPreferenceService', () => {
       level: 'mentions' as const,
     };
 
+    it('reads a stored default row as Channel defaults', async () => {
+      mockChatNotificationPrefs.findChapterPreferencesForUser.mockResolvedValue(
+        [{ ...chapterRow, level: 'default' as const }],
+      );
+      await expect(
+        notificationPreferences.getChapterChatLevel('chapter-1', 'user-1'),
+      ).resolves.toEqual({ level: 'default' });
+    });
+
+    it('stores default as a row', async () => {
+      await expect(
+        notificationPreferences.setChapterChatLevel(
+          'chapter-1',
+          'user-1',
+          'default',
+        ),
+      ).resolves.toEqual({ level: 'default' });
+      expect(mockChatNotificationPrefs.upsertChapterLevel).toHaveBeenCalledWith(
+        'user-1',
+        'chapter-1',
+        'default',
+      );
+    });
+
+    it('marks a channel Every message lifted, with no row stored', async () => {
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([]);
+      mockChannelRepo.findByChapter.mockResolvedValue([
+        { ...baseChannel, id: 'ch-rush', name: 'rush' },
+      ]);
+
+      await expect(
+        notificationPreferences.getChannelNotificationPreferences(
+          'ch-1',
+          'user-1',
+        ),
+      ).resolves.toEqual([
+        { channel_id: 'ch-rush', level: 'all', from_chapter_level: true },
+      ]);
+    });
+
     it('reads no row as all', async () => {
       await expect(
         notificationPreferences.getChapterChatLevel('chapter-1', 'user-1'),

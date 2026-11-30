@@ -6,14 +6,14 @@ const { mockOffline } = vi.hoisted(() => ({ mockOffline: { value: false } }));
 
 const mocks = vi.hoisted(() => ({
   levelQuery: {
-    data: "all" as "all" | "mentions" | undefined,
+    data: "all" as "all" | "default" | "mentions" | undefined,
     isError: false,
     isLoading: false,
     refetch: vi.fn(),
   },
   setLevel: {
     isPending: false,
-    variables: undefined as "all" | "mentions" | undefined,
+    variables: undefined as "all" | "default" | "mentions" | undefined,
     mutateAsync: vi.fn<(level: string) => Promise<unknown>>(),
   },
   toast: vi.fn(),
@@ -57,17 +57,18 @@ describe("ChatLevelRow", () => {
     mocks.toast.mockReset();
   });
 
-  it("shows the current level and offers exactly the two, each with its description", async () => {
+  it("shows the current level and offers exactly the three, each with its description", async () => {
     mocks.levelQuery.data = "mentions";
     render(<ChatLevelRow />);
     expect(picker()).toHaveTextContent("Mentions and DMs only");
     const user = userEvent.setup();
     await user.click(picker());
     const options = await screen.findAllByRole("option");
-    expect(options).toHaveLength(2);
-    expect(options[0]).toHaveTextContent(/^All messages/);
-    expect(options[1]).toHaveTextContent(/^Mentions and DMs only/);
-    expect(options[1]).toHaveTextContent(/DMs and announcements still notify/);
+    expect(options).toHaveLength(3);
+    expect(options[0]).toHaveTextContent(/^Every message/);
+    expect(options[1]).toHaveTextContent(/^Channel defaults/);
+    expect(options[2]).toHaveTextContent(/^Mentions and DMs only/);
+    expect(options[2]).toHaveTextContent(/DMs and announcements still notify/);
     expect(screen.queryByRole("option", { name: /off/i })).toBeNull();
   });
 
@@ -82,7 +83,9 @@ describe("ChatLevelRow", () => {
     mocks.levelQuery.isLoading = true;
     render(<ChatLevelRow />);
     expect(picker()).toBeDisabled();
-    expect(picker()).not.toHaveTextContent(/All messages|Mentions/);
+    expect(picker()).not.toHaveTextContent(
+      /Every message|Channel defaults|Mentions/,
+    );
   });
 
   it("shows the pending pick while it saves", () => {

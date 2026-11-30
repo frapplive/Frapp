@@ -413,18 +413,21 @@ system messages posted into DMs (a DM poll's expiry; the invite-accept notice wa
 
 ### Chapter-wide chat level
 
-**Chat messages** (#3840, asked by Shawn, 2026-11-09), on Settings → Notifications on both apps (#4124; web's Chapter alerts until #6032), is one choice for the whole chapter, the way Slack's "Mentions & DMs only" and Discord's server-wide "Only @mentions" work:
+**Chat messages** (#3840, asked by Shawn, 2026-11-09), on Settings → Notifications on both apps (#4124; web's Chapter alerts until #6032), is one choice for the whole chapter, the way Discord's server-wide notification setting and Slack's notification preference work:
 
-- **All messages**: each channel at its own default (the table above). This is the absence of a row; choosing it deletes one.
-- **Mentions and DMs only**: every ordinary channel acts as `mentions`, so it notifies only for an @mention of you, and a reply to your message counts as one (#3844, § Per-Channel Mute). DMs, group DMs and the announcements channel (URGENT) still notify every message.
+- **Every message**, the default: every ordinary channel whose default is `mentions` acts as `all`. This is the absence of a row; choosing it deletes one.
+- **Channel defaults**: each channel at its own default (the table above). Stored as `level='default'` (2026-11-30); a chapter row is the only one that can hold it.
+- **Mentions and DMs only**: every ordinary channel acts as `mentions`, so it notifies only for an @mention of you, and a reply to your message counts as one (#3844, § Per-Channel Mute). DMs, group DMs and the announcements channel (URGENT) still notify every message. Stored as `level='mentions'`.
 
-It is stored as a `scope='chapter'` row with `level='mentions'`, and `resolveLevel` reads it after the channel and kind rows, so **a level the member set on one channel, or on a message kind, still wins**: that is how a member keeps one busy channel loud. It only ever **lowers** a channel's default: it never reaches a DM, a group DM or the announcements channel, and a channel whose default is already quieter (an officer's `off`, the `system_audit` kind) stays as it is.
+Until 2026-11-30 there were two choices, and the absence of a row was "All messages", which meant each channel at its own default, so a member on "All messages" got only mentions from every channel but `#general`, the announcements channel and DMs. A member asked for "every message, like how Discord works" without setting each channel, and Paul decided (2026-11-30) to add a real Every message and start everyone on it, existing members included. _Changed by Paul, 2026-11-30 (was: the chapter-wide level only lowers a channel; the decision of #3840)._
 
-The per-channel read reports the result, with `from_chapter_level: true` on a channel the chapter-wide level decided, and every channel notification menu labels that option "Only @mentions (your default)": the phone's thread header and long-press menus, and web's channel header `⋯` → Notifications panel and the rail's right-click Notifications submenu (#4124).
+`resolveLevel` reads the chapter-wide level after the channel and kind rows, so **a level the member set on one channel, or on a message kind, still wins**: that is how a member keeps one busy channel quiet under Every message, or one loud under Mentions and DMs only. Every message only **raises** a channel whose default is `mentions`, so a channel muted by default (an officer's `off`, the `system_audit`, `imported` and `ask_answer` kinds) stays quiet. Mentions and DMs only only **lowers** one whose default is `all`, and never reaches a DM, a group DM or the announcements channel.
+
+The per-channel read reports the result, with `from_chapter_level: true` on a channel the chapter-wide level changed, raised or lowered, and every channel notification menu labels that option "(your default)", such as "Every message (your default)": the phone's thread header and long-press menus, and web's channel header `⋯` → Notifications panel and the rail's right-click Notifications submenu (#4124). Web's Notifications panel has no heading naming the level: the selected row's colour shows it (Paul, 2026-11-30), and a screen reader hears it from the list's name.
 
 **There is no "Off".** The issue asked for one, standing for the Chat switch, but that switch was dropped on 2026-11-06 (owner: "Do we really want users to be able to turn off chat?"; Delivery Flow step 2), and quiet hours are how a member goes silent. The CHECK allows `off` on this arm, so adding it later needs no migration.
 
-The phone shipped it first, since push is phone-only; web carries the same two options (#4124), as a row above the category switches whose value opens the picker since #6032 (radio cards until then). Both read their words from `CHAT_CHAPTER_LEVEL_OPTIONS` in `@repo/validation`.
+The phone shipped it first, since push is phone-only; web carries the same options (#4124), as a row above the category switches whose value opens the picker since #6032 (radio cards until then). Both read their words from `CHAT_CHAPTER_LEVEL_OPTIONS` in `@repo/validation`.
 
 **The push worker is the only chat push path** (#2771). `ChatService` used to push DMs and announcements itself as well, so an announcement reached an away member twice, a DM that mentioned its recipient did the same, and a DM the member had muted pushed anyway, since that path never read `chat_notification_preferences`. Every chat push now goes through the rule chain above, once per recipient.
 

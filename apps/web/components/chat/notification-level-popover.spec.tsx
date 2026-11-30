@@ -19,15 +19,23 @@ describe("NotificationLevelPanel", () => {
 
     // The trigger this panel replaced named the level in its accessible name,
     // so a screen reader user learned the channel was muted without opening
-    // anything. With the trigger gone that has to be real copy: the selected
-    // row's styling alone would leave the state purely visual.
-    expect(screen.getByText(/notifications: muted/i)).toBeInTheDocument();
+    // anything. There is no visible heading for it since 2026-11-30 (the
+    // selected row's colour shows it), so the list's name and the selected
+    // row's `aria-current` carry it.
+    expect(
+      screen.getByRole("list", { name: /notifications: muted/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^mute/i })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(screen.queryByText(/notifications: muted/i)).toBeNull();
   });
 
   it("names the current level when not muted", () => {
     render(<NotificationLevelPanel level="all" onChange={vi.fn()} />);
     expect(
-      screen.getByText(/notifications: every message/i),
+      screen.getByRole("list", { name: /notifications: every message/i }),
     ).toBeInTheDocument();
   });
 
@@ -98,7 +106,7 @@ describe("NotificationLevelPanel", () => {
     render(<NotificationLevelPanel level={null} onChange={onChange} />);
 
     expect(
-      screen.getByText(/notification level unavailable/i),
+      screen.getByRole("list", { name: /notification level unavailable/i }),
     ).toBeInTheDocument();
 
     // Critically: it does NOT claim "only @mentions", or any other level. No
@@ -122,13 +130,15 @@ describe("NotificationLevelPanel", () => {
       />,
     );
     expect(
-      screen.getByText("Notifications: only @mentions (your default)"),
+      screen.getByRole("list", {
+        name: "Notifications: only @mentions (your default)",
+      }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Only @mentions \(your default\)/ }),
     ).toHaveAttribute("aria-current", "true");
-    // Only the checked option carries it.
-    expect(screen.getAllByText(/\(your default\)/)).toHaveLength(2);
+    // Only the checked option carries it on screen.
+    expect(screen.getAllByText(/\(your default\)/)).toHaveLength(1);
   });
 
   it("says nothing about a default for a level set on the channel", () => {

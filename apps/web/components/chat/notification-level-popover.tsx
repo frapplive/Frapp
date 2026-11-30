@@ -31,9 +31,10 @@ import type { ChatNotificationLevel } from "@repo/hooks";
  * panel replaces named the current level in its `aria-label` ("Notifications:
  * muted"), so a screen reader user learned the channel was muted without
  * opening anything, and it was `disabled` whenever no channel was active or the
- * level was unknown. Neither could simply be dropped: the name is now a line of
- * copy at the top of the panel, and the refusal now disables the three option
- * controls, so an unknown level still cannot be read as a real one or be
+ * level was unknown. Neither could simply be dropped: the name is now
+ * the list's accessible name (a visible heading was dropped on 2026-11-30:
+ * the selected row's colour already says it), and the refusal disables the
+ * three option controls, so an unknown level still cannot be read as a real one or be
  * overwritten by a stray click.
  */
 
@@ -106,14 +107,17 @@ export function NotificationLevelPanel({
 
   return (
     <>
-      <div className="border-b border-border px-3 py-3">
-        <p className="text-caption text-foreground">
-          {unknown
+      {/* No heading naming the level: the selected row's colour already
+          shows it (Paul, 2026-11-30). A screen reader still hears it, from
+          the list's name. */}
+      <ul
+        className="divide-y divide-border"
+        aria-label={
+          unknown
             ? "Notification level unavailable"
-            : `Notifications: ${CURRENT_LABEL[level]}${fromChapterLevel ? YOUR_DEFAULT_SUFFIX : ""}`}
-        </p>
-      </div>
-      <ul className="divide-y divide-border">
+            : `Notifications: ${CURRENT_LABEL[level]}${fromChapterLevel ? YOUR_DEFAULT_SUFFIX : ""}`
+        }
+      >
         {NOTIFICATION_LEVEL_OPTIONS.map((option) => {
           const selected = option.level === level;
           return (

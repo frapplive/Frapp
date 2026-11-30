@@ -201,6 +201,9 @@ These cause most of the iterations, so they come first.
 - **No helper sentence under a control** whose label already says it: "you don't need to explain how
   each button works." (11-07, P1.2)
 - **Show nothing for an option that's off** (quiet hours off shows no times). (11-06)
+- **No heading that names the picked option** when the picked row already shows it in colour (a channel's
+  Notifications menu lost "Notifications: every message"). A screen reader gets it from the list's name
+  and the row's selected state. (11-30)
 - **One shared picker per job:** the "Who" picker (people with checkboxes, then groups or roles) and
   "Who's coming" (Everyone else first, then a row per role). Don't build another. (11-12, 11-18)
 - **Never give a person a raw token, UUID or link to paste.** Offer email entry or the share sheet with a

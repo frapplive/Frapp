@@ -1,4 +1,5 @@
 import type { ChatNotificationLevel } from '@repo/validation';
+import type { ChatStoredLevel } from '#domain/entities/chat-notification-preference.entity';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
@@ -9,6 +10,7 @@ import { SupabaseQueryError } from '../supabase-query-error';
 import type {
   ChatNotificationPreferenceRow,
   IChatNotificationPreferenceRepository,
+  PushLevelPreferenceRow,
 } from '#domain/repositories/chat-notification-preference.repository.interface';
 
 /**
@@ -267,7 +269,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
   async upsertChapterLevel(
     userId: string,
     chapterId: string,
-    level: ChatNotificationLevel,
+    level: Exclude<ChatStoredLevel, 'all'>,
   ): Promise<ChatNotificationPreferenceRow> {
     const row: TablesInsert<'chat_notification_preferences'> = {
       user_id: userId,
@@ -375,7 +377,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
     chapterId: string,
     kind: string,
     level: ChatNotificationLevel,
-  ): Promise<ChatNotificationPreferenceRow> {
+  ): Promise<PushLevelPreferenceRow> {
     const row: TablesInsert<'chat_notification_preferences'> = {
       user_id: userId,
       chapter_id: chapterId,
@@ -402,7 +404,8 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
           `user ${userId}, kind ${kind}`,
       );
     }
-    return data;
+    // The level just written, which the CHECK keeps to a push level here.
+    return { ...data, level };
   }
 
   /**
@@ -433,7 +436,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
     chapterId: string,
     channelId: string,
     level: ChatNotificationLevel,
-  ): Promise<ChatNotificationPreferenceRow> {
+  ): Promise<PushLevelPreferenceRow> {
     const row: TablesInsert<'chat_notification_preferences'> = {
       user_id: userId,
       chapter_id: chapterId,
@@ -460,6 +463,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
           `user ${userId}, channel ${channelId}`,
       );
     }
-    return data;
+    // The level just written, which the CHECK keeps to a push level here.
+    return { ...data, level };
   }
 }

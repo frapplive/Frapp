@@ -18,17 +18,26 @@ export type ChatNotificationLevel = (typeof CHAT_NOTIFICATION_LEVELS)[number];
  * A member's chapter-wide chat level (#3840), set in the phone's Settings →
  * Notifications and web's Settings → Notifications (#4124, #6032).
  *
- * - `all`: "All messages", each channel at its own default.
+ * - `all`: "Every message", the default (Paul, 2026-11-30, from a member's
+ *   ask for Discord's server-wide "All messages"). Every ordinary channel
+ *   whose default is `mentions` acts as `all`. A channel muted by default
+ *   (`#chapter-audit`, an officer's `off`) stays quiet. No stored row means
+ *   this, so every member starts here.
+ * - `default`: "Channel defaults", each channel at its officer-set or
+ *   built-in default (`builtInChannelDefault`). This is what "All messages"
+ *   meant before 2026-11-30.
  * - `mentions`: "Mentions and DMs only". Every ordinary channel acts as
  *   `mentions` (a reply counts as a mention, #3844); DMs, group DMs and
- *   the announcements channel keep notifying. A level the member set on one
- *   channel still wins.
+ *   the announcements channel keep notifying.
+ *
+ * A level the member set on one channel, or on a message kind, still wins
+ * over all three.
  *
  * No `off`: the owner dropped the switch that silenced all of chat on
  * 2026-11-06 (`notification-categories.ts` says why), and quiet hours are how
  * a member goes silent.
  */
-export const CHAT_CHAPTER_LEVELS = ["all", "mentions"] as const;
+export const CHAT_CHAPTER_LEVELS = ["all", "default", "mentions"] as const;
 export type ChatChapterLevel = (typeof CHAT_CHAPTER_LEVELS)[number];
 
 /** The words both settings screens draw for each {@link ChatChapterLevel}. */
@@ -39,9 +48,14 @@ export const CHAT_CHAPTER_LEVEL_OPTIONS: readonly {
 }[] = [
   {
     level: "all",
-    label: "All messages",
+    label: "Every message",
+    description: "Every channel notifies for every message.",
+  },
+  {
+    level: "default",
+    label: "Channel defaults",
     description:
-      "Each channel notifies as it's set, #general for every message.",
+      "#general and announcements notify for every message. Other channels notify when someone @mentions you.",
   },
   {
     level: "mentions",

@@ -25,7 +25,8 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
  * Settings → Chat messages, on the phone (#3840): the member's chapter-wide
- * chat level, "All messages" or "Mentions and DMs only". Slack's "Mentions &
+ * chat level, "Every message" (the default since 2026-11-30), "Channel
+ * defaults" or "Mentions and DMs only". Slack's "Mentions &
  * DMs only" and Discord's "Only @mentions" are the same choice. A tap saves
  * and closes; the row behind shows the new level once the server has it.
  */

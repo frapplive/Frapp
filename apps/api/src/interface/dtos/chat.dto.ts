@@ -1172,7 +1172,7 @@ export class ChannelNotificationPreferenceDto {
   @ApiProperty({
     required: false,
     description:
-      'True when the level comes from the member\'s chapter-wide chat level (GET /v1/channels/notification-preferences/chapter), not from this channel\'s own setting or default, so a client can label it "your default".',
+      'True when the member\'s chapter-wide chat level (GET /v1/channels/notification-preferences/chapter) changed this channel\'s default, raising it with Every message or lowering it with Mentions and DMs only, so a client can label it "your default".',
   })
   from_chapter_level?: boolean;
 }
@@ -1181,7 +1181,7 @@ export class SetChapterChatLevelDto {
   @ApiProperty({
     enum: CHAT_CHAPTER_LEVELS,
     description:
-      'all = each channel at its own default; mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.',
+      'all = "Every message", the default: every ordinary channel whose default is mentions acts as all (a channel muted by default stays muted); default = "Channel defaults": each channel at its own default; mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.',
   })
   @IsIn(CHAT_CHAPTER_LEVELS)
   level: ChatChapterLevel;
