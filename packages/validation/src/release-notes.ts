@@ -136,6 +136,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Chat keeps the day of older messages at the top as you scroll.",
       "Documents on the web filter like the rest of the app: one Filter menu, with what's on shown as chips you can remove.",
       "Meetings: upload the chapter's own minutes file beside Frapp's minutes.",
+      "Send a chat message with a day and time, and Frapp offers to put it on the calendar, just for you.",
+      "Who's coming can name people now: add anyone to an event, leave one person out, or make a few members Required while the rest of their role stays Optional.",
     ],
     web: [
       "Hover a chat message's time to see its full date and time.",
