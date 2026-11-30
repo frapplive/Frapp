@@ -95,25 +95,6 @@ describe('SupabaseChapterGroupRepository — tenant scope', () => {
     expect(found).toBeNull();
   });
 
-  it("update leaves another chapter's group alone and reports it missing", async () => {
-    const updated = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.update(GROUP_A, CHAPTER_B, { name: 'Live-ins' }),
-    );
-
-    expect(updated).toBeUndefined();
-    expect(
-      harness.rows('chapter_groups').find((r) => r.id === GROUP_A)?.name,
-    ).toBe('Third floor');
-  });
-
-  it("delete leaves another chapter's group alone", async () => {
-    await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.delete(GROUP_A, CHAPTER_B),
-    );
-
-    expect(harness.rows('chapter_groups').map((r) => r.id)).toContain(GROUP_A);
-  });
-
   it("findMemberships returns only the caller chapter's rows", async () => {
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findMemberships(CHAPTER_B),
@@ -173,24 +154,5 @@ describe('SupabaseChapterGroupRepository — tenant scope', () => {
     );
 
     expect(ids).toEqual([GROUP_B]);
-  });
-
-  it('setMembers passes the chapter to the RPC', async () => {
-    harness = createTenantHarness({
-      tables: seed(),
-      rpc: { set_chapter_group_members: { data: [USER] } },
-    });
-    repo = new SupabaseChapterGroupRepository(harness.client);
-
-    const members = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.setMembers(GROUP_B, CHAPTER_B, [USER]),
-    );
-
-    expect(members).toEqual([USER]);
-    expect(harness.rpcCalls[0].args).toEqual({
-      p_chapter_id: CHAPTER_B,
-      p_group_id: GROUP_B,
-      p_user_ids: [USER],
-    });
   });
 });

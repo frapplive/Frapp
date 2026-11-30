@@ -256,7 +256,14 @@ export function MemberProfile({
   const pledgeClasses = usePledgeClasses({ enabled: !!detail?.pledgeClassId });
   const aboutChips = useMemo(
     () =>
-      detail
+      // Held until the class list answers, so the row doesn't draw without
+      // the class and then shift when it lands. A failed read draws the rest.
+      detail &&
+      !(
+        detail.pledgeClassId &&
+        pledgeClasses.data === undefined &&
+        !pledgeClasses.isError
+      )
         ? memberAboutChips({
             pledgeClassName:
               pledgeClasses.data?.find((row) => row.id === detail.pledgeClassId)
@@ -265,7 +272,7 @@ export function MemberProfile({
             major: detail.major,
           })
         : [],
-    [detail, pledgeClasses.data],
+    [detail, pledgeClasses.data, pledgeClasses.isError],
   );
 
   const canEditRoles = can("roles:manage", permissions);

@@ -173,6 +173,13 @@ export const SETTINGS_SUBPAGE_PARAMS = [
   // Roles' pages: a tier and a role (#6029).
   "tier",
   "role",
+  // Retired with Groups (#6290): a group's page, the automatic groups and
+  // where a group's page was opened from. Kept so an old link someone shared
+  // still closes to the list from the lit row, as it did. `from` also rides
+  // on `?from=app` (the /geofences redirect), which the lit row drops too.
+  "group",
+  "groups",
+  "from",
   // A pledge class's page and a member field's page (#6029).
   "class",
   "field",

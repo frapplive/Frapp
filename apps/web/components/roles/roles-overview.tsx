@@ -64,7 +64,7 @@ export type RolesLinks = {
   role: (roleId: string) => string;
 };
 
-/** A role's or group's colour, as the dot that leads its row. */
+/** A role's colour, as the dot that leads its row. */
 export function ColorDot({ color }: { color: string | null | undefined }) {
   const hex = roleColorOrNull(color);
   return (

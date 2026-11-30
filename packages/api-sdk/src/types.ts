@@ -4489,10 +4489,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the chapter's groups with their members: manual ones, then pledge classes, class years and majors that have members */
+        /** List the chapter's pledge classes, class years and majors that have members, with their members */
         get: operations["ChapterGroupController_list_v1"];
         put?: never;
-        /** Make a group and, optionally, pick its members */
+        /** Gone (#6290): groups are made as roles now */
         post: operations["ChapterGroupController_create_v1"];
         delete?: never;
         options?: never;
@@ -4510,11 +4510,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a manual group; channel lists that named it lose the entry */
+        /** Gone (#6290): groups are made as roles now */
         delete: operations["ChapterGroupController_remove_v1"];
         options?: never;
         head?: never;
-        /** Rename a group, recolor it, or switch whether anyone can ping it. An automatic group's name can't change. */
+        /** Gone (#6290): groups are made as roles now */
         patch: operations["ChapterGroupController_update_v1"];
         trace?: never;
     };
@@ -4526,7 +4526,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set a manual group's whole member list */
+        /** Gone (#6290): groups are made as roles now */
         put: operations["ChapterGroupController_setMembers_v1"];
         post?: never;
         delete?: never;
@@ -4544,9 +4544,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Put one member in a manual group */
+        /** Gone (#6290): groups are made as roles now */
         post: operations["ChapterGroupController_addMember_v1"];
-        /** Take one member out of a manual group */
+        /** Gone (#6290): groups are made as roles now */
         delete: operations["ChapterGroupController_removeMember_v1"];
         options?: never;
         head?: never;
@@ -13397,11 +13397,22 @@ export interface components {
             default_new_member_role_id: string | null;
             /**
              * Format: uuid
-             * @description The recruitment contacts Group, told about each interest-form submission.
+             * @deprecated
+             * @description Retired with manual groups (#6293): always null. Phone builds already in stores read it; use `contacts_role_id`.
              */
             contacts_group_id: string | null;
-            /** @description Members of the contacts Group who lack `rush:view` and so are skipped. */
+            /**
+             * @deprecated
+             * @description Retired with `contacts_group_id` (#6293): always empty. Use `contacts_role_skipped`.
+             */
             contacts_group_skipped: components["schemas"]["RushSettingsSkippedMemberDto"][];
+            /**
+             * Format: uuid
+             * @description The recruitment contacts role: its members who hold `rush:view` are told about each interest-form submission, with `rush:manage` holders.
+             */
+            contacts_role_id: string | null;
+            /** @description Members holding the contacts role who lack `rush:view` and so are skipped. */
+            contacts_role_skipped: components["schemas"]["RushSettingsSkippedMemberDto"][];
             /**
              * Format: uuid
              * @description Where an interest-form submission’s candidate card is posted. Null posts none.
@@ -13416,8 +13427,17 @@ export interface components {
              * @description A role of this chapter that the caller could invite someone into; null goes back to the default.
              */
             new_member_role_id?: string | null;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @deprecated
+             * @description Retired with manual groups (#6293). Null is accepted and changes nothing, for phone builds already in stores; a group is refused with 410.
+             */
             contacts_group_id?: string | null;
+            /**
+             * Format: uuid
+             * @description A role of this chapter whose members are told about each sign-up; null for none. A role holding everything (`*`) can't be picked.
+             */
+            contacts_role_id?: string | null;
             /**
              * Format: uuid
              * @description A channel everyone who can read holds `rush:view`; null posts no card.
@@ -26734,6 +26754,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26756,7 +26783,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Never sent since #6293. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26796,6 +26831,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26830,6 +26872,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26861,6 +26910,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26891,6 +26947,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
+            };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

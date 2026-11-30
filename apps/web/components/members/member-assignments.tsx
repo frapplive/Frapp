@@ -104,6 +104,15 @@ export function MemberAssignments({
   );
   const aboutChips = useMemo(() => {
     if (!about) return [];
+    // Held until the class list answers, so the row doesn't draw without
+    // the class and then shift when it lands. A failed read draws the rest.
+    if (
+      about.pledgeClassId &&
+      pledgeClasses.data === undefined &&
+      !pledgeClasses.isError
+    ) {
+      return [];
+    }
     const pledgeClassName =
       pledgeClasses.data?.find((row) => row.id === about.pledgeClassId)?.name ??
       null;
@@ -112,7 +121,7 @@ export function MemberAssignments({
       graduationYear: about.graduationYear,
       major: about.major,
     });
-  }, [about, pledgeClasses.data]);
+  }, [about, pledgeClasses.data, pledgeClasses.isError]);
 
   const updateRoles = useUpdateMemberRoles();
   const { toast } = useToast();

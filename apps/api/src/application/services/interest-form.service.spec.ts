@@ -7,7 +7,6 @@ import {
 import type { IEmailProvider } from '#domain/adapters/email.interface';
 import type { Chapter } from '#domain/entities/chapter.entity';
 import type { ChapterInterestForm } from '#domain/entities/interest-form.entity';
-import type { IChapterGroupRepository } from '#domain/repositories/chapter-group.repository.interface';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { IInterestFormRepository } from '#domain/repositories/interest-form.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
@@ -85,7 +84,7 @@ function setup() {
       created_at: '',
     }),
     removeLabel: jest.fn().mockResolvedValue(true),
-    findContactsGroupId: jest.fn().mockResolvedValue(null),
+    findContactsRoleId: jest.fn().mockResolvedValue(null),
     findPlace: jest.fn().mockResolvedValue(AT_SCHOOL),
     startCode: jest.fn().mockResolvedValue({
       ok: true,
@@ -130,10 +129,6 @@ function setup() {
         ),
       ),
   };
-  const groups = {
-    findById: jest.fn().mockResolvedValue({ id: 'group-1' }),
-    findMemberIds: jest.fn().mockResolvedValue([]),
-  };
   const users = {
     findById: jest.fn().mockResolvedValue(null),
     findByIds: jest.fn().mockResolvedValue([]),
@@ -148,6 +143,7 @@ function setup() {
     'rush:view': ['manager', 'viewer'],
   };
   const rbac = {
+    getChapterMemberAccess: jest.fn().mockResolvedValue([]),
     findUserIdsWithPermissions: jest
       .fn()
       .mockImplementation((_chapter: string, keys: string[]) =>
@@ -161,14 +157,13 @@ function setup() {
   const service = new InterestFormService(
     forms,
     chapters as unknown as IChapterRepository,
-    groups as unknown as IChapterGroupRepository,
     users as unknown as IUserRepository,
     email as unknown as IEmailProvider,
     rbac as unknown as RbacService,
     notifications as unknown as NotificationService,
     config as unknown as ConfigService,
   );
-  return { service, forms, chapters, groups, users, email, notifications };
+  return { service, forms, chapters, rbac, users, email, notifications };
 }
 
 const SUBMISSION = {
@@ -511,14 +506,18 @@ describe('InterestFormService — a submission', () => {
   });
 
   it("tells rush:manage and the Recruitment settings' contacts who can see recruitment, then emails a receipt", async () => {
-    const { service, forms, groups, notifications, email } = setup();
-    // The contacts Group lives in the Recruitment settings (#5973).
-    forms.findContactsGroupId.mockResolvedValue('group-1');
-    groups.findMemberIds.mockResolvedValue(['viewer', 'pledge']);
+    const { service, forms, rbac, notifications, email } = setup();
+    // The contacts role lives in the Recruitment settings (#6293; a Group
+    // until then, #5973). Its holders who can see recruitment are told.
+    forms.findContactsRoleId.mockResolvedValue('role-contacts');
+    rbac.getChapterMemberAccess.mockResolvedValue([
+      { user_id: 'viewer', role_ids: ['role-contacts'] },
+      { user_id: 'pledge', role_ids: ['role-contacts'] },
+      { user_id: 'other', role_ids: ['role-else'] },
+    ]);
     const done = await service.submit(SLUG, SUBMISSION);
 
-    expect(forms.findContactsGroupId).toHaveBeenCalledWith(CHAPTER);
-    expect(groups.findMemberIds).toHaveBeenCalledWith(CHAPTER, 'group-1');
+    expect(forms.findContactsRoleId).toHaveBeenCalledWith(CHAPTER);
 
     expect(done).toEqual({ chapter_name: 'Phi Gamma Delta' });
     expect(notifications.notifyMembers).toHaveBeenCalledWith(

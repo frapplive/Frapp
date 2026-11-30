@@ -58,10 +58,6 @@ import type {
   InterestFormWithdrawalScope,
 } from '#domain/entities/interest-form.entity';
 import {
-  CHAPTER_GROUP_REPOSITORY,
-  type IChapterGroupRepository,
-} from '#domain/repositories/chapter-group.repository.interface';
-import {
   CHAPTER_REPOSITORY,
   type IChapterRepository,
 } from '#domain/repositories/chapter.repository.interface';
@@ -269,8 +265,6 @@ export class InterestFormService {
     @Inject(INTEREST_FORM_REPOSITORY)
     private readonly forms: IInterestFormRepository,
     @Inject(CHAPTER_REPOSITORY) private readonly chapters: IChapterRepository,
-    @Inject(CHAPTER_GROUP_REPOSITORY)
-    private readonly groups: IChapterGroupRepository,
     @Inject(USER_REPOSITORY) private readonly users: IUserRepository,
     @Inject(EMAIL_PROVIDER) private readonly email: IEmailProvider,
     private readonly rbac: RbacService,
@@ -831,11 +825,11 @@ export class InterestFormService {
   }
 
   /**
-   * `rush:manage` holders, and the Recruitment settings' contacts Group
-   * (#5973) members who hold `rush:view`.
+   * `rush:manage` holders, and the members holding the Recruitment settings'
+   * contacts role (#6293; a Group until then, #5973) who hold `rush:view`.
    */
   private async receivers(chapterId: string): Promise<string[]> {
-    const groupId = await this.forms.findContactsGroupId(chapterId);
+    const roleId = await this.forms.findContactsRoleId(chapterId);
     const [managers, viewers, contacts] = await Promise.all([
       this.rbac.findUserIdsWithPermissions(chapterId, [
         SystemPermissions.RUSH_MANAGE,
@@ -843,8 +837,14 @@ export class InterestFormService {
       this.rbac.findUserIdsWithPermissions(chapterId, [
         SystemPermissions.RUSH_VIEW,
       ]),
-      groupId
-        ? this.groups.findMemberIds(chapterId, groupId)
+      roleId
+        ? this.rbac
+            .getChapterMemberAccess(chapterId)
+            .then((access) =>
+              access
+                .filter((member) => member.role_ids.includes(roleId))
+                .map((member) => member.user_id),
+            )
         : Promise.resolve([] as string[]),
     ]);
     const canView = new Set(viewers);

@@ -130,7 +130,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useReplaceInterestForm: () => ({ mutate: h.replaceForm, isPending: false }),
   useAddInterestFormLabel: () => ({ mutate: vi.fn(), isPending: false }),
   useRemoveInterestFormLabel: () => ({ mutate: vi.fn(), isPending: false }),
-  useGroups: () => ok([]),
   useChannels: () => ok(h.channels),
   useGeofences: () => ok([{ id: "z1" }, { id: "z2" }]),
   useChapterChatBackground: () => ok(undefined),
@@ -591,6 +590,8 @@ describe("Recruitment (#6030)", () => {
       default_new_member_role_id: "r-member",
       contacts_group_id: null,
       contacts_group_skipped: [],
+      contacts_role_id: null,
+      contacts_role_skipped: [],
       card_channel_id: null,
     };
     const text = screenText(screen("rush"));
@@ -605,7 +606,7 @@ describe("Recruitment (#6030)", () => {
       "New member role\nMember (default)",
       "Sign-ups",
       "Recruitment contacts",
-      "No Group",
+      "No role",
       "Card channel",
       "No card",
       "Who can",

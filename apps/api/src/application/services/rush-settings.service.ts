@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  GoneException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -20,8 +21,6 @@ import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface'
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import { ROLE_TIER_REPOSITORY } from '#domain/repositories/role-tier.repository.interface';
 import type { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
-import { CHAPTER_GROUP_REPOSITORY } from '#domain/repositories/chapter-group.repository.interface';
-import type { IChapterGroupRepository } from '#domain/repositories/chapter-group.repository.interface';
 import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
 import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -47,7 +46,7 @@ function canViewRush(permissions: ReadonlySet<string>): boolean {
  * The Recruitment settings page's own settings (#5934, #5973,
  * `spec/behavior/ifc-recruitment.md` § Where the chapter's settings live):
  * the stale days, the role an accepted PNM's invite carries, the recruitment
- * contacts Group and the card channel. Stages and tags are
+ * contacts role (a Group until #6293) and the card channel. Stages and tags are
  * `RushPipelineService`'s. Reading needs `rush:view`; saving `rush:manage`.
  */
 @Injectable()
@@ -58,8 +57,6 @@ export class RushSettingsService {
     @Inject(ROLE_REPOSITORY) private readonly roleRepo: IRoleRepository,
     @Inject(ROLE_TIER_REPOSITORY)
     private readonly tierRepo: IRoleTierRepository,
-    @Inject(CHAPTER_GROUP_REPOSITORY)
-    private readonly groupRepo: IChapterGroupRepository,
     @Inject(CHAT_CHANNEL_REPOSITORY)
     private readonly channelRepo: IChatChannelRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
@@ -75,17 +72,24 @@ export class RushSettingsService {
   }
 
   /**
-   * Saves the fields `patch` names. Each pick must be this chapter's: a role
-   * that doesn't hold everything (`*`), a group, and a channel everyone who
+   * Saves the fields `patch` names. Each pick must be this chapter's: a
+   * new-member role that doesn't hold everything (`*`), a contacts role that
+   * doesn't either, and a channel everyone who
    * can read holds `rush:view`, because the card shows a prospect's name and
    * stage to the whole channel (`ifc-recruitment.md` § What a submission
    * does).
    */
   async save(
     chapterId: string,
-    patch: RushSettingsPatch,
+    patch: RushSettingsPatch & {
+      /** Retired (#6293): a phone build in a store may still send it. */
+      contacts_group_id?: string | null;
+    },
     actorId: string,
   ): Promise<RushSettings> {
+    if (patch.contacts_group_id != null) {
+      throw new GoneException(CONTACTS_GROUP_GONE);
+    }
     const write: RushSettingsPatch = {};
     if (patch.stale_days !== undefined) {
       const days = patch.stale_days;
@@ -123,14 +127,21 @@ export class RushSettingsService {
       }
       write.new_member_role_id = patch.new_member_role_id;
     }
-    if (patch.contacts_group_id !== undefined) {
-      if (
-        patch.contacts_group_id !== null &&
-        !(await this.groupRepo.findById(patch.contacts_group_id, chapterId))
-      ) {
-        throw new NotFoundException('Group not found');
+    if (patch.contacts_role_id !== undefined) {
+      if (patch.contacts_role_id !== null) {
+        const [role] = await this.roleRepo.findByIds(
+          [patch.contacts_role_id],
+          chapterId,
+        );
+        if (!role) throw new NotFoundException('Role not found');
+        // Everyone holding `*` is told anyway, as a `rush:manage` holder.
+        if (role.permissions.includes('*')) {
+          throw new BadRequestException(
+            'Pick a role other than the President’s: they’re told already.',
+          );
+        }
       }
-      write.contacts_group_id = patch.contacts_group_id;
+      write.contacts_role_id = patch.contacts_role_id;
     }
     if (patch.card_channel_id !== undefined) {
       if (patch.card_channel_id !== null) {
@@ -169,20 +180,22 @@ export class RushSettingsService {
     chapterId: string,
     row: RushSettingsRow | null,
   ): Promise<RushSettings> {
-    const groupId = row?.contacts_group_id ?? null;
+    const roleId = row?.contacts_role_id ?? null;
     const [defaultRoleId, skipped] = await Promise.all([
       this.defaultNewMemberRoleId(chapterId),
-      groupId === null
+      roleId === null
         ? Promise.resolve([])
-        : this.groupMembersWithoutView(chapterId, groupId),
+        : this.roleHoldersWithoutView(chapterId, roleId),
     ]);
     return {
       stale_days: row?.stale_days ?? RUSH_STALE_DAYS_DEFAULT,
       bid_expiry_days: row?.bid_expiry_days ?? RUSH_BID_EXPIRY_DAYS_DEFAULT,
       new_member_role_id: row?.new_member_role_id ?? null,
       default_new_member_role_id: defaultRoleId,
-      contacts_group_id: groupId,
-      contacts_group_skipped: skipped,
+      contacts_group_id: null,
+      contacts_group_skipped: [],
+      contacts_role_id: roleId,
+      contacts_role_skipped: skipped,
       card_channel_id: row?.card_channel_id ?? null,
     };
   }
@@ -276,21 +289,21 @@ export class RushSettingsService {
     }
   }
 
-  /** Members of the Group who lack `rush:view`, by name, so the page can say. */
-  private async groupMembersWithoutView(
+  /**
+   * Members holding the contacts role who lack `rush:view`, by name, so the
+   * page can say.
+   */
+  private async roleHoldersWithoutView(
     chapterId: string,
-    groupId: string,
+    roleId: string,
   ): Promise<RushSettingsSkippedMember[]> {
-    const [memberIds, access] = await Promise.all([
-      this.groupRepo.findMemberIds(chapterId, groupId),
-      this.rbac.getChapterMemberAccess(chapterId),
-    ]);
-    const viewers = new Set(
-      access
-        .filter((member) => canViewRush(member.permissions))
-        .map((member) => member.user_id),
-    );
-    const skipped = memberIds.filter((id) => !viewers.has(id));
+    const access = await this.rbac.getChapterMemberAccess(chapterId);
+    const skipped = access
+      .filter(
+        (member) =>
+          member.role_ids.includes(roleId) && !canViewRush(member.permissions),
+      )
+      .map((member) => member.user_id);
     if (skipped.length === 0) return [];
     const users = await this.userRepo.findByIds(skipped);
     const names = new Map(users.map((user) => [user.id, user.display_name]));
@@ -306,3 +319,7 @@ export class RushSettingsService {
 function holdsEverything(role: Pick<Role, 'permissions'>): boolean {
   return role.permissions.includes('*');
 }
+
+/** What an older app hears when it picks a Group for recruitment contacts. */
+const CONTACTS_GROUP_GONE =
+  'Groups are gone. Pick a role for recruitment contacts instead, and update the app.';

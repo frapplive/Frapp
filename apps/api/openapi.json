@@ -14865,7 +14865,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the chapter's groups with their members: manual ones, then pledge classes, class years and majors that have members",
+        "summary": "List the chapter's pledge classes, class years and majors that have members, with their members",
         "tags": [
           "Groups"
         ]
@@ -14894,6 +14894,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -14910,7 +14913,7 @@
             "bearer": []
           }
         ],
-        "summary": "Make a group and, optionally, pick its members",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -14950,6 +14953,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -14966,7 +14972,7 @@
             "bearer": []
           }
         ],
-        "summary": "Rename a group, recolor it, or switch whether anyone can ping it. An automatic group's name can't change.",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -14985,7 +14991,10 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Never sent since #6293."
+          },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
           },
           "default": {
             "description": "Error",
@@ -15003,7 +15012,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete a manual group; channel lists that named it lose the entry",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -15043,6 +15052,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -15059,7 +15071,7 @@
             "bearer": []
           }
         ],
-        "summary": "Set a manual group's whole member list",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -15097,6 +15109,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -15113,7 +15128,7 @@
             "bearer": []
           }
         ],
-        "summary": "Put one member in a manual group",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -15149,6 +15164,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -15165,7 +15183,7 @@
             "bearer": []
           }
         ],
-        "summary": "Take one member out of a manual group",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -41390,10 +41408,25 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "The recruitment contacts Group, told about each interest-form submission."
+            "deprecated": true,
+            "description": "Retired with manual groups (#6293): always null. Phone builds already in stores read it; use `contacts_role_id`."
           },
           "contacts_group_skipped": {
-            "description": "Members of the contacts Group who lack `rush:view` and so are skipped.",
+            "deprecated": true,
+            "description": "Retired with `contacts_group_id` (#6293): always empty. Use `contacts_role_skipped`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushSettingsSkippedMemberDto"
+            }
+          },
+          "contacts_role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The recruitment contacts role: its members who hold `rush:view` are told about each interest-form submission, with `rush:manage` holders."
+          },
+          "contacts_role_skipped": {
+            "description": "Members holding the contacts role who lack `rush:view` and so are skipped.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RushSettingsSkippedMemberDto"
@@ -41413,6 +41446,8 @@
           "default_new_member_role_id",
           "contacts_group_id",
           "contacts_group_skipped",
+          "contacts_role_id",
+          "contacts_role_skipped",
           "card_channel_id"
         ]
       },
@@ -41438,7 +41473,15 @@
           "contacts_group_id": {
             "type": "string",
             "format": "uuid",
-            "nullable": true
+            "nullable": true,
+            "deprecated": true,
+            "description": "Retired with manual groups (#6293). Null is accepted and changes nothing, for phone builds already in stores; a group is refused with 410."
+          },
+          "contacts_role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "A role of this chapter whose members are told about each sign-up; null for none. A role holding everything (`*`) can't be picked."
           },
           "card_channel_id": {
             "type": "string",

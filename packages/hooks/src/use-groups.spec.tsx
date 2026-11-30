@@ -58,9 +58,9 @@ describe("useGroups without manual groups (#6290)", () => {
     group("g-3", "Music", "major", ["u3"]),
   ];
 
-  function render(includeManual?: boolean) {
+  function render() {
     const GET = vi.fn().mockResolvedValue({ data, error: null });
-    return renderHook(() => useGroups({ includeManual }), {
+    return renderHook(() => useGroups(), {
       wrapper: createHookWrapper({
         queryClient: createTestQueryClient(),
         client: { GET },
@@ -69,21 +69,10 @@ describe("useGroups without manual groups (#6290)", () => {
     });
   }
 
-  it("leaves out a group the chapter made by hand", async () => {
+  it("leaves out a group an older API still serves as made by hand", async () => {
     const { result } = render();
     await waitFor(() =>
       expect(result.current.data?.map((g) => g.id)).toEqual(["g-2", "g-3"]),
-    );
-  });
-
-  it("keeps it for Recruitment's contacts pick, until that becomes a role", async () => {
-    const { result } = render(true);
-    await waitFor(() =>
-      expect(result.current.data?.map((g) => g.id)).toEqual([
-        "g-1",
-        "g-2",
-        "g-3",
-      ]),
     );
   });
 });

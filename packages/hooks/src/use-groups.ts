@@ -23,18 +23,12 @@ function groupsKey(chapterId: string | null | undefined) {
  * Needs `members:view`, like the Directory.
  *
  * Manual groups are gone (Paul, 2026-11-30, #6290): a role with no
- * permissions does the same job. Until the API stops serving the ones a
- * chapter made (#6293), they are dropped here, so no picker or profile
- * offers one. `includeManual` keeps them for the one pick that still needs
- * them, Recruitment's contacts, until #6293 makes that a role.
+ * permissions does the same job. The API serves none since #6293; an older
+ * API's are dropped here, so no picker or profile offers one.
  */
-export function useGroups(options?: {
-  enabled?: boolean;
-  includeManual?: boolean;
-}) {
+export function useGroups(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
-  const includeManual = options?.includeManual ?? false;
   return useQuery({
     queryKey: groupsKey(chapterId),
     queryFn: async ({ signal }) => {
@@ -42,8 +36,7 @@ export function useGroups(options?: {
       if (error) throw error;
       return data;
     },
-    select: (data) =>
-      includeManual ? data : data.filter((group) => group.kind !== "manual"),
+    select: (data) => data.filter((group) => group.kind !== "manual"),
     staleTime: 60_000,
     enabled: (options?.enabled ?? true) && !!chapterId,
   });

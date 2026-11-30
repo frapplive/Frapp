@@ -23,7 +23,7 @@ import { successHaptic } from "@/lib/haptics";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
 
 export interface NameSheetProps {
-  /** The sheet's title and its button: "Add tier", "New group". */
+  /** The sheet's title and its button: "Add tier", "Add pledge class". */
   title: string;
   submitLabel: string;
   placeholder: string;
@@ -38,8 +38,8 @@ export interface NameSheetProps {
 }
 
 /**
- * Name one thing and make it (#6029): Roles' Add tier and New
- * group on the phone, where web's rows open a name field in place. The
+ * Name one thing and make it (#6029): Roles' Add tier, a pledge class and
+ * a member field on the phone, where web's rows open a name field in place. The
  * single-field form of Add role's sheet (`new-role-sheet.tsx`), on the same
  * scaffold: the name outlives a close, not a Cancel
  * (`spec/ui/mobile/patterns.md` § Bottom sheets).
