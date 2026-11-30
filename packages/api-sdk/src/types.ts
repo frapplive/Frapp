@@ -7262,6 +7262,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai/chat-hints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A hint for a message the caller just sent
+         * @description Reads the caller’s own message, sent in the last few minutes, for an event it names, and checks the calendar. Answers `proposed` with a card only the caller can open, `on_calendar` with the event already there, or `none`. Nothing is made, and nothing is posted into chat. A message is read once: asking again returns the same card. A member who has not said yes to Frapp Intelligence, or whose chapter has Ask off, gets `none`.
+         */
+        post: operations["ChatHintController_hint_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/catch-up": {
         parameters: {
             query?: never;
@@ -15734,6 +15754,30 @@ export interface components {
             reason?: string;
             /** @description True from a client that shows a conversation, where each proposal stays on screen as its own card: the caller’s earlier unconfirmed proposals are left waiting. Otherwise this proposal replaces them. */
             keep_earlier?: boolean;
+        };
+        ChatHintRequestDto: {
+            /**
+             * Format: uuid
+             * @description A message the caller sent in the last few minutes, as the send answered it.
+             */
+            message_id: string;
+        };
+        ChatHintEventDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date-time */
+            start_time: string;
+            /** Format: date-time */
+            end_time: string;
+        };
+        ChatHintResponseDto: {
+            /** @description `proposed` (an event card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know. */
+            status: string;
+            /** @description The proposal, when `proposed`. Only the caller can open it. Confirm it with `POST /v1/ai/suggestions/{id}/accept`, or drop it with `.../dismiss`. */
+            suggestion: components["schemas"]["AiSuggestionDto"] | null;
+            /** @description The event already on the calendar, when `on_calendar`. */
+            event: components["schemas"]["ChatHintEventDto"] | null;
         };
         ChatCatchUpUnreadDto: {
             /** @description How many messages were new to the member when they opened the channel, as its unread badge counted them. */
@@ -32972,6 +33016,52 @@ export interface operations {
                 content?: never;
             };
             /** @description AI is off (`ai.not_available`), or the event was not found for this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatHintController_hint_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatHintRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatHintResponseDto"];
+                };
+            };
+            /** @description The caller does not hold `ai:use`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AI is off on this server (`ai.not_available`), or the message is not one the caller can read in this chapter. */
             404: {
                 headers: {
                     [name: string]: unknown;

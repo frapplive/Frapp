@@ -9,9 +9,7 @@ import type { ScriptedReply } from './scripted-language-model';
  * event; its name is the chapter's recent event name that holds a word of a
  * mentioned role ("Cabinet" finds "Cabinet Meeting"), else "<role> meeting".
  */
-export function scriptedChatHint(
-  request: LanguageModelRequest,
-): ScriptedReply {
+export function scriptedChatHint(request: LanguageModelRequest): ScriptedReply {
   const content = request.messages.at(-1)?.content ?? '';
   const said = /^Message: (.*)$/m.exec(content)?.[1] ?? '';
   const listAfter = (heading: string) => {

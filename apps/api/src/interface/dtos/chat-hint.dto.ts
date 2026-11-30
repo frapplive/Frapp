@@ -58,7 +58,11 @@ export class ChatHintResponseDto {
           event: null,
         };
       case 'on_calendar':
-        return { status: 'on_calendar', suggestion: null, event: { ...result.event } };
+        return {
+          status: 'on_calendar',
+          suggestion: null,
+          event: { ...result.event },
+        };
       default:
         return { status: 'none', suggestion: null, event: null };
     }

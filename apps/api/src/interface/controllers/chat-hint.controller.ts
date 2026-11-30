@@ -25,10 +25,7 @@ import {
 } from '../decorators/current-user.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { ThrottleChatHint } from '../decorators/throttle-profiles.decorator';
-import {
-  ChatHintRequestDto,
-  ChatHintResponseDto,
-} from '../dtos/chat-hint.dto';
+import { ChatHintRequestDto, ChatHintResponseDto } from '../dtos/chat-hint.dto';
 import { AiEnabledGuard } from '../guards/ai-enabled.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';

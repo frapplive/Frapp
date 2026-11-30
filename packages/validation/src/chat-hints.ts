@@ -20,7 +20,8 @@ export const CHAT_HINT_EXPIRY_DAYS = 1;
 
 // Whole weekday names, and the short forms that are not also words ("sat",
 // "sun" and "wed" are).
-const WEEKDAY = "(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|tues|thurs|weds)";
+const WEEKDAY =
+  "(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|tues|thurs|weds)";
 const MONTH =
   "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
 

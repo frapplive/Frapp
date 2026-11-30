@@ -61,12 +61,7 @@ const OPTIONS: AudienceOptions = {
   groups: [],
 };
 
-const OFFICER = [
-  'ai:use',
-  'members:view',
-  'events:create',
-  'events:update',
-];
+const OFFICER = ['ai:use', 'members:view', 'events:create', 'events:update'];
 
 interface FixtureEvent {
   id: string;
@@ -102,8 +97,14 @@ function cabinetMeeting(id: string, start: string): FixtureEvent {
 }
 
 const PAST_CABINET = [
-  cabinetMeeting('e0000000-0000-4000-8000-000000000001', '2026-11-17T01:00:00.000Z'),
-  cabinetMeeting('e0000000-0000-4000-8000-000000000002', '2026-11-24T01:00:00.000Z'),
+  cabinetMeeting(
+    'e0000000-0000-4000-8000-000000000001',
+    '2026-11-17T01:00:00.000Z',
+  ),
+  cabinetMeeting(
+    'e0000000-0000-4000-8000-000000000002',
+    '2026-11-24T01:00:00.000Z',
+  ),
 ];
 
 type Reader = (request: LanguageModelRequest) => ScriptedReply;
@@ -228,7 +229,9 @@ function build(
     ),
   };
   const rbac = {
-    getEffectivePermissions: jest.fn(async () => options.permissions ?? OFFICER),
+    getEffectivePermissions: jest.fn(
+      async () => options.permissions ?? OFFICER,
+    ),
   };
   const audience = audienceOver(options.audience ?? OPTIONS);
   const act = new ActService(
@@ -269,7 +272,7 @@ function build(
 
 describe('chat hints', () => {
   describe("Paul's message (#6296)", () => {
-    it('proposes the chapter\'s own Cabinet Meeting, tomorrow at 9 PM, as the last one was', async () => {
+    it("proposes the chapter's own Cabinet Meeting, tomorrow at 9 PM, as the last one was", async () => {
       const { hint, requests } = build();
 
       const result = await hint();

@@ -128,7 +128,13 @@ export class ChatHintService {
     });
     const mentioned = mentionedAudience(message.content, options);
     const eventNames = await this.recentEventNames(member, now);
-    const plan = await this.read(member, message.content, mentioned, eventNames, now);
+    const plan = await this.read(
+      member,
+      message.content,
+      mentioned,
+      eventNames,
+      now,
+    );
     if (!plan || plan.action !== 'create_event') return NONE;
 
     // Who the meeting is for, when the message named a role and nothing
@@ -325,7 +331,10 @@ export class ChatHintService {
       .filter(Boolean);
     const wanted = name ? sameName(name) : '';
     const matches = nearby.filter((event) => {
-      if (Math.abs(Date.parse(event.start_time) - start.getTime()) > SAME_TIME_WINDOW_MS) {
+      if (
+        Math.abs(Date.parse(event.start_time) - start.getTime()) >
+        SAME_TIME_WINDOW_MS
+      ) {
         return false;
       }
       const theirs = sameName(event.name);
@@ -418,5 +427,7 @@ function readName(payload: unknown): string | null {
 }
 
 function readAttendanceFrom(payload: unknown): unknown {
-  return (payload as { attendance_from?: unknown } | null)?.attendance_from ?? null;
+  return (
+    (payload as { attendance_from?: unknown } | null)?.attendance_from ?? null
+  );
 }
