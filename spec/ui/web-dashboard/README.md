@@ -585,7 +585,7 @@ What the read returns, and who sees which row, is [`../../behavior/activity.md`]
   A queue of three or fewer is drawn open, so a chair's two confirmations are still one press each; a longer one waits behind its title ("14 to approve", "10 tasks · 4 hours entries") and opens in place on a press, five rows then "Show all N".
   Open or closed is decided once, when the card first has rows, and after that only a press changes it.
   Then what the member made, by kind (described under **What the member made** below). Running shows for anyone with something in it, not only officers, and steps out while To do is narrowed.
-- **To do** is the member's own events, open tasks, and unanswered polls, sign-ups and forms, **by day**, as Things' Today and Todoist's Upcoming list them and as the Events page does: Overdue (in the warning hue, never cut), then what is open for check-in now, Today, Tomorrow, each weekday of the coming week, Later, and No deadline.
+- **To do** is the member's own events, open tasks, and unanswered polls, sign-ups and forms, **by day**, as Things' Today and Todoist's Upcoming list them: Overdue (in the warning hue, never cut), then what is open for check-in now, Today, Tomorrow, each weekday of the coming week, Later, and No deadline.
   A day draws three rows, then "Show N more", so the president's Saturday doesn't bury Sunday.
   Under a day a row says only its time; under Later it keeps its date.
   A task says its state only when that is news (overdue, or sent back for changes): "To do" on every row of a list named To do is noise (P3), and a row under Overdue doesn't repeat the heading as a chip.

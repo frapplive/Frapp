@@ -156,6 +156,13 @@ describe("the Now pill on a Calendar row (#5781)", () => {
       1,
     );
     expect(screenText(tree)).toMatch(/Now · until 3(:00)? PM/);
+    // A screen reader hears it too: the row's label carries the pill.
+    const row = tree.root.findAll(
+      (node) =>
+        typeof node.props.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.startsWith("Open Formal"),
+    )[0];
+    expect(row?.props.accessibilityLabel).toMatch(/Now · until 3(:00)? PM/);
     act(() => tree.unmount());
   });
 
