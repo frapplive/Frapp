@@ -8,6 +8,7 @@ import {
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import { pagedAt, pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for `invites` — an invite is a grant of membership, so a leaked
@@ -431,5 +432,29 @@ describe('SupabaseInviteRepository — tenant scope', () => {
       expect(b?.used_at).toBe(claimedAt);
       expect(b?.revoked_at ?? null).toBeNull();
     });
+  });
+});
+
+describe('SupabaseInviteRepository — findByChapter across pages', () => {
+  it('reads every invite past the server cap, newest first', async () => {
+    const harness = createTenantHarness({
+      tables: {
+        invites: pagedRows(
+          (n) => ({
+            token: `token-${n}`,
+            created_at: pagedAt(n),
+          }),
+          'descending',
+        ),
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseInviteRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findByChapter(CHAPTER_A),
+    );
+
+    expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
   });
 });

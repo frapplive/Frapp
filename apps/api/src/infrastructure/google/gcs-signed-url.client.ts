@@ -1,9 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
-import {
-  DESKTOP_RELEASES_BUCKET,
-  DESKTOP_RELEASES_PREFIX,
-} from '#domain/constants/desktop-updates';
+import { DESKTOP_RELEASES_PREFIX } from '#domain/constants/desktop-updates';
 import {
   DesktopReleaseStoreError,
   type IDesktopReleaseStore,
@@ -78,7 +74,8 @@ export function signedUrlParts(input: {
 }
 
 /**
- * Time-limited links to the desktop releases bucket (#4843), over `fetch`
+ * Time-limited links to one desktop releases bucket (#4843), the one its
+ * deployment serves (`DesktopUpdateModule`), over `fetch`
  * with no Google SDK, as `GoogleDriveApiClient` does it. No key file: the
  * API's own identity on Cloud Run signs through IAM Credentials' `signBlob`,
  * which Google allows once that identity holds Service Account Token Creator
@@ -86,12 +83,13 @@ export function signedUrlParts(input: {
  * metadata server, or no such grant, every call throws
  * `DesktopReleaseStoreError`.
  */
-@Injectable()
 export class GcsSignedUrlClient implements IDesktopReleaseStore {
   private account: string | null = null;
   private token: { value: string; expiresAt: number } | null = null;
   /** The token request in flight, shared by every caller waiting on it. */
   private renewing: Promise<string> | null = null;
+
+  constructor(private readonly bucket: string) {}
 
   async publishedObjects(): Promise<Set<string>> {
     const names = new Set<string>();
@@ -106,7 +104,7 @@ export class GcsSignedUrlClient implements IDesktopReleaseStore {
       });
       if (pageToken) query.set('pageToken', pageToken);
       const response = await this.send(
-        `${STORAGE_API}/b/${DESKTOP_RELEASES_BUCKET}/o?${query.toString()}`,
+        `${STORAGE_API}/b/${this.bucket}/o?${query.toString()}`,
         { headers: { Authorization: `Bearer ${await this.runtimeToken()}` } },
         'list',
       );
@@ -132,7 +130,7 @@ export class GcsSignedUrlClient implements IDesktopReleaseStore {
     const at = new Date();
     const account = await this.runtimeAccount();
     const { unsignedUrl, stringToSign } = signedUrlParts({
-      bucket: DESKTOP_RELEASES_BUCKET,
+      bucket: this.bucket,
       object,
       account,
       at,

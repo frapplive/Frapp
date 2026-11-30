@@ -18,6 +18,10 @@
  *   without `events:create` or without consent costs no model call.
  * - **A message is read once,** and the most an answer can do is a card
  *   only its sender can open.
+ * - **Series awareness (#6300).** A Cabinet series whose meeting this week
+ *   sits at another time is that meeting, to open and move. Cabinet meetings
+ *   held weekly by hand, with no series, add a second card: the same meeting,
+ *   repeating weekly. The repeat comes from the records, never the reading.
  */
 import { NotFoundException } from '@nestjs/common';
 import type {
@@ -74,8 +78,8 @@ interface FixtureEvent {
   optional_role_ids: string[];
   excluded_role_ids: string[];
   others_invited: boolean;
-  recurrence_rule: null;
-  parent_event_id: null;
+  recurrence_rule: string | null;
+  parent_event_id: string | null;
 }
 
 /** A Cabinet meeting, as the chapter has held them: Cabinet only, required. */
@@ -633,6 +637,243 @@ describe('chat hints', () => {
     });
   });
 
+  describe('series awareness (#6300)', () => {
+    const SERIES_HEAD = 'f0000000-0000-4000-8000-000000000001';
+    /** A Tuesday 9 PM (New York) Cabinet Meeting, `weeksBack` weeks before tomorrow's. */
+    const tuesdayCabinet = (
+      weeksBack: number,
+      id = `e1000000-0000-4000-8000-00000000000${weeksBack}`,
+    ) =>
+      cabinetMeeting(
+        id,
+        new Date(
+          Date.parse(TOMORROW_9PM) - weeksBack * 7 * 24 * 60 * 60_000,
+        ).toISOString(),
+      );
+    const HELD_WEEKLY = [
+      tuesdayCabinet(1),
+      tuesdayCabinet(2),
+      tuesdayCabinet(3),
+    ];
+
+    it("with the Cabinet series' meeting tomorrow at 5 PM, names that one, to open and move", async () => {
+      const head = {
+        ...tuesdayCabinet(2),
+        start_time: '2026-11-18T00:00:00.000Z',
+        end_time: '2026-11-18T01:00:00.000Z',
+        recurrence_rule: 'weekly',
+      };
+      // Four hours off, past the two-hour window, and inviting no role the
+      // message names: only the same-day rule finds it.
+      const at7 = {
+        ...cabinetMeeting(
+          'e2000000-0000-4000-8000-000000000001',
+          '2026-12-01T22:00:00.000Z',
+        ),
+        required_role_ids: [],
+        parent_event_id: head.id,
+      };
+      const { hint, stored } = build({ events: [head, at7] });
+
+      const result = await hint();
+
+      expect(result).toEqual({
+        status: 'on_calendar',
+        event: {
+          id: at7.id,
+          name: 'Cabinet Meeting',
+          start_time: at7.start_time,
+          end_time: at7.end_time,
+        },
+      });
+      expect(stored).toHaveLength(0);
+    });
+
+    it.each([
+      [
+        'a one-time event of that name at 6 PM',
+        { parent_event_id: null, start_time: '2026-11-30T23:00:00.000Z' },
+      ],
+      [
+        'a series meeting over by 11 AM',
+        {
+          parent_event_id: SERIES_HEAD,
+          start_time: '2026-11-30T15:00:00.000Z',
+        },
+      ],
+    ])('%s, the same day, is not it', async (_label, fields) => {
+      const content = '@Cabinet follow-up meeting tonight at 9pm';
+      const earlier = {
+        ...cabinetMeeting(
+          'e2000000-0000-4000-8000-000000000003',
+          fields.start_time,
+        ),
+        parent_event_id: fields.parent_event_id,
+      };
+      const { hint } = build({ content, events: [...PAST_CABINET, earlier] });
+
+      expect((await hint()).status).toBe('proposed');
+    });
+
+    it("the series' meeting the next day is not this one: a one-time card, no weekly", async () => {
+      const head = {
+        ...tuesdayCabinet(2),
+        recurrence_rule: 'weekly',
+      };
+      // Wednesday at 7 PM: 22 hours after the message's Tuesday 9 PM.
+      const wednesday = {
+        ...cabinetMeeting(
+          'e2000000-0000-4000-8000-000000000004',
+          '2026-12-03T00:00:00.000Z',
+        ),
+        parent_event_id: head.id,
+      };
+      const { hint } = build({ events: [head, wednesday] });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.payload).toMatchObject({
+        name: 'Cabinet Meeting',
+        start_time: TOMORROW_9PM,
+        point_value: 5,
+      });
+      expect(result.weekly).toBeNull();
+    });
+
+    it('a meeting of another name that day is not it', async () => {
+      const chapter = {
+        ...cabinetMeeting(
+          'e2000000-0000-4000-8000-000000000002',
+          '2026-12-01T23:00:00.000Z',
+        ),
+        name: 'Chapter Meeting',
+        required_role_ids: [],
+      };
+      const { hint } = build({ events: [...PAST_CABINET, chapter] });
+
+      expect((await hint()).status).toBe('proposed');
+    });
+
+    it('Cabinet meetings held weekly by hand offer a second card: the same meeting, weekly', async () => {
+      const { hint, stored, requests } = build({ events: HELD_WEEKLY });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.payload).toMatchObject({
+        name: 'Cabinet Meeting',
+        start_time: TOMORROW_9PM,
+        recurrence_rule: null,
+      });
+      expect(result.weekly?.payload).toMatchObject({
+        name: 'Cabinet Meeting',
+        start_time: TOMORROW_9PM,
+        point_value: 5,
+        recurrence_rule: expect.stringContaining('BYDAY=TU'),
+      });
+      expect(result.weekly?.dedupe_key).toBe(`chat-hint:${MESSAGE}:weekly`);
+      expect(result.weekly?.requested_for).toBe(PAUL);
+      expect(stored).toHaveLength(2);
+      // One reading: the weekly card is the records' idea, not the model's.
+      expect(requests).toHaveLength(1);
+    });
+
+    it('asking again returns both cards, with no call', async () => {
+      const { hint, requests } = build({ events: HELD_WEEKLY });
+
+      const first = await hint();
+      const second = await hint();
+
+      expect(second).toEqual(first);
+      expect(requests).toHaveLength(1);
+    });
+
+    it('a week apart across a clock change is still weekly', async () => {
+      // Tuesdays at 9 PM in New York, either side of November 1.
+      const across = [
+        cabinetMeeting(
+          'e3000000-0000-4000-8000-000000000001',
+          '2026-10-28T01:00:00.000Z',
+        ),
+        cabinetMeeting(
+          'e3000000-0000-4000-8000-000000000002',
+          '2026-11-04T02:00:00.000Z',
+        ),
+        cabinetMeeting(
+          'e3000000-0000-4000-8000-000000000003',
+          '2026-11-11T02:00:00.000Z',
+        ),
+      ];
+      const { hint } = build({ events: across });
+
+      const result = await hint();
+
+      expect(result.status === 'proposed' && result.weekly).toBeTruthy();
+    });
+
+    it.each([
+      ['two meetings are not a habit', () => HELD_WEEKLY.slice(0, 2)],
+      [
+        'one belongs to a series',
+        () => [
+          ...HELD_WEEKLY.slice(1),
+          { ...tuesdayCabinet(1), parent_event_id: SERIES_HEAD },
+        ],
+      ],
+      [
+        'they met on Sundays',
+        () => [
+          ...[1, 2, 3].map((weeks) =>
+            cabinetMeeting(
+              `e4000000-0000-4000-8000-00000000000${weeks}`,
+              new Date(
+                Date.parse('2026-11-30T02:00:00.000Z') -
+                  (weeks - 1) * 7 * 24 * 60 * 60_000,
+              ).toISOString(),
+            ),
+          ),
+        ],
+      ],
+      [
+        'a week was skipped',
+        () => [tuesdayCabinet(1), tuesdayCabinet(2), tuesdayCabinet(4)],
+      ],
+      [
+        'the habit ended over a month ago',
+        () => [tuesdayCabinet(5), tuesdayCabinet(6), tuesdayCabinet(7)],
+      ],
+    ])('offers no weekly card when %s', async (_label, events) => {
+      const { hint, stored } = build({ events: events() });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.weekly).toBeNull();
+      expect(stored).toHaveLength(1);
+    });
+
+    it('a message that says a repeat has it on its one card', async () => {
+      const reader: Reader = (request) => {
+        const plan = { ...readingOf(request), repeats: 'weekly' };
+        return { text: JSON.stringify(plan), object: plan };
+      };
+      const { hint, stored } = build({
+        content: '@Cabinet we meet tomorrow at 9pm, every week',
+        reader,
+        events: HELD_WEEKLY,
+      });
+
+      const result = await hint();
+
+      expect(result.status === 'proposed' && result.weekly).toBeNull();
+      expect(stored).toHaveLength(1);
+    });
+  });
+
   describe('two asks for one message at once', () => {
     it('the second finds the first card when its own insert hits the key', async () => {
       const { hint, suggestions, stored } = build();
@@ -642,7 +883,11 @@ describe('chat hints', () => {
       suggestions.findRequestKeyed.mockResolvedValueOnce(null);
       suggestions.proposeBatch.mockRejectedValueOnce({ code: '23505' });
 
-      expect(await hint()).toEqual({ status: 'proposed', suggestion: first });
+      expect(await hint()).toEqual({
+        status: 'proposed',
+        suggestion: first,
+        weekly: null,
+      });
     });
 
     it('any other failure is not swallowed', async () => {

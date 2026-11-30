@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { escapeFilterValue } from '../supabase.utils';
+import { escapeFilterValue, fetchCountedPages } from '../supabase.utils';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import type {
@@ -43,58 +43,68 @@ export class SupabaseBackworkResourceRepository implements IBackworkResourceRepo
     chapterId: string,
     filters?: BackworkResourceFilter,
   ): Promise<BackworkResource[]> {
-    let query = this.supabase
-      .from('backwork_resources')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .is('draft_fields', null);
+    // Paged: PostgREST caps a response at 1000 rows with no error, and a
+    // chapter's archive keeps every published file, so the unfiltered list
+    // (the archive's default view, and Ask's) lost its oldest files past the
+    // cap. `id` breaks a `created_at` tie, so the order is total across pages.
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) => {
+        let query = this.supabase
+          .from('backwork_resources')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .eq('chapter_id', chapterId)
+          .is('draft_fields', null);
 
-    if (filters?.department_id) {
-      query = query.eq('department_id', filters.department_id);
-    }
-    if (filters?.professor_id) {
-      query = query.eq('professor_id', filters.professor_id);
-    }
-    if (filters?.course_number) {
-      query = query.eq('course_number', filters.course_number);
-    }
-    if (filters?.year) {
-      query = query.eq('year', filters.year);
-    }
-    // `semester`, `assignment_type` and `document_variant` are enum columns,
-    // but `BackworkResourceFilter` types them as plain strings because they
-    // arrive as unvalidated `@Query` params on `GET /v1/backwork/resources`.
-    // Narrowing them here keeps behavior identical — an out-of-range value
-    // still just matches no rows, as it does today. Validating them at the
-    // controller (so a bad value 400s instead of returning an empty list) is a
-    // behavior change, tracked separately in #787.
-    if (filters?.semester) {
-      query = query.eq('semester', filters.semester as Semester);
-    }
-    if (filters?.assignment_type) {
-      query = query.eq(
-        'assignment_type',
-        filters.assignment_type as AssignmentType,
-      );
-    }
-    if (filters?.document_variant) {
-      query = query.eq(
-        'document_variant',
-        filters.document_variant as DocumentVariant,
-      );
-    }
-    if (filters?.search) {
-      const safePattern = escapeFilterValue(`%${filters.search}%`);
-      query = query.or(
-        `title.ilike.${safePattern},course_number.ilike.${safePattern}`,
-      );
-    }
+        if (filters?.department_id) {
+          query = query.eq('department_id', filters.department_id);
+        }
+        if (filters?.professor_id) {
+          query = query.eq('professor_id', filters.professor_id);
+        }
+        if (filters?.course_number) {
+          query = query.eq('course_number', filters.course_number);
+        }
+        if (filters?.year) {
+          query = query.eq('year', filters.year);
+        }
+        // `semester`, `assignment_type` and `document_variant` are enum
+        // columns, but `BackworkResourceFilter` types them as plain strings
+        // because they arrive as unvalidated `@Query` params on
+        // `GET /v1/backwork`. Narrowing them here keeps behavior identical — an
+        // out-of-range value still just matches no rows, as it does today.
+        // Validating them at the controller (so a bad value 400s instead of
+        // returning an empty list) is a behavior change, tracked separately in
+        // #787.
+        if (filters?.semester) {
+          query = query.eq('semester', filters.semester as Semester);
+        }
+        if (filters?.assignment_type) {
+          query = query.eq(
+            'assignment_type',
+            filters.assignment_type as AssignmentType,
+          );
+        }
+        if (filters?.document_variant) {
+          query = query.eq(
+            'document_variant',
+            filters.document_variant as DocumentVariant,
+          );
+        }
+        if (filters?.search) {
+          const safePattern = escapeFilterValue(`%${filters.search}%`);
+          query = query.or(
+            `title.ilike.${safePattern},course_number.ilike.${safePattern}`,
+          );
+        }
 
-    const { data, error } = await query.order('created_at', {
-      ascending: false,
-    });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+        return query
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to);
+      },
+      { pageSize: 1000 },
+    );
+    return rows;
   }
 
   async findByIds(

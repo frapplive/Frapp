@@ -3,7 +3,9 @@ import { isProductionSupabaseUrl } from '@repo/validation';
 /**
  * Which deployment this process is, for the request-edge settings that differ
  * per host: the browser origins CORS admits (`cors.options.ts`) and the proxy
- * hop count Express trusts (`bootstrap.ts`).
+ * hop count Express trusts (`bootstrap.ts`). It also decides which desktop
+ * releases bucket this API serves (`DesktopUpdateModule`): a change to what
+ * counts as production here changes whose installers a deployment hands out.
  *
  * Keyed on `NODE_ENV`, which each deployed API's environment sets (Infisical,
  * synced to the service): `production` in production and `staging` in

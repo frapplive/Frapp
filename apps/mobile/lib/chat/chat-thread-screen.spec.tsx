@@ -3479,8 +3479,9 @@ describe("chat thread Important strip (#4186)", () => {
   it("reports the rows on screen, never a tombstone, through one callback", () => {
     const tree = render();
     const [list] = lists(tree);
-    const report = list!.props.onViewableItemsChanged;
-    expect(list!.props.viewabilityConfig).toEqual({
+    const [screenPair] = list!.props.viewabilityConfigCallbackPairs;
+    const report = screenPair.onViewableItemsChanged;
+    expect(screenPair.viewabilityConfig).toEqual({
       itemVisiblePercentThreshold: 50,
     });
 
@@ -3497,7 +3498,9 @@ describe("chat thread Important strip (#4186)", () => {
 
     // FlatList throws when this changes after mount.
     rerender(tree);
-    expect(lists(tree)[0]!.props.onViewableItemsChanged).toBe(report);
+    expect(lists(tree)[0]!.props.viewabilityConfigCallbackPairs).toBe(
+      list!.props.viewabilityConfigCallbackPairs,
+    );
     act(() => tree.unmount());
   });
 
@@ -4085,7 +4088,9 @@ describe("chat thread New messages divider and pill (#6052)", () => {
   function showInverted(tree: ReactTestRenderer, indices: number[]) {
     const data = lists(tree)[0]!.props.data as ThreadRow[];
     act(() =>
-      lists(tree)[0]!.props.onViewableItemsChanged({
+      lists(
+        tree,
+      )[0]!.props.viewabilityConfigCallbackPairs[0].onViewableItemsChanged({
         viewableItems: indices.map((index) => ({ item: data[index], index })),
       }),
     );
@@ -4209,6 +4214,90 @@ describe("chat thread New messages divider and pill (#6052)", () => {
     act(() => arriveWith(0, at(5)));
     rerender(tree);
     expect(dividedRows(tree)).toEqual(["m3"]);
+    act(() => tree.unmount());
+  });
+});
+
+describe("chat thread floating day (#6325)", () => {
+  const withDays = () => {
+    channel = channelState({
+      messages: [
+        message("m1", {
+          created_at: new Date(2025, 2, 3, 18, 6).toISOString(),
+        }),
+        message("m2", {
+          created_at: new Date(2025, 2, 3, 18, 7).toISOString(),
+        }),
+        message("m3", { created_at: new Date(2025, 2, 4, 9, 0).toISOString() }),
+      ],
+    });
+  };
+  const chips = (tree: ReactTestRenderer) =>
+    tree.root.findAll(
+      (node) =>
+        node.props.testID === "floating-day" &&
+        (node.type as unknown) === "View",
+    );
+  /** Reports rows `any` (a pixel showing) and `whole` (wholly on screen). */
+  function show(tree: ReactTestRenderer, any: number[], whole: number[]) {
+    const list = lists(tree)[0]!;
+    const data = list.props.data as ThreadRow[];
+    const [, anyPair, wholePair] = list.props.viewabilityConfigCallbackPairs;
+    const tokens = (indices: number[]) => ({
+      viewableItems: indices.map((index) => ({ item: data[index], index })),
+    });
+    act(() => {
+      anyPair.onViewableItemsChanged(tokens(any));
+      wholePair.onViewableItemsChanged(tokens(whole));
+    });
+  }
+
+  it("floats the top row's day once its divider has scrolled away", () => {
+    withDays();
+    const tree = render();
+    expect(chips(tree)).toHaveLength(0);
+
+    // Inverted: m3 is index 0, m1 index 2. m2 is cut by the top edge.
+    show(tree, [0, 1], [0]);
+    const [chip] = chips(tree);
+    expect(chip!.findByType("Text" as never).props.children).toMatch(
+      /March 3, 2025/,
+    );
+    act(() => tree.unmount());
+  });
+
+  it("floats nothing while the top row's own divider is on screen", () => {
+    withDays();
+    const tree = render();
+    // m1 starts its day and is wholly on screen: its divider says it.
+    show(tree, [0, 1, 2], [0, 1, 2]);
+    expect(chips(tree)).toHaveLength(0);
+
+    // m1 cut by the top edge, its divider gone.
+    show(tree, [0, 1, 2], [0, 1]);
+    expect(chips(tree)).toHaveLength(1);
+    act(() => tree.unmount());
+  });
+
+  it("floats the day over a top row wholly on screen that doesn't start it", () => {
+    withDays();
+    const tree = render();
+    // m2 is the top row, whole, and joins m1's day: no divider over it.
+    show(tree, [0, 1], [0, 1]);
+    expect(chips(tree)).toHaveLength(1);
+    act(() => tree.unmount());
+  });
+
+  it("forgets the last channel's day when the thread switches channel", () => {
+    withDays();
+    const tree = render();
+    show(tree, [0, 1], [0]);
+    expect(chips(tree)).toHaveLength(1);
+
+    params = { channelId: OTHER_CHANNEL };
+    rerender(tree);
+
+    expect(chips(tree)).toHaveLength(0);
     act(() => tree.unmount());
   });
 });

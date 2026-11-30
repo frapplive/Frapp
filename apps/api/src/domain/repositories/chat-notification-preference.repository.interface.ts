@@ -55,7 +55,7 @@ export interface IChatNotificationPreferenceRepository {
     chapterId: string,
     level: ChatNotificationLevel,
   ): Promise<ChatNotificationPreferenceRow>;
-  /** Back to "All messages". Deleting a missing row succeeds. */
+  /** Back to "Each channel's default". Deleting a missing row succeeds. */
   deleteChapterLevel(userId: string, chapterId: string): Promise<void>;
   /** Return one kind to its default. Deleting a missing row succeeds. */
   deleteKindLevel(

@@ -139,6 +139,12 @@ export interface WhoPickerProps {
   /** With `people`: the footer's button, which closes and calls `onDone`. */
   doneLabel?: (count: number) => string;
   onDone?: () => void;
+  /**
+   * Fired once the picker has closed, however it closed: Done, a pick that
+   * closes it, Escape or a click away. A field that saves the whole pick at
+   * once (a posting's Who, #6302) saves here.
+   */
+  onClosed?: () => void;
 }
 
 /**
@@ -173,10 +179,15 @@ export const WhoPicker = forwardRef<HTMLButtonElement, WhoPickerProps>(
       markedNote,
       doneLabel,
       onDone,
+      onClosed,
     },
     ref,
   ) {
-    const [open, setOpen] = useState(false);
+    const [open, setOpenState] = useState(false);
+    const setOpen = (next: boolean) => {
+      setOpenState(next);
+      if (!next && open) onClosed?.();
+    };
     const { directory, loading, failed, retry } = useWhoDirectory({
       enabled: open || value !== null,
     });

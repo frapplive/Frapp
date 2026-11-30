@@ -3,6 +3,8 @@
 import { useMemo } from "react";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import {
+  ownServiceTotals,
+  type OwnServiceTotals,
   useDeleteServiceEntry,
   useMyPermissions,
   useServiceEntries,
@@ -15,10 +17,6 @@ import { useConfirmDialog } from "@/components/shared/confirm-dialog";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
 import { useToast } from "@/lib/hooks/use-toast";
 import { asArray, getErrorMessage } from "@/lib/utils";
-import {
-  ownServiceTotals,
-  type OwnServiceTotals,
-} from "@/components/service/service-summary";
 
 /**
  * One row of `GET /v1/service-entries`, from the generated contract, so a

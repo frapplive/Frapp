@@ -195,6 +195,7 @@ describe('ActivityStandingService', () => {
       expect(standing.points).toEqual({
         total: 42,
         rank: 2,
+        tied: 1,
         ranked: 3,
         goal: null,
       });
@@ -212,7 +213,23 @@ describe('ActivityStandingService', () => {
           { user_id: ME, total: 0 },
         ],
       });
-      expect((await read(service)).points?.rank).toBe(1);
+      expect((await read(service)).points).toMatchObject({ rank: 1, tied: 3 });
+    });
+
+    it('counts who shares the place, and only them', async () => {
+      const { service } = build({
+        board: [
+          { user_id: OTHER, total: 60 },
+          { user_id: 'user-3', total: 42 },
+          { user_id: ME, total: 42 },
+          { user_id: 'user-4', total: 10 },
+        ],
+      });
+      expect((await read(service)).points).toMatchObject({
+        rank: 2,
+        tied: 2,
+        ranked: 4,
+      });
     });
 
     it('has no place when the member is not on the board', async () => {
@@ -220,6 +237,7 @@ describe('ActivityStandingService', () => {
       expect((await read(service)).points).toEqual({
         total: 0,
         rank: null,
+        tied: 0,
         ranked: 1,
         goal: null,
       });

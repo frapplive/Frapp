@@ -165,7 +165,8 @@ describe('SetChapterChatLevelDto (#3840)', () => {
   const transform = (body: Record<string, unknown>) =>
     pipe.transform(body, { type: 'body', metatype: SetChapterChatLevelDto });
 
-  it('accepts all and mentions', async () => {
+  it('accepts every, all and mentions', async () => {
+    await expect(transform({ level: 'every' })).resolves.toBeDefined();
     await expect(transform({ level: 'all' })).resolves.toBeDefined();
     await expect(transform({ level: 'mentions' })).resolves.toBeDefined();
   });

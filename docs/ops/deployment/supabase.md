@@ -491,7 +491,7 @@ Provider client ids and secrets live in the **Supabase dashboard** (Authenticati
 | --- | --- |
 | Web staging | `https://app.staging.frapp.live/auth/callback?next=<guarded path>` (the sign-in screen's OAuth adds `&intent=sign-in`, #3786; Settings → Account's Link sends `next=/preferences?section=account&linking=<provider>` and `&intent=link`, #2223) |
 | Web production | `https://app.frapp.live/auth/callback?next=<guarded path>` (same) |
-| Desktop app (Google and Apple only) | `https://app.frapp.live/auth/desktop?next=<guarded path>&flow=<random>`, or the staging origin when the app was launched on staging. It is a route of the web app, opened in the member's browser, so the web origin's `/**` covers it and the allow list needs no `frapp-desktop://` entry (#4841) |
+| Desktop app (Google and Apple only) | `https://app.frapp.live/auth/desktop?next=<guarded path>&flow=<random>`, or the staging origin from Frapp Staging, the separate desktop app that opens staging (no build of Frapp opens it). It is a route of the web app, opened in the member's browser, so the web origin's `/**` covers it and the allow list needs no `frapp-desktop://` or `frapp-desktop-staging://` entry (#4841) |
 | Mobile (release / dev-client) | `frapp:///?` (`Linking.createURL("/")` plus a trailing `?`); Settings → Account's Link returns to `frapp://preferences?page=account` (#2223) |
 | Mobile Expo Go | `exp://<host>:8081/--/?` — same per-machine gap as magic-link (#765) |
 

@@ -37,7 +37,10 @@ export type UpdateState =
   | { kind: "ready"; version: string };
 
 /** The menu's update row: what it says and whether it can be clicked. */
-export function updateMenuItem(state: UpdateState): {
+export function updateMenuItem(
+  state: UpdateState,
+  appName: string,
+): {
   label: string;
   enabled: boolean;
   action: "check" | "restart" | null;
@@ -47,7 +50,7 @@ export function updateMenuItem(state: UpdateState): {
       return { label: "Checking for Updates…", enabled: false, action: null };
     case "downloading":
       return {
-        label: `Downloading Frapp ${state.version}…`,
+        label: `Downloading ${appName} ${state.version}…`,
         enabled: false,
         action: null,
       };

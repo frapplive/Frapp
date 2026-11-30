@@ -3,7 +3,7 @@ import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import React from "react";
 import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppState } from "react-native";
 import { FrappThemeProvider } from "@/lib/theme";
 import { expectBackRow } from "@/test/back-row";
@@ -119,6 +119,20 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   usePermissionList: () => permissions.list,
   useCreateServiceEntry: () => ({ mutate, isPending }),
   useRequestServiceProofUploadUrl: () => ({ mutateAsync: requestProofUrl }),
+  // This semester's first day; `null` is a chapter that never rolled over.
+  useServiceSemesterStart: () => semesterStart.value,
+  useSemesters: () => semestersRead,
+}));
+
+const semestersRefetch = vi.fn(() => Promise.resolve());
+const semestersRead = { refetch: semestersRefetch };
+
+const semesterStart = vi.hoisted(() => ({
+  value: {
+    start: null as string | null | undefined,
+    isError: false,
+    refetch: () => {},
+  },
 }));
 
 /** The viewer's permissions; a member who logs hours unless a test says so. */
@@ -435,6 +449,8 @@ describe("Service hours pull to refresh (#3385)", () => {
     await pull(tree);
     expect(viewerRefetch).toHaveBeenCalledWith({ cancelRefetch: true });
     expect(entriesRefetch).toHaveBeenCalledWith({ cancelRefetch: true });
+    // This semester's read, so a failed "This semester" can be retried (#5579).
+    expect(semestersRefetch).toHaveBeenCalledWith({ cancelRefetch: true });
     act(() => tree.unmount());
   });
 
@@ -533,7 +549,7 @@ describe("Log service hours sheet", () => {
     act(() => stepButton(tree, "Half an hour more").props.onPress());
     act(() => stepButton(tree, "Half an hour more").props.onPress());
     act(() => stepButton(tree, "Half an hour less").props.onPress());
-    expect(screenText(tree)).toContain("1.5");
+    expect(screenText(tree)).toContain("1h 30m");
     act(() => pressable(tree, "Yesterday").props.onPress());
     act(() => submitButton(tree).props.onPress());
 
@@ -715,7 +731,7 @@ describe("Log service hours sheet", () => {
     },
   );
 
-  it("reads one hour as singular to a screen reader", () => {
+  it("reads its value in the shared duration format (#5579)", () => {
     const tree = render();
     const value = () =>
       tree.root.find(
@@ -723,12 +739,12 @@ describe("Log service hours sheet", () => {
           node.props.accessibilityRole === "adjustable" &&
           node.props.accessibilityLabel === "Hours",
       ).props.accessibilityValue.text;
-    expect(value()).toBe("1 hour");
+    expect(value()).toBe("1h");
     act(() => stepButton(tree, "Half an hour more").props.onPress());
-    expect(value()).toBe("1.5 hours");
+    expect(value()).toBe("1h 30m");
     act(() => stepButton(tree, "Half an hour less").props.onPress());
     act(() => stepButton(tree, "Half an hour less").props.onPress());
-    expect(value()).toBe("0.5 hours");
+    expect(value()).toBe("30m");
     act(() => tree.unmount());
   });
 
@@ -982,25 +998,41 @@ describe("Service hours summary and history", () => {
     ...overrides,
   });
 
-  it("leads with approved hours and counts what is pending", () => {
+  afterEach(() => {
+    semesterStart.value = { start: null, isError: false, refetch: () => {} };
+  });
+
+  it("reads this semester, all time and pending as web's panel does (#5579)", () => {
+    semesterStart.value = {
+      start: "2026-10-01",
+      isError: false,
+      refetch: () => {},
+    };
     entries = [
       entry({ id: "a" }),
+      entry({ id: "old", date: "2026-08-10", duration_minutes: 60 }),
       entry({ id: "b", status: "PENDING", duration_minutes: 60 }),
       entry({ id: "c", status: "PENDING", duration_minutes: 60 }),
     ];
     const tree = render();
     const text = screenText(tree);
-    expect(text).toContain("Approved hours");
-    expect(text).toContain("2.5");
-    expect(text).toContain("2 pending");
+    // In order: This semester, All time, Pending.
+    expect(text).toMatch(
+      /This semester\s+2h 30m\s+approved\s+All time\s+3h 30m\s+approved\s+Pending\s+2h\s+2 entries/,
+    );
     expect(text).not.toContain("awaiting review");
     act(() => tree.unmount());
   });
 
-  it("says nothing about pending when nothing is", () => {
+  it("names a semester that couldn't load rather than reading 0", () => {
+    semesterStart.value = {
+      start: undefined,
+      isError: true,
+      refetch: () => {},
+    };
     entries = [entry({})];
     const tree = render();
-    expect(screenText(tree)).not.toMatch(/pending|review/i);
+    expect(screenText(tree)).toContain("Couldn't load");
     act(() => tree.unmount());
   });
 
@@ -1061,8 +1093,7 @@ describe("Log service hours photo proof", () => {
   const PATH_REFUSED = {
     statusCode: 400,
     error: "Bad Request",
-    message:
-      "proof_path must be a storage path within the chapter service-proof folder",
+    message: "proof_path must be a proof file you uploaded in this chapter",
     requestId: "req_path",
   };
 

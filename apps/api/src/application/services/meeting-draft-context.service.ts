@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   STANDARDS_MEETING_TYPE,
+  eventNamesPeople,
   eventOthersInvited,
   readAgendaTabledFrom,
   readMeetingContent,
@@ -295,24 +296,36 @@ function roleSet(ids: readonly string[] | null): string {
 
 /**
  * Who an event invites, as one string: the roles required, invited and
- * left out, and the answer for members holding none of them. Two events
- * with the same key invite the same people by the same rule, and show to
- * the same members. Stored on a suggestion (#5534), so a row is only ever
- * read for an event that invites the same people as when it was written.
+ * left out, the people named one by one (#6304), and the answer for members
+ * holding none of them. Two events with the same key invite the same people
+ * by the same rule, and show to the same members, so one that leaves a
+ * member out never shares minutes or agenda items with one that invites
+ * them. Stored on a suggestion (#5534), so a row is only ever read for an
+ * event that invites the same people as when it was written. The people
+ * parts are added only when the event names someone, so an event that names
+ * nobody keeps the key it had before people existed.
  */
 export function audienceKey(event: Event): string {
-  return [
+  const parts = [
     `r:${roleSet(event.required_role_ids)}`,
     `o:${roleSet(event.optional_role_ids)}`,
     `x:${roleSet(event.excluded_role_ids)}`,
     `e:${eventOthersInvited(event) ? 1 : 0}`,
-  ].join(';');
+  ];
+  if (eventNamesPeople(event)) {
+    parts.push(
+      `pr:${roleSet(event.required_user_ids ?? null)}`,
+      `po:${roleSet(event.optional_user_ids ?? null)}`,
+      `px:${roleSet(event.excluded_user_ids ?? null)}`,
+    );
+  }
+  return parts.join(';');
 }
 
 /**
  * Whether two events invite the same people by the same rule: the same
- * roles required, invited and left out, and the same answer for members
- * holding none of them.
+ * roles required, invited and left out, the same people named, and the same
+ * answer for members holding none of them.
  */
 export function sameAudience(a: Event, b: Event): boolean {
   return audienceKey(a) === audienceKey(b);

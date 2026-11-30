@@ -30,6 +30,10 @@ export type OpenTaskChanges = Partial<
     | 'point_reward'
     | 'proof_kind'
     | 'subtask_titles'
+    | 'scope'
+    | 'scope_id'
+    | 'scope_name'
+    | 'scope_user_ids'
   >
 >;
 

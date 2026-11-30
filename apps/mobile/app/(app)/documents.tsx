@@ -203,7 +203,7 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * One Filters chip beside the search opens one sheet (`FilterSheet`,
  * #5569, from Paul's screen-by-screen critique: two chip rows that ran off
  * the edge, four sheets and a List | Grid switch before the first file). It
- * lists Folder, then web's Filters menu in its order and words, built once in
+ * lists Folder, then web's Filter menu in its order and words, built once in
  * `@repo/hooks/document-filter-rows`: Uploaded by, Date added, File type,
  * Pinned and starred, then Sort apart. What is on shows as removable chips
  * under the search (`ActiveFilterChips`), and the list's heading names the

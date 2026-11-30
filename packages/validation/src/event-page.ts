@@ -86,7 +86,11 @@ export function eventInvitees<T extends EventInviteCandidate>(
   members: readonly T[],
 ): T[] {
   return members.filter((member) => {
-    const attendance = eventAttendanceFor(event, member.role_ids ?? []);
+    const attendance = eventAttendanceFor(
+      event,
+      member.role_ids ?? [],
+      member.user_id,
+    );
     if (attendance.status === "not_invited") return false;
     return attendance.byRole || member.is_alumni !== true;
   });

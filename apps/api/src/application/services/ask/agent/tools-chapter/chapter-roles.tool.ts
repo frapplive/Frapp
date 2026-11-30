@@ -4,6 +4,7 @@ import {
   attendanceFromEvent,
   describeAttendance,
   eventLimitsAudience,
+  eventNamesPeople,
   eventSetsRolesApart,
   isModuleEnabled,
 } from '@repo/validation';
@@ -147,9 +148,18 @@ export class ChapterRolesAgentTool implements AgentReadTool<Args> {
           ? 'Recent events that did not invite everyone the same way:'
           : 'No recent event invited only some members, or set roles apart.',
       );
+      // People named one by one (#6304) read by name; the roster is read
+      // only when a recent event names someone.
+      const personNames = recent.some(eventNamesPeople)
+        ? await this.audience.memberNames(context.chapterId)
+        : new Map<string, string>();
       for (const event of recent) {
         eventRows.push(
-          `- ${quoted(event.name)} on ${longDay(event.start_time, context.timeZone)}: ${describeAttendance(attendanceFromEvent(event), (id) => names.get(id))}`,
+          `- ${quoted(event.name)} on ${longDay(event.start_time, context.timeZone)}: ${describeAttendance(
+            attendanceFromEvent(event),
+            (id) => names.get(id),
+            (id) => personNames.get(id),
+          )}`,
         );
       }
     }

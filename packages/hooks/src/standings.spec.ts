@@ -2,6 +2,8 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   STANDINGS_WINDOWS,
+  drawsRank,
+  rankSpoken,
   rankStandings,
   rollingMonthStart,
   useStandings,
@@ -229,9 +231,24 @@ describe("useStandings", () => {
 
       expect(result.current.totalOf("a")).toBe(150);
       expect(result.current.rankOf("a")).toBe(1);
-      expect(result.current.figure(150)).toBe("2.5 hours");
-      expect(result.current.figure(60)).toBe("1 hour");
+      expect(result.current.figure(150)).toBe("2h 30m");
+      expect(result.current.figure(60)).toBe("1h");
     });
+  });
+
+  it("counts who shares a place, and nobody at 0 (#5579)", () => {
+    reads.serviceAnswer.data = [
+      { user_id: "a", member_name: "A", total_minutes: 90, entry_count: 1 },
+      { user_id: "b", member_name: "B", total_minutes: 60, entry_count: 1 },
+      { user_id: "c", member_name: "C", total_minutes: 60, entry_count: 1 },
+      { user_id: "d", member_name: "D", total_minutes: 0, entry_count: 0 },
+    ];
+    const { result } = renderHook(() => useStandings("service", "all"));
+
+    expect(result.current.tiedOf("a")).toBe(1);
+    expect(result.current.tiedOf("b")).toBe(2);
+    expect(result.current.tiedOf("c")).toBe(2);
+    expect(result.current.tiedOf("d")).toBe(0);
   });
 
   it("numbers nobody at 0 or less, and counts a missing member as 0", () => {
@@ -274,5 +291,21 @@ describe("useStandings", () => {
     expect(reads.service.mock.lastCall?.[1]).toEqual({ enabled: false });
     expect(result.current.isLoading).toBe(false);
     expect(result.current.isError).toBe(false);
+  });
+});
+
+describe("drawsRank and rankSpoken (#5579)", () => {
+  it("draws a shared place once, on its first row", () => {
+    expect(drawsRank(3, null)).toBe(true);
+    expect(drawsRank(3, 1)).toBe(true);
+    expect(drawsRank(3, 3)).toBe(false);
+    expect(drawsRank(null, 3)).toBe(false);
+  });
+
+  it("says the tie on every row", () => {
+    expect(rankSpoken(3, 1)).toBe("ranked 3");
+    expect(rankSpoken(3, 2)).toBe("ranked 3, tied with 1 other");
+    expect(rankSpoken(3, 11)).toBe("ranked 3, tied with 10 others");
+    expect(rankSpoken(null, 0)).toBeNull();
   });
 });

@@ -965,51 +965,66 @@ export function createTenantHarness(
 
   const client = {
     from: jest.fn((table: string) => build(table)),
-    rpc: jest.fn((fn: string, args: Record<string, unknown>) => {
-      rpcCalls.push({ fn, args: clone(args ?? {}) });
-      const canned = options.rpc?.[fn];
-      // A set-returning function can be ordered and paged like a table read
-      // (PostgREST applies both outside the call), so a canned array honours
-      // `.order()` and `.range()`; any other canned value passes through.
-      const orderBy: { column: string; ascending: boolean }[] = [];
-      let range: [number, number] | null = null;
-      const settle = () => {
-        let data = clone(canned?.data ?? null);
-        if (Array.isArray(data)) {
-          let rows = data as Row[];
-          for (const { column, ascending } of [...orderBy].reverse()) {
-            rows = [...rows].sort((left, right) => {
-              const order = compare(
-                readColumn(left, column),
-                readColumn(right, column),
-              );
-              return ascending ? order : -order;
-            });
+    rpc: jest.fn(
+      (
+        fn: string,
+        args: Record<string, unknown>,
+        rpcOptions?: { count?: 'exact' | 'planned' | 'estimated' },
+      ) => {
+        rpcCalls.push({ fn, args: clone(args ?? {}) });
+        const canned = options.rpc?.[fn];
+        // A set-returning function can be ordered and paged like a table read
+        // (PostgREST applies both outside the call), so a canned array honours
+        // `.order()`, `.range()`, `maxRows` and a `count` asked for; any other
+        // canned value passes through.
+        const orderBy: { column: string; ascending: boolean }[] = [];
+        let range: [number, number] | null = null;
+        const settle = () => {
+          let data = clone(canned?.data ?? null);
+          let count: number | null = null;
+          if (Array.isArray(data)) {
+            let rows = data as Row[];
+            for (const { column, ascending } of [...orderBy].reverse()) {
+              rows = [...rows].sort((left, right) => {
+                const order = compare(
+                  readColumn(left, column),
+                  readColumn(right, column),
+                );
+                return ascending ? order : -order;
+              });
+            }
+            if (rpcOptions?.count) count = rows.length;
+            if (range) rows = rows.slice(range[0], range[1] + 1);
+            if (options.maxRows !== undefined)
+              rows = rows.slice(0, options.maxRows);
+            data = rows;
           }
-          if (range) rows = rows.slice(range[0], range[1] + 1);
-          data = rows;
-        }
-        return { data, error: canned?.error ?? null };
-      };
-      const call: Record<string, unknown> = {
-        // A column list on a set-returning function narrows the row; the
-        // canned rows already are whatever the spec says comes back.
-        select: jest.fn(() => call),
-        order: jest.fn((column: string, opts?: { ascending?: boolean }) => {
-          orderBy.push({ column, ascending: opts?.ascending !== false });
-          return call;
-        }),
-        range: jest.fn((from: number, to: number) => {
-          range = [from, to];
-          return call;
-        }),
-        then: (
-          resolve: (v: { data: unknown; error: unknown }) => unknown,
-          reject?: (e: unknown) => unknown,
-        ) => Promise.resolve(settle()).then(resolve, reject),
-      };
-      return call;
-    }),
+          return { data, error: canned?.error ?? null, count };
+        };
+        const call: Record<string, unknown> = {
+          // A column list on a set-returning function narrows the row; the
+          // canned rows already are whatever the spec says comes back.
+          select: jest.fn(() => call),
+          order: jest.fn((column: string, opts?: { ascending?: boolean }) => {
+            orderBy.push({ column, ascending: opts?.ascending !== false });
+            return call;
+          }),
+          range: jest.fn((from: number, to: number) => {
+            range = [from, to];
+            return call;
+          }),
+          then: (
+            resolve: (v: {
+              data: unknown;
+              error: unknown;
+              count: number | null;
+            }) => unknown,
+            reject?: (e: unknown) => unknown,
+          ) => Promise.resolve(settle()).then(resolve, reject),
+        };
+        return call;
+      },
+    ),
   };
 
   const snapshot = () => clone(tables);

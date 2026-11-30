@@ -80,8 +80,9 @@ export interface CheckInOptions {
 function requiredBy(
   event: EventAttendanceFields,
   roleIds: string[],
+  userId: string,
 ): 'role' | 'default' | null {
-  const attendance = attendanceFor(event, roleIds);
+  const attendance = attendanceFor(event, roleIds, userId);
   if (attendance.status !== 'required') return null;
   return attendance.byRole ? 'role' : 'default';
 }
@@ -394,7 +395,7 @@ export class AttendanceService {
         throw new ForbiddenException('You are not a member of this chapter');
       }
 
-      const attendance = attendanceFor(event, member.role_ids);
+      const attendance = attendanceFor(event, member.role_ids, userId);
       if (attendance.status === 'not_invited') {
         logCheckInRefusal('not_invited', userId, options);
         throw new ForbiddenException(
@@ -832,10 +833,10 @@ export class AttendanceService {
   private async invitesForMarking(
     event: Event,
     chapterId: string,
-    member: { role_ids: string[] },
+    member: { user_id: string; role_ids: string[] },
     alumni: AlumniRoleRead,
   ): Promise<boolean> {
-    const attendance = attendanceFor(event, member.role_ids);
+    const attendance = attendanceFor(event, member.role_ids, member.user_id);
     if (attendance.status === 'not_invited') return false;
     if (attendance.byRole) return true;
     if (alumni.id === undefined) {
@@ -1038,7 +1039,7 @@ export class AttendanceService {
     // the visibility rule is a disclosure, not a mismatch. A required member
     // is always an invited one.
     const required = allMembers
-      .map((m) => ({ m, by: requiredBy(event, m.role_ids) }))
+      .map((m) => ({ m, by: requiredBy(event, m.role_ids, m.user_id) }))
       .filter(({ by }) => by !== null);
     // The Alumni role is read only when someone is required by the default,
     // the one case it can drop.
@@ -1051,18 +1052,19 @@ export class AttendanceService {
   }
 
   /**
-   * Whether `event` requires the member holding `roleIds`: the single-member
-   * form of {@link resolveRequiredMembers}, through the same two helpers, so
-   * the member who may send an excuse (#3735) is exactly one the sweep would
-   * mark absent.
+   * Whether `event` requires the member `userId`, holding `roleIds`: the
+   * single-member form of {@link resolveRequiredMembers}, through the same
+   * two helpers, so the member who may send an excuse (#3735) is exactly one
+   * the sweep would mark absent.
    */
   async requiresMember(
     chapterId: string,
     event: EventAttendanceFields,
     roleIds: string[],
+    userId: string,
   ): Promise<boolean> {
     if (!eventRequiresAnyone(event)) return false;
-    const by = requiredBy(event, roleIds);
+    const by = requiredBy(event, roleIds, userId);
     if (by === null) return false;
     const alumniRoleId =
       by === 'default' ? await this.rbac.getAlumniRoleId(chapterId) : null;

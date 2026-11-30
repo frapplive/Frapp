@@ -27,6 +27,7 @@ import {
   useSheetBackgroundStyle,
   useGuardedSheetRef,
   useSheetClose,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { typeRole, useFrappTheme } from "@/lib/theme";
@@ -67,6 +68,7 @@ export const TaskLinkSheet = forwardRef<BottomSheetModal, TaskLinkSheetProps>(
       [tokens, accent],
     );
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const close = useSheetClose(ref);
     const { modalRef, onAnimate, markClosed } = useGuardedSheetRef(ref);
     const [open, setOpen] = useState(false);
@@ -180,6 +182,7 @@ export const TaskLinkSheet = forwardRef<BottomSheetModal, TaskLinkSheetProps>(
         snapPoints={SNAP_POINTS}
         enableDynamicSizing={false}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         keyboardBehavior="interactive"
         backgroundStyle={backgroundStyle}
         handleComponent={SheetGrabber}

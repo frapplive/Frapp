@@ -42,6 +42,7 @@ import {
   SheetBackToClose,
   useSheetClose,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { useChapterBranding } from "@/lib/chapter-branding";
@@ -202,6 +203,7 @@ export const UploadDocumentSheet = forwardRef<
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens, accent);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const requestUploadUrl = useRequestDocumentUploadUrl();
   const confirmUpload = useConfirmDocumentUpload();
 
@@ -460,6 +462,7 @@ export const UploadDocumentSheet = forwardRef<
       <BottomSheetModal
         ref={ref}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         enableDynamicSizing
         keyboardBehavior="interactive"
         backgroundStyle={backgroundStyle}

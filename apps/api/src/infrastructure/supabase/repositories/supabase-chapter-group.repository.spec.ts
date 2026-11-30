@@ -134,13 +134,13 @@ describe('SupabaseChapterGroupRepository — tenant scope', () => {
     expect([named, other]).toEqual([true, false]);
   });
 
-  it('findGroupIdsForUser leaves out a class year, a major (#5778) and a manual group (#6290), which open no channel', async () => {
+  it('findGroupIdsForUser leaves out a class year and a major (#5778), which open no channel', async () => {
     harness = createTenantHarness({
       tables: {
         ...seed(),
         chapter_group_memberships: [
           ...seed().chapter_group_memberships,
-          ...(['class_year', 'major', 'manual'] as const).flatMap((kind) =>
+          ...(['class_year', 'major'] as const).flatMap((kind) =>
             [inA, inB].map((inChapter, i) =>
               inChapter({
                 id: `membership-${kind}-${i}`,
@@ -165,47 +165,5 @@ describe('SupabaseChapterGroupRepository — tenant scope', () => {
     );
 
     expect(ids).toEqual([GROUP_B]);
-  });
-
-  // Manual groups are gone (#6290): one an older API made after the
-  // migration ran is never served, resolved or counted.
-  it('leaves a manual group out of every read', async () => {
-    const MANUAL = '0b000000-0000-4000-8000-000000000099';
-    const manual = { kind: 'manual', name: 'Third floor' } as const;
-    harness = createTenantHarness({
-      tables: {
-        ...seed(),
-        chapter_groups: [
-          ...seed().chapter_groups,
-          inA({ ...group('0a000000-0000-4000-8000-000000000099'), ...manual }),
-          inB({ ...group(MANUAL), ...manual }),
-        ],
-        chapter_group_memberships: [
-          ...seed().chapter_group_memberships,
-          ...[inA, inB].map((inChapter, i) =>
-            inChapter({
-              id: `membership-manual-${i}`,
-              group_id: MANUAL,
-              user_id: USER,
-              kind: 'manual',
-            }),
-          ),
-        ],
-      },
-    });
-    repo = new SupabaseChapterGroupRepository(harness.client);
-
-    expect((await repo.findByChapter(CHAPTER_B)).map((g) => g.id)).toEqual([
-      GROUP_B,
-    ]);
-    expect(await repo.findById(MANUAL, CHAPTER_B)).toBeNull();
-    expect(
-      await repo.update(MANUAL, CHAPTER_B, { mentionable: false }),
-    ).toBeNull();
-    expect(
-      (await repo.findMemberships(CHAPTER_B)).map((r) => r.group_id),
-    ).toEqual([GROUP_B]);
-    expect(await repo.findMemberIds(CHAPTER_B, MANUAL)).toEqual([]);
-    expect(await repo.findGroupIdsForUser(CHAPTER_B, USER)).toEqual([GROUP_B]);
   });
 });

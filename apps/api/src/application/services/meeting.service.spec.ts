@@ -153,7 +153,11 @@ describe('MeetingService', () => {
   // The event read rule as `EventService` applies it (`isEventVisibleTo`).
   const sees = (userId: string, row: Event) =>
     has(userId, 'events:update') ||
-    isInvited(row, MEMBERS.find((m) => m.user_id === userId)?.role_ids ?? []);
+    isInvited(
+      row,
+      MEMBERS.find((m) => m.user_id === userId)?.role_ids ?? [],
+      userId,
+    );
 
   beforeEach(() => {
     events = new Map([
@@ -1433,6 +1437,44 @@ describe('MeetingService', () => {
         service.delete(CHAPTER, 'mtg-1', SECRETARY),
       ).rejects.toBeInstanceOf(ForbiddenException);
       await service.delete(CHAPTER, 'mtg-1', PRESIDENT);
+      expect(rows.has('mtg-1')).toBe(false);
+    });
+
+    // What the cascade can't reach, an uploaded minutes file (#6313), goes
+    // through these listeners, on both ways a delete is allowed.
+    it('tells its deleted listeners after an author throws away their draft, and after a delete', async () => {
+      const told: string[] = [];
+      service.onMinutesDeleted(async ({ chapterId, meetingId }) => {
+        expect(rows.has(meetingId)).toBe(false);
+        told.push(`${chapterId}:${meetingId}`);
+      });
+      rows.set('mtg-1', meeting());
+      await service.delete(CHAPTER, 'mtg-1', SECRETARY);
+      rows.set(
+        'mtg-2',
+        meeting({
+          id: 'mtg-2',
+          status: 'posted',
+          posted_at: '2026-11-10T03:00:00.000Z',
+        }),
+      );
+      await service.delete(CHAPTER, 'mtg-2', PRESIDENT);
+      expect(told).toEqual([`${CHAPTER}:mtg-1`, `${CHAPTER}:mtg-2`]);
+    });
+
+    it('tells no listener of a delete it refuses, and a failing listener never fails the delete', async () => {
+      const listener = jest.fn(() => Promise.reject(new Error('storage down')));
+      service.onMinutesDeleted(listener);
+      rows.set(
+        'mtg-1',
+        meeting({ status: 'posted', posted_at: '2026-11-10T03:00:00.000Z' }),
+      );
+      await expect(
+        service.delete(CHAPTER, 'mtg-1', SECRETARY),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(listener).not.toHaveBeenCalled();
+      await service.delete(CHAPTER, 'mtg-1', PRESIDENT);
+      expect(listener).toHaveBeenCalledTimes(1);
       expect(rows.has('mtg-1')).toBe(false);
     });
   });

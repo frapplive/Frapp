@@ -8,10 +8,9 @@
  * - {@link formatMinutesExact} — no rounding; interpolates the number as-is.
  *   Web chat's hours card and the API's service-entry text.
  * - {@link formatMinutesRounded} — `Math.max(0, Math.round(minutes))`.
- *   Web's service and study hours (moved here 2026-11-05) and mobile's service
- *   hours, so those read the same total on either app. Mobile's study screen
- *   still formats its own way (`apps/mobile/lib/study/format.ts`, "2.1 hrs";
- *   #3420).
+ *   The one format for a study or service duration or total on both apps
+ *   (#5579): sessions, weeks, the service stats and stepper, the Directory's
+ *   hours standing, the profile's figures. "1h 5m", never "1.1 hrs" or "1.5 h".
  *
  * Do not fold either into {@link formatPaddedStopwatch} / {@link formatTimer}
  * or into {@link formatLocaleDateTime}.

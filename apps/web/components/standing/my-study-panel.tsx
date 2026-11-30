@@ -2,12 +2,7 @@
 
 import { useMemo } from "react";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
-import {
-  formatServiceHours,
-  useGeofences,
-  usePermissionList,
-  useStudySessions,
-} from "@repo/hooks";
+import { useGeofences, usePermissionList, useStudySessions } from "@repo/hooks";
 import { can } from "@repo/validation";
 import { formatDayTimeRange, formatMinutesRounded } from "@repo/formatting";
 import { Badge } from "@/components/ui/badge";
@@ -109,9 +104,8 @@ export function MyStudyPanel({ onClose }: { onClose: () => void }) {
         <StandingStat
           label="All time"
           value={
-            query.isPending || failed ? "–" : formatServiceHours(totalMinutes)
+            query.isPending || failed ? "–" : formatMinutesRounded(totalMinutes)
           }
-          detail={query.isPending || failed ? null : "hours"}
         />
       </dl>
       <section aria-labelledby="my-study-sessions" className="space-y-2">

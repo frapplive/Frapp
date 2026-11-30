@@ -16,6 +16,7 @@ import {
   useSheetClose,
   useSheetVisit,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import {
   createReasonStyles,
@@ -55,6 +56,7 @@ export function DeclineExtensionSheet({
   const { accent } = useChapterBranding();
   const styles = createReasonStyles(tokens, accent);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const ref = useRef<BottomSheetModal>(null);
   const closeSheet = useSheetClose(ref);
   const { onAnimate, markClosed, dismiss, visit, isSameVisit } =
@@ -118,6 +120,7 @@ export function DeclineExtensionSheet({
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       keyboardBehavior="interactive"
       backgroundStyle={backgroundStyle}

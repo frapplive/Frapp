@@ -23,7 +23,7 @@ the [board-health report](#board-health-report) is written.
 The shared contract is
 [`routines.md` → Shared ownership boundary](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines)
 and [→ Tracker access](../../../docs/ci-cd/routines.md#tracker-access-shared-by-all-routines):
-GitHub MCP only (stop and report if it's unavailable), no product code. Triage organizes the
+the harness's GitHub tools, no product code. Triage organizes the
 whole inbox, whoever filed it, but destroys only what agents own.
 
 - **Organize (any `triage` item):** fill an absent priority label, add an `Estimate:` line,

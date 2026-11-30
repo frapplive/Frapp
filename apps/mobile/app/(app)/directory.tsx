@@ -21,6 +21,9 @@ import {
   useStandings,
   useViewerUserId,
   DEFAULT_STANDINGS_WINDOW,
+  drawsRank,
+  rankSpoken,
+  tieWords,
   type MemberAvatarTint,
   type StandingsMetric,
 } from "@repo/hooks";
@@ -64,6 +67,7 @@ import {
   FloatingCreateButton,
 } from "@/components/floating-create-button";
 import { gutterBleed, usePressFeedback } from "@/components/list-section";
+import { AddressedHighlight } from "@/components/addressed-highlight";
 import { InlineNote } from "@/components/inline-note";
 import { screenTitleStyle } from "@/components/screen-shell";
 import {
@@ -204,7 +208,14 @@ type DirectorySort = "name" | "order" | "points" | "service";
 export interface RowStanding {
   /** `null` for a member with nothing in the period: unnumbered. */
   rank: number | null;
-  /** The period's total, as text: "45 points", "2.5 hours". */
+  /** How many share that place, them included (1 alone, 0 unranked). */
+  tied: number;
+  /**
+   * Whether this row draws its number: only the first row of a shared place
+   * does, so a tie reads "#3" once (#5579). Every row still says it aloud.
+   */
+  showsRank: boolean;
+  /** The period's total, as text: "45 points", "2h 30m". */
   figure: string;
   /** The period, for a screen reader: "This semester". */
   period: string;
@@ -591,10 +602,18 @@ export default function DirectoryScreen() {
   ]);
   const standingsWaiting =
     !!standingsMetric && (standings.isLoading || standings.isError);
-  const standingOf = (userId: string): RowStanding | undefined =>
+  const standingOf = (
+    userId: string,
+    previousUserId: string | null,
+  ): RowStanding | undefined =>
     standingsMetric
       ? {
           rank: standings.rankOf(userId),
+          tied: standings.tiedOf(userId),
+          showsRank: drawsRank(
+            standings.rankOf(userId),
+            previousUserId === null ? null : standings.rankOf(previousUserId),
+          ),
           figure: standings.figure(standings.totalOf(userId)),
           period: periodLabel,
           isViewer: userId === viewerUserId,
@@ -863,10 +882,13 @@ export default function DirectoryScreen() {
                 <View style={styles.emptyWrap}>{renderBody()}</View>
               )
             }
-            renderItem={({ item }) => (
+            renderItem={({ item, index }) => (
               <MemberRow
                 row={item}
-                standing={standingOf(item.userId)}
+                standing={standingOf(
+                  item.userId,
+                  index > 0 ? (rows[index - 1]?.userId ?? null) : null,
+                )}
                 reach={rowReach(item.userId)}
                 avatarTint={avatarTintFor(item.userId)}
                 onPress={() =>
@@ -915,7 +937,7 @@ export function memberPressLabel(
   standing?: RowStanding,
 ): string {
   return [
-    standing?.rank ? `Ranked ${standing.rank}` : null,
+    standing ? capitalize(rankSpoken(standing.rank, standing.tied)) : null,
     `View ${row.displayName}'s profile${standing?.isViewer ? ", you" : ""}`,
     standing ? `${standing.figure}, ${standing.period.toLowerCase()}` : null,
     presence.status ? presenceLabel(presence.status) : null,
@@ -957,6 +979,10 @@ export function MemberRow({
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const feedback = usePressFeedback();
+  // Your own row on a standing wears the accent (#5579; `foundations.md` §
+  // Where the accent goes, 8): chat's mark for a message that addresses you.
+  const ownRow = !!standing?.isViewer;
+  const [pressed, setPressed] = useState(false);
 
   return (
     <Pressable
@@ -973,12 +999,19 @@ export function MemberRow({
       android_ripple={onPress ? feedback.ripple : undefined}
       style={({ pressed }) => [
         styles.row,
-        onPress ? feedback.lift(pressed) : null,
+        onPress && !ownRow ? feedback.lift(pressed) : null,
       ]}
+      // The own row's press feedback is its mark dimming (`AddressedHighlight`):
+      // the surface lift would paint over the accent.
+      onPressIn={ownRow ? () => setPressed(true) : undefined}
+      onPressOut={ownRow ? () => setPressed(false) : undefined}
     >
+      {ownRow ? (
+        <AddressedHighlight pressed={pressed} testID="directory-own-row" />
+      ) : null}
       {standing ? (
         <Text style={styles.rowRank}>
-          {standing.rank === null ? "" : `#${standing.rank}`}
+          {standing.showsRank ? `#${standing.rank}` : ""}
         </Text>
       ) : null}
       <AvatarWithPresence
@@ -1024,6 +1057,10 @@ export function MemberRow({
           ]}
         >
           {standing.figure}
+          {/* The tie once, on the row that carries its place (#5579). */}
+          {standing.showsRank && tieWords(standing.tied)
+            ? ` · ${tieWords(standing.tied)}`
+            : null}
         </Text>
       ) : null}
       {reach ? (
@@ -1238,4 +1275,8 @@ function createStyles(tokens: SignetTokens) {
       paddingTop: tokens.spacing.md,
     },
   });
+}
+
+function capitalize(text: string | null): string | null {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : null;
 }

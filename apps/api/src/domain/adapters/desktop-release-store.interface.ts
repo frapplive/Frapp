@@ -1,8 +1,10 @@
 export const DESKTOP_RELEASE_STORE = 'DESKTOP_RELEASE_STORE';
 
 /**
- * The store could not answer: this API has no access to the bucket (staging,
- * a laptop, CI), or Google refused or timed out. `reason` is short and
+ * The store could not answer: this API has no access to its bucket (a laptop,
+ * CI, or a deployment whose bucket or grants `scripts/gcp/desktop-downloads.sh`
+ * has not made yet), or Google refused or timed out. On staging or production
+ * it is a fault to look into, never the expected answer. `reason` is short and
  * low-cardinality, for the log; it never carries a token or a URL.
  */
 export class DesktopReleaseStoreError extends Error {

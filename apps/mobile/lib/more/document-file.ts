@@ -54,12 +54,24 @@ export function documentFile(
 ): { name: string; mimeType: string } | null {
   if (!payload || typeof payload !== "object") return null;
   const row = payload as Record<string, unknown>;
-  const storagePath = str(row, "storage_path");
+  return fileNameAndType(
+    str(row, "content_type"),
+    str(row, "storage_path"),
+    str(row, "title"),
+  );
+}
+
+/** `documentFile`'s rule, from the three facts it reads. */
+function fileNameAndType(
+  contentType: string | null | undefined,
+  storagePath: string | null | undefined,
+  title: string | null | undefined,
+): { name: string; mimeType: string } | null {
   const storedName = storagePath?.split("/").pop() ?? "";
 
   const { groupType } = classifyFile({
-    content_type: str(row, "content_type"),
-    storage_path: storagePath,
+    content_type: contentType ?? null,
+    storage_path: storagePath ?? null,
   });
   let extension = groupType ? EXTENSION_BY_TYPE.get(groupType) : undefined;
   let mimeType = groupType;
@@ -71,8 +83,7 @@ export function documentFile(
   }
   if (!mimeType) return null;
 
-  const stem =
-    safeFileStem(storedName) || safeFileStem(str(row, "title") ?? "");
+  const stem = safeFileStem(storedName) || safeFileStem(title ?? "");
   return { name: `${stem || "document"}.${extension}`, mimeType };
 }
 
@@ -101,5 +112,33 @@ export async function shareDocumentFile(
       dialogTitle: title ?? "Open document",
       shouldPresent,
     },
+  );
+}
+
+/**
+ * A file on the `document` list that isn't a Documents read, by its own
+ * name, type and forced-download link, through the same naming and share
+ * sheet: a meeting's uploaded minutes (#6313). False when there was nothing
+ * to open or it couldn't be downloaded or shared.
+ */
+export async function shareNamedFile(
+  file: {
+    key: string;
+    url: string;
+    fileName: string;
+    contentType: string;
+  },
+  shouldPresent: () => boolean,
+): Promise<boolean> {
+  const named = fileNameAndType(file.contentType, file.fileName, file.fileName);
+  if (!named) return false;
+  return shareRemoteFile(
+    {
+      key: file.key,
+      url: file.url,
+      name: named.name,
+      mimeType: named.mimeType,
+    },
+    { folder: "documents", dialogTitle: file.fileName, shouldPresent },
   );
 }

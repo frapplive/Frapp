@@ -1,8 +1,8 @@
 name: Desktop build
 
-# Packages the desktop shell (apps/desktop, ADR-29) on each OS it ships for,
-# so a change that breaks packaging fails on its PR, and attaches the
-# installers to the run for trying by hand. These are unsigned and never
+# Packages both desktop apps, Frapp and Frapp Staging (apps/desktop, ADR-29),
+# on each OS they ship for, so a change that breaks packaging fails on its PR,
+# and attaches the installers to the run for trying by hand. These are unsigned and never
 # update themselves (the signed ones come from desktop-release.yml): macOS
 # asks to confirm the first open (System Settings, Privacy & Security, Open
 # Anyway), and Windows SmartScreen needs More info, then Run anyway.
@@ -49,11 +49,11 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            artifact: "apps/desktop/release/*.dmg"
+            ext: dmg
           - os: windows-latest
-            artifact: "apps/desktop/release/*.exe"
+            ext: exe
           - os: ubuntu-latest
-            artifact: "apps/desktop/release/*.AppImage"
+            ext: AppImage
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -65,17 +65,55 @@ jobs:
         with:
           install: ci
 
-      - name: Package
+      - name: Package Frapp
         shell: bash
         env:
           # Unsigned on purpose: don't let electron-builder go looking for a certificate.
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-        run: npm run dist -w apps/desktop
+        run: |
+          npm run dist -w apps/desktop
+          test "$(node -p "require('./apps/desktop/dist/variant.json').name")" = production
 
-      - name: Upload installer
+      # Into its own folder, so the two apps' files can be told apart below.
+      - name: Package Frapp Staging
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm run dist:staging -w apps/desktop -- -c.directories.output=release-staging
+          test "$(node -p "require('./apps/desktop/dist/variant.json').name")" = staging
+
+      # The update route serves only names shaped like this (SERVED_FILE in
+      # scripts/ci/desktop-publish.mjs), and the release workflow looks for
+      # these installers. The names come from electron-builder on each OS, so
+      # this is the one place they are checked against a real build.
+      - name: Check each app's files carry its own name
+        shell: bash
+        working-directory: apps/desktop
+        env:
+          EXT: ${{ matrix.ext }}
+        run: |
+          check() { # <folder> <name pattern> <forbidden pattern>
+            local found=0 file name
+            for file in "$1"/*."$EXT" "$1"/*.zip; do
+              [ -e "$file" ] || continue
+              name="$(basename "$file")"
+              echo "$1: $name"
+              [[ "$name" =~ $2 ]] || { echo "::error::$name is not named for its app."; exit 1; }
+              if [ -n "$3" ] && [[ "$name" =~ $3 ]]; then echo "::error::$name carries the other app's name."; exit 1; fi
+              found=1
+            done
+            [ "$found" = 1 ] || { echo "::error::$1 holds no .$EXT file."; exit 1; }
+          }
+          check release '^Frapp-[A-Za-z0-9.-]+$' '^Frapp-Staging-'
+          check release-staging '^Frapp-Staging-[A-Za-z0-9.-]+$' ''
+
+      - name: Upload installers
         uses: actions/upload-artifact@v7
         with:
           name: frapp-desktop-${{ runner.os }}
-          path: ${{ matrix.artifact }}
+          path: |
+            apps/desktop/release/*.${{ matrix.ext }}
+            apps/desktop/release-staging/*.${{ matrix.ext }}
           if-no-files-found: error
           retention-days: 14

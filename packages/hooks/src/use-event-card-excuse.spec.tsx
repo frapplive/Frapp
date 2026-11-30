@@ -18,6 +18,7 @@ import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 vi.mock("./use-chapters", () => ({ useListChapters: vi.fn() }));
 vi.mock("./use-roles", () => ({ useRoles: vi.fn() }));
+vi.mock("./use-user", () => ({ useViewerUserId: () => "viewer-1" }));
 
 const NOW = new Date("2026-11-13T12:00:00.000Z");
 

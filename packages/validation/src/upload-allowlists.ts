@@ -162,6 +162,8 @@ export const DOCUMENT_UPLOAD_SURFACES = [
   "documents",
   "backwork",
   "chat",
+  // A meeting's uploaded minutes (#6313), stored in the documents bucket.
+  "minutes",
 ] as const;
 
 type MimeBinding = {

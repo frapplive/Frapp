@@ -10,7 +10,7 @@ const KEPT = ["task", RELEASED_PARAM, ASSIGNED_PARAM] as const;
  *
  * The phone's Tasks screen folded into Activity, as web's Tasks page did:
  * the member's own tasks are To do's rows and Up for grabs is a card of
- * Mine, the chapter's tasks are Everyone's, and the points line is on You.
+ * Mine, the chapter's tasks are Everyone's, and the rank is You's Points gauge.
  * The route stays registered (`app/(app)/_layout.tsx` is frozen) so an old
  * link, a push from an older server, or a `frapp://tasks` link still lands:
  * `?task=<id>` opens that task's screen over Activity, and `?released=` and

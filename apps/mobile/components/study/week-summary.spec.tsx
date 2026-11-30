@@ -37,13 +37,16 @@ const meter = (tree: ReactTestRenderer) =>
 
 /**
  * s10's THIS WEEK line (#1062): the week's real total, and, only when the
- * chapter sets the member a weekly goal, "of 6.0 hrs" with a meter.
+ * chapter sets the member a weekly goal, "of 6h" with a meter, in the shared
+ * duration format (#5579).
  */
 describe("the Study screen's week summary", () => {
   it("draws no meter and no goal when the chapter sets none", () => {
     const tree = render(<WeekSummary minutes={150} sessionCount={2} />);
-    expect(spoken(tree)).toBe("2.5 hours this week across 2 sessions");
-    expect(screenText(tree)).not.toContain("of");
+    expect(spoken(tree)).toBe("2h 30m this week across 2 sessions");
+    expect(screenText(tree)).toContain("2h 30m");
+    expect(screenText(tree)).toContain(" · 2 sessions");
+    expect(screenText(tree)).not.toContain(" of ");
     expect(meter(tree)).toHaveLength(0);
   });
 
@@ -52,9 +55,10 @@ describe("the Study screen's week summary", () => {
       <WeekSummary minutes={270} sessionCount={3} goalMinutes={360} />,
     );
     expect(spoken(tree)).toBe(
-      "4.5 of 6.0 study hours this week, across 3 sessions",
+      "4h 30m of 6h of study this week, across 3 sessions",
     );
-    expect(screenText(tree)).toContain("of 6.0 hrs · 3 sessions");
+    expect(screenText(tree)).toContain("4h 30m");
+    expect(screenText(tree)).toContain(" of 6h · 3 sessions");
     const [track] = meter(tree);
     const fill = track!.findAll(
       (node) => typeof node.type === "string" && node !== track,
@@ -70,7 +74,7 @@ describe("the Study screen's week summary", () => {
     const tree = render(
       <WeekSummary minutes={500} sessionCount={4} goalMinutes={360} />,
     );
-    expect(spoken(tree)).toContain("8.3 of 6.0 study hours");
+    expect(spoken(tree)).toContain("8h 20m of 6h of study");
     const [track] = meter(tree);
     const fill = track!.findAll(
       (node) => typeof node.type === "string" && node !== track,

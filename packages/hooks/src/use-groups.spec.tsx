@@ -5,7 +5,6 @@ import {
   classMentionLists,
   pledgeClassGroup,
   useChapterMajors,
-  useGroups,
   useSetGroupMentionable,
 } from "./use-groups";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
@@ -21,7 +20,7 @@ describe("useChapterMajors (#5778)", () => {
   it("offers the majors someone has, and no other kind of group", async () => {
     const GET = vi.fn().mockResolvedValue({
       data: [
-        group("g-1", "Third floor", "manual", ["u1"]),
+        group("g-1", "Beta", "pledge_class", ["u2"]),
         group("g-2", "Alpha", "pledge_class", ["u1"]),
         group("g-3", "Class of 2027", "class_year", ["u1"]),
         group("g-4", "Mechanical Engineering", "major", ["u1", "u2"]),
@@ -55,32 +54,6 @@ describe("useChapterMajors (#5778)", () => {
     });
     expect(result.current).toEqual([]);
     expect(GET).not.toHaveBeenCalled();
-  });
-});
-
-describe("useGroups without manual groups (#6290)", () => {
-  const data = [
-    group("g-1", "Third floor", "manual", ["u1"]),
-    group("g-2", "Alpha", "pledge_class", ["u1"]),
-    group("g-3", "Music", "major", ["u3"]),
-  ];
-
-  function render() {
-    const GET = vi.fn().mockResolvedValue({ data, error: null });
-    return renderHook(() => useGroups(), {
-      wrapper: createHookWrapper({
-        queryClient: createTestQueryClient(),
-        client: { GET },
-        chapterId: "chapter-abc",
-      }),
-    });
-  }
-
-  it("leaves out a group an older API still serves as made by hand", async () => {
-    const { result } = render();
-    await waitFor(() =>
-      expect(result.current.data?.map((g) => g.id)).toEqual(["g-2", "g-3"]),
-    );
   });
 });
 

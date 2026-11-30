@@ -73,7 +73,8 @@ export type ChapterGroupView = ChapterGroup & { member_ids: string[] };
  *
  * Manual groups are gone (Paul, 2026-11-30, #6290): a role with no
  * permissions does the same job. `20261130024358_remove_manual_groups.sql`
- * deletes them, and the repository never reads one.
+ * deleted them, and `20261130163446_remove_manual_group_schema.sql` dropped
+ * the kind.
  */
 @Injectable()
 export class ChapterGroupService {
@@ -90,8 +91,7 @@ export class ChapterGroupService {
    * answers 410 Gone as the other group writes do, so a phone build in a
    * store hears what to do instead; the same name sent back unchanged is not
    * a change. An id that is no such group in this chapter (a pledge class
-   * deleted mid-flip; a manual group, which the repository never reads)
-   * answers 404 with plain words.
+   * deleted mid-flip) answers 404 with plain words.
    *
    * Audited as `chapter_group_mention_updated` when the ping switch moved,
    * else `chapter_group_color_updated`, with the group's name and kind
@@ -177,10 +177,9 @@ export function withMembers(
     members.set(group_id, set);
   }
   const order: Record<ChapterGroup['kind'], number> = {
-    manual: 0,
-    pledge_class: 1,
-    class_year: 2,
-    major: 3,
+    pledge_class: 0,
+    class_year: 1,
+    major: 2,
   };
   return [...groups]
     .sort(
