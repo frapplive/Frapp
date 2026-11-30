@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   type QueryClient,
   useMutation,
@@ -875,4 +875,41 @@ export function useUpdateUserSettings() {
       queryClient.invalidateQueries({ queryKey: userSettingsKey });
     },
   });
+}
+
+/** The settings that are one on-or-off switch, each `true` by default. */
+type UserSettingSwitch = "read_receipts" | "autoplay_gifs";
+
+/**
+ * One on-or-off switch from the member's settings, for a Settings row: its
+ * value (`true`, the server's default, until the read answers), whether the
+ * read has answered, and how to flip it. A change is optimistic
+ * (`useUpdateUserSettings`), and a failure rolls back and shows in `failed`.
+ *
+ * `afterSave` runs once the save settles either way. It rides the promise,
+ * not a per-call `onSettled`, which TanStack skips once the calling screen
+ * unmounts, and a member often leaves Settings before the save answers.
+ */
+export function useUserSettingSwitch(
+  field: UserSettingSwitch,
+  afterSave?: () => void,
+) {
+  const settings = useUserSettings();
+  const update = useUpdateUserSettings();
+  const { mutateAsync } = update;
+  const setEnabled = useCallback(
+    (next: boolean) => {
+      void mutateAsync({ [field]: next })
+        .catch(() => undefined)
+        .finally(() => afterSave?.());
+    },
+    [mutateAsync, field, afterSave],
+  );
+  return {
+    enabled: settings.data?.[field] ?? true,
+    ready: settings.data !== undefined,
+    setEnabled,
+    pending: update.isPending,
+    failed: update.isError,
+  };
 }

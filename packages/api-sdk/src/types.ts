@@ -9502,6 +9502,8 @@ export interface components {
             custom_status_expires_at: string | null;
             /** @description Read receipts on direct messages (#5519). `true` until the member turns them off. */
             read_receipts: boolean;
+            /** @description Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped. */
+            autoplay_gifs: boolean;
         };
         UpdateUserSettingsDto: {
             /** @description Quiet hours start (HH:mm format, e.g. 22:00). Pass null or an empty string to clear. */
@@ -9534,6 +9536,8 @@ export interface components {
             custom_status_expires_at?: string | null;
             /** @description Read receipts on direct messages (#5519). Off is two-way: the member's reads are not reported to anyone, and they are told about no one's. Null or absent leaves it as it is. */
             read_receipts?: boolean;
+            /** @description Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is. */
+            autoplay_gifs?: boolean;
         };
         EventAttendancePicksDto: {
             /** @description Role ids and `tier:<role tier id>` entries that must attend. */

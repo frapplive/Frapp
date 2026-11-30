@@ -405,6 +405,15 @@ export class UpdateUserSettingsDto {
   @IsOptional()
   @IsStrictBoolean()
   read_receipts?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device\'s reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is.',
+    type: Boolean,
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  autoplay_gifs?: boolean;
 }
 
 /**
@@ -484,4 +493,11 @@ export class UserSettingsDto implements UserSettingsValues {
     type: Boolean,
   })
   read_receipts: boolean;
+
+  @ApiProperty({
+    description:
+      'Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped.',
+    type: Boolean,
+  })
+  autoplay_gifs: boolean;
 }

@@ -8,6 +8,7 @@ export * from "./activity-rows";
 export * from "./activity-snooze";
 export * from "./activity-standing";
 export * from "./ask-starter";
+export * from "./autoplay-gifs";
 export * from "./calendar-birthdays";
 export * from "./calendar-tasks";
 export * from "./calendar-time-grid";

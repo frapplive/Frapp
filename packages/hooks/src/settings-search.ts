@@ -1017,6 +1017,15 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     phone: { screen: "/preferences", page: "chat", anchor: "chat-density" },
   },
   {
+    id: "autoplay-gifs",
+    label: "Play GIFs automatically",
+    area: "personal",
+    section: "Chat",
+    keywords: ["gif", "animation", "autoplay", "motion", "animated"],
+    web: { page: "chat", anchor: "autoplay-gifs" },
+    phone: { screen: "/preferences", page: "chat", anchor: "autoplay-gifs" },
+  },
+  {
     id: "read-receipts",
     label: "Read receipts",
     area: "personal",

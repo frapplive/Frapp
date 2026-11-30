@@ -1282,6 +1282,10 @@ Tenor, which most apps used, shut its API down on 2026-06-30; Discord moved to K
   On the phone (iOS Reduce Motion, Android Remove animations) a tap plays it and a second tap pauses it; a long press still opens the message's actions.
   Turning the setting on stills a playing GIF.
   The GIF picker's results hold still for these members too: on web each plays while hovered or focused; on the phone a tap sends, so they stay still.
+  Changed in #PRNUM by gampheadband, 2026-11-30: GIFs play regardless of the OS setting; a member turns them still with Play GIFs automatically.
+  The switch is on by default and kept on the account (`user_settings.autoplay_gifs`, served by `GET` and `PATCH /v1/settings`), so it follows the member to every device; it sits under Settings → Chat → GIFs on both apps, as Discord keeps its "Automatically play GIFs" apart from its Reduced Motion setting.
+  Turned off, every GIF above behaves as this bullet first described, in threads, replies, thread replies, forwards and the picker; turning it off stills a playing GIF.
+  Until the settings read answers, GIFs play, the server's default.
 - **Not yet.**
   Phones on builds from before GIFs draw a GIF message as an empty one until they update.
 
