@@ -640,7 +640,11 @@ describe('CreateTaskActTool', () => {
     // action's own draft: what the card would hold.
     let drafted: unknown = null;
     const [front] = actProposeTools([tool], {
-      proposePlanned: async (_input: unknown, _name: string, planned: ActPlan) => {
+      proposePlanned: async (
+        _input: unknown,
+        _name: string,
+        planned: ActPlan,
+      ) => {
         drafted = await tool.draft(planned, toolContext(['tasks:manage']));
         return { status: 'refused' } as ActOutcome;
       },
@@ -665,14 +669,21 @@ describe('CreateTaskActTool', () => {
     });
 
     // Accepted as proposed: the task is made with no due date.
-    const create = jest.fn(async (input: object) => ({ id: 'task-1', ...input }));
+    const create = jest.fn(async (input: object) => ({
+      id: 'task-1',
+      ...input,
+    }));
     const kind = new TaskSuggestionKind({ create } as never, {} as never);
     const payload = kind.normalizeProposal(
       (drafted as { payload: Record<string, unknown> }).payload,
     );
     expect(payload).not.toBeNull();
     expect(() => kind.assertAcceptable(payload!)).not.toThrow();
-    await kind.commit({ chapterId: CHAPTER, userId: OFFICER, payload: payload! });
+    await kind.commit({
+      chapterId: CHAPTER,
+      userId: OFFICER,
+      payload: payload!,
+    });
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Clean the kitchen',

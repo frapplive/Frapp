@@ -868,6 +868,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
     Ask reads the chapter's roles, tiers and groups (`chapter_roles` with `for_card task`) before it names one; a name that is none of them, or could be two, makes no card, and Ask is told to read the list again. A From the member is not in is left off, and a task up for grabs is from nobody.
     The card names everyone it reaches and its points, proof, steps and From, before and after it is decided; its Who is the task form's Who picker on both.
     _(Changed by pdcarlson, 2026-11-22: until then a task card was for one member only, and its points, proof, steps and From could not be set from Ask.)_
+    A task asked for with no day, or with "no deadline", is proposed with **No due date**, as a member can make one by hand ([tasks.md](tasks.md)), and Ask does not ask for a day it wasn't given; one up for grabs still needs a day, which the card asks for (#6310, 2026-11-30).
   - **Put one event, or a repeating series, on the calendar** (`events:create`), inviting whom the event is for.
     A series is weekly, every other week or monthly, on the first meeting's weekday or day of the month, as long as the event form's own default (13 meetings weekly or every other week, 7 monthly), and the card says so ("Every Sunday until February 7, 2027", with "13 times" under it).
     Who is invited is decided per event, in the chapter's own role and tier names, and the card's people row says it ("Cabinet required, nobody else invited") (#5853).
@@ -958,6 +959,30 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
 > the hourly points limit is kept and a larger change is refused whole;
 > an event card is confirmed or cancelled, not edited;
 > and the two model calls use the same model as Ask's planner, which the bake-off has not graded for this task.
+
+### What Frapp AI can do to a task or an event
+
+Paul, 2026-11-30 (#6311, relayed by Shawn): Frapp AI should be able to do anything a member could do to a task or an event in the same place, and keep up when those change.
+It acts with the asking member's permissions, so matching a member never widens what anyone may do.
+Where this stands, action by action; the field-by-field record, and the guard that fails CI when a task or event field or route is added without an entry, is [`ai-parity.spec.ts`](../../apps/api/src/application/services/act/ai-parity.spec.ts).
+
+| What a member can do | Route | Frapp AI |
+| --- | --- | --- |
+| Make a task: title, details, one member, several, or a role, tier or group, each or one claiming it, due day and time or none, points, proof, steps, From | `POST /v1/tasks` | Yes (`create_task`) |
+| Make a task that repeats, has a fixed deadline, carries links or reference photos, or posts to a chat | `POST /v1/tasks` | Not yet: #6321 |
+| Edit a task (reassign, move its due, points, proof, From, links, repeat), add or delete a step, add to or take off a group task | `PATCH /v1/tasks/:id`, `.../subtasks`, `.../group/*` | Not yet: #6319 |
+| Delete a task, or the rest of its series | `DELETE /v1/tasks/:id` | Not yet: #6320 |
+| Mark done, tick a step, sign off, send back, ask for or answer more time, give a claimed task back, share to chat | `PATCH :id/status`, `POST :id/confirm`, `:id/reject`, `:id/extension-requests/*`, `:id/release`, `:id/share` | Not yet: #6324 |
+| Change, take down, claim or assign a task up for grabs | `/v1/open-tasks/*` | Not yet: #6327 |
+| Read tasks | `GET /v1/tasks`, `GET /v1/tasks/:id` | Yes (`chapter_tasks`, `my_tasks`) |
+| Put an event or a weekly, every-other-week or monthly series on the calendar: name, day, times, place, details, who's invited, event type, points | `POST /v1/events` | Yes (`create_event`) |
+| Make an event all-day or multi-day, tentative or calendar-only, with notes, an agenda, links, a check-in zone and opening time, any other repeat, or post it to a chat | `POST /v1/events` | Not yet: #6323 |
+| Edit or delete an event, or the rest of its series | `PATCH /v1/events/:id`, `DELETE /v1/events/:id` | Not yet: #6322 |
+| Check in, set the check-in screen, mark who came, excuses, agenda suggestions | `/v1/events/:eventId/attendance/*`, `.../excuses/*`, `.../agenda-suggestions/*` | Not yet: #6326 |
+| Read events | `GET /v1/events`, `GET /v1/events/:id` | Yes (`events`, `open_event`) |
+
+Left out on purpose: uploading a photo's bytes (a model holds no file; the slices that set photos decide how) and the chat client's idempotency key.
+The guard covers the task and event create and update bodies and the task and event controllers; #6326 and #6327 extend it to their controllers as they land.
 
 ## Suggestions
 
