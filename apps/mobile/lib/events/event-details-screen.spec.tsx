@@ -114,6 +114,11 @@ const roster = vi.hoisted(() => ({
   value: [] as { user_id: string; status: string; check_in_time?: string }[],
 }));
 const markRow = vi.hoisted(() => vi.fn(async () => undefined));
+const tickRow = vi.hoisted(() =>
+  vi.fn(async (...args: [{ userId: string }, boolean]) => {
+    void args;
+  }),
+);
 const autoAbsent = vi.hoisted(() => vi.fn(async () => undefined));
 // The glass menu a roster row opens, caught so a test can pick an answer.
 const menus = vi.hoisted(() => ({
@@ -153,6 +158,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: vi.fn(async () => ({})),
   }),
   useMarkEventRosterRow: () => markRow,
+  useTickEventRosterRow: () => tickRow,
   useAutoAbsent: () => ({ mutateAsync: autoAbsent, isPending: false }),
   usePermissionList: () => permissions,
   useRoles: () => ({ data: [], isPending: false, isError: false }),
@@ -497,6 +503,62 @@ describe("Event details layout", () => {
     );
   });
 
+  it("ticks someone off in the roll call, from the tick at the row's start (#6288)", async () => {
+    permissions = ["members:view", "events:update"];
+    roster.value = [
+      { user_id: "u-1", status: "PRESENT", check_in_time: START.toISOString() },
+    ];
+    tickRow.mockClear();
+    const tree = render();
+    const tickOf = (name: string) =>
+      tree.root.find(
+        (node) =>
+          node.props.accessibilityRole === "checkbox" &&
+          node.props.accessibilityLabel === `${name} is here` &&
+          typeof node.props.onPress === "function",
+      );
+
+    // Ava checked herself in: ticked, and left to her row's menu.
+    expect(tickOf("Ava Brooks").props.accessibilityState).toEqual({
+      checked: true,
+      disabled: true,
+    });
+    expect(tickOf("Marcus Lee").props.accessibilityState).toEqual({
+      checked: false,
+      disabled: false,
+    });
+    await act(async () => {
+      tickOf("Marcus Lee").props.onPress();
+    });
+    expect(tickRow).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "u-2" }),
+      true,
+    );
+    roster.value = [];
+  });
+
+  it("shows everyone on Take roll call, nobody left behind Show all (#6288)", () => {
+    permissions = ["members:view", "events:update"];
+    const before = invitees.value;
+    invitees.value = Array.from({ length: 10 }, (_, index) => ({
+      user_id: `m-${index}`,
+      display_name: `Member ${String.fromCharCode(65 + index)}`,
+      avatar_url: null,
+    }));
+    const tree = render();
+    expect(screenText(tree)).toContain("Show all 10");
+    const [take] = tree.root.findAll(
+      (node) =>
+        typeof node.props.onPress === "function" &&
+        node.findAll((text) => text.props.children === "Take roll call")
+          .length > 0,
+    );
+    act(() => take!.props.onPress());
+    expect(screenText(tree)).toContain("Member J");
+    expect(screenText(tree)).not.toContain("Show all 10");
+    invitees.value = before;
+  });
+
   it("reads who came after the event, and offers to mark the no-shows", async () => {
     permissions = ["members:view", "events:update"];
     event = {
@@ -737,23 +799,35 @@ describe("Event details layout", () => {
     expect(screenText(render())).not.toContain("Great Room zone");
   });
 
-  it("gives a host Host check-in in place of the scanner (#3703)", () => {
+  // #6288: once check-in opens, the officer's main action is the roll call;
+  // the code screen is one quiet link under it.
+  it("gives a host Take roll call, with the code a link under it (#3703, #6288)", () => {
     permissions = ["events:update"];
     const tree = render();
 
-    expect(textNode(tree, "Host check-in")).toBeDefined();
+    expect(textNode(tree, "Take roll call")).toBeDefined();
+    expect(textNode(tree, "Host check-in")).toBeUndefined();
     expect(textNode(tree, "Scan code")).toBeUndefined();
-    const [host] = tree.root.findAll(
+    const [code] = tree.root.findAll(
       (node) =>
         typeof node.props.onPress === "function" &&
-        node.findAll((text) => text.props.children === "Host check-in").length >
-          0,
+        node.findAll((text) => text.props.children === "Show check-in code")
+          .length > 0,
     );
-    act(() => host.props.onPress());
+    act(() => code!.props.onPress());
     expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith({
       pathname: "/host-check-in",
       params: { eventId: "evt-1" },
     });
+  });
+
+  it("keeps Host check-in before check-in opens, when there is no roll call yet", () => {
+    permissions = ["events:update"];
+    vi.setSystemTime(new Date(START.getTime() - 30 * 60_000));
+    const tree = render();
+
+    expect(textNode(tree, "Host check-in")).toBeDefined();
+    expect(textNode(tree, "Take roll call")).toBeUndefined();
   });
 
   it("lets a host who attends check themselves in, under the host button", () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { ListChecks } from "lucide-react";
+import { EVENT_PAGE_COPY } from "@repo/validation";
 import { Button } from "@/components/ui/button";
 
 /** The event sheet's roster, which the roll call ticks people off on. */
@@ -35,7 +36,7 @@ export function TakeRollCall() {
   return (
     <Button size="sm" onClick={openRollCall}>
       <ListChecks className="h-4 w-4" aria-hidden="true" />
-      Take roll call
+      {EVENT_PAGE_COPY.takeRollCall}
     </Button>
   );
 }

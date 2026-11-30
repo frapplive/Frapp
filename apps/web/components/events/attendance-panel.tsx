@@ -414,7 +414,7 @@ export function AttendancePanel({
                     type="button"
                     role="checkbox"
                     aria-checked={rollCall.ticked}
-                    aria-label={`${row.displayName} is here`}
+                    aria-label={EVENT_PAGE_COPY.isHere(row.displayName)}
                     aria-describedby={rowGate["aria-describedby"]}
                     disabled={rowGate.disabled || !rollCall.enabled}
                     data-roll-call-start={
