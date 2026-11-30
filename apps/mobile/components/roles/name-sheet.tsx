@@ -18,6 +18,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   useGuardedSheetRef,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { successHaptic } from "@/lib/haptics";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
@@ -53,6 +54,7 @@ export const NameSheet = forwardRef<BottomSheetModal, NameSheetProps>(
     const brand = useChapterBranding();
     const styles = createStyles(tokens, brand);
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const closeSheet = useSheetClose(ref);
     const { modalRef, onAnimate, markClosed, dismiss, visit, isSameVisit } =
       useGuardedSheetRef(ref);
@@ -99,6 +101,7 @@ export const NameSheet = forwardRef<BottomSheetModal, NameSheetProps>(
       <BottomSheetModal
         ref={modalRef}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         enableDynamicSizing
         keyboardBehavior="interactive"
         backgroundStyle={backgroundStyle}

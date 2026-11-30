@@ -24,6 +24,7 @@ import {
   useSheetClose,
   useSheetVisit,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
 
@@ -62,6 +63,7 @@ export const MemberCorrectionSheet = forwardRef<
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens, accent);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   const correct = useCorrectMemberProfile();
 
@@ -145,6 +147,7 @@ export const MemberCorrectionSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       snapPoints={SNAP_POINTS}
       enableDynamicSizing={false}
       keyboardBehavior="interactive"

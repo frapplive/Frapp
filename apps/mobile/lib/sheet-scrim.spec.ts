@@ -267,3 +267,46 @@ describe("every bottom sheet closes on VoiceOver's escape", () => {
     expect(escapesTo(after, source)).toBe(true);
   });
 });
+
+/**
+ * Whether the sheet whose opening tag is `tag` stops below the status bar: it
+ * passes `topInset`, or spreads the tall sheet's props (which carry it).
+ */
+function stopsBelowStatusBar(tag: string, source: string): boolean {
+  if (/\btopInset=\{/.test(tag)) return true;
+  return [...tag.matchAll(/\{\.\.\.(\w+)\}/g)].some(([, name]) =>
+    new RegExp(`\\b${name}\\s*=\\s*useTallSheetProps\\(\\)`).test(source),
+  );
+}
+
+/**
+ * Every sheet stops below the status bar (`useSheetTopInset` in
+ * `components/sheet-scaffold.tsx`). A sheet sized to its content grows with
+ * it, and the Edit event sheet, with no inset, reached the top of the screen:
+ * its Discard and Save sat under the clock and couldn't be tapped (#6303).
+ */
+describe("every bottom sheet stops below the status bar", () => {
+  const tags = sheetTags();
+
+  it.each(tags.map(({ at, tag, source }) => [at, tag, source]))(
+    "%s passes topInset",
+    (_at, tag, source) => {
+      expect(stopsBelowStatusBar(tag, source)).toBe(true);
+    },
+  );
+
+  it("fails a sheet sized to its content with no inset", () => {
+    const tag = "<BottomSheetModal ref={a} enableDynamicSizing>";
+    expect(stopsBelowStatusBar(tag, tag)).toBe(false);
+  });
+
+  it("counts a spread of the tall sheet's props, and no other spread", () => {
+    const tag = "<BottomSheetModal ref={a} {...tall}>";
+    expect(
+      stopsBelowStatusBar(tag, `const tall = useTallSheetProps();\n${tag}`),
+    ).toBe(true);
+    expect(
+      stopsBelowStatusBar(tag, `const tall = pickSheetSizing(fits);\n${tag}`),
+    ).toBe(false);
+  });
+});

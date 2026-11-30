@@ -22,6 +22,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   type GuardedSheetHandle,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import {
@@ -82,6 +83,7 @@ export const RemindSheet = forwardRef<GuardedSheetHandle, RemindSheetProps>(
     const { accent } = useChapterBranding();
     const styles = createStyles(tokens);
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     // Read when the sheet opens and on each step, so the presets' times are
     // the ones they will set.
     const [now, setNow] = useState(() => new Date());
@@ -153,6 +155,7 @@ export const RemindSheet = forwardRef<GuardedSheetHandle, RemindSheetProps>(
       <BottomSheetModal
         ref={modalRef}
         stackBehavior="replace"
+        topInset={sheetTopInset}
         enableDynamicSizing
         backgroundStyle={backgroundStyle}
         handleComponent={SheetGrabber}

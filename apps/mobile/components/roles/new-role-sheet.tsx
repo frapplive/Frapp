@@ -29,6 +29,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   useGuardedSheetRef,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { OptionSheet, type SheetOption } from "@/components/option-sheet";
 import { ForwardGlyph } from "@/components/control-glyphs";
@@ -95,6 +96,7 @@ export const NewRoleSheet = forwardRef<BottomSheetModal, NewRoleSheetProps>(
     const brand = useChapterBranding();
     const styles = createStyles(tokens, brand);
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const closeSheet = useSheetClose(ref);
     const { modalRef, onAnimate, markClosed, dismiss, visit, isSameVisit } =
       useGuardedSheetRef(ref);
@@ -205,6 +207,7 @@ export const NewRoleSheet = forwardRef<BottomSheetModal, NewRoleSheetProps>(
         <BottomSheetModal
           ref={modalRef}
           stackBehavior={SHEET_STACK_BEHAVIOR}
+          topInset={sheetTopInset}
           enableDynamicSizing
           keyboardBehavior="interactive"
           backgroundStyle={backgroundStyle}
