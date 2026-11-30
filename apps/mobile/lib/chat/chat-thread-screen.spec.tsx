@@ -501,7 +501,11 @@ const unreadCountsFetch = vi.hoisted(() => vi.fn(async () => [] as unknown[]));
 
 /** The viewer's own chat timeout as `GET /v1/chat/timeout` answers (#6006). */
 const chatTimeout: {
-  current: { until: string | null; reason: string | null };
+  current: {
+    until: string | null;
+    reason: string | null;
+    mutes?: { channel_id: string; reason: string | null }[];
+  };
 } = { current: { until: null, reason: null } };
 
 vi.mock("@repo/hooks", async (importOriginal) => {
@@ -919,6 +923,40 @@ describe("chat thread in the audit log", () => {
       expect(composer.props.disabledHint).toMatch(
         /^You're timed out until .+ · Reason: spamming$/,
       );
+      act(() => tree.unmount());
+    } finally {
+      chatTimeout.current = { until: null, reason: null };
+    }
+  });
+
+  it("holds the composer, naming the channel, while the viewer is muted in it (#6334)", () => {
+    chatTimeout.current = {
+      until: null,
+      reason: null,
+      mutes: [{ channel_id: CHANNEL, reason: "spamming" }],
+    };
+    try {
+      const tree = render();
+      const composer = tree.root.findByType(ChatComposer);
+      expect(composer.props.canSend).toBe(false);
+      expect(composer.props.disabledHint).toMatch(
+        /^You're muted in .+ · Reason: spamming$/,
+      );
+      act(() => tree.unmount());
+    } finally {
+      chatTimeout.current = { until: null, reason: null };
+    }
+  });
+
+  it("leaves the composer open for a mute in another channel (#6334)", () => {
+    chatTimeout.current = {
+      until: null,
+      reason: null,
+      mutes: [{ channel_id: OTHER_CHANNEL, reason: null }],
+    };
+    try {
+      const tree = render();
+      expect(tree.root.findByType(ChatComposer).props.disabledHint).toBeFalsy();
       act(() => tree.unmount());
     } finally {
       chatTimeout.current = { until: null, reason: null };

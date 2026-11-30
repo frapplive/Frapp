@@ -39,8 +39,12 @@ export const CHAT_MUTE_COPY = {
   outOfReach: "You can only mute members ranked below you.",
   failed: "Couldn't mute them. Try again.",
   unmuteFailed: "Couldn't unmute them. Try again.",
-  /** A line on a muted member's profile, per channel. */
-  mutedIn: (channelName: string) => `Muted in #${channelName}`,
+  /**
+   * A line on a muted member's profile, per channel, and in the form:
+   * `"Muted in #general · Spamming"`, or without the reason when none.
+   */
+  mutedIn: (channelName: string, reason?: string | null) =>
+    `Muted in #${channelName}${reason?.trim() ? ` · ${reason.trim()}` : ""}`,
 } as const;
 
 /** The member's mute in `channelId`, or `null`. */

@@ -137,8 +137,7 @@ export const MuteMemberSheet = forwardRef<
 
         {current ? (
           <Text style={styles.running}>
-            {CHAT_MUTE_COPY.mutedIn(channelName)}
-            {current.reason?.trim() ? ` · ${current.reason.trim()}` : ""}
+            {CHAT_MUTE_COPY.mutedIn(channelName, current.reason)}
           </Text>
         ) : null}
 

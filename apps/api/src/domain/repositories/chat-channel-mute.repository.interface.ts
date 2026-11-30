@@ -26,7 +26,9 @@ export interface IChatChannelMuteRepository {
 
   /**
    * Mute the member in the channel, or replace the reason and the officer on
-   * a mute already there (it keeps its `created_at`).
+   * a mute already there (it keeps its `created_at`). `created` is true only
+   * for the request whose insert made the row, so two officers muting at
+   * once log and push it once.
    */
   upsert(input: {
     chapterId: string;
@@ -34,7 +36,7 @@ export interface IChatChannelMuteRepository {
     memberId: string;
     reason: string | null;
     mutedBy: string;
-  }): Promise<ChatChannelMute>;
+  }): Promise<{ mute: ChatChannelMute; created: boolean }>;
 
   /** Unmute. `true` when a mute was there to delete. */
   delete(

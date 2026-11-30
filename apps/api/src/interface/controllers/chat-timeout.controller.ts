@@ -37,10 +37,12 @@ import {
 
 /**
  * Chat timeouts (#6006, `spec/behavior/chat/README.md` § Timeouts) and mutes
- * (#6334, § Mutes): an officer holding `members:timeout` stops a member ranked below them from
- * posting or reacting in the chapter's channels for a while, and can lift it.
- * `ChatTimeoutService` applies the rank rule; `ChannelAccessService` enforces
- * the timeout on every channel write.
+ * (#6334, § Mutes). An officer holding `members:timeout` stops a member
+ * ranked below them from posting or reacting in the chapter's channels for a
+ * while; one holding `members:mute` stops them in one channel until
+ * unmuted. Either can be lifted. `ChatTimeoutService` and `ChatMuteService`
+ * apply the shared rank rule (`chat-moderation.ts`); `ChannelAccessService`
+ * enforces both on every channel write.
  *
  * `@FreeTier()` because chat is a free module (`ChatController` carries the
  * same): moderating it can't wait on billing.

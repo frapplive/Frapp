@@ -30,7 +30,8 @@ describe('ChatMuteService', () => {
   let mutes: ChatChannelMute[];
   let channel: { id: string; name: string; type: string };
   let muteRepo: jest.Mocked<IChatChannelMuteRepository>;
-  let channelAccess: { assertChannelAccess: jest.Mock };
+  let channelAccess: { assertChannelAccess: jest.Mock; canRead: jest.Mock };
+  let memberReads: boolean;
   let auditLog: { record: jest.Mock };
   let notifications: { notifyUser: jest.Mock };
   let service: ChatMuteService;
@@ -52,25 +53,20 @@ describe('ChatMuteService', () => {
         mutes.filter((m) => m.member_id === memberId),
       ),
       upsert: jest.fn(async (input) => {
+        const before = mutes.find(
+          (m) =>
+            m.channel_id === input.channelId && m.member_id === input.memberId,
+        );
         const row: ChatChannelMute = {
           channel_id: input.channelId,
           member_id: input.memberId,
           chapter_id: input.chapterId,
           reason: input.reason,
           muted_by: input.mutedBy,
-          created_at: '2026-11-30T00:00:00.000Z',
+          created_at: before?.created_at ?? '2026-11-30T00:00:00.000Z',
         };
-        mutes = [
-          ...mutes.filter(
-            (m) =>
-              !(
-                m.channel_id === input.channelId &&
-                m.member_id === input.memberId
-              ),
-          ),
-          row,
-        ];
-        return row;
+        mutes = [...mutes.filter((m) => m !== before), row];
+        return { mute: row, created: !before };
       }),
       delete: jest.fn(
         async (_c: string, channelId: string, memberId: string) => {
@@ -89,7 +85,11 @@ describe('ChatMuteService', () => {
           members.find((m) => m.user_id === userId) ?? null,
       ),
     };
-    channelAccess = { assertChannelAccess: jest.fn(async () => channel) };
+    memberReads = true;
+    channelAccess = {
+      assertChannelAccess: jest.fn(async () => channel),
+      canRead: jest.fn(async () => memberReads),
+    };
     auditLog = { record: jest.fn() };
     notifications = { notifyUser: jest.fn() };
     const users = {
@@ -150,8 +150,12 @@ describe('ChatMuteService', () => {
       muted: true,
       reason: 'Spam',
     });
-    expect(channelAccess.assertChannelAccess).toHaveBeenNthCalledWith(
-      1,
+    expect(channelAccess.canRead).toHaveBeenCalledWith(
+      CHANNEL_ID,
+      CHAPTER_ID,
+      byId(MEMBER.brother)!.user_id,
+    );
+    expect(channelAccess.assertChannelAccess).toHaveBeenCalledWith(
       CHANNEL_ID,
       CHAPTER_ID,
       USER.vicePresident,
@@ -201,16 +205,7 @@ describe('ChatMuteService', () => {
   });
 
   it('refuses muting a member who can’t read the channel, and unmutes them silently', async () => {
-    channelAccess.assertChannelAccess.mockImplementation(
-      async (_ch: string, _c: string, userId: string) => {
-        if (userId === byId(MEMBER.brother)!.user_id) {
-          throw new ForbiddenException(
-            'You do not have access to this channel',
-          );
-        }
-        return channel;
-      },
-    );
+    memberReads = false;
     await expect(mute(MEMBER.brother)).rejects.toThrow(
       new BadRequestException(CHAT_MUTE_REFUSALS.cantRead),
     );
@@ -271,6 +266,28 @@ describe('ChatMuteService', () => {
       expect.objectContaining({ title: 'Unmuted in #general' }),
     );
     expect(mutes).toEqual([]);
+  });
+
+  it('refuses an unmute from someone who couldn’t have muted them', async () => {
+    mutes = [
+      {
+        channel_id: CHANNEL_ID,
+        member_id: MEMBER.vicePresident,
+        chapter_id: CHAPTER_ID,
+        reason: null,
+        muted_by: USER.president,
+        created_at: '2026-11-30T00:00:00.000Z',
+      },
+    ];
+    await expect(
+      service.unmute({
+        chapterId: CHAPTER_ID,
+        memberId: MEMBER.vicePresident,
+        channelId: CHANNEL_ID,
+        actorUserId: USER.riskChair,
+      }),
+    ).rejects.toThrow(new ForbiddenException(CHAT_MUTE_REFUSALS.outOfReach));
+    expect(muteRepo.delete).not.toHaveBeenCalled();
   });
 
   it('reads the caller’s own mutes', async () => {

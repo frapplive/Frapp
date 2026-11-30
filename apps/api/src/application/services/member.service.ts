@@ -12,6 +12,8 @@ import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.in
 import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
 import { CHAT_CHANNEL_MUTE_REPOSITORY } from '#domain/repositories/chat-channel-mute.repository.interface';
 import type { IChatChannelMuteRepository } from '#domain/repositories/chat-channel-mute.repository.interface';
+import type { ChatChannelMute } from '#domain/entities/chat-channel-mute.entity';
+import { ChannelAccessService } from './channel-access.service';
 import { ChannelCacheService } from './channel-cache.service';
 import {
   baseRoleIds,
@@ -222,6 +224,7 @@ export class MemberService {
     private readonly photoUrls: ProfilePhotoUrlService,
     @Inject(CHAT_CHANNEL_MUTE_REPOSITORY)
     private readonly muteRepo: IChatChannelMuteRepository,
+    private readonly channelAccess: ChannelAccessService,
   ) {}
 
   async findByChapter(chapterId: string): Promise<MemberSummary[]> {
@@ -1067,6 +1070,25 @@ export class MemberService {
     );
   }
 
+  /**
+   * The mutes in channels `viewerUserId` reads (#6334), so a profile never
+   * names a channel, or carries a reason about one, the viewer can't see. A
+   * member usually has none or one, so this is a read or two at most.
+   */
+  private async mutesVisibleTo(
+    mutes: readonly ChatChannelMute[],
+    chapterId: string,
+    viewerUserId: string,
+  ): Promise<ChatChannelMute[]> {
+    if (mutes.length === 0) return [];
+    const readable = await Promise.all(
+      mutes.map((mute) =>
+        this.channelAccess.canRead(mute.channel_id, chapterId, viewerUserId),
+      ),
+    );
+    return mutes.filter((_, index) => readable[index]);
+  }
+
   /** The profile of a membership row already known to be in `chapterId`. */
   private async buildProfile(
     member: Member,
@@ -1091,10 +1113,12 @@ export class MemberService {
       member.user_id === viewerUserId,
     );
     const rankContext = this.rankContextFor(member, viewerUserId);
-    // Mutes are the member's and the moderators' business (#6334), like the
-    // timeout below.
-    const seesMutes =
-      member.user_id === viewerUserId ||
+    // Mutes are the member's and their moderators' business (#6334): read
+    // only for the member or a `members:mute` holder, and kept below only for
+    // the member or a viewer the rank rule lets mute them.
+    const isSelf = member.user_id === viewerUserId;
+    const mayReadMutes =
+      isSelf ||
       permissions.includes(SystemPermissions.WILDCARD) ||
       permissions.includes(SystemPermissions.MEMBERS_MUTE);
     const [
@@ -1112,10 +1136,25 @@ export class MemberService {
       this.viewerCanRemove(member, viewerUserId, permissions, rankContext),
       this.viewerCanEditProfile(member, viewerUserId, permissions, rankContext),
       this.viewerCanModerate(member, viewerUserId, permissions, rankContext),
-      seesMutes
-        ? this.muteRepo.listForMember(chapterId, member.id)
+      mayReadMutes
+        ? this.muteRepo.listForMember(chapterId, member.id).catch((error) => {
+            // Fails soft like the viewer flags beside it: a profile with no
+            // mute lines beats no profile.
+            logThrowable(
+              this.logger,
+              'warn',
+              `Read for chat_mutes failed (chapter ${chapterId}, member ${member.id})`,
+              error,
+            );
+            return [];
+          })
         : Promise.resolve([]),
     ]);
+    const visibleMutes = await this.mutesVisibleTo(
+      isSelf || viewerCanModerate.mute ? mutes : [],
+      chapterId,
+      viewerUserId,
+    );
     // The timeout is the member's and the moderators' business (#6006).
     const seesTimeout =
       member.user_id === viewerUserId ||
@@ -1133,9 +1172,9 @@ export class MemberService {
         chat_timeout_until: timeout?.until ?? null,
         chat_timeout_reason: timeout?.reason ?? null,
         viewer_can_mute: viewerCanModerate.mute,
-        // Ids only: the client names the channels from its own list, so a
-        // mute in a channel the viewer can't read names nothing to them.
-        chat_mutes: mutes.map((mute) => ({
+        // Ids only, of channels the viewer reads: the client names them from
+        // its own channel list.
+        chat_mutes: visibleMutes.map((mute) => ({
           channel_id: mute.channel_id,
           reason: mute.reason ?? null,
         })),

@@ -423,8 +423,11 @@ export class ChannelAccessService {
     // A mute (#6334) refuses the same writes in this one channel. One read by
     // the table's primary key, only on a write from a member in a channel a
     // mute can reach: reads, and every DM, pay nothing.
+    // Never on a `*` holder: nobody may mute the President, so a mute left
+    // from before they held it (a transfer of the presidency) can't hold.
     if (
       member &&
+      !holder.wildcard &&
       TIMEOUT_REFUSES.has(access) &&
       chatMuteApplies(channel) &&
       (await this.muteRepo.find(chapterId, channel.id, member.id))
@@ -433,6 +436,31 @@ export class ChannelAccessService {
     }
 
     return channel;
+  }
+
+  /**
+   * Whether `userId` reads the channel in this chapter, by the same check as
+   * {@link assertChannelAccess}: `false` where that answers 403 or 404. For a
+   * caller that must not name a channel to someone who can't see it (chat
+   * mutes, #6334).
+   */
+  async canRead(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+  ): Promise<boolean> {
+    try {
+      await this.assertChannelAccess(channelId, chapterId, userId, 'read');
+      return true;
+    } catch (error) {
+      if (
+        error instanceof ForbiddenException ||
+        error instanceof NotFoundException
+      ) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   /**

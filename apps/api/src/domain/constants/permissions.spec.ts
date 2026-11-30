@@ -111,14 +111,20 @@ describe('DEFAULT_SYSTEM_ROLES permissions', () => {
       'service:approve',
       'tasks:manage',
     ];
-    const [exec, chairs, members, newMembers] = STARTING_ROLE_TIERS.map(
-      (tier) => new Set<string>(tier.permissions),
-    );
+    const [exec, chairs, moderators, members, newMembers] =
+      STARTING_ROLE_TIERS.map((tier) => new Set<string>(tier.permissions));
     for (const permission of officer) {
       expect(exec.has(permission)).toBe(true);
       expect(chairs.has(permission)).toBe(true);
       expect(members.has(permission)).toBe(false);
       expect(newMembers.has(permission)).toBe(false);
+    }
+    // The Moderators tier (#6334): the member defaults plus timing out and
+    // muting, and none of the other officer defaults.
+    for (const permission of officer) {
+      expect(moderators.has(permission)).toBe(
+        permission === 'members:timeout' || permission === 'members:mute',
+      );
     }
     for (const permission of [
       'roles:manage',
@@ -148,16 +154,15 @@ describe('DEFAULT_SYSTEM_ROLES permissions', () => {
   // tier their role sits in, but only an events:update holder makes anyone
   // required or attaches points: of the starting tiers, the Exec board only.
   it('lets every tier but New members create events, and only the Exec board edit them', () => {
-    const [exec, chairs, members, newMembers] = STARTING_ROLE_TIERS.map(
-      (tier) => new Set<string>(tier.permissions),
-    );
-    for (const tier of [exec, chairs, members]) {
+    const [exec, chairs, moderators, members, newMembers] =
+      STARTING_ROLE_TIERS.map((tier) => new Set<string>(tier.permissions));
+    for (const tier of [exec, chairs, moderators, members]) {
       expect(tier.has('events:create')).toBe(true);
       expect(tier.has('backwork:upload')).toBe(true);
     }
     expect(exec.has('events:update')).toBe(true);
     expect(exec.has('events:delete')).toBe(true);
-    for (const tier of [chairs, members, newMembers]) {
+    for (const tier of [chairs, moderators, members, newMembers]) {
       expect(tier.has('events:update')).toBe(false);
       expect(tier.has('events:delete')).toBe(false);
     }

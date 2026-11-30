@@ -626,8 +626,7 @@ export function MemberProfile({
           {mutes.map((mute) => (
             // The member and whoever can mute see it (#6334), as on web.
             <Text key={mute.channelId} style={styles.timeoutLine}>
-              {CHAT_MUTE_COPY.mutedIn(mute.channelName)}
-              {mute.reason?.trim() ? ` · ${mute.reason.trim()}` : ""}
+              {CHAT_MUTE_COPY.mutedIn(mute.channelName, mute.reason)}
             </Text>
           ))}
           {/* Can't ask for more time (#6096), with Restore, to an officer. */}

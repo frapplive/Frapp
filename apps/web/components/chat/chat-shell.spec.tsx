@@ -630,7 +630,11 @@ const chatEventsNow = vi.hoisted(() => ({
 }));
 /** The viewer's own chat timeout as `GET /v1/chat/timeout` answers (#6006). */
 const chatTimeoutState: {
-  current: { until: string | null; reason: string | null };
+  current: {
+    until: string | null;
+    reason: string | null;
+    mutes?: { channel_id: string; reason: string | null }[];
+  };
 } = { current: { until: null, reason: null } };
 
 vi.mock("@repo/hooks", async () => ({
@@ -3126,6 +3130,31 @@ describe("ChatShell chat timeout", () => {
     render(<ChatShell initialChannelId="chan-general" />);
     expect((await screen.findByTestId("composer")).dataset.timeout).toBe("");
   });
+
+  // Chat mutes (#6334): the same place, for the one muted channel.
+  it("hands the composer the mute in the muted channel only", async () => {
+    chatTimeoutState.current = {
+      until: null,
+      reason: null,
+      mutes: [{ channel_id: "chan-general", reason: "spamming" }],
+    };
+    render(<ChatShell initialChannelId="chan-general" />);
+    await waitFor(() => {
+      expect(screen.getByTestId("composer").dataset.timeout).toMatch(
+        /^You're muted in #/,
+      );
+    });
+  });
+
+  it("hands it nothing for a mute in another channel", async () => {
+    chatTimeoutState.current = {
+      until: null,
+      reason: null,
+      mutes: [{ channel_id: "chan-elsewhere", reason: null }],
+    };
+    render(<ChatShell initialChannelId="chan-general" />);
+    expect((await screen.findByTestId("composer")).dataset.timeout).toBe("");
+  });
 });
 
 describe("ChatShell GIF button (#4631)", () => {
@@ -3514,7 +3543,10 @@ describe("ChatShell channel description and start", () => {
     const start = await screen.findByTestId("channel-start");
     expect(
       within(start).getByRole("link", { name: "Edit channel", hidden: true }),
-    ).toHaveAttribute("href", "/settings?tab=chat&page=chat-admin&channel=chan-general");
+    ).toHaveAttribute(
+      "href",
+      "/settings?tab=chat&page=chat-admin&channel=chan-general",
+    );
     unmount();
 
     mockUseMyPermissions.mockReturnValue({ data: { permissions: [] } });

@@ -77,7 +77,23 @@ describe('SupabaseChatChannelMuteRepository — tenant scope', () => {
         mutedBy: USER_SHARED,
       }),
     );
-    expect(created.chapter_id).toBe(CHAPTER_B);
+    expect(created).toMatchObject({
+      created: true,
+      mute: { chapter_id: CHAPTER_B },
+    });
+  });
+
+  it('upsert on a mute already there updates it and says it made nothing', async () => {
+    const result = await repo.upsert({
+      chapterId: CHAPTER_A,
+      channelId: CHANNEL,
+      memberId: MEMBER,
+      reason: 'Still spamming',
+      mutedBy: USER_SHARED,
+    });
+    expect(result.created).toBe(false);
+    expect(result.mute.reason).toBe('Still spamming');
+    expect(result.mute.created_at).toBe('2026-11-01T00:00:00.000Z');
   });
 
   it('delete removes only this chapter’s mute and says whether one was there', async () => {

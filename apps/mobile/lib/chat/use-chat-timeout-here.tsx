@@ -4,8 +4,8 @@
  * while the viewer is timed out of the open channel or muted in it, whether
  * a message's long-press offers Time out and Mute in #channel here, and the
  * sheets they open. The channel screen and a message thread both read it, so the two
- * can't drift; the words are `@repo/chat-core/chat-timeout`'s, which web
- * reads too.
+ * can't drift; the words are `@repo/chat-core/chat-timeout`'s and
+ * `chat-mute`'s, which web reads too.
  */
 import { useCallback, useRef, useState } from "react";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";

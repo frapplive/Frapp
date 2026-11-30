@@ -615,8 +615,7 @@ export function MemberDetailSheet({
             ) : null}
             {mutes.map((mute) => (
               <p key={mute.channelId} className="text-caption text-warning">
-                {CHAT_MUTE_COPY.mutedIn(mute.channelName)}
-                {mute.reason?.trim() ? ` · ${mute.reason.trim()}` : ""}
+                {CHAT_MUTE_COPY.mutedIn(mute.channelName, mute.reason)}
               </p>
             ))}
             <MemberExtensionBlock

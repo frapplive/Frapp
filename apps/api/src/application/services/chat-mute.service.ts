@@ -4,7 +4,6 @@ import {
   Inject,
   Injectable,
   Logger,
-  NotFoundException,
 } from '@nestjs/common';
 import { CHAT_MUTE_REASON_MAX, chatMuteApplies } from '@repo/validation';
 import { CHAT_CHANNEL_MUTE_REPOSITORY } from '#domain/repositories/chat-channel-mute.repository.interface';
@@ -18,10 +17,14 @@ import type { ChatChannelMute } from '#domain/entities/chat-channel-mute.entity'
 import type { Member } from '#domain/entities/member.entity';
 import { ChannelAccessService } from './channel-access.service';
 import { ChapterAuditLogService } from './chapter-audit-log.service';
-import { CHAT_TIMEOUT_NOTIFICATION_CATEGORY } from './chat-timeout.service';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
-import { chatTimeoutBlock, memberHoldsWildcard } from './member-rank';
+import {
+  moderatedMember,
+  moderationRefusal,
+  moderatorName,
+  pushModeration,
+} from './chat-moderation';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 
 /** One channel a member is muted in, as the member and moderators read it. */
@@ -81,7 +84,20 @@ export class ChatMuteService {
       chapterId,
     );
     if (!member) return [];
-    return entriesOf(await this.muteRepo.listForMember(chapterId, member.id));
+    try {
+      return entriesOf(await this.muteRepo.listForMember(chapterId, member.id));
+    } catch (error) {
+      // Served beside the member's timeout (`GET /v1/chat/timeout`), which
+      // must not fail with it: the server still refuses a muted write, and
+      // its `chat.muted` makes the client read again.
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'chat-mute-mine',
+        message: `Could not read member ${member.id}'s chat mutes; served none`,
+        error,
+      });
+      return [];
+    }
   }
 
   /**
@@ -99,11 +115,21 @@ export class ChatMuteService {
     reason?: string | null;
   }): Promise<MemberChatMute> {
     const channel = await this.channelFor(input);
-    const member = await this.memberInChapter(input.memberId, input.chapterId);
+    const member = await moderatedMember(
+      this.memberRepo,
+      input.memberId,
+      input.chapterId,
+    );
     await this.assertCanModerate(member, input.chapterId, input.actorUserId);
     // The push and their banner name the channel, so it must be one they
     // read: a mute never tells a member a channel they can't see exists.
-    if (!(await this.reads(channel.id, input.chapterId, member.user_id))) {
+    if (
+      !(await this.channelAccess.canRead(
+        channel.id,
+        input.chapterId,
+        member.user_id,
+      ))
+    ) {
       throw new BadRequestException(CHAT_MUTE_REFUSALS.cantRead);
     }
 
@@ -114,12 +140,7 @@ export class ChatMuteService {
         `A reason can be at most ${CHAT_MUTE_REASON_MAX} characters`,
       );
     }
-    const already = await this.muteRepo.find(
-      input.chapterId,
-      channel.id,
-      member.id,
-    );
-    const saved = await this.muteRepo.upsert({
+    const { mute: saved, created } = await this.muteRepo.upsert({
       chapterId: input.chapterId,
       channelId: channel.id,
       memberId: member.id,
@@ -129,7 +150,7 @@ export class ChatMuteService {
 
     // A changed reason on a mute already there is not a new mute: nothing to
     // log, and nothing new to tell the member.
-    if (!already) {
+    if (created) {
       await this.auditLog.record({
         chapterId: input.chapterId,
         actorUserId: input.actorUserId,
@@ -173,8 +194,14 @@ export class ChatMuteService {
     actorUserId: string;
   }): Promise<MemberChatMute> {
     const channel = await this.channelFor(input);
-    const member = await this.memberInChapter(input.memberId, input.chapterId);
-    await this.assertCanModerate(member, input.chapterId, input.actorUserId);
+    const member = await moderatedMember(
+      this.memberRepo,
+      input.memberId,
+      input.chapterId,
+    );
+    await this.assertCanModerate(member, input.chapterId, input.actorUserId, {
+      liftingFromPresident: true,
+    });
 
     const removed = await this.muteRepo.delete(
       input.chapterId,
@@ -197,7 +224,13 @@ export class ChatMuteService {
       // Told only while they still read it (a role taken away since can
       // leave a mute behind), so the push never names a channel they can't
       // see.
-      if (await this.reads(channel.id, input.chapterId, member.user_id)) {
+      if (
+        await this.channelAccess.canRead(
+          channel.id,
+          input.chapterId,
+          member.user_id,
+        )
+      ) {
         const actor = await this.nameOf(input.actorUserId);
         await this.push(member, input.chapterId, {
           title: `Unmuted in #${channel.name}`,
@@ -214,34 +247,24 @@ export class ChatMuteService {
   }
 
   /**
-   * Who may mute or unmute `member`, past the route's `members:mute`: never
-   * themselves, never a `*` holder (the President), and only a member ranked
-   * below the caller (`spec/behavior/rbac.md` § Rank), the rule a timeout
-   * uses.
+   * Who may mute or unmute `member`, past the route's `members:mute`: a
+   * timeout's rank rule (`moderationRefusal`). An unmute may also reach the
+   * President, so a mute left from before they held `*` can be lifted.
    */
-  async refusalFor(
+  refusalFor(
     member: Member,
     chapterId: string,
     actorUserId: string,
+    options: { liftingFromPresident?: boolean } = {},
   ): Promise<string | null> {
-    if (member.user_id === actorUserId) return CHAT_MUTE_REFUSALS.self;
-    const context = await this.rbac.getRankContext(chapterId, actorUserId);
-    switch (
-      chatTimeoutBlock(
-        member,
-        actorUserId,
-        memberHoldsWildcard(context, member),
-        context,
-      )
-    ) {
-      case 'self':
-        return CHAT_MUTE_REFUSALS.self;
-      case 'wildcard':
-        return CHAT_MUTE_REFUSALS.wildcard;
-      case 'out-of-reach':
-        return CHAT_MUTE_REFUSALS.outOfReach;
-    }
-    return null;
+    return moderationRefusal(
+      this.rbac,
+      member,
+      chapterId,
+      actorUserId,
+      CHAT_MUTE_REFUSALS,
+      options,
+    );
   }
 
   /**
@@ -266,90 +289,43 @@ export class ChatMuteService {
     return channel;
   }
 
-  /** Whether `userId` reads the channel, by the one channel predicate. */
-  private async reads(
-    channelId: string,
-    chapterId: string,
-    userId: string,
-  ): Promise<boolean> {
-    try {
-      await this.channelAccess.assertChannelAccess(
-        channelId,
-        chapterId,
-        userId,
-        'read',
-      );
-      return true;
-    } catch (error) {
-      if (error instanceof ForbiddenException) return false;
-      if (error instanceof NotFoundException) return false;
-      throw error;
-    }
-  }
-
   private async assertCanModerate(
     member: Member,
     chapterId: string,
     actorUserId: string,
+    options: { liftingFromPresident?: boolean } = {},
   ): Promise<void> {
-    const refusal = await this.refusalFor(member, chapterId, actorUserId);
+    const refusal = await this.refusalFor(
+      member,
+      chapterId,
+      actorUserId,
+      options,
+    );
     if (refusal) throw new ForbiddenException(refusal);
   }
 
-  private async memberInChapter(
-    memberId: string,
-    chapterId: string,
-  ): Promise<Member> {
-    const member = await this.memberRepo.findById(memberId);
-    if (!member || member.chapter_id !== chapterId) {
-      throw new NotFoundException('Member not found');
-    }
-    return member;
+  private nameOf(userId: string): Promise<string> {
+    return moderatorName(
+      this.userRepo,
+      this.logger,
+      userId,
+      'chat-mute-actor-name',
+    );
   }
 
-  private async nameOf(userId: string): Promise<string> {
-    try {
-      const [identity] = await this.userRepo.findDisplayIdentitiesByIds([
-        userId,
-      ]);
-      const name = identity?.display_name?.trim();
-      return name || 'An officer';
-    } catch (error) {
-      reportCaughtFailure(this.logger, {
-        level: 'warning',
-        site: 'chat-mute-actor-name',
-        message: `Could not read the name of ${userId}; the push names no one`,
-        error,
-      });
-      return 'An officer';
-    }
-  }
-
-  /**
-   * One push to the member, under the timeout's `moderation` category, which
-   * no notification switch silences. A failure is reported and swallowed:
-   * the mute is set (or lifted) either way, and the composer says so.
-   */
-  private async push(
+  private push(
     member: Member,
     chapterId: string,
     copy: { title: string; body: string },
   ): Promise<void> {
-    try {
-      await this.notifications.notifyUser(member.user_id, chapterId, {
-        ...copy,
-        priority: 'NORMAL',
-        category: CHAT_TIMEOUT_NOTIFICATION_CATEGORY,
-        data: {},
-      });
-    } catch (error) {
-      reportCaughtFailure(this.logger, {
-        level: 'warning',
-        site: 'chat-mute-push',
-        message: `Could not tell member ${member.id} about their chat mute`,
-        error,
-      });
-    }
+    return pushModeration(
+      this.notifications,
+      this.logger,
+      member,
+      chapterId,
+      copy,
+      'chat-mute-push',
+    );
   }
 }
 

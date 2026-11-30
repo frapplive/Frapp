@@ -189,12 +189,13 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-/** A `{ from, to }` pair, the shape most writers record a field in. */
 /**
  * Keys a writer records as a plain value a reader should see as it is, not
  * a from → to change: a moderation entry's channel and length.
  */
 const DETAIL_KEYS: ReadonlySet<string> = new Set(["channel", "duration"]);
+
+/** A `{ from, to }` pair, the shape most writers record a field in. */
 
 function asChange(value: unknown): { from: unknown; to: unknown } | null {
   if (!isPlainObject(value) || !("from" in value) || !("to" in value)) {

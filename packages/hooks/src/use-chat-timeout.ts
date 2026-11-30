@@ -4,8 +4,8 @@
  * reads to say "You're timed out until 3:40 PM" or "You're muted in
  * #general", and an officer's Time out, Lift timeout, Mute and Unmute.
  *
- * The copy and the predicates live in `@repo/chat-core/chat-timeout`; the
- * rules in `@repo/validation`.
+ * The copy and the predicates live in `@repo/chat-core/chat-timeout` and
+ * `@repo/chat-core/chat-mute`; the rules in `@repo/validation`.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {

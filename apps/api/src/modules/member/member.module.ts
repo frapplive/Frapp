@@ -11,6 +11,8 @@ import { ChapterModule } from '../chapter/chapter.module';
 import { AuthModule } from '../auth/auth.module';
 import { ChapterConfigModule } from '../chapter-config/chapter-config.module';
 import { RbacModule } from '../rbac/rbac.module';
+// ChannelAccessModule → which muted channels a profile's viewer reads (#6334).
+import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { ChannelCacheModule } from '../channel-cache/channel-cache.module';
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import { SupabaseStorageService } from '../../infrastructure/storage/supabase-storage.service';
@@ -27,6 +29,7 @@ import { InviteModule } from '../invite/invite.module';
     AuthModule,
     ChapterConfigModule,
     RbacModule,
+    ChannelAccessModule,
     // `MemberService.remove` evicts the channels it prunes (#1302).
     ChannelCacheModule,
     ProfilePhotoModule,

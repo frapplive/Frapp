@@ -10,11 +10,11 @@ import { db, miss } from "../harness.mjs";
 // runs the migration again, and checks:
 //
 //   - `members:mute` joins every tier and role holding `members:timeout`;
-//   - a chapter with a position-2 tier gets one Moderator role in that tier,
-//     holding what its Actives role holds plus `members:timeout` and
-//     `members:mute`, with the tier's other permissions switched off;
-//   - a chapter that already has a role named moderator (any case), and a
-//     council, get none; re-running adds none;
+//   - a chapter gets a Moderators tier directly above its Actives role's
+//     tier (the tiers below move down one), giving what that tier gives plus
+//     `members:timeout` and `members:mute`, and one Moderator role in it;
+//   - a chapter that already has a role named moderator (any case), one with
+//     no Actives role, and a council, get none; re-running adds none;
 //   - a mute row goes when its channel or its membership does.
 //
 // Everything runs inside one transaction and is rolled back.
@@ -35,6 +35,7 @@ console.log("\n=== Functional: chat mutes and Moderator (20261130070554) ===");
   const CHANNEL = ID(12);
   const MEMBER_ROW = ID(13);
   const SCHOOL = ID(14);
+  const HELD_BACK = ID(15);
   const sql = readFileSync(
     join(
       process.cwd(),
@@ -62,13 +63,15 @@ console.log("\n=== Functional: chat mutes and Moderator (20261130070554) ===");
         ('${TOP}', '${CH}', 1, 'Exec', '{members:view,members:timeout,roles:manage}'),
         ('${CHAIRS}', '${CH}', 2, 'Chairs', '{members:view,events:create,members:timeout,channels:manage,tasks:manage}'),
         ('${MEMBERS}', '${CH}', 3, 'Members', '{members:view,events:create}'),
-        ('${TAKEN_TIER}', '${CH_TAKEN}', 2, 'Chairs', '{members:view,members:timeout}'),
+        ('${TAKEN_TIER}', '${CH_TAKEN}', 1, 'Members', '{members:view}'),
         ('${COUNCIL_TIER}', '${COUNCIL}', 2, 'Delegates', '{members:view,members:timeout}');
       insert into roles (id, chapter_id, name, system_key, tier_id, display_order, permission_overrides) values
         ('${ACTIVES}', '${CH}', 'Actives', 'MEMBER', '${MEMBERS}', 5, '{}'),
-        ('${CHAIR_ROLE}', '${CH}', 'Social', null, null, 7, '{"members:timeout": true}');
-      insert into roles (chapter_id, name, tier_id, display_order) values
-        ('${CH_TAKEN}', 'MODERATOR', '${TAKEN_TIER}', 1);
+        ('${CHAIR_ROLE}', '${CH}', 'Social', null, null, 7, '{"members:timeout": true}'),
+        ('${HELD_BACK}', '${CH}', 'Scholarship', null, '${CHAIRS}', 6, '{"members:timeout": false}');
+      insert into roles (chapter_id, name, system_key, tier_id, display_order) values
+        ('${CH_TAKEN}', 'Actives', 'MEMBER', '${TAKEN_TIER}', 1),
+        ('${CH_TAKEN}', 'MODERATOR', null, '${TAKEN_TIER}', 2);
       insert into users (id, supabase_auth_id, email, display_name) values
         ('${U}', gen_random_uuid(), 'mutes@test.local', 'A');
       insert into members (id, user_id, chapter_id, role_ids) values
@@ -82,7 +85,7 @@ console.log("\n=== Functional: chat mutes and Moderator (20261130070554) ===");
 
     const tiers = await rows(
       `select id from role_tiers where id = any ($1) and not ('members:mute' = any (permissions))`,
-      [[TOP, CHAIRS, TAKEN_TIER, COUNCIL_TIER]],
+      [[TOP, CHAIRS, COUNCIL_TIER]],
     );
     const chair = (
       await rows(`select permissions from roles where id = $1`, [CHAIR_ROLE])
@@ -93,16 +96,54 @@ console.log("\n=== Functional: chat mutes and Moderator (20261130070554) ===");
       { tiers, chair },
     );
 
+    const heldBack = (
+      await rows(`select permissions from roles where id = $1`, [HELD_BACK])
+    )[0];
+    check(
+      "a role with members:timeout switched off doesn't gain members:mute through its tier",
+      !heldBack.permissions.includes("members:mute") &&
+        !heldBack.permissions.includes("members:timeout"),
+      heldBack,
+    );
+
+    const tierRows = await rows(
+      `select name, position, permissions from role_tiers where chapter_id = $1 order by position`,
+      [CH],
+    );
+    check(
+      "a Moderators tier goes directly above the Actives' tier, and the tiers below move down one",
+      same(
+        tierRows.map((t) => [t.name, t.position]),
+        [
+          ["Exec", 1],
+          ["Chairs", 2],
+          ["Moderators", 3],
+          ["Members", 4],
+        ],
+      ),
+      tierRows,
+    );
+    check(
+      "it gives what the Actives' tier gives plus timing out and muting",
+      same(tierRows[2]?.permissions, [
+        "events:create",
+        "members:mute",
+        "members:timeout",
+        "members:view",
+      ]),
+      tierRows[2],
+    );
     const mods = await rows(
-      `select tier_id, is_system, system_key, color, mentionable, display_order, permissions
-         from roles where chapter_id = $1 and name = 'Moderator'`,
+      `select r.is_system, r.system_key, r.color, r.mentionable, r.display_order, r.permissions, t.name as tier
+         from roles r join role_tiers t on t.id = r.tier_id
+        where r.chapter_id = $1 and r.name = 'Moderator'`,
       [CH],
     );
     const mod = mods[0];
     check(
-      "one Moderator, in the position-2 tier, not a system role, after every other role",
+      "one Moderator, in the Moderators tier, not a system role, after every other role",
       mods.length === 1 &&
-        mod.tier_id === CHAIRS &&
+        mod.tier === "Moderators" &&
         mod.is_system === false &&
         mod.system_key === null &&
         mod.color === "#B392F0" &&
@@ -111,7 +152,7 @@ console.log("\n=== Functional: chat mutes and Moderator (20261130070554) ===");
       mods,
     );
     check(
-      "it holds what an active holds plus timing out and muting, and none of the tier's other powers",
+      "it holds what an active holds plus timing out and muting",
       same(mod?.permissions, [
         "events:create",
         "members:mute",
@@ -124,10 +165,14 @@ console.log("\n=== Functional: chat mutes and Moderator (20261130070554) ===");
       `select chapter_id from roles where chapter_id = any ($1) and lower(name) = 'moderator'`,
       [[CH_TAKEN, COUNCIL]],
     );
+    const otherTiers = await rows(
+      `select chapter_id from role_tiers where chapter_id = any ($1) and name = 'Moderators'`,
+      [[CH_TAKEN, COUNCIL]],
+    );
     check(
-      "a chapter with a moderator role already, and a council, get none",
-      same(others, [{ chapter_id: CH_TAKEN }]),
-      others,
+      "a chapter with a moderator role already, and a council, get no role and no tier",
+      same(others, [{ chapter_id: CH_TAKEN }]) && otherTiers.length === 0,
+      { others, otherTiers },
     );
 
     await db.query(
@@ -150,6 +195,17 @@ console.log("\n=== Functional: chat mutes and Moderator (20261130070554) ===");
     await db.query(`delete from members where id = $1`, [MEMBER_ROW]);
     const left = await rows(`select 1 from chat_channel_mutes`);
     check("a mute goes with its membership", left.length === 0, left);
+    await db.query(
+      `insert into members (id, user_id, chapter_id, role_ids) values ($1, $2, $3, $4)`,
+      [MEMBER_ROW, U, CH, [ACTIVES]],
+    );
+    await db.query(
+      `insert into chat_channel_mutes (channel_id, member_id, chapter_id) values ($1, $2, $3)`,
+      [CHANNEL, MEMBER_ROW, CH],
+    );
+    await db.query(`delete from chat_channels where id = $1`, [CHANNEL]);
+    const afterChannel = await rows(`select 1 from chat_channel_mutes`);
+    check("and with its channel", afterChannel.length === 0, afterChannel);
   } catch (e) {
     check("the tier ran to the end", false, {
       error: String(e?.message ?? e).split("\n")[0],

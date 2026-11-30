@@ -52,9 +52,10 @@ export class SupabaseChatChannelMuteRepository implements IChatChannelMuteReposi
   }
 
   /**
-   * On the primary key `(channel_id, member_id)`: a repeat replaces the reason
-   * and the officer, and `created_at`, absent from the payload, keeps the
-   * first mute's time.
+   * An insert that does nothing on the primary key `(channel_id, member_id)`,
+   * so only one of two racing requests gets the row back as created; the
+   * other, or a repeat, then updates the reason and the officer, and
+   * `created_at` keeps the first mute's time.
    */
   async upsert(input: {
     chapterId: string;
@@ -62,7 +63,7 @@ export class SupabaseChatChannelMuteRepository implements IChatChannelMuteReposi
     memberId: string;
     reason: string | null;
     mutedBy: string;
-  }): Promise<ChatChannelMute> {
+  }): Promise<{ mute: ChatChannelMute; created: boolean }> {
     const payload: TablesInsert<'chat_channel_mutes'> = {
       chapter_id: input.chapterId,
       channel_id: input.channelId,
@@ -70,16 +71,27 @@ export class SupabaseChatChannelMuteRepository implements IChatChannelMuteReposi
       reason: input.reason,
       muted_by: input.mutedBy,
     };
-    const { data, error } = await this.supabase
+    const { data: inserted, error: insertError } = await this.supabase
       .from('chat_channel_mutes')
       .upsert(payload, {
         onConflict: 'channel_id,member_id',
-        ignoreDuplicates: false,
+        ignoreDuplicates: true,
       })
+      .select();
+    if (insertError) throw new SupabaseQueryError(insertError);
+    const created = inserted?.[0];
+    if (created) return { mute: created, created: true };
+
+    const { data, error } = await this.supabase
+      .from('chat_channel_mutes')
+      .update({ reason: input.reason, muted_by: input.mutedBy })
+      .eq('chapter_id', input.chapterId)
+      .eq('channel_id', input.channelId)
+      .eq('member_id', input.memberId)
       .select()
       .single();
     if (error) throw new SupabaseQueryError(error);
-    return data;
+    return { mute: data, created: false };
   }
 
   async delete(

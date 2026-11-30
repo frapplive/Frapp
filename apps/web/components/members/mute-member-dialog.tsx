@@ -127,8 +127,7 @@ export function MuteMemberDialog({
           </DialogHeader>
           {current ? (
             <p className="text-sm text-foreground">
-              {CHAT_MUTE_COPY.mutedIn(channelName)}
-              {current.reason?.trim() ? ` · ${current.reason.trim()}` : ""}
+              {CHAT_MUTE_COPY.mutedIn(channelName, current.reason)}
             </p>
           ) : null}
           {member && !allowed ? (
