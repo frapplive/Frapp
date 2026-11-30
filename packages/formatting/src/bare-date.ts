@@ -96,6 +96,22 @@ export function formatBareDateMedium(
   });
 }
 
+/**
+ * {@link formatBareDate} short enough for a chip: `"Sep 1, 2026"` in an
+ * English locale. For a date a member picked as a filter's bound, such as
+ * Documents' and chat search's custom range (`dateFilterLabel`), where the
+ * stored `YYYY-MM-DD` would read as a database value.
+ */
+export function formatBareDateShort(
+  value: string | null | undefined,
+): string {
+  return formatParsed(value, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 function formatParsed(
   value: string | null | undefined,
   options: Intl.DateTimeFormatOptions | undefined,
