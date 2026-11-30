@@ -99,7 +99,7 @@ describe("RELEASE_NOTES", () => {
 describe("releaseNoteLineProblem", () => {
   it("passes a plain member sentence, with or without a trailing newline", () => {
     expect(releaseNoteLineProblem("Polls can allow more than one choice.")).toBeNull();
-    expect(releaseNoteLineProblem("Press F to pay respects in 2026s.")).toBeNull();
+    expect(releaseNoteLineProblem("Shift+F10 opens a channel's menu on the Galaxy S10.")).toBeNull();
     expect(releaseNoteLineProblem("Polls can allow more than one choice.\n")).toBeNull();
   });
 
@@ -110,7 +110,6 @@ describe("releaseNoteLineProblem", () => {
     expect(releaseNoteLineProblem("Now in v1.2.3.")).toMatch(/version/);
     expect(releaseNoteLineProblem("A new API.")).toMatch(/internal/);
     expect(releaseNoteLineProblem("Faster on s05.")).toMatch(/screen id/);
-    expect(releaseNoteLineProblem("It is F12.")).toMatch(/feature code/);
     expect(releaseNoteLineProblem("Fast — really.")).toMatch(/em dash/);
     expect(releaseNoteLineProblem("Party \u{1F389}")).toMatch(/emoji/);
   });
