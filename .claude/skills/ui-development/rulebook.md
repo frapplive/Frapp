@@ -119,8 +119,8 @@ These cause most of the iterations, so they come first.
   the header's `⋯`, comes last, and is never offered against yourself. A big red "Remove member" card
   on a profile is the anti-pattern. (11-11)
 - **Edit a thing where you're looking at it.** Roles from the member card; who-can chips on the module's
-  page; no "go back to Roles" detours, and never the same setting in two places. Roles and groups share
-  one Settings page; Directory only reads. (11-07, 11-11, 11-19, P3.7)
+  page; no "go back to Roles" detours, and never the same setting in two places. Roles have one Settings
+  page (manual groups were removed, #6290); Directory only reads. (11-07, 11-11, 11-19, P3.7)
 - **Scope a panel to what opened it.** Chat admin opened on a channel is about that channel, with no
   list of every channel, and reports at the bottom. (11-11)
 - **Create forms are a borderless title plus property rows** (Type, When, Repeat, Location, Who's coming,

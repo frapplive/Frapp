@@ -31,7 +31,7 @@ export class ChapterGroupDto {
   @ApiProperty({
     enum: CHAPTER_GROUP_KINDS,
     description:
-      '`manual`: an officer picks its members. `pledge_class`, `class_year` and `major`: Frapp keeps one per pledge class, per graduation year and per major (matched ignoring case and spacing), and its members follow the members’ own data; only its color and ping switch can change. A `class_year` or `major` group can’t go on a channel list or be what a task is from: members set their own.',
+      '`pledge_class`, `class_year` and `major`: Frapp keeps one per pledge class, per graduation year and per major (matched ignoring case and spacing), and its members follow the members’ own data. A `class_year` or `major` group can’t go on a channel list or be what a task is from: members set their own. `manual` is never served: manual groups were removed (#6290).',
   })
   kind: string;
 

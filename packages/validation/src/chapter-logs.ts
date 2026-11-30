@@ -88,7 +88,7 @@ export function chapterLogPhrase(action: string): string {
 export const CHAPTER_LOG_KINDS = [
   {
     value: "roles",
-    label: "Roles and groups",
+    label: "Roles",
     actions: [
       "role_created",
       "role_updated",

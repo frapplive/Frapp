@@ -3,7 +3,10 @@
  * kinds can open a channel. One copy for the API and both apps.
  */
 
-/** Every kind of group `GET /v1/groups` returns. */
+/**
+ * Every kind a `chapter_groups` row can hold. `GET /v1/groups` never returns
+ * `manual` (#6290); the kind stays until the schema step drops it (#6294).
+ */
 export const CHAPTER_GROUP_KINDS = [
   "manual",
   "pledge_class",

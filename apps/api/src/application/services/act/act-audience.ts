@@ -46,7 +46,7 @@ export interface AudienceOptions {
   tiers: { id: string; name: string; roles: AudienceRole[] }[];
   /** Roles in no tier. */
   untiered: AudienceRole[];
-  /** Groups, classes and class years. Never a major's (`askableGroups`). */
+  /** Pledge classes and class years. Never a major's (`askableGroups`). */
   groups: { id: string; name: string; members: number }[];
 }
 

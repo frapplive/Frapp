@@ -159,7 +159,7 @@ describe('mentionRoleViews', () => {
     const group = (
       id: string,
       name: string,
-      kind: 'manual' | 'pledge_class' | 'class_year' | 'major' = 'manual',
+      kind: 'pledge_class' | 'class_year' | 'major' = 'pledge_class',
     ) => ({
       id,
       chapter_id: 'ch-1',
@@ -400,13 +400,13 @@ describe('mentionRoleViews', () => {
             chapter_id: 'ch-1',
             group_id: 'g-floor',
             user_id: 'u2',
-            kind: 'manual',
+            kind: 'pledge_class',
           },
           {
             chapter_id: 'ch-1',
             group_id: 'g-floor',
             user_id: 'u4',
-            kind: 'manual',
+            kind: 'pledge_class',
           },
         ],
       });
@@ -419,17 +419,24 @@ describe('mentionRoleViews', () => {
       expect(views.at(-1)?.name).toBe('here');
     });
 
-    it('leaves out an automatic group nobody is in, and keeps an empty manual one', () => {
+    it('leaves out a group nobody is in', () => {
       const views = mentionRoleViews(roles, members, {
         groups: [
-          group('g-new', 'Live-ins'),
+          group('g-new', 'Class of 2030', 'class_year'),
           group('g-class', 'Alpha', 'pledge_class'),
         ],
-        memberships: [],
+        memberships: [
+          {
+            chapter_id: 'ch-1',
+            group_id: 'g-class',
+            user_id: 'u2',
+            kind: 'pledge_class',
+          },
+        ],
       });
       expect(
         views.filter((view) => view.kind === 'group').map((v) => v.name),
-      ).toEqual(['Live-ins']);
+      ).toEqual(['Alpha']);
     });
 
     it('leaves out a tier or group whose name reads as @everyone or @here', () => {
@@ -441,7 +448,7 @@ describe('mentionRoleViews', () => {
             chapter_id: 'ch-1',
             group_id: 'g-here',
             user_id: 'u1',
-            kind: 'manual',
+            kind: 'pledge_class',
           },
         ],
       });
@@ -574,7 +581,7 @@ describe('ChatMentionService.resolveForSend', () => {
     const floor = {
       id: 'g-1',
       chapter_id: 'ch-1',
-      kind: 'manual',
+      kind: 'pledge_class',
       name: 'Third floor',
       color: null,
       mentionable: true,
@@ -601,7 +608,7 @@ describe('ChatMentionService.resolveForSend', () => {
               chapter_id: 'ch-1',
               group_id: 'g-1',
               user_id: 'u1',
-              kind: 'manual',
+              kind: 'pledge_class',
             },
           ],
         ).resolveForSend('ch-1', 'u2', '@Third floor quiet hours'),
@@ -611,7 +618,12 @@ describe('ChatMentionService.resolveForSend', () => {
     it('reaches nobody through a group switched off, unless an officer sends', async () => {
       const off = { ...floor, mentionable: false };
       const rows = [
-        { chapter_id: 'ch-1', group_id: 'g-1', user_id: 'u1', kind: 'manual' },
+        {
+          chapter_id: 'ch-1',
+          group_id: 'g-1',
+          user_id: 'u1',
+          kind: 'pledge_class',
+        },
       ];
       await expect(
         withSets([], [off], rows).resolveForSend('ch-1', 'u2', '@Third floor'),

@@ -30,13 +30,13 @@ const input = z.object({
     'Only members who hold a role or office with this name, for example Treasurer or Social Chair. Empty for every role.',
   ),
   group: wordsArg(
-    'Only members in a group, class or class year with this name, for example Fall 2024. Empty for every group.',
+    'Only members in a pledge class or class year with this name, for example Fall 2024. Empty for everyone.',
   ),
 });
 type Args = z.infer<typeof input>;
 
 /**
- * Who is in the chapter, or who holds a role or is in a group: `GET
+ * Who is in the chapter, or who holds a role or is in a class: `GET
  * /v1/members` with `GET /v1/roles` and `GET /v1/groups`, the three reads
  * the directory page makes. Names and roles only.
  */
@@ -97,7 +97,7 @@ export class RosterAgentTool implements AgentReadTool<Args> {
     if (args.group) {
       const wanted = matchByName(groups, (group) => group.name, args.group);
       if (wanted.length === 0) {
-        return nothing(context, 'No group, class or class year has that name.');
+        return nothing(context, 'No pledge class or class year has that name.');
       }
       const inGroup = new Set(wanted.flatMap((group) => group.member_ids));
       kept = kept.filter((profile) => inGroup.has(profile.user_id));
@@ -116,7 +116,7 @@ export class RosterAgentTool implements AgentReadTool<Args> {
       summary.push(`${count(kept.length, 'member')} listed.`);
     }
     if (kept.length === 0) {
-      return nothing(context, 'No member fits that role and group.');
+      return nothing(context, 'No member fits that role and class.');
     }
 
     const people = new People(kept);

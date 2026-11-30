@@ -426,7 +426,6 @@ It is drawn only for `points:view_all`, so it has no denied or permission-check 
 | Offline | `Roles unavailable offline` | `Reconnect to load the chapter's roles and edit their permissions.` |
 | Delete role confirmation | `Delete <name>?` | `Members holding this role lose what it gives them right away. This can't be undone.` · confirm `Delete role` (on web and the phone, `deleteRoleConfirm`) |
 | Delete tier confirmation | `Delete <name>?` | `It has no roles left, so nobody loses anything. The other tiers keep their order.` · confirm `Delete tier`, in the chapter's word for a tier (`deleteTierConfirm`) |
-| Delete group confirmation | `Delete <name>?` | `Its members stay in the chapter. A channel that lists it stops letting them in through it.` · confirm `Delete <name>` (`deleteGroupConfirm`) |
 | Transfer presidency confirmation | `Transfer presidency to Jordan Reyes?` | `You lose the President role when they get it. Only the new President can move it again.` · confirm `Transfer presidency` (#6029: it names who gets it, on web and the phone, `transferPresidencyConfirm`) |
 
 The confirmation rows below and under Roles & Permissions are what is left of the five `window.confirm` strings the Settings & Roles slice converted (the custom-role delete went with #4075) to [`confirm-dialog.tsx`](../../../apps/web/components/shared/confirm-dialog.tsx).
@@ -1148,16 +1147,15 @@ The delete confirmation is one wording for both clients, so it lives in `package
 
 ### Edit roles (mobile s13)
 
-The roles-and-groups sheet behind the directory member profile's "+ Add role" and "+ Add to group" (2026-11-19, #5684; it was the Roles row's Edit), the one place on mobile a member's roles and groups are changed.
+The roles sheet behind the directory member profile's "+ Add role" (2026-11-19, #5684; it was the Roles row's Edit), the one place on mobile a member's roles are changed. It was the roles-and-groups sheet, also behind "+ Add to group", until manual groups were removed (#6290, 2026-11-30).
 Who gets it, and what it changes, is owned by [`../mobile/screens.md`](../mobile/screens.md) s13.
 
 | State | Title | Description | Home |
 |---|---|---|---|
-| The sheet | `<name>'s roles and groups` | Section headings as web's list (each tier's name, `Other roles`, `Groups`); search field `Search roles and groups`; under it one fixed-height status line, blank until `Saving…` and `Saved` (it said `Tap a role to add or remove it.` until 2026-11-07) | mobile `components/directory/member-roles-sheet.tsx` |
-| A row the viewer can't tick | — | Under the name, why: `Changes with Transfer presidency` (President), `Ranks at or above yours`, `Your role isn't in any tier` (a viewer outside the tiers, who reaches no other member; `They rank above you` until #5903, `They rank at or above you` until #5843), `Would take away a base role ranked at or above yours`, `Gives “<permission>”, which your role doesn't have` (or `Gives <n> permissions your role doesn't have`; #5730), `Checking what your role can give`, `Your role can't give roles`, `Your role can't change groups`; the row can't be tapped | `@repo/hooks` `member-assignments.ts` (`ASSIGN_CAPTIONS`), shared with web |
-| Empty | — | `This chapter has no roles or groups yet.`, or `Nothing matches that search.` while searching | mobile `components/directory/member-roles-sheet.tsx` |
+| The sheet | `<name>'s roles` | Section headings as web's list (each tier's name, `Other roles`); search field `Search roles`; under it one fixed-height status line, blank until `Saving…` and `Saved` (it said `Tap a role to add or remove it.` until 2026-11-07) | mobile `components/directory/member-roles-sheet.tsx` |
+| A row the viewer can't tick | — | Under the name, why: `Changes with Transfer presidency` (President), `Ranks at or above yours`, `Your role isn't in any tier` (a viewer outside the tiers, who reaches no other member; `They rank above you` until #5903, `They rank at or above you` until #5843), `Would take away a base role ranked at or above yours`, `Gives “<permission>”, which your role doesn't have` (or `Gives <n> permissions your role doesn't have`; #5730), `Checking what your role can give`, `Your role can't give roles`; the row can't be tapped | `@repo/hooks` `member-assignments.ts` (`ASSIGN_CAPTIONS`), shared with web |
+| Empty | — | `This chapter has no roles yet.`, or `Nothing matches that search.` while searching | mobile `components/directory/member-roles-sheet.tsx` |
 | Removing the last role carrying `members:view` | `Take away <name>'s access?` | `Without this role, <name> can't open chat, the member list or events.` Buttons `Cancel` and `Remove <role>` | `@repo/hooks` (`ASSIGN_COPY`), shared with web |
-| Group save failed | `Couldn't add to that group` or `Couldn't take out of that group` | The API's reason (a channel names the group, the group is full, the member has left) | same |
 | Save failed: a role was deleted (400) | `Couldn't save roles` | `One of those roles was just deleted. The change was put back and the list refreshed.` | mobile `lib/directory/role-editor.ts` (`rolesSaveFailedBody`) |
 | Save failed: not allowed (403) | `Couldn't save roles` | `The change isn't allowed any more, so it was put back.` | same |
 | Save failed: refused by a rank rule (403 with `role.assign_out_of_reach` or `role.assign_permission_not_held`; #5730) | `Couldn't save roles` | `The change was put back.` then the refusal's own words: `That role, or this member, ranks too high for your role to change.` or `This role has a permission your role doesn't, so you can't give it. Your president can give it, or give your role that permission.` | same, with `serverCopyOf` (`@repo/hooks`) |

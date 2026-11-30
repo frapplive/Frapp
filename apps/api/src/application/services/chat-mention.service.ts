@@ -664,9 +664,8 @@ function mentionGroupViews(
       ),
       memberships,
     )
-      // An automatic group nobody is in (a class not yet given members) is
-      // left out, as the Groups page leaves it out.
-      .filter((group) => group.kind === 'manual' || group.member_ids.length > 0)
+      // A group nobody is in (a class not yet given members) is left out.
+      .filter((group) => group.member_ids.length > 0)
       .flatMap((group) => {
         const view = {
           role_id: group.id,

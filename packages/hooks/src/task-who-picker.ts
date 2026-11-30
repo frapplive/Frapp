@@ -128,7 +128,7 @@ export interface WhoMemberSource {
 export interface WhoGroupSource {
   id: string;
   name: string;
-  /** `manual`, or an automatic kind (a class year…). */
+  /** A pledge class, class year or major (`ChapterGroupDto.kind`). */
   kind?: string | null;
   member_ids: readonly string[];
 }
@@ -291,7 +291,7 @@ export function buildWhoDirectory(input: {
     const memberIds = activeIds.filter((userId) =>
       group.member_ids.includes(userId),
     );
-    if (memberIds.length === 0 && group.kind && group.kind !== "manual") {
+    if (memberIds.length === 0) {
       return [];
     }
     const set: WhoSet = {
