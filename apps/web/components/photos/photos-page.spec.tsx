@@ -101,9 +101,9 @@ describe("the Photos page", () => {
       "Spring formal12 photos",
       "Big little reveal12 photos",
     ]);
-    expect(
-      screen.getByRole("button", { name: "New album" }),
-    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "New album" })).toHaveLength(
+      1,
+    );
   });
 
   it("draws the grid's shape while the albums load", () => {
@@ -113,14 +113,14 @@ describe("the Photos page", () => {
     expect(screen.queryByText("No albums yet")).toBeNull();
   });
 
-  it("keeps the grid when the chapter has none, with New album where the first cover goes", () => {
+  it("says an empty chapter in one line, with the header's New album the only one", () => {
     state.albums = { ...state.albums, data: [] };
     renderPage();
     expect(screen.getByText("No albums yet")).toBeInTheDocument();
-    const [first] = screen.getAllByRole("listitem");
-    expect(
-      within(first!).getByRole("button", { name: "New album" }),
-    ).toBeInTheDocument();
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    expect(screen.getAllByRole("button", { name: "New album" })).toHaveLength(
+      1,
+    );
   });
 
   it("says what failed in plain words and offers a retry", async () => {

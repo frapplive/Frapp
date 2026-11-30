@@ -82,15 +82,17 @@ describe("an album", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading album");
   });
 
-  it("says an empty album once, with Add photos where the first photo goes", async () => {
+  it("says an empty album in one line, with the header's Add photos the only one", async () => {
     state.album = { ...albumWith(false), cover_photo_id: null, photos: [] };
     renderPanel();
     expect(screen.getByText("No photos yet")).toBeInTheDocument();
     expect(screen.queryByText("0 photos")).toBeNull();
-    const [first] = screen.getAllByRole("listitem");
-    await userEvent.click(
-      within(first!).getByRole("button", { name: "Add photos" }),
-    );
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    const [add, ...rest] = screen.getAllByRole("button", {
+      name: "Add photos",
+    });
+    expect(rest).toHaveLength(0);
+    await userEvent.click(add!);
     expect(handlers.onAdd).toHaveBeenCalled();
   });
 

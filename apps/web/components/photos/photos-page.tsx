@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useState, type ReactNode } from "react";
-import { Plus } from "lucide-react";
 import {
   useDeletePhotoAlbum,
   usePhotoAlbums,
@@ -150,18 +149,13 @@ function AddressedPhotosPage() {
     );
   } else {
     const list = albums ?? [];
-    body = (
-      <div className="space-y-3">
-        {list.length === 0 ? (
-          <InlineNote>{PHOTOS_COPY.emptyChapter}</InlineNote>
-        ) : null}
+    body =
+      list.length === 0 ? (
+        // One line where the covers go, not a card or a tile (empty-states
+        // plan rule 7); the header's New album is the one way to start.
+        <InlineNote>{PHOTOS_COPY.emptyChapter}</InlineNote>
+      ) : (
         <ul role="list" className={ALBUM_GRID_CLASS}>
-          {list.length === 0 ? (
-            // Where the first album would be (rulebook § 5).
-            <li>
-              <NewAlbumTile onClick={startNew} />
-            </li>
-          ) : null}
           {list.map((album) => (
             <AlbumTile
               key={album.id}
@@ -178,8 +172,7 @@ function AddressedPhotosPage() {
             />
           ))}
         </ul>
-      </div>
-    );
+      );
   }
 
   return (
@@ -219,24 +212,6 @@ function AddressedPhotosPage() {
       />
       {confirmDialog}
     </div>
-  );
-}
-
-/** The empty chapter's first tile: New album where the first cover would be. */
-function NewAlbumTile({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn("group block w-full space-y-2 text-left", FOCUS_RING)}
-    >
-      <span className="flex aspect-square w-full items-center justify-center rounded-md border border-dashed border-control-edge text-muted-foreground transition-colors group-hover:bg-card-hover group-hover:text-foreground">
-        <Plus className="h-6 w-6" aria-hidden="true" />
-      </span>
-      <span className="block text-sm font-semibold text-muted-foreground group-hover:text-foreground">
-        {PHOTOS_COPY.newAlbum}
-      </span>
-    </button>
   );
 }
 

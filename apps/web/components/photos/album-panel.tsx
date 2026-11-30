@@ -40,7 +40,7 @@ import { FOCUS_RING } from "@/components/ui/focus";
 import { toast } from "@/lib/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { AddPhotosView } from "./add-photos-panel";
-import { AddPhotoSquare, PhotoSquare } from "./photo-tile";
+import { PhotoSquare } from "./photo-tile";
 import { PhotoViewer } from "./photo-viewer";
 import {
   ALBUM_COVER_CLASS,
@@ -260,13 +260,6 @@ function AlbumView({
           </p>
         )}
         <ul role="list" className={PHOTO_GRID_CLASS}>
-          {empty ? (
-            // Where the first photo would be (rulebook § 5), as the Photos
-            // page puts New album where the first cover would be.
-            <li>
-              <AddPhotoSquare label={PHOTOS_COPY.addPhotos} onClick={onAdd} />
-            </li>
-          ) : null}
           {album.photos.map((photo, index) => (
             <AlbumPhotoCell
               key={photo.id}
