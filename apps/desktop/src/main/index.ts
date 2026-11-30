@@ -6,14 +6,15 @@
  * can notify like Discord and Slack do. Everything a member sees is the web
  * app; this file owns only the window, the menus and what may leave it.
  */
-import { app, BrowserWindow, ipcMain, nativeImage, session, shell } from "electron";
+import { app, BrowserWindow, ipcMain, nativeImage, session, shell, WebContentsView, type WebContents } from "electron";
 import path from "node:path";
 import { resolveAppOrigin } from "../shared/app-url";
 import { createAuthLinkGate, findAuthLink } from "../shared/auth-link";
-import { badgeDescription, badgeDotPng } from "../shared/badge-overlay";
+import { badgeDescription, badgeCountPng } from "../shared/badge-overlay";
 import { IPC, parseBadgeCount, parseExternalUrl } from "../shared/bridge";
 import { decideNavigation, isPermissionAllowed } from "../shared/navigation";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "../shared/offline-page";
+import { appViewBounds, titleStripHtml, titleStripWindowOptions } from "../shared/title-strip";
 import { variantNamed } from "../shared/variant";
 import { MIN_SIZE } from "../shared/window-state";
 import { installContextMenu } from "./context-menu";
@@ -40,6 +41,17 @@ const { origin: appOrigin, rejected } = resolveAppOrigin({
 if (rejected) console.warn(`Ignoring app URL outside the allow-list: ${rejected}`);
 
 let mainWindow: BrowserWindow | null = null;
+let tray: ReturnType<typeof createTray> | null = null;
+/**
+ * The web app's page in each window. The window's own page is only the title
+ * strip (`shared/title-strip.ts`); the web app is a view under it.
+ */
+const appViews = new WeakMap<BrowserWindow, WebContentsView>();
+/** The web app's page in the main window, or null while there is no window. */
+function appContents(): WebContents | null {
+  if (!mainWindow || mainWindow.isDestroyed()) return null;
+  return appViews.get(mainWindow)?.webContents ?? null;
+}
 /** Set when the member chose Quit, so closing the window really quits. */
 let quitting = false;
 /**
@@ -103,7 +115,6 @@ if (!app.requestSingleInstanceLock()) {
     registerAuthLinkScheme();
     installPermissionHandlers();
     installBridge();
-    let tray: ReturnType<typeof createTray> | null = null;
     const rebuildMenus = (): void => {
       installAppMenu(menus);
       tray?.rebuild();
@@ -119,6 +130,7 @@ if (!app.requestSingleInstanceLock()) {
     const menus = {
       isPackaged: app.isPackaged,
       showWindow,
+      appContents,
       onChange: () => rebuildMenus(),
       updateItems: updater.menuItems,
     };
@@ -138,6 +150,11 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
     title: variant.appName,
     backgroundColor: WINDOW_BACKGROUND,
     autoHideMenuBar: true,
+    ...titleStripWindowOptions(process.platform),
+    // The window's own page is the strip: a constant page with no script.
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false },
+  });
+  const view = new WebContentsView({
     webPreferences: {
       preload: path.join(__dirname, "../preload/index.js"),
       contextIsolation: true,
@@ -148,12 +165,27 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
       additionalArguments: [`--frapp-desktop-version=${app.getVersion()}`],
     },
   });
+  view.setBackgroundColor(WINDOW_BACKGROUND);
+  appViews.set(win, view);
+  win.contentView.addChildView(view);
+  const layout = (): void => {
+    const [width = 0, height = 0] = win.getContentSize();
+    view.setBounds(appViewBounds({ width, height }));
+  };
+  layout();
+  win.on("resize", layout);
+  // Typing goes to the web app, never to the strip.
+  win.on("focus", () => view.webContents.focus());
+  // A view's page outlives its window unless it is closed by hand.
+  win.on("closed", () => {
+    if (!view.webContents.isDestroyed()) view.webContents.close();
+  });
   if (state.bounds.x === undefined) win.center();
   // `maximize()` also shows the window, so it waits until the window is shown:
   // a hidden launch at login must stay hidden.
   if (state.maximized) pendingMaximize.add(win);
   trackWindowState(win);
-  installContextMenu(win.webContents);
+  installContextMenu(view.webContents);
 
   win.once("ready-to-show", () => {
     if (!options.hidden) reveal(win);
@@ -174,15 +206,18 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
     event.preventDefault();
     win.hide();
   });
-  win.webContents.on("did-fail-load", (_event, code, _description, url, isMainFrame) => {
+  view.webContents.on("did-fail-load", (_event, code, _description, url, isMainFrame) => {
     // -3 is ERR_ABORTED: a navigation the page or we cancelled, not a failure.
     if (!isMainFrame || code === -3 || url.startsWith("data:")) return;
-    win
+    view.webContents
       .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(offlinePageHtml(appOrigin, variant.appName))}`)
       .catch(ignoreLoadFailure);
   });
 
-  win.loadURL(appOrigin).catch(ignoreLoadFailure);
+  win
+    .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(titleStripHtml(variant.appName))}`)
+    .catch(ignoreLoadFailure);
+  view.webContents.loadURL(appOrigin).catch(ignoreLoadFailure);
   return win;
 }
 
@@ -260,11 +295,13 @@ let unreadBadge = 0;
 
 /**
  * The unread count on the icon. macOS and Linux draw the number themselves.
- * Windows has no number: the window's taskbar button gets a red dot, with the
- * count in its description (`shared/badge-overlay.ts`).
+ * Windows has none: the window's taskbar button gets the count on a red disc,
+ * and the tray icon a red dot (`shared/badge-overlay.ts`).
  */
 function setUnreadBadge(count: number): void {
   unreadBadge = count;
+  // The tray is where a closed window's unread shows on Windows and Linux.
+  tray?.setUnread(count > 0);
   if (process.platform !== "win32") {
     app.setBadgeCount(count);
     return;
@@ -272,7 +309,7 @@ function setUnreadBadge(count: number): void {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const description = badgeDescription(count);
   mainWindow.setOverlayIcon(
-    description === null ? null : nativeImage.createFromBuffer(badgeDotPng()),
+    description === null ? null : nativeImage.createFromBuffer(badgeCountPng(count)),
     description ?? "",
   );
 }
@@ -298,10 +335,11 @@ function registerAuthLinkScheme(): void {
  * whether the link was taken.
  */
 function openAuthLink(link: string): boolean {
-  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  const contents = appContents();
+  if (contents === null) return false;
   const target = authLinks.accept(link, appOrigin);
   if (target === null) return false;
-  mainWindow.loadURL(target).catch(ignoreLoadFailure);
+  contents.loadURL(target).catch(ignoreLoadFailure);
   return true;
 }
 
