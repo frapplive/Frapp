@@ -30,8 +30,9 @@ import { type Env, envValue } from '#domain/utils/env-value';
  * one chapter when work starts, a PR merges, once a day, and when an update
  * ships.
  *
- * Three variables switch it on. Without the hash the route answers 404, so
- * local dev, tests, CI and staging need nothing.
+ * Three variables switch it on, set on staging only, where the team talks
+ * (#5193). Without the hash the route answers 404, so local dev, tests, CI and
+ * production need nothing.
  *
  * - `DEV_LOG_TOKEN_SHA256`: the SHA-256 (64 hex characters) of the bearer
  *   token the workflow sends. The API never holds the token itself; its only
@@ -103,6 +104,12 @@ export type DevLogPost =
       store_build?: boolean;
       /** That run also published an over-the-air update. */
       ota_update?: boolean;
+      /**
+       * The newest What's new entry's date at the commit that run shipped.
+       * The API that receives the post (staging, at `main`'s tip) can already
+       * hold newer entries than production, so this names the shipped one.
+       */
+      whats_new_date?: string;
     };
 
 export interface DevLogConfig {
@@ -233,6 +240,22 @@ function whatsNewBlock(note: ReleaseNote | undefined, now: Date): string[] {
   ];
 }
 
+/**
+ * The What's new entry an update post quotes. Posts go to staging's API,
+ * which runs `main`'s tip, while the update is the commit Deploy production
+ * shipped, so the newest entry here may not have shipped yet. The caller names
+ * the shipped entry by its date (dates are unique), and this deployment's copy
+ * of it is quoted; its `main` holds every entry an ancestor commit had. A
+ * date it doesn't hold gets no What's new block rather than another entry.
+ * A post that names no date gets this deployment's newest entry.
+ */
+export function shippedReleaseNote(post: DevLogPost): ReleaseNote | undefined {
+  if (post.event !== 'update_pushed' || post.whats_new_date === undefined) {
+    return RELEASE_NOTES[0];
+  }
+  return RELEASE_NOTES.find((note) => note.date === post.whats_new_date);
+}
+
 function truncate(content: string): string {
   if (content.length <= CHAT_MESSAGE_CONTENT_MAX_LENGTH) return content;
   const tail = '\n… (cut short)';
@@ -243,11 +266,12 @@ function truncate(content: string): string {
  * The post's words. The row is a `text` message from the system sender, so
  * both clients draw it as Frapp's and parse it as markdown: every link is
  * built here, as `<url>`, and everything the caller sent goes through
- * {@link plainText}. `note` is the newest What's new entry of this deployment.
+ * {@link plainText}. `note` is the What's new entry the update shipped
+ * ({@link shippedReleaseNote}).
  */
 export function formatDevLogPost(
   post: DevLogPost,
-  note: ReleaseNote | undefined = RELEASE_NOTES[0],
+  note: ReleaseNote | undefined = shippedReleaseNote(post),
   now: Date = new Date(),
 ): string {
   switch (post.event) {
@@ -345,7 +369,7 @@ export class DevLogService {
   ) {}
 
   /**
-   * 404 while the Dev log is off, so an unconfigured deployment (staging,
+   * 404 while the Dev log is off, so an unconfigured deployment (production,
    * local) reads as having no such route; 401 for a missing or wrong token.
    * The comparison is between two fixed-width digests, in constant time.
    */

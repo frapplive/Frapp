@@ -16,8 +16,10 @@ import {
   hashDevLogToken,
   plainText,
   resolveDevLogConfig,
+  shippedReleaseNote,
   validateDevLogEnv,
 } from './dev-log.service';
+import { RELEASE_NOTES } from '@repo/validation';
 
 const TOKEN = 'a'.repeat(64);
 const CHAPTER_ID = '11111111-1111-4111-8111-111111111111';
@@ -262,6 +264,37 @@ describe('formatDevLogPost', () => {
     });
     expect(text.length).toBeLessThanOrEqual(10_000);
     expect(text.endsWith('(cut short)')).toBe(true);
+  });
+});
+
+describe('shippedReleaseNote', () => {
+  // The post goes to staging, at main's tip, which may hold entries the
+  // shipped commit didn't have yet (#5193).
+  it('quotes the entry the update shipped, not the newest one here', () => {
+    const shipped = RELEASE_NOTES[1];
+    expect(
+      shippedReleaseNote({
+        event: 'update_pushed',
+        run_id: '1',
+        whats_new_date: shipped.date,
+      }),
+    ).toBe(shipped);
+  });
+
+  it('quotes nothing for a date this deployment does not hold', () => {
+    expect(
+      shippedReleaseNote({
+        event: 'update_pushed',
+        run_id: '1',
+        whats_new_date: '1999-01-01',
+      }),
+    ).toBeUndefined();
+  });
+
+  it('falls back to the newest entry when the post names no date', () => {
+    expect(shippedReleaseNote({ event: 'update_pushed', run_id: '1' })).toBe(
+      RELEASE_NOTES[0],
+    );
   });
 });
 

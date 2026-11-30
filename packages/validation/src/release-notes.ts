@@ -46,7 +46,7 @@
  * news, so it shows nothing. Deploy production warns when a release ships with
  * neither a new entry nor new lines, or when the day's entry got shorter
  * (`scripts/ci/release-notes-freshness.mjs`, which reads this file as text at
- * the deployed commit, so keep `date:`, `changes: [...]`, `web: [...]` and
+ * the deployed commit, as does the Dev log's update post, so keep `date:`, `changes: [...]`, `web: [...]` and
  * `phone: [...]` literal, one string per line). A line's count is across all
  * three lists ({@link releaseNoteLineCount}), so moving a line between them
  * is a reword, not news.

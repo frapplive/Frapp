@@ -14255,6 +14255,11 @@ export interface components {
             store_build?: boolean;
             /** @description update_pushed: that run also published an over-the-air update. */
             ota_update?: boolean;
+            /**
+             * @description update_pushed: the date of the newest What's new entry at the commit that run shipped. The post quotes this deployment's entry of that date; omitted, its newest entry.
+             * @example 2026-11-24
+             */
+            whats_new_date?: string;
         };
         DevLogPostResultDto: {
             /**

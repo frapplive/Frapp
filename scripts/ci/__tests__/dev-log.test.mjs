@@ -55,6 +55,23 @@ const github = (routes) => {
   return { gh: createGitHub({ token: "gh", repo: REPO, fetchImpl, retryOptions: NO_WAIT }), calls, fetchImpl };
 };
 
+// The notes file at the shipped commit: its newest entry is what shipped.
+const NOTES_AT_SHA = [
+  "export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([",
+  "  {",
+  '    date: "2026-11-23",',
+  '    title: "New in this update",',
+  '    changes: ["A line."],',
+  "  },",
+  "  {",
+  '    date: "2026-11-22",',
+  '    changes: ["An older line."],',
+  "  },",
+  "]);",
+].join("\n");
+const notesFile = (source = NOTES_AT_SHA) => ({ encoding: "base64", content: Buffer.from(source).toString("base64") });
+const NOTES_ROUTE = `/contents/packages/validation/src/release-notes.ts?ref=${SHA}`;
+
 describe("dev-log: small readers", () => {
   it("reads area labels without the prefix, and nothing else", () => {
     assert.deepEqual(areasOf({ labels: labels("P3", "area:chat", "in-progress", "area:web") }), ["chat", "web"]);
@@ -233,29 +250,44 @@ describe("dev-log: update pushed", () => {
   const TAG_FAILED = job("Mint v* tag (does not roll back a live ship) / release", "failure");
   const STORE = (conclusion) => job(`Build the live SHA for the stores (does not roll back a live ship) / ${STORE_CONFIRM_JOB}`, conclusion);
   const OTA = (conclusion) => job(`Publish the live SHA as an OTA update (does not roll back a live ship) / ${OTA_UPDATE_JOB}`, conclusion);
-  const build = async (jobs, { title = `full ${SHA}`, runId = "35722904165" } = {}) => {
-    const { gh } = github({ "/actions/runs/35722904165/jobs": { jobs }, "/actions/runs/35722904165": { display_title: title } });
-    return buildUpdatePushed({ runId, repo: REPO, gh });
+  const SHIPPED = { event: "update_pushed", run_id: "35722904165", whats_new_date: "2026-11-23" };
+  const build = async (jobs, { title = `full ${SHA}`, runId = "35722904165", notes = notesFile() } = {}) => {
+    const { gh, calls } = github({
+      [NOTES_ROUTE]: notes,
+      "/actions/runs/35722904165/jobs": { jobs },
+      "/actions/runs/35722904165": { display_title: title, head_sha: SHA },
+    });
+    const built = await buildUpdatePushed({ runId, repo: REPO, gh });
+    build.calls = calls;
+    return built;
   };
 
   it("posts for a run that shipped, naming what else it shipped", async () => {
-    assert.deepEqual((await build([SHIP])).payload, { event: "update_pushed", run_id: "35722904165" });
-    assert.deepEqual((await build([SHIP, STORE(), OTA()])).payload, {
+    assert.deepEqual((await build([SHIP])).payload, SHIPPED);
+    assert.deepEqual((await build([SHIP, STORE(), OTA()])).payload, { ...SHIPPED, store_build: true, ota_update: true });
+  });
+
+  it("names the What's new entry at the shipped commit, not main's newest (#5193)", async () => {
+    await build([SHIP]);
+    assert.ok(build.calls.some((c) => c.url.includes(`/repos/${REPO}/contents/packages/validation/src/release-notes.ts?ref=${SHA}`)));
+  });
+
+  it("leaves the date out when the shipped commit has no entry, and fails on an unreadable file", async () => {
+    assert.deepEqual((await build([SHIP], { notes: notesFile("export const X = 1;") })).payload, {
       event: "update_pushed",
       run_id: "35722904165",
-      store_build: true,
-      ota_update: true,
     });
+    await assert.rejects(build([SHIP], { notes: { encoding: "none", content: "" } }), /Could not read/);
   });
 
   it("still posts when the tag failed after the hosts went live", async () => {
-    assert.deepEqual((await build([SHIP, TAG_FAILED])).payload, { event: "update_pushed", run_id: "35722904165" });
+    assert.deepEqual((await build([SHIP, TAG_FAILED])).payload, SHIPPED);
   });
 
   it("leaves out an app job that failed or was skipped, and a build nobody confirmed", async () => {
     const built = job("x / Build on EAS, then upload to TestFlight / Play internal");
     const { payload } = await build([SHIP, built, STORE("failure"), OTA("skipped")]);
-    assert.deepEqual(payload, { event: "update_pushed", run_id: "35722904165" });
+    assert.deepEqual(payload, SHIPPED);
   });
 
   it("skips a run that did not ship: a dry run, migrations only, a failed deploy", async () => {
@@ -373,7 +405,7 @@ describe("dev-log: main", () => {
       });
       assert.equal(code, 0);
       const post = calls.at(-1);
-      assert.equal(post.url, "https://api.frapp.live/v1/integrations/dev-log");
+      assert.equal(post.url, "https://api-staging.frapp.live/v1/integrations/dev-log");
       assert.deepEqual(JSON.parse(post.init.body), { event: "work_started", run_id: "77", number: 3, title: "T", actor: "Paul" });
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -409,16 +441,18 @@ describe("dev-log: main", () => {
       { DEV_LOG_EVENT: "update_pushed", WORKFLOW_RUN_ID: "35722904165" },
       {
         "/actions/runs/35722904165/jobs": { jobs: [{ name: `${DEPLOY_JOB} / deploy`, conclusion: "success" }] },
-        "/actions/runs/35722904165": { display_title: `full ${SHA}` },
+        "/actions/runs/35722904165": { display_title: `full ${SHA}`, head_sha: SHA },
+        [NOTES_ROUTE]: notesFile(),
       },
     );
-    assert.deepEqual(body, { event: "update_pushed", run_id: "35722904165" });
+    assert.deepEqual(body, { event: "update_pushed", run_id: "35722904165", whats_new_date: "2026-11-23" });
   });
 
   it("exits 0 when the API says the Dev log is off", async () => {
     const { fetchImpl } = fakeFetch({
       "/actions/runs/1/jobs": { jobs: [{ name: `${DEPLOY_JOB} / deploy`, conclusion: "success" }] },
-      "/actions/runs/1": { display_title: `full ${SHA}` },
+      "/actions/runs/1": { display_title: `full ${SHA}`, head_sha: SHA },
+      [NOTES_ROUTE]: notesFile(),
       "/v1/integrations/dev-log": new Response("{}", { status: 404 }),
     });
     const lines = [];
@@ -451,7 +485,7 @@ describe("dev-log: the workflows", () => {
     assert.doesNotMatch(text, /^\s*pull_request(_target)?:/m);
     const post = workflowSteps(WORKFLOW).find((step) => step.name === "Post");
     assert.equal(post.env.get("DEV_LOG_TOKEN"), "${{ secrets.DEV_LOG_TOKEN }}");
-    assert.match(post.body, /^\s*run: node scripts\/ci\/dev-log\.mjs$/m);
+    assert.match(post.body, /^\s*run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts\/ci\/dev-log\.mjs$/m);
   });
 
   it("follows Deploy production from outside it, so a post can never fail or gate a ship", () => {

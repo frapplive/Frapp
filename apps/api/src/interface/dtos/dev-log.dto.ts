@@ -215,6 +215,16 @@ export class DevLogPostDto {
   @IsOptional()
   @IsStrictBoolean()
   ota_update?: boolean;
+
+  @ApiPropertyOptional({
+    example: '2026-11-24',
+    description:
+      "update_pushed: the date of the newest What's new entry at the commit that run shipped. The post quotes this deployment's entry of that date; omitted, its newest entry.",
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  whats_new_date?: string;
 }
 
 export class DevLogPostResultDto {

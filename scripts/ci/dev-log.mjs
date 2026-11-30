@@ -27,7 +27,7 @@
 //   DEV_LOG_TOKEN      the `automation` environment secret. Empty: says so and
 //                      exits 0, so the workflow is green before it is set up.
 //                      So does a 404 from the API: the Dev log is off there.
-//   DEV_LOG_API_URL    optional; defaults to production's API.
+//   DEV_LOG_API_URL    optional; defaults to staging's API.
 //   GITHUB_TOKEN, GITHUB_REPOSITORY
 //   GITHUB_EVENT_PATH  work_started: the `issues` event payload.
 //   GITHUB_RUN_ID      work_started: this run, so a re-run posts nothing twice
@@ -43,12 +43,17 @@
 import { readFileSync } from "node:fs";
 
 import { ALERT_LOOKUP_LABEL } from "./lib/alert-issue.mjs";
+import { RELEASE_NOTES_PATH, newestReleaseNote } from "./release-notes-freshness.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { ghRequest } from "./lib/github.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
-export const DEFAULT_API_URL = "https://api.frapp.live";
+/**
+ * Staging's API: the team talks in the staging team chapter, where every
+ * update lands first (#5193). Production's API has no Dev log configured.
+ */
+export const DEFAULT_API_URL = "https://api-staging.frapp.live";
 export const IN_PROGRESS_LABEL = "in-progress";
 /** Labels that mark an item as machinery, not the team's work. */
 export const SKIPPED_LABELS = ["routine-state", ALERT_LOOKUP_LABEL];
@@ -248,6 +253,21 @@ export async function buildDailySummary({ repo, gh, now = new Date() }) {
   };
 }
 
+/**
+ * The newest What's new entry's date at the commit the run shipped. The post
+ * goes to staging's API, at `main`'s tip, whose newest entry may not have
+ * shipped yet, so the API is told which one did. `undefined` when the file has
+ * no entry at that commit.
+ */
+export async function shippedWhatsNewDate({ sha, repo, gh }) {
+  if (!/^[0-9a-f]{40}$/.test(String(sha ?? ""))) throw new Error("The Deploy production run has no head commit.");
+  const file = await gh.get(`/repos/${repo}/contents/${RELEASE_NOTES_PATH}?ref=${sha}`);
+  if (file?.encoding !== "base64" || typeof file.content !== "string") {
+    throw new Error(`Could not read ${RELEASE_NOTES_PATH} at ${sha}.`);
+  }
+  return newestReleaseNote(Buffer.from(file.content, "base64").toString("utf8"))?.date;
+}
+
 export async function buildUpdatePushed({ runId, repo, gh }) {
   if (!/^[1-9]\d*$/.test(String(runId ?? ""))) return { skip: "no Deploy production run id" };
   const run = await gh.get(`/repos/${repo}/actions/runs/${runId}`);
@@ -262,12 +282,14 @@ export async function buildUpdatePushed({ runId, repo, gh }) {
   const payload = { event: "update_pushed", run_id: String(runId) };
   if (succeeded(STORE_CONFIRM_JOB)) payload.store_build = true;
   if (succeeded(OTA_UPDATE_JOB)) payload.ota_update = true;
+  const date = await shippedWhatsNewDate({ sha: run?.head_sha, repo, gh });
+  if (date) payload.whats_new_date = date;
   return { payload };
 }
 
 /**
  * Sends one post. Returns `posted` or `duplicate`, or `off` when the API has
- * no Dev log configured (404: every deployment but production, and production
+ * no Dev log configured (404: every deployment but staging, and staging
  * before it is set up or after the token is revoked). Throws on anything else,
  * including a 200 that is not the API's answer.
  */
