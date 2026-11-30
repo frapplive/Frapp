@@ -116,6 +116,7 @@ import {
 } from "@repo/hooks";
 import { formatTimeOfDay, formatTimeOfDayShort } from "@repo/formatting";
 import { cn, initials } from "@/lib/utils";
+import { ChatHintLine } from "./chat-hint-line";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { NamePlaceholder } from "./name-placeholder";
 
@@ -1709,6 +1710,7 @@ export function MessageItem({
                 ) : null}
                 {deliveryStatus}
                 {unconfirmedFooter}
+                {mine ? <ChatHintLine messageId={message.id} /> : null}
               </div>
               {mine ? null : followOnTime}
             </div>
@@ -1984,6 +1986,7 @@ export function MessageItem({
               ) : null}
               {deliveryStatus}
               {unconfirmedFooter}
+              {mine ? <ChatHintLine messageId={message.id} /> : null}
             </div>
           </div>
         </div>

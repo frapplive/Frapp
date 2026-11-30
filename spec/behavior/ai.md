@@ -964,7 +964,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
 A member sends a chat message that names a gathering at a day and time ("@Cabinet reminder we meet tomorrow at 9pm"), and Frapp shows that member alone a quiet line under it: the event is not on the calendar, so here is one to make, or it already is.
 Nothing is made until they confirm.
 Paul, 2026-11-30 ([#6296](https://github.com/frapplive/Frapp/issues/6296)): "That's like the number one thing we want in this app."
-The API is #6298; the line on web and the phone, series and to-dos follow in #6299, #6300 and #6301.
+The API is #6298 and the line on web and the phone #6299; series and to-dos follow in #6300 and #6301.
 Comparable: Gmail and Apple Mail finding an event in a message and offering Add to calendar, iMessage's underlined dates, Teams and Outlook's suggested meetings, Slack's lines only the sender can see.
 
 - **Who gets one.**
@@ -991,6 +991,11 @@ Comparable: Gmail and Apple Mail finding an event in a message and offering Add 
   Asking Frapp for something else leaves it waiting under its message, and Report this on it names the hint's reading as what made it.
   It is not counted as an officer's typed request in analytics (`ai-act-proposed`).
   Confirming goes through the card's own accept, which checks `events:create` again at that moment.
+- **How it looks** (web and the phone alike, #6299).
+  One quiet line under the sender's own message, after its delivery state: the event glyph, the fact ("No Cabinet Meeting on the calendar tomorrow at 9:00 PM", or "Cabinet Meeting is on the calendar tomorrow at 9:00 PM"), one action ("Make it an event", or "Open" for the event already there) and a dismiss ([`components.md` § What rides the row](../ui/design-system/components.md#what-rides-the-row)).
+  "Make it an event" draws Ask's own event card in the line's place, with Create event, Edit and its ··· menu; dismissing the line dismisses a card not yet opened.
+  The line lives on the device that sent, for that session: a reload, or the same member on another device, shows none, and the card waits among their own requests for the day.
+  A thread reply gets none yet.
 - **What it costs.**
   The reading is Haiku, about 1,500 tokens in and 150 out, about $0.0002 a hint, inside the member's and the chapter's spend caps ([Pricing](#pricing)).
 

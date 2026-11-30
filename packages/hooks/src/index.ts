@@ -81,6 +81,7 @@ export * from "./task-review";
 export * from "./task-views";
 export * from "./unread-jump";
 export * from "./unset-features";
+export * from "./chat-hints";
 export * from "./use-act";
 export * from "./use-activity";
 export * from "./use-activity-layout";

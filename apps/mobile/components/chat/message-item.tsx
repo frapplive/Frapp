@@ -76,6 +76,7 @@ import {
   runLinkA11yAction,
   type MessageLink,
 } from "./message-markdown";
+import { ChatHintLine } from "./chat-hint-line";
 import { ForwardedCard } from "./forwarded-card";
 import { ReplyQuote } from "./reply-quote";
 
@@ -1150,6 +1151,9 @@ export function MessageItem({
           onRetry={onRetry}
           onDiscard={onDiscard}
         />
+        {isOwnMessage(message, viewerId) ? (
+          <ChatHintLine messageId={message.id} />
+        ) : null}
       </BubbleRowFrame>
     );
   }
@@ -1201,6 +1205,9 @@ export function MessageItem({
         onRetry={onRetry}
         onDiscard={onDiscard}
       />
+      {isOwnMessage(message, viewerId) ? (
+        <ChatHintLine messageId={message.id} />
+      ) : null}
       {/* A deleted message has nothing left to react to (§11), and reaction
           rows outlive it server-side, so its old chips would stay live. */}
       {message.is_deleted ? null : (

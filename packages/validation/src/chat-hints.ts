@@ -56,3 +56,29 @@ export function chatHintGate(text: string): boolean {
     TIME_PATTERNS.some((pattern) => pattern.test(body))
   );
 }
+
+/** The hint line's words, shared by web and the phone (#6299). */
+export const CHAT_HINT_COPY = {
+  /** The action on a hint for an event not on the calendar. */
+  makeEvent: "Make it an event",
+  /** The action on a hint for an event already there. */
+  openEvent: "Open",
+  /** The dismiss control's accessible name. */
+  dismiss: "Dismiss hint",
+  /** Said to a screen reader with the line, since nobody else sees it. */
+  onlyYou: "Only you can see this.",
+} as const;
+
+/**
+ * The hint's fact, from its event's name and its day and time as
+ * `@repo/formatting` words them ("tomorrow at 9:00 PM").
+ */
+export function chatHintFact(
+  status: "proposed" | "on_calendar",
+  name: string,
+  when: string,
+): string {
+  return status === "proposed"
+    ? `No ${name} on the calendar ${when}`
+    : `${name} is on the calendar ${when}`;
+}

@@ -247,7 +247,7 @@ beforeEach(() => {
     },
   };
   mocks.bootChatAdapters.mockImplementation(() => Promise.resolve());
-  mocks.sendMessage.mockImplementation(async () => undefined);
+  mocks.sendMessage.mockImplementation(async () => ({}));
   mocks.draftLoad.mockImplementation(async () => "");
   mocks.statusListeners.length = 0;
   mocks.subscribeStatus.mockImplementation((cb: (status: unknown) => void) => {
@@ -1770,6 +1770,7 @@ describe("staged photos", () => {
         const ready = (args as { attachmentsReady?: Promise<unknown> })
           .attachmentsReady;
         if (ready) await ready;
+        return {};
       },
     );
     const { result } = renderChannel();
@@ -1807,6 +1808,7 @@ describe("staged photos", () => {
         } catch (error) {
           throw new AttachmentsNotReadyError((error as Error).message);
         }
+        return {};
       },
     );
     const { result } = renderChannel();
