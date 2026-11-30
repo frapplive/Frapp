@@ -8,6 +8,7 @@ import {
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import { pagedAt, pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for `invites` — an invite is a grant of membership, so a leaked
@@ -434,31 +435,17 @@ describe('SupabaseInviteRepository — tenant scope', () => {
   });
 });
 
-/** Five rows read through a server cap of two rows a page: three pages and
- * an end, so a read that stops at PostgREST's cap loses rows. Pairs share a
- * timestamp, so the `id` tie-break decides the order across a page boundary. */
-const PAGED = 5;
-const pagedId = (prefix: string, n: number) =>
-  `${prefix}000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const pagedAt = (n: number) =>
-  new Date(Date.UTC(2026, 0, 1, 0, 0, Math.floor(n / 2))).toISOString();
-const pagedRows = (row: (n: number) => Record<string, unknown>) =>
-  Array.from({ length: PAGED }, (_, n) => [
-    inA({ id: pagedId('0a', n), ...row(n) }),
-    inB({ id: pagedId('0b', n), ...row(n) }),
-  ]).flat();
-const ascending = (prefix = '0a') =>
-  Array.from({ length: PAGED }, (_, n) => pagedId(prefix, n));
-const descending = (prefix = '0a') => ascending(prefix).reverse();
-
 describe('SupabaseInviteRepository — findByChapter across pages', () => {
   it('reads every invite past the server cap, newest first', async () => {
     const harness = createTenantHarness({
       tables: {
-        invites: pagedRows((n) => ({
-          token: `token-${n}`,
-          created_at: pagedAt(n),
-        })),
+        invites: pagedRows(
+          (n) => ({
+            token: `token-${n}`,
+            created_at: pagedAt(n),
+          }),
+          'descending',
+        ),
       },
       maxRows: 2,
     });
@@ -468,6 +455,6 @@ describe('SupabaseInviteRepository — findByChapter across pages', () => {
       repo.findByChapter(CHAPTER_A),
     );
 
-    expect(rows.map((r) => r.id)).toEqual(descending());
+    expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
   });
 });

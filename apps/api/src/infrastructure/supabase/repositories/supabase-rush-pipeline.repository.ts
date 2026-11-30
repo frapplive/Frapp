@@ -102,9 +102,10 @@ export class SupabaseRushPipelineRepository implements IRushPipelineRepository {
   }
 
   async listCandidates(chapterId: string): Promise<RushCandidateTableRow[]> {
-    // Paged, like the rest of the board's chapter-wide reads below: PostgREST
-    // caps a response at 1000 rows with no error, and candidates accumulate
-    // across every rush the chapter runs. `id` breaks a `created_at` tie.
+    // Paged, as the board's tag links, ratings and votes are: PostgREST caps a
+    // response at 1000 rows with no error, and candidates accumulate across
+    // every rush the chapter runs. `id` breaks a `created_at` tie. Stages and
+    // tags stay one read: they are the chapter's own short configuration.
     const { rows } = await fetchCountedPages(
       (from, to, withCount) =>
         this.supabase

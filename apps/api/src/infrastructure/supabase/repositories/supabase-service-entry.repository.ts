@@ -44,7 +44,7 @@ export class SupabaseServiceEntryRepository implements IServiceEntryRepository {
           .eq('chapter_id', chapterId);
 
         // Each filter is applied only when supplied, so an empty filter set
-        // degrades to the same query findByChapter runs.
+        // reads the whole chapter's list.
         if (filters.status) query = query.eq('status', filters.status);
         if (filters.userId) query = query.eq('user_id', filters.userId);
         // Bounds are inclusive and compare against `date` (the day the

@@ -38,12 +38,6 @@ import {
 export const BACKWORK_FILES_SHOWN = 12;
 /** The most the search function ranks in one call (`search_backwork_resources`). */
 const SEARCH_CAP = 50;
-/**
- * The most rows one list read returns: PostgREST's `max_rows`
- * (`supabase/config.toml`). A read that fills it may have been cut, so a
- * count from it is "at least".
- */
-const LIST_CAP = 1000;
 /** Departments named when the one asked for is not in the library. */
 const DEPARTMENTS_NAMED = 20;
 
@@ -249,7 +243,8 @@ export class FindBackworkAgentTool implements AgentReadTool<Args> {
         year: year ?? undefined,
         document_variant: args.copy || undefined,
       });
-      capped = listed.length >= LIST_CAP;
+      // The repository pages past PostgREST's row cap, so the list is the
+      // whole library and its count is exact.
       matched = listed.filter(fits);
     }
 
