@@ -2,23 +2,17 @@ import { RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { getMetadataStorage } from 'class-validator';
 import { z } from 'zod';
-import { EventController } from '../../../interface/controllers/event.controller';
-import { MeetingActionItemTasksController } from '../../../interface/controllers/meeting-action-item-tasks.controller';
-import { OpenTaskController } from '../../../interface/controllers/open-task.controller';
-import { TaskController } from '../../../interface/controllers/task.controller';
-import {
-  CreateEventDto,
-  UpdateEventDto,
-} from '../../../interface/dtos/event.dto';
-import { MakeActionItemTaskDto } from '../../../interface/dtos/meeting-action-item-task.dto';
-import {
-  CreateOpenTaskDto,
-  UpdateOpenTaskDto,
-} from '../../../interface/dtos/open-task.dto';
-import { CreateTaskDto, UpdateTaskDto } from '../../../interface/dtos/task.dto';
-import { actProposeTools } from './act-agent-tools';
-import type { ActTool } from './act-tool';
-import type { ActService } from './act.service';
+import { EventController } from './event.controller';
+import { MeetingActionItemTasksController } from './meeting-action-item-tasks.controller';
+import { OpenTaskController } from './open-task.controller';
+import { TaskController } from './task.controller';
+import { CreateEventDto, UpdateEventDto } from '../dtos/event.dto';
+import { MakeActionItemTaskDto } from '../dtos/meeting-action-item-task.dto';
+import { CreateOpenTaskDto, UpdateOpenTaskDto } from '../dtos/open-task.dto';
+import { CreateTaskDto, UpdateTaskDto } from '../dtos/task.dto';
+import { actProposeTools } from '../../application/services/act/act-agent-tools';
+import type { ActTool } from '../../application/services/act/act-tool';
+import type { ActService } from '../../application/services/act/act.service';
 
 /**
  * Frapp AI keeps up with what a member can do to a task or an event (#6311,
@@ -43,7 +37,7 @@ import type { ActService } from './act.service';
  * body tables, `satisfies Record<keyof Dto, Coverage>` also fails
  * `check-types` when a declared field has no entry; the route tables are
  * checked only here. The AI acts with the asking member's permissions
- * (`act-tool.ts`), so covering a field never widens what anyone may do.
+ * (`application/services/act/act-tool.ts`), so covering a field never widens what anyone may do.
  */
 
 type ProposeTool = 'create_task' | 'create_event';

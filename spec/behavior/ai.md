@@ -966,7 +966,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
 
 Paul, 2026-11-30 (#6311, relayed by Shawn): Frapp AI should be able to do anything a member could do to a task or an event in the same place, and keep up when those change.
 It acts with the asking member's permissions, so matching a member never widens what anyone may do.
-Where this stands, action by action; the field-by-field record, and the guard that fails CI when a task or event field or route is added without an entry, is [`ai-parity.spec.ts`](../../apps/api/src/application/services/act/ai-parity.spec.ts).
+Where this stands, action by action; the field-by-field record, and the guard that fails CI when a task or event field or route is added without an entry, is [`ai-parity.spec.ts`](../../apps/api/src/interface/controllers/ai-parity.spec.ts).
 
 | What a member can do | Route | Frapp AI |
 | --- | --- | --- |
