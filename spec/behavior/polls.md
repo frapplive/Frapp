@@ -1,5 +1,7 @@
 # Polls and Voting
 
+Find a time (proposed times members answer Yes, If needed or No, scheduled as an event) is not a poll either: it is its own card kind built on the poll card's mechanism, in [`chat/integrations.md` § Find a time cards](chat/integrations.md#find-a-time-cards) (#6335).
+
 A sign-up sheet in chat (named slots with a limit, who holds which) is not a poll: it is its own card kind with its own claim rule, built on the poll card's mechanism, in [`chat/integrations.md` § Sign-up sheet cards](chat/integrations.md#sign-up-sheet-cards) (#3926). Nothing here applies to it.
 
 - **Channel-access enforcement.** A poll is a chat message (`type: POLL`) and is governed by the same channel-access invariant as the rest of chat (`chat/README.md`, "Channel-access enforcement"). Every poll operation authorizes through the shared `ChannelAccessService` (`canAccessChannel` predicate) before doing anything else, in addition to its `@RequirePermissions` gate:

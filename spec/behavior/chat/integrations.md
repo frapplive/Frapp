@@ -51,7 +51,8 @@ Errors omit a hardcoded `/rush` so a chapter whose term is Intake is not toasted
 Every slash command also has a button and a visual form; typing the command stays the shortcut (Shawn's rule, [#3865](https://github.com/pdcarlson/Frapp/issues/3865), layout A picked 2026-11-09).
 The web composer's toolbar is **+ · emoji · help**: one **+** replaced the paperclip and the slash-palette button, and typing `/` in the message box (or Cmd/Ctrl+/) still opens the palette.
 The **+** opens one card (`apps/web/components/chat/composer-plus-card.tsx`, [#3983](https://github.com/pdcarlson/Frapp/issues/3983)) whose first view is a menu: Attach a file and GIF, then a row each for Poll, Event and Task, each showing its shortcut in mono.
-The rows are Poll (`/poll`), Event (`/event`) and Task (`/task`), and nothing else (Paul, 2026-11-20, [#5772](https://github.com/pdcarlson/Frapp/issues/5772): photos and GIFs are what members post, and every further row made the menu read half-built). GIF, which first stayed only the toolbar's own button on web, is a row too since the favorites change ([#5772](https://github.com/pdcarlson/Frapp/issues/5772)), so web and phone list the same five things; it closes the card and opens the GIF picker. The toolbar's GIF button stays.
+The rows are Poll (`/poll`), Event (`/event`) and Task (`/task`), and nothing else (Paul, 2026-11-20, [#5772](https://github.com/pdcarlson/Frapp/issues/5772): photos and GIFs are what members post, and every further row made the menu read half-built).
+Changed in #6335 by gampheadband, 2026-11-30: a **Find a time** row sits after Event, with no shortcut since it has no slash command ([§ Find a time cards](#find-a-time-cards)). GIF, which first stayed only the toolbar's own button on web, is a row too since the favorites change ([#5772](https://github.com/pdcarlson/Frapp/issues/5772)), so web and phone list the same five things; it closes the card and opens the GIF picker. The toolbar's GIF button stays.
 Sign-up sheet, Form and Role picker can no longer be made from chat; the cards already posted still draw and answer as before ([§ Sign-up sheet cards](#sign-up-sheet-cards), [§ Form cards](#form-cards), [§ Role picker cards](#role-picker-cards)).
 Service hours and Points left the menu too; on web, `/hours` and `/points` typed bare still open their forms in the card.
 Picking a row turns the card into that form in place, above the +, with no dialog and no scrim, so the chat stays readable and live behind it (Paul, 2026-11-10; the card's size and step are [`components.md`](../../ui/design-system/components.md) § Surface size).
@@ -194,7 +195,7 @@ Every user has **at most one** row with `action_type='vote'` per poll message (t
 A vote here is checked as the channel operation `'answer'` (#4695): refused in an archived channel and in the audit log, where the card can't be closed either, but open to every reader, whoever may post, as the card offers it. `POST /v1/polls/:id/vote` checks `'vote'`, which also applies who can post; settling that difference is #5384.
 Switching options is an upsert in effect, not in SQL: the insert raises the dedupe unique violation, which `recordMessageAction` catches and turns into an update of `payload.option_id` (and `created_at`) in place and returns a distinct response shape (`updated: true`) so the optimistic client can replay the tally.
 Emoji reactions (`action_type='reaction:<emoji>'`) keep the unique-violation → dedup path unchanged (one reaction per user per emoji, toggle to remove).
-The route takes only the three action types the apps send, `reaction:<emoji>`, `vote` and `signup` (400 otherwise), a `payload` of at most 4,096 characters as JSON (`MESSAGE_ACTION_PAYLOAD_MAX_CHARS`; the largest the apps send is a full sign-up claim, about 900), and stores no payload on a reaction.
+The route takes only the four action types the apps send, `reaction:<emoji>`, `vote`, `signup` and `availability` (Find a time, [§ Find a time cards](#find-a-time-cards)) (400 otherwise), a `payload` of at most 4,096 characters as JSON (`MESSAGE_ACTION_PAYLOAD_MAX_CHARS`; the largest the apps send is a full sign-up claim, about 900), and stores no payload on a reaction.
 
 ## Sign-up sheet cards
 
@@ -354,6 +355,52 @@ It lists some of the chapter's Non-chapter business roles ([`../rbac.md` § Self
 - **Who may post one.** The send route (`ChatController.sendMessage`) refuses the kind with `403` to a member without `roles:manage`, the grant that marks a role, since the card hands roles out. Every role it lists must be marked Non-chapter business in the chapter when it is posted (`400` otherwise; `RbacService.assertMayPostRolePicker`). Like any card, it can't be edited.
 - **A tap** is the member's own `POST /v1/roles/:id/join` or `/leave`, the same call as Add roles and Your roles (`useSetPickedRole`), with all its rules: joining and leaving need the role still marked (leaving since #5650), and joining is refused to alumni. The card stores nothing per member, so each viewer's buttons read their own roles (`rolePickerRows` in `@repo/chat-core/role-pickers`): Join for a role they may join, Leave for one they hold, and "Closed. An officer can add or remove it." with no button for a role still in the chapter they can't join or leave now, held or not. A role deleted since the post drops off the card.
 - **Where it's drawn:** `apps/web/components/chat/renderers/role-picker-card.tsx` on web and `apps/mobile/components/chat/role-picker-card.tsx` on the phone.
+
+## Find a time cards
+
+**Find a time** ([#6335](https://github.com/frapplive/Frapp/issues/6335), asked by Winston, 2026-11-30) replaces the Doodle or When2meet link a chapter posts to settle when to meet.
+The organizer proposes 3 to 8 start times (`FIND_TIME_OPTIONS_MIN` / `_MAX` in `@repo/validation`) for one event of a set length, and every member answers **Yes**, **If needed** or **No** for each.
+Winston's picks (2026-11-30): proposed times rather than a paint-the-grid, because it's quicker on a phone and gives a clear winner; names shown per time; and the organizer **Schedule**s the winner as an event.
+Comparable apps: Doodle (Yes / If need be / No per proposed time, names per time), Calendly meeting polls (the organizer books the winning time from the poll), When2meet, WhenIsGood and Lettuce Meet (grids, not taken). Filling answers in from a member's Google Calendar, as Lettuce Meet does, is a possible later step, not part of this.
+
+- **The card.**
+  A `kind: "find_time"` chat message whose `content` is the title and whose `payload` is `{ title, note?, duration_minutes, options: [{ id, starts_at }], closes_at? }`, `starts_at` an ISO instant.
+  Both forms build it with `buildFindTimeMessage` in `@repo/chat-core/find-times` and post it through the outbox (`postFindTime`), so it queues offline like a poll.
+  The send route checks and rebuilds it (`normalizeFindTimeCard` in `apps/api/src/domain/utils/find-time-card-rules.ts`): a title, 3 to 8 times with unique ids and no time listed twice, each at most a year ahead, sorted earliest first; a length of 15 minutes to a day; an end time on the sign-up's rule (`normalizeClosesAt`). A past time is kept, as a past end time is, for a card queued offline.
+  It is the **Events** module's (`MODULE_GATED_KINDS`): refused while Events is off, as a poll card is with Polls.
+  The send route asks no permission, as for a poll; the + menu offers it to the roles that make events (`EVENT_CREATE_PERMISSIONS`), since only they can Schedule.
+  Access follows the channel, as for every card.
+- **Starting one.**
+  From the composer's **+**, the **Find a time** row after Event ([§ The composer's + menu](#the-composers--menu)): web's form in the + card, the phone's New Find a time sheet.
+  Title, the times (each a date and a start time, the first tomorrow at 7 PM and each added one a day after the last, `nextFindTimeStart`), Length (30 minutes to 3 hours, an hour by default) and Answers close in (1 day, 3 days, 1 week or Doesn't close; 3 days by default, `FIND_TIME_CLOSE_CHOICES`), with Details optional.
+  `findTimeDraftErrors` names a missing title, fewer than 3 or more than 8 times, a time already past and one listed twice, under the field.
+  New event has no Find a time entry yet: the hub asked for the channel's + first.
+- **Answering.**
+  A member's answers are their one `chat_message_actions` row with `action_type: "availability"` and `payload.answers`, a map from time id to `yes`, `maybe` or `no`, sent through `POST /v1/channels/messages/:messageId/actions` like a vote.
+  A tap sets that time's answer and sends the whole map (`castAvailability`, built on the last tap for ten seconds as a multi-choice vote is); a tap on the answer already given takes it back; an empty map keeps the row, as an emptied vote does.
+  `ChatReactionService.recordMessageAction` rebuilds the map from the card's times (`normalizeAvailabilityAnswers`: an unknown time or answer is a 400), refuses a closed or scheduled card (400 "Find a time is closed") and one whose chapter turned Events off, and changes the row in place on a second answer (`updateForVote`), so every open card gets a Realtime UPDATE.
+  It is checked as the channel operation `'answer'`, as a vote and a sign-up claim are.
+- **What the card shows** (web's `apps/web/components/chat/renderers/find-time-card.tsx`, the phone's `apps/mobile/components/chat/find-time-card.tsx`, both from `@repo/chat-core/find-times`):
+  an eyebrow ("Find a time", "Find a time · No end date", "Find a time · Closed", "Find a time · Scheduled"), the title and details, the leading time ("Leading: Thu, Dec 4 · 7 PM · 14 yes, 2 if needed": the most Yes, then the most If needed, then the earliest), and a line saying the times are in the viewer's own time zone, named ("Times are in your time zone (EST)").
+  Then a row per time, in the viewer's zone ("Thursday, December 4 · 7:00 – 8:30 PM"), with its counts, a Yes / If needed / No control (the viewer's answer filled with the accent), and who gave each answer, "You" first and then in the order they first answered, three by name and the rest counted, as a sign-up names its holders.
+  Names are shown on purpose (Winston's pick): who's free is the point, as on Doodle.
+  The footer says how many times the viewer answered ("You answered 2 of 5 times") or how many people did, and when it ends while open.
+- **Closing.**
+  The organizer (the card's creator, or a `channels:manage` holder) may close it early with **Close**, asked first, through `POST /v1/channels/messages/:messageId/close` (`ChatService.closeCard`), as a sign-up or a form closes; or it closes at its end time.
+  Closed, it takes no answers; the names stay; the organizer can still schedule.
+- **Scheduling.**
+  An organizer whose role can make events (`canScheduleFindTime`) gets **Schedule** on each time, open or closed, until one is scheduled.
+  It opens New event filled in with the card's title, details and that time's start and end (`findTimeEventDraft`); the event is made through `POST /v1/events` like any other, with its own permission, invitations and event card, so the members who said Yes get the event's usual RSVP prompt.
+  Once it's made, the client links it with `POST /v1/channels/messages/:messageId/schedule` `{ option_id, event_id }` (`ChatFindTimeService.schedule`): the creator or a `channels:manage` holder (Close's rule, `'close'` channel access), an event in the chapter made by the caller, a time the card lists, and a card not already scheduled (409).
+  It stamps `scheduled_option_id` and `event_id` on the card and closes it if it was open, so nobody changes an answer under a decision made. The send route never takes those keys from a client.
+  The card then marks the scheduled time and offers **View event**.
+  If the organizer leaves New event without saving, nothing is linked and the card stays as it was.
+- **Why not a poll variant.**
+  Each member answers every time rather than picking one, an answer has three values, and the names are the point while polls have an anonymity decision pending ([`../polls.md` § Anonymous polls](../polls.md#anonymous-polls)); turning Polls off shouldn't take event planning with it.
+  It reuses the poll card's mechanism instead: a chat message, one action row per member changed in place, the + menu, the outbox, and Close.
+- **Older clients.**
+  A client from before this change draws the card as its `content`, the title, as text, and can't answer it.
+  An API from before it refuses to post one (`kind` is validated).
 
 ## Rich-message renderer registry
 

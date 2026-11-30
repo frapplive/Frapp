@@ -241,6 +241,8 @@ because the card is broadcast to every reader of the channel, it would undo the 
 and its one known gap live with the rest of role-targeting, under
 [Attendance by role](#event-creation); this section does not restate them.
 
+Settling **when** an event should be, before it exists, is a chat card: Find a time proposes a few times, members answer Yes, If needed or No for each, and the organizer schedules the winner, which opens New event filled in ([`chat/integrations.md` § Find a time cards](chat/integrations.md#find-a-time-cards), #6335).
+
 Pre-event **RSVP intent** (going / maybe / not-going, ahead of the window) is not yet modelled — tracked as
 a follow-up. The shared slash-command catalog, dispatch path, renderer registry, and the
 server-originated-kind (anti-forgery) rules are canonical in [`integrations.md`](integrations.md) and the
