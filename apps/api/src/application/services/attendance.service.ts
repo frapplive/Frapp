@@ -188,6 +188,11 @@ function logCheckInRefusal(
   });
 }
 
+/** The chapter's Alumni role, read at most once per run of marks. */
+interface AlumniRoleRead {
+  id?: string | null;
+}
+
 @Injectable()
 export class AttendanceService {
   private readonly logger = new Logger(AttendanceService.name);
@@ -719,7 +724,7 @@ export class AttendanceService {
     const byUser = new Map(members.map((m) => [m.user_id, m]));
     const recorded = new Set(existing.map((row) => row.user_id));
     // Read once, only when someone could be left out by it.
-    let alumniRoleId: string | null | undefined;
+    const alumni: AlumniRoleRead = {};
 
     const toMark: string[] = [];
     let alreadyMarked = 0;
@@ -734,19 +739,9 @@ export class AttendanceService {
         alreadyMarked += 1;
         continue;
       }
-      const attendance = attendanceFor(event, member.role_ids);
-      if (attendance.status === 'not_invited') {
+      if (!(await this.invitesForMarking(event, chapterId, member, alumni))) {
         notInvited += 1;
         continue;
-      }
-      if (!attendance.byRole) {
-        if (alumniRoleId === undefined) {
-          alumniRoleId = await this.rbac.getAlumniRoleId(chapterId);
-        }
-        if (alumniRoleId && member.role_ids.includes(alumniRoleId)) {
-          notInvited += 1;
-          continue;
-        }
       }
       toMark.push(userId);
     }
@@ -801,6 +796,168 @@ export class AttendanceService {
       already_marked: alreadyMarked,
       not_invited: notInvited,
     };
+  }
+
+  /**
+   * Whether an officer may mark `member` at `event`: the rules a check-in
+   * holds them to (`spec/behavior/events.md` § Attendance by role), invited
+   * by the event's roles and not an alumnus the event doesn't name. Shared by
+   * the by-hand marks and the roll call so the two can't drift. `alumni`
+   * caches the chapter's Alumni role across a run of members.
+   */
+  private async invitesForMarking(
+    event: Event,
+    chapterId: string,
+    member: { role_ids: string[] },
+    alumni: AlumniRoleRead,
+  ): Promise<boolean> {
+    const attendance = attendanceFor(event, member.role_ids);
+    if (attendance.status === 'not_invited') return false;
+    if (attendance.byRole) return true;
+    if (alumni.id === undefined) {
+      alumni.id = await this.rbac.getAlumniRoleId(chapterId);
+    }
+    return !(alumni.id && member.role_ids.includes(alumni.id));
+  }
+
+  /**
+   * A roll-call tick (#6288, `spec/behavior/events.md` § Roll call): an
+   * `events:update` holder ticks a member off on the event's roster, and it
+   * counts as their check-in, PRESENT and the event's points in one
+   * transaction, under the same one-row-per-member guard. It changes Paul's
+   * "a hand mark moves no points" (2026-11-17) for this one path, at Shawn's
+   * ask: the officer at the door is the presence check, as the host's own
+   * screen is for theirs. Open from when check-in opens, and after it
+   * closes (a late roll call still counts). Never the officer's own row:
+   * ticking yourself would be the remote check-in that note guards against,
+   * so the host checks themselves in from the check-in card.
+   */
+  async rollCallCheckIn(
+    eventId: string,
+    chapterId: string,
+    userId: string,
+    officerId: string,
+  ): Promise<EventAttendance> {
+    const event = await this.eventRepo.findById(eventId, chapterId);
+    if (!event) {
+      throw new NotFoundException('Event not found');
+    }
+    assertTakesAttendance(event);
+    if (userId === officerId) {
+      throw new BadRequestException({
+        code: 'attendance.roll_call.self',
+        message: 'Check yourself in from the check-in card.',
+      });
+    }
+    const now = new Date();
+    const { opensAt } = checkInWindowBounds(
+      new Date(event.start_time),
+      new Date(event.end_time),
+      event.check_in_opens_minutes,
+    );
+    if (now < opensAt) {
+      throw new BadRequestException({
+        code: 'attendance.roll_call.not_open',
+        message: 'Roll call opens when check-in does.',
+      });
+    }
+    const member = await this.memberRepo.findByUserAndChapter(
+      userId,
+      chapterId,
+    );
+    if (
+      !member ||
+      !(await this.invitesForMarking(event, chapterId, member, {}))
+    ) {
+      throw new ForbiddenException({
+        code: 'attendance.roll_call.not_invited',
+        message: "This member isn't on this event's list.",
+      });
+    }
+    const existing = await this.attendanceRepo.findByEventAndUser(
+      eventId,
+      userId,
+    );
+    const attendance = existing
+      ? null
+      : await this.attendanceRepo.rollCallCheckInAtomic(
+          eventId,
+          userId,
+          chapterId,
+          now.toISOString(),
+          event.point_value,
+          event.name,
+          officerId,
+        );
+    if (!attendance) {
+      throw new ConflictException({
+        code: 'attendance.already_checked_in',
+        message: 'Already checked in for this event',
+      });
+    }
+    // As a check-in does: they came, so a pending excuse asks nothing more.
+    try {
+      await this.excuseRepo.withdrawAtomic(chapterId, eventId, userId);
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'roll-call-drop-pending-excuse',
+        message: `Could not drop the pending excuse of ${userId} for event ${eventId} after a roll-call tick`,
+        error,
+      });
+    }
+    return attendance;
+  }
+
+  /**
+   * Unticks a roll-call tick, points included (#6288): the row goes, so the
+   * member reads "Not here" and can still check in themselves, and the
+   * points it earned are offset in the append-only ledger. Only a row a tick
+   * made and that still says PRESENT (one an officer changed since is their
+   * decision, changed through its status), and only while check-in is open:
+   * after it closes the roster is the record and a correction is a status
+   * change, as for every other row.
+   */
+  async undoRollCallCheckIn(
+    eventId: string,
+    chapterId: string,
+    userId: string,
+  ): Promise<void> {
+    const event = await this.eventRepo.findById(eventId, chapterId);
+    if (!event) {
+      throw new NotFoundException('Event not found');
+    }
+    assertTakesAttendance(event);
+    const { closesAt } = checkInWindowBounds(
+      new Date(event.start_time),
+      new Date(event.end_time),
+      event.check_in_opens_minutes,
+    );
+    if (new Date() > closesAt) {
+      throw new ConflictException({
+        code: 'attendance.roll_call.closed',
+        message:
+          'Check-in has closed, so this tick stays. Change their status instead.',
+      });
+    }
+    const row = await this.attendanceRepo.findByEventAndUser(eventId, userId);
+    const undone =
+      !!row &&
+      row.checked_in_by !== null &&
+      row.status === 'PRESENT' &&
+      (await this.attendanceRepo.undoRollCallCheckIn(
+        eventId,
+        userId,
+        chapterId,
+        event.name,
+      ));
+    if (!undone) {
+      throw new ConflictException({
+        code: 'attendance.roll_call.not_undoable',
+        message:
+          'Only a roll-call tick can be undone. Change their status instead.',
+      });
+    }
   }
 
   async updateStatus(

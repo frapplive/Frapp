@@ -37,4 +37,30 @@ export interface IAttendanceRepository {
     pointValue: number,
     eventName: string,
   ): Promise<EventAttendance | null>;
+  /**
+   * A roll-call tick (#6288, RPC `roll_call_check_in`): `checkInAtomic`'s
+   * write, with the officer recorded in `checked_in_by` and `marked_by`.
+   * Null when the member already has a row.
+   */
+  rollCallCheckInAtomic(
+    eventId: string,
+    userId: string,
+    chapterId: string,
+    checkInTime: string,
+    pointValue: number,
+    eventName: string,
+    checkedInBy: string,
+  ): Promise<EventAttendance | null>;
+  /**
+   * Undoes a roll-call tick (RPC `undo_roll_call_check_in`): removes the row
+   * when a tick made it and it is still PRESENT, and writes the inverse of
+   * the member's attendance points for the event, in one transaction. False
+   * when there was no such row.
+   */
+  undoRollCallCheckIn(
+    eventId: string,
+    userId: string,
+    chapterId: string,
+    eventName: string,
+  ): Promise<boolean>;
 }

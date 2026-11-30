@@ -5,6 +5,7 @@ import {
   eventRosterRows,
   eventRosterStatusText,
   eventRosterTally,
+  eventRosterTick,
   orderEventRoster,
 } from "./event-roster";
 
@@ -76,5 +77,85 @@ describe("orderEventRoster and the tally", () => {
     expect(eventRosterStatusText("UNRECORDED", "live")).toBe("Not here");
     expect(eventRosterStatusText("UNRECORDED", "past")).not.toBe("Not here");
     expect(eventRosterStatusText("PRESENT", "live")).toBe("Present");
+  });
+});
+
+describe("the roll call (#6288)", () => {
+  it("reads who ticked a row, and lays a tick and an untick over the read", () => {
+    const rows = eventRosterRows(members, [
+      {
+        id: "att-2",
+        user_id: "u-2",
+        status: "PRESENT",
+        check_in_time: "t",
+        checked_in_by: "officer",
+      },
+    ]);
+    expect(rows[1]?.checkedInBy).toBe("officer");
+
+    const flipped = eventRosterRows(
+      members,
+      [
+        {
+          id: "att-2",
+          user_id: "u-2",
+          status: "PRESENT",
+          check_in_time: "t",
+          checked_in_by: "officer",
+        },
+      ],
+      { "u-1": "PRESENT", "u-2": "UNRECORDED" },
+      "officer",
+    );
+    expect(flipped.map((row) => [row.status, row.checkedInBy])).toEqual([
+      ["PRESENT", "officer"],
+      ["UNRECORDED", null],
+    ]);
+    expect(flipped[1]?.attendanceId).toBeNull();
+  });
+
+  const row = (
+    status: "PRESENT" | "LATE" | "EXCUSED" | "ABSENT" | "UNRECORDED",
+    checkedInBy: string | null = null,
+    userId = "u-1",
+  ) => ({ userId, status, checkedInBy });
+
+  it("ticks anyone not here yet, during check-in and after", () => {
+    expect(eventRosterTick(row("UNRECORDED"), "live", "me")).toEqual({
+      ticked: false,
+      enabled: true,
+    });
+    expect(eventRosterTick(row("UNRECORDED"), "past", "me").enabled).toBe(true);
+  });
+
+  it("unticks a tick only while check-in is open", () => {
+    expect(eventRosterTick(row("PRESENT", "me"), "live", "me")).toEqual({
+      ticked: true,
+      enabled: true,
+    });
+    expect(eventRosterTick(row("PRESENT", "me"), "past", "me").enabled).toBe(
+      false,
+    );
+  });
+
+  it("leaves a member's own check-in and other marks to the status menu", () => {
+    expect(eventRosterTick(row("PRESENT"), "live", "me")).toEqual({
+      ticked: true,
+      enabled: false,
+    });
+    expect(eventRosterTick(row("LATE", "me"), "live", "me")).toEqual({
+      ticked: true,
+      enabled: false,
+    });
+    expect(eventRosterTick(row("EXCUSED"), "live", "me")).toEqual({
+      ticked: false,
+      enabled: false,
+    });
+  });
+
+  it("never offers the viewer their own row", () => {
+    expect(
+      eventRosterTick(row("UNRECORDED", null, "me"), "live", "me").enabled,
+    ).toBe(false);
   });
 });
