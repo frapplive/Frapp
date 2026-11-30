@@ -65,13 +65,15 @@ function setup(opts: {
   };
   let stored = opts.stored ?? null;
   const files: jest.Mocked<IMeetingMinutesFileRepository> = {
-    find: jest.fn(() => Promise.resolve(stored)),
+    find: jest.fn((_chapterId: string, _meetingId: string) =>
+      Promise.resolve(stored),
+    ),
     replace: jest.fn((data) => {
       const replaced = stored;
       stored = { ...data, uploaded_at: '2026-11-30T06:00:00.000Z' };
       return Promise.resolve({ saved: stored, replaced });
     }),
-    remove: jest.fn(() => {
+    remove: jest.fn((_chapterId: string, _meetingId: string) => {
       const removed = stored;
       stored = null;
       return Promise.resolve(removed);
