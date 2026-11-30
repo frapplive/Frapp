@@ -7,8 +7,8 @@ import {
   activityKeys,
   isActivityCopyDue,
   useActivity,
-  useActivityCountChip,
 } from "./use-activity";
+import { useActivityCountChip } from "./activity-count-chip";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 describe("useActivity", () => {

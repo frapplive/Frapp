@@ -1,12 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import {
-  useQuery,
-  useQueryClient,
-  type QueryClient,
-} from "@tanstack/react-query";
-import { activityCountChip } from "./activity-count-chip";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { localWeekStart } from "./activity-standing";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
@@ -54,7 +48,7 @@ export function isActivityCopyDue(
  * `/unread`). Marking the copy on each would read the whole page again on
  * nearly every focus, the cost the kept copy exists to save.
  */
-const READ_RECEIPT_PATH = /\/(read|reads|unread)$/;
+export const READ_RECEIPT_PATH = /\/(read|reads|unread)$/;
 
 /**
  * Marks the kept copy stale after a write. Marked, not read, so a write is no
@@ -62,7 +56,7 @@ const READ_RECEIPT_PATH = /\/(read|reads|unread)$/;
  * A read already under way started before the write and would land as a
  * fresh copy, clearing the mark, so that one is started again instead.
  */
-function markActivityStale(queryClient: QueryClient, chapterId: string) {
+export function markActivityStale(queryClient: QueryClient, chapterId: string) {
   const queryKey = activityKeys.chapter(chapterId);
   const fetching =
     queryClient.getQueryState(queryKey)?.fetchStatus === "fetching";
@@ -122,40 +116,4 @@ export function useActivity(
     staleTime: (options.inFront ?? true) ? 0 : ACTIVITY_KEPT_MS,
     enabled: !!chapterId && (options.enabled ?? true),
   });
-}
-
-/**
- * Activity's count for a badge (web's sidebar row, #5946; the phone's
- * Activity tab, #4610), from a kept copy of the page's read rather than a
- * read of its own: `needs_you_count` sums every section, so a count-only read
- * would cost the server nearly what the page does (#6061).
- *
- * A window focus (or, on the phone, a change of tab) reads the copy again
- * once it is older than {@link ACTIVITY_KEPT_MS}, or sooner when the member
- * has written anything since: every write the API accepts from this client
- * marks it stale without reading it, so the badge still drops at the next
- * focus after a task finished on the board or a vote in chat. That is watched
- * on the API client, not the query client's mutations, because chat's card
- * actions and slash commands (`@repo/chat-core`) post directly. Read receipts
- * don't count ({@link READ_RECEIPT_PATH}).
- */
-export function useActivityCountChip(options: { enabled?: boolean } = {}) {
-  const queryClient = useQueryClient();
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  useEffect(() => {
-    if (!chapterId) return undefined;
-    const marker: Parameters<typeof client.use>[0] = {
-      onResponse({ request, response, schemaPath }) {
-        if (request.method === "GET" || request.method === "HEAD") return;
-        if (!response.ok || READ_RECEIPT_PATH.test(schemaPath)) return;
-        markActivityStale(queryClient, chapterId);
-      },
-    };
-    client.use(marker);
-    return () => client.eject(marker);
-  }, [chapterId, client, queryClient]);
-  return activityCountChip(
-    useActivity({ enabled: options.enabled, inFront: false }).data,
-  );
 }
