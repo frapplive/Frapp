@@ -533,7 +533,8 @@ export function filterOptions(rows: readonly LibraryRow[]): {
     // one, which sorts first among its courses ("COGS · all courses" before
     // "COGS 2120").
     course: [
-      // `short`: the chip reads the course code; the list shows the name too.
+      // `short`: the Filter menu's row and the applied chip read the course
+      // code (`filterValueLabel`); the list shows the name too.
       ...[...courses].map(([value, label]) => ({ value, label, short: value })),
       ...[...departments]
         .filter(([, entry]) => entry.courses.size > 1)

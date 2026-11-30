@@ -15,8 +15,9 @@ import { cn } from "@/lib/utils";
 
 /**
  * `short` is what the chip reads while this option is set, when the list's
- * label is longer than a chip should be: Backwork's "COGS 2120 · Intro to
- * Cognitive Science" lists whole and reads "COGS 2120" on the chip.
+ * label is longer than a chip should be ("COGS 2120 · Intro to Cognitive
+ * Science" lists whole and reads "COGS 2120"); `FilterRowOption` carries the
+ * same field for `FilterMenu`.
  */
 export type FilterOption = { value: string; label: string; short?: string };
 
@@ -62,8 +63,9 @@ export function ToggleChip({
  * A toolbar filter: a round chip that opens a menu of the values some row
  * actually has, applied the moment one is picked. Secondary at rest, tinted
  * while a value is set, and the chip then names the value. First drawn for
- * `/backwork` (rebuilt 2026-11-05); `/documents` (#3852) and the Directory
- * (#3970) use it too.
+ * `/backwork` (rebuilt 2026-11-05), which moved onto `FilterMenu` in #5739,
+ * as the Directory's filters did; `/documents` (#3852) and the Directory's
+ * bulk-bar Assign role still use it until their #5739 slices land.
  *
  * A long list (more than `FILTER_SEARCH_THRESHOLD` options) opens with a
  * type-to-filter field above it. The whole list is still there to scroll;

@@ -128,13 +128,25 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "Activity's Tasks you assigned now counts every task you handed out, not just the first 25.",
       "Everyone who can read posted minutes now sees who has each action item's task and whether it's overdue.",
+      "Logs in Chapter settings now name who or what each change was about, like the member whose profile was edited or the role someone joined.",
+      "Joining a chapter with a second account now asks whether you are already a member, so you can sign in with your other account instead of showing up twice.",
+      "What's new now shows each change as its own card, led by the icon of the part of the app it touches.",
+      "Notifications and repeating schedules now write dates out in full too, such as \"Monday, November 9\" and \"Every Monday and Thursday\".",
     ],
     web: [
       "Signing in with an email you were invited on takes you straight to your invite, without chat showing first.",
+      "Backwork shows each course code once, and every kind of file wears its own tag colour.",
+      "Backwork filters by course, professor, term, type and copy from one Filter button, and what's on shows as chips you can remove.",
+      "Times for a task, a scheduled message and a message reminder take a typed time like 7pm or a pick from a short list, like the rest of the app's time fields.",
     ],
     phone: [
       "You can now record a meeting even where Frapp can't write recordings out: the audio stays on your phone for a week so you can listen back, and you can have it written out later once that's turned on.",
       "Opening the app with no connection after a while away no longer signs you out; it picks your session back up once you're online.",
+      "Opening a chat that was deleted now says it's no longer available instead of trying to load it.",
+      "Check-in now shows the event's name above a scan frame, with the check-in zone as a small tag, instead of a paragraph of instructions.",
+      "Opening the app names everyone in chat straight away, and the Calendar shows your month while it refreshes.",
+      "Resources has one Filters button beside the search, holding the folder, filters and order together, so your files start right under it.",
+      "An empty Messages, Notifications or Search screen now says what will show up there, and Messages offers New message, instead of one grey line.",
     ],
   },
   {

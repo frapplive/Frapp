@@ -235,6 +235,7 @@ describe('RbacService rank rules (#4071)', () => {
         action: 'role_updated',
         diff: {
           permission_overrides: { from: {}, to: { 'service:log': true } },
+          role_name: 'Brother',
         },
       }),
     );

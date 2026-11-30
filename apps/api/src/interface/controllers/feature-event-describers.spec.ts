@@ -130,6 +130,12 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
+  'AttendanceController.rollCallCheckIn': {
+    'attendance-roll-call': [['a tick', {}, { ticked: true }]],
+  },
+  'AttendanceController.undoRollCallCheckIn': {
+    'attendance-roll-call': [['an untick', {}, { ticked: false }]],
+  },
   'EventExcuseController.decide': {
     'event-excuse-decided': [
       [

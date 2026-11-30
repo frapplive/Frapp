@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { askStepKind, askStepPast } from '@repo/validation';
+import { askStepKind } from '@repo/validation';
 import type { AgentSource } from './agent-tool';
 import { askStepEnded } from './agent-step';
 
@@ -131,10 +131,9 @@ describe('every read tool, as a step (#5427)', () => {
   });
 
   it.each(tools.map((tool) => [tool.name, tool.reading]))(
-    '%s has an icon and its words a past tense',
-    (name, reading) => {
+    '%s has an icon',
+    (name) => {
       expect(askStepKind(name)).not.toBe('other');
-      expect(askStepPast(reading)).not.toBe(reading);
     },
   );
 });

@@ -583,6 +583,7 @@ export function createTermWorld(
           : new Date(termEvent.start).toISOString(),
         excuse_reason: null,
         marked_by: null,
+        checked_in_by: null,
         created_at: new Date(termEvent.start).toISOString(),
       }));
     },
