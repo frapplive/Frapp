@@ -6,7 +6,10 @@ import {
 } from '@nestjs/common';
 import { EMPTY_MEETING_CONTENT } from '@repo/validation';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
-import type { IMeetingRepository } from '#domain/repositories/meeting.repository.interface';
+import type {
+  ActivityMinutesReadOptions,
+  IMeetingRepository,
+} from '#domain/repositories/meeting.repository.interface';
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import type { Meeting } from '#domain/entities/meeting.entity';
@@ -190,21 +193,35 @@ describe('MeetingService', () => {
       findByChapter: jest.fn(async (_chapterId: string, _limit: number) => [
         ...rows.values(),
       ]),
-      findEventIdsWithMinutes: jest.fn(
-        async (_chapterId: string, eventIds: readonly string[]) =>
-          new Set(
-            [...rows.values()].flatMap((row) =>
-              row.event_id && eventIds.includes(row.event_id)
-                ? [row.event_id]
-                : [],
+      readActivityMinutes: jest.fn(
+        async (
+          _chapterId: string,
+          userId: string,
+          options: ActivityMinutesReadOptions,
+        ) => ({
+          with_minutes: [
+            ...new Set(
+              [...rows.values()].flatMap((row) =>
+                row.event_id && options.endedEventIds.includes(row.event_id)
+                  ? [row.event_id]
+                  : [],
+              ),
             ),
-          ),
-      ),
-      findDraftsBy: jest.fn(
-        async (_chapterId: string, userId: string, _limit: number) =>
-          [...rows.values()].filter(
+          ],
+          no_minutes: [],
+          drafts: [...rows.values()].filter(
             (row) => row.status === 'draft' && row.created_by === userId,
           ),
+          recorded: [],
+          with_notes: [],
+          live_recorders: [...liveRecorders]
+            .filter(([, live]) => live.seenAt >= options.liveSince)
+            .map(([meetingId, live]) => ({
+              meeting_id: meetingId,
+              user_id: live.userId,
+            })),
+          notes: [],
+        }),
       ),
       findPostedSince: jest.fn(
         async (_chapterId: string, _since: string, _limit: number) =>
@@ -501,20 +518,21 @@ describe('MeetingService', () => {
   });
 
   describe("Activity's minutes reads (#5949)", () => {
-    it('eventIdsWithMinutes names an event with any minutes, a draft the caller cannot read included', async () => {
+    it('activityReads names an ended event with any minutes, a draft the caller cannot read included', async () => {
       // The VP's draft on the chapter meeting: the secretary can't read it.
       rows.set(
         'mtg-vp',
         meeting({ id: 'mtg-vp', created_by: VP, status: 'draft' }),
       );
-      const ids = await service.eventIdsWithMinutes(CHAPTER, [
-        CHAPTER_EVENT.id,
-        EXEC_EVENT.id,
-      ]);
-      expect([...ids]).toEqual([CHAPTER_EVENT.id]);
+      const reads = await service.activityReads(CHAPTER, SECRETARY, {
+        endedEventIds: [CHAPTER_EVENT.id, EXEC_EVENT.id],
+        draftLimit: 10,
+        notes: false,
+      });
+      expect([...reads.withMinutes]).toEqual([CHAPTER_EVENT.id]);
     });
 
-    it('ownDrafts lists only the caller’s drafts they may still read, with their state', async () => {
+    it('activityReads lists only the caller’s drafts they may still read, with their state, from one read', async () => {
       rows.set('mtg-mine', meeting({ id: 'mtg-mine' }));
       // The secretary's own, on an event that no longer invites them.
       events.set(
@@ -537,17 +555,27 @@ describe('MeetingService', () => {
         seenAt: new Date().toISOString(),
       });
 
-      const { rows: drafts, facts } = await service.ownDrafts(
-        CHAPTER,
-        SECRETARY,
-        10,
-      );
+      const reads = await service.activityReads(CHAPTER, SECRETARY, {
+        endedEventIds: [],
+        draftLimit: 10,
+        notes: false,
+      });
 
-      expect(drafts.map((row) => row.id)).toEqual(['mtg-mine']);
-      expect(facts.get('mtg-mine')).toMatchObject({
+      expect(reads.drafts.rows.map((row) => row.id)).toEqual(['mtg-mine']);
+      expect(reads.drafts.facts.get('mtg-mine')).toMatchObject({
         started: false,
         recording_by: VP,
       });
+      // The drafts' facts came with the one read, not three more.
+      expect(repo.readActivityMinutes).toHaveBeenCalledTimes(1);
+      expect(repo.readActivityMinutes).toHaveBeenCalledWith(
+        CHAPTER,
+        SECRETARY,
+        expect.objectContaining({ draftLimit: 10, notes: false }),
+      );
+      expect(repo.findRecordedIds).not.toHaveBeenCalled();
+      expect(repo.findWithNotesIds).not.toHaveBeenCalled();
+      expect(repo.findLiveRecorders).not.toHaveBeenCalled();
     });
   });
 

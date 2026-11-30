@@ -177,6 +177,7 @@ import type {
 import type { RushCandidateTableRow } from '#domain/entities/rush-candidate.entity';
 import type { ActivityMemberReads } from '#domain/repositories/activity-item-read.repository.interface';
 import type { ActivityEventReads } from '#domain/repositories/event.repository.interface';
+import type { ActivityMinutesReadRows } from '#domain/repositories/meeting.repository.interface';
 import type { RushBidConfirmation } from '#domain/repositories/rush-bid.repository.interface';
 import type { StripeWebhookClaimOutcome } from '#domain/repositories/stripe-webhook-event.repository.interface';
 
@@ -424,6 +425,23 @@ export interface Database {
           p_ended_starts_before: string | null;
         };
         Returns: ActivityEventReads;
+      };
+      /**
+       * `20261130231253` (#6061 step 2). Activity's Minutes reads (which
+       * ended meetings have minutes or are marked "No minutes", the caller's
+       * drafts and their facts, the caller's note rows) in one round trip;
+       * service role only.
+       */
+      activity_minutes_reads: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_ended_event_ids: string[];
+          p_draft_limit: number;
+          p_live_since: string;
+          p_notes: boolean;
+        };
+        Returns: ActivityMinutesReadRows;
       };
       /**
        * `20261129003217` (#6061 step 2). The caller's own Activity rows (due
