@@ -32,8 +32,9 @@ describe("AvatarPresenceDot", () => {
   it("sits out past the avatar's corner, clear of its initials", () => {
     const { container } = render(<AvatarPresenceDot status="online" />);
     const dot = container.firstElementChild!;
-    expect(dot).toHaveClass("-bottom-0.5", "-right-0.5");
-    expect(dot).not.toHaveClass("bottom-0", "right-0");
+    expect(dot).toHaveClass("-bottom-0.75", "-right-0.75");
+    expect(dot).not.toHaveClass("bottom-0");
+    expect(dot).not.toHaveClass("right-0");
   });
 
   it("is decorative, so its caller names the status", () => {

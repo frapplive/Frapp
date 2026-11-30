@@ -22,11 +22,13 @@ import { presenceStatusKind } from "@/lib/realtime/presence-status";
  * keeps the resting ring here too — the dot is 10px and the tint under it moves
  * by one ladder step, which is the trade the board already makes.
  *
- * It sits 2px out past the avatar's bounding corner (#6349), as Slack and
+ * It sits 3px out past the avatar's bounding corner (#6349), as Slack and
  * Discord pin theirs: on the 24px list avatars a 10px dot flush with the
- * corner covered the second initial, so "MW" read as "M". Pushed out, the dot
- * and its ring clear the initials and still touch the avatar's edge. Every
- * caller's row has padding past the avatar, so nothing clips the overhang.
+ * corner covered the second initial, so "MW" read as "M". At 3px the dot and
+ * its ring clear the initials (checked on the Directory's 9px "MW" and "AB")
+ * and the dot still overlaps the edge of every web avatar it sits on (24, 26
+ * and 32px). The overhang reaches 5px past the avatar, so no container around
+ * one may set `overflow-hidden`; none does today.
  *
  * **The dot is always decorative, and the caller always carries the status.**
  * It used to be either, switched by a `decorative` prop: a dot in a
@@ -55,7 +57,7 @@ export function AvatarPresenceDot({
     <span
       aria-hidden="true"
       data-presence={status}
-      className={`absolute -bottom-0.5 -right-0.5 ring-2 ring-background ${DOT_SHAPE} ${presenceStatusKind(status)}`}
+      className={`absolute -bottom-0.75 -right-0.75 ring-2 ring-background ${DOT_SHAPE} ${presenceStatusKind(status)}`}
     >
       <DndBar status={status} />
     </span>

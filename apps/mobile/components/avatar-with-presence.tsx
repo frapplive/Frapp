@@ -9,6 +9,21 @@ export function presenceDotSize(avatarSize: number): number {
 }
 
 /**
+ * How far past the avatar's corner the dot sits (#6349). A 10pt dot flush
+ * with a 24pt avatar's corner covers its second initial, so "MW" reads as "M";
+ * web's 24px avatars push it 3px out, as Slack and Discord pin theirs. Only a
+ * dot that large against its face moves: on the 40pt Directory row and the
+ * 56pt profile face the corner is clear already, and pushed out the dot would
+ * float off the circle; the You tab's 8pt glyph dot would crowd its tab slot.
+ */
+export function presenceDotOverhang(
+  avatarSize: number,
+  dotSize: number,
+): number {
+  return dotSize / avatarSize >= 0.4 ? 3 : 0;
+}
+
+/**
  * A member's avatar with their presence dot on its bottom-right corner
  * (#4633): the phone's one copy of web's `AvatarPresenceDot`
  * (`apps/web/components/members/presence-dot.tsx`), used by the Directory's
@@ -19,9 +34,10 @@ export function presenceDotSize(avatarSize: number): number {
  * (`lib/presence/presence-store.ts`) in the row that draws this, so only that
  * row re-renders when the member's presence changes.
  *
- * Pinned as web pins it (#6349): the dot's own edge 2pt out past the avatar's
- * bounding corner, the 2pt ring (`StatusDot`'s `ring`, in the surface behind)
- * outside that, so the dot clears a 24pt avatar's second initial.
+ * The dot's own edge sits on the avatar's bounding corner, the 2pt ring
+ * (`StatusDot`'s `ring`, in the surface behind) outside it; where the dot is
+ * large against the face (`presenceDotOverhang`) it sits 3pt further out, as
+ * web's always does, since every web avatar with a dot is 24 to 32px (#6349).
  * The dot is decorative; whatever renders this names the status.
  *
  * `children` is the avatar itself, so a caller keeps its own photo, tint and
@@ -50,15 +66,22 @@ export function AvatarWithPresence({
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
+  const size = dotSize ?? presenceDotSize(avatarSize);
+  // The ring is 2pt of padding round the dot, so -2 puts the dot's own edge on
+  // the corner and the ring just past it, as web's `ring-2`.
+  const inset = -2 - presenceDotOverhang(avatarSize, size);
   return (
     <View style={style}>
       {children}
       {status ? (
-        <View pointerEvents="none" style={styles.dot}>
+        <View
+          pointerEvents="none"
+          style={[styles.dot, { bottom: inset, right: inset }]}
+        >
           <StatusDot
             testID={dotTestID ?? `member-presence-${status}`}
             status={status}
-            size={dotSize ?? presenceDotSize(avatarSize)}
+            size={size}
             ring={ring}
           />
         </View>
@@ -67,13 +90,8 @@ export function AvatarWithPresence({
   );
 }
 
-// The ring is 2pt of padding round the dot, so -4 puts the dot's own edge 2pt
-// past the corner and the ring past that, as web's `ring-2` at
-// `-bottom-0.5 -right-0.5`.
 const styles = StyleSheet.create({
   dot: {
     position: "absolute",
-    bottom: -4,
-    right: -4,
   },
 });

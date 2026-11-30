@@ -74,11 +74,17 @@ describe("AvatarWithPresence", () => {
     expect(diameter(draw("dnd", 24, 8))).toBe(8);
   });
 
-  // #6349: flush with the corner, the dot covered a 24pt avatar's second initial.
-  it("pins the dot's edge 2pt past the corner, its 2pt ring past that", () => {
-    for (const size of [24, 40, 56, 80]) {
-      expect(corner(draw("idle", size))).toEqual({ bottom: -4, right: -4 });
+  it("pins the dot's edge on the corner, its 2pt ring just past it", () => {
+    for (const size of [40, 56, 80]) {
+      expect(corner(draw("idle", size))).toEqual({ bottom: -2, right: -2 });
     }
+    // The You tab's 8pt glyph dot stays in its slot.
+    expect(corner(draw("idle", 24, 8))).toEqual({ bottom: -2, right: -2 });
+  });
+
+  // #6349: flush with the corner, a 10pt dot covered a 24pt avatar's second initial.
+  it("pushes a 10pt dot on a 24pt avatar 3pt out, clear of its initials", () => {
+    expect(corner(draw("idle", 24))).toEqual({ bottom: -5, right: -5 });
   });
 
   it("draws the avatar and no dot before presence has synced", () => {
