@@ -22,6 +22,7 @@ import {
   NO_BASE_ROLE_LABEL,
   needsBaseRole,
   useBlockedUserIds,
+  useChannels,
   useGetOrCreateDm,
   usePledgeClasses,
   useLiftChatTimeout,
@@ -32,6 +33,7 @@ import {
   usePermissionList,
   useRemoveMember,
   useRoles,
+  useUnmuteMember,
   useViewerUserId,
   type AssignmentChip,
 } from "@repo/hooks";
@@ -44,10 +46,15 @@ import {
   CHAT_TIMEOUT_COPY,
   runningTimeoutLine,
 } from "@repo/chat-core/chat-timeout";
+import { CHAT_MUTE_COPY, namedMutes } from "@repo/chat-core/chat-mute";
 import {
   TimeoutMemberSheet,
   type TimeoutSheetTarget,
 } from "@/components/chat/timeout-member-sheet";
+import {
+  MuteMemberSheet,
+  type MuteSheetTarget,
+} from "@/components/chat/mute-member-sheet";
 import { BIRTHDAY_COPY, can } from "@repo/validation";
 import { parseChapterRoles } from "@repo/hooks/chapter-roles";
 import { ExtensionRestore } from "@/components/directory/extension-restore";
@@ -98,6 +105,8 @@ import { selectMemberDetail } from "@/lib/directory/member-detail";
 import { showPhoneActions } from "@/lib/directory/phone-actions";
 import {
   confirmLiftTimeout,
+  confirmUnmute,
+  unmuteChannelOf,
   confirmRemoveMember,
   memberMenuActions,
   showMemberMenu,
@@ -313,6 +322,19 @@ export function MemberProfile({
     detail?.chatTimeoutReason,
     now,
   );
+  // Mutes (#6334): each of the member's mutes the viewer can see, the one on
+  // all channels first, a channel's named from the viewer's own channel
+  // list, to the member and to whoever can mute. The `⋯` offers Mute in all
+  // channels and an Unmute for each; one channel's mute starts from a
+  // message.
+  const rawMutes = detail?.chatMutes ?? [];
+  const channelsQuery = useChannels({ enabled: rawMutes.length > 0 });
+  const mutes =
+    rawMutes.length > 0 ? namedMutes(rawMutes, channelsQuery.data) : [];
+  const unmute = useUnmuteMember();
+  // Mute in all channels (#6334): the sheet a message's long-press opens too.
+  const muteSheetRef = useRef<BottomSheetModal>(null);
+  const [muteTarget, setMuteTarget] = useState<MuteSheetTarget | null>(null);
   // Folded on every visit: logistics are a tap away, not the first read.
   const [detailsOpen, setDetailsOpen] = useState(false);
   // Distinct from "no role" (`[]` once the read has settled): while it is
@@ -340,6 +362,8 @@ export function MemberProfile({
     canTimeOut:
       !!detail?.canTimeOut && !!detail.memberId && otherMemberId !== null,
     timedOut: timeoutLine !== null,
+    canMute: !!detail?.canMute && !!detail.memberId && otherMemberId !== null,
+    mutes,
     canBlock: blockTarget !== null,
     isBlocked,
     // The server's answer already excludes the viewer's own profile; the
@@ -380,7 +404,40 @@ export function MemberProfile({
       target.displayName,
       menuActions,
       (action) => {
-        if (action === "edit" && target.memberId) {
+        const unmuteChannel = unmuteChannelOf(action);
+        if (unmuteChannel !== null && target.memberId) {
+          const memberId = target.memberId;
+          const { channelId } = unmuteChannel;
+          const channelName =
+            channelId === null
+              ? null
+              : (mutes.find((mute) => mute.channelId === channelId)
+                  ?.channelName ?? "");
+          confirmUnmute({
+            name: target.displayName,
+            channelName,
+            run: () =>
+              unmute.mutate(
+                { memberId, channelId },
+                {
+                  onError: (error) =>
+                    Alert.alert(
+                      CHAT_MUTE_COPY.unmuteFailed,
+                      errorCopy(error, "Try again in a moment.", {
+                        serverWritesForMembers: true,
+                      }),
+                    ),
+                },
+              ),
+          });
+        } else if (action === "mute-everywhere") {
+          setMuteTarget({
+            userId: target.userId,
+            name: target.displayName,
+            channel: null,
+          });
+          muteSheetRef.current?.present();
+        } else if (action === "edit" && target.memberId) {
           setCorrectionSession({
             memberId: target.memberId,
             label: target.displayName,
@@ -450,6 +507,7 @@ export function MemberProfile({
         }
       },
       at,
+      mutes,
     );
   }
 
@@ -584,6 +642,15 @@ export function MemberProfile({
             // The member and whoever can time out see it (#6006), as on web.
             <Text style={styles.timeoutLine}>{timeoutLine}</Text>
           ) : null}
+          {mutes.map((mute) => (
+            // The member and whoever can mute see it (#6334), as on web.
+            <Text
+              key={mute.channelId ?? "everywhere"}
+              style={styles.timeoutLine}
+            >
+              {CHAT_MUTE_COPY.mutedIn(mute.channelName, mute.reason)}
+            </Text>
+          ))}
           {/* Can't ask for more time (#6096), with Restore, to an officer. */}
           <ExtensionRestore userId={detail.userId} />
 
@@ -794,6 +861,7 @@ export function MemberProfile({
         session={correctionSession}
       />
       <TimeoutMemberSheet ref={timeoutSheetRef} target={timeoutTarget} />
+      <MuteMemberSheet ref={muteSheetRef} target={muteTarget} />
     </>
   );
 }

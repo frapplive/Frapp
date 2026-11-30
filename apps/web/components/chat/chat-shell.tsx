@@ -288,6 +288,15 @@ import {
   type TimeoutTarget,
 } from "@/components/members/timeout-member-dialog";
 import {
+  MuteMemberDialog,
+  type MuteTarget,
+} from "@/components/members/mute-member-dialog";
+import {
+  CHAT_MUTE_COPY,
+  chatMuteNotice,
+  muteOfferedIn,
+} from "@repo/chat-core/chat-mute";
+import {
   chatTimeoutNotice,
   timeOutOfferedIn,
 } from "@repo/chat-core/chat-timeout";
@@ -1857,11 +1866,37 @@ export function ChatShell({
   );
   const myTimeout = useMyChatTimeout();
   const timeoutNow = useNowDate();
-  const timeoutNotice = chatTimeoutNotice(
-    myTimeout.data,
+  // Chat mutes (#6334): Mute in #channel beside Time out, for a viewer
+  // holding `members:mute`; and the viewer's own mute here, whose banner
+  // takes the composer's place as a timeout's does (a timeout's first: it
+  // reaches every channel, and says until when).
+  const muteHere = muteOfferedIn(
+    can("members:mute", permissionsPayload?.permissions),
     activeChannel,
-    timeoutNow,
   );
+  const [muteTarget, setMuteTarget] = useState<MuteTarget | null>(null);
+  const muteChannelId = activeChannel?.id ?? null;
+  const muteChannelName = activeChannel?.name ?? "";
+  const muteAction = useMemo(
+    () =>
+      muteHere && muteChannelId
+        ? {
+            label: CHAT_MUTE_COPY.menu,
+            onSelect: (message: ChatMessage) => {
+              if (!message.sender_id) return;
+              setMuteTarget({
+                userId: message.sender_id,
+                name: resolveAuthorName(message, nameFor) ?? "this member",
+                channel: { id: muteChannelId, name: muteChannelName },
+              });
+            },
+          }
+        : undefined,
+    [muteHere, muteChannelId, muteChannelName, nameFor],
+  );
+  const timeoutNotice =
+    chatTimeoutNotice(myTimeout.data, activeChannel, timeoutNow) ??
+    chatMuteNotice(myTimeout.data?.mutes, activeChannel);
 
   // Chat backgrounds (#3973): the open channel's, for the menu's picker.
   const channelBackground = useChatBackground(activeChannel?.id ?? null);
@@ -4064,6 +4099,7 @@ export function ChatShell({
           onReport={handleReport}
           onBlock={handleBlock}
           onTimeOut={timeOutHere ? handleTimeOut : undefined}
+          mute={muteAction}
           timeoutNotice={timeoutNotice}
           onForward={handleForward}
           onOpenProfile={openProfile}
@@ -4895,6 +4931,7 @@ export function ChatShell({
                   onReport={handleReport}
                   onBlock={handleBlock}
                   onTimeOut={timeOutHere ? handleTimeOut : undefined}
+                  mute={muteAction}
                   onForward={handleForward}
                   onOpenProfile={openProfile}
                   isMember={isMember}
@@ -5197,6 +5234,10 @@ export function ChatShell({
       <TimeoutMemberDialog
         target={timeoutTarget}
         onClose={() => setTimeoutTarget(null)}
+      />
+      <MuteMemberDialog
+        target={muteTarget}
+        onClose={() => setMuteTarget(null)}
       />
       {/* Mounted only while open: its channel and roster reads have no
           work to do for a closed dialog. */}

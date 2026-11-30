@@ -82,7 +82,7 @@ All twelve are secrets of the **`automation`** GitHub environment (Settings, Env
 | `APPLE_API_ISSUER` | The Issuer ID shown above the keys list in App Store Connect |
 | `AZURE_TENANT_ID` | The Microsoft Entra tenant of the app registration below |
 | `AZURE_CLIENT_ID` | The app registration's Application (client) ID |
-| `AZURE_CLIENT_SECRET` | A client secret of that app registration. It expires (two years at most); the Windows `sign` job fails with an Azure sign-in error when it has |
+| `AZURE_CLIENT_SECRET` | A client secret of that app registration. It expires (two years at most); the Windows `sign` job fails with an Azure sign-in error when it has. The one in use was made 2026-11-30 for two years (`az ad sp create-for-rbac --name frapp-desktop-signing --years 2`), so it stops working about **2028-11-30**; the identity validation behind the certificate profile expires sooner, 2027-11-30 |
 | `AZURE_SIGNING_ENDPOINT` | The Artifact Signing account's regional address, such as `https://eus.codesigning.azure.net` |
 | `AZURE_SIGNING_ACCOUNT` | The Artifact Signing account's name |
 | `AZURE_SIGNING_PROFILE` | The certificate profile's name |

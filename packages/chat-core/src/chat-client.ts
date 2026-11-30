@@ -19,6 +19,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  CHAT_MUTED_CODE,
+  CHAT_MUTED_REFUSAL,
   CHAT_TIMED_OUT_CODE,
   CHAT_TIMED_OUT_REFUSAL,
   MY_CHAT_TIMEOUT_QUERY_ROOT,
@@ -316,6 +318,15 @@ export function classifyChatError(error: unknown): {
       busy: false,
     };
   }
+  // So does a mute in this channel (#6334); the banner names the channel.
+  if (codeOf(error) === CHAT_MUTED_CODE) {
+    return {
+      terminal: true,
+      status,
+      message: CHAT_MUTED_REFUSAL,
+      busy: false,
+    };
+  }
   // A busy server's 429 (Cloud Run's `Rate exceeded.` when every copy of the
   // API is full) is nobody's pace: it reads as busy on every chat write.
   const busy =
@@ -364,15 +375,17 @@ export function definitiveRefusalMessage(error: unknown): string | null {
 }
 
 /**
- * A write the API refused for a chat timeout (#6006): re-read the member's own
- * timeout, so the composer's "You're timed out until …" banner replaces it now
- * rather than at the next poll. Anything else is left alone.
+ * A write the API refused for a chat timeout (#6006) or a mute (#6334):
+ * re-read the member's own moderation (one read holds both), so the
+ * composer's "You're timed out until …" or "You're muted in #…" banner
+ * replaces it now rather than at the next poll. Anything else is left alone.
  */
 export function refreshTimeoutIfRefused(
   queryClient: QueryClient,
   error: unknown,
 ): void {
-  if (codeOf(error) !== CHAT_TIMED_OUT_CODE) return;
+  const code = codeOf(error);
+  if (code !== CHAT_TIMED_OUT_CODE && code !== CHAT_MUTED_CODE) return;
   void queryClient.invalidateQueries({
     queryKey: [MY_CHAT_TIMEOUT_QUERY_ROOT],
   });

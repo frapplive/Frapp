@@ -146,13 +146,19 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Chat notifications can now ring for every message in every channel, set once in Settings.",
       "Officers can choose who can @mention a pledge class, class year or major in Pledge class settings.",
       "Photo albums: anyone can make one for the chapter from their own photos or photos already posted in a channel everyone can read.",
+      "Events wear their type's color on Activity and the Calendar, and officers can pick each type's color.",
+      "Chat moderators can mute a member in one channel or in every channel until they unmute them.",
+      "Filter alumni by graduation year, city or company from one Filter menu, picking from what alumni have shared.",
     ],
     web: [
       "Hover a chat message's time to see its full date and time.",
+      "Menus on a narrow screen now open their choices inside the menu, not off the screen's edge.",
     ],
     phone: [
       "The event editor's Save and Discard now sit below the status bar, where you can tap them.",
       "Minutes with nothing posted yet now say where they'll be filed, with New minutes for whoever records them.",
+      "The chat message box grows with what you type, up to six lines, before it scrolls.",
+      "A task's photos open full screen on black, swiping between them the way an album's photos do.",
     ],
   },
   {

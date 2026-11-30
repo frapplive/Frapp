@@ -4,6 +4,7 @@ import {
   CHAT_TIMEOUT_COPY,
   canTimeOutSender,
 } from "@repo/chat-core/chat-timeout";
+import { canMuteSender } from "@repo/chat-core/chat-mute";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -15,6 +16,7 @@ import {
   MoreHorizontal,
   Pencil,
   Tag,
+  MessageSquareOff,
   Timer,
   Unlink,
   Trash2,
@@ -369,6 +371,13 @@ export interface MessageItemProps {
    */
   onTimeOut?: (message: ChatMessage) => void;
   /**
+   * Mute this message's sender in this channel (#6334): the menu's label
+   * ("Mute in #general") and what it opens. Passed only where the viewer
+   * holds `members:mute` and the conversation is a channel
+   * (`muteOfferedIn`); the row adds `canMuteSender`.
+   */
+  mute?: { label: string; onSelect: (message: ChatMessage) => void };
+  /**
    * Whether a sender is a chapter member (`rosterMembership`). Only a sender
    * positively known to have left loses Block; one the roster does not list yet
    * keeps it.
@@ -511,6 +520,7 @@ export function MessageItem({
   onForward,
   onBlock,
   onTimeOut,
+  mute,
   isMember,
   isTapRevealed,
   onToggleTapReveal,
@@ -659,6 +669,8 @@ export function MessageItem({
   // Remove preview (#4806): the sender's, beside Forward.
   const canRemovePreview =
     !!onRemoveLinkPreview && canRemoveLinkPreview(message, viewerId);
+  // Mute in #channel (#6334): beside Time out, its chapter-wide sibling.
+  const canMute = !!mute && canMuteSender(message, viewerId, true);
 
   const [isEditing, setIsEditing] = useState(false);
   // The tokens the row paints as chips, which the editor opens as chips.
@@ -1318,6 +1330,7 @@ export function MessageItem({
         canRemovePreview ||
         canReport ||
         canTimeOut ||
+        canMute ||
         canBlock ? (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
@@ -1346,7 +1359,7 @@ export function MessageItem({
                 </DropdownMenuItem>
               ) : null}
               {(canForward || canRemovePreview) &&
-              (canReport || canTimeOut || canBlock) ? (
+              (canReport || canTimeOut || canMute || canBlock) ? (
                 <DropdownMenuSeparator />
               ) : null}
               {canReport ? (
@@ -1359,6 +1372,12 @@ export function MessageItem({
                 <DropdownMenuItem onSelect={() => onTimeOut?.(message)}>
                   <Timer aria-hidden="true" />
                   {CHAT_TIMEOUT_COPY.action}
+                </DropdownMenuItem>
+              ) : null}
+              {canMute && mute ? (
+                <DropdownMenuItem onSelect={() => mute.onSelect(message)}>
+                  <MessageSquareOff aria-hidden="true" />
+                  {mute.label}
                 </DropdownMenuItem>
               ) : null}
               {canBlock ? (

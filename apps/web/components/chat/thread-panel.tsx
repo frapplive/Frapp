@@ -128,6 +128,7 @@ export interface ThreadPanelProps extends Pick<
   | "onReport"
   | "onBlock"
   | "onTimeOut"
+  | "mute"
   | "onForward"
   | "onOpenProfile"
   | "isMember"
@@ -265,6 +266,7 @@ export function ThreadPanel({
   onReport,
   onBlock,
   onTimeOut,
+  mute,
   onForward,
   onOpenProfile,
   isMember,
@@ -611,6 +613,7 @@ export function ThreadPanel({
                 onReport={onReport}
                 onBlock={onBlock}
                 onTimeOut={onTimeOut}
+                mute={mute}
                 onForward={onForward}
                 onOpenProfile={onOpenProfile}
                 isMember={isMember}
@@ -761,6 +764,7 @@ export function ThreadPanel({
           onReport={onReport}
           onBlock={onBlock}
           onTimeOut={onTimeOut}
+          mute={mute}
           onForward={onForward}
           onOpenProfile={onOpenProfile}
           isMember={isMember}

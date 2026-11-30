@@ -756,12 +756,15 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   // never one the author can no longer see; nothing another member wrote.
   // Chat timeouts (#6006): tell a member an officer timed them out, lifted
   // it, or that it ran out.
-  'application/services/chat-timeout.service.ts': {
+  // Chat timeouts (#6006) and mutes (#6334) push through one helper: tell a
+  // member an officer timed them out or muted them in a channel they read,
+  // lifted it, or that a timeout ran out.
+  'application/services/chat-moderation.ts': {
     calls: 1,
     entries: [
       {
         status: 'no-foreign-content',
-        why: 'Tells a member about their own timeout: who set or lifted it, how long, and the reason the officer wrote for them. It quotes no chat message.',
+        why: 'Tells a member about their own timeout or mute: who set or lifted it, how long or which channel (one they read), and the reason the officer wrote for them. It quotes no chat message.',
       },
     ],
   },

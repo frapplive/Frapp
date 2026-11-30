@@ -126,6 +126,8 @@ const read = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** `inFront` on each `useActivity` render, newest last (#6061). */
+const activityInFront = vi.hoisted(() => [] as (boolean | undefined)[]);
 const activity = vi.hoisted(() => ({
   value: {} as {
     data?: unknown;
@@ -339,7 +341,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     unsnooze: snoozeWrites.unsnooze,
     isPending: false,
   }),
-  useActivity: () => activity.value,
+  useActivity: (options?: { inFront?: boolean }) => {
+    activityInFront.push(options?.inFront);
+    return activity.value;
+  },
   useStartMeeting: () => ({
     mutateAsync: minutesWrites.start,
     isPending: false,
@@ -637,6 +642,16 @@ describe("Activity screen (#3897)", () => {
     dismissItemMenu();
   });
 
+  it("reads Activity fresh only while it is in front, keeping a copy under what covers it (#6061)", () => {
+    activityInFront.length = 0;
+    render();
+    expect(activityInFront.at(-1)).toBe(true);
+    act(() => blur());
+    expect(activityInFront.at(-1)).toBe(false);
+    act(() => refocus());
+    expect(activityInFront.at(-1)).toBe(true);
+  });
+
   it("is a tab, so it draws no back row (#4610)", () => {
     const rows = render().root.findAll(
       (node) =>
@@ -706,9 +721,7 @@ describe("Activity screen (#3897)", () => {
       act(() => labels!.props.onChange("everyone"));
       expect(tree.root.findAllByType(EveryonesTasks)).toHaveLength(1);
       expect(
-        tree.root
-          .findAllByType(TaskRow)
-          .map((node) => node.props.row.title),
+        tree.root.findAllByType(TaskRow).map((node) => node.props.row.title),
       ).toEqual(["Book the bus"]);
       expect(hasSection(tree, "In progress")).toBe(true);
     });
@@ -768,7 +781,10 @@ describe("Activity screen (#3897)", () => {
         "OpenTaskWhoPicker" as unknown as React.ComponentType,
       );
       act(() =>
-        who.props.onEdit({ kind: "scope", claimScope: { user_ids: ["a", "b"] } }),
+        who.props.onEdit({
+          kind: "scope",
+          claimScope: { user_ids: ["a", "b"] },
+        }),
       );
       expect(tasksFold.update).toHaveBeenCalledWith(
         { id: "o1", body: { claim_scope: { user_ids: ["a", "b"] } } },
@@ -810,7 +826,12 @@ describe("Activity screen (#3897)", () => {
     it("gives a member's posting row no menu (#6302)", () => {
       links.permissions = ["members:view"];
       tasksFold.postings = [
-        { id: "o1", title: "Run the grill", status: "open", viewer_can_claim: true },
+        {
+          id: "o1",
+          title: "Run the grill",
+          status: "open",
+          viewer_can_claim: true,
+        },
       ];
       const [posting] = render().root.findAllByType(OpenTaskRow);
       expect(posting!.props.menu).toBeNull();
@@ -818,7 +839,12 @@ describe("Activity screen (#3897)", () => {
 
     it("draws no Up for grabs, and reads none, while Tasks is off or the chapter is unread", () => {
       tasksFold.postings = [
-        { id: "o1", title: "Run the grill", status: "open", viewer_can_claim: true },
+        {
+          id: "o1",
+          title: "Run the grill",
+          status: "open",
+          viewer_can_claim: true,
+        },
       ];
       chapter.data = { enabled_modules: { tasks: false } };
       expect(render().root.findAllByType(UpForGrabs)).toHaveLength(0);

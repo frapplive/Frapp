@@ -1,4 +1,12 @@
+import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { Activity } from "./activity-rows";
+import {
+  READ_RECEIPT_PATH,
+  markActivityStale,
+  useActivity,
+} from "./use-activity";
+import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /** The sections `needs_you_count` is summed from. */
 const COUNTED_SECTIONS: ReadonlySet<Activity["unavailable"][number]> = new Set([
@@ -41,4 +49,40 @@ export function activityCountChip(
   return partial
     ? { label: `${count}+`, spoken: `at least ${count} waiting on you` }
     : { label: String(count), spoken: `${count} waiting on you` };
+}
+
+/**
+ * Activity's count for a badge (web's sidebar row, #5946; the phone's
+ * Activity tab, #4610), from a kept copy of the page's read rather than a
+ * read of its own: `needs_you_count` sums every section, so a count-only read
+ * would cost the server nearly what the page does (#6061).
+ *
+ * A window focus (or, on the phone, a change of tab) reads the copy again
+ * once it is older than `ACTIVITY_KEPT_MS`, or sooner when the member
+ * has written anything since: every write the API accepts from this client
+ * marks it stale without reading it, so the badge still drops at the next
+ * focus after a task finished on the board or a vote in chat. That is watched
+ * on the API client, not the query client's mutations, because chat's card
+ * actions and slash commands (`@repo/chat-core`) post directly. Read receipts
+ * don't count (`READ_RECEIPT_PATH`).
+ */
+export function useActivityCountChip(options: { enabled?: boolean } = {}) {
+  const queryClient = useQueryClient();
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  useEffect(() => {
+    if (!chapterId) return undefined;
+    const marker: Parameters<typeof client.use>[0] = {
+      onResponse({ request, response, schemaPath }) {
+        if (request.method === "GET" || request.method === "HEAD") return;
+        if (!response.ok || READ_RECEIPT_PATH.test(schemaPath)) return;
+        markActivityStale(queryClient, chapterId);
+      },
+    };
+    client.use(marker);
+    return () => client.eject(marker);
+  }, [chapterId, client, queryClient]);
+  return activityCountChip(
+    useActivity({ enabled: options.enabled, inFront: false }).data,
+  );
 }

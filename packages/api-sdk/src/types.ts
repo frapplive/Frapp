@@ -4763,7 +4763,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's own chat timeout in this chapter: until when they can't post or react in channels, or nulls */
+        /** The caller's own chat moderation in this chapter: until when they can't post or react in channels (or nulls), and the channels they're muted in */
         get: operations["ChatTimeoutController_mine_v1"];
         put?: never;
         post?: never;
@@ -4786,6 +4786,42 @@ export interface paths {
         post?: never;
         /** Lift a member's chat timeout early. Under the same rank rule as setting one. */
         delete: operations["ChatTimeoutController_lift_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{id}/chat-mutes/everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mute a member in every channel of the chapter until unmuted (#6334): they can't post, reply or react in any channel; DMs are untouched. Only a member ranked below you, never the President. */
+        put: operations["ChatTimeoutController_muteEverywhere_v1"];
+        post?: never;
+        /** Lift a member's every-channel mute. Under the same rank rule as muting. */
+        delete: operations["ChatTimeoutController_unmuteEverywhere_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{id}/chat-mutes/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mute a member in one channel until unmuted (#6334): they can't post, reply or react there. Only a member ranked below you, never the President, in a channel you can read. */
+        put: operations["ChatTimeoutController_mute_v1"];
+        post?: never;
+        /** Unmute a member in one channel. Under the same rank rule as muting. */
+        delete: operations["ChatTimeoutController_unmute_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9257,6 +9293,15 @@ export interface components {
             visibility: "self" | "chapter" | "exec" | "president";
             value: string | null;
         };
+        ChatMuteEntryDto: {
+            /**
+             * Format: uuid
+             * @description The muted channel, or null for every channel.
+             */
+            channel_id: string | null;
+            /** @description The reason the officer gave, shown to the member and to officers who can mute. */
+            reason: string | null;
+        };
         MemberProfileDto: {
             id: string;
             user_id: string;
@@ -9308,6 +9353,10 @@ export interface components {
             chat_timeout_until?: string | null;
             /** @description The reason the officer gave, under the same rule. */
             chat_timeout_reason?: string | null;
+            /** @description Whether the requesting viewer may mute or unmute this member in a channel (PUT/DELETE /v1/members/{id}/chat-mutes/{channelId}): they hold members:mute, it is not their own profile, the member is not the President, and the member ranks below them. Present only on single-member reads. */
+            viewer_can_mute?: boolean;
+            /** @description The member's mutes, each a channel id or null for every channel. Set only for the member themselves and for a viewer who can mute, and only for channels that viewer reads; empty otherwise. */
+            chat_mutes?: components["schemas"]["ChatMuteEntryDto"][];
         };
         MemberRosterEntryDto: {
             /** @description users.id — the id chat carries as sender_id */
@@ -13331,13 +13380,15 @@ export interface components {
             /** @description Photos posted in a channel the whole chapter can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped. */
             chat_attachment_ids?: string[];
         };
-        ChatTimeoutStateDto: {
+        MyChatModerationDto: {
             /**
              * Format: date-time
              * @description Until when the caller can't post or react in the chapter's channels; null when they can.
              */
             until: string | null;
             reason: string | null;
+            /** @description The caller's mutes: each a channel, or null for every channel, they can't post, reply or react in until an officer unmutes them. Empty when none. */
+            mutes: components["schemas"]["ChatMuteEntryDto"][];
         };
         SetChatTimeoutDto: {
             /**
@@ -13357,6 +13408,22 @@ export interface components {
             reason: string | null;
             /** Format: uuid */
             member_id: string;
+        };
+        SetChatMuteDto: {
+            /** @description Shown to the member and to officers who can mute. Optional. */
+            reason?: string | null;
+        };
+        MemberChatMuteDto: {
+            /** Format: uuid */
+            member_id: string;
+            /**
+             * Format: uuid
+             * @description The channel, or null for every channel.
+             */
+            channel_id: string | null;
+            /** @description Whether they are muted there now. */
+            muted: boolean;
+            reason: string | null;
         };
         RushCandidateViewDto: {
             /** Format: uuid */
@@ -27802,7 +27869,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChatTimeoutStateDto"];
+                    "application/json": components["schemas"]["MyChatModerationDto"];
                 };
             };
             /** @description Error */
@@ -27867,6 +27934,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberChatTimeoutDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_muteEverywhere_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetChatMuteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_unmuteEverywhere_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_mute_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetChatMuteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_unmute_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
                 };
             };
             /** @description Error */

@@ -39,14 +39,22 @@ vi.mock("@/lib/tenant-kind", () => ({
   useServesChapterFeatures: () => !tenant.council,
 }));
 const activityReads = vi.hoisted(() => ({ options: [] as unknown[] }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  activityCountChip: (await importOriginal<typeof import("@repo/hooks")>())
-    .activityCountChip,
-  useActivity: (options?: { enabled?: boolean }) => {
-    activityReads.options.push(options);
-    return { data: options?.enabled === false ? undefined : activity.data };
-  },
-}));
+vi.mock("@repo/hooks", async (importOriginal) => {
+  const { activityCountChip } =
+    await importOriginal<typeof import("@repo/hooks")>();
+  return {
+    // The real rule over a stubbed read; the kept copy has its own spec
+    // (`packages/hooks/src/use-activity.spec.tsx`, #6061).
+    useActivityCountChip: (options?: { enabled?: boolean }) => {
+      activityReads.options.push(options);
+      return activityCountChip(
+        (options?.enabled === false ? undefined : activity.data) as Parameters<
+          typeof activityCountChip
+        >[0],
+      );
+    },
+  };
+});
 // Messages' count has its own spec (`lib/chat/unread-conversations.spec.tsx`);
 // the bar only draws and names it (#5310).
 const unreadConversations = vi.hoisted(() => ({ count: 0 }));
