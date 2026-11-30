@@ -15,11 +15,8 @@ import {
 
 const EVENT_A = '0a000000-0000-4000-8000-000000000070';
 const EVENT_B = '0b000000-0000-4000-8000-000000000070';
-const OTHERS_A = '0a000000-0000-4000-8000-000000000071';
-const OTHERS_B = '0b000000-0000-4000-8000-000000000071';
 // A member of both chapters, who made one event in each.
 const MAKER = '0c000000-0000-4000-8000-000000000070';
-const SOMEONE_ELSE = '0c000000-0000-4000-8000-000000000071';
 
 const seed = () => ({
   events: [
@@ -101,59 +98,6 @@ describe('SupabaseEventRepository — tenant scope', () => {
     expect(await repo.findByIds([], CHAPTER_B)).toEqual([]);
   });
 
-  it('findCreatedBy returns only the maker’s events in the caller chapter, not ended by the cutoff', async () => {
-    // The maker has an event in each chapter; only the chapter separates them,
-    // and only the maker separates theirs from someone else's in chapter B.
-    const base = seed();
-    harness = createTenantHarness({
-      tables: {
-        events: [
-          ...base.events,
-          inB({
-            id: OTHERS_B,
-            name: 'Formal',
-            description: null,
-            location: 'Hotel',
-            start_time: '2026-09-02T18:00:00.000Z',
-            end_time: '2026-09-02T22:00:00.000Z',
-            point_value: 10,
-            is_mandatory: false,
-            required_role_ids: [],
-            created_by: SOMEONE_ELSE,
-            created_at: '2026-01-01T00:00:00.000Z',
-          }),
-          inA({
-            id: OTHERS_A,
-            name: 'Formal',
-            description: null,
-            location: 'Hotel',
-            start_time: '2026-09-02T18:00:00.000Z',
-            end_time: '2026-09-02T22:00:00.000Z',
-            point_value: 10,
-            is_mandatory: false,
-            required_role_ids: [],
-            created_by: SOMEONE_ELSE,
-            created_at: '2026-01-01T00:00:00.000Z',
-          }),
-        ],
-      },
-    });
-    repo = new SupabaseEventRepository(harness.client);
-    const mine = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findCreatedBy(CHAPTER_B, MAKER, '2026-09-01T00:00:00.000Z', 200),
-    );
-    // Ended before the cutoff: left out.
-    const later = await repo.findCreatedBy(
-      CHAPTER_B,
-      MAKER,
-      '2026-09-01T20:00:00.000Z',
-      200,
-    );
-
-    expect(mine.map((e) => e.id)).toEqual([EVENT_B]);
-    expect(later).toEqual([]);
-  });
-
   it('findById refuses an id belonging to another chapter', async () => {
     // `AttendanceService` treats a null here as "event not found" and is what
     // keeps every attendance read and write inside the chapter.
@@ -228,5 +172,103 @@ describe('SupabaseEventRepository — tenant scope', () => {
     ).resolves.toEqual([]);
 
     expect(harness.rpcCalls).toEqual([]);
+  });
+});
+
+describe('SupabaseEventRepository — Activity’s event reads in one call (#6061)', () => {
+  const READS = {
+    invited: [{ id: EVENT_B }],
+    made: [],
+    ended: [],
+    alumni_role_id: null,
+    attendance: [],
+  };
+  const WINDOWS = {
+    invited: {
+      endsAfter: '2026-09-01T00:00:00.000Z',
+      startsBefore: '2026-09-15T00:00:00.000Z',
+    },
+    made: { endsAfter: '2026-09-01T12:00:00.000Z', limit: 200 },
+    ended: null,
+  };
+
+  it('calls activity_event_reads once, inside the chapter, for the caller', async () => {
+    const harness = createTenantHarness({
+      tables: {},
+      rpc: { activity_event_reads: { data: READS } },
+    });
+    const repo = new SupabaseEventRepository(harness.client);
+
+    const reads = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.readActivityEvents(CHAPTER_B, MAKER, {
+        ...WINDOWS,
+        ended: {
+          endsAfter: '2026-08-02T12:00:00.000Z',
+          startsBefore: '2026-09-01T12:00:00.000Z',
+        },
+      }),
+    );
+
+    expect(reads).toEqual(READS);
+    expect(harness.ops).toHaveLength(0);
+    expect(harness.rpcCalls).toEqual([
+      {
+        fn: 'activity_event_reads',
+        args: {
+          p_chapter_id: CHAPTER_B,
+          p_user_id: MAKER,
+          p_invited_ends_after: '2026-09-01T00:00:00.000Z',
+          p_invited_starts_before: '2026-09-15T00:00:00.000Z',
+          p_made_ends_after: '2026-09-01T12:00:00.000Z',
+          p_made_limit: 200,
+          p_ended_ends_after: '2026-08-02T12:00:00.000Z',
+          p_ended_starts_before: '2026-09-01T12:00:00.000Z',
+        },
+      },
+    ]);
+  });
+
+  it('asks for no events on a list it has no window for', async () => {
+    const harness = createTenantHarness({
+      tables: {},
+      rpc: { activity_event_reads: { data: READS } },
+    });
+    const repo = new SupabaseEventRepository(harness.client);
+
+    await repo.readActivityEvents(CHAPTER_B, MAKER, WINDOWS);
+    // Events off: only Minutes' ended window is read.
+    await repo.readActivityEvents(CHAPTER_B, MAKER, {
+      invited: null,
+      made: null,
+      ended: {
+        endsAfter: '2026-08-02T12:00:00.000Z',
+        startsBefore: '2026-09-01T12:00:00.000Z',
+      },
+    });
+
+    expect(harness.rpcCalls[0]?.args).toMatchObject({
+      p_ended_ends_after: null,
+      p_ended_starts_before: null,
+    });
+    expect(harness.rpcCalls[1]?.args).toMatchObject({
+      p_invited_ends_after: null,
+      p_invited_starts_before: null,
+      p_made_ends_after: null,
+      p_ended_ends_after: '2026-08-02T12:00:00.000Z',
+    });
+  });
+
+  it('throws on a database error rather than reading it as no events', async () => {
+    const harness = createTenantHarness({
+      tables: {},
+      rpc: {
+        activity_event_reads: { error: { message: 'boom', code: 'XX000' } },
+      },
+    });
+    const repo = new SupabaseEventRepository(harness.client);
+
+    await expect(
+      repo.readActivityEvents(CHAPTER_B, MAKER, WINDOWS),
+    ).rejects.toThrow('boom');
   });
 });

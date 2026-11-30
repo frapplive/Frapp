@@ -176,57 +176,75 @@ describe('EventService', () => {
       });
     });
 
-    describe('findCreatedBy', () => {
-      it('reads only the maker’s events, from the given end, capped', async () => {
-        mockEventRepo.findCreatedBy.mockResolvedValue([baseEvent]);
-
-        const result = await service.findCreatedBy(
-          'ch-1',
-          'user-1',
-          '2026-11-11T00:00:00.000Z',
-          200,
-        );
-
-        expect(mockEventRepo.findCreatedBy).toHaveBeenCalledWith(
-          'ch-1',
-          'user-1',
-          '2026-11-11T00:00:00.000Z',
-          200,
-        );
-        expect(result).toEqual([baseEvent]);
+    describe('activityReads', () => {
+      const WINDOWS = {
+        invited: {
+          endsAfter: '2026-11-10T00:00:00.000Z',
+          startsBefore: '2026-11-25T00:00:00.000Z',
+        },
+        made: { endsAfter: '2026-11-11T00:00:00.000Z', limit: 200 },
+        ended: null,
+      };
+      const attendanceOn = (eventId: string) => ({
+        id: `att-${eventId}`,
+        event_id: eventId,
+        user_id: 'user-1',
+        status: 'PRESENT',
+        check_in_time: '2026-11-11T18:00:00.000Z',
+      });
+      const readsOf = (events: (typeof baseEvent)[]) => ({
+        invited: events,
+        made: events,
+        ended: events,
+        alumni_role_id: 'role-alumni',
+        attendance: events.map((event) => attendanceOn(event.id)),
       });
 
-      it('drops an event that leaves its maker out: making it grants no read of it', async () => {
-        mockEventRepo.findCreatedBy.mockResolvedValue([
-          baseEvent,
-          targetedEvent,
-        ]);
+      it('reads once, as the caller, on the windows asked', async () => {
+        mockEventRepo.readActivityEvents.mockResolvedValue(
+          readsOf([baseEvent]) as never,
+        );
+
+        const result = await service.activityReads('ch-1', 'user-1', WINDOWS);
+
+        expect(mockEventRepo.readActivityEvents).toHaveBeenCalledTimes(1);
+        expect(mockEventRepo.readActivityEvents).toHaveBeenCalledWith(
+          'ch-1',
+          'user-1',
+          WINDOWS,
+        );
+        expect(result).toEqual(readsOf([baseEvent]));
+      });
+
+      it('drops an event that leaves the caller out from every list, and their attendance on it: making it grants no read of it', async () => {
+        mockEventRepo.readActivityEvents.mockResolvedValue(
+          readsOf([baseEvent, targetedEvent]) as never,
+        );
         mockMemberRepo.findByUserAndChapter.mockResolvedValue({
           role_ids: ['role-member'],
         });
 
-        const result = await service.findCreatedBy(
-          'ch-1',
-          'user-1',
-          '2026-11-11T00:00:00.000Z',
-          200,
-        );
+        const result = await service.activityReads('ch-1', 'user-1', WINDOWS);
 
-        expect(result).toEqual([baseEvent]);
+        expect(result.invited).toEqual([baseEvent]);
+        expect(result.made).toEqual([baseEvent]);
+        expect(result.ended).toEqual([baseEvent]);
+        expect(result.attendance.map((row) => row.event_id)).toEqual([
+          baseEvent.id,
+        ]);
+        expect(result.alumni_role_id).toBe('role-alumni');
       });
 
-      it('keeps it for a maker holding events:update', async () => {
-        mockEventRepo.findCreatedBy.mockResolvedValue([targetedEvent]);
+      it('keeps it for a caller holding events:update', async () => {
+        mockEventRepo.readActivityEvents.mockResolvedValue(
+          readsOf([targetedEvent]) as never,
+        );
         mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
 
-        const result = await service.findCreatedBy(
-          'ch-1',
-          'user-1',
-          '2026-11-11T00:00:00.000Z',
-          200,
-        );
+        const result = await service.activityReads('ch-1', 'user-1', WINDOWS);
 
-        expect(result).toEqual([targetedEvent]);
+        expect(result.made).toEqual([targetedEvent]);
+        expect(result.attendance).toHaveLength(1);
       });
     });
 

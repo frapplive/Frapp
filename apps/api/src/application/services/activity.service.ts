@@ -28,6 +28,7 @@ import type {
 import { isCardClosed } from '#domain/utils/card-closing';
 import { formQuestions } from '#domain/utils/form-card-rules';
 import { ascendingNullsLast } from '#domain/utils/nulls-last';
+import type { ActivityEventReads } from '#domain/repositories/event.repository.interface';
 import {
   isHeadcountCard,
   signupClaimSlotIds,
@@ -72,7 +73,11 @@ import {
 import type { CardPollPayload } from '#domain/utils/poll-vote-rules';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { ActivityLinkService } from './activity-link.service';
-import { ActivityMinutesService } from './activity-minutes.service';
+import {
+  ActivityMinutesService,
+  minutesToWriteWindow,
+  writesMinutes,
+} from './activity-minutes.service';
 import type { ActivityMinutes } from './activity-minutes.service';
 import {
   acceptableWeekStart,
@@ -991,6 +996,13 @@ interface ChapterReads {
   alumniRoleId: () => Promise<string | null>;
 }
 
+/** The member's own attendance rows, by event id. */
+function attendanceByEvent(
+  rows: readonly EventAttendance[],
+): Map<string, EventAttendance> {
+  return new Map(rows.map((row) => [row.event_id, row]));
+}
+
 /** What the event sections need to know about the caller, read once per request. */
 interface EventViewer {
   roleIds: string[];
@@ -1015,8 +1027,10 @@ interface EventViewer {
  * - **Polls** are chat messages. A poll is listed only when its channel is in
  *   {@link ChatService.getChannels}, chat's own list of what the caller may
  *   read, and never when the caller has blocked its author.
- * - **Events** come through `EventService.findByChapter` with the viewer, so
- *   an event that leaves the member out contributes nothing.
+ * - **Events** come through `EventService.activityReads` (one call for every
+ *   event list, #6061), narrowed with the viewer, so an event that leaves the
+ *   member out contributes nothing. Now and the Archive read theirs through
+ *   `EventService.findByChapter`, by the same rule.
  * - **Links** are read by {@link ActivityLinkService}, under chat's channel
  *   list and the block list, as polls are.
  * - **Minutes** are read by {@link ActivityMinutesService}, through the
@@ -1083,14 +1097,59 @@ export class ActivityService {
         : defaultWeekStart(nowDate)
     ).getTime();
     const weekEnd = weekStart + WEEK_MS;
+    // Every event list Activity draws, the chapter's Alumni role and the
+    // caller's attendance on those events, one function call (#6061 step 2)
+    // shared by Coming up, the week, Events you made and Minutes' To write,
+    // and read only when one of them runs. Each list is the events the caller
+    // may see (`EventService.activityReads`). One read means one failure:
+    // when it fails, each section that needed it is served empty and named
+    // `unavailable` (Minutes whole, since To write is read with the rest of
+    // it).
+    //
+    // - Invited: from the start of the week (or a day back, for the check-in
+    //   grace) to the end of Coming up's window, which always reaches past
+    //   the week's end. Only while Events is on.
+    // - Made: from the check-in grace behind now, so an event stays in Events
+    //   you made for as long as it stays in Coming up: its maker opens it to
+    //   take attendance just after it ends. Only while Events is on.
+    // - Ended: Minutes' window, only when To write is drawn: for a client
+    //   that draws Minutes, while Meetings is on, for an officer who records
+    //   minutes (the gate `ActivityMinutesService` applies, `writesMinutes`).
+    const eventsOn = on('events');
+    const toWrite =
+      options.minutes === true && on('meetings') && writesMinutes(permissions);
+    let eventRead: Promise<ActivityEventReads> | null = null;
+    const eventReads = () =>
+      (eventRead ??= this.eventService.activityReads(chapterId, userId, {
+        invited: eventsOn
+          ? {
+              endsAfter: new Date(
+                Math.min(weekStart, now - DAY_MS),
+              ).toISOString(),
+              startsBefore: new Date(
+                Math.max(now + COMING_UP_WINDOW_MS, weekEnd),
+              ).toISOString(),
+            }
+          : null,
+        made: eventsOn
+          ? {
+              endsAfter: new Date(
+                now - CHECK_IN_GRACE_MINUTES * MINUTE_MS,
+              ).toISOString(),
+              limit: MADE_EVENTS_SCAN_LIMIT,
+            }
+          : null,
+        ended: toWrite ? minutesToWriteWindow(now) : null,
+      }));
+
     // The roster and the Alumni role, each read at most once whichever of the
-    // viewer and the progress counts ask (#4908).
+    // viewer and the progress counts ask (#4908). Only the event sections ask
+    // for the Alumni role, and each has the event read in hand by then, so it
+    // comes with that read.
     let rosterRead: Promise<Member[]> | null = null;
-    let alumniRoleRead: Promise<string | null> | null = null;
     const chapter: ChapterReads = {
       roster: () => (rosterRead ??= this.memberRepo.findByChapter(chapterId)),
-      alumniRoleId: () =>
-        (alumniRoleRead ??= this.rbacService.getAlumniRoleId(chapterId)),
+      alumniRoleId: () => eventReads().then((reads) => reads.alumni_role_id),
     };
 
     // Read once and shared by both event sections, and only when one of them
@@ -1109,19 +1168,6 @@ export class ActivityService {
         this.chatService.getChannels(chapterId, userId),
         this.chatBlocks.listBlockedUserIds(chapterId, userId),
       ]).then(([channels, blockedUserIds]) => ({ channels, blockedUserIds })));
-
-    // The events that invite the caller, read once for Coming up and for the
-    // week: from the start of the week (or a day back, for the check-in
-    // grace) to the end of Coming up's window, which always reaches past the
-    // week's end.
-    let eventsRead: Promise<Event[]> | null = null;
-    const invitedEvents = () =>
-      (eventsRead ??= this.eventService.findByChapter(chapterId, userId, {
-        endsAfter: new Date(Math.min(weekStart, now - DAY_MS)).toISOString(),
-        startsBefore: new Date(
-          Math.max(now + COMING_UP_WINDOW_MS, weekEnd),
-        ).toISOString(),
-      }));
 
     // The chat cards and what the caller did on them, one function call
     // (#6061) shared by the polls and cards sections. The cards section has
@@ -1209,7 +1255,7 @@ export class ActivityService {
       ),
       this.settle('coming_up', chapterId, () =>
         on('events')
-          ? this.readComingUp(userId, now, viewer, invitedEvents)
+          ? this.readComingUp(userId, now, viewer, eventReads)
           : Promise.resolve([]),
       ),
       this.settle('made_events', chapterId, () =>
@@ -1219,6 +1265,7 @@ export class ActivityService {
               userId,
               now,
               viewer,
+              eventReads,
               permissions,
               chapter,
             )
@@ -1243,7 +1290,7 @@ export class ActivityService {
               now,
               { start: weekStart, end: weekEnd },
               viewer,
-              invitedEvents,
+              eventReads,
             )
           : Promise.resolve(null),
       ),
@@ -1252,7 +1299,13 @@ export class ActivityService {
       // before it gets none, so its badge never counts rows it can't show.
       this.settle('minutes', chapterId, () =>
         options.minutes && on('meetings')
-          ? this.minutesService.listFor(chapterId, userId, permissions, now)
+          ? this.minutesService.listFor(
+              chapterId,
+              userId,
+              permissions,
+              now,
+              () => eventReads().then((reads) => reads.ended),
+            )
           : Promise.resolve(NO_MINUTES),
       ),
     ]);
@@ -1738,7 +1791,6 @@ export class ActivityService {
       startsBefore,
       limit: events.length,
       keepUninvited: runsEvents,
-      memberReads: false,
     });
     const mine = await this.ownAttendance(
       userId,
@@ -2597,19 +2649,20 @@ export class ActivityService {
     userId: string,
     now: number,
     viewer: () => Promise<EventViewer>,
-    invitedEvents: () => Promise<Event[]>,
+    eventReads: () => Promise<ActivityEventReads>,
   ): Promise<ActivityEvent[]> {
     const horizon = now + COMING_UP_WINDOW_MS;
-    // `invitedEvents` reads with the viewer, always: the row carries the
+    // The invited list is read with the viewer, always: the row carries the
     // event's name and location, so a chapter-wide read would republish an
     // event that leaves this member out (`spec/behavior/events.md` §
     // Attendance by role). It is bounded in SQL, from the start of the week
     // or a day back (the check-in grace) to this window's end, so the
     // chapter's whole event history is not read to keep ten rows.
-    const events = await invitedEvents();
-    return this.toEventRows(userId, now, events, viewer, {
+    const { invited, attendance } = await eventReads();
+    return this.toEventRows(userId, now, invited, viewer, {
       startsBefore: horizon,
       limit: COMING_UP_LIMIT,
+      attendance: attendanceByEvent(attendance),
     });
   }
 
@@ -2636,20 +2689,15 @@ export class ActivityService {
     now: number,
     week: { start: number; end: number },
     viewer: () => Promise<EventViewer>,
-    invitedEvents: () => Promise<Event[]>,
+    eventReads: () => Promise<ActivityEventReads>,
   ): Promise<ActivityWeekCount> {
-    const inWeek = (await invitedEvents()).filter((event) => {
+    const { invited, attendance } = await eventReads();
+    const inWeek = invited.filter((event) => {
       const start = new Date(event.start_time).getTime();
       return start >= week.start && start < week.end;
     });
     if (inWeek.length === 0) return { done: 0, total: 0 };
-    const [{ roleIds, isAlumni, joinedAt }, attendance] = await Promise.all([
-      viewer(),
-      this.attendanceRepo.findByUserForEvents(
-        userId,
-        inWeek.map((event) => event.id),
-      ),
-    ]);
+    const { roleIds, isAlumni, joinedAt } = await viewer();
     const statusByEvent = new Map(
       attendance.map((row) => [row.event_id, row.status]),
     );
@@ -2694,18 +2742,14 @@ export class ActivityService {
     userId: string,
     now: number,
     viewer: () => Promise<EventViewer>,
+    eventReads: () => Promise<ActivityEventReads>,
     permissions: string[],
     chapter: ChapterReads,
   ): Promise<ActivityEvent[]> {
-    // From the check-in grace behind now, so an event stays here for as long
-    // as it stays in Coming up: its maker opens it to take attendance just
-    // after it ends.
-    const events = await this.eventService.findCreatedBy(
-      chapterId,
-      userId,
-      new Date(now - CHECK_IN_GRACE_MINUTES * 60 * 1000).toISOString(),
-      MADE_EVENTS_SCAN_LIMIT,
-    );
+    // From the check-in grace behind now (`getActivity`'s made window), and
+    // narrowed to what the caller may see: making an event grants no read of
+    // it.
+    const { made: events, attendance } = await eventReads();
     const seenSeries = new Set<string>();
     const nextOfEach = events.filter((event) => {
       const series = event.parent_event_id ?? event.id;
@@ -2716,6 +2760,7 @@ export class ActivityService {
     const rows = await this.toEventRows(userId, now, nextOfEach, viewer, {
       startsBefore: Number.POSITIVE_INFINITY,
       limit: LIST_LIMIT,
+      attendance: attendanceByEvent(attendance),
     });
     // Who has checked in is the attendance roster's to show, which needs
     // `events:update` (`spec/behavior/events.md`); making an event grants
@@ -2832,13 +2877,17 @@ export class ActivityService {
        * event, not chat's card, so it offers no check-in the server refuses.
        */
       keepUninvited?: boolean;
-      /** Read whether they checked in and whether the code is needed; default true. */
-      memberReads?: boolean;
+      /**
+       * The member's own attendance rows by event id. Given, a row whose
+       * check-in is open says whether they checked in, and whether the code
+       * is needed is read; left out, neither is (Now).
+       */
+      attendance?: ReadonlyMap<string, EventAttendance>;
     },
   ): Promise<ActivityEvent[]> {
     if (events.length === 0) return [];
     const { roleIds, isAlumni } = await viewer();
-    const memberReads = options.memberReads ?? true;
+    const { attendance } = options;
 
     const kept = events
       .map((event) => ({
@@ -2874,21 +2923,25 @@ export class ActivityService {
           window.opensAt <= now &&
           !alumniByDefault;
         // Both only for an event the member can check in to right now, which
-        // is rarely more than one, and read together. `checked_in`: the
-        // answer is what decides whether it still needs them.
-        // `check_in_needs_code`: whether an officer's screen now needs the
-        // code (#4808); never fails the row.
-        const [checkIn, needsCode] =
-          checkInOpen && memberReads
-            ? await Promise.all([
-                this.checkInOf(event.id, userId),
-                this.eventService.checkInNeedsCode(
-                  event,
-                  userId,
-                  new Date(now),
-                ),
-              ])
-            : [null, false];
+        // is rarely more than one. `checked_in`: the answer is what decides
+        // whether it still needs them, from their attendance row (any row,
+        // as check-in writes one). `check_in_needs_code`: whether an
+        // officer's screen now needs the code (#4808); never fails the row.
+        const checkIn =
+          checkInOpen && attendance
+            ? {
+                checkedIn: attendance.has(event.id),
+                at: attendance.get(event.id)?.check_in_time ?? null,
+              }
+            : null;
+        const needsCode =
+          checkInOpen && attendance
+            ? await this.eventService.checkInNeedsCode(
+                event,
+                userId,
+                new Date(now),
+              )
+            : false;
         return activityEventRow(event, {
           attendance:
             answer.status === 'required' && !alumniByDefault
@@ -2918,40 +2971,6 @@ export class ActivityService {
       event.check_in_opens_minutes,
     );
     return { opensAt: opensAt.getTime(), closesAt: closesAt.getTime() };
-  }
-
-  /**
-   * Whether the member checked in, and when. `null` when the read fails: the
-   * event still lists, and it counts as needing the member, which a failed
-   * read cannot rule out.
-   */
-  private async checkInOf(
-    eventId: string,
-    userId: string,
-  ): Promise<{ checkedIn: boolean; at: string | null } | null> {
-    try {
-      // The row itself, not `AttendanceService.getMyAttendance`: that one
-      // re-reads the event and its visibility, which the list read above has
-      // just settled for this member.
-      const attendance = await this.attendanceRepo.findByEventAndUser(
-        eventId,
-        userId,
-      );
-      return {
-        checkedIn: attendance !== null,
-        at: attendance?.check_in_time ?? null,
-      };
-    } catch (error) {
-      // Per event, and the event still lists: a best-effort step the page
-      // absorbs, so `warning`.
-      reportCaughtFailure(this.logger, {
-        level: 'warning',
-        site: 'activity-attendance-read',
-        message: `Activity could not read attendance for event ${eventId}`,
-        error,
-      });
-      return null;
-    }
   }
 
   /** Display names by user id. An id with no user row is simply absent. */
