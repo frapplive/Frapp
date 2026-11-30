@@ -1,0 +1,230 @@
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { CronExpression } from '@nestjs/schedule';
+import { ReportedCron } from './reported-cron.decorator';
+import {
+  CHAT_LINK_PREVIEW_REPOSITORY,
+  MAX_LINK_PREVIEW_ATTEMPTS,
+  type IChatLinkPreviewRepository,
+  type LinkPreviewCandidate,
+} from '#domain/repositories/chat-link-preview.repository.interface';
+import {
+  LINK_PREVIEW_FETCHER,
+  type ILinkPreviewFetcher,
+} from '#domain/adapters/link-preview.interface';
+import {
+  STORAGE_PROVIDER,
+  type IStorageProvider,
+} from '#domain/adapters/storage.interface';
+import type { ChatLinkPreview } from '#domain/entities/chat.entity';
+import {
+  LINK_PREVIEW_BUCKET,
+  linkPreviewImagePath,
+} from '#domain/constants/storage';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { logThrowable } from '../../infrastructure/observability/log-throwable';
+
+/**
+ * Pages read per tick, across every chapter, newest first. Each read is
+ * capped at 5 seconds and its image at another 5, so a tick of slow pages
+ * still ends well inside a minute; ticks on one replica never overlap.
+ */
+export const LINK_PREVIEW_BATCH = 5;
+/** Gone rows whose image is deleted per tick. */
+export const LINK_PREVIEW_GONE_BATCH = 20;
+/**
+ * How long a read that broke on the way waits before the next try. Short,
+ * because a preview is wanted while the conversation is still on screen.
+ */
+const LINK_PREVIEW_RETRY_AFTER_MS = 2 * 60 * 1000;
+/** A link not read within a day is left as the plain link. */
+const LINK_PREVIEW_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Reads each posted link's page in the background and stores its preview
+ * card on the message (#4806, `spec/behavior/chat/README.md` § Link previews
+ * and embeds). The message's Realtime UPDATE echo carries the card to every
+ * open chat; until then, and whenever there is no card, the link shows plain.
+ *
+ * Every five seconds: claim each waiting row with a compare-and-set on its
+ * attempt count (so of several API replicas only one reads it), read the
+ * page through the guarded fetcher, copy its image into the private `chat`
+ * bucket, and store the card only while the message still links that URL.
+ * A read that broke on the way is tried again two minutes later, three
+ * tries at most, then given up as the plain link. Then delete the images of
+ * rows whose message, link or preview went.
+ */
+@Injectable()
+export class LinkPreviewSweepService {
+  private readonly logger = new Logger(LinkPreviewSweepService.name);
+  private running = false;
+
+  constructor(
+    @Inject(CHAT_LINK_PREVIEW_REPOSITORY)
+    private readonly previews: IChatLinkPreviewRepository,
+    @Inject(LINK_PREVIEW_FETCHER)
+    private readonly fetcher: ILinkPreviewFetcher,
+    @Inject(STORAGE_PROVIDER)
+    private readonly storage: IStorageProvider,
+  ) {}
+
+  @ReportedCron(CronExpression.EVERY_5_SECONDS)
+  async handleLinkPreviewSweep(): Promise<void> {
+    if (this.running) return;
+    this.running = true;
+    try {
+      await this.sweep(Date.now());
+      await this.reapGone();
+    } finally {
+      this.running = false;
+    }
+  }
+
+  /** One tick's reads. Returns how many it read, carded and found failing. */
+  async sweep(
+    now: number,
+  ): Promise<{ read: number; carded: number; failed: number }> {
+    const pending = await this.previews.findPending({
+      since: new Date(now - LINK_PREVIEW_WINDOW_MS).toISOString(),
+      retryBefore: new Date(now - LINK_PREVIEW_RETRY_AFTER_MS).toISOString(),
+      limit: LINK_PREVIEW_BATCH,
+    });
+    const tally = { read: 0, carded: 0, failed: 0 };
+    const reasons = new Set<string>();
+    for (const row of pending) {
+      if (!(await this.previews.claim(row))) continue;
+      const claimed = { ...row, attempts: row.attempts + 1 };
+      tally.read += 1;
+      const result = await this.fetcher.fetchPreview(row.url);
+      if (result.outcome === 'failed') {
+        tally.failed += 1;
+        reasons.add(result.reason);
+        // Out of tries: the plain link, for good.
+        if (claimed.attempts >= MAX_LINK_PREVIEW_ATTEMPTS) {
+          await this.store(claimed, null, null);
+        }
+        continue;
+      }
+      if (result.outcome === 'none') {
+        await this.store(claimed, null, null);
+        continue;
+      }
+      const { preview } = result;
+      const imagePath = preview.image_url
+        ? await this.copyImage(claimed, preview.image_url)
+        : null;
+      const card: ChatLinkPreview = {
+        url: row.url,
+        title: preview.title,
+        site_name: preview.site_name,
+        description: preview.description,
+        has_image: imagePath !== null,
+      };
+      if (await this.store(claimed, card, imagePath)) tally.carded += 1;
+    }
+    if (tally.failed > 0) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'link-preview-sweep-read',
+        message: `link preview reads failed for ${tally.failed} of ${tally.read} link(s); each is tried again shortly`,
+        tags: { reason: [...reasons].sort().join(',') },
+      });
+    }
+    return tally;
+  }
+
+  /**
+   * Stores the answer, deleting the image this read copied when the row
+   * moved on, and the one an earlier read stored when this replaced it.
+   * True when a card was stored.
+   */
+  private async store(
+    row: LinkPreviewCandidate,
+    card: ChatLinkPreview | null,
+    imagePath: string | null,
+  ): Promise<boolean> {
+    let finish;
+    try {
+      finish = await this.previews.finish(row, card, imagePath);
+    } catch (error) {
+      // The row stays claimed with a try spent, so it is read again later.
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'link-preview-sweep-write',
+        message: 'link preview write failed',
+        error,
+      });
+      if (imagePath) await this.deleteImages([imagePath]);
+      return false;
+    }
+    const orphans = [
+      ...(finish.stored ? [] : [imagePath]),
+      finish.replacedImagePath,
+    ].filter((path): path is string => !!path);
+    if (orphans.length > 0) await this.deleteImages(orphans);
+    return finish.stored && card !== null;
+  }
+
+  /** Copies the page's image into storage; its key, or null without one. */
+  private async copyImage(
+    row: LinkPreviewCandidate,
+    imageUrl: string,
+  ): Promise<string | null> {
+    const image = await this.fetcher.fetchImage(imageUrl);
+    if (image.outcome !== 'image') return null;
+    const path = linkPreviewImagePath(
+      row.chapter_id,
+      row.channel_id,
+      row.message_id,
+      randomUUID(),
+    );
+    try {
+      await this.storage.uploadFile(
+        LINK_PREVIEW_BUCKET,
+        path,
+        image.bytes,
+        image.contentType,
+      );
+      return path;
+    } catch (error) {
+      // The card goes out without its image rather than not at all.
+      logThrowable(
+        this.logger,
+        'warn',
+        'link preview image upload failed',
+        error,
+      );
+      return null;
+    }
+  }
+
+  /** Deletes the images of gone rows, then the rows. */
+  async reapGone(): Promise<number> {
+    const gone = await this.previews.findGone(LINK_PREVIEW_GONE_BATCH);
+    let reaped = 0;
+    for (const row of gone) {
+      if (row.image_path && !(await this.deleteImages([row.image_path]))) {
+        // Kept, so the next tick tries the delete again.
+        continue;
+      }
+      await this.previews.deleteGone(row.chapter_id, row.message_id);
+      reaped += 1;
+    }
+    return reaped;
+  }
+
+  private async deleteImages(paths: string[]): Promise<boolean> {
+    try {
+      await this.storage.deleteFiles(LINK_PREVIEW_BUCKET, paths);
+      return true;
+    } catch (error) {
+      logThrowable(
+        this.logger,
+        'warn',
+        'link preview image delete failed',
+        error,
+      );
+      return false;
+    }
+  }
+}

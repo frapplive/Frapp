@@ -93,6 +93,11 @@ export interface ThreadRowWrites {
   ) => Promise<void>;
   /** Settles once the member has answered the confirm and the write is done. */
   delete: (messageId: string, threadRootId: string | null) => Promise<void>;
+  /** The sender's Remove preview (#4806); toasts and rejects on failure. */
+  removePreview: (
+    messageId: string,
+    threadRootId: string | null,
+  ) => Promise<void>;
   closePoll: (messageId: string, threadRootId: string | null) => Promise<void>;
   closeCard: (
     messageId: string,
@@ -501,6 +506,15 @@ export function ThreadPanel({
     },
     [writes, targetOf, settle],
   );
+  const onRemoveLinkPreview = useCallback(
+    (message: ChatMessage) => {
+      // The action toasts a refusal itself.
+      void writes
+        .removePreview(message.id, targetOf(message.id))
+        .catch(() => {});
+    },
+    [writes, targetOf],
+  );
   const onClosePoll = useCallback(
     (messageId: string) => {
       void settle(messageId, writes.closePoll(messageId, targetOf(messageId)));
@@ -587,6 +601,7 @@ export function ThreadPanel({
                 onAct={onAct}
                 onEdit={canPost ? editRow : undefined}
                 onDelete={onDelete}
+                onRemoveLinkPreview={onRemoveLinkPreview}
                 onClosePoll={onClosePoll}
                 onCloseCard={onCloseCard}
                 isBookmarked={bookmarkedMessageIds?.has(root.id)}
@@ -736,6 +751,7 @@ export function ThreadPanel({
           onAct={onAct}
           onEdit={canReply ? editRow : undefined}
           onDelete={onDelete}
+          onRemoveLinkPreview={onRemoveLinkPreview}
           onClosePoll={onClosePoll}
           onCloseCard={onCloseCard}
           bookmarkedMessageIds={bookmarkedMessageIds}

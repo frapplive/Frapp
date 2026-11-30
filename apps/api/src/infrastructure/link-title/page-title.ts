@@ -116,7 +116,12 @@ function attributes(tag: string): Map<string, string> {
   return found;
 }
 
-function ogTitle(html: string): string | null {
+/**
+ * Every `<meta>` tag's content by its `property` or `name`, lower-cased; the
+ * first one wins, as a page's own tag comes before any a script appended.
+ */
+export function metaTags(html: string): Map<string, string> {
+  const found = new Map<string, string>();
   // `[^<>]` keeps each try from scanning past the next tag: linear, where
   // `[^>]` on an unclosed `<meta` run is quadratic.
   for (const match of html.matchAll(/<meta\b[^<>]*>/gi)) {
@@ -126,15 +131,17 @@ function ogTitle(html: string): string | null {
       attrs.get('name') ??
       ''
     ).toLowerCase();
-    if (name === 'og:title') {
-      const content = attrs.get('content');
-      if (content) return content;
-    }
+    const content = attrs.get('content');
+    if (name && content && !found.has(name)) found.set(name, content);
   }
-  return null;
+  return found;
 }
 
-function titleElement(html: string): string | null {
+function ogTitle(html: string): string | null {
+  return metaTags(html).get('og:title') ?? null;
+}
+
+export function titleElement(html: string): string | null {
   const open = /<title\b[^<>]*>/i.exec(html);
   if (!open) return null;
   const start = open.index + open[0].length;
@@ -164,7 +171,7 @@ function isHiddenControl(code: number): boolean {
  * control and bidirectional-override characters dropped, so a title can't
  * reorder the text drawn after it.
  */
-function plainLine(text: string): string {
+export function plainLine(text: string): string {
   const kept = Array.from(decodeEntities(text), (char) =>
     isHiddenControl(char.codePointAt(0) ?? 0) ? ' ' : char,
   ).join('');
@@ -172,12 +179,20 @@ function plainLine(text: string): string {
 }
 
 /** A raw title cleaned for a row, or null when it names nothing. */
+/**
+ * Whether a cleaned title is a page that stands in for the one linked: a
+ * sign-in, an access request, a missing page or an error.
+ */
+export function isNotThePage(title: string): boolean {
+  return NOT_THE_PAGE.some((pattern) => pattern.test(title));
+}
+
 export function cleanPageTitle(raw: string): string | null {
   let title = plainLine(raw.slice(0, MAX_RAW_TITLE_LENGTH));
   title = title.replace(PRODUCT_SUFFIX, '').replace(PRODUCT_PREFIX, '').trim();
   if (title === '') return null;
   if (NAMES_NOTHING.has(title.toLowerCase())) return null;
-  if (NOT_THE_PAGE.some((pattern) => pattern.test(title))) return null;
+  if (isNotThePage(title)) return null;
   // Counted in characters, so the cut never splits an emoji's pair.
   const chars = Array.from(title);
   if (chars.length > MAX_TITLE_LENGTH) {

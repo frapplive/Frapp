@@ -14,6 +14,7 @@ import {
   MESSAGE_RENDER_ELEMENTS,
   layOutMessageBody,
   remarkDepthCap,
+  remarkBareUrls,
   remarkMentionChips,
   skipsMarkdownParse,
   type HastNode,
@@ -185,6 +186,10 @@ export const MessageMarkdown = memo(function MessageMarkdown({
             ]
           : [
               [remarkDepthCap, { content, flatten }],
+              // A bare URL is a link, as on the phone (#2862). Before
+              // `remark-breaks`, which leaves the text nodes it splits without
+              // the source positions a bare URL is measured by.
+              [remarkBareUrls, { content }],
               remarkBreaks,
               [
                 remarkMentionChips,

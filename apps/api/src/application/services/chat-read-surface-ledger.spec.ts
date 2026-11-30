@@ -260,6 +260,17 @@ const HTTP_LEDGER: Record<string, Entry> = {
       test: 'withholds the files of a sender the caller has blocked, and signs nothing for them',
     },
   },
+  ChatController_listLinkPreviewImages_v1: {
+    status: 'masked',
+    proof: {
+      spec: 'application/services/chat-link-preview.service.spec.ts',
+      test: 'withholds the image of a sender the viewer blocked',
+    },
+  },
+  ChatController_removeLinkPreview_v1: {
+    status: 'no-foreign-content',
+    why: "The caller's own message: only its sender may remove its preview, and the answer is that message.",
+  },
   ChatController_resolveAuthorAvatars_v1: {
     status: 'not-hidden',
     why: 'Imported archive authors only (`sender_id: null`). Blocks are keyed on `users.id`, so there is nobody to have blocked.',

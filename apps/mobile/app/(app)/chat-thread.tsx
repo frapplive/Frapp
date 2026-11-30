@@ -403,6 +403,7 @@ function ChannelThreadScreen() {
     trackEventCard,
     edit,
     remove,
+    removePreview,
     closePoll,
     closeCard,
     flag,
@@ -1372,6 +1373,17 @@ function ChannelThreadScreen() {
     [remove],
   );
 
+  // Remove preview (#4806): no confirm, as Slack's and Discord's have none;
+  // the card goes when the server's row lands.
+  const handleRemovePreview = useCallback(
+    (messageId: string) => {
+      removePreview(messageId).catch((error: unknown) => {
+        Alert.alert("Couldn't remove preview", errorCopy(error));
+      });
+    },
+    [removePreview],
+  );
+
   // The sheet's Flag row (#3921). The answer redraws the row; a refusal, a
   // lost race included, says so here.
   const handleFlag = useCallback(
@@ -1655,6 +1667,7 @@ function ChannelThreadScreen() {
           viewerId,
         ),
         canEdit: actions.canEdit,
+        canRemovePreview: actions.canRemovePreview,
         // Someone else's message from a real member, where the viewer can
         // post: the system actor and an imported author have nobody to ping.
         canMention:
@@ -2548,6 +2561,7 @@ function ChannelThreadScreen() {
         onReply={staging.startReply}
         onStartThread={openThreadFor}
         onEdit={staging.startEdit}
+        onRemovePreview={handleRemovePreview}
         onDelete={handleDelete}
         onMention={handleMention}
         onTimeOut={timeoutHere.open}

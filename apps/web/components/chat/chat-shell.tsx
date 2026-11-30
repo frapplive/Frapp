@@ -963,9 +963,7 @@ export function ChatShell({
     useState(initialChannelId);
   // An unreachable channel this panel took off the address itself: the
   // address then naming none is not a new target.
-  const [droppedChannelId, setDroppedChannelId] = useState<string | null>(
-    null,
-  );
+  const [droppedChannelId, setDroppedChannelId] = useState<string | null>(null);
   /**
    * Which of the two columns is on screen below `lg`.
    *
@@ -3448,6 +3446,7 @@ export function ChatShell({
     react: channelReact,
     unreact: channelUnreact,
     edit: channelEdit,
+    removePreview: channelRemovePreview,
     act: channelAct,
   } = channel;
   const threadWrites = useMemo<ThreadRowWrites>(
@@ -3456,6 +3455,7 @@ export function ChatShell({
       unreact: channelUnreact,
       edit: channelEdit,
       delete: handleDeleteMessage,
+      removePreview: channelRemovePreview,
       closePoll: handleClosePoll,
       closeCard: handleCloseCard,
       act: channelAct,
@@ -3465,6 +3465,7 @@ export function ChatShell({
       channelUnreact,
       channelEdit,
       channelAct,
+      channelRemovePreview,
       handleDeleteMessage,
       handleClosePoll,
       handleCloseCard,
@@ -4876,6 +4877,10 @@ export function ChatShell({
                       : undefined
                   }
                   onDelete={handleDeleteMessage}
+                  onRemoveLinkPreview={(message) =>
+                    // The action toasts a refusal itself; nothing to add here.
+                    void channel.removePreview(message.id).catch(() => {})
+                  }
                   onClosePoll={handleClosePoll}
                   onCloseCard={handleTimelineCloseCard}
                   onFlag={(messageId, flag) =>

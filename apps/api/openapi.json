@@ -5716,6 +5716,65 @@
         ]
       }
     },
+    "/v1/channels/{id}/messages/link-preview-images": {
+      "get": {
+        "operationId": "ChatController_listLinkPreviewImages_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "message_ids",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated IDs of messages in this channel whose preview images to sign, at most 50. Each id is a key of the answer; null where there is no image to show.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Signed URLs for link preview images on several messages, keyed by message id",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/channels/{id}/messages/{messageId}/attachments": {
       "get": {
         "operationId": "ChatController_listMessageAttachments_v1",
@@ -6220,6 +6279,52 @@
           }
         ],
         "summary": "Remove a message's flag (its sender, whoever added it, or channels:manage)",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/channels/messages/{messageId}/link-preview": {
+      "delete": {
+        "operationId": "ChatController_removeLinkPreview_v1",
+        "parameters": [
+          {
+            "name": "messageId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatMessageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a message's link preview card (its sender only)",
         "tags": [
           "Chat"
         ]
@@ -33130,6 +33235,40 @@
           "created_at"
         ]
       },
+      "ChatLinkPreviewDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The link the card is for."
+          },
+          "title": {
+            "type": "string",
+            "description": "The page’s title, at most 200 characters."
+          },
+          "site_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The site’s own name (`og:site_name`); a client shows the host without it."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "The page’s description, at most 300 characters."
+          },
+          "has_image": {
+            "type": "boolean",
+            "description": "The page’s image is held; its signed URL is `GET /v1/channels/{id}/messages/link-preview-images`."
+          }
+        },
+        "required": [
+          "url",
+          "title",
+          "site_name",
+          "description",
+          "has_image"
+        ]
+      },
       "ChatMessageDto": {
         "type": "object",
         "properties": {
@@ -33294,6 +33433,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ForwardedMessageDto"
+              }
+            ]
+          },
+          "link_preview": {
+            "nullable": true,
+            "description": "The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatLinkPreviewDto"
               }
             ]
           },
@@ -33720,6 +33869,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ForwardedMessageDto"
+              }
+            ]
+          },
+          "link_preview": {
+            "nullable": true,
+            "description": "The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatLinkPreviewDto"
               }
             ]
           },

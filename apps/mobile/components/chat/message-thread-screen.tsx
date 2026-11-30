@@ -61,6 +61,7 @@ import {
 } from "@repo/hooks";
 import { can } from "@repo/validation";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
+import { errorCopy } from "@repo/hooks/error-copy";
 import { SignetTokens } from "@repo/theme/signet";
 import {
   ASK_COPY,
@@ -610,7 +611,8 @@ export function MessageThreadScreen({
 
   // A reaction chip's tap and the sheet's quick row tick once, here where the
   // member acted, as the channel's do.
-  const { react, unreact, act, remove, closePoll, closeCard } = writes;
+  const { react, unreact, act, remove, removePreview, closePoll, closeCard } =
+    writes;
   const onReact = useCallback(
     (messageId: string, emoji: string) => {
       selectionHaptic();
@@ -642,6 +644,16 @@ export function MessageThreadScreen({
   const onDelete = useCallback(
     (messageId: string) => confirmDeleteMessage(() => remove(messageId)),
     [remove],
+  );
+  // Remove preview (#4806): no confirm, as Slack's and Discord's have none;
+  // the card goes when the server's row lands.
+  const onRemovePreview = useCallback(
+    (messageId: string) => {
+      removePreview(messageId).catch((error: unknown) => {
+        Alert.alert("Couldn't remove preview", errorCopy(error));
+      });
+    },
+    [removePreview],
   );
 
   // A quote's tap scrolls to the message it quotes when the thread holds it.
@@ -749,6 +761,7 @@ export function MessageThreadScreen({
           viewerId,
         ),
         canEdit: actions.canEdit,
+        canRemovePreview: actions.canRemovePreview,
         canMention: false,
         canDelete: actions.canDelete,
         canReport: actions.canReport,
@@ -1192,6 +1205,7 @@ export function MessageThreadScreen({
         viewerId={viewerId}
         onSenderDeparted={markDeparted}
         onEdit={staging.startEdit}
+        onRemovePreview={onRemovePreview}
         onDelete={onDelete}
         onReact={onReact}
         onUnreact={onUnreact}
