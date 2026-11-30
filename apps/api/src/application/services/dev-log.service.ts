@@ -11,6 +11,7 @@ import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   RELEASE_NOTES,
   releaseNoteGroups,
+  releaseNoteLineCount,
   type ReleaseNote,
 } from '@repo/validation';
 import { SYSTEM_SENDER_ID } from '#domain/constants/chat';
@@ -30,7 +31,7 @@ import { type Env, envValue } from '#domain/utils/env-value';
  * one chapter when work starts, a PR merges, once a day, and when an update
  * ships.
  *
- * Three variables switch it on, set on staging only, where the team talks
+ * Three variables switch it on, meant for staging only, where the team talks
  * (#5193). Without the hash the route answers 404, so local dev, tests, CI and
  * production need nothing.
  *
@@ -105,11 +106,13 @@ export type DevLogPost =
       /** That run also published an over-the-air update. */
       ota_update?: boolean;
       /**
-       * The newest What's new entry's date at the commit that run shipped.
-       * The API that receives the post (staging, at `main`'s tip) can already
-       * hold newer entries than production, so this names the shipped one.
+       * The newest What's new entry at the commit that run shipped: its date
+       * and how many lines it had. The API that receives the post (staging,
+       * at `main`'s tip) can already hold newer entries than production, and
+       * a longer copy of a same-day entry, so these name the shipped one.
        */
       whats_new_date?: string;
+      whats_new_lines?: number;
     };
 
 export interface DevLogConfig {
@@ -220,14 +223,23 @@ const WHATS_NEW_FRESH_DAYS = 3;
  * shipped with no new entry (Deploy production only warns) gets one line
  * naming the last one, not that entry's whole text again as if it were news.
  */
-function whatsNewBlock(note: ReleaseNote | undefined, now: Date): string[] {
-  if (!note) return [];
+function whatsNewBlock(shipped: ShippedNote | undefined, now: Date): string[] {
+  if (!shipped) return [];
+  const { note } = shipped;
   const age =
     (now.getTime() - Date.parse(`${note.date}T00:00:00Z`)) / 86_400_000;
   if (!(age <= WHATS_NEW_FRESH_DAYS + 1)) {
     return [
       '',
       `No new What's new entry. The latest is ${note.date}: ${note.title}`,
+    ];
+  }
+  if (shipped.changedSince) {
+    // Lines joined this day's entry after the update shipped, so the copy
+    // here is not the one members got: name it, and quote none of it.
+    return [
+      '',
+      `What's new (${note.date}): ${note.title}. Open the app to read it.`,
     ];
   }
   return [
@@ -240,20 +252,34 @@ function whatsNewBlock(note: ReleaseNote | undefined, now: Date): string[] {
   ];
 }
 
+/** The What's new entry an update post quotes, and how much of it. */
+export interface ShippedNote {
+  note: ReleaseNote;
+  /** This deployment's copy has other lines than the one that shipped. */
+  changedSince: boolean;
+}
+
 /**
  * The What's new entry an update post quotes. Posts go to staging's API,
  * which runs `main`'s tip, while the update is the commit Deploy production
  * shipped, so the newest entry here may not have shipped yet. The caller names
- * the shipped entry by its date (dates are unique), and this deployment's copy
- * of it is quoted; its `main` holds every entry an ancestor commit had. A
- * date it doesn't hold gets no What's new block rather than another entry.
- * A post that names no date gets this deployment's newest entry.
+ * the shipped entry by its date (dates are unique) and line count, and this
+ * deployment's copy of it is quoted; its `main` holds every entry an ancestor
+ * commit had. Same-day lines are appended, so a copy with another line count
+ * is not the one that shipped. No date, or a date it doesn't hold: nothing.
  */
-export function shippedReleaseNote(post: DevLogPost): ReleaseNote | undefined {
+export function shippedReleaseNote(post: DevLogPost): ShippedNote | undefined {
   if (post.event !== 'update_pushed' || post.whats_new_date === undefined) {
-    return RELEASE_NOTES[0];
+    return undefined;
   }
-  return RELEASE_NOTES.find((note) => note.date === post.whats_new_date);
+  const note = RELEASE_NOTES.find((n) => n.date === post.whats_new_date);
+  if (!note) return undefined;
+  return {
+    note,
+    changedSince:
+      post.whats_new_lines !== undefined &&
+      releaseNoteLineCount(note) !== post.whats_new_lines,
+  };
 }
 
 function truncate(content: string): string {
@@ -266,12 +292,12 @@ function truncate(content: string): string {
  * The post's words. The row is a `text` message from the system sender, so
  * both clients draw it as Frapp's and parse it as markdown: every link is
  * built here, as `<url>`, and everything the caller sent goes through
- * {@link plainText}. `note` is the What's new entry the update shipped
- * ({@link shippedReleaseNote}).
+ * {@link plainText}. `shipped` is the What's new entry the update
+ * shipped ({@link shippedReleaseNote}).
  */
 export function formatDevLogPost(
   post: DevLogPost,
-  note: ReleaseNote | undefined = shippedReleaseNote(post),
+  shipped: ShippedNote | undefined = shippedReleaseNote(post),
   now: Date = new Date(),
 ): string {
   switch (post.event) {
@@ -329,7 +355,7 @@ export function formatDevLogPost(
           '• Phone app: an update is out. Close the app fully and open it again to get it.',
         );
       }
-      lines.push(...whatsNewBlock(note, now));
+      lines.push(...whatsNewBlock(shipped, now));
       return truncate(lines.join('\n'));
     }
   }

@@ -251,6 +251,7 @@ export {
   RELEASE_NOTES,
   type ReleaseNote,
   releaseNoteGroups,
+  releaseNoteLineCount,
   type ReleaseNoteSnapshot,
   releaseNoteStoreText,
   releaseNoteText,

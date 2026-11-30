@@ -19,7 +19,7 @@ import {
   shippedReleaseNote,
   validateDevLogEnv,
 } from './dev-log.service';
-import { RELEASE_NOTES } from '@repo/validation';
+import { RELEASE_NOTES, releaseNoteLineCount } from '@repo/validation';
 
 const TOKEN = 'a'.repeat(64);
 const CHAPTER_ID = '11111111-1111-4111-8111-111111111111';
@@ -206,7 +206,7 @@ describe('formatDevLogPost', () => {
           store_build: true,
           ota_update: true,
         },
-        NOTE,
+        { note: NOTE, changedSince: false },
         new Date('2026-11-11T15:00:00Z'),
       ),
     ).toBe(
@@ -228,7 +228,7 @@ describe('formatDevLogPost', () => {
     // fresh window on 2026-11-14 and the post said "No new What's new entry".
     const text = formatDevLogPost(
       { event: 'update_pushed', run_id: '1' },
-      NOTE,
+      { note: NOTE, changedSince: false },
       new Date('2026-11-11T15:00:00Z'),
     );
     expect(text).not.toContain('Phone app');
@@ -238,7 +238,14 @@ describe('formatDevLogPost', () => {
   it('lists the Web and Mobile lines of a split entry under their subheadings', () => {
     const text = formatDevLogPost(
       { event: 'update_pushed', run_id: '1' },
-      { ...NOTE, web: ['Only on the web.'], phone: ['Only on the phone.'] },
+      {
+        note: {
+          ...NOTE,
+          web: ['Only on the web.'],
+          phone: ['Only on the phone.'],
+        },
+        changedSince: false,
+      },
       new Date('2026-11-11T15:00:00Z'),
     );
     expect(text).toContain(
@@ -269,32 +276,60 @@ describe('formatDevLogPost', () => {
 
 describe('shippedReleaseNote', () => {
   // The post goes to staging, at main's tip, which may hold entries the
-  // shipped commit didn't have yet (#5193).
+  // shipped commit didn't have yet, and a longer copy of a same-day one (#5193).
+  const shipped = RELEASE_NOTES[1];
+  const post = (extra: { whats_new_date?: string; whats_new_lines?: number }) =>
+    ({ event: 'update_pushed', run_id: '1', ...extra }) as const;
+
   it('quotes the entry the update shipped, not the newest one here', () => {
-    const shipped = RELEASE_NOTES[1];
     expect(
-      shippedReleaseNote({
-        event: 'update_pushed',
-        run_id: '1',
-        whats_new_date: shipped.date,
-      }),
-    ).toBe(shipped);
+      shippedReleaseNote(
+        post({
+          whats_new_date: shipped.date,
+          whats_new_lines: releaseNoteLineCount(shipped),
+        }),
+      ),
+    ).toEqual({ note: shipped, changedSince: false });
   });
 
-  it('quotes nothing for a date this deployment does not hold', () => {
+  it('marks a same-day entry that has other lines than the one that shipped', () => {
     expect(
-      shippedReleaseNote({
-        event: 'update_pushed',
-        run_id: '1',
-        whats_new_date: '1999-01-01',
-      }),
+      shippedReleaseNote(
+        post({
+          whats_new_date: shipped.date,
+          whats_new_lines: releaseNoteLineCount(shipped) - 1,
+        }),
+      ),
+    ).toEqual({ note: shipped, changedSince: true });
+  });
+
+  it('quotes nothing for a date this deployment does not hold, or no date', () => {
+    expect(
+      shippedReleaseNote(post({ whats_new_date: '1999-01-01' })),
     ).toBeUndefined();
+    expect(shippedReleaseNote(post({}))).toBeUndefined();
   });
 
-  it('falls back to the newest entry when the post names no date', () => {
-    expect(shippedReleaseNote({ event: 'update_pushed', run_id: '1' })).toBe(
-      RELEASE_NOTES[0],
+  it('names a changed entry without quoting its lines', () => {
+    const text = formatDevLogPost(
+      { event: 'update_pushed', run_id: '1' },
+      { note: NOTE, changedSince: true },
+      new Date('2026-11-11T15:00:00Z'),
     );
+    expect(text).toContain(
+      "What's new (2026-11-10): Threads. Open the app to read it.",
+    );
+    expect(text).not.toContain('Reply in a thread.');
+  });
+
+  it("carries no What's new block when the post names no entry", () => {
+    expect(
+      formatDevLogPost(
+        { event: 'update_pushed', run_id: '1' },
+        undefined,
+        new Date('2026-11-11T15:00:00Z'),
+      ),
+    ).not.toContain("What's new");
   });
 });
 

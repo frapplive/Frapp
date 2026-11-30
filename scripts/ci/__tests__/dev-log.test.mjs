@@ -250,15 +250,20 @@ describe("dev-log: update pushed", () => {
   const TAG_FAILED = job("Mint v* tag (does not roll back a live ship) / release", "failure");
   const STORE = (conclusion) => job(`Build the live SHA for the stores (does not roll back a live ship) / ${STORE_CONFIRM_JOB}`, conclusion);
   const OTA = (conclusion) => job(`Publish the live SHA as an OTA update (does not roll back a live ship) / ${OTA_UPDATE_JOB}`, conclusion);
-  const SHIPPED = { event: "update_pushed", run_id: "35722904165", whats_new_date: "2026-11-23" };
-  const build = async (jobs, { title = `full ${SHA}`, runId = "35722904165", notes = notesFile() } = {}) => {
+  const SHIPPED = { event: "update_pushed", run_id: "35722904165", whats_new_date: "2026-11-23", whats_new_lines: 1 };
+  // A dispatch's head_sha is main's tip when it was dispatched, never the commit it shipped.
+  const TIP = "ffffffffffffffffffffffffffffffffffffffff";
+  const build = async (jobs, { title = `full ${SHA}`, runId = "35722904165", notes = notesFile(), health } = {}) => {
     const { gh, calls } = github({
       [NOTES_ROUTE]: notes,
+      [`ref=${TIP}`]: notesFile(NOTES_AT_SHA.replace("2026-11-23", "2026-11-30")),
       "/actions/runs/35722904165/jobs": { jobs },
-      "/actions/runs/35722904165": { display_title: title, head_sha: SHA },
+      "/actions/runs/35722904165": { display_title: title, head_sha: TIP },
     });
-    const built = await buildUpdatePushed({ runId, repo: REPO, gh });
-    build.calls = calls;
+    const { fetchImpl: healthFetch, calls: healthCalls } = fakeFetch(health === undefined ? {} : { "api.frapp.live/health": health });
+    const warnings = [];
+    const built = await buildUpdatePushed({ runId, repo: REPO, gh, fetchImpl: healthFetch, retryOptions: NO_WAIT, log: (l) => warnings.push(l) });
+    Object.assign(build, { calls, healthCalls, warnings });
     return built;
   };
 
@@ -267,17 +272,27 @@ describe("dev-log: update pushed", () => {
     assert.deepEqual((await build([SHIP, STORE(), OTA()])).payload, { ...SHIPPED, store_build: true, ota_update: true });
   });
 
-  it("names the What's new entry at the shipped commit, not main's newest (#5193)", async () => {
-    await build([SHIP]);
-    assert.ok(build.calls.some((c) => c.url.includes(`/repos/${REPO}/contents/packages/validation/src/release-notes.ts?ref=${SHA}`)));
+  it("reads What's new at the pasted commit in the run title, not the run's head_sha (#5193)", async () => {
+    assert.deepEqual((await build([SHIP])).payload, SHIPPED);
+    assert.ok(build.calls.some((c) => c.url.includes(NOTES_ROUTE)));
+    assert.ok(!build.calls.some((c) => c.url.includes(TIP)));
+    assert.equal(build.healthCalls.length, 0);
   });
 
-  it("leaves the date out when the shipped commit has no entry, and fails on an unreadable file", async () => {
-    assert.deepEqual((await build([SHIP], { notes: notesFile("export const X = 1;") })).payload, {
-      event: "update_pushed",
-      run_id: "35722904165",
-    });
-    await assert.rejects(build([SHIP], { notes: { encoding: "none", content: "" } }), /Could not read/);
+  it("asks production's /health which commit it serves when the run picked one itself", async () => {
+    const payload = (await build([SHIP], { title: "full (newest green main)", health: { status: "ok", commit: SHA } })).payload;
+    assert.deepEqual(payload, SHIPPED);
+    assert.equal(build.healthCalls[0].url, "https://api.frapp.live/health");
+  });
+
+  it("still posts, naming no entry, when the shipped commit or its notes can't be read", async () => {
+    const bare = { event: "update_pushed", run_id: "35722904165" };
+    assert.deepEqual((await build([SHIP], { title: "full (newest green main)" })).payload, bare);
+    assert.match(build.warnings.join("\n"), /Could not tell which commit/);
+    assert.deepEqual((await build([SHIP], { title: "full (newest green main)", health: { status: "ok" } })).payload, bare);
+    assert.deepEqual((await build([SHIP], { notes: { encoding: "none", content: "" } })).payload, bare);
+    assert.match(build.warnings.join("\n"), /Could not read What's new/);
+    assert.deepEqual((await build([SHIP], { notes: notesFile("export const X = 1;") })).payload, bare);
   });
 
   it("still posts when the tag failed after the hosts went live", async () => {
@@ -445,7 +460,7 @@ describe("dev-log: main", () => {
         [NOTES_ROUTE]: notesFile(),
       },
     );
-    assert.deepEqual(body, { event: "update_pushed", run_id: "35722904165", whats_new_date: "2026-11-23" });
+    assert.deepEqual(body, { event: "update_pushed", run_id: "35722904165", whats_new_date: "2026-11-23", whats_new_lines: 1 });
   });
 
   it("exits 0 when the API says the Dev log is off", async () => {

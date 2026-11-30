@@ -406,7 +406,9 @@ Since [#5193](https://github.com/frapplive/Frapp/issues/5193) (Paul, 2026-11-16:
   A pull request merges to `main`.
   Once a day: how many pull requests merged in the last day, per person, and what is in progress now.
   A Deploy production run ships: "Update pushed: please update", with the newest What's new entry at the commit that run shipped (`RELEASE_NOTES` in `@repo/validation`, the list the apps show), so the channel and the app can't differ.
-  The workflow reads that entry's date from the shipped commit and sends it (`whats_new_date`), and the API quotes its own entry of that date: staging runs `main`'s tip, whose newest entry may not have shipped yet.
+  Staging runs `main`'s tip, whose newest entry may not have shipped yet, so the workflow reads the entry at the shipped commit (the `sha` in the run's title, or the commit production's `/health` serves when the run picked one itself) and sends its date and line count (`whats_new_date`, `whats_new_lines`); the API quotes its own entry of that date.
+  A same-day entry grows as lines are added, so when the API's copy has another line count it names the entry and quotes none of its lines, rather than lines the update didn't ship.
+  When the workflow can't tell which entry shipped, the post goes out with no What's new lines.
 - **One route, facts only.**
   `POST /v1/integrations/dev-log` takes an event name and its facts (a number, a title, a name).
   The API writes the sentence and builds every link from the number, to this repository only, as `<url>`, the one bare form both clients link.
@@ -428,7 +430,7 @@ Since [#5193](https://github.com/frapplive/Frapp/issues/5193) (Paul, 2026-11-16:
 - **What's new on an update.**
   The shipped entry in full when it is at most a few days old.
   When the update shipped no new entry, one line naming the latest it shipped, so an old entry is not announced again as news.
-  An entry date the API doesn't hold gets no What's new lines at all, rather than some other entry.
+  An entry the API doesn't hold, or none named, gets no What's new lines at all, rather than some other entry.
 - **Skipped.**
   Anything a bot account did (Dependabot, an App), an issue or pull request labelled `routine-state` or `incident`, a summary with nothing in it, and a Deploy production run that did not ship.
 - **Who.**

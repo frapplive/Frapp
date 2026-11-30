@@ -19,7 +19,9 @@ name: Dev log
 #     or gate the only path to production.
 #
 # The posts go to staging's API and land in the staging team chapter's Dev Log
-# channel, where the team talks (#5193); production's API has no Dev log.
+# channel, where the team talks (#5193). Production's API is read, never
+# posted to: its /health names the commit a run shipped when the run's title
+# doesn't.
 #
 # What each post says, what is skipped (bots, `routine-state`, `incident`), and
 # the exit codes: scripts/ci/dev-log.mjs. The API side, and why the token can

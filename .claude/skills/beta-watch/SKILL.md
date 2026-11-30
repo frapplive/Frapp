@@ -88,7 +88,7 @@ project would return no rows, which looks like a quiet day.
 ```sql
 -- project_id hnoyzpidbmizhbqaiity (frapp-staging): Dev Discussion
 select m.id, m.created_at, m.edited_at, u.display_name as author,
-       m.reply_to_id, m.content,
+       m.reply_to_id, m.thread_root_id, m.content,
        (select count(*) from chat_message_attachments a where a.message_id = m.id) as attachments
 from chat_messages m
 join users u on u.id = m.sender_id
@@ -137,8 +137,8 @@ at or before the mark.
   being filed twice.
 - The mark is a timestamp only. It is the one thing about the channel written outside an issue.
 
-- **Read it as a conversation.** Messages are short and come in bursts. Group them by time and by
-  `reply_to_id` before judging any one of them: an idea is often three messages from two people,
+- **Read it as a conversation.** Messages are short and come in bursts. Group them by time, by
+  `reply_to_id`, and by `thread_root_id` (a thread reply has it set and no `reply_to_id`) before judging any one of them: an idea is often three messages from two people,
   and a later message may withdraw it, answer it, or say someone has already started on it.
 - **Text only.** The run can't open an attachment: the bucket is private, and the cloud environment
   blocks production hosts. When a message that matters has `attachments` above zero, say in the
@@ -403,10 +403,10 @@ private, and nothing about it is written to the repository beyond the issues.
 
 Per [`routines.md` → Self-maintenance](../../../docs/ci-cd/routines.md#self-maintenance-the-update-themselves-contract).
 Check that the tool names, Sentry projects and app identifiers here still resolve, and that the
-Development-channel query still runs against the current schema. Message threads
+Development-channel queries still run against the current schema. Message threads
 ([#3785](https://github.com/pdcarlson/Frapp/issues/3785)) store a thread reply with
-`thread_root_id` set and no `reply_to_id`; the column was not on production when this query was
-written (2026-11-10). Once threads are live in production, propose adding `m.thread_root_id` to
-the select and grouping by it; without it a thread reply reads as an unattached message. When PostHog
+`thread_root_id` set and no `reply_to_id`. The staging query selects it (2026-11-30, #5193); the
+production one, kept only until the mark passes it, does not, because the column was not on
+production when it was written (2026-11-10). When PostHog
 production is live ([#1173](https://github.com/pdcarlson/Frapp/issues/1173)), adding it as a source
 is a change to what this routine is for, so propose it in the run report rather than editing it in.
