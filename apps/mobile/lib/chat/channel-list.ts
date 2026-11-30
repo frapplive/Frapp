@@ -82,7 +82,7 @@ export interface ChannelSummary {
   who_can_post?: string[] | null;
   /**
    * Whether the caller may post here (`ChatChannel.can_post`, which folds in
-   * read-only, the Alumni rule and the audit log). Present only when the row
+   * the who-can-post list, an archived group DM and the audit log). Present only when the row
    * says a boolean, so an older API's row reads as before; the Forward picker
    * (#4864) offers a row unless this is `false`.
    */

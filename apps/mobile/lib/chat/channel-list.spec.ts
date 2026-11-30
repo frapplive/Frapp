@@ -389,7 +389,7 @@ describe("selectPostCapability", () => {
     });
   });
 
-  it("distinguishes the alumni case (can_post false, not read-only) from read-only", () => {
+  it("distinguishes can_post false without a who-can-post list from read-only", () => {
     expect(
       selectPostCapability({ can_post: false, is_read_only: false }),
     ).toEqual({
@@ -402,7 +402,7 @@ describe("selectPostCapability", () => {
 
   // `GET /v1/channels/{id}` still returns an archived Group DM to whoever can
   // read it, with can_post false and is_read_only false (#2199).
-  it("reads archived_at, so an archived Group DM isn't mistaken for the alumni case", () => {
+  it("reads archived_at, so an archived Group DM isn't mistaken for any other refusal", () => {
     expect(
       selectPostCapability({
         can_post: false,
@@ -489,7 +489,7 @@ describe("postRefusalHint", () => {
     expect(postRefusalHint(capability({ canPost: true }))).toBeNull();
   });
 
-  it("explains an archived Group DM as archived, not as the alumni rule (#2199)", () => {
+  it("explains an archived Group DM as archived, not as read-only (#2199)", () => {
     expect(postRefusalHint(capability({ isArchived: true }))).toBe(
       "This conversation is archived because everyone else left. You can still read it.",
     );

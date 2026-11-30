@@ -529,7 +529,7 @@ export function messageCanStartThread(message: {
  * read-only channel refuses timeline posts but takes thread replies from any
  * member who can read it (`spec/behavior/chat/README.md` § Message threads),
  * so its `can_post: false` doesn't close the thread. The server still decides
- * (an alumnus in a read-only channel is refused there).
+ * (an archived channel and the audit log refuse a thread reply).
  */
 export function channelAllowsThreadReplies(channel: {
   can_post?: boolean | null;

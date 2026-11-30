@@ -658,8 +658,8 @@ describe('ChannelAccessService', () => {
       ).resolves.toBe(publicChannel);
     });
 
-    // Ethan's report (2026-11-30): a grad read every open channel and could
-    // post in none, though the channel's settings said everyone may post.
+    // A chapter's report (2026-11-30): a grad read every open channel and
+    // could post in none, though the channel's settings said everyone may post.
     it('lets an alumni member post in an open PUBLIC channel', async () => {
       mockChannelRepo.findById.mockResolvedValue(publicChannel);
 
@@ -755,14 +755,6 @@ describe('ChannelAccessService', () => {
         member,
         false,
       );
-    });
-
-    it('lets an alumni member post in a DM', async () => {
-      mockChannelRepo.findById.mockResolvedValue(dmChannel);
-
-      await expect(
-        service.assertChannelAccess('ch-dm', 'chap-1', 'user-1', 'post'),
-      ).resolves.toBe(dmChannel);
     });
 
     it('lets an alumni member vote', async () => {

@@ -476,8 +476,7 @@ export type SeededChannelAccess = {
  *
  * No `#chapter-audit` since 2026-11-21: the record of officer changes is the
  * Logs page in Chapter settings, which reads `chapter_audit_log` itself.
- * - `#alumni`: every starting tier and the Alumni role read and post, which
- *   is what lets alumni post there (`spec/behavior/alumni.md`).
+ * - `#alumni`: every starting tier and the Alumni role read and post.
  *
  * `description` is the line the channel header shows beside the name and the
  * channel start repeats ("Welcome to #general"). Officers edit it in Chat

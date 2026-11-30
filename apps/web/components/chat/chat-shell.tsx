@@ -963,9 +963,7 @@ export function ChatShell({
     useState(initialChannelId);
   // An unreachable channel this panel took off the address itself: the
   // address then naming none is not a new target.
-  const [droppedChannelId, setDroppedChannelId] = useState<string | null>(
-    null,
-  );
+  const [droppedChannelId, setDroppedChannelId] = useState<string | null>(null);
   /**
    * Which of the two columns is on screen below `lg`.
    *
@@ -4867,7 +4865,7 @@ export function ChatShell({
                   }
                   // An edit authorizes as a post (`spec/behavior/chat/README.md`
                   // § Channels → Channel-access enforcement), so a member who can't
-                  // post here, such as an alumnus in an ordinary channel, isn't
+                  // post here, such as one left off a who-can-post list, isn't
                   // offered one (#2775).
                   onEdit={
                     activeChannel?.can_post !== false

@@ -34,8 +34,8 @@ function carriesOutsideFiles(event: DragEvent): boolean {
  * when the drag has left, because Safari reports no `relatedTarget` on
  * `dragleave`.
  *
- * When there is no live composer (a read-only channel, an alumnus outside
- * `#alumni`) or a thread covers the column, the drop is refused with the
+ * When there is no live composer (a channel whose who-can-post list leaves
+ * the member out) or a thread covers the column, the drop is refused with the
  * "not allowed" cursor and no target, rather than letting the browser open
  * the file in place of the app.
  */

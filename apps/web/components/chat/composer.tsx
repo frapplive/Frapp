@@ -919,11 +919,11 @@ export function Composer({
         whether or not `<EditorContent>` is ever rendered, so without it this
         fires in every channel the member cannot post in — and the early return
         ~400 lines down means no composer exists in the document at all there.
-        An alumnus, for whom ordinary channels come back `can_post: false`, would
-        record both milestones on a load that ended with an explanatory
-        paragraph where the composer should be; and because the marks are
-        once-per-document, the real ones in `#alumni` a moment later would then
-        never be recorded. The budget would report success on exactly the loads
+        A member in a channel that comes back `can_post: false` would record
+        both milestones on a load that ended with an explanatory paragraph
+        where the composer should be; and because the marks are
+        once-per-document, the real ones in the next channel a moment later
+        would then never be recorded. The budget would report success on exactly the loads
         that never met it.
       */
       if (!resolvedCanPost) {
@@ -931,12 +931,12 @@ export function Composer({
           Nothing to record and nothing to focus — and, critically, the claim
           below must not be *spent* here either. `useEditor` builds an Editor
           whether or not `<EditorContent>` is ever rendered, so this `onCreate`
-          runs for the alumnus whose `#general` came back `can_post: false`,
+          runs for a member whose channel came back `can_post: false`,
           where the early return further down renders an explanatory paragraph
           and no contenteditable at all. Claiming there would call `.focus()` on
           a node that is not in the document (a no-op, so the caret lands on
           `document.body`) and leave the claim false, so the real composer in
-          `#alumni` a moment later could not take it. That is the same failure
+          the next channel a moment later could not take it. That is the same failure
           the marks are guarded against, one `if` further down.
         */
         return;

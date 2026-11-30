@@ -727,7 +727,7 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
   Deleting the parent leaves its tombstone, and its replies stay reachable from it.
   An imported archive message cannot be a root in slice 1: the import purge hard-deletes imported rows, and the foreign key would take the members' replies with them.
 - **Who may reply.**
-  A thread write authorizes as the `thread` channel operation (`canAccessChannel`): anyone who can read the channel, except that an archived channel and the audit log refuse it, and an alumnus is held to the same rule as a post.
+  A thread write authorizes as the `thread` channel operation (`canAccessChannel`): anyone who can read the channel, except that an archived channel and the audit log refuse it.
   It skips the read-only gate, so any reader may thread under an announcement (below).
 - **The timeline skips thread replies.**
   `GET /v1/channels/:id/messages` never returns one, and a client drops one arriving over Realtime from the timeline cache (`realtime-manager.ts`) without moving the reconnect cursor.

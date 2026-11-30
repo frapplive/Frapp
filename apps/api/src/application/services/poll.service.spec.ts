@@ -185,8 +185,7 @@ describe('PollService', () => {
     };
 
     mockRbac = {
-      // Holds nothing on any list, and not Alumni, by default; alumni posting
-      // is covered in channel-access.service.spec.ts.
+      // Holds nothing on any list, and not Alumni, by default.
       getChannelAccessHolder: jest.fn().mockResolvedValue(MEMBER_ACCESS_HOLDER),
     };
 

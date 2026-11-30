@@ -1363,9 +1363,9 @@ export class RbacService {
   /**
    * Whether `userId` holds the chapter's Alumni system role.
    *
-   * Alumni are read-mostly: the spec excludes them from points accumulation,
-   * event check-in, and study hours, and limits their chat posting to
-   * `#alumni` and direct conversations (`spec/behavior/alumni.md`). This is a
+   * The spec excludes alumni from points accumulation, event check-in, and
+   * study hours (`spec/behavior/alumni.md`); chat has no alumni rule since
+   * 2026-11-30, a channel's lists decide. This is a
    * lifecycle check, not a permission check — holding the role is what
    * restricts, so a member who still needs to act operationally should not
    * carry it.
@@ -1383,9 +1383,8 @@ export class RbacService {
   }
 
   /**
-   * {@link isAlumni} for callers that already hold the member's role ids —
-   * notably the chat hot path, which looks the member up to decide channel
-   * access and must not re-fetch it on every message. Still costs the role
+   * {@link isAlumni} for callers that already hold the member's role ids, so
+   * they need not re-fetch the member. Still costs the role
    * lookup itself, so callers should only reach for it when the answer can
    * change the outcome.
    */
