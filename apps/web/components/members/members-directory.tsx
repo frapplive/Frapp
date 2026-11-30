@@ -1039,7 +1039,7 @@ export function MembersDirectory() {
   /**
    * A row opens the member's card beside it (Paul, 2026-11-19: a small card
    * from the row, as chat's name does, instead of the profile taking over
-   * the Directory). Their roles and groups are set on the card; View profile
+   * the Directory). Their roles are set on the card; View profile
    * opens the full record in the Directory's place.
    */
   function openMember(

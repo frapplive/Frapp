@@ -18,7 +18,7 @@ import { followerOptions } from "@/lib/tasks/follower";
  * From (#5473; Shawn, 2026-11-18): "Just you", or a tier, role or group the
  * officer is in, so everyone in it can see the task and how it's going while
  * officers still confirm it. A field row that opens a pick-one sheet split
- * into Tiers, Roles and Groups with their counts. Asana
+ * into Tiers, Roles and Pledge classes with their counts. Asana
  * and Linear let a team follow a task the same way, and Slack's user groups
  * sit above their people.
  *
