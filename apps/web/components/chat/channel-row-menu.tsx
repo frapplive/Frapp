@@ -1,14 +1,7 @@
 "use client";
 
 import type { ReactElement } from "react";
-import {
-  Bell,
-  CheckCheck,
-  EyeOff,
-  Link2,
-  Pencil,
-  Trash2,
-} from "lucide-react";
+import { Bell, CheckCheck, EyeOff, Link2, Pencil, Trash2 } from "lucide-react";
 import {
   CHANNEL_LEVEL_DETAIL,
   CHANNEL_NOTIFICATIONS_LABEL,
@@ -157,7 +150,7 @@ export function ChannelRowMenu({
         );
       case "notifications":
         return (
-          <ContextMenuSub key={key}>
+          <ContextMenuSub key={key} label={CHANNEL_NOTIFICATIONS_LABEL}>
             {/* Locked while the level is unknown, as the header's panel is:
                 a pick then would overwrite a level the member can't see. */}
             <ContextMenuSubTrigger

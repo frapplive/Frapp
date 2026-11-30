@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   clearFilters,
   filterValueLabel,
@@ -10,10 +10,9 @@ import {
   searchFilterOptions,
   type FilterRow,
 } from "@repo/hooks/filter-rows";
-import { ChevronLeft, ChevronRight, ListFilter, X } from "lucide-react";
+import { ListFilter, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { FOCUS_RING } from "@/components/ui/focus";
-import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,16 +34,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
-/**
- * Below this viewport a filter's options open inside the menu, in place of
- * its rows, with a Back row at the top (#6350), as Linear and Slack do on a
- * phone. A submenu beside a 240px menu needs about twice that, and at 375px
- * neither side has it: Radix flips a submenu left or right but never below,
- * so it opened half off the edge. The viewport, not the pane, decides,
- * because the submenu is placed against the viewport.
- */
-const IN_PLACE_OPTIONS_QUERY = "(max-width: 639px)";
 
 /**
  * The one way to filter a list on web (rulebook § 9,
@@ -94,67 +83,10 @@ export function FilterMenu({
     ) : null;
 
   const [open, setOpen] = useState(false);
-  const inPlace = useMediaQuery(IN_PLACE_OPTIONS_QUERY);
-  // The filter whose options fill the menu, at phone widths only, and the
-  // query typed there.
-  const [openKey, setOpenKey] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  // Crossing the breakpoint drops a drill-in, so turning a phone back
-  // doesn't bring back a filter the person left.
-  const [wasInPlace, setWasInPlace] = useState(inPlace);
-  if (wasInPlace !== inPlace) {
-    setWasInPlace(inPlace);
-    setOpenKey(null);
-    setQuery("");
-  }
-  const openFilter = inPlace
-    ? (filters.find((filter) => filter.key === openKey) ?? null)
-    : null;
-  // Every way the menu opens or closes comes through here, so each opening
-  // starts from the rows: Radix doesn't call `onOpenChange` when the search
-  // field's Enter closes it.
-  const openChange = (next: boolean) => {
-    setOpen(next);
-    if (!next) {
-      setOpenKey(null);
-      setQuery("");
-    }
-  };
-  const close = () => openChange(false);
-  const contentRef = useRef<HTMLDivElement>(null);
-  // The panel swaps under the focused row, so focus follows it: going in, to
-  // the search field, else the option that's on; coming back, to the row it
-  // came from. Each selector is tried in turn, since one selector list would
-  // take whichever matches first in the page.
-  const focusAfterSwap = (...selectors: string[]) =>
-    requestAnimationFrame(() => {
-      const content = contentRef.current;
-      for (const selector of selectors) {
-        const target = content?.querySelector<HTMLElement>(selector);
-        if (target) {
-          target.focus();
-          return;
-        }
-      }
-    });
-  const drillInto = (key: string) => {
-    setQuery("");
-    setOpenKey(key);
-    focusAfterSwap(
-      "[data-filter-search]",
-      '[role="menuitemradio"][data-state="checked"]',
-      '[role="menuitemradio"]',
-    );
-  };
-  const back = () => {
-    const from = openKey;
-    setOpenKey(null);
-    setQuery("");
-    if (from) focusAfterSwap(`[data-filter-row="${CSS.escape(from)}"]`);
-  };
+  const close = () => setOpen(false);
 
   return (
-    <DropdownMenu open={open} onOpenChange={openChange}>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         {narrow ? (
           <IconButton
@@ -183,72 +115,28 @@ export function FilterMenu({
           </Button>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        ref={contentRef}
-        align="end"
-        className="min-w-60"
-        onEscapeKeyDown={(event) => {
-          // Escape clears a query, then steps back to the rows, before it
-          // closes, as a submenu's does.
-          if (!openFilter) return;
-          event.preventDefault();
-          if (query) setQuery("");
-          else back();
-        }}
-      >
-        {openFilter ? (
-          <FilterOptionsInPlace
-            filter={openFilter}
-            query={query}
-            setQuery={setQuery}
-            back={back}
-            close={close}
-          />
-        ) : (
+      <DropdownMenuContent align="end" className="min-w-60">
+        {filters.map((filter) => (
+          <FilterSubmenu key={filter.key} filter={filter} close={close} />
+        ))}
+        {on.length > 0 ? (
           <>
-            {filters.map((filter) =>
-              inPlace ? (
-                <DropdownMenuItem
-                  key={filter.key}
-                  data-filter-row={filter.key}
-                  className="gap-6"
-                  onSelect={(event) => {
-                    event.preventDefault();
-                    drillInto(filter.key);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "ArrowRight") {
-                      event.preventDefault();
-                      drillInto(filter.key);
-                    }
-                  }}
-                >
-                  <FilterRowLabel filter={filter} />
-                  <ChevronRight
-                    className="ml-auto text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </DropdownMenuItem>
-              ) : (
-                <FilterSubmenu key={filter.key} filter={filter} close={close} />
-              ),
-            )}
-            {on.length > 0 ? (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => clearFilters(filters)}>
-                  Clear all
-                </DropdownMenuItem>
-              </>
-            ) : null}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => clearFilters(filters)}>
+              Clear all
+            </DropdownMenuItem>
           </>
-        )}
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-/** One filter's row and its options in a submenu beside the menu. */
+/**
+ * One filter's row and its options in a submenu: beside the menu, or at
+ * phone widths inside it, under a Back row (#6350, now the shared menu's own
+ * behaviour, `components/ui/menu-drill.tsx`).
+ */
 function FilterSubmenu({
   filter,
   close,
@@ -258,7 +146,10 @@ function FilterSubmenu({
 }) {
   const [query, setQuery] = useState("");
   return (
-    <DropdownMenuSub onOpenChange={(open) => !open && setQuery("")}>
+    <DropdownMenuSub
+      label={filter.label}
+      onOpenChange={(open) => !open && setQuery("")}
+    >
       <DropdownMenuSubTrigger className="gap-6">
         <FilterRowLabel filter={filter} />
       </DropdownMenuSubTrigger>
@@ -278,57 +169,6 @@ function FilterSubmenu({
         />
       </DropdownMenuSubContent>
     </DropdownMenuSub>
-  );
-}
-
-/**
- * A filter's options in the menu itself, at phone widths: a Back row named
- * for the filter, then the same options its submenu holds. Escape clears a
- * query, then goes back; Left arrow goes back from any row but the search
- * field. The menu holds the query, as its Escape handler reads it.
- */
-function FilterOptionsInPlace({
-  filter,
-  query,
-  setQuery,
-  back,
-  close,
-}: {
-  filter: FilterRow;
-  query: string;
-  setQuery: (query: string) => void;
-  back: () => void;
-  close: () => void;
-}) {
-  return (
-    <div
-      className="max-h-80 overflow-y-auto"
-      onKeyDown={(event) => {
-        if (event.key === "ArrowLeft") {
-          event.preventDefault();
-          back();
-        }
-      }}
-    >
-      <DropdownMenuItem
-        className="font-medium"
-        aria-label={`Back to filters from ${filter.label}`}
-        onSelect={(event) => {
-          event.preventDefault();
-          back();
-        }}
-      >
-        <ChevronLeft className="text-muted-foreground" aria-hidden="true" />
-        {filter.label}
-      </DropdownMenuItem>
-      <DropdownMenuSeparator />
-      <FilterOptions
-        filter={filter}
-        query={query}
-        setQuery={setQuery}
-        close={close}
-      />
-    </div>
   );
 }
 
@@ -369,7 +209,6 @@ function FilterOptions({
     <>
       {searchable ? (
         <Input
-          data-filter-search=""
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           // The menu's typeahead would take these keys; arrows and Escape

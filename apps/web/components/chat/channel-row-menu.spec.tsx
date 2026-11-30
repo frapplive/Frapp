@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { stubPhoneWidth } from "@/tests/phone-width";
 import { ChannelRowMenu, type ChannelRowActions } from "./channel-row-menu";
 
 function actions(over: Partial<ChannelRowActions> = {}): ChannelRowActions {
@@ -130,5 +131,40 @@ describe("ChannelRowMenu", () => {
     renderRow({ pinned: null, actions: undefined });
     fireEvent.contextMenu(screen.getByRole("button", { name: "general" }));
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
+/*
+ * At phone widths a long-press opens Notifications inside the menu, under a
+ * Back row, rather than beside it, past a 375px screen's edge (#6363).
+ */
+describe("ChannelRowMenu at phone width", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("opens Notifications in place, with a Back row, and sets a level", async () => {
+    stubPhoneWidth();
+    const user = userEvent.setup();
+    const onSet = vi.fn();
+    renderRow({ actions: actions({ onSetNotificationLevel: onSet }) });
+    await open();
+    await user.click(screen.getByRole("menuitem", { name: /Notifications/ }));
+
+    expect(screen.getAllByRole("menu")).toHaveLength(1);
+    expect(
+      screen.queryByRole("menuitem", { name: /Copy link/ }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole("menuitem", { name: "Back from Notifications" }),
+    );
+    expect(
+      screen.getByRole("menuitem", { name: /Copy link/ }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("menuitem", { name: /Notifications/ }));
+    fireEvent.click(screen.getAllByRole("menuitemradio")[2]!);
+    expect(onSet).toHaveBeenCalledWith("c-gen", "off");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });

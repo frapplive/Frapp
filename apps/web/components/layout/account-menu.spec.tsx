@@ -7,7 +7,8 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { stubPhoneWidth } from "@/tests/phone-width";
 import { markWhatsNewSeen, markWhatsNewUnread } from "@/lib/whats-new";
 
 // next/link needs a router context jsdom lacks; render a plain anchor.
@@ -693,6 +694,82 @@ describe("AccountMenu", () => {
       expect(dialog).toHaveTextContent("Keep it to 80 characters.");
       fireEvent.submit(field.closest("form")!);
       expect(save).not.toHaveBeenCalled();
+    });
+
+    /*
+     * At phone widths Status, and Do Not Disturb inside it, open in the menu
+     * itself, under a Back row, rather than beside it, past a 375px screen's
+     * edge (#6363).
+     */
+    describe("at phone width", () => {
+      beforeEach(() => {
+        stubPhoneWidth();
+      });
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      it("drills into Status and Do Not Disturb in place, and back out", async () => {
+        const user = userEvent.setup();
+        render(<AccountMenu variant="foot" switcher={ONE_CHAPTER} />);
+        await user.click(screen.getByRole("button", { name: /account menu/i }));
+        await user.click(screen.getAllByRole("menuitem")[0]!);
+
+        expect(screen.getAllByRole("menu")).toHaveLength(1);
+        expect(
+          screen.queryByRole("menuitem", { name: /sign out/i }),
+        ).not.toBeInTheDocument();
+        await user.click(
+          screen.getByRole("menuitem", { name: /do not disturb/i }),
+        );
+        expect(screen.getAllByRole("menu")).toHaveLength(1);
+        expect(
+          screen.queryByRole("menuitem", { name: /invisible/i }),
+        ).not.toBeInTheDocument();
+
+        // Escape steps back a level at a time, then closes.
+        await user.keyboard("{Escape}");
+        expect(
+          screen.getByRole("menuitem", { name: /invisible/i }),
+        ).toBeInTheDocument();
+        await user.click(
+          screen.getByRole("menuitem", { name: "Back from Status" }),
+        );
+        expect(
+          screen.getByRole("menuitem", { name: /sign out/i }),
+        ).toBeInTheDocument();
+        await user.keyboard("{Escape}");
+        expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      });
+
+      it("turns on DND for 1 hour from the in-place rows", async () => {
+        const user = userEvent.setup();
+        render(<AccountMenu variant="foot" switcher={ONE_CHAPTER} />);
+        await user.click(screen.getByRole("button", { name: /account menu/i }));
+        await user.click(screen.getAllByRole("menuitem")[0]!);
+        await user.click(
+          screen.getByRole("menuitem", { name: /do not disturb/i }),
+        );
+        await user.click(screen.getByRole("menuitem", { name: /for 1 hour/i }));
+        expect(save).toHaveBeenCalledWith(
+          expect.objectContaining({ status: "dnd" }),
+        );
+        expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      });
+
+      it("starts from the menu's own rows each time it opens", async () => {
+        const user = userEvent.setup();
+        render(<AccountMenu variant="foot" switcher={ONE_CHAPTER} />);
+        await user.click(screen.getByRole("button", { name: /account menu/i }));
+        await user.click(screen.getAllByRole("menuitem")[0]!);
+        await user.keyboard("{Escape}{Escape}");
+        expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: /account menu/i }));
+        expect(
+          screen.getByRole("menuitem", { name: /sign out/i }),
+        ).toBeInTheDocument();
+      });
     });
 
     it("disables the status rows while offline", async () => {

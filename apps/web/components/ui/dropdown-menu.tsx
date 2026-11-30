@@ -5,6 +5,14 @@ import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronRight } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import {
+  MenuDrillContent,
+  MenuDrillRoot,
+  MenuDrillSub,
+  MenuDrillTrigger,
+  useMenuInPlace,
+  type MenuEscape,
+} from "@/components/ui/menu-drill";
 
 /*
  * The highlighted row is `--card-hover` with `--foreground` text: neutral,
@@ -37,21 +45,30 @@ const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, ...props }, ref) => (
-  <DropdownMenuPrimitive.Portal>
-    <DropdownMenuPrimitive.Content
-      ref={ref}
-      sideOffset={sideOffset}
-      className={cn(
-        MENU_CONTENT_CLASS,
-        "max-h-[var(--radix-dropdown-menu-content-available-height)]",
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-(--radix-dropdown-menu-content-transform-origin)",
-        className,
-      )}
-      {...props}
-    />
-  </DropdownMenuPrimitive.Portal>
-));
+>(({ className, sideOffset = 4, onEscapeKeyDown, children, ...props }, ref) => {
+  const escapeRef: MenuEscape = React.useRef(null);
+  return (
+    <DropdownMenuPrimitive.Portal>
+      <DropdownMenuPrimitive.Content
+        ref={ref}
+        sideOffset={sideOffset}
+        onEscapeKeyDown={(event) => {
+          escapeRef.current?.(event);
+          if (!event.defaultPrevented) onEscapeKeyDown?.(event);
+        }}
+        className={cn(
+          MENU_CONTENT_CLASS,
+          "max-h-[var(--radix-dropdown-menu-content-available-height)]",
+          "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-(--radix-dropdown-menu-content-transform-origin)",
+          className,
+        )}
+        {...props}
+      >
+        <MenuDrillRoot escapeRef={escapeRef}>{children}</MenuDrillRoot>
+      </DropdownMenuPrimitive.Content>
+    </DropdownMenuPrimitive.Portal>
+  );
+});
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName;
 
 const DropdownMenuItem = React.forwardRef<
@@ -62,11 +79,7 @@ const DropdownMenuItem = React.forwardRef<
 >(({ className, inset, ...props }, ref) => (
   <DropdownMenuPrimitive.Item
     ref={ref}
-    className={cn(
-      MENU_ITEM_CLASS,
-      inset && "pl-8",
-      className,
-    )}
+    className={cn(MENU_ITEM_CLASS, inset && "pl-8", className)}
     {...props}
   />
 ));
@@ -80,11 +93,7 @@ const DropdownMenuLabel = React.forwardRef<
 >(({ className, inset, ...props }, ref) => (
   <DropdownMenuPrimitive.Label
     ref={ref}
-    className={cn(
-      MENU_LABEL_CLASS,
-      inset && "pl-8",
-      className,
-    )}
+    className={cn(MENU_LABEL_CLASS, inset && "pl-8", className)}
     {...props}
   />
 ));
@@ -108,46 +117,106 @@ DropdownMenuSeparator.displayName = DropdownMenuPrimitive.Separator.displayName;
  * The trigger is an ordinary row (`MENU_ITEM_CLASS`) with a trailing chevron,
  * highlighted while its submenu is open as well as on focus, so the row the
  * submenu belongs to stays marked while the pointer is inside the submenu.
+ *
+ * At phone widths the submenu opens inside the menu instead, in place of its
+ * rows, under a Back row named by `label` (`menu-drill.tsx`, #6363): beside a
+ * menu it would open half off a 375px screen.
  */
-const DropdownMenuSub = DropdownMenuPrimitive.Sub;
+function DropdownMenuSub({
+  label,
+  children,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Sub> & {
+  /** The submenu's name, on its Back row when it opens in place. */
+  label: string;
+}) {
+  const inPlace = useMenuInPlace();
+  const sub = (
+    <MenuDrillSub label={label} onOpenChange={onOpenChange}>
+      {children}
+    </MenuDrillSub>
+  );
+  if (inPlace) return sub;
+  return (
+    <DropdownMenuPrimitive.Sub {...props} onOpenChange={onOpenChange}>
+      {sub}
+    </DropdownMenuPrimitive.Sub>
+  );
+}
 
 const DropdownMenuSubTrigger = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubTrigger>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubTrigger>
->(({ className, children, ...props }, ref) => (
-  <DropdownMenuPrimitive.SubTrigger
-    ref={ref}
-    className={cn(
-      MENU_ITEM_CLASS,
-      "data-[state=open]:bg-card-hover data-[state=open]:text-foreground",
-      className,
-    )}
-    {...props}
-  >
-    {children}
-    <ChevronRight className="ml-auto text-muted-foreground" aria-hidden="true" />
-  </DropdownMenuPrimitive.SubTrigger>
-));
+>(({ className, children, ...props }, ref) => {
+  const inPlace = useMenuInPlace();
+  if (inPlace) {
+    return (
+      <MenuDrillTrigger
+        ref={ref}
+        row={DropdownMenuItem}
+        className={className}
+        {...props}
+      >
+        {children}
+      </MenuDrillTrigger>
+    );
+  }
+  return (
+    <DropdownMenuPrimitive.SubTrigger
+      ref={ref}
+      className={cn(
+        MENU_ITEM_CLASS,
+        "data-[state=open]:bg-card-hover data-[state=open]:text-foreground",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      <ChevronRight
+        className="ml-auto text-muted-foreground"
+        aria-hidden="true"
+      />
+    </DropdownMenuPrimitive.SubTrigger>
+  );
+});
 DropdownMenuSubTrigger.displayName =
   DropdownMenuPrimitive.SubTrigger.displayName;
 
 const DropdownMenuSubContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubContent>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent>
->(({ className, ...props }, ref) => (
-  <DropdownMenuPrimitive.Portal>
-    <DropdownMenuPrimitive.SubContent
-      ref={ref}
-      className={cn(
-        MENU_CONTENT_CLASS,
-        "max-h-[var(--radix-dropdown-menu-content-available-height)]",
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-(--radix-dropdown-menu-content-transform-origin)",
-        className,
-      )}
-      {...props}
-    />
-  </DropdownMenuPrimitive.Portal>
-));
+>(({ className, children, onEscapeKeyDown, ...props }, ref) => {
+  const inPlace = useMenuInPlace();
+  if (inPlace) {
+    return (
+      <MenuDrillContent
+        row={DropdownMenuItem}
+        rule={DropdownMenuSeparator}
+        onEscapeKeyDown={onEscapeKeyDown}
+      >
+        {children}
+      </MenuDrillContent>
+    );
+  }
+  return (
+    <DropdownMenuPrimitive.Portal>
+      <DropdownMenuPrimitive.SubContent
+        ref={ref}
+        className={cn(
+          MENU_CONTENT_CLASS,
+          "max-h-[var(--radix-dropdown-menu-content-available-height)]",
+          "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-(--radix-dropdown-menu-content-transform-origin)",
+          className,
+        )}
+        onEscapeKeyDown={onEscapeKeyDown}
+        {...props}
+      >
+        {children}
+      </DropdownMenuPrimitive.SubContent>
+    </DropdownMenuPrimitive.Portal>
+  );
+});
 DropdownMenuSubContent.displayName =
   DropdownMenuPrimitive.SubContent.displayName;
 
@@ -172,8 +241,7 @@ const DropdownMenuRadioItem = React.forwardRef<
     </DropdownMenuPrimitive.ItemIndicator>
   </DropdownMenuPrimitive.RadioItem>
 ));
-DropdownMenuRadioItem.displayName =
-  DropdownMenuPrimitive.RadioItem.displayName;
+DropdownMenuRadioItem.displayName = DropdownMenuPrimitive.RadioItem.displayName;
 
 export {
   DropdownMenu,

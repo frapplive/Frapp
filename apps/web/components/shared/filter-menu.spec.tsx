@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type FilterRow } from "@repo/hooks/filter-rows";
+import { stubPhoneWidth } from "@/tests/phone-width";
 import { ActiveFilterChips, FilterMenu } from "./filter-menu";
 
 /*
@@ -237,20 +238,12 @@ describe("FilterMenu", () => {
 
 /*
  * At phone widths (#6350) a filter's options open inside the menu, in place
- * of its rows, with a Back row, so nothing opens past the screen's edge.
+ * of its rows, with a Back row, so nothing opens past the screen's edge. The
+ * shared menu does it for every submenu since #6363 (`ui/menu-drill.tsx`).
  */
 describe("FilterMenu at phone width", () => {
   beforeEach(() => {
-    vi.stubGlobal(
-      "matchMedia",
-      (query: string) =>
-        ({
-          matches: query === "(max-width: 639px)",
-          media: query,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-        }) as unknown as MediaQueryList,
-    );
+    stubPhoneWidth();
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -268,7 +261,7 @@ describe("FilterMenu at phone width", () => {
       screen.queryByRole("menuitem", { name: /^Role/ }),
     ).not.toBeInTheDocument();
     await user.click(
-      screen.getByRole("menuitem", { name: "Back to filters from Status" }),
+      screen.getByRole("menuitem", { name: "Back from Status" }),
     );
     expect(screen.getByRole("menuitem", { name: /^Role/ })).toBeInTheDocument();
 
