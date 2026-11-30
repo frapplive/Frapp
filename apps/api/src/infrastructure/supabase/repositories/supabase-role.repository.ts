@@ -11,6 +11,7 @@ import type {
 } from '#domain/repositories/role.repository.interface';
 import { Role } from '#domain/entities/role.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { PG_CHECK_VIOLATION } from '#domain/constants/postgres-error-codes';
 import {
   readOncePerRequest,
   readSharedInBurst,
@@ -153,6 +154,30 @@ export class SupabaseRoleRepository implements IRoleRepository {
       .single();
     if (error) throw new SupabaseQueryError(error);
     return data;
+  }
+
+  async reorder(
+    chapterId: string,
+    orders: readonly { id: string; display_order: number }[],
+    list: readonly Pick<
+      Role,
+      'id' | 'display_order' | 'tier_id' | 'self_assignable'
+    >[],
+  ): Promise<Role[] | 'stale'> {
+    const { data, error } = await this.supabase.rpc('reorder_roles', {
+      p_chapter_id: chapterId,
+      p_ids: orders.map((order) => order.id),
+      p_orders: orders.map((order) => order.display_order),
+      p_list_ids: list.map((role) => role.id),
+      p_list_orders: list.map((role) => role.display_order),
+      p_list_tier_ids: list.map((role) => role.tier_id),
+      p_list_self_assignable: list.map((role) => role.self_assignable),
+    });
+    if (error) {
+      if (error.code === PG_CHECK_VIOLATION) return 'stale';
+      throw new SupabaseQueryError(error);
+    }
+    return data ?? [];
   }
 
   async delete(chapterId: string, id: string): Promise<RoleDeletion | null> {

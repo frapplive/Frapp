@@ -593,6 +593,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/roles/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder the roles in one list
+         * @description One list's roles (a tier's, the roles outside the tiers, or the roles members pick themselves) in their new order, with the order the caller planned from, saved in one transaction (#4596). Every role whose place changes must rank below the caller's own. 400 when the ids aren't one list or name the Everyone role; 409 when the list no longer reads as `previous_role_ids` (another officer moved, added or removed a role in it). Order breaks ties within a tier, so it can change a member's title and name color and who may claim a vacant presidency.
+         */
+        put: operations["RbacController_reorder_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/roles/{id}": {
         parameters: {
             query?: never;
@@ -9111,6 +9131,12 @@ export interface components {
             tier_id?: string | null;
             /** @description Create the role already marked for members to join and leave themselves (#4958, #5736). It must be safe to pick, as `PATCH` checks: outside the tiers (`tier_id` null or absent) and holding no permission beyond `channels:read:<slug>` (400 `role.self_assignable_tiered` or `role.self_assignable_permissions`). Defaults to false. */
             self_assignable?: boolean;
+        };
+        ReorderRolesDto: {
+            /** @description Every role in one list (a tier's roles, the roles outside the tiers, or the roles members pick themselves), in its new order, first at the top. Not the Everyone role. */
+            role_ids: string[];
+            /** @description The same roles in the order the caller planned the move from. 409 when the list no longer reads this way (another officer moved, added or removed a role in it since). */
+            previous_role_ids: string[];
         };
         UpdateRoleDto: {
             /** @description Must contain something besides whitespace. */
@@ -18316,6 +18342,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PermissionCatalogEntryDto"][];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RbacController_reorder_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderRolesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

@@ -4,7 +4,11 @@ import {
   Inject,
   Injectable,
 } from '@nestjs/common';
-import { reservedMentionName, ROLE_NAME_MAX_LENGTH } from '@repo/validation';
+import {
+  nextRoleDisplayOrder,
+  reservedMentionName,
+  ROLE_NAME_MAX_LENGTH,
+} from '@repo/validation';
 import {
   DISCORD_IMPORT_REPOSITORY,
   type IDiscordImportRepository,
@@ -450,7 +454,8 @@ export class DiscordImportRoleMappingService {
       );
     }
 
-    let order = Math.max(0, ...roles.map((role) => role.display_order));
+    // Each new role after the last, in the import's order (#4596).
+    let order = nextRoleDisplayOrder(roles) - 1;
     for (const [key, plan] of toCreate) {
       order += 1;
       // The id is recorded before the role's audit row is written, not after

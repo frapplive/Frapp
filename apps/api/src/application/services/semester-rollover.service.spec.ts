@@ -70,6 +70,7 @@ describe('SemesterRolloverService', () => {
 
     mockRoleRepo = {
       findById: jest.fn(),
+      reorder: jest.fn(),
       findByChapter: jest.fn(),
       findByIds: jest.fn(),
       findByChapterAndName: jest.fn(),

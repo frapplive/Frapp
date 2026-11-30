@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   compareRolesByRank,
   highestRankedRole,
+  listStillReads,
+  nextRoleDisplayOrder,
+  roleListKey,
+  roleOrderWrites,
+  rolesInList,
   sortRolesByRank,
   tierPositionsOf,
 } from "./role-rank";
@@ -133,5 +138,78 @@ describe("the Everyone floor (#5802)", () => {
       sortRolesByRank([floor, firstFloor, guest], positions).at(-1)?.id,
     ).toBe("floor-everyone");
     expect(highestRankedRole([floor], positions)?.id).toBe("floor-everyone");
+  });
+});
+
+describe("roleListKey (#4596)", () => {
+  const tiers = new Set(["t1"]);
+  it("files a role under its tier, outside, or the pickable list", () => {
+    expect(roleListKey({ tier_id: "t1" }, tiers)).toBe("tier:t1");
+    expect(roleListKey({ tier_id: "gone" }, tiers)).toBe("outside");
+    expect(roleListKey({ tier_id: null }, tiers)).toBe("outside");
+    expect(roleListKey({ tier_id: null, self_assignable: true }, tiers)).toBe(
+      "pickable",
+    );
+  });
+});
+
+describe("roleOrderWrites (#4596)", () => {
+  it("hands the same numbers round while they all differ, writing only what moved", () => {
+    const current = [
+      { id: "a", display_order: 1 },
+      { id: "b", display_order: 4 },
+      { id: "c", display_order: 9 },
+    ];
+    expect(roleOrderWrites(current, ["a", "c", "b"])).toEqual([
+      { id: "c", display_order: 4 },
+      { id: "b", display_order: 9 },
+    ]);
+    expect(roleOrderWrites(current, ["a", "b", "c"])).toEqual([]);
+  });
+
+  it("numbers a list with a tie afresh from its lowest order", () => {
+    const current = [
+      { id: "a", display_order: 0 },
+      { id: "b", display_order: 0 },
+      { id: "c", display_order: 3 },
+    ];
+    expect(roleOrderWrites(current, ["b", "a", "c"])).toEqual([
+      { id: "a", display_order: 1 },
+      { id: "c", display_order: 2 },
+    ]);
+  });
+});
+
+describe("rolesInList, nextRoleDisplayOrder, listStillReads (#4596)", () => {
+  const tiers = new Set(["t1"]);
+  it("lists one list's roles without the Everyone role", () => {
+    const roles = [
+      { id: "a", tier_id: "t1" },
+      { id: "b", tier_id: null },
+      { id: "e", tier_id: null, system_key: "EVERYONE" },
+    ];
+    expect(rolesInList(roles, tiers, "outside").map((r) => r.id)).toEqual([
+      "b",
+    ]);
+  });
+
+  it("puts a new role one past the chapter's highest order", () => {
+    expect(nextRoleDisplayOrder([])).toBe(1);
+    expect(
+      nextRoleDisplayOrder([{ display_order: 0 }, { display_order: 7 }]),
+    ).toBe(8);
+  });
+
+  it("accepts the list as it reads, ties either way, and refuses a stale one", () => {
+    const current = [
+      { id: "a", display_order: 1 },
+      { id: "b", display_order: 1 },
+      { id: "c", display_order: 2 },
+    ];
+    expect(listStillReads(current, ["a", "b", "c"])).toBe(true);
+    expect(listStillReads(current, ["b", "a", "c"])).toBe(true);
+    expect(listStillReads(current, ["c", "a", "b"])).toBe(false);
+    expect(listStillReads(current, ["a", "b"])).toBe(false);
+    expect(listStillReads(current, ["a", "a", "c"])).toBe(false);
   });
 });

@@ -46,6 +46,7 @@ const ACTION_PHRASES: Readonly<Record<string, string>> = {
   role_tier_updated: "edited a tier",
   role_tier_deleted: "removed a tier",
   role_tiers_reordered: "reordered the tiers",
+  roles_reordered: "reordered roles",
   chapter_group_created: "added a group",
   // A manual group's edit, before #6290 removed them; kept as it was so
   // those rows still say what happened.
@@ -148,6 +149,7 @@ export const CHAPTER_LOG_KINDS = [
       "role_tier_updated",
       "role_tier_deleted",
       "role_tiers_reordered",
+      "roles_reordered",
       // Manual groups are gone (#6290); their old rows stay findable under
       // Roles, the page that held them, rather than under "Any kind" only.
       "chapter_group_created",
