@@ -172,17 +172,23 @@ vi.mock("@/lib/hooks/use-toast", () => ({
   useToast: () => ({ toast: mockToast }),
 }));
 
-// Roles and groups have their own spec (`member-assignments.spec.tsx`); here
+// Roles and About have their own spec (`member-assignments.spec.tsx`); here
 // the section only has to sit in the profile's order with the member's ids.
 vi.mock("@/components/members/member-assignments", () => ({
   MemberAssignments: ({
     roleIds,
     editable,
+    about,
   }: {
     roleIds: string[];
     editable?: boolean;
+    about?: unknown;
   }) => (
-    <section aria-label="Roles and groups" data-editable={String(editable)}>
+    <section
+      aria-label="Roles"
+      data-editable={String(editable)}
+      data-about={JSON.stringify(about)}
+    >
       Roles {roleIds.join(",")}
     </section>
   ),
@@ -312,7 +318,7 @@ describe("MemberDetailSheet loads by user id (#3726)", () => {
 });
 
 describe("MemberDetailSheet layout follows mobile's order", () => {
-  it("draws photo, name, class year, Message, roles and groups, then phone, email, member since, More details and bio", () => {
+  it("draws photo, name, class year, Message, roles, then phone, email, member since, More details and bio", () => {
     mockRoles.current = [
       { id: "r-member", name: "Member", color: null, display_order: 9 },
       { id: "r-pres", name: "President", color: "#F2994A", display_order: 1 },
@@ -339,7 +345,7 @@ describe("MemberDetailSheet layout follows mobile's order", () => {
       screen.getByRole("heading", { name: "Jane Smith" }),
       screen.getByText("Economics · '27"),
       screen.getByRole("button", { name: /Message/ }),
-      screen.getByRole("region", { name: "Roles and groups" }),
+      screen.getByRole("region", { name: "Roles" }),
       screen.getByText("(518) 555-0142"),
       screen.getByText("jane@example.com"),
       screen.getByText("Member since"),
@@ -1020,12 +1026,27 @@ describe("MemberDetailSheet docked in the Directory (2026-11-12)", () => {
   });
 });
 
-describe("MemberDetailSheet roles and groups", () => {
+describe("MemberDetailSheet roles", () => {
   it("hands the member's roles to the section, editable once the profile read answers", () => {
     renderProfile({ ...baseMember, role_ids: ["r-pres"] });
-    const section = screen.getByRole("region", { name: "Roles and groups" });
+    const section = screen.getByRole("region", { name: "Roles" });
     expect(section).toHaveTextContent("Roles r-pres");
     expect(section).toHaveAttribute("data-editable", "true");
+  });
+
+  it("hands the About row the member's pledge class, class year and major (#6290)", () => {
+    renderProfile({
+      ...baseMember,
+      pledge_class_id: "alpha",
+      graduation_year: 2029,
+      major: "Economics",
+    });
+    const section = screen.getByRole("region", { name: "Roles" });
+    expect(JSON.parse(section.getAttribute("data-about") ?? "null")).toEqual({
+      pledgeClassId: "alpha",
+      graduationYear: 2029,
+      major: "Economics",
+    });
   });
 });
 

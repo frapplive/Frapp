@@ -10,15 +10,9 @@ export function createChapterGroupRepoMock(): ChapterGroupRepoMock {
   return {
     findByChapter: jest.fn().mockResolvedValue([]),
     findById: jest.fn().mockResolvedValue(null),
-    create: jest.fn(),
-    update: jest.fn(),
-    delete: jest.fn(),
     findMemberships: jest.fn().mockResolvedValue([]),
     findMemberIds: jest.fn().mockResolvedValue([]),
     findGroupIdsForUser: jest.fn().mockResolvedValue([]),
     isNamedOnChannelList: jest.fn().mockResolvedValue(false),
-    setMembers: jest.fn(),
-    addMember: jest.fn(),
-    removeMember: jest.fn(),
   };
 }

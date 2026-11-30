@@ -30,7 +30,7 @@ vi.mock("next/navigation", async () => ({
 // The rows' own bodies have their own specs; here each only has to be the
 // row on screen.
 vi.mock("@/components/settings/settings-roles-tab", () => ({
-  SettingsRolesTab: () => <p>Roles and groups body</p>,
+  SettingsRolesTab: () => <p>Roles body</p>,
 }));
 vi.mock("@/components/settings/settings-logs-tab", () => ({
   SettingsLogsTab: () => <p>Logs body</p>,
@@ -56,15 +56,15 @@ describe("council settings' address", () => {
     expect(screen.getByText("Logs body")).toBeInTheDocument();
   });
 
-  it("closes a role's page when the lit Roles and groups row is clicked", async () => {
+  it("closes a role's page when the lit Roles row is clicked", async () => {
     const user = userEvent.setup();
     setAddress("/settings?tab=roles&role=r1");
     render(<CouncilSettingsPage />);
-    await user.click(screen.getByRole("tab", { name: /^roles and groups$/i }));
+    await user.click(screen.getByRole("tab", { name: /^roles$/i }));
     expect(here()).toBe("/settings?tab=roles");
   });
 
-  it("writes an old alias as its row in place (?tab=groups is Roles and groups)", async () => {
+  it("writes an old alias as its row in place (?tab=groups is Roles)", async () => {
     setAddress("/settings?tab=groups");
     const push = vi.spyOn(window.history, "pushState");
     render(<CouncilSettingsPage />);

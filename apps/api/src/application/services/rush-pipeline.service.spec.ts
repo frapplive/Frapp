@@ -944,6 +944,7 @@ describe('RushPipelineService', () => {
         bid_expiry_days: 7,
         new_member_role_id: null,
         contacts_group_id: null,
+        contacts_role_id: null,
         card_channel_id: null,
         updated_at: 'x',
       });

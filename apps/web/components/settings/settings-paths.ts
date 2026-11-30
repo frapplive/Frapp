@@ -170,10 +170,13 @@ export const SETTINGS_SUBPAGE_PARAMS = [
   "module",
   // A page opened from one of the Chapter tab's or a module page's rows.
   "page",
-  // Roles and groups' pages: a tier, a role, a group, the automatic groups,
-  // and where a group's page was opened from (#6029).
+  // Roles' pages: a tier and a role (#6029).
   "tier",
   "role",
+  // Retired with Groups (#6290): a group's page, the automatic groups and
+  // where a group's page was opened from. Kept so an old link someone shared
+  // still closes to the list from the lit row, as it did. `from` also rides
+  // on `?from=app` (the /geofences redirect), which the lit row drops too.
   "group",
   "groups",
   "from",
