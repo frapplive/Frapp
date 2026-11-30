@@ -381,12 +381,6 @@ export class ServiceEntryService {
           message: SERVICE_RECEIPT_REQUIRED_MESSAGE,
         });
       }
-    } else {
-      await this.assertValidProofPath(
-        input.chapter_id,
-        input.user_id,
-        proofPath,
-      );
     }
 
     // Each upload mints its own path, so an entry that already holds this one
@@ -402,9 +396,22 @@ export class ServiceEntryService {
     // answer arrived (entries can't be edited; they delete it and log it
     // again). Two creates racing past this read meet the
     // unique index, and the repository hands the loser this same entry.
+    //
+    // The lookup comes before the path check: a path already on an entry was
+    // checked when that entry saved, and one from before uploads were per
+    // member (#4550) has no member folder, so checking it first would refuse
+    // the member's own resend and the phone would save a second entry. One on
+    // another member's entry is refused by `assertOwnProofHolder` below.
     const existing = proofPath
       ? await this.serviceEntryRepo.findByProofPath(input.chapter_id, proofPath)
       : null;
+    if (proofPath && !existing) {
+      await this.assertValidProofPath(
+        input.chapter_id,
+        input.user_id,
+        proofPath,
+      );
+    }
 
     const entry =
       existing ??

@@ -227,7 +227,7 @@ export class ServiceEntryController {
   })
   @ApiBadRequestResponse({
     description:
-      "A field is invalid; the chapter requires proof and none was sent (code `service_entry.receipt_required`); or `proof_path` is outside the chapter's service-proof folder, names no uploaded file, or is already on another member's entry. A client holding a refused `proof_path` drops it and uploads the file again.",
+      "A field is invalid; the chapter requires proof and none was sent (code `service_entry.receipt_required`); or `proof_path` is outside the caller's own folder of the chapter's service-proof folder, names no uploaded file, or is already on another member's entry. A client holding a refused `proof_path` drops it and uploads the file again.",
   })
   @FeatureEvent(
     'service-hours-logged',

@@ -297,7 +297,6 @@ describe('ServiceEntryService', () => {
       ).rejects.toThrow(
         'proof_path must be a proof file you uploaded in this chapter',
       );
-      expect(mockServiceEntryRepo.findByProofPath).not.toHaveBeenCalled();
       expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
       expect(mockStorageProvider.listFiles).not.toHaveBeenCalled();
     });
@@ -306,6 +305,11 @@ describe('ServiceEntryService', () => {
     // owner in them, so a new create can't tell whose they are and refuses
     // them; entries that already hold one keep working.
     it('should reject an ownerless proof_path from before uploads were per member', async () => {
+      // Uploaded, so only the member-folder check can refuse it.
+      mockStorageProvider.listFiles.mockResolvedValue([
+        'chapters/ch-1/service/proof-1/proof.pdf',
+      ]);
+
       await expect(
         service.create({
           chapter_id: 'ch-1',
@@ -315,7 +319,32 @@ describe('ServiceEntryService', () => {
           description: 'Test',
           proof_path: 'chapters/ch-1/service/proof-1/proof.pdf',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(
+        'proof_path must be a proof file you uploaded in this chapter',
+      );
+      expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
+      expect(mockStorageProvider.listFiles).not.toHaveBeenCalled();
+    });
+
+    // A create that saved with an ownerless path before #4550 and lost its
+    // answer: the resend finds the member's own entry before the folder
+    // check, so it gets that entry back rather than a 400 and a second entry.
+    it("answers a resend of an ownerless path on the member's own entry with that entry", async () => {
+      const legacyPath = 'chapters/ch-1/service/proof-1/proof.pdf';
+      const saved = { ...baseEntry, proof_path: legacyPath };
+      mockServiceEntryRepo.findByProofPath.mockResolvedValue(saved);
+
+      await expect(
+        service.create({
+          chapter_id: 'ch-1',
+          user_id: 'user-1',
+          date: '2026-02-26',
+          duration_minutes: 60,
+          description: 'Community cleanup',
+          proof_path: legacyPath,
+        }),
+      ).resolves.toEqual(saved);
+      expect(mockStorageProvider.listFiles).not.toHaveBeenCalled();
       expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
     });
 

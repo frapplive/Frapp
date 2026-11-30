@@ -48,6 +48,7 @@ import {
   type IStorageProvider,
 } from '#domain/adapters/storage.interface';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { storedFilename } from '#domain/constants/storage';
 import { hasValue } from '#domain/utils/backwork-fill';
 import {
@@ -276,14 +277,23 @@ export class BackworkService {
   }
 
   /**
-   * Deletes a file a row no longer points at, unless another row still does,
-   * and only logs when storage refuses: the row change already stands.
+   * Deletes a file a row no longer points at, unless another row still does
+   * or it lies outside this chapter's folder (a row saved before confirm
+   * checked the prefix could name another chapter's file, which this
+   * chapter's row count can't see), and reports rather than throws when
+   * storage refuses: the row change already stands.
    */
   private async deleteFileIfUnused(
     chapterId: string,
     storagePath: string,
     context: string,
   ) {
+    if (!storagePath.startsWith(`chapters/${chapterId}/backwork/`)) {
+      this.logger.warn(
+        `${context}: kept ${storagePath}, it is outside the chapter backwork folder`,
+      );
+      return;
+    }
     try {
       if (
         (await this.resourceRepo.countByStoragePath(chapterId, storagePath)) > 0
@@ -295,9 +305,14 @@ export class BackworkService {
       }
       await this.storageProvider.deleteFile(BACKWORK_BUCKET, storagePath);
     } catch (error) {
-      this.logger.warn(
-        `${context}: couldn't delete ${storagePath}: ${(error as Error)?.message ?? String(error)}`,
-      );
+      // Reported, not only logged: the row is gone, so nothing in the app
+      // can retry, and an admin may have deleted it to take the file down.
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'backwork-file-delete',
+        message: `${context}: couldn't delete ${storagePath}`,
+        error,
+      });
     }
   }
 

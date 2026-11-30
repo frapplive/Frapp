@@ -893,6 +893,21 @@ describe('BackworkService', () => {
       expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
     });
 
+    // A row saved before confirm checked the prefix could name another
+    // chapter's file, which this chapter's row count can't see.
+    it("never deletes a file outside the chapter's backwork folder", async () => {
+      mockResourceRepo.findById.mockResolvedValue({
+        ...baseResource,
+        storage_path: 'chapters/ch-2/backwork/res-7/final.pdf',
+      });
+      mockResourceRepo.delete.mockResolvedValue();
+
+      await service.delete('res-1', 'ch-1');
+
+      expect(mockResourceRepo.delete).toHaveBeenCalledWith('res-1', 'ch-1');
+      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+    });
+
     it('still deletes the row when storage refuses the file delete', async () => {
       mockResourceRepo.findById.mockResolvedValue(baseResource);
       mockResourceRepo.delete.mockResolvedValue();
