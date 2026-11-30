@@ -83,6 +83,29 @@ interface PreferenceRow {
  * refetch lands. Since omission means *preserve* on this endpoint, the
  * optimistic value has to preserve too or it is not predicting the same result.
  */
+/**
+ * `current` with the fields a failed `patch` predicted put back as they were
+ * in `previous`, and every other field left alone. A status carries its end
+ * time and a custom line its own, as `mergeDefinedSettings` predicts them.
+ */
+function revertSettings(
+  current: unknown,
+  previous: unknown,
+  patch: UpdateUserSettingsBody,
+): unknown {
+  if (!current || typeof current !== "object") return previous;
+  if (!previous || typeof previous !== "object") return current;
+  const before = previous as Record<string, unknown>;
+  const next = { ...(current as Record<string, unknown>) };
+  const keys = Object.entries(patch)
+    .filter(([, value]) => value !== undefined)
+    .map(([key]) => key);
+  if (patch.status !== undefined) keys.push("status_expires_at");
+  if (patch.custom_status !== undefined) keys.push("custom_status_expires_at");
+  for (const key of keys) next[key] = before[key];
+  return next;
+}
+
 function mergeDefinedSettings(
   previous: unknown,
   patch: UpdateUserSettingsBody,
@@ -867,9 +890,16 @@ export function useUpdateUserSettings() {
       }
       return { previous, wrote };
     },
-    onError: (_error, _body, context) => {
+    onError: (_error, body, context) => {
       if (!context?.wrote) return;
-      queryClient.setQueryData(userSettingsKey, context.previous);
+      // Undo only the fields this save predicted. Restoring the whole
+      // snapshot would also undo a different switch the member flipped while
+      // this save was in flight (Play GIFs automatically and Read receipts sit
+      // one tap apart), as `useUpdateNotificationPreference` reverts only its
+      // own category.
+      queryClient.setQueryData(userSettingsKey, (current: unknown) =>
+        revertSettings(current, context.previous, body),
+      );
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: userSettingsKey });

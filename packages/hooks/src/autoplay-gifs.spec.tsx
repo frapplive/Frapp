@@ -2,6 +2,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useAutoplayGifs, useAutoplayGifsSetting } from "./autoplay-gifs";
+import { useReadReceiptsSetting } from "./read-receipts";
 import { userSettingsKey } from "./use-notifications";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
@@ -93,5 +94,45 @@ describe("useAutoplayGifsSetting", () => {
     act(() => result.current.setEnabled(false));
     await waitFor(() => expect(result.current.failed).toBe(true));
     expect(result.current.enabled).toBe(true);
+  });
+
+  // Two switches one tap apart: a failed GIF save puts back only its own
+  // field, never the Read receipts switch flipped while it was in flight.
+  it("rolls back only its own switch when another changed meanwhile", async () => {
+    // The first read answers; the re-read after the failure never does, so
+    // the cache shows the rollback alone.
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({ data: SETTINGS, error: undefined })
+      .mockImplementation(() => new Promise(() => undefined));
+    let failGifs!: () => void;
+    const patch = vi.fn((_path: string, { body }: { body: object }) =>
+      "autoplay_gifs" in body
+        ? new Promise((resolve) => {
+            failGifs = () =>
+              resolve({ data: undefined, error: new Error("down") });
+          })
+        : new Promise(() => undefined),
+    );
+    const { wrapper, queryClient } = wrap({ GET: get, PATCH: patch });
+    const { result } = renderHook(
+      () => ({
+        gifs: useAutoplayGifsSetting(),
+        receipts: useReadReceiptsSetting(),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.gifs.ready).toBe(true));
+
+    act(() => result.current.gifs.setEnabled(false));
+    await waitFor(() => expect(result.current.gifs.enabled).toBe(false));
+    act(() => result.current.receipts.setEnabled(false));
+    await waitFor(() => expect(result.current.receipts.enabled).toBe(false));
+
+    await act(async () => failGifs());
+    await waitFor(() => expect(result.current.gifs.failed).toBe(true));
+    const cached = queryClient.getQueryData(userSettingsKey) as typeof SETTINGS;
+    expect(cached.autoplay_gifs).toBe(true);
+    expect(cached.read_receipts).toBe(false);
   });
 });
