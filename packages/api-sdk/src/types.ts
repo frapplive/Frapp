@@ -8789,7 +8789,7 @@ export interface components {
                 [key: string]: unknown;
             };
             member_visible: boolean;
-            /** @description The name of the member or role the entry is about, resolved when read (#5817): a member's display name, or a role's current name (else the name the row recorded). `null` when the row is about neither, about its own actor, or about a member who has since left. */
+            /** @description The name of the member or role the entry is about, resolved when read (#5817). A member: the display name of the member the row records by `user_id` (named even after they leave, as every `member_removed` row is), else of the member its `chapter_members` id resolves to. A role: the name the row recorded, else the role's current name. `null` when the row is about neither, is about its own actor, or records only the id of a member who has since left. */
             target_label: string | null;
             created_at: string;
         };

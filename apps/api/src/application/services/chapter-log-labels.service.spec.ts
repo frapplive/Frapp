@@ -121,10 +121,8 @@ describe('ChapterLogLabelService', () => {
       }),
     ]);
     expect(rows.map((r) => r.target_label)).toEqual(['Social', 'Intramurals']);
-    expect(roleRepo.findByIds).toHaveBeenCalledWith(
-      [SOCIAL, DELETED_ROLE],
-      CHAPTER,
-    );
+    // Only the row that recorded no name is looked up.
+    expect(roleRepo.findByIds).toHaveBeenCalledWith([SOCIAL], CHAPTER);
     // A role row names no member, so no member is read.
     expect(memberRepo.findByChapter).not.toHaveBeenCalled();
   });
@@ -148,6 +146,52 @@ describe('ChapterLogLabelService', () => {
     ]);
     expect(rows.map((r) => r.target_label)).toEqual([null, null, null]);
     expect(userRepo.findDisplayIdentitiesByIds).not.toHaveBeenCalled();
+  });
+
+  it('keeps the name a role had when the row was written, over its current one', async () => {
+    // "Social" was "Intramurals" when Ethan joined it, and when it was made.
+    const rows = await service.label(CHAPTER, [
+      entry({
+        action: 'role_self_joined',
+        actor_user_id: ETHAN,
+        target_type: 'role',
+        target_id: SOCIAL,
+        diff: {
+          member_id: { from: null, to: ETHAN_MEMBER },
+          role_name: 'Intramurals',
+        },
+      }),
+      entry({
+        action: 'role_created',
+        target_type: 'role',
+        target_id: SOCIAL,
+        diff: { role: { from: null, to: { id: SOCIAL, name: 'Intramurals' } } },
+      }),
+    ]);
+    expect(rows.map((r) => r.target_label)).toEqual([
+      'Intramurals',
+      'Intramurals',
+    ]);
+    expect(roleRepo.findByIds).not.toHaveBeenCalled();
+  });
+
+  it("doesn't read the chapter's members for a page whose member rows are about their actors", async () => {
+    const rows = await service.label(CHAPTER, [
+      entry({
+        action: 'member_renamed',
+        actor_user_id: ETHAN,
+        target_type: 'member',
+        target_id: ETHAN_MEMBER,
+      }),
+      entry({
+        action: 'member_custom_fields_updated',
+        actor_user_id: ETHAN,
+        target_type: 'member',
+        target_id: ETHAN_MEMBER,
+      }),
+    ]);
+    expect(rows.map((r) => r.target_label)).toEqual([null, null]);
+    expect(memberRepo.findByChapter).not.toHaveBeenCalled();
   });
 
   it('ignores a member or role of another chapter', async () => {

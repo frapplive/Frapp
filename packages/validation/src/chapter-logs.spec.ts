@@ -85,9 +85,12 @@ describe("chapter logs", () => {
     expect(
       chapterLogPhrase("member_profile_corrected", { beforeAName: true }),
     ).toBe("edited the profile of");
-    // An action with no such words keeps its phrase.
     expect(chapterLogPhrase("role_self_joined", { beforeAName: true })).toBe(
-      "joined a role",
+      "joined",
+    );
+    // An action with no such words keeps its phrase.
+    expect(chapterLogPhrase("role_updated", { beforeAName: true })).toBe(
+      "edited a role",
     );
   });
 

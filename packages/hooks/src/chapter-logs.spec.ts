@@ -101,10 +101,7 @@ describe("chapterLogRow", () => {
       }),
       nameFor,
     );
-    expect([joined.phrase, joined.subject]).toEqual([
-      "joined a role",
-      "Intramurals",
-    ]);
+    expect([joined.phrase, joined.subject]).toEqual(["joined", "Intramurals"]);
     const handed = chapterLogRow(
       entry({
         action: "presidency_transferred",
@@ -131,6 +128,29 @@ describe("chapterLogRow", () => {
       "Social",
       ["color: #112233 → #445566"],
     ]);
+  });
+
+  it("prefers the API's name over the roster's and the diff's", () => {
+    const removed = chapterLogRow(
+      entry({
+        action: "member_removed",
+        target_type: "member",
+        diff: { user_id: ETHAN },
+        target_label: "Ethan Smith",
+      }),
+      nameFor,
+    );
+    expect(removed.subject).toBe("Ethan Smith");
+    const joined = chapterLogRow(
+      entry({
+        action: "role_self_joined",
+        target_type: "role",
+        diff: { role_name: "Intramurals" },
+        target_label: "IM Sports",
+      }),
+      nameFor,
+    );
+    expect(joined.subject).toBe("IM Sports");
   });
 
   it("falls back to the names a row records, and reads plainly with none", () => {

@@ -70,18 +70,30 @@ const ACTION_PHRASES: Readonly<Record<string, string>> = {
 };
 
 /**
- * The words for an action whose subject is a member, when the line names
- * them (#5817): "Paul **handed the presidency to** Ethan", where
- * {@link ACTION_PHRASES} would read "handed over the presidency Ethan". Used
- * only with a subject; without one the plain phrase reads on its own.
+ * The words for an action when the line names who or what it was about
+ * (#5817): "Paul **handed the presidency to** Ethan", "Ethan **joined**
+ * Intramurals", where {@link ACTION_PHRASES} would read "handed over the
+ * presidency Ethan". Used only with a subject; without one the plain phrase
+ * reads on its own.
  */
 const PHRASES_BEFORE_A_NAME: Readonly<Record<string, string>> = {
+  role_self_joined: "joined",
+  role_self_left: "left",
   member_removed: "removed",
   member_profile_corrected: "edited the profile of",
   member_timed_out: "timed out",
   member_timeout_lifted: "lifted the timeout on",
   presidency_transferred: "handed the presidency to",
 };
+
+/**
+ * Actions a member only ever takes on themselves, so a row's member target is
+ * its actor and names no one else (#5817): the API skips resolving them.
+ */
+export const CHAPTER_LOG_SELF_ACTIONS: readonly string[] = [
+  "member_renamed",
+  "member_custom_fields_updated",
+];
 
 /** `accent_color` → `accent color`: a key as words, never as a key. */
 export function keyAsWords(key: string): string {
