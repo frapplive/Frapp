@@ -4,9 +4,9 @@ import { SignetTokens } from "@repo/theme/signet";
 import { useFrappTheme } from "@/lib/theme";
 
 /**
- * Tiles to a line in every screen's Grid layout (#4175): the Directory's,
- * Documents' and Tasks' alike, so every screen the List/Grid toggle switches
- * lays out the same way. One place to change it.
+ * Tiles to a line in a screen's Grid layout (#4175). Tasks' is the last one
+ * (the Directory's went in #5568, Documents' in #5569), and this goes with it
+ * (#5313).
  */
 const GRID_COLUMNS = 2;
 
