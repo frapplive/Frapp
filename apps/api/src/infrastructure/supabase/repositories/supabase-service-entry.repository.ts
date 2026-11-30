@@ -8,6 +8,7 @@ import {
   ServiceLeaderboardRow,
 } from '#domain/entities/service-entry.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchCountedPages } from '../supabase.utils';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 
 @Injectable()
@@ -32,26 +33,34 @@ export class SupabaseServiceEntryRepository implements IServiceEntryRepository {
     chapterId: string,
     filters: ServiceEntryFilters,
   ): Promise<ServiceEntry[]> {
-    let query = this.supabase
-      .from('service_entries')
-      .select('*')
-      .eq('chapter_id', chapterId);
+    // Paged: PostgREST caps a response at 1000 rows with no error, and every member logs
+    // entries, so the officer list lost its oldest entries past the cap. `id`
+    // breaks a `created_at` tie, so the order is total across pages.
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) => {
+        let query = this.supabase
+          .from('service_entries')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .eq('chapter_id', chapterId);
 
-    // Each filter is applied only when supplied, so an empty filter set
-    // degrades to the same query findByChapter runs.
-    if (filters.status) query = query.eq('status', filters.status);
-    if (filters.userId) query = query.eq('user_id', filters.userId);
-    // Bounds are inclusive and compare against `date` (the day the service
-    // happened), not created_at — a range means what the officer picking it
-    // expects.
-    if (filters.startDate) query = query.gte('date', filters.startDate);
-    if (filters.endDate) query = query.lte('date', filters.endDate);
+        // Each filter is applied only when supplied, so an empty filter set
+        // degrades to the same query findByChapter runs.
+        if (filters.status) query = query.eq('status', filters.status);
+        if (filters.userId) query = query.eq('user_id', filters.userId);
+        // Bounds are inclusive and compare against `date` (the day the
+        // service happened), not created_at — a range means what the officer
+        // picking it expects.
+        if (filters.startDate) query = query.gte('date', filters.startDate);
+        if (filters.endDate) query = query.lte('date', filters.endDate);
 
-    const { data, error } = await query.order('created_at', {
-      ascending: false,
-    });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+        return query
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to);
+      },
+      { pageSize: 1000 },
+    );
+    return rows;
   }
 
   async leaderboard(

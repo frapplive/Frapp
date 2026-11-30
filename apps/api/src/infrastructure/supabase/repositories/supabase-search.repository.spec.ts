@@ -8,6 +8,7 @@ import { SupabaseQueryError } from '../supabase-query-error';
 import { ID_CHUNK_SIZE } from '#domain/utils/chunk-ids';
 import type { FrappSupabaseClient } from '../database.types';
 import {
+  CHAPTER_A,
   CHAPTER_B,
   USER_SHARED,
   createTenantHarness,
@@ -246,6 +247,7 @@ describe('SupabaseSearchRepository — query shape', () => {
         'or',
         'textSearch',
         'limit',
+        'range',
         'order',
       ]) {
         chain[method] = jest.fn(() => chain);
@@ -909,5 +911,44 @@ describe('SupabaseSearchRepository — message search over many channels (#3265)
     await expect(
       repo.searchMessages(allChannels, 'budget', 10),
     ).rejects.toBeInstanceOf(SupabaseQueryError);
+  });
+});
+
+/** Five rows read through a server cap of two rows a page: three pages and
+ * an end, so a read that stops at PostgREST's cap loses rows. Pairs share a
+ * timestamp, so the `id` tie-break decides the order across a page boundary. */
+const PAGED = 5;
+const pagedId = (prefix: string, n: number) =>
+  `${prefix}000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const pagedAt = (n: number) =>
+  new Date(Date.UTC(2026, 0, 1, 0, 0, Math.floor(n / 2))).toISOString();
+const pagedRows = (row: (n: number) => Record<string, unknown>) =>
+  Array.from({ length: PAGED }, (_, n) => [
+    inA({ id: pagedId('0a', n), ...row(n) }),
+    inB({ id: pagedId('0b', n), ...row(n) }),
+  ]).flat();
+const ascending = (prefix = '0a') =>
+  Array.from({ length: PAGED }, (_, n) => pagedId(prefix, n));
+const descending = (prefix = '0a') => ascending(prefix).reverse();
+
+describe('SupabaseSearchRepository — findChannelsForAccess across pages', () => {
+  it('reads every channel in the chapter past the server cap', async () => {
+    const harness = createTenantHarness({
+      tables: {
+        chat_channels: pagedRows(() => ({
+          type: 'DM',
+          member_ids: [USER_SHARED],
+          who_can_see: null,
+        })),
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseSearchRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findChannelsForAccess(CHAPTER_A),
+    );
+
+    expect(rows.map((r) => r.id)).toEqual(ascending());
   });
 });
