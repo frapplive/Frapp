@@ -1,7 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { dayDividerLabel } from "@repo/chat-core/grouping";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { calendarDayKey, dayDividerLabel } from "@repo/chat-core/grouping";
 
 /**
  * The day of the messages at the top of the screen, floating centred over the
@@ -50,6 +56,12 @@ export interface FloatingDayRow {
 const DIVIDER_SELECTOR =
   '[data-slot="day-divider"], [data-slot="new-messages-divider"]';
 
+/** Whether `element`'s own divider is drawn and wholly below the top edge. */
+function dividerOnScreen(element: Element, viewTop: number): boolean {
+  const divider = element.querySelector<HTMLElement>(DIVIDER_SELECTOR);
+  return !!divider && divider.getBoundingClientRect().top >= viewTop;
+}
+
 /**
  * Which day the floating label names, or `null` while none should show.
  *
@@ -57,12 +69,33 @@ const DIVIDER_SELECTOR =
  * (Virtuoso draws its rows in index order, each carrying `data-index`, its
  * index in `rows`). Nothing floats while that row's own divider is wholly on
  * screen: the date is already there, and twice reads as a glitch.
+ *
+ * A thread's parent heads the list (`data-slot="timeline-head"`) and is not a
+ * row, so while any of it shows, the label names the parent's day
+ * (`headCreatedAt`), unless the first reply starts that same day with its
+ * divider on screen.
  */
 export function floatingDayLabel(
   scroller: HTMLElement,
   rows: readonly FloatingDayRow[],
+  headCreatedAt: string | null = null,
 ): string | null {
   const view = scroller.getBoundingClientRect();
+  if (headCreatedAt) {
+    const head = scroller.querySelector<HTMLElement>(
+      '[data-slot="timeline-head"]',
+    );
+    const box = head?.getBoundingClientRect();
+    if (box && box.height > 0 && box.bottom > view.top) {
+      const first = scroller.querySelector('[data-index="0"]');
+      const sameDay =
+        rows[0]?.startsDay &&
+        calendarDayKey(rows[0].message.created_at) ===
+          calendarDayKey(headCreatedAt);
+      if (sameDay && first && dividerOnScreen(first, view.top)) return null;
+      return dayDividerLabel(headCreatedAt) || null;
+    }
+  }
   let top: HTMLElement | null = null;
   for (const item of scroller.querySelectorAll<HTMLElement>("[data-index]")) {
     const box = item.getBoundingClientRect();
@@ -74,27 +107,26 @@ export function floatingDayLabel(
   if (!top) return null;
   const entry = rows[Number(top.dataset.index)];
   if (!entry) return null;
-  if (entry.startsDay) {
-    const divider = top.querySelector<HTMLElement>(DIVIDER_SELECTOR);
-    if (divider && divider.getBoundingClientRect().top >= view.top) {
-      return null;
-    }
-  }
+  if (entry.startsDay && dividerOnScreen(top, view.top)) return null;
   return dayDividerLabel(entry.message.created_at) || null;
 }
 
 /**
  * Tracks the floating day for a scroller: hand `scrollerRef` the list's
- * scroll element, and read `label`. Measured on scroll (once a frame) and
+ * scroll element, and read `label`. `headCreatedAt` is when the message
+ * heading the list was sent, for a thread's parent. Measured on scroll (once a frame) and
  * whenever the rows change, as a page of older history landing does.
  */
-export function useFloatingDay(rows: readonly FloatingDayRow[]): {
+export function useFloatingDay(
+  rows: readonly FloatingDayRow[],
+  headCreatedAt: string | null = null,
+): {
   label: string | null;
   scrollerRef: (element: HTMLElement | null) => void;
 } {
   const [label, setLabel] = useState<string | null>(null);
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
-  const rowsRef = useRef(rows);
+  const inputs = useRef({ rows, headCreatedAt });
   const frame = useRef<number | null>(null);
 
   // Stable, as Virtuoso's `scrollerRef` needs: a new callback is called again.
@@ -103,13 +135,14 @@ export function useFloatingDay(rows: readonly FloatingDayRow[]): {
   }, []);
 
   useEffect(() => {
-    rowsRef.current = rows;
+    inputs.current = { rows, headCreatedAt };
     if (!scroller) return;
     const measure = () => {
       if (frame.current !== null) return;
       frame.current = requestAnimationFrame(() => {
         frame.current = null;
-        setLabel(floatingDayLabel(scroller, rowsRef.current));
+        const { rows: current, headCreatedAt: head } = inputs.current;
+        setLabel(floatingDayLabel(scroller, current, head));
       });
     };
     measure();
@@ -121,7 +154,7 @@ export function useFloatingDay(rows: readonly FloatingDayRow[]): {
         frame.current = null;
       }
     };
-  }, [rows, scroller]);
+  }, [rows, headCreatedAt, scroller]);
 
   return { label: scroller ? label : null, scrollerRef };
 }

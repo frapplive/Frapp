@@ -434,7 +434,7 @@ describe("MessageItem compact layout (#2873)", () => {
         hour: "numeric",
         minute: "2-digit",
       })
-      .replace(/ /g, " ");
+      .replace(/\u202f/g, " ");
     const header = renderItem(message());
     expect(authorLine(header.container)!.querySelector("time")!.title).toBe(
       full,
@@ -2545,6 +2545,28 @@ describe("MessageItem compact density", () => {
     act(() => setChatDensity("cozy"));
     window.localStorage.clear();
     resetChatDensityForTests();
+  });
+
+  it("gives every time the full date and time on hover, in each density (#6325)", () => {
+    const full = new Date(2026, 7, 16, 17, 9)
+      .toLocaleString(undefined, {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+      .replace(/\u202f/g, " ");
+    for (const density of ["compact", "bubbles"] as const) {
+      act(() => setChatDensity(density));
+      for (const showHeader of [true, false]) {
+        const { container, unmount } = renderItemWithProps({ showHeader });
+        const times = container.querySelectorAll("time");
+        expect(times.length).toBeGreaterThan(0);
+        for (const time of times) expect(time.title).toBe(full);
+        unmount();
+      }
+    }
   });
 
   it("draws cozy until the member picks compact", () => {

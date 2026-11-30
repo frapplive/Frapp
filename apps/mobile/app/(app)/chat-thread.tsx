@@ -168,7 +168,7 @@ import { useChannelLinkSheet } from "@/components/chat/use-channel-link-sheet";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { ThreadSkeleton } from "@/components/chat/thread-skeleton";
 import { threadLayout } from "@/lib/chat/thread-layout";
-import { floatingDayLabel, useFloatingDayView } from "@/lib/chat/floating-day";
+import { useFloatingDay } from "@/lib/chat/floating-day";
 import { ErrorState } from "@/components/state-block";
 import { BackGlyph, CloseGlyph } from "@/components/control-glyphs";
 import { IconButton } from "@/components/icon-button";
@@ -1089,11 +1089,11 @@ function ChannelThreadScreen() {
 
   // The day of the rows at the top once their divider has scrolled away
   // (#6325), heard through pairs of its own beside the screen's.
-  const floatingDayView = useFloatingDayView();
-  const floatingDay = floatingDayLabel(floatingDayView.view, layout);
+  const floatingDayState = useFloatingDay({ layout, resetKey: channelId });
+  const floatingDay = floatingDayState.label;
   const [viewabilityPairs] = useState(() => [
     viewability,
-    ...floatingDayView.pairs,
+    ...floatingDayState.pairs,
   ]);
 
   // The way back to the newest message after reading back through history,

@@ -92,6 +92,28 @@ describe("floatingDayLabel (#6325)", () => {
     expect(floatingDayLabel(scroller, rows)).toBe("Today");
   });
 
+  it("names a thread parent's day while the parent is on screen", () => {
+    const scroller = scrollerWith([
+      { top: 300, height: 80, divider: { top: 300 } },
+    ]);
+    const head = document.createElement("div");
+    head.dataset.slot = "timeline-head";
+    head.getBoundingClientRect = () => box(100, 200);
+    scroller.prepend(head);
+    const replies: FloatingDayRow[] = [
+      { startsDay: true, message: { created_at: at(30, 9) } },
+    ];
+    // Friday's parent over Today's first reply: the parent's day floats.
+    expect(floatingDayLabel(scroller, replies, at(27, 18))).toBe(
+      "Friday, November 27",
+    );
+    // A parent from the reply's own day, whose divider is on screen: once.
+    expect(floatingDayLabel(scroller, replies, at(30, 8))).toBeNull();
+    // Scrolled past the parent: the replies' rule again.
+    head.getBoundingClientRect = () => box(-200, 200);
+    expect(floatingDayLabel(scroller, replies, at(27, 18))).toBeNull();
+  });
+
   it("floats nothing before the rows are laid out", () => {
     const scroller = scrollerWith([
       { top: 0, height: 0 },
@@ -149,6 +171,43 @@ describe("useFloatingDay (#6325)", () => {
     const chip = container.querySelector('[data-slot="floating-day"]');
     expect(chip?.textContent).toMatch(/March 3, 2025/);
     expect(chip?.getAttribute("aria-hidden")).toBe("true");
+    vi.restoreAllMocks();
+  });
+
+  it("re-measures when the rows change, as a page of history landing does", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      frames.push(cb);
+      return frames.length;
+    });
+    const first: FloatingDayRow[] = [
+      { startsDay: true, message: { created_at: "2025-03-03T12:00:00Z" } },
+    ];
+    const { getByTestId, container, rerender } = render(<Probe rows={first} />);
+    const scroller = getByTestId("scroller");
+    scroller.getBoundingClientRect = () => box(100, 300);
+    const item = document.createElement("div");
+    item.dataset.index = "0";
+    item.getBoundingClientRect = () => box(40, 80);
+    scroller.appendChild(item);
+    act(() => frames.splice(0).forEach((cb) => cb(0)));
+    expect(
+      container.querySelector('[data-slot="floating-day"]')?.textContent,
+    ).toMatch(/March 3, 2025/);
+
+    // An older page landed: index 0 is now another day's row.
+    rerender(
+      <Probe
+        rows={[
+          { startsDay: true, message: { created_at: "2025-02-10T12:00:00Z" } },
+          ...first,
+        ]}
+      />,
+    );
+    act(() => frames.splice(0).forEach((cb) => cb(0)));
+    expect(
+      container.querySelector('[data-slot="floating-day"]')?.textContent,
+    ).toMatch(/February 10, 2025/);
     vi.restoreAllMocks();
   });
 });

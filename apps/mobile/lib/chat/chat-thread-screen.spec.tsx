@@ -4278,4 +4278,26 @@ describe("chat thread floating day (#6325)", () => {
     expect(chips(tree)).toHaveLength(1);
     act(() => tree.unmount());
   });
+
+  it("floats the day over a top row wholly on screen that doesn't start it", () => {
+    withDays();
+    const tree = render();
+    // m2 is the top row, whole, and joins m1's day: no divider over it.
+    show(tree, [0, 1], [0, 1]);
+    expect(chips(tree)).toHaveLength(1);
+    act(() => tree.unmount());
+  });
+
+  it("forgets the last channel's day when the thread switches channel", () => {
+    withDays();
+    const tree = render();
+    show(tree, [0, 1], [0]);
+    expect(chips(tree)).toHaveLength(1);
+
+    params = { channelId: OTHER_CHANNEL };
+    rerender(tree);
+
+    expect(chips(tree)).toHaveLength(0);
+    act(() => tree.unmount());
+  });
 });

@@ -406,7 +406,8 @@ function TimelineHeader({ context }: { context?: TimelineHeaderContext }) {
   if (context?.header) {
     return (
       <>
-        {context.header}
+        {/* Read by the floating day (#6325) to tell the parent is on screen. */}
+        <div data-slot="timeline-head">{context.header}</div>
         <OlderHistoryRow context={{ ...context, header: undefined }} />
       </>
     );
@@ -619,6 +620,12 @@ export interface MessageTimelineProps {
    */
   header?: React.ReactNode;
   /**
+   * When the message in `header` was sent (a thread's parent), so the floating
+   * day names its day while it is on screen (#6325): it is not a row, and
+   * draws no divider of its own.
+   */
+  headerCreatedAt?: string | null;
+  /**
    * The list's tap-reveal state (`useTapRevealedMessage`), when a row outside
    * the list shares it: the thread panel's parent in `header`, so tapping it
    * and then a reply leaves one action bar open, not two (#4034). Omitted, the
@@ -704,6 +711,7 @@ export const MessageTimeline = forwardRef<
     holdFollow = false,
     channelStart,
     header,
+    headerCreatedAt = null,
     tapRevealed: sharedTapRevealed,
     askTurns,
     newMessages = null,
@@ -1208,7 +1216,7 @@ export const MessageTimeline = forwardRef<
   const jumpScrollerRef = jump.scrollerRef;
   // The day of the rows at the top, once their divider has scrolled away
   // (#6325).
-  const floatingDay = useFloatingDay(decorated);
+  const floatingDay = useFloatingDay(decorated, headerCreatedAt);
   const floatingDayScrollerRef = floatingDay.scrollerRef;
   const scrollerRef = useCallback(
     (element: HTMLElement | Window | null) => {
