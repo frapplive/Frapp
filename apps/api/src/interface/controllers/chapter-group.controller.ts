@@ -20,12 +20,14 @@ import {
   ApiBearerAuth,
   ApiCreatedResponse,
   ApiGoneResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import {
   ChapterGroupService,
+  GROUP_NOT_FOUND,
   GROUPS_GONE,
 } from '../../application/services/chapter-group.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
@@ -95,13 +97,15 @@ export class ChapterGroupController {
   // Re-opened for a pledge class, class year or major (#6317): whether anyone
   // can `@` it, and its color. `roles:manage`, the gate on every pledge class
   // write, and one of the two the migration that made groups gave
-  // `groups:manage` from. A name change or a manual group stays Gone.
+  // `groups:manage` from. A name change stays Gone; an id this chapter has no
+  // such group for (a class deleted meanwhile, a manual group) is Not Found.
   @Patch(':id')
   @ApiOperation({
     summary:
-      'Switch whether anyone can @mention a pledge class, class year or major, or recolor it. A name change, or a manual group, is Gone (#6290).',
+      'Switch whether anyone can @mention a pledge class, class year or major, or recolor it. A name change is Gone (#6290).',
   })
   @ApiOkResponse({ type: ChapterGroupDto })
+  @ApiNotFoundResponse({ description: GROUP_NOT_FOUND })
   @ApiGoneResponse({ description: GROUPS_GONE })
   @RequirePermissions(SystemPermissions.ROLES_MANAGE)
   update(

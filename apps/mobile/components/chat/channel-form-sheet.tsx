@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useRef, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { BottomSheetModal, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import {
+  channelAccessIncompleteLine,
   describeChannelAccess,
   isEmptyChannelAccessChoice,
   matchesCategoryAccess,
@@ -207,7 +208,7 @@ export const ChannelFormSheet = forwardRef<
   const save = useCallback(() => {
     if (!canSave || sending.current) return;
     if (accessIncomplete) {
-      setFailure(CHANNEL_SETTINGS_COPY.accessIncomplete);
+      setFailure(channelAccessIncompleteLine(accessOptions));
       return;
     }
     sending.current = true;

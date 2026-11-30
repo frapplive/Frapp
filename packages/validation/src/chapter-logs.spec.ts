@@ -57,6 +57,32 @@ describe("chapter logs", () => {
     expect(chapterLogChanges({ role_name: "Intramurals" })).toEqual([]);
   });
 
+  it("names the pledge class, class year or major a ping or color change was about (#6317)", () => {
+    const diff = {
+      mentionable: { from: true, to: false },
+      group_name: "Fall 2025",
+      group_kind: "pledge_class",
+    };
+    expect(chapterLogSubject(diff)).toBe("Fall 2025");
+    expect(chapterLogChanges(diff)).toEqual([
+      { field: "mentionable", from: "on", to: "off" },
+    ]);
+    expect(
+      chapterLogPhrase("chapter_group_mention_updated", { beforeAName: true }),
+    ).toBe("changed who can @mention");
+    expect(chapterLogPhrase("chapter_group_color_updated")).toBe(
+      "changed the color of a pledge class, class year or major",
+    );
+    // A manual group's edit from before #6290 still reads as one.
+    expect(chapterLogPhrase("chapter_group_updated")).toBe("edited a group");
+    expect(chapterLogKindActions("roles")).toEqual(
+      expect.arrayContaining([
+        "chapter_group_mention_updated",
+        "chapter_group_color_updated",
+      ]),
+    );
+  });
+
   it("names the member a row records by user id, but not its own actor", () => {
     expect(
       chapterLogTargetUserId({ actor_user_id: PAUL, diff: { user_id: ETHAN } }),

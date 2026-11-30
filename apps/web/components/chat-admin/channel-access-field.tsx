@@ -11,7 +11,7 @@ import { SearchablePicker } from "@/components/shared/searchable-picker";
 
 import {
   channelAccessKindHeading,
-  channelAccessKindsPhrase,
+  channelAccessOptionsPhrase,
   channelAccessReach,
   compareChannelAccessKinds,
   type ChannelAccessOption,
@@ -242,8 +242,8 @@ export function ChannelAccessField({
           <p className="text-caption text-muted-foreground" aria-live="polite">
             {chosen.length === 0
               ? question === "see"
-                ? "Add a tier, role or pledge class. Until you do, only the President can see it."
-                : "Add a tier, role or pledge class. Until you do, only the President can post."
+                ? `Add a ${channelAccessOptionsPhrase(options)}. Until you do, only the President can see it.`
+                : `Add a ${channelAccessOptionsPhrase(options)}. Until you do, only the President can post.`
               : optionsState === "ready"
                 ? `Reaches ${peopleCount(channelAccessReach(chosen, options))}. ${always}`
                 : always}
@@ -320,9 +320,7 @@ function AddEntry({
 }) {
   // "Find a tier, role or pledge class", naming only what this picker
   // offers: the module Who can lists hold tiers and roles, never a class.
-  const findLabel = `Find a ${channelAccessKindsPhrase(
-    options.map((option) => option.kind),
-  )}`;
+  const findLabel = `Find a ${channelAccessOptionsPhrase(options)}`;
 
   return (
     <SearchablePicker

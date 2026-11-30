@@ -1,6 +1,7 @@
-import { GoneException } from '@nestjs/common';
+import { GoneException, NotFoundException } from '@nestjs/common';
 import {
   ChapterGroupService,
+  GROUP_NOT_FOUND,
   GROUPS_GONE,
   withMembers,
 } from './chapter-group.service';
@@ -68,9 +69,32 @@ describe('ChapterGroupService (#4076)', () => {
       expect(saved).toMatchObject({ mentionable: false, member_ids: ['u1'] });
       expect(audit.record).toHaveBeenCalledWith(
         expect.objectContaining({
-          action: 'chapter_group_updated',
+          action: 'chapter_group_mention_updated',
           targetId: 'm',
-          diff: { mentionable: { from: true, to: false } },
+          diff: {
+            mentionable: { from: true, to: false },
+            group_name: 'Economics',
+            group_kind: 'major',
+          },
+        }),
+      );
+    });
+
+    it('audits a recolor as its own action, naming the group', async () => {
+      repo.findById.mockResolvedValue(major);
+      repo.update.mockResolvedValue({ ...major, color: '#123456' });
+      repo.findMemberIds.mockResolvedValue([]);
+
+      await service.update('m', CHAPTER, 'actor', { color: '#123456' });
+
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'chapter_group_color_updated',
+          diff: {
+            color: { from: null, to: '#123456' },
+            group_name: 'Economics',
+            group_kind: 'major',
+          },
         }),
       );
     });
@@ -87,17 +111,34 @@ describe('ChapterGroupService (#4076)', () => {
       expect(audit.record).not.toHaveBeenCalled();
     });
 
-    it('answers 410 for a new name, and for a group it does not have (a manual one)', async () => {
+    it('answers 410 for a new name', async () => {
       repo.findById.mockResolvedValue(major);
       await expect(
         service.update('m', CHAPTER, 'actor', { name: 'Econ' }),
       ).rejects.toThrow(GoneException);
-
-      repo.findById.mockResolvedValue(null);
       await expect(
-        service.update('x', CHAPTER, 'actor', { mentionable: false }),
+        service.update('m', CHAPTER, 'actor', { name: 'Econ' }),
       ).rejects.toThrow(GROUPS_GONE);
       expect(repo.update).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 in plain words for a group it does not have (a class deleted mid-flip, a manual one)', async () => {
+      repo.findById.mockResolvedValue(null);
+      const attempt = service.update('x', CHAPTER, 'actor', {
+        mentionable: false,
+      });
+      await expect(attempt).rejects.toThrow(NotFoundException);
+      await expect(attempt).rejects.toThrow(GROUP_NOT_FOUND);
+      expect(repo.update).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 when the group goes between the read and the write', async () => {
+      repo.findById.mockResolvedValue(major);
+      repo.update.mockResolvedValue(null);
+      await expect(
+        service.update('m', CHAPTER, 'actor', { mentionable: false }),
+      ).rejects.toThrow(NotFoundException);
+      expect(audit.record).not.toHaveBeenCalled();
     });
   });
 

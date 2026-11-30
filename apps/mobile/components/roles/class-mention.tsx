@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { StyleSheet, Text } from "react-native";
-import { groupsOfKind, useGroups, useSetGroupMentionable } from "@repo/hooks";
+import {
+  classMentionLists,
+  pledgeClassGroup,
+  useGroups,
+  useSetGroupMentionable,
+} from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { CLASS_MENTION_COPY, memberCountLabel } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
@@ -26,7 +31,7 @@ function useFlip() {
       await setMentionable.mutateAsync({ id, mentionable });
     } catch (error) {
       setFailure(
-        `${CLASS_MENTION_COPY.saveFailed}. ${errorCopy(error, "Try again in a moment.", { serverWritesForMembers: true })}`,
+        `${CLASS_MENTION_COPY.saveFailed}. ${errorCopy(error, CLASS_MENTION_COPY.retry, { serverWritesForMembers: true })}`,
       );
     }
   };
@@ -49,9 +54,7 @@ export function ClassMentionSwitch({
   const styles = createStyles(tokens);
   const groups = useGroups();
   const { flip, failure, pending } = useFlip();
-  const group = groupsOfKind(groups.data, "pledge_class").find(
-    (candidate) => candidate.pledge_class_id === pledgeClassId,
-  );
+  const group = pledgeClassGroup(groups.data, pledgeClassId);
   if (!group) return null;
   return (
     <>
@@ -87,18 +90,7 @@ export function ClassMentionLists({ canManage }: { canManage: boolean }) {
   const styles = createStyles(tokens);
   const groups = useGroups();
   const { flip, failure, pending } = useFlip();
-  const lists = [
-    {
-      key: "class-years",
-      heading: CLASS_MENTION_COPY.classYearsHeading,
-      groups: groupsOfKind(groups.data, "class_year"),
-    },
-    {
-      key: "majors",
-      heading: CLASS_MENTION_COPY.majorsHeading,
-      groups: groupsOfKind(groups.data, "major"),
-    },
-  ].filter((list) => list.groups.length > 0);
+  const lists = classMentionLists(groups.data);
   if (lists.length === 0) return null;
   return (
     <>

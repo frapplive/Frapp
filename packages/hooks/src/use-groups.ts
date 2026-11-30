@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CLASS_MENTION_COPY } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /**
@@ -84,6 +85,50 @@ export function groupsOfKind<
   return (groups ?? []).filter(
     (group) => group.kind === kind && group.member_ids.length > 0,
   );
+}
+
+/**
+ * A pledge class's own group, with someone in it: what its @mention switch
+ * flips (#6317). `undefined` while the groups load, or for a class nobody is
+ * in yet (there is no one to ping).
+ */
+export function pledgeClassGroup<
+  G extends {
+    kind: string;
+    member_ids: readonly string[];
+    pledge_class_id?: string | null;
+  },
+>(
+  groups: readonly G[] | null | undefined,
+  pledgeClassId: string,
+): G | undefined {
+  return groupsOfKind(groups, "pledge_class").find(
+    (group) => group.pledge_class_id === pledgeClassId,
+  );
+}
+
+/**
+ * The Class years and Majors lists under the pledge classes on web and the
+ * phone (#6317), each with its heading, in that order; a list nobody is in
+ * is left out, so a chapter with neither gets an empty array.
+ */
+export function classMentionLists<
+  G extends { kind: string; member_ids: readonly string[] },
+>(
+  groups: readonly G[] | null | undefined,
+): { key: "class-years" | "majors"; heading: string; groups: G[] }[] {
+  return [
+    {
+      key: "class-years" as const,
+      heading: CLASS_MENTION_COPY.classYearsHeading,
+      groups: groupsOfKind(groups, "class_year"),
+    },
+    {
+      key: "majors" as const,
+      heading: CLASS_MENTION_COPY.majorsHeading,
+      groups: groupsOfKind(groups, "major"),
+    },
+  ].filter((list) => list.groups.length > 0);
 }
 
 /**

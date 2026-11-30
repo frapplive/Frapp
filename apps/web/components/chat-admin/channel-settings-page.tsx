@@ -32,6 +32,7 @@ import {
   useUpdateChannel,
 } from "@repo/hooks";
 import {
+  channelAccessIncompleteLine,
   describeChannelAccess,
   isEmptyChannelAccessChoice,
   matchesCategoryAccess,
@@ -419,7 +420,10 @@ function ChannelSettings({
     const draft = accessDrafts[question];
     if (draft === undefined) return;
     if (isEmptyChannelAccessChoice(draft)) {
-      toast({ variant: "destructive", description: copy.accessIncomplete });
+      toast({
+        variant: "destructive",
+        description: channelAccessIncompleteLine(accessOptions),
+      });
       return;
     }
     const key = question === "see" ? "who_can_see" : "who_can_post";

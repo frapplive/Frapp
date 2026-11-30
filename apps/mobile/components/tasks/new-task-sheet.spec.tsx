@@ -1431,7 +1431,7 @@ describe("New task's From (#5473)", () => {
         .props.onSelect("WEEKLY"),
     );
     expect(screenText(tree)).toContain(
-      "A repeating task can't be from a tier or role yet.",
+      "A repeating task can't be from a tier, role or pledge class yet.",
     );
     expect(
       tree.root.findAll((node) => node.props.title === "From"),

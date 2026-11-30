@@ -1560,7 +1560,7 @@ describe("A task a group follows (#5613)", () => {
     const tree = render();
     press(tree, "Edit task");
     expect(screenText(tree)).toContain(
-      "A repeating task can't be from a tier or role yet.",
+      "A repeating task can't be from a tier, role or pledge class yet.",
     );
     expect(
       tree.root.findAll((node) => node.props.title === "From"),

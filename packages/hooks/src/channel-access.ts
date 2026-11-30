@@ -1,4 +1,4 @@
-import { sameChannelAccessList } from "@repo/validation";
+import { CHANNEL_SETTINGS_COPY, sameChannelAccessList } from "@repo/validation";
 
 /**
  * Reading a channel's who-can-see and who-can-post lists (#3722), shared by
@@ -59,6 +59,25 @@ export function channelAccessKindsPhrase(kinds: readonly string[]): string {
     .map(channelAccessKindWord);
   if (words.length <= 1) return words[0] ?? "tier or role";
   return `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`;
+}
+
+/**
+ * "tier, role or pledge class": the kinds these options hold, for a sentence
+ * that asks for one, so a chapter with no pledge classes reads "tier or role".
+ */
+export function channelAccessOptionsPhrase(
+  options: readonly Pick<ChannelAccessOption, "kind">[],
+): string {
+  return channelAccessKindsPhrase(options.map((option) => option.kind));
+}
+
+/** Why an empty chosen list is refused, naming what the lists can hold. */
+export function channelAccessIncompleteLine(
+  options: readonly Pick<ChannelAccessOption, "kind">[],
+): string {
+  return CHANNEL_SETTINGS_COPY.accessIncomplete(
+    channelAccessOptionsPhrase(options),
+  );
 }
 
 const KIND_ORDER = ["tier", "role", "group"];

@@ -55,5 +55,5 @@ export const TASK_FOLLOWER_COPY = {
   /** Refused: the creator names a group they aren't in. */
   notIn: "Pick a tier, role or pledge class you're in",
   /** Why a repeating task can't name one yet. */
-  noRepeat: "A repeating task can't be from a tier or role yet.",
+  noRepeat: "A repeating task can't be from a tier, role or pledge class yet.",
 } as const;

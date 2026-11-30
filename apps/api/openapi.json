@@ -15054,6 +15054,9 @@
               }
             }
           },
+          "404": {
+            "description": "That pledge class, class year or major no longer exists."
+          },
           "410": {
             "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
           },
@@ -15073,7 +15076,7 @@
             "bearer": []
           }
         ],
-        "summary": "Switch whether anyone can @mention a pledge class, class year or major, or recolor it. A name change, or a manual group, is Gone (#6290).",
+        "summary": "Switch whether anyone can @mention a pledge class, class year or major, or recolor it. A name change is Gone (#6290).",
         "tags": [
           "Groups"
         ]

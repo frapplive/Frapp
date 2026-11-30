@@ -400,7 +400,9 @@ describe("AddTaskRow From (#5473)", () => {
     );
     fireEvent.click(screen.getByRole("radio", { name: "Weekly" }));
     expect(
-      screen.getByText("A repeating task can't be from a tier or role yet."),
+      screen.getByText(
+        "A repeating task can't be from a tier, role or pledge class yet.",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "From" })).toBeDisabled();
     fireEvent.click(add());

@@ -357,8 +357,8 @@ export class ChannelAccessListService {
       if (list.length === 0) {
         throw new BadRequestException(
           field === 'who_can_see'
-            ? 'Pick at least one tier, role or group who can see it, or choose everyone'
-            : 'Pick at least one tier, role or group who can post, or choose everyone who can see it',
+            ? 'Pick at least one tier, role or pledge class who can see it, or choose everyone'
+            : 'Pick at least one tier, role or pledge class who can post, or choose everyone who can see it',
         );
       }
       if (list.length > CHANNEL_ACCESS_LIST_MAX) {
@@ -373,7 +373,9 @@ export class ChannelAccessListService {
       const parsed = entries.map((entry) => {
         const value = parseChannelAccessEntry(entry.toLowerCase());
         if (!value) {
-          throw new BadRequestException(`Not a tier, role or group: ${entry}`);
+          throw new BadRequestException(
+            `Not a tier, role or pledge class: ${entry}`,
+          );
         }
         return value;
       });
@@ -413,12 +415,12 @@ export class ChannelAccessListService {
               ? ['A major', 'major']
               : ['A class year', 'graduation year'];
           throw new BadRequestException(
-            `${what} can't decide who sees a channel, because members set their own ${theirs}. Make a group and pick its members instead.`,
+            `${what} can't decide who sees a channel, because members set their own ${theirs}. Pick tiers, roles or pledge classes instead.`,
           );
         }
         if (!known.has(channelAccessEntry(kind, id))) {
           throw new BadRequestException(
-            `That ${kind} isn't in this chapter anymore. Reload and pick again.`,
+            `That ${kind === 'group' ? 'pledge class' : kind} isn't in this chapter anymore. Reload and pick again.`,
           );
         }
       }

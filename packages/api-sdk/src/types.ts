@@ -4538,7 +4538,7 @@ export interface paths {
         delete: operations["ChapterGroupController_remove_v1"];
         options?: never;
         head?: never;
-        /** Switch whether anyone can @mention a pledge class, class year or major, or recolor it. A name change, or a manual group, is Gone (#6290). */
+        /** Switch whether anyone can @mention a pledge class, class year or major, or recolor it. A name change is Gone (#6290). */
         patch: operations["ChapterGroupController_update_v1"];
         trace?: never;
     };
@@ -26970,6 +26970,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
+            };
+            /** @description That pledge class, class year or major no longer exists. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
             410: {

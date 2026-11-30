@@ -38,8 +38,13 @@ export const CHANNEL_SETTINGS_COPY = {
   saved: (name: string) => `#${name} saved.`,
   saveFailed: "Couldn't save the channel.",
   nameRequired: "Name can't be empty.",
-  accessIncomplete:
-    "Add a tier, role or pledge class to each chosen list, or pick Everyone.",
+  /**
+   * An empty chosen list, refused: `kinds` is what the lists can name
+   * (`channelAccessKindsPhrase`), so a chapter with no pledge classes reads
+   * "tier or role".
+   */
+  accessIncomplete: (kinds: string) =>
+    `Add a ${kinds} to each chosen list, or pick Everyone.`,
 } as const;
 
 /** The access group's footnote: whether the channel still follows its category. */

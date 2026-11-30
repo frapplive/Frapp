@@ -10,7 +10,8 @@ import {
   classAssignments,
   classMemberCounts,
   classRowsOf,
-  groupsOfKind,
+  classMentionLists,
+  pledgeClassGroup,
   movesFromLabel,
   type AddableMember,
   renumberRows,
@@ -443,9 +444,7 @@ function ClassPage({
   const rename = useRenamePledgeClass();
   const groupsQuery = useGroups();
   const setMentionable = useSetGroupMentionable();
-  const mention = groupsOfKind(groupsQuery.data, "pledge_class").find(
-    (group) => group.pledge_class_id === pledgeClass.id,
-  );
+  const mention = pledgeClassGroup(groupsQuery.data, pledgeClass.id);
   const index = classes.findIndex((entry) => entry.id === pledgeClass.id);
   const entries: RowMenuEntry[] = [
     {
@@ -518,7 +517,7 @@ function ClassPage({
                     mentionable: on,
                   }),
                 CLASS_MENTION_COPY.saveFailed,
-                "Try again in a moment.",
+                CLASS_MENTION_COPY.retry,
               )
             }
           />
@@ -763,22 +762,11 @@ function ClassMentionLists({ canManage }: { canManage: boolean }) {
   const groupsQuery = useGroups();
   const setMentionable = useSetGroupMentionable();
   const run = useToastedRun();
-  const lists = [
-    {
-      id: "settings-class-years",
-      heading: CLASS_MENTION_COPY.classYearsHeading,
-      groups: groupsOfKind(groupsQuery.data, "class_year"),
-    },
-    {
-      id: "settings-majors",
-      heading: CLASS_MENTION_COPY.majorsHeading,
-      groups: groupsOfKind(groupsQuery.data, "major"),
-    },
-  ].filter((list) => list.groups.length > 0);
+  const lists = classMentionLists(groupsQuery.data);
   return lists.map((list, index) => (
     <SettingsGroup
-      key={list.id}
-      id={list.id}
+      key={list.key}
+      id={`settings-${list.key}`}
       heading={list.heading}
       footnote={
         index === lists.length - 1 ? CLASS_MENTION_COPY.footnote : undefined
@@ -796,7 +784,7 @@ function ClassMentionLists({ canManage }: { canManage: boolean }) {
               () =>
                 setMentionable.mutateAsync({ id: group.id, mentionable: on }),
               CLASS_MENTION_COPY.saveFailed,
-              "Try again in a moment.",
+              CLASS_MENTION_COPY.retry,
             )
           }
         />

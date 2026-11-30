@@ -3,6 +3,7 @@ import {
   GoneException,
   Inject,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { CHAPTER_GROUP_REPOSITORY } from '#domain/repositories/chapter-group.repository.interface';
 import type {
@@ -23,6 +24,15 @@ import type { RbacService } from './rbac.service';
 /** What an older app hears when it tries to make or change a group. */
 export const GROUPS_GONE =
   'Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app.';
+
+/**
+ * What an officer hears when the pledge class, class year or major they are
+ * changing was deleted meanwhile (a class removed, a year or major nobody
+ * holds any more): plain words, not {@link GROUPS_GONE}, since their app is
+ * up to date.
+ */
+export const GROUP_NOT_FOUND =
+  'That pledge class, class year or major no longer exists.';
 
 /**
  * The channel rule for a pledge class's members: when a channel or category
@@ -76,10 +86,17 @@ export class ChapterGroupService {
   /**
    * Change a pledge class's, class year's or major's color or ping switch
    * (#6317): the two things that were ever the chapter's to change on one,
-   * which lost their screen with the Groups tab (#6290). A name change, or
-   * an id that is no such group (a manual group, which is gone), answers 410
-   * Gone as the other group writes do, so a phone build in a store hears
-   * what to do instead. The same name sent back unchanged is not a change.
+   * which lost their screen with the Groups tab (#6290). A name change
+   * answers 410 Gone as the other group writes do, so a phone build in a
+   * store hears what to do instead; the same name sent back unchanged is not
+   * a change. An id that is no such group in this chapter (a pledge class
+   * deleted mid-flip; a manual group, which the repository never reads)
+   * answers 404 with plain words.
+   *
+   * Audited as `chapter_group_mention_updated` when the ping switch moved,
+   * else `chapter_group_color_updated`, with the group's name and kind
+   * (`group_name`, `group_kind`) so Logs names it, as roles record
+   * `role_name` (#5817).
    */
   async update(
     id: string,
@@ -88,7 +105,7 @@ export class ChapterGroupService {
     data: { name?: string; color?: string | null; mentionable?: boolean },
   ): Promise<ChapterGroupView> {
     const group = await this.groupRepo.findById(id, chapterId);
-    if (!group) throw new GoneException(GROUPS_GONE);
+    if (!group) throw new NotFoundException(GROUP_NOT_FOUND);
     if (data.name !== undefined && data.name.trim() !== group.name) {
       throw new GoneException(GROUPS_GONE);
     }
@@ -106,7 +123,7 @@ export class ChapterGroupService {
     let updated = group;
     if (Object.keys(changes).length > 0) {
       const saved = await this.groupRepo.update(id, chapterId, changes);
-      if (!saved) throw new GoneException(GROUPS_GONE);
+      if (!saved) throw new NotFoundException(GROUP_NOT_FOUND);
       updated = saved;
       const diff: AuditDiff = {};
       for (const field of Object.keys(
@@ -117,10 +134,13 @@ export class ChapterGroupService {
       await this.audit.record({
         chapterId,
         actorUserId,
-        action: 'chapter_group_updated',
+        action:
+          changes.mentionable !== undefined
+            ? 'chapter_group_mention_updated'
+            : 'chapter_group_color_updated',
         targetType: 'chapter_group',
         targetId: id,
-        diff,
+        diff: { ...diff, group_name: updated.name, group_kind: updated.kind },
       });
     }
     return {

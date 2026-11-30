@@ -436,7 +436,9 @@ describe('TaskService', () => {
           created_by: 'admin-1',
           due_date: '2099-03-15',
         }),
-      ).rejects.toThrow("A repeating task can't be from a tier or role yet.");
+      ).rejects.toThrow(
+        "A repeating task can't be from a tier, role or pledge class yet.",
+      );
     });
 
     it("lists a member's own tasks and the ones their groups follow, without the proof", async () => {

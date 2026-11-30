@@ -63,6 +63,8 @@ export const CLASS_MENTION_COPY = {
   /** A switch's spoken name, beside the row's name. */
   switchLabel: (name: string) => `Anyone can @mention ${name}`,
   saveFailed: "Couldn't change who can @mention it",
+  /** After `saveFailed`, when the error says nothing more useful. */
+  retry: "Try again in a moment.",
 } as const;
 
 /**

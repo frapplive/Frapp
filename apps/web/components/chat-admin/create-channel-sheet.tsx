@@ -4,7 +4,10 @@ import { ALWAYS_FORMAL_LABEL_WITH_HINT } from "@repo/chat-core/density";
 import { useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Loader2 } from "lucide-react";
-import { isEmptyChannelAccessChoice } from "@repo/hooks/channel-access";
+import {
+  channelAccessIncompleteLine,
+  isEmptyChannelAccessChoice,
+} from "@repo/hooks/channel-access";
 import { CHANNEL_SETTINGS_COPY } from "@repo/validation";
 import { useKeptFormDraft } from "@repo/hooks/kept-drafts";
 import {
@@ -230,7 +233,7 @@ export function CreateChannelSheet({
     if (accessIncomplete) {
       toast({
         variant: "destructive",
-        description: CHANNEL_SETTINGS_COPY.accessIncomplete,
+        description: channelAccessIncompleteLine(accessOptions),
       });
       return;
     }
