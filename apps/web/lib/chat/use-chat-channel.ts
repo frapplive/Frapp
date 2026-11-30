@@ -28,6 +28,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   chatRecordKindForCommand,
+  askChatHint,
   useFrappClient,
   withChatRecordRefresh,
 } from "@repo/hooks";
@@ -626,18 +627,20 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       // Cancel any in-flight debounced save before clearing so a stale draft
       // can't be re-persisted after the send.
       cancelPendingSave();
-      await sendMessage(ctx, {
+      const result = await sendMessage(ctx, {
         channelId,
         content: content.trim(),
         replyToId: opts?.replyToId ?? null,
         attachments: opts?.attachments ?? null,
         mentionPicks: opts?.mentionPicks ?? null,
       });
+      // A send confirmed live may have a hint for its sender (#6299).
+      if (result.sent) void askChatHint(apiClient, result.sent);
       // Clears only the text that was sent: anything typed while the POST
       // was out is the next message and stays in the composer (#4141).
       await clearAfterSend(content);
     },
-    [cancelPendingSave, clearAfterSend, channelId, ctx],
+    [apiClient, cancelPendingSave, clearAfterSend, channelId, ctx],
   );
 
   /**

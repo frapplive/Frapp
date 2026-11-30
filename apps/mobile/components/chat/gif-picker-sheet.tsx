@@ -3,6 +3,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { BottomSheetModal, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { Image } from "expo-image";
 import {
+  useAutoplayGifs,
   useGifFavorites,
   useGifSearch,
   useToggleGifFavorite,
@@ -18,13 +19,13 @@ import {
   useSheetBackgroundStyle,
   useGuardedSheetRef,
   useSheetClose,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { ON_MEDIA_DISC, ON_MEDIA_INK } from "./on-media";
 import { StarGlyph } from "@/components/documents/document-glyphs";
 import { ViewLabels } from "@/components/view-labels";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { BottomSheetFlatList } from "@/lib/sheet-scrollables";
 
 /** How tall each grid tile draws; GIFs fill it, cropped to the tile. */
@@ -72,12 +73,13 @@ export const GifPickerSheet = forwardRef<BottomSheetModal, GifPickerSheetProps>(
   function GifPickerSheet({ provider, onPick }, ref) {
     const { tokens } = useFrappTheme();
     const { accent } = useChapterBranding();
-    const reduceMotion = useReduceMotion();
+    const autoplay = useAutoplayGifs();
     const styles = useMemo(
       () => createStyles(tokens, accent),
       [tokens, accent],
     );
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const close = useSheetClose(ref);
     // The composer dismisses it on every blur, up or not (#5059): the ref it
     // holds only reaches a sheet that is up.
@@ -144,9 +146,9 @@ export const GifPickerSheet = forwardRef<BottomSheetModal, GifPickerSheetProps>(
                     style={styles.image}
                     contentFit="cover"
                     recyclingKey={gif.id}
-                    // Still for a member with Reduce Motion on (#4657); a tap
+                    // Still with Play GIFs automatically off (#4657); a tap
                     // sends, so the tile has no play of its own.
-                    autoplay={!reduceMotion}
+                    autoplay={autoplay}
                     accessible={false}
                   />
                 </Pressable>
@@ -168,7 +170,7 @@ export const GifPickerSheet = forwardRef<BottomSheetModal, GifPickerSheetProps>(
           {item.gifs.length === 1 ? <View style={styles.pad} /> : null}
         </View>
       ),
-      [pick, star, isStarred, styles, reduceMotion],
+      [pick, star, isStarred, styles, autoplay],
     );
 
     const isLoading = onSearch ? search.isLoading : favorites.isLoading;
@@ -222,6 +224,7 @@ export const GifPickerSheet = forwardRef<BottomSheetModal, GifPickerSheetProps>(
         snapPoints={SNAP_POINTS}
         enableDynamicSizing={false}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         keyboardBehavior="interactive"
         backgroundStyle={backgroundStyle}
         handleComponent={SheetGrabber}

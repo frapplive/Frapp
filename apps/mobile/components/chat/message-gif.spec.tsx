@@ -6,10 +6,15 @@ import type { MessageGif } from "@repo/chat-core/types";
 import { FrappThemeProvider } from "@/lib/theme";
 import { MessageGifImage } from "./message-gif";
 
-let reduceMotion = false;
-vi.mock("@/lib/use-reduce-motion", () => ({
-  useReduceMotion: () => reduceMotion,
+/** Play GIFs automatically turned off (`useAutoplayGifs`). */
+let autoplayOff = false;
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useAutoplayGifs: () => !autoplayOff,
 }));
+// The device's Reduce Motion, which the GIF no longer reads: on throughout,
+// so a test that sees a GIF play proves it.
+vi.mock("@/lib/use-reduce-motion", () => ({ useReduceMotion: () => true }));
 
 const GIF: MessageGif = {
   provider: "klipy",
@@ -47,7 +52,7 @@ function render(onLongPress?: () => void) {
 afterEach(() => {
   act(() => tree?.unmount());
   tree = null;
-  reduceMotion = false;
+  autoplayOff = false;
   animation.start.mockReset().mockImplementation(() => Promise.resolve());
   animation.stop.mockReset().mockImplementation(() => Promise.resolve());
 });
@@ -56,8 +61,8 @@ const image = (t: ReactTestRenderer) => t.root.findByType("ExpoImage" as never);
 const paused = (t: ReactTestRenderer) =>
   t.root.findAll((node) => node.props.testID === "message-gif-paused");
 
-describe("MessageGifImage (#4657)", () => {
-  it("plays for a member with Reduce Motion off", () => {
+describe("MessageGifImage and Play GIFs automatically", () => {
+  it("plays on sight with the switch on, even with Reduce Motion on", () => {
     const t = render();
     expect(image(t).props.autoplay).toBe(true);
     expect(paused(t)).toHaveLength(0);
@@ -66,8 +71,8 @@ describe("MessageGifImage (#4657)", () => {
     expect(frame.props.onPress).toBeUndefined();
   });
 
-  it("holds its first frame with Reduce Motion on, and a tap plays and pauses it", () => {
-    reduceMotion = true;
+  it("holds its first frame with the switch off, and a tap plays and pauses it (#4657)", () => {
+    autoplayOff = true;
     const onLongPress = vi.fn();
     const t = render(onLongPress);
     const frame = () => t.root.findByType(Pressable);
@@ -87,19 +92,19 @@ describe("MessageGifImage (#4657)", () => {
     expect(frame().props.onLongPress).toBe(onLongPress);
   });
 
-  it("pauses and plays through the image's handle, and stills a playing GIF when Reduce Motion goes on", () => {
-    reduceMotion = true;
+  it("pauses and plays through the image's handle, and stills a playing GIF when the switch goes off", () => {
+    autoplayOff = true;
     const t = render();
     const frame = () => t.root.findByType(Pressable);
     act(() => frame().props.onPress());
     expect(animation.start).toHaveBeenCalled();
 
-    // Off: it plays. On again: the tap's play is forgotten, so it is still.
-    reduceMotion = false;
+    // On: it plays. Off again: the tap's play is forgotten, so it is still.
+    autoplayOff = false;
     act(() => t.update(ui()));
     expect(image(t).props.autoplay).toBe(true);
     animation.stop.mockClear();
-    reduceMotion = true;
+    autoplayOff = true;
     act(() => t.update(ui()));
     expect(image(t).props.autoplay).toBe(false);
     expect(paused(t).length).toBeGreaterThan(0);
@@ -111,7 +116,7 @@ describe("MessageGifImage (#4657)", () => {
   it("makes no native call when it mounts, playing or still", () => {
     render();
     act(() => tree?.unmount());
-    reduceMotion = true;
+    autoplayOff = true;
     render();
     expect(animation.start).not.toHaveBeenCalled();
     expect(animation.stop).not.toHaveBeenCalled();
@@ -120,7 +125,7 @@ describe("MessageGifImage (#4657)", () => {
   // FRAPP-MOBILE-14: a row the list unmounted before the native call landed
   // rejects with ViewNotFound; that must not surface as an unhandled rejection.
   it("handles a play or pause that rejects because the view is gone", () => {
-    reduceMotion = true;
+    autoplayOff = true;
     const t = render();
     const gone = Promise.reject(
       new Error(
@@ -135,7 +140,7 @@ describe("MessageGifImage (#4657)", () => {
     expect(then).toHaveBeenCalledWith(undefined, expect.any(Function));
   });
 
-  it("handles a pause that rejects when Reduce Motion goes on", () => {
+  it("handles a pause that rejects when the switch goes off", () => {
     const t = render();
     const gone = Promise.reject(
       new Error(
@@ -144,14 +149,14 @@ describe("MessageGifImage (#4657)", () => {
     );
     const then = vi.spyOn(gone, "then");
     animation.stop.mockImplementationOnce(() => gone);
-    reduceMotion = true;
+    autoplayOff = true;
     act(() => t.update(ui()));
     expect(animation.stop).toHaveBeenCalledTimes(1);
     expect(then).toHaveBeenCalledWith(undefined, expect.any(Function));
   });
 
   it("reports a play that fails for any other reason", async () => {
-    reduceMotion = true;
+    autoplayOff = true;
     const t = render();
     const failure = new Error("Argument type mismatch");
     animation.start.mockImplementationOnce(() => Promise.reject(failure));
@@ -164,7 +169,7 @@ describe("MessageGifImage (#4657)", () => {
   });
 
   it("does not report a view that is gone", async () => {
-    reduceMotion = true;
+    autoplayOff = true;
     const t = render();
     animation.start.mockImplementationOnce(() =>
       Promise.reject(

@@ -10,7 +10,7 @@ import { AskStepGlyph } from "./ask-step-glyphs";
  * (`CalendarDays`, `ListChecks`, `Star`, `Users`, `Repeat`, `User`, `Clock`,
  * `AlignLeft`, `CircleCheck`, `CircleX`); these are those outlines, drawn at
  * the same 24 grid with a 1.8 stroke. The calendar, people, star and clock
- * are the step list's (`ask-step-glyphs.tsx`, #5427), Lucide's own paths. Decorative: the row's words carry the
+ * are the read rows' (`ask-step-glyphs.tsx`, #5427, #6287), Lucide's own paths. Decorative: the row's words carry the
  * meaning, so each is hidden from the screen reader.
  */
 
@@ -42,7 +42,7 @@ export function AskCardGlyph({
   color: string;
   size?: number;
 }) {
-  // What the step list also draws is drawn once, from the step's own glyph
+  // What the read rows also draw is drawn once, from the step's own glyph
   // (#5427), so a turn that read the calendar and offers an event shows one
   // calendar.
   const shared = SHARED[name];

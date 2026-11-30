@@ -360,7 +360,8 @@ export class ActivityStandingService {
         // Nobody can attend one that takes no attendance (#6098), so it
         // counts neither way.
         eventTakesAttendance(event) &&
-        memberAttendance(event, member.role_ids, alumniRoleId) === 'required',
+        memberAttendance(event, member.role_ids, alumniRoleId, userId) ===
+          'required',
     );
     if (required.length === 0) return { required: 0, attended: 0, excused: 0 };
 

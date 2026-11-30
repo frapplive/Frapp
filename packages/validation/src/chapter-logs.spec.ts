@@ -6,8 +6,12 @@ import {
   chapterLogKindActions,
   chapterLogPhrase,
   chapterLogSubject,
+  chapterLogTargetUserId,
   chapterLogWindowStart,
 } from "./chapter-logs";
+
+const PAUL = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+const ETHAN = "9b2c1a10-1111-4222-8333-444455556666";
 
 describe("chapter logs", () => {
   it("files every action under at most one kind", () => {
@@ -38,6 +42,56 @@ describe("chapter logs", () => {
       chapterLogSubject({ group: { from: { name: "Third Floor" }, to: null } }),
     ).toBe("Third Floor");
     expect(chapterLogSubject({ name: { from: "A", to: "B" } })).toBeNull();
+  });
+
+  // #5817: a join, leave or edit records the role's name.
+  it("names the role a row recorded by name", () => {
+    expect(
+      chapterLogSubject({
+        member_id: { from: null, to: "m1" },
+        role_name: "Intramurals",
+      }),
+    ).toBe("Intramurals");
+    expect(chapterLogSubject({ role_name: "  " })).toBeNull();
+    // The name is the subject, never a changed field.
+    expect(chapterLogChanges({ role_name: "Intramurals" })).toEqual([]);
+  });
+
+  it("names the member a row records by user id, but not its own actor", () => {
+    expect(
+      chapterLogTargetUserId({ actor_user_id: PAUL, diff: { user_id: ETHAN } }),
+    ).toBe(ETHAN);
+    expect(
+      chapterLogTargetUserId({
+        actor_user_id: ETHAN,
+        diff: { user_id: ETHAN },
+      }),
+    ).toBeNull();
+    expect(
+      chapterLogTargetUserId({ actor_user_id: PAUL, diff: { user_id: "m1" } }),
+    ).toBeNull();
+    expect(
+      chapterLogTargetUserId({ actor_user_id: PAUL, diff: {} }),
+    ).toBeNull();
+  });
+
+  it("reads a member action before the name it is about", () => {
+    expect(chapterLogPhrase("presidency_transferred")).toBe(
+      "handed over the presidency",
+    );
+    expect(
+      chapterLogPhrase("presidency_transferred", { beforeAName: true }),
+    ).toBe("handed the presidency to");
+    expect(
+      chapterLogPhrase("member_profile_corrected", { beforeAName: true }),
+    ).toBe("edited the profile of");
+    expect(chapterLogPhrase("role_self_joined", { beforeAName: true })).toBe(
+      "joined",
+    );
+    // An action with no such words keeps its phrase.
+    expect(chapterLogPhrase("role_updated", { beforeAName: true })).toBe(
+      "edited a role",
+    );
   });
 
   it("shows a field's values only when a person can read them", () => {

@@ -26,6 +26,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import {
   GOOGLE_CALENDAR_WEB,
@@ -88,6 +89,7 @@ export const CalendarSubscribeSheet = forwardRef<
 ) {
   const closeSheet = useSheetClose(ref);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const link = useCalendarFeedLink({ enabled: open });
@@ -219,6 +221,7 @@ export const CalendarSubscribeSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}

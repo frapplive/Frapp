@@ -5,7 +5,7 @@ import {
   auditLineText,
   readSystemAuditPayload,
 } from "@repo/chat-core/cards";
-import { formatTimeOfDay } from "@repo/formatting";
+import { formatTimeOfDay, formatTimestampFull } from "@repo/formatting";
 import { actorLabel, type NameResolver } from "@repo/hooks";
 
 interface SystemAuditCardProps {
@@ -51,7 +51,11 @@ export function SystemAuditCard({ message, nameFor }: SystemAuditCardProps) {
       ) : null}
       {phrase}
       {detail ? ` · ${detail}` : null}
-      <time dateTime={message.created_at} className="ml-2 text-muted">
+      <time
+        dateTime={message.created_at}
+        title={formatTimestampFull(message.created_at) ?? undefined}
+        className="ml-2 text-muted"
+      >
         {formatTimeOfDay(message.created_at)}
       </time>
     </p>

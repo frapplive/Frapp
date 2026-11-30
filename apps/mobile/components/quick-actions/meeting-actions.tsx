@@ -32,14 +32,12 @@ import {
   SheetScrim,
   useSheetBackgroundStyle,
   useSheetClose,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
-import {
-  canWriteOut,
-  writeOutSettled,
-} from "@/lib/minutes/recorder/row-view";
+import { canWriteOut, writeOutSettled } from "@/lib/minutes/recorder/row-view";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import { useMeetingsOn } from "@/lib/minutes/meetings-on";
 import {
@@ -114,8 +112,7 @@ export function useMeetingQuickActions({
   const mayStart = on && canRecord;
   const asksServer = mayStart && ai.meetingNotes && !!recorder;
   const availability = useMeetingRecorderAvailability({ enabled: asksServer });
-  const writable =
-    ai.meetingNotes && canWriteOut(availability.data ?? null);
+  const writable = ai.meetingNotes && canWriteOut(availability.data ?? null);
   // Record waits for the AI reads and the server's answer, as the minutes
   // screen's does (`writeOutSettled`).
   const recordable =
@@ -364,6 +361,7 @@ const StartMinutesSheet = forwardRef<
   const { accent, accentOnPrimary } = useChapterBranding();
   const styles = createStyles(tokens);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -384,6 +382,7 @@ const StartMinutesSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}

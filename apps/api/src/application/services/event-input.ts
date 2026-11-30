@@ -37,6 +37,10 @@ export interface CreateEventInput {
   required_role_ids?: string[] | null;
   optional_role_ids?: string[] | null;
   excluded_role_ids?: string[] | null;
+  /** People one by one (#6304): `users.id`s, each beating every role. */
+  required_user_ids?: string[];
+  optional_user_ids?: string[];
+  excluded_user_ids?: string[];
   others_invited?: boolean;
   notes?: string | null;
   /** This meeting's agenda, whole (#4934); omitted leaves it. */
@@ -108,6 +112,10 @@ export interface UpdateEventInput {
   required_role_ids?: string[] | null;
   optional_role_ids?: string[] | null;
   excluded_role_ids?: string[] | null;
+  /** People one by one (#6304): `users.id`s, each beating every role. */
+  required_user_ids?: string[];
+  optional_user_ids?: string[];
+  excluded_user_ids?: string[];
   others_invited?: boolean;
   /**
    * Never from a request: {@link attendanceUpdate} derives it from the role
@@ -386,11 +394,88 @@ function assertUniqueIds(
 export function calendarOnlyRolesProblem(lists: {
   required_role_ids?: readonly string[] | null;
   optional_role_ids?: readonly string[] | null;
+  required_user_ids?: readonly string[] | null;
+  optional_user_ids?: readonly string[] | null;
 }): string | null {
-  return (lists.required_role_ids?.length ?? 0) > 0 ||
+  if (
+    (lists.required_role_ids?.length ?? 0) > 0 ||
     (lists.optional_role_ids?.length ?? 0) > 0
-    ? 'An event on the calendar only has no Required or Optional roles; send them empty, or turn calendar_only off.'
+  ) {
+    return 'An event on the calendar only has no Required or Optional roles; send them empty, or turn calendar_only off.';
+  }
+  return (lists.required_user_ids?.length ?? 0) > 0 ||
+    (lists.optional_user_ids?.length ?? 0) > 0
+    ? 'An event on the calendar only has no Required or Optional people; send them empty, or turn calendar_only off.'
     : null;
+}
+
+/** The three people lists (#6304), as a request may send them. */
+export type PeopleLists = Pick<
+  CreateEventInput,
+  'required_user_ids' | 'optional_user_ids' | 'excluded_user_ids'
+>;
+
+const PEOPLE_KEYS = [
+  'required_user_ids',
+  'optional_user_ids',
+  'excluded_user_ids',
+] as const;
+
+/**
+ * The people lists a request sent, each without repeats, or `{}` when it sent
+ * none. A `null` list (the DTO's `@IsOptional` lets one through, as it does
+ * for the role lists) reads as `[]`, a clear. One person in two lists is a
+ * 400: each person has one answer.
+ */
+export function normalizePeople(input: PeopleLists): PeopleLists {
+  const out: PeopleLists = {};
+  const seen = new Set<string>();
+  for (const key of PEOPLE_KEYS) {
+    const list = input[key] as readonly string[] | null | undefined;
+    if (list === undefined) continue;
+    const ids = [...new Set((list ?? []).map((id) => id.toLowerCase()))];
+    for (const id of ids) {
+      if (seen.has(id)) {
+        throw new BadRequestException(
+          'A member can be in only one of required_user_ids, optional_user_ids and excluded_user_ids.',
+        );
+      }
+      seen.add(id);
+    }
+    out[key] = ids;
+  }
+  return out;
+}
+
+/**
+ * An update's people lists against what the event stores (#6304). Sending
+ * any list writes all three: a list the request left out keeps what is
+ * stored, less anyone the request put in another list, so a PATCH that sends
+ * only `excluded_user_ids: [X]` moves X out of Required rather than leaving
+ * them in both. `{}` when the request sent none.
+ */
+export function peopleUpdate(
+  sent: PeopleLists,
+  stored: PeopleLists,
+): PeopleLists {
+  if (PEOPLE_KEYS.every((key) => sent[key] === undefined)) return {};
+  const moved = new Set(peopleNamed(sent));
+  const out: PeopleLists = {};
+  for (const key of PEOPLE_KEYS) {
+    out[key] =
+      sent[key] ??
+      (stored[key] ?? []).filter((id) => !moved.has(id.toLowerCase()));
+  }
+  return out;
+}
+
+/** Every id the people lists name. */
+export function peopleNamed(lists: PeopleLists): string[] {
+  return [
+    ...(lists.required_user_ids ?? []),
+    ...(lists.optional_user_ids ?? []),
+    ...(lists.excluded_user_ids ?? []),
+  ];
 }
 
 /**
@@ -408,5 +493,7 @@ export function calendarOnlyShape(input: CreateEventInput): CreateEventInput {
     is_mandatory: false,
     required_role_ids: null,
     optional_role_ids: null,
+    required_user_ids: [],
+    optional_user_ids: [],
   };
 }

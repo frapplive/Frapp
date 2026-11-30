@@ -198,6 +198,7 @@ vi.mock("@/components/sheet-scaffold", () => ({
   SheetScrim: () => null,
   useSheetBackgroundStyle: () => ({}),
   useSheetClose: () => data.sheetClose,
+  useSheetTopInset: () => 0,
   // Record leads where the phone can record; Start minutes otherwise.
   SheetPrimaryButton: (props: {
     label: string;

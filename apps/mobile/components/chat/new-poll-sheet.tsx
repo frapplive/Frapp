@@ -24,6 +24,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   useGuardedSheetRef,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { FilterChips } from "@/components/filter-chips";
 import { MoreOptionsRow } from "@/components/more-options-row";
@@ -98,6 +99,7 @@ export const NewPollSheet = forwardRef<BottomSheetModal, NewPollSheetProps>(
     const brand = useChapterBranding();
     const styles = createStyles(tokens, brand);
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const closeSheet = useSheetClose(ref);
     // Its hosts (the composer among them) dismiss it on a blur or a channel
     // switch, up or not (#5059): the ref they hold only reaches a sheet that
@@ -193,6 +195,7 @@ export const NewPollSheet = forwardRef<BottomSheetModal, NewPollSheetProps>(
       <BottomSheetModal
         ref={modalRef}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         enableDynamicSizing
         keyboardBehavior="interactive"
         backgroundStyle={backgroundStyle}

@@ -29,6 +29,12 @@ import {
 } from './act-tool';
 import { GivePointsActTool } from './act-tools';
 
+/** What a chat hint may offer, from {@link ActService.chatHintOffer}. */
+export interface ChatHintOffer {
+  tool: ActTool;
+  held: ReadonlySet<string>;
+}
+
 export interface ActMember {
   /** From `ChapterGuard`. Never from the request body or a model. */
   chapterId: string;
@@ -250,11 +256,66 @@ export class ActService {
     return this.settle(tool, draft, member, true);
   }
 
+  /**
+   * The action a chat hint may offer this member (#6296), or null: the
+   * `create_event` tool, when they could put an event on the calendar by
+   * hand. Unlike a request it needs no `ai:act`: the member did not ask
+   * Frapp to act, they sent a message, and the hint only offers what they
+   * could make themselves. So the action's own permission and module are all
+   * it needs (with `ai:use`, checked by the route). Asked before any model
+   * call, so a member who could not make the event costs nothing.
+   */
+  async chatHintOffer(member: ActMember): Promise<ChatHintOffer | null> {
+    const held = new Set(
+      await this.rbac.getEffectivePermissions(member.chapterId, member.userId),
+    );
+    const tool = toolsMemberMayUse(
+      this.tools.filter(
+        (item) => item.effect === 'propose' && item.name === 'create_event',
+      ),
+      held,
+      member.enabledModules,
+    )[0];
+    return tool ? { tool, held } : null;
+  }
+
+  /**
+   * A chat hint's draft: the event read from the member's own message,
+   * drafted by the same `create_event` tool a typed request uses, so points,
+   * type and who is invited are copied from the chapter's records the same
+   * way.
+   */
+  async draftChatHint(
+    member: ActMember,
+    offer: ChatHintOffer,
+    plan: ActPlan,
+    now: Date = new Date(),
+  ): Promise<ActDraft> {
+    return offer.tool.draft(plan, this.toolContext(member, offer.held, now));
+  }
+
+  /**
+   * Saves a chat hint's draft as a card only its sender can open, keyed to
+   * the message so it is proposed once. The message is chat, so the change
+   * log keeps none of its words (`drewOnChat`).
+   */
+  async proposeChatHint(
+    tool: ActTool,
+    draft: ActDraft,
+    member: ActMember,
+    dedupeKey: string,
+  ): Promise<ActOutcome> {
+    return this.settle(tool, draft, { ...member, drewOnChat: true }, true, {
+      dedupeKey,
+    });
+  }
+
   private async settle(
     tool: ActTool,
     draft: ActDraft,
     member: ActMember,
     keepEarlier: boolean,
+    keyed: { dedupeKey: string } | null = null,
   ): Promise<ActOutcome> {
     if (draft.status === 'unclear') {
       return { status: 'unclear', action: tool.name, missing: draft.missing };
@@ -287,7 +348,13 @@ export class ActService {
         ('request' in member && typeof member.request === 'string'
           ? member.request
           : null),
-      proposals: [{ kind: tool.kind, payload: draft.payload }],
+      proposals: [
+        {
+          kind: tool.kind,
+          payload: draft.payload,
+          ...(keyed ? { dedupeKey: keyed.dedupeKey } : {}),
+        },
+      ],
       // The member is looking at it; a push would tell them what they know.
       notify: [],
       expiresWithinDays: ACT_PROPOSAL_EXPIRY_DAYS,
@@ -297,13 +364,16 @@ export class ActService {
       // The kind's own check turned the draft down.
       return { status: 'unclear', action: tool.name, missing: 'request' };
     }
-    // Which action, never what was asked or proposed.
-    this.analytics
-      .track('ai-act-proposed', member.userId, {
-        chapterId: member.chapterId,
-        properties: { action: tool.name, open_notes: draft.notes.length },
-      })
-      .catch(() => undefined);
+    // Which action, never what was asked or proposed. A chat hint is not an
+    // officer's typed request (`ai-act-proposed` in observability.md), so it
+    // is not counted as one.
+    if (!keyed)
+      this.analytics
+        .track('ai-act-proposed', member.userId, {
+          chapterId: member.chapterId,
+          properties: { action: tool.name, open_notes: draft.notes.length },
+        })
+        .catch(() => undefined);
     return {
       status: 'proposed',
       action: tool.name,

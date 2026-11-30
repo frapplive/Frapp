@@ -11,6 +11,7 @@ import {
   QueryClientProvider,
   useMutation,
 } from "@tanstack/react-query";
+import { TASK_AUDIENCE_COPY } from "@repo/validation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { activityKeys, activitySnoozeOptions } from "@repo/hooks";
 import { FrappThemeProvider } from "@/lib/theme";
@@ -224,6 +225,23 @@ vi.mock("@/lib/ai/availability", () => ({
 }));
 vi.mock("@/components/ask/ask-sheet", () => ({ AskSheet: () => null }));
 
+// The posting pickers are stand-ins here (`open-task-who-picker.spec.tsx`
+// covers Who can claim); here only what opens them and what a pick sends.
+vi.mock("@/components/tasks/open-task-picker", async () => {
+  const { createElement } = await import("react");
+  return {
+    OpenTaskAssignPicker: (props: object) =>
+      createElement("OpenTaskAssignPicker", props),
+  };
+});
+vi.mock("@/components/tasks/open-task-who-picker", async () => {
+  const { createElement } = await import("react");
+  return {
+    OpenTaskWhoPicker: (props: object) =>
+      createElement("OpenTaskWhoPicker", props),
+  };
+});
+
 /** Members the roster holds besides the officer, for a group's faces. */
 const roster = vi.hoisted(() => ({ members: [] as string[] }));
 
@@ -232,6 +250,9 @@ const tasksFold = vi.hoisted(() => ({
   postings: [] as Record<string, unknown>[],
   claim: vi.fn(),
   release: vi.fn(),
+  assign: vi.fn(),
+  update: vi.fn(),
+  remove: vi.fn(),
   everyoneOffered: false,
   chapterTasks: [] as Record<string, unknown>[],
 }));
@@ -341,6 +362,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useClaimOpenTask: () => ({ mutate: tasksFold.claim }),
   useReleaseTask: () => ({ mutate: tasksFold.release }),
+  // An officer's long press on a posting (#6302).
+  useAssignOpenTask: () => ({ mutate: tasksFold.assign }),
+  useUpdateOpenTask: () => ({ mutate: tasksFold.update }),
+  useDeleteOpenTask: () => ({ mutate: tasksFold.remove }),
   useEveryoneOffered: (tasksOn: boolean) =>
     tasksOn && tasksFold.everyoneOffered,
   useMemberDisplayNames: () => ({ byId: {} }),
@@ -713,6 +738,82 @@ describe("Activity screen (#3897)", () => {
       const [posting] = tree.root.findAllByType(OpenTaskRow);
       act(() => posting!.props.onClaim());
       expect(tasksFold.claim).toHaveBeenCalledWith("o1", expect.anything());
+    });
+
+    it("gives an officer's long press on a posting Assign, Who can claim and Delete (#6302)", () => {
+      links.permissions = ["tasks:manage", "members:view"];
+      tasksFold.postings = [
+        {
+          id: "o1",
+          title: "Run the grill",
+          status: "open",
+          viewer_can_claim: false,
+          scope: "chapter",
+          scope_id: null,
+          scope_user_ids: null,
+        },
+      ];
+      const tree = render();
+      const [posting] = tree.root.findAllByType(OpenTaskRow);
+      const menu = posting!.props.menu as {
+        actions: { key: string; label: string; run: () => void }[];
+      };
+      expect(menu.actions.map((action) => action.label)).toEqual([
+        TASK_AUDIENCE_COPY.assignToSomeone,
+        TASK_AUDIENCE_COPY.whoCanClaim,
+        "Delete",
+      ]);
+      act(() => menu.actions[1]!.run());
+      const who = tree.root.findByType(
+        "OpenTaskWhoPicker" as unknown as React.ComponentType,
+      );
+      act(() =>
+        who.props.onEdit({ kind: "scope", claimScope: { user_ids: ["a", "b"] } }),
+      );
+      expect(tasksFold.update).toHaveBeenCalledWith(
+        { id: "o1", body: { claim_scope: { user_ids: ["a", "b"] } } },
+        expect.anything(),
+      );
+      act(() => menu.actions[0]!.run());
+      const assign = tree.root.findByType(
+        "OpenTaskAssignPicker" as unknown as React.ComponentType,
+      );
+      act(() => assign.props.onPick("member-2"));
+      expect(tasksFold.assign).toHaveBeenCalledWith(
+        { id: "o1", assigneeId: "member-2" },
+        expect.anything(),
+      );
+
+      type Options = { onSuccess?: () => void; onError?: (e: unknown) => void };
+      const optionsOf = (mock: ReturnType<typeof vi.fn>) =>
+        mock.mock.calls.at(-1)![1] as Options;
+      // Each move is said on the card's line: a scope change, a hand-over,
+      // a claim that got there first, and a delete.
+      act(() => optionsOf(tasksFold.update).onSuccess?.());
+      expect(screenText(tree)).toContain("Who can claim changed.");
+      act(() => optionsOf(tasksFold.assign).onError?.({ statusCode: 409 }));
+      expect(screenText(tree)).toContain(TASK_AUDIENCE_COPY.alreadyClaimed);
+
+      const alert = vi.spyOn(Alert, "alert");
+      act(() => menu.actions[2]!.run());
+      const buttons = alert.mock.calls[0]![2] as {
+        text: string;
+        onPress?: () => void;
+      }[];
+      act(() => buttons.find((button) => button.text === "Delete")!.onPress!());
+      expect(tasksFold.remove).toHaveBeenCalledWith("o1", expect.anything());
+      act(() => optionsOf(tasksFold.remove).onSuccess?.());
+      expect(screenText(tree)).toContain("Deleted “Run the grill”.");
+      alert.mockRestore();
+    });
+
+    it("gives a member's posting row no menu (#6302)", () => {
+      links.permissions = ["members:view"];
+      tasksFold.postings = [
+        { id: "o1", title: "Run the grill", status: "open", viewer_can_claim: true },
+      ];
+      const [posting] = render().root.findAllByType(OpenTaskRow);
+      expect(posting!.props.menu).toBeNull();
     });
 
     it("draws no Up for grabs, and reads none, while Tasks is off or the chapter is unread", () => {

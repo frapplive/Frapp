@@ -496,6 +496,13 @@ export class AttachmentsNotReadyError extends Error {
  */
 export interface SendMessageResult {
   warning?: string;
+  /**
+   * The server's row, when this call posted it and the server accepted it.
+   * Absent for a queued (offline) send, a handled failure, or a replay of a
+   * row already confirmed. What a chat hint is asked for (#6299): only a
+   * send confirmed live.
+   */
+  sent?: RawChatMessage;
 }
 
 /**
@@ -627,6 +634,7 @@ export async function sendMessage(
   // Offline: the row is safely queued; the reconnect flush will POST it.
   if ((ctx.net ?? browserNetworkState).isOffline()) return {};
 
+  let sent: RawChatMessage | undefined;
   try {
     const { data, error, response } = await ctx.apiClient.POST(
       "/v1/channels/{id}/messages",
@@ -657,6 +665,7 @@ export async function sendMessage(
     if (!message) {
       throw new Error("chat send returned no message");
     }
+    sent = message;
     patchCache(ctx.queryClient, args.channelId, (cache) =>
       mergeServerRow(cache, message),
     );
@@ -715,14 +724,14 @@ export async function sendMessage(
     // replay the same `client_message_id` (server dedupes). `sendMessage`
     // short-circuits when that row is already `confirmed`, so the replay
     // does not upsert a twin.
-    return { warning: POSTED_OUTBOX_WARNING };
+    return { warning: POSTED_OUTBOX_WARNING, sent };
   }
   emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.confirmed, {
     channel_id: args.channelId,
     elapsed_ms: Date.now() - enqueued.queuedAt,
     attempts,
   });
-  return {};
+  return { sent };
 }
 
 /**

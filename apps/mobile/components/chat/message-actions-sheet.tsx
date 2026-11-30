@@ -43,6 +43,7 @@ import {
   useSheetVisit,
   SHEET_STACK_BEHAVIOR,
   type GuardedSheetHandle,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import * as Clipboard from "expo-clipboard";
 import { useChapterBranding } from "@/lib/chapter-branding";
@@ -427,6 +428,7 @@ export const MessageActionsSheet = forwardRef<
   const danger = tokens.color.semantic.destructive;
   const dangerText = tokens.color.semantic.destructiveText;
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const { height: windowHeight } = useWindowDimensions();
   const menuSnapPoints = [height ?? messageMenuHeight(windowHeight, null)];
   const menuRef = useRef<BottomSheetModal>(null);
@@ -733,6 +735,7 @@ export const MessageActionsSheet = forwardRef<
       <BottomSheetModal
         ref={menuRef}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         // The keyboard's height and no taller (#5479): one detent, no
         // over-drag, and the rows scroll in the sheet-aware scroll view, its
         // direct child (`spec/ui/mobile/patterns.md` § Bottom sheets).
@@ -1009,6 +1012,7 @@ export const MessageActionsSheet = forwardRef<
       <BottomSheetModal
         ref={reportRef}
         stackBehavior="replace"
+        topInset={sheetTopInset}
         enableDynamicSizing={false}
         snapPoints={REPORT_SNAP_POINTS}
         keyboardBehavior="interactive"

@@ -99,6 +99,12 @@ export interface UserSettings {
    * to true.
    */
   read_receipts?: boolean;
+  /**
+   * Play GIFs automatically: on, GIFs loop whatever the device's
+   * reduced-motion setting; off, they hold still until played. Optional so
+   * fixtures that predate it still type-check; the column defaults to true.
+   */
+  autoplay_gifs?: boolean;
   updated_at: string;
 }
 
@@ -119,5 +125,6 @@ export type UserSettingsValues = Pick<
       | 'custom_status'
       | 'custom_status_expires_at'
       | 'read_receipts'
+      | 'autoplay_gifs'
     >
   >;

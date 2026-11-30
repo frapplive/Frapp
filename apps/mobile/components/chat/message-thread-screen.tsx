@@ -116,6 +116,8 @@ import { confirmDeleteMessage } from "@/lib/chat/confirm-delete-message";
 import { useMaskedRefresh } from "@/lib/chat/masked-refresh";
 import { threadHeaderLines } from "@/lib/chat/thread-header";
 import { threadLayout } from "@/lib/chat/thread-layout";
+import { useFloatingDay } from "@/lib/chat/floating-day";
+import { FloatingDay, ThreadTopFloat } from "./floating-day";
 import { useComposerStaging } from "@/lib/chat/use-composer-staging";
 import { scheduleRefusal } from "@/lib/chat/schedule-send";
 import { useScheduleSend } from "@/components/chat/use-schedule-send";
@@ -299,6 +301,22 @@ export function MessageThreadScreen({
   );
   // Newest at the bottom: the list is inverted, as s05's is.
   const layout = useMemo(() => threadLayout(rows), [rows]);
+  // The day of the replies at the top once their divider has scrolled away
+  // (#6325), as over the channel.
+  // The parent heads the list as its footer, no row and no divider, so the
+  // floating day names its day while it shows.
+  const oldestKey = rows[0]?.message.client_message_id ?? null;
+  const rootCreatedAt = rootRow?.message.created_at ?? null;
+  const floatingHead = useMemo(
+    () => (rootCreatedAt ? { createdAt: rootCreatedAt, oldestKey } : null),
+    [rootCreatedAt, oldestKey],
+  );
+  const floatingDayState = useFloatingDay({
+    layout,
+    resetKey: rootId,
+    head: floatingHead,
+  });
+  const floatingDay = floatingDayState.label;
 
   const typing = typingLabel(
     visibleTypingUsers(thread.typingUsers, blockState, viewerId),
@@ -881,7 +899,10 @@ export function MessageThreadScreen({
   // Drawn at the top of the inverted list: the parent, then the divider.
   const head = rootRow ? (
     <View>
-      {renderRow(rootRow, ROOT_PLACEMENT)}
+      {/* Measured for the floating day: the parent is the footer's top. */}
+      <View onLayout={floatingDayState.onHeadLayout}>
+        {renderRow(rootRow, ROOT_PLACEMENT)}
+      </View>
       <View style={styles.divider} accessibilityRole="header">
         <Text style={styles.dividerText}>
           {replyCount === 1 ? "1 reply" : `${replyCount} replies`}
@@ -937,26 +958,39 @@ export function MessageThreadScreen({
     ) : thread.isLoading || !rootRow || !viewerId ? (
       <ThreadSkeleton channelId={channelId} />
     ) : (
-      <FlatList
-        ref={listRef}
-        onScrollToIndexFailed={onScrollToIndexFailed}
-        data={inverted}
-        inverted
-        keyExtractor={(row) => row.message.client_message_id}
-        renderItem={({ item }) =>
-          renderRow(
-            item,
-            layout.get(item.message.client_message_id) ?? ROOT_PLACEMENT,
-          )
-        }
-        // Inverted, so the footer draws at the top, over the oldest reply.
-        ListFooterComponent={head}
-        contentContainerStyle={styles.listContent}
-        keyboardShouldPersistTaps="handled"
-        // s05's choice and reason (`chat-thread.tsx`): `interactive` does
-        // nothing on Android, and on iOS leaves the composer in mid-air.
-        keyboardDismissMode="on-drag"
-      />
+      <>
+        <FlatList
+          ref={listRef}
+          onScrollToIndexFailed={onScrollToIndexFailed}
+          viewabilityConfigCallbackPairs={floatingDayState.pairs}
+          onScroll={floatingDayState.onScroll}
+          scrollEventThrottle={16}
+          onLayout={floatingDayState.onLayout}
+          onContentSizeChange={floatingDayState.onContentSizeChange}
+          data={inverted}
+          inverted
+          keyExtractor={(row) => row.message.client_message_id}
+          renderItem={({ item }) =>
+            renderRow(
+              item,
+              layout.get(item.message.client_message_id) ?? ROOT_PLACEMENT,
+            )
+          }
+          // Inverted, so the footer draws at the top, over the oldest reply.
+          ListFooterComponent={head}
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+          // s05's choice and reason (`chat-thread.tsx`): `interactive` does
+          // nothing on Android, and on iOS leaves the composer in mid-air.
+          keyboardDismissMode="on-drag"
+        />
+        {/* Over the list only, never its error or skeleton (#6325). */}
+        {floatingDay ? (
+          <ThreadTopFloat>
+            <FloatingDay label={floatingDay} />
+          </ThreadTopFloat>
+        ) : null}
+      </>
     );
 
   return (

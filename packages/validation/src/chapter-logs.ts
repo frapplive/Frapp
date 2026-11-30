@@ -72,13 +72,50 @@ const ACTION_PHRASES: Readonly<Record<string, string>> = {
   ai_diagnostics_stopped: "turned off saving Frapp Intelligence answers",
 };
 
+/**
+ * The words for an action when the line names who or what it was about
+ * (#5817): "Paul **handed the presidency to** Ethan", "Ethan **joined**
+ * Intramurals", where {@link ACTION_PHRASES} would read "handed over the
+ * presidency Ethan". Used only with a subject; without one the plain phrase
+ * reads on its own.
+ */
+const PHRASES_BEFORE_A_NAME: Readonly<Record<string, string>> = {
+  role_self_joined: "joined",
+  role_self_left: "left",
+  member_removed: "removed",
+  member_profile_corrected: "edited the profile of",
+  member_timed_out: "timed out",
+  member_timeout_lifted: "lifted the timeout on",
+  presidency_transferred: "handed the presidency to",
+};
+
+/**
+ * Actions a member only ever takes on themselves, so a row's member target is
+ * its actor and names no one else (#5817): the API skips resolving them.
+ */
+export const CHAPTER_LOG_SELF_ACTIONS: readonly string[] = [
+  "member_renamed",
+  "member_custom_fields_updated",
+];
+
 /** `accent_color` → `accent color`: a key as words, never as a key. */
 export function keyAsWords(key: string): string {
   return key.replace(/[_-]+/g, " ").trim();
 }
 
-/** What an action did, as words: "updated the chapter profile". */
-export function chapterLogPhrase(action: string): string {
+/**
+ * What an action did, as words: "updated the chapter profile". With
+ * `beforeAName`, the words that read before the member the line names
+ * ("handed the presidency to"), where the action has them.
+ */
+export function chapterLogPhrase(
+  action: string,
+  options?: { beforeAName?: boolean },
+): string {
+  if (options?.beforeAName) {
+    const before = PHRASES_BEFORE_A_NAME[action];
+    if (before) return before;
+  }
   return ACTION_PHRASES[action] ?? keyAsWords(action);
 }
 
@@ -221,6 +258,12 @@ function nameOf(value: unknown): string | null {
 export function chapterLogSubject(
   diff: Record<string, unknown>,
 ): string | null {
+  // The role a join, leave or edit was about, as its writer recorded the
+  // name (#5817).
+  const roleName = diff.role_name;
+  if (typeof roleName === "string" && roleName.trim() !== "") {
+    return roleName.trim();
+  }
   // A whole record added or removed: `{ role: { from: null, to: {...} } }`.
   for (const value of Object.values(diff)) {
     const change = asChange(value);
@@ -320,17 +363,17 @@ export function chapterLogChangeText(change: ChapterLogChange): string {
 
 /**
  * The member an entry is about, when its diff records their `users.id`
- * (`member_removed` does): the user id to resolve to a name. `null`
- * otherwise. A writer that records only the `chapter_members` id, such as
- * `member_profile_corrected`, names no subject (#5817).
+ * (`member_removed`, `member_profile_corrected`, the incoming President of
+ * `presidency_transferred`, a chat timeout): the user id to resolve to a
+ * name. `null` otherwise, and for an entry about its own actor, whose phrase
+ * already says "their". Rows that record only a `chapter_members` id are
+ * named by the API's `target_label` instead (#5817).
  */
 export function chapterLogTargetUserId(entry: {
-  target_type: string;
-  target_id: string | null;
+  actor_user_id?: string | null;
   diff: Record<string, unknown>;
 }): string | null {
-  if (entry.target_type !== "member") return null;
   const fromDiff = entry.diff.user_id;
-  if (typeof fromDiff === "string" && UUID.test(fromDiff)) return fromDiff;
-  return null;
+  if (typeof fromDiff !== "string" || !UUID.test(fromDiff)) return null;
+  return fromDiff === entry.actor_user_id ? null : fromDiff;
 }

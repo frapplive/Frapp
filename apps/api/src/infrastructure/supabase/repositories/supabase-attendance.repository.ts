@@ -135,4 +135,43 @@ export class SupabaseAttendanceRepository implements IAttendanceRepository {
     const rows = data ?? [];
     return rows.length > 0 ? rows[0] : null;
   }
+
+  async rollCallCheckInAtomic(
+    eventId: string,
+    userId: string,
+    chapterId: string,
+    checkInTime: string | null,
+    pointValue: number,
+    eventName: string,
+    checkedInBy: string,
+  ): Promise<EventAttendance | null> {
+    const { data, error } = await this.supabase.rpc('roll_call_check_in', {
+      p_event_id: eventId,
+      p_user_id: userId,
+      p_chapter_id: chapterId,
+      p_check_in_time: checkInTime,
+      p_point_value: pointValue,
+      p_event_name: eventName,
+      p_checked_in_by: checkedInBy,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    const rows = data ?? [];
+    return rows.length > 0 ? rows[0] : null;
+  }
+
+  async undoRollCallCheckIn(
+    eventId: string,
+    userId: string,
+    chapterId: string,
+    eventName: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc('undo_roll_call_check_in', {
+      p_event_id: eventId,
+      p_user_id: userId,
+      p_chapter_id: chapterId,
+      p_event_name: eventName,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data === true;
+  }
 }

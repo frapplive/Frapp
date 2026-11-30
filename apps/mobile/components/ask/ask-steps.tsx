@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
-  FadeIn,
   cancelAnimation,
   useAnimatedStyle,
   useReducedMotion,
@@ -13,56 +12,20 @@ import Animated, {
 import type { SignetTokens } from "@repo/theme/signet";
 import {
   ASK_COPY,
-  askStepChips,
-  askStepFoundLine,
-  askStepKinds,
-  askStepLabel,
-  askStepSpoken,
-  askStepsSummary,
-  type AskStepKind,
+  askReadRowSpoken,
+  askReadRows,
+  askThinkingLine,
+  type AskThinkingTurn,
   type AskWorkStep,
 } from "@repo/validation";
 import { DisclosureGlyph } from "@/components/control-glyphs";
 import { fontFamilyFor, typeRole, useFrappTheme } from "@/lib/theme";
-import { AskStepEndGlyph, AskStepGlyph } from "./ask-step-glyphs";
+import { AskStepGlyph } from "./ask-step-glyphs";
 
-const TILE = 28;
-const SMALL_TILE = 24;
+const RING = 13;
 
-function KindTile({
-  kind,
-  working = false,
-  small = false,
-}: {
-  kind: AskStepKind;
-  working?: boolean;
-  small?: boolean;
-}) {
-  const { tokens } = useFrappTheme();
-  const styles = createStyles(tokens);
-  return (
-    <View
-      style={[
-        styles.tile,
-        small ? styles.smallTile : null,
-        working ? styles.workingTile : null,
-      ]}
-    >
-      <AskStepGlyph
-        kind={kind}
-        size={small ? 13 : 15}
-        color={
-          working
-            ? tokens.color.gold.askText
-            : tokens.color.text.mutedForeground
-        }
-      />
-    </View>
-  );
-}
-
-/** The working mark: a ring that turns, or holds still half gold with Reduce Motion. */
-function WorkingRing() {
+/** The working mark: a small gold ring that turns, or holds still half gold with Reduce Motion. */
+function ThinkingRing() {
   const { tokens } = useFrappTheme();
   const reduceMotion = useReducedMotion();
   const turn = useSharedValue(0);
@@ -84,9 +47,9 @@ function WorkingRing() {
     <Animated.View
       style={[
         {
-          width: 15,
-          height: 15,
-          borderRadius: 8,
+          width: RING,
+          height: RING,
+          borderRadius: RING / 2,
           borderWidth: 2,
           borderColor: tokens.color.gold.askBorder,
           borderTopColor: tokens.color.gold.askText,
@@ -100,238 +63,144 @@ function WorkingRing() {
   );
 }
 
-function StepRow({ step, last }: { step: AskWorkStep; last: boolean }) {
-  const { tokens } = useFrappTheme();
-  const styles = createStyles(tokens);
-  const reduceMotion = useReducedMotion();
-  const line = askStepFoundLine(step);
-  const chips = askStepChips(step);
-  const quiet = step.state === "nothing" || step.state === "failed";
-  return (
-    <Animated.View
-      entering={reduceMotion ? undefined : FadeIn.duration(220)}
-      style={[styles.row, last ? null : styles.rowGap]}
-      accessible
-      accessibilityLabel={askStepSpoken(step)}
-    >
-      {/* The rail that joins the icons, so the list reads as a path. */}
-      {last ? null : <View style={styles.rail} />}
-      <KindTile kind={step.kind} working={step.state === "working"} />
-      <View style={styles.main}>
-        <Text style={[styles.title, quiet ? styles.quietTitle : null]}>
-          {askStepLabel(step)}
-        </Text>
-        {line ? <Text style={styles.found}>{line}</Text> : null}
-        {chips.length > 0 ? (
-          <View style={styles.chips}>
-            {chips.map((name) => (
-              <View key={name} style={styles.chip}>
-                <Text style={styles.chipText} numberOfLines={1}>
-                  {name}
-                </Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-      </View>
-      <View style={styles.state}>
-        {step.state === "working" ? (
-          <WorkingRing />
-        ) : (
-          <AskStepEndGlyph
-            state={step.state}
-            color={
-              step.state === "done"
-                ? tokens.color.semantic.success
-                : tokens.color.text.muted
-            }
-          />
-        )}
-      </View>
-    </Animated.View>
-  );
-}
-
-function StepList({ steps }: { steps: readonly AskWorkStep[] }) {
-  return (
-    <View>
-      {steps.map((step, index) => (
-        <StepRow key={step.key} step={step} last={index === steps.length - 1} />
-      ))}
-    </View>
-  );
-}
-
 /**
- * Ask's working state as a short list of steps (#5427; web's `ask-steps.tsx`
- * draws the same, `spec/ui/design-system/components.md` §11). While Frapp
- * reads, each read is a row with its icon, a state and what it found. From
- * the answer's first word the list folds into one quiet row, which opens it
- * again.
+ * Ask's working state as one small grey line above the answer (#6287, Paul
+ * 2026-11-29: "just make it a carrot above and say, thought for X seconds";
+ * web's `ask-steps.tsx` draws the same, `spec/ui/design-system/components.md`
+ * §11). While Frapp works it reads "Thinking" beside a turning ring; once the
+ * answer or card begins it says how long it thought. Its caret opens one
+ * short row per kind of thing read (`askReadRows`) and closes them again.
  *
- * Nothing moves under the reader: the list only grows at its bottom, the end
- * of the thread, and it folds before there is anything under it to push.
+ * Nothing moves under the reader: the line is one line tall from the moment
+ * the question is sent, and only its words change.
  */
 export function AskSteps({
-  steps,
-  folded,
+  turn,
 }: {
-  steps: readonly AskWorkStep[] | undefined;
-  /** The answer has started, or the turn is over. */
-  folded: boolean;
+  turn: AskThinkingTurn & { steps?: readonly AskWorkStep[] | undefined };
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const [open, setOpen] = useState(false);
-  if (!steps || steps.length === 0) return null;
-  if (!folded) return <StepList steps={steps} />;
-  const summary = askStepsSummary(steps);
+  const line = askThinkingLine(turn);
+  if (!line) return null;
+  const rows = askReadRows(turn.steps ?? []);
+  const words = (
+    <>
+      {line.thinking ? <ThinkingRing /> : null}
+      <Text style={styles.lineText} numberOfLines={1}>
+        {line.words}
+      </Text>
+    </>
+  );
   return (
-    <View style={styles.folded}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={summary}
-        accessibilityHint={open ? ASK_COPY.steps_hide : ASK_COPY.steps_show}
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen((was) => !was)}
-        hitSlop={4}
-        style={({ pressed }) => [
-          styles.summary,
-          pressed ? styles.summaryPressed : null,
-        ]}
-      >
-        <View style={styles.stack}>
-          {askStepKinds(steps).map((kind, index) => (
-            <View key={kind} style={index > 0 ? styles.stacked : null}>
-              <KindTile kind={kind} small />
+    <View style={styles.wrap}>
+      {rows.length === 0 ? (
+        <View style={styles.line} accessible accessibilityLabel={line.words}>
+          {words}
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={line.words}
+          accessibilityHint={open ? ASK_COPY.steps_hide : ASK_COPY.steps_show}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen((was) => !was)}
+          // A finger gets a 44pt target without the line growing taller.
+          hitSlop={{ top: 10, bottom: 10, left: 4, right: 8 }}
+          style={({ pressed }) => [
+            styles.line,
+            pressed ? styles.pressed : null,
+          ]}
+        >
+          {words}
+          <DisclosureGlyph
+            direction={open ? "up" : "down"}
+            color={tokens.color.text.muted}
+            size={13}
+          />
+        </Pressable>
+      )}
+      {open && rows.length > 0 ? (
+        <View style={styles.rows}>
+          {rows.map((row) => (
+            <View
+              key={row.kind}
+              style={styles.row}
+              accessible
+              accessibilityLabel={askReadRowSpoken(row)}
+            >
+              <AskStepGlyph
+                kind={row.kind}
+                size={15}
+                color={tokens.color.text.muted}
+              />
+              <Text
+                style={[styles.title, row.failed ? styles.quiet : null]}
+                numberOfLines={1}
+              >
+                {row.title}
+              </Text>
+              {row.detail ? (
+                <Text style={styles.detail} numberOfLines={1}>
+                  {row.detail}
+                </Text>
+              ) : null}
             </View>
           ))}
         </View>
-        <Text style={styles.summaryText} numberOfLines={1}>
-          {summary}
-        </Text>
-        <DisclosureGlyph
-          direction={open ? "up" : "down"}
-          color={tokens.color.text.muted}
-          size={15}
-        />
-      </Pressable>
-      {open ? <StepList steps={steps} /> : null}
+      ) : null}
     </View>
   );
 }
 
 function createStyles(tokens: SignetTokens) {
   return StyleSheet.create({
-    tile: {
-      width: TILE,
-      height: TILE,
-      borderRadius: 8,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: tokens.color.border.hairline,
-      backgroundColor: tokens.color.surface.surface1,
+    wrap: {
+      gap: 4,
+    },
+    line: {
+      alignSelf: "flex-start",
+      maxWidth: "100%",
+      height: 24,
+      flexDirection: "row",
       alignItems: "center",
-      justifyContent: "center",
+      gap: 6,
     },
-    smallTile: {
-      width: SMALL_TILE,
-      height: SMALL_TILE,
-      borderRadius: 7,
-      // Each tile in the stack is cut out of the one under it.
-      borderWidth: 2,
-      borderColor: tokens.color.surface.background,
+    pressed: {
+      opacity: 0.6,
     },
-    workingTile: {
-      borderColor: tokens.color.gold.askBorder,
-      backgroundColor: tokens.color.gold.askFill,
+    lineText: {
+      ...typeRole(tokens.typography.role.caption),
+      fontFamily: fontFamilyFor(400),
+      color: tokens.color.text.muted,
+      flexShrink: 1,
+    },
+    rows: {
+      marginLeft: 5,
+      marginBottom: 2,
+      paddingLeft: 14,
+      borderLeftWidth: StyleSheet.hairlineWidth,
+      borderLeftColor: tokens.color.border.input,
     },
     row: {
+      height: 27,
       flexDirection: "row",
-      alignItems: "flex-start",
-      gap: 10,
-    },
-    rowGap: {
-      paddingBottom: 10,
-    },
-    rail: {
-      position: "absolute",
-      left: TILE / 2 - 0.5,
-      top: TILE + 2,
-      bottom: 2,
-      width: 1,
-      backgroundColor: tokens.color.border.input,
-    },
-    main: {
-      flex: 1,
-      minWidth: 0,
-      gap: 4,
-      paddingTop: 4,
+      alignItems: "center",
+      gap: 9,
     },
     title: {
       ...typeRole(tokens.typography.role.label),
       fontFamily: fontFamilyFor(600),
       color: tokens.color.text.foreground,
+      flexShrink: 0,
     },
-    quietTitle: {
-      fontFamily: fontFamilyFor(400),
+    quiet: {
       color: tokens.color.text.muted,
     },
-    found: {
+    detail: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.muted,
-    },
-    chips: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 6,
-    },
-    chip: {
-      height: 24,
-      maxWidth: "100%",
-      paddingHorizontal: 9,
-      borderRadius: 12,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: tokens.color.border.hairline,
-      backgroundColor: tokens.color.surface.surface1,
-      justifyContent: "center",
-    },
-    chipText: {
-      ...typeRole(tokens.typography.role.caption),
-      fontFamily: fontFamilyFor(600),
-      color: tokens.color.text.mutedForeground,
-    },
-    state: {
-      paddingTop: 6,
-    },
-    folded: {
-      gap: 10,
-    },
-    summary: {
-      alignSelf: "flex-start",
-      maxWidth: "100%",
-      minHeight: tokens.touch.minimum,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-      paddingLeft: 6,
-      paddingRight: 12,
-      borderRadius: 12,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: tokens.color.border.hairline,
-    },
-    summaryPressed: {
-      backgroundColor: tokens.color.surface.surface1,
-    },
-    stack: {
-      flexDirection: "row",
-    },
-    stacked: {
-      marginLeft: -6,
-    },
-    summaryText: {
-      ...typeRole(tokens.typography.role.caption),
-      fontFamily: fontFamilyFor(600),
-      color: tokens.color.text.mutedForeground,
       flexShrink: 1,
     },
   });

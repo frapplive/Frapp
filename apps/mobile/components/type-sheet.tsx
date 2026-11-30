@@ -38,6 +38,7 @@ import {
   sheetFieldStyles,
   useSheetBackgroundStyle,
   useSheetClose,
+  useSheetTopInset,
   SHEET_STACK_BEHAVIOR,
 } from "@/components/sheet-scaffold";
 import { confirmAlert } from "@/lib/minutes/meetings-on";
@@ -105,8 +106,7 @@ function TypeSheetInner<T extends TypeSheetItem>(
 ) {
   const backgroundStyle = useSheetBackgroundStyle();
   const close = useSheetClose(ref);
-  const { tokens } = useFrappTheme();
-  const insets = useSafeAreaInsets();
+  const sheetTopInset = useSheetTopInset();
   const leaveRef = useRef<(() => Promise<string | null>) | null>(null);
   // One row more than the types at most (No type while the search is empty,
   // or Create while it offers, never both), plus a held new name. Read from
@@ -125,7 +125,7 @@ function TypeSheetInner<T extends TypeSheetItem>(
       stackBehavior={SHEET_STACK_BEHAVIOR}
       {...pickSheetSizing(fits)}
       // The search raises it with the keyboard: never under the status bar.
-      topInset={insets.top + tokens.spacing.sm}
+      topInset={sheetTopInset}
       keyboardBehavior="interactive"
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}

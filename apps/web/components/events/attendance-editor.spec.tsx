@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { EventAttendanceDraft } from "@repo/validation";
 
 /**
@@ -20,6 +20,14 @@ const ROLES = [
     name: `Zeta committee ${i}`,
   })),
 ];
+
+const MEMBERS = [
+  { user_id: "u-alex", display_name: "Alex Kim", role_ids: ["role-officers"] },
+  { user_id: "u-sam", display_name: "Sam Lee", role_ids: ["role-new"] },
+];
+vi.mock("@repo/hooks", () => ({
+  useMembers: () => ({ data: MEMBERS, isLoading: false, isError: false }),
+}));
 
 import { AttendanceEditor } from "./attendance-editor";
 
@@ -220,6 +228,7 @@ describe("AttendanceEditor", () => {
       calendarOnly: true,
       everyone: "optional",
       roles: { "role-new": "not_invited" },
+      people: {},
     });
     expect(answers("Attendance for Officers")).toEqual([
       "On the calendar only",
@@ -235,5 +244,39 @@ describe("AttendanceEditor", () => {
         "New Members not invited, everyone else on the calendar only",
       ),
     ).toBeTruthy();
+  });
+
+  it("adds a person on top of the roles, sets their answer, and takes them off (#6304)", async () => {
+    render(
+      <Host
+        initial={{
+          everyone: "not_invited",
+          roles: { "role-officers": "optional" },
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add a person" }));
+    fireEvent.click(await screen.findByText("Sam Lee"));
+    // Nobody else is invited, so a guest starts Optional.
+    expect(latest?.people).toEqual({ "u-sam": "optional" });
+    expect(
+      screen.getByText("Officers and Sam Lee optional, nobody else invited"),
+    ).toBeTruthy();
+
+    const people = screen.getByRole("list", { name: "People" });
+    fireEvent.click(
+      within(
+        within(people).getByRole("radiogroup", {
+          name: "Attendance for Sam Lee",
+        }),
+      ).getByRole("radio", { name: "Required" }),
+    );
+    expect(latest?.people).toEqual({ "u-sam": "required" });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Take Sam Lee off the list" }),
+    );
+    expect(latest?.people).toEqual({});
+    expect(screen.queryByRole("list", { name: "People" })).toBeNull();
   });
 });

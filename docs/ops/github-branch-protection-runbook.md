@@ -58,9 +58,8 @@ echo 'GITHUB_PAT=<token>' >> .env
 > The same files also supply `GITHUB_REPOSITORY`, since they are loaded before the slug is
 > resolved — `--repo` still overrides both.
 
-> **`:verify` is a laptop step (2026-11-16).** A cloud session carries no GitHub token and reaches
-> GitHub through the GitHub MCP only, which has no branch-protection tool, so a session doesn't run
-> `:verify`. Where one did (2026-11-16) it couldn't read live protection and failed rather than
+> **`:verify` is a laptop step (2026-11-16).** A cloud session carries no GitHub token that can read
+> branch protection, so a session doesn't run `:verify`. Where one did (2026-11-16) it couldn't read live protection and failed rather than
 > reporting a match. From a session, judge
 > protection by behaviour or ask Paul
 > ([`agent-infra.md` § GitHub access policy](../ci-cd/agent-infra.md#github-access-policy), which

@@ -2,7 +2,7 @@
 
 import { FILTER_SEARCH_THRESHOLD } from "@repo/hooks/filter-rows";
 import { type ReactElement } from "react";
-import { ArrowUpDown, Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,14 +15,14 @@ import { cn } from "@/lib/utils";
 
 /**
  * `short` is what the chip reads while this option is set, when the list's
- * label is longer than a chip should be: Backwork's "COGS 2120 · Intro to
- * Cognitive Science" lists whole and reads "COGS 2120" on the chip.
+ * label is longer than a chip should be ("COGS 2120 · Intro to Cognitive
+ * Science" lists whole and reads "COGS 2120"); `FilterRowOption` carries the
+ * same field for `FilterMenu`.
  */
 export type FilterOption = { value: string; label: string; short?: string };
 
-/** The chip's shape, shared with `DateFilterChip` so one toolbar row draws one chip. */
-export const FILTER_CHIP_CLASS = "gap-1 rounded-full font-semibold";
-const CHIP = FILTER_CHIP_CLASS;
+/** The chip's shape. */
+const CHIP = "gap-1 rounded-full font-semibold";
 /** A cmdk row drawn at the menu row's size, so both lists read as one menu. */
 const SEARCH_ROW =
   "min-h-control-row text-sm pointer-coarse:min-h-11 pointer-coarse:text-base";
@@ -30,40 +30,12 @@ const SEARCH_ROW =
 const ANY = "\u0000any";
 
 /**
- * A toolbar chip that is on or off rather than a menu: the filter chip's
- * shape, secondary at rest and tinted while on, with `aria-pressed` carrying
- * the state. Documents' Pinned and Starred (#4290) draw it; Activity's Show
- * chips inline the same recipe until #4299.
- */
-export function ToggleChip({
-  on,
-  onToggle,
-  children,
-}: {
-  on: boolean;
-  onToggle: (on: boolean) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Button
-      type="button"
-      variant={on ? "tinted" : "secondary"}
-      size="toolbar"
-      className={CHIP}
-      aria-pressed={on}
-      onClick={() => onToggle(!on)}
-    >
-      {children}
-    </Button>
-  );
-}
-
-/**
  * A toolbar filter: a round chip that opens a menu of the values some row
  * actually has, applied the moment one is picked. Secondary at rest, tinted
  * while a value is set, and the chip then names the value. First drawn for
- * `/backwork` (rebuilt 2026-11-05); `/documents` (#3852) and the Directory
- * (#3970) use it too.
+ * `/backwork` (rebuilt 2026-11-05), which moved onto `FilterMenu` in #5739,
+ * as the Directory's filters did, and `/documents` in #6272; the Directory's
+ * bulk-bar Assign role still uses it until its #5739 slice lands.
  *
  * A long list (more than `FILTER_SEARCH_THRESHOLD` options) opens with a
  * type-to-filter field above it. The whole list is still there to scroll;
@@ -145,7 +117,7 @@ export function FilterChip({
  * The long-list body: the shared `SearchablePicker`, a popover holding a
  * search field over the option list. A popover and cmdk rather than the
  * dropdown menu, because a menu's typeahead takes the keys meant for the field
- * (the reason `DateFilterChip` is one too). cmdk gives the combobox roles,
+ * (the reason Documents' custom date range is a dialog of its own). cmdk gives the combobox roles,
  * arrow keys and Enter; the match is ours (`matchesWordStarts`).
  */
 function SearchableOptions({
@@ -204,53 +176,5 @@ function SearchableOptions({
       )}
       onPick={(row) => onChange(row.value === ANY ? null : row.value)}
     />
-  );
-}
-
-/**
- * The order chip. Never tinted: an order is always set, so it isn't a filter.
- * `/documents` draws it inside its filter menu; a list on `FilterMenu` has a
- * Sort row instead.
- */
-export function SortChip<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: readonly { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  const selected = options.find((option) => option.value === value);
-  const name = selected?.label ?? value;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="secondary"
-          size="toolbar"
-          className={CHIP}
-          aria-label={`Sort: ${name}`}
-        >
-          <ArrowUpDown className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
-          <span className="truncate">{name}</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-[180px]">
-        {options.map((option) => (
-          <DropdownMenuItem
-            key={option.value}
-            onSelect={() => onChange(option.value)}
-          >
-            <Check
-              className={cn("h-4 w-4", option.value !== value && "invisible")}
-              aria-hidden="true"
-            />
-            {option.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

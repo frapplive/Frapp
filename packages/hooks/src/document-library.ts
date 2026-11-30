@@ -7,6 +7,7 @@ import {
   type RoleColorHex,
   latestSemesterArchive,
 } from "@repo/validation";
+import { formatBareDateShort } from "@repo/formatting";
 import { folderPlace } from "./document-folder-tree";
 import { fnv1a32 } from "./member-avatar-color";
 import { fuzzyMatchWords, normalizeWords } from "./fuzzy-match";
@@ -627,11 +628,15 @@ export function isFiltering(
   );
 }
 
-/** A short label for the date chip once a filter is on. */
+/**
+ * A short label for the date filter once one is on, its dates in words
+ * ("Since Sep 1, 2026"), as the field that picked them writes them.
+ */
 export function dateFilterLabel(filter: DateFilter): string {
   if (filter.preset === "semester") return "This semester";
   if (filter.preset === "30d") return "Last 30 days";
-  const { from, to } = filter;
+  const from = filter.from ? formatBareDateShort(filter.from) : null;
+  const to = filter.to ? formatBareDateShort(filter.to) : null;
   if (from && to) return `${from} to ${to}`;
   if (from) return `Since ${from}`;
   if (to) return `Until ${to}`;

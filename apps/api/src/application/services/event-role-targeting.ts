@@ -21,16 +21,22 @@ import { SystemPermissions } from '#domain/constants/permissions';
 export function attendanceFor(
   event: EventAttendanceFields,
   memberRoleIds: readonly string[],
+  userId: string | null,
 ): EventAttendance {
-  return eventAttendanceFor(event, memberRoleIds);
+  return eventAttendanceFor(event, memberRoleIds, userId);
 }
 
-/** Whether a member holding `memberRoleIds` is invited to (may see) `event`. */
+/**
+ * Whether the member `userId`, holding `memberRoleIds`, is invited to (may
+ * see) `event`: their own pick when the event names them (#6304), else
+ * their roles'.
+ */
 export function isInvited(
   event: EventAttendanceFields,
   memberRoleIds: readonly string[],
+  userId: string | null,
 ): boolean {
-  return attendanceFor(event, memberRoleIds).status !== 'not_invited';
+  return attendanceFor(event, memberRoleIds, userId).status !== 'not_invited';
 }
 
 /**
@@ -44,10 +50,11 @@ export function checkInAdmits(
   event: EventAttendanceFields & EventTimingFields,
   memberRoleIds: readonly string[],
   isAlumni: boolean,
+  userId: string | null,
 ): boolean {
   // An event that takes no attendance admits nobody (#6098).
   if (!eventTakesAttendance(event)) return false;
-  const { status, byRole } = attendanceFor(event, memberRoleIds);
+  const { status, byRole } = attendanceFor(event, memberRoleIds, userId);
   return status !== 'not_invited' && (!isAlumni || byRole);
 }
 
@@ -63,8 +70,9 @@ export function memberAttendance(
   event: EventAttendanceFields,
   memberRoleIds: readonly string[],
   alumniRoleId: string | null,
+  userId: string | null,
 ): EventAttendanceStatus {
-  const { status, byRole } = attendanceFor(event, memberRoleIds);
+  const { status, byRole } = attendanceFor(event, memberRoleIds, userId);
   if (
     status === 'required' &&
     !byRole &&
@@ -80,6 +88,8 @@ export function memberAttendance(
 export interface EventViewer {
   permissions: ReadonlySet<string>;
   role_ids: readonly string[];
+  /** `users.id`, for an event that names people one by one (#6304). */
+  user_id: string | null;
 }
 
 /**
@@ -102,7 +112,7 @@ export function isEventVisibleWith(
   ) {
     return true;
   }
-  return isInvited(event, viewer.role_ids);
+  return isInvited(event, viewer.role_ids, viewer.user_id);
 }
 
 /** What resolving a viewer reads: the caller's own RBAC service and member repository. */
@@ -143,14 +153,18 @@ async function resolveEventViewer(
       SystemPermissions.EVENTS_UPDATE,
     ])
   ) {
-    return { permissions: MANAGES_EVENTS, role_ids: [] };
+    return { permissions: MANAGES_EVENTS, role_ids: [], user_id: userId };
   }
   const member = await lookups.memberRepo.findByUserAndChapter(
     userId,
     chapterId,
   );
   return member
-    ? { permissions: NO_PERMISSIONS, role_ids: member.role_ids }
+    ? {
+        permissions: NO_PERMISSIONS,
+        role_ids: member.role_ids,
+        user_id: userId,
+      }
     : null;
 }
 
@@ -205,6 +219,7 @@ export async function filterVisibleEvents<E extends EventAttendanceFields>(
   const viewer = (await resolveEventViewer(chapterId, userId, lookups)) ?? {
     permissions: NO_PERMISSIONS,
     role_ids: [],
+    user_id: null,
   };
   return events.filter((event) => isEventVisibleWith(event, viewer));
 }

@@ -835,9 +835,10 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   // Tasks up for grabs (2026-11-18): "Up for grabs" to everyone it is open
   // to, "<name> claimed" to whoever posted it, and an officer's hand-off
   // through TaskService's assignment push. Each names the task as an officer
-  // titled it, and the claimer's name.
+  // titled it, and the claimer's name. +1 for changing who may claim it
+  // (#6302): the same "Up for grabs" to whoever newly may.
   'application/services/open-task.service.ts': {
-    calls: 5,
+    calls: 6,
     entries: [MEMBER_TEXT],
   },
   'application/services/points.service.ts': {
