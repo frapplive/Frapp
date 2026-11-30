@@ -263,7 +263,24 @@ export function AttendanceEditor({
           <ul aria-label="People">
             {people.map((person) => (
               <li key={person.userId} className="border-t border-border">
-                <AttendanceRow name={person.name}>
+                <AttendanceRow
+                  name={person.name}
+                  trailing={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 shrink-0"
+                      aria-label={`Take ${person.name} off the list`}
+                      onClick={() =>
+                        emit(withPerson(value, person.userId, null))
+                      }
+                      disabled={disabled}
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden />
+                    </Button>
+                  }
+                >
                   <SegmentedChoice
                     dense
                     label={`Attendance for ${person.name}`}
@@ -281,17 +298,6 @@ export function AttendanceEditor({
                     }
                     disabled={disabled}
                   />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7"
-                    aria-label={`Take ${person.name} off the list`}
-                    onClick={() => emit(withPerson(value, person.userId, null))}
-                    disabled={disabled}
-                  >
-                    <X className="h-4 w-4" aria-hidden />
-                  </Button>
                 </AttendanceRow>
               </li>
             ))}
@@ -349,12 +355,15 @@ export function AttendanceEditor({
 /** A name and its answers; the answers wrap under the name in a narrow panel. */
 function AttendanceRow({
   name,
+  trailing,
   note,
   strong = false,
   muted = false,
   children,
 }: {
   name: string;
+  /** A control right after the name: a person's × (#6304). */
+  trailing?: React.ReactNode;
   /** One short line under the name, for a fact the answer can't show. */
   note?: string;
   strong?: boolean;
@@ -364,14 +373,17 @@ function AttendanceRow({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5">
       <span className="grid min-w-[6rem] flex-1">
-        <span
-          className={cn(
-            "truncate text-sm",
-            strong && "font-semibold",
-            muted ? "text-muted-foreground" : "text-foreground",
-          )}
-        >
-          {name}
+        <span className="flex min-w-0 items-center gap-1">
+          <span
+            className={cn(
+              "truncate text-sm",
+              strong && "font-semibold",
+              muted ? "text-muted-foreground" : "text-foreground",
+            )}
+          >
+            {name}
+          </span>
+          {trailing}
         </span>
         {note ? (
           <span className="text-caption text-muted-foreground">{note}</span>
