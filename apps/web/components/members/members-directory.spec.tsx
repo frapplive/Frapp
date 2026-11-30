@@ -197,6 +197,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     // A tie's number once, and its words aloud: the real rules (#5579).
     drawsRank: actual.drawsRank,
     rankSpoken: actual.rankSpoken,
+    tieWords: actual.tieWords,
     usesFraternalOrder: actual.usesFraternalOrder,
     matchesRoleFilter: actual.matchesRoleFilter,
     NO_BASE_ROLE_FILTER: actual.NO_BASE_ROLE_FILTER,
@@ -205,7 +206,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     usePledgeClasses: () => classesRead,
     useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
     // The List/Grid pick is kept per viewer (#4175).
-    useViewerUserId: () => "viewer-1",
+    useViewerUserId: () => standings.viewer,
     useMembers: () => membersRead,
     // A member= the roster lacks is looked for among the alumni (#6046).
     useAlumni: () => ({ data: [], isFetching: false }),
@@ -277,6 +278,8 @@ const standings = vi.hoisted(() => ({
   asked: [] as [string | null, string][],
   isError: false,
   refetch: vi.fn(),
+  /** Who is signed in; a member of the roster when a test needs its own row. */
+  viewer: "viewer-1",
 }));
 const modules = vi.hoisted(() => ({ off: new Set<string>() }));
 vi.mock("@/lib/hooks/use-chapter-module-gate", () => ({
@@ -1553,6 +1556,44 @@ describe("MembersDirectory standings (#5950)", () => {
     expect(rows[0]).toHaveTextContent("#1");
     expect(rows[0]).toHaveTextContent("30 points");
     expect(rows[1]).toHaveAccessibleName(/^ranked 2, Ada Lovelace/);
+  });
+
+  it("draws a tied place's number once, with the tie beside its total (#5579)", async () => {
+    const user = userEvent.setup();
+    standings.boards.points = { "u-2": 12, "u-1": 12 };
+    render(<MembersDirectory />);
+    await pick(user, "Sort", "Most points");
+
+    const rows = screen.getAllByRole("button", { name: /^ranked / });
+    expect(rows).toHaveLength(2);
+    // Both say the shared place and the tie aloud.
+    for (const row of rows) {
+      expect(row).toHaveAccessibleName(/^ranked 1, tied with 1 other, /);
+    }
+    // The number and the tie are drawn once, on the first of them.
+    expect(rows[0]).toHaveTextContent("#1");
+    expect(rows[0]).toHaveTextContent("12 points · 2 tied");
+    expect(rows[1]).not.toHaveTextContent("#1");
+    expect(rows[1]).not.toHaveTextContent("tied");
+  });
+
+  it("marks the viewer's own row with the addressed mark, and only under a standing (#5579)", async () => {
+    const user = userEvent.setup();
+    standings.viewer = "u-1";
+    standings.boards.points = { "u-2": 30, "u-1": 12 };
+    try {
+      render(<MembersDirectory />);
+      const own = () =>
+        screen.getByRole("button", { name: /Ada Lovelace/ }).closest("li");
+      expect(own()).not.toHaveClass("bg-accent-subtle");
+      await pick(user, "Sort", "Most points");
+      expect(own()).toHaveClass("bg-accent-subtle");
+      expect(
+        screen.getByRole("button", { name: /Grace Hopper/ }).closest("li"),
+      ).not.toHaveClass("bg-accent-subtle");
+    } finally {
+      standings.viewer = "viewer-1";
+    }
   });
 
   it("changes the period from the same menu", async () => {

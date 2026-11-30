@@ -9,6 +9,7 @@ import {
   useCurrentUser,
   usePermissionList,
   useServiceEntries,
+  useSemesters,
   useServiceSemesterStart,
   useViewerUserId,
 } from "@repo/hooks";
@@ -71,7 +72,10 @@ export default function ServiceHoursScreen() {
   });
   // The pull skips the entries while they wait on the id, as the read
   // itself does: unscoped, it is the chapter-wide list above.
-  const refresh = useRefetchAll([viewerQuery, entriesQuery]);
+  // This semester's first day (`useServiceSemesterStart` reads the same
+  // archives), so a pull retries "This semester" after a failed read too.
+  const semestersQuery = useSemesters();
+  const refresh = useRefetchAll([viewerQuery, entriesQuery, semestersQuery]);
 
   const rows = useMemo(
     () => selectServiceEntryRows(entriesQuery.data),
@@ -249,8 +253,10 @@ function createStyles(tokens: SignetTokens) {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
     },
+    // Title, not headline: three across a 375pt phone leave each figure about
+    // 95pt, and "12h 30m" at the 24pt headline is about 101pt.
     statValue: {
-      ...typeRole(tokens.typography.role.headline),
+      ...typeRole(tokens.typography.role.title),
       color: tokens.color.text.foreground,
       fontVariant: ["tabular-nums"],
     },

@@ -2,6 +2,7 @@
 
 import {
   drawsRank,
+  tieWords,
   type MemberAvatarTint,
   type MemberProfile,
 } from "@repo/hooks";
@@ -12,7 +13,7 @@ import {
   AvatarPresenceDot,
   CustomStatusLine,
 } from "@/components/members/presence-dot";
-import { OWN_STANDING_ROW } from "@/components/members/own-standing";
+import { ADDRESSED_ROW } from "@/components/shared/addressed-row";
 import {
   dashboardCheckboxHitAreaClassName,
   dashboardTableCheckboxClassName,
@@ -38,6 +39,8 @@ export interface MemberFacts {
   standing: boolean;
   /** The viewer's own tile, marked on a standing. */
   isViewer: boolean;
+  /** How many share the member's place (1 alone, 0 unranked). */
+  tied: number;
   /** The viewer's own tile under a standings sort, which wears the accent. */
   ownStanding: boolean;
   status: PresenceStatus | null;
@@ -113,7 +116,8 @@ export function MemberGrid({
               gridTileFrameClassName,
               // The row's selected fill, on the tile; else your own tile on
               // a standing, as the list marks your row.
-              selected ? "bg-popover" : facts.ownStanding && OWN_STANDING_ROW,
+              selected && "bg-popover",
+              !selected && facts.ownStanding && ADDRESSED_ROW,
             )}
           >
             <button
@@ -185,6 +189,9 @@ export function MemberGrid({
                   // A tie's place once, on its first tile, as the list draws it.
                   drawsRank(facts.rank, previousRank) ? `#${facts.rank}` : null,
                   facts.figure,
+                  drawsRank(facts.rank, previousRank)
+                    ? tieWords(facts.tied)
+                    : null,
                   !facts.standing && facts.joined
                     ? `joined ${facts.joined}`
                     : null,

@@ -271,11 +271,26 @@ export function drawsRank(
   return rank !== null && rank !== previousRank;
 }
 
+/**
+ * A shared place in words, the one wording every surface uses (#5579):
+ * `tieWords` is what a row or a place shows beside the number ("11 tied"),
+ * `tieSpoken` what a screen reader hears after it ("tied with 10 others").
+ * Both `null` for a place held alone.
+ */
+export function tieWords(tied: number): string | null {
+  return tied > 1 ? `${tied} tied` : null;
+}
+
+export function tieSpoken(tied: number): string | null {
+  const others = tied - 1;
+  return others > 0
+    ? `tied with ${others} ${others === 1 ? "other" : "others"}`
+    : null;
+}
+
 /** A ranked row's words for a screen reader: "ranked 3, tied with 10 others". */
 export function rankSpoken(rank: number | null, tied: number): string | null {
   if (rank === null) return null;
-  const others = tied - 1;
-  return others > 0
-    ? `ranked ${rank}, tied with ${others} ${others === 1 ? "other" : "others"}`
-    : `ranked ${rank}`;
+  const tie = tieSpoken(tied);
+  return tie ? `ranked ${rank}, ${tie}` : `ranked ${rank}`;
 }

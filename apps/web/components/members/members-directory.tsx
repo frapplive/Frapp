@@ -28,6 +28,7 @@ import {
   DEFAULT_STANDINGS_WINDOW,
   drawsRank,
   rankSpoken,
+  tieWords,
   useStandings,
   type StandingsMetric,
   useAlumni,
@@ -87,7 +88,7 @@ import {
   type MemberPopoutAnchor,
 } from "@/components/chat/member-popout";
 import { MemberGrid } from "@/components/members/member-grid";
-import { OWN_STANDING_ROW } from "@/components/members/own-standing";
+import { ADDRESSED_ROW } from "@/components/shared/addressed-row";
 import { useListLayout } from "@/lib/list-layout";
 import { useNetwork } from "@/lib/providers/network-provider";
 import {
@@ -991,10 +992,11 @@ export function MembersDirectory() {
       className,
       figure,
       rank,
+      tied,
       standing,
       isViewer,
-      // Your own row on a standing wears the accent (`foundations.md` §
-      // Where the accent goes, 8): your place found at a glance.
+      // Your own row on a standing wears the accent (`ADDRESSED_ROW`,
+      // `foundations.md` § Where the accent goes, 8): your place at a glance.
       ownStanding: isViewer && standing,
       status,
       customLine,
@@ -1445,6 +1447,7 @@ export function MembersDirectory() {
                   className,
                   figure,
                   rank,
+                  tied,
                   standing,
                   isViewer,
                   ownStanding,
@@ -1467,7 +1470,8 @@ export function MembersDirectory() {
                       // `--card-hover` hover so a control inside the row still
                       // lifts, with the checked box and the "N selected" bar
                       // carrying the selection.
-                      selected ? "bg-popover" : ownStanding && OWN_STANDING_ROW,
+                      selected && "bg-popover",
+                      !selected && ownStanding && ADDRESSED_ROW,
                     )}
                   >
                     <label
@@ -1635,6 +1639,11 @@ export function MembersDirectory() {
                           )}
                         >
                           {figure}
+                          {/* The tie once, on the row that carries its
+                              place (#5579). */}
+                          {drawsRank(rank, previousRank) && tieWords(tied)
+                            ? ` · ${tieWords(tied)}`
+                            : null}
                         </span>
                       ) : null}
                     </button>

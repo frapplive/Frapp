@@ -61,6 +61,7 @@ import {
   useHolidayFlairOn,
 } from "@/components/chat/holiday-flair";
 import { SkeletonBlock } from "@/components/state-block";
+import { AddressedHighlight } from "@/components/addressed-highlight";
 import { useRaisedSurfaces } from "@/lib/surfaces";
 import { AlertGlyph } from "@/components/control-glyphs";
 import { PinGlyph } from "@/components/documents/document-glyphs";
@@ -433,7 +434,7 @@ export function MessageRowFrame({
   const { tokens } = useFrappTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
   // A row that @-mentions the viewer wears the chapter accent the way Discord
-  // marks one (components.md §11, see `MentionHighlight`). The list is the
+  // marks one (components.md §11, see `AddressedHighlight`). The list is the
   // server's (`chat_messages.mentions`), the same set the notifier used. A
   // viewer's own message lights up too when it reaches them (their own
   // `@here`, a role they hold), as on Discord (Paul, 2026-11-13).
@@ -517,7 +518,7 @@ export function MessageRowFrame({
       {flag?.important ? (
         <ImportantHighlight style={styles.mentionHighlight} />
       ) : mentionsViewer ? (
-        <MentionHighlight style={styles.mentionHighlight} />
+        <AddressedHighlight testID="message-mentions-viewer" />
       ) : null}
       {quote ? (
         <View style={styles.quoteLine}>
@@ -1369,7 +1370,7 @@ function BubbleRowFrame({
       {flag?.important ? (
         <ImportantHighlight style={styles.mentionHighlight} />
       ) : mentionsViewer ? (
-        <MentionHighlight style={styles.mentionHighlight} />
+        <AddressedHighlight testID="message-mentions-viewer" />
       ) : null}
       {startsRun ? null : (
         // A follow-on's handle, as cozy's gutter is: who sent it and when,
@@ -1640,26 +1641,6 @@ function DeliveryLine({
       return _never;
     }
   }
-}
-
-/**
- * The fill behind a row that @-mentions the viewer: the chapter's
- * accent-subtle (step 3) with a 2pt accent bar on its leading edge, as
- * Discord marks a ping. Its own component for the reason `AccentText` gives:
- * only a row that mentions the viewer calls `useChapterBranding()`.
- */
-function MentionHighlight({ style }: { style: StyleProp<ViewStyle> }) {
-  const { accentSubtle, accentPrimary } = useChapterBranding();
-  return (
-    <View
-      testID="message-mentions-viewer"
-      pointerEvents="none"
-      style={[
-        style,
-        { backgroundColor: accentSubtle, borderLeftColor: accentPrimary },
-      ]}
-    />
-  );
 }
 
 /**

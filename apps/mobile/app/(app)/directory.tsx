@@ -22,6 +22,7 @@ import {
   DEFAULT_STANDINGS_WINDOW,
   drawsRank,
   rankSpoken,
+  tieWords,
   type MemberAvatarTint,
   type StandingsMetric,
 } from "@repo/hooks";
@@ -64,7 +65,7 @@ import {
   FloatingCreateButton,
 } from "@/components/floating-create-button";
 import { gutterBleed, usePressFeedback } from "@/components/list-section";
-import { useChapterBranding } from "@/lib/chapter-branding";
+import { AddressedHighlight } from "@/components/addressed-highlight";
 import { InlineNote } from "@/components/inline-note";
 import { screenTitleStyle } from "@/components/screen-shell";
 import {
@@ -980,17 +981,10 @@ export function MemberRow({
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const feedback = usePressFeedback();
-  const { accentPrimary, accentSubtle } = useChapterBranding();
   // Your own row on a standing wears the accent (#5579; `foundations.md` §
-  // Where the accent goes, 8): the accent-subtle fill and a 2px accent bar on
-  // its leading edge, chat's mark for a message that addresses you.
-  const ownRow = standing?.isViewer
-    ? {
-        backgroundColor: accentSubtle,
-        borderLeftWidth: 2,
-        borderLeftColor: accentPrimary,
-      }
-    : null;
+  // Where the accent goes, 8): chat's mark for a message that addresses you.
+  const ownRow = !!standing?.isViewer;
+  const [pressed, setPressed] = useState(false);
 
   return (
     <Pressable
@@ -1007,10 +1001,16 @@ export function MemberRow({
       android_ripple={onPress ? feedback.ripple : undefined}
       style={({ pressed }) => [
         styles.row,
-        ownRow,
         onPress && !ownRow ? feedback.lift(pressed) : null,
       ]}
+      // The own row's press feedback is its mark dimming (`AddressedHighlight`):
+      // the surface lift would paint over the accent.
+      onPressIn={ownRow ? () => setPressed(true) : undefined}
+      onPressOut={ownRow ? () => setPressed(false) : undefined}
     >
+      {ownRow ? (
+        <AddressedHighlight pressed={pressed} testID="directory-own-row" />
+      ) : null}
       {standing ? (
         <Text style={styles.rowRank}>
           {standing.showsRank ? `#${standing.rank}` : ""}
@@ -1059,6 +1059,10 @@ export function MemberRow({
           ]}
         >
           {standing.figure}
+          {/* The tie once, on the row that carries its place (#5579). */}
+          {standing.showsRank && tieWords(standing.tied)
+            ? ` · ${tieWords(standing.tied)}`
+            : null}
         </Text>
       ) : null}
       {reach ? (

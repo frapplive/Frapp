@@ -110,6 +110,13 @@ describe("MyPointsPanel: your points on your Profile (#5950)", () => {
     );
   });
 
+  it("says a shared place once, with how many share it (#5579)", () => {
+    mocks.standing = { points: { total: 25, rank: 3, tied: 11, ranked: 23 } };
+    render(<MyPointsPanel onClose={() => {}} />);
+    expect(screen.getByText("#3")).toBeInTheDocument();
+    expect(screen.getByText(/of 23 · 11 tied/)).toBeInTheDocument();
+  });
+
   it("draws no place for a member with nothing this semester", () => {
     mocks.standing = { points: { total: 0, rank: 24, tied: 1, ranked: 24 } };
     render(<MyPointsPanel onClose={() => {}} />);

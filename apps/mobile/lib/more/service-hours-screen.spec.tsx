@@ -121,7 +121,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRequestServiceProofUploadUrl: () => ({ mutateAsync: requestProofUrl }),
   // This semester's first day; `null` is a chapter that never rolled over.
   useServiceSemesterStart: () => semesterStart.value,
+  useSemesters: () => semestersRead,
 }));
+
+const semestersRefetch = vi.fn(() => Promise.resolve());
+const semestersRead = { refetch: semestersRefetch };
 
 const semesterStart = vi.hoisted(() => ({
   value: {
@@ -445,6 +449,8 @@ describe("Service hours pull to refresh (#3385)", () => {
     await pull(tree);
     expect(viewerRefetch).toHaveBeenCalledWith({ cancelRefetch: true });
     expect(entriesRefetch).toHaveBeenCalledWith({ cancelRefetch: true });
+    // This semester's read, so a failed "This semester" can be retried (#5579).
+    expect(semestersRefetch).toHaveBeenCalledWith({ cancelRefetch: true });
     act(() => tree.unmount());
   });
 

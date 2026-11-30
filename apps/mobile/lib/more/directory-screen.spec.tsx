@@ -232,7 +232,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 // The back row paints the chapter accent; its value is back-row.spec.tsx's.
 vi.mock("@/lib/chapter-branding", () => ({
-  useChapterBranding: () => ({ accent: "#CB9FFF" }),
+  useChapterBranding: () => ({
+    accent: "#CB9FFF",
+    accentPrimary: "#CB9FFF",
+    accentSubtle: "#2A2235",
+  }),
 }));
 
 // Stubbed so the header needs none of the chapter-branding hooks they call.
@@ -1568,6 +1572,43 @@ describe("s13's rows, profile and quiet chips (#5568)", () => {
     expect(
       inHeader(tree, (element) => element.props.label === "Add roles"),
     ).toMatchObject({ quiet: true });
+  });
+
+  it("marks the viewer's own row with the addressed overlay, its content unmoved (#5579)", () => {
+    const standing: RowStanding = {
+      rank: 1,
+      tied: 2,
+      showsRank: true,
+      figure: "12 points",
+      period: "This semester",
+      isViewer: true,
+    };
+    const own = renderNode(
+      <MemberRow row={row(1)} standing={standing} onPress={vi.fn()} />,
+    );
+    expect(
+      own.root.findAllByProps({ testID: "directory-own-row" }),
+    ).not.toHaveLength(0);
+    // The tie said once, beside the total of the row that carries the place.
+    const text = JSON.stringify(own.toJSON());
+    expect(text).toContain("#1");
+    expect(text).toContain(" · 2 tied");
+
+    const other = renderNode(
+      <MemberRow
+        row={row(2)}
+        standing={{ ...standing, isViewer: false, showsRank: false }}
+        onPress={vi.fn()}
+      />,
+    );
+    expect(
+      other.root.findAllByProps({ testID: "directory-own-row" }),
+    ).toHaveLength(0);
+    const otherText = JSON.stringify(other.toJSON());
+    expect(otherText).not.toContain('"#1"');
+    // Drawn once; the row still says the tie aloud.
+    expect(otherText).not.toContain(" · 2 tied");
+    expect(otherText).toContain("tied with 1 other");
   });
 
   it("names a row with its member's words", () => {

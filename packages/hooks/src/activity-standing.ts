@@ -5,6 +5,7 @@ import type { components } from "@repo/api-sdk";
 import { formatMinutesRounded } from "@repo/formatting";
 import { localWeekStart } from "@repo/validation";
 import { createChapterQueryKeys } from "./chapter-query-keys";
+import { tieSpoken, tieWords } from "./standings";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 export type ActivityStanding = components["schemas"]["ActivityStandingDto"];
@@ -119,20 +120,16 @@ export function standingPlace(points: {
   const { total, rank, ranked } = points;
   if (rank === null || total <= 0) return null;
   const sharing = points.tied ?? 1;
-  const tied = sharing > 1 ? `${sharing} tied` : null;
+  const tied = tieWords(sharing);
+  const tie = tieSpoken(sharing);
   const place = `#${rank}`;
   const of = `of ${ranked}`;
-  const others = sharing - 1;
   return {
     place,
     of,
     tied,
     text: tied ? `${place} ${of} · ${tied}` : `${place} ${of}`,
-    spoken: `ranked ${rank} of ${ranked}${
-      others > 0
-        ? `, tied with ${others} ${others === 1 ? "other" : "others"}`
-        : ""
-    }`,
+    spoken: `ranked ${rank} of ${ranked}${tie ? `, ${tie}` : ""}`,
   };
 }
 
