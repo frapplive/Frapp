@@ -445,8 +445,8 @@ export interface ChannelListProps {
    */
   reorder?: ChannelReorderControls;
   /**
-   * New channel from the rail (#3838, Shawn 2026-11-11), for a member with
-   * `channels:manage`: a + beside the Channels heading and each category's,
+   * New channel from the rail (#3838, Shawn 2026-11-11), for a member who can
+   * make a channel (`canCreateChannel`, #5849): a + beside the Channels heading and each category's,
    * as Discord and Slack draw it. `categoryId` is the heading's category,
    * null for the default Channels group. Absent, no heading offers it.
    */

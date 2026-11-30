@@ -97,8 +97,8 @@ export const CHAT_REPORT_QUEUE_PERMISSIONS = [
  * `channels:manage`. **The one spelling** for every New channel door, so none
  * offers a form that fails on save: web's rail heading "+" (`chat-shell.tsx`)
  * and Chat settings' New channel button (`chat-admin-page.tsx`), and the
- * phone's Chat home "+" and Chapter settings → New channel
- * (`apps/mobile/lib/chat/create-channel.ts`).
+ * phone's Chat home "+" (`apps/mobile/app/(app)/(tabs)/index.tsx`) and
+ * Chapter settings → New channel (`apps/mobile/lib/more/chapter-settings.ts`).
  */
 export const CREATE_CHANNEL_PERMISSIONS = [
   "channels:create",
