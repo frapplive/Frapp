@@ -41,7 +41,8 @@ const ContextMenuTrigger = ContextMenuPrimitive.Trigger;
 
 /**
  * Space a phone menu keeps from the screen's edges, in CSS pixels: the
- * dashboard's 8px gutter step.
+ * dashboard's 8px gutter step. A press nearer the edge than this gets less,
+ * since Radix never slides the menu off the point pressed.
  */
 const PHONE_MENU_EDGE = 8;
 

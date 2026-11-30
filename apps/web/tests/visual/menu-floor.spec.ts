@@ -39,13 +39,20 @@ import { signInAsDemoPresident } from "./demo-sign-in";
  */
 
 const FLOOR = 375;
+/** The gap a phone's right-click menu keeps from the screen's edges. */
+const PHONE_MENU_EDGE = 8;
 const SIGN_IN = process.env.MENU_FLOOR_SIGN_IN === "1";
-/** Each open menu's left and right edges, in CSS pixels. */
+/** Each open menu's edges, in CSS pixels. */
 function menuEdges(page: Page) {
   return page.locator('[role="menu"]').evaluateAll((menus) =>
     menus.map((menu) => {
       const box = menu.getBoundingClientRect();
-      return { left: box.left, right: box.right };
+      return {
+        left: box.left,
+        right: box.right,
+        top: box.top,
+        bottom: box.bottom,
+      };
     }),
   );
 }
@@ -133,9 +140,10 @@ test.describe("a right-click menu holds a 375px screen", () => {
     const row = page
       .getByRole("listitem")
       .filter({ has: page.getByRole("button", { name: /^More for / }) })
-      .filter({ visible: true })
-      .first();
-    await expectMenusOnScreen(page, row);
+      .filter({ visible: true });
+    await expectMenusOnScreen(page, row.first());
+    // The last row sits low enough that the menu flips above the press.
+    await expectMenusOnScreen(page, row.last());
   });
 });
 
@@ -158,9 +166,13 @@ test.describe("a right-click menu opens at the pointer on a wide screen", () => 
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
     await page.mouse.click(x, y, { button: "right" });
-    const corner = await page
-      .locator('[role="menu"]')
-      .evaluate((menu) => menu.getBoundingClientRect());
+    const menu = page.locator('[role="menu"]');
+    // Beside the pointer, not below it as at phone widths.
+    await expect(menu).toHaveAttribute("data-side", "right");
+    await settle(page);
+    const corner = await menu.evaluate((element) =>
+      element.getBoundingClientRect(),
+    );
     // Radix sets the menu 2px beside the pointer.
     expect(Math.abs(corner.left - x)).toBeLessThanOrEqual(4);
     expect(Math.abs(corner.top - y)).toBeLessThanOrEqual(4);
@@ -193,7 +205,8 @@ async function expectMenusOnScreen(page: Page, row: Locator) {
       }
       await expect(page.getByRole("menu")).toBeVisible({ timeout: 1_000 });
     }).toPass({ timeout: 15_000 });
-    await expectOneMenuOnScreen(page);
+    // Every press is at least 8px in, so the menu keeps the full gutter.
+    await expectOneMenuOnScreen(page, PHONE_MENU_EDGE);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
   }
@@ -208,11 +221,30 @@ async function dismissDialogs(page: Page) {
   }
 }
 
-async function expectOneMenuOnScreen(page: Page) {
+/**
+ * Waits for the open menu's zoom-in to finish and for Radix to have placed
+ * it: until then it measures short, or sits parked above the screen.
+ */
+async function settle(page: Page) {
+  const menu = page.locator('[role="menu"]').last();
+  await menu.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
+  await expect
+    .poll(() => menu.evaluate((element) => element.getBoundingClientRect().top))
+    .toBeGreaterThanOrEqual(0);
+}
+
+/** One menu open, `edge` px or more inside the screen on every side. */
+async function expectOneMenuOnScreen(page: Page, edge = 0) {
+  await settle(page);
   const menus = await menuEdges(page);
+  const height = page.viewportSize()?.height ?? 0;
   expect(menus.length).toBe(1);
   for (const menu of menus) {
-    expect(menu.left).toBeGreaterThanOrEqual(0);
-    expect(menu.right).toBeLessThanOrEqual(FLOOR);
+    expect(menu.left).toBeGreaterThanOrEqual(edge);
+    expect(menu.right).toBeLessThanOrEqual(FLOOR - edge);
+    expect(menu.top).toBeGreaterThanOrEqual(0);
+    expect(menu.bottom).toBeLessThanOrEqual(height);
   }
 }
