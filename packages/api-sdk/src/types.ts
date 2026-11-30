@@ -5944,6 +5944,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/desktop/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest desktop installer for each kind of computer */
+        get: operations["DesktopDownloadController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/desktop/downloads/{platform}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest desktop installer for a platform: redirects to a time-limited download link */
+        get: operations["DesktopDownloadController_download_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/channels/{channelId}/polls": {
         parameters: {
             query?: never;
@@ -14350,6 +14384,22 @@ export interface components {
         };
         ResolveFrappLinksResponseDto: {
             links: components["schemas"]["FrappLinkResolvedDto"][];
+        };
+        DesktopDownloadDto: {
+            /**
+             * @description The version, like `0.2.0`
+             * @example 0.2.0
+             */
+            version: string;
+            /**
+             * @description The installer's file name. `GET /v1/desktop/downloads/{platform}` redirects to it.
+             * @example Frapp-Setup-0.2.0.exe
+             */
+            file: string;
+        };
+        DesktopDownloadsDto: {
+            windows: components["schemas"]["DesktopDownloadDto"] | null;
+            mac: components["schemas"]["DesktopDownloadDto"] | null;
         };
         CreatePollDto: {
             /** @description Poll question */
@@ -30675,6 +30725,77 @@ export interface operations {
                 content?: never;
             };
             /** @description Not a file a release publishes */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This API cannot reach the releases bucket */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    DesktopDownloadController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopDownloadsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    DesktopDownloadController_download_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: "windows" | "mac";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The download link, in `Location` */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No version has been released to everyone on this platform */
             404: {
                 headers: {
                     [name: string]: unknown;

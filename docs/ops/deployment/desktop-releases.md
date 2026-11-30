@@ -17,6 +17,7 @@ The chapter lives on staging, so the app its members install is **Frapp Staging*
 | Files | `Frapp-Staging-Setup-<v>.exe`, `Frapp-Staging-<v>-universal.dmg`, `Frapp-Staging-<v>-universal-mac.zip` | `Frapp-Setup-<v>.exe`, `Frapp-<v>-universal.dmg`, `Frapp-<v>-universal-mac.zip` |
 | Bucket | `gs://frapp-live-downloads-staging`, nonprod project | `gs://frapp-live-downloads`, prod project |
 | Update address | `https://api-staging.frapp.live/v1/desktop/updates` | `https://api.frapp.live/v1/desktop/updates` |
+| Download address (always the newest version on `latest`; what the web app's Get the desktop app bar and any shared link use, #6423) | `https://api-staging.frapp.live/v1/desktop/downloads/windows`, `.../mac` | `https://api.frapp.live/v1/desktop/downloads/windows`, `.../mac` |
 | Package name (Windows install folder, update download folder) | `frapp-staging` | `frapp` |
 | GitHub environment for `publish` and `point` | `staging` | `production` (Paul approves) |
 

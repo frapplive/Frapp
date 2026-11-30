@@ -338,6 +338,16 @@ Store-facing wording: Paul approves it.
 | Shown | `Frapp works best in the app` | `Chat, events and check-in on your phone, with notifications. The app is in beta, so if the store says it isn't available yet, keep using Frapp here.` Then `Get the app` and `Open the app`. |
 | Close button | — | Labelled `Dismiss the Get the app suggestion` for a screen reader. |
 
+### Get the desktop app (dashboard, computers)
+
+The line under the top bar in a browser on a computer ([`web-dashboard/README.md` § Get the desktop app (computers)](../web-dashboard/README.md#get-the-desktop-app-computers), #6423). On staging the app is named `Frapp Staging`.
+
+| State | Line | Button |
+|---|---|---|
+| Windows | `See unread messages on your taskbar and get notifications with the Frapp desktop app.` | `Download for Windows` |
+| Mac | `See unread messages on your Dock and get notifications with the Frapp desktop app.` | `Download for Mac` |
+| Close button | — | Labelled `Dismiss the Get the desktop app suggestion` for a screen reader. |
+
 ### Events (dashboard)
 
 | State | Title | Description |

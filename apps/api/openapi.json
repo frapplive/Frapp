@@ -20126,6 +20126,82 @@
         ]
       }
     },
+    "/v1/desktop/downloads": {
+      "get": {
+        "operationId": "DesktopDownloadController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopDownloadsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The newest desktop installer for each kind of computer",
+        "tags": [
+          "Desktop updates"
+        ]
+      }
+    },
+    "/v1/desktop/downloads/{platform}": {
+      "get": {
+        "operationId": "DesktopDownloadController_download_v1",
+        "parameters": [
+          {
+            "name": "platform",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "windows",
+                "mac"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "The download link, in `Location`"
+          },
+          "404": {
+            "description": "No version has been released to everyone on this platform"
+          },
+          "503": {
+            "description": "This API cannot reach the releases bucket"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The newest desktop installer for a platform: redirects to a time-limited download link",
+        "tags": [
+          "Desktop updates"
+        ]
+      }
+    },
     "/v1/channels/{channelId}/polls": {
       "post": {
         "operationId": "PollController_createPoll_v1",
@@ -44445,6 +44521,52 @@
         },
         "required": [
           "links"
+        ]
+      },
+      "DesktopDownloadDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The version, like `0.2.0`",
+            "example": "0.2.0"
+          },
+          "file": {
+            "type": "string",
+            "description": "The installer's file name. `GET /v1/desktop/downloads/{platform}` redirects to it.",
+            "example": "Frapp-Setup-0.2.0.exe"
+          }
+        },
+        "required": [
+          "version",
+          "file"
+        ]
+      },
+      "DesktopDownloadsDto": {
+        "type": "object",
+        "properties": {
+          "windows": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DesktopDownloadDto"
+              }
+            ]
+          },
+          "mac": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DesktopDownloadDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "windows",
+          "mac"
         ]
       },
       "CreatePollDto": {

@@ -72,6 +72,10 @@ const PUBLIC_ROUTES: Record<string, string> = {
     "Discord's OAuth redirect; the signed state parameter binds it to the officer who started it.",
   'CalendarFeedFetchController.fetch':
     "A calendar app fetches a member's .ics feed; the 256-bit token in the query is the credential, checked in the service.",
+  'DesktopDownloadController.download':
+    'The link a person follows to install the desktop app (#6423), opened from a browser with no session; it redirects to a time-limited link for the newest installer, the file anyone may download.',
+  'DesktopDownloadController.list':
+    "What the web app's Get the desktop app bar reads (#6423); it says only which version's installer is out for each kind of computer.",
   'DesktopUpdateController.file':
     "The desktop app's updater asks before anyone signs in (#4843); it redirects to a time-limited link for a release file, the installer anyone may download, and only for the file names a release publishes.",
   'GoogleCalendarCallbackController.callback':
