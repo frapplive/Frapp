@@ -319,14 +319,17 @@ export const AddPhotosSheet = forwardRef<
               <View style={styles.footerRoom} />
             )
           }
-          contentContainerStyle={[
+          // One flat object: the sheet library passes this array to
+          // `StyleSheet.compose`, which takes two styles and throws on a
+          // third on web (on a device it drops it, so `dimmed` never showed).
+          contentContainerStyle={StyleSheet.flatten([
             styles.body,
             // A channel's grid takes the whole height at once, rather than
             // growing a row at a time as its pages land; the sheet stops at
             // its top inset either way.
             channelGrid ? { minHeight: windowHeight } : null,
             sending ? styles.dimmed : null,
-          ]}
+          ])}
           onEndReachedThreshold={0.5}
           onEndReached={() => {
             if (

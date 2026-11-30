@@ -188,11 +188,14 @@ describe("Add photos (#6263)", () => {
     const tree = render();
     const modal = () => tree.root.findByType("BottomSheetModal" as never);
     const list = () => tree.root.findByType("BottomSheetFlatList" as never);
-    const minHeight = () =>
-      Object.assign(
-        {},
-        ...(list().props.contentContainerStyle as object[]).filter(Boolean),
-      ).minHeight as number | undefined;
+    // One flat object, never an array: the sheet library hands it to
+    // `StyleSheet.compose`, which throws on a third style.
+    const style = () =>
+      list().props.contentContainerStyle as { minHeight?: number };
+    const minHeight = () => {
+      expect(Array.isArray(style())).toBe(false);
+      return style().minHeight;
+    };
     expect(modal().props.enableDynamicSizing).toBe(true);
     expect(modal().props.snapPoints).toBeUndefined();
     expect(minHeight()).toBeUndefined();
