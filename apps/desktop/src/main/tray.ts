@@ -1,4 +1,4 @@
-import { Menu, nativeImage, Tray, type MenuItemConstructorOptions } from "electron";
+import { app, Menu, nativeImage, Tray, type MenuItemConstructorOptions } from "electron";
 import { openAtLoginItem } from "./menu";
 
 /**
@@ -13,17 +13,17 @@ export function createTray(options: {
 }): { rebuild: () => void } {
   const icon = nativeImage.createFromPath(options.iconPath).resize({ width: 16, height: 16 });
   const tray = new Tray(icon);
-  tray.setToolTip("Frapp");
+  tray.setToolTip(app.getName());
   const rebuild = (): void => {
     const loginItem = openAtLoginItem(options.onChange);
     const updateItems = options.updateItems();
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: "Open Frapp", click: () => options.showWindow() },
+        { label: `Open ${app.getName()}`, click: () => options.showWindow() },
         ...(loginItem ? [{ type: "separator" } as const, loginItem] : []),
         ...(updateItems.length > 0 ? [{ type: "separator" } as const, ...updateItems] : []),
         { type: "separator" },
-        { role: "quit", label: "Quit Frapp" },
+        { role: "quit", label: `Quit ${app.getName()}` },
       ]),
     );
   };

@@ -14,6 +14,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { CheckGlyph } from "@/components/tasks/task-glyphs";
 import {
@@ -24,8 +25,9 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
  * Settings → Chat messages, on the phone (#3840): the member's chapter-wide
- * chat level, "All messages" or "Mentions and DMs only". Slack's "Mentions &
- * DMs only" and Discord's "Only @mentions" are the same choice. A tap saves
+ * chat level, "Every message" (#6372), "Each channel's default" or "Mentions
+ * and DMs only". Slack's "All new messages" / "Mentions & DMs only" and
+ * Discord's "All Messages" / "Only @mentions" are the same choice. A tap saves
  * and closes; the row behind shows the new level once the server has it.
  */
 export const ChatLevelSheet = forwardRef<
@@ -37,6 +39,7 @@ export const ChatLevelSheet = forwardRef<
 >(function ChatLevelSheet({ level, onPick }, ref) {
   const closeSheet = useSheetClose(ref);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const { tokens } = useFrappTheme();
   const brand = useChapterBranding();
   const styles = createStyles(tokens, brand);
@@ -45,6 +48,7 @@ export const ChatLevelSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}

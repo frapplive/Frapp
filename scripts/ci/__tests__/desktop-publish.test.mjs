@@ -261,20 +261,47 @@ test("the workflow, this script and the API name the same bucket and prefix", ()
   const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
   const api = readFileSync(join(repo, "apps/api/src/domain/constants/desktop-updates.ts"), "utf8");
   const workflow = readFileSync(join(repo, ".github/workflows/desktop-release.yml"), "utf8");
-  const builder = readFileSync(join(repo, "apps/desktop/electron-builder.yml"), "utf8");
+  const builder = readFileSync(join(repo, "apps/desktop/electron-builder.base.yml"), "utf8");
   const controller = readFileSync(join(repo, "apps/api/src/interface/controllers/desktop-update.controller.ts"), "utf8");
-  const bucket = /^export const DESKTOP_RELEASES_BUCKET = '([^']+)';$/m.exec(api)?.[1];
-  assert.ok(bucket, "the API constant names a bucket");
-  assert.match(workflow, new RegExp(`^  DESKTOP_BUCKET: ${bucket}$`, "m"));
   const gcp = readFileSync(join(repo, "scripts/gcp/lib.sh"), "utf8");
-  assert.match(gcp, new RegExp(`^DESKTOP_RELEASES_BUCKET="${bucket}"$`, "m"));
+  // One bucket per environment. The workflow picks by `inputs.environment`,
+  // and anything that isn't production gets staging's.
+  const picked = (name) => {
+    const line = new RegExp(`^  ${name}: \\$\\{\\{ inputs\\.environment == 'production' && '([^']+)' \\|\\| '([^']+)' \\}\\}$`, "m").exec(workflow);
+    assert.ok(line, `the workflow picks ${name} by environment`);
+    return { production: line[1], staging: line[2] };
+  };
+  const buckets = picked("DESKTOP_BUCKET");
+  for (const environment of ["production", "staging"]) {
+    const bucket = new RegExp(`^  ${environment}: '([^']+)',$`, "m").exec(api)?.[1];
+    assert.ok(bucket, `the API constant names ${environment}'s bucket`);
+    assert.equal(buckets[environment], bucket);
+    assert.match(gcp, new RegExp(`^DESKTOP_RELEASES_BUCKET_${environment.toUpperCase()}="${bucket}"$`, "m"));
+  }
+  assert.notEqual(buckets.production, buckets.staging);
   assert.equal(/^export const DESKTOP_RELEASES_PREFIX = '([^']+)';$/m.exec(api)?.[1], PREFIX);
   assert.ok(api.includes(`const RELEASE_FILE = ${SERVED_FILE};`), "the API's file-name rule is SERVED_FILE");
   // Only the release workflow gives a build its update address (an unsigned
   // CI build gets none and never updates), and it is the API route in front
-  // of that bucket.
+  // of that environment's bucket, on the host the Cloud Shell scripts name.
   assert.match(builder, /^publish: null$/m);
-  assert.match(workflow, /^  DESKTOP_UPDATE_URL: https:\/\/api\.frapp\.live\/v1\/desktop\/updates$/m);
+  const urls = picked("DESKTOP_UPDATE_URL");
+  for (const environment of ["production", "staging"]) {
+    const host = new RegExp(`^GCP_${environment.toUpperCase()}_HOST="([^"]+)"$`, "m").exec(gcp)?.[1];
+    assert.equal(urls[environment], `https://${host}/v1/desktop/updates`);
+  }
+  // Each app is packaged from its own file, under the name and id that file
+  // gives it (apps/desktop/src/shared/variant.spec.ts holds those to the app).
+  const configs = picked("DESKTOP_BUILDER_CONFIG");
+  const names = picked("DESKTOP_APP_NAME");
+  const ids = picked("DESKTOP_APP_ID");
+  const installers = picked("DESKTOP_INSTALLER_PREFIX");
+  for (const environment of ["production", "staging"]) {
+    const packaging = readFileSync(join(repo, "apps/desktop", configs[environment]), "utf8");
+    assert.match(packaging, new RegExp(`^productName: ${names[environment]}$`, "m"));
+    assert.match(packaging, new RegExp(`^appId: ${ids[environment].replaceAll(".", "\\.")}$`, "m"));
+    assert.match(packaging, new RegExp(`^  artifactName: ${installers[environment]}\\$\\{version\\}\\.\\$\\{ext\\}$`, "m"));
+  }
   assert.match(controller, /@Controller\(['"]desktop\/updates['"]\)/);
 });
 

@@ -274,6 +274,28 @@ export function SheetHeader({
   );
 }
 
+/**
+ * How far below the top of the screen any sheet may reach, for
+ * `BottomSheetModal`'s `topInset`: the status bar plus a sliver, so the screen
+ * behind still shows above the rounded corners and the sheet reads as
+ * something to swipe away.
+ *
+ * Every sheet passes it, not only the tall ones. A sheet sized to its content
+ * grows with that content, and with no inset a long form (Edit event, with an
+ * agenda) reached y=0: its header, Discard and Save sat under the clock and
+ * the battery and couldn't be tapped (#6303). gorhom caps a sheet's height,
+ * dynamic sizing included, at its container less this inset, and raising a
+ * sheet with the keyboard stops there too. It also measures a percentage
+ * detent against that smaller container, so a `"60%"` sheet is 60% of the
+ * screen below the inset, about 40pt shorter on a notched iPhone than 60% of
+ * the whole screen. `lib/sheet-scrim.spec.ts` fails the build on a sheet that
+ * leaves it out.
+ */
+export function useSheetTopInset(): number {
+  const { tokens } = useFrappTheme();
+  return useSafeAreaInsets().top + tokens.spacing.sm;
+}
+
 const TALL_SHEET_SNAP_POINTS = ["100%"];
 
 /**
@@ -291,16 +313,14 @@ const TALL_SHEET_SNAP_POINTS = ["100%"];
  * grabber still drags it away.
  */
 export function useTallSheetProps() {
-  const { tokens } = useFrappTheme();
+  const topInset = useSheetTopInset();
   return {
     snapPoints: TALL_SHEET_SNAP_POINTS,
     // Snap points alone don't turn dynamic sizing off in @gorhom v5: it
     // defaults on and adds a content-height detent below 100%, so a short
     // body would open the sheet short.
     enableDynamicSizing: false,
-    // The status bar plus a sliver, so the screen behind still shows above
-    // the rounded corners and the sheet reads as something to swipe away.
-    topInset: useSafeAreaInsets().top + tokens.spacing.sm,
+    topInset,
   } as const;
 }
 

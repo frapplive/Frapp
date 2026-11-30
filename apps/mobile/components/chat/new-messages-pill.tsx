@@ -15,7 +15,8 @@ const HEIGHT = 36;
  * The way to a channel's first unread message while its divider is off screen
  * (#6052), as Discord's and Slack's threads draw it: "12 new messages" with an
  * arrow toward the divider, and Mark as read beside it. Centred over the top of
- * the list, so it reserves no height and nothing under it moves; the jump to
+ * the list, under the floating day (`ThreadTopFloat` places both), so it
+ * reserves no height and nothing under it moves; the jump to
  * the newest message keeps the bottom-right corner (`JumpToLatestButton`), so
  * the two never sit on each other. Web's is `components/chat/new-messages-pill.tsx`.
  *
@@ -87,10 +88,6 @@ function createStyles(tokens: SignetTokens) {
   });
   return StyleSheet.create({
     wrap: {
-      position: "absolute",
-      top: tokens.spacing.sm,
-      left: 0,
-      right: 0,
       alignItems: "center",
     },
     pill: {

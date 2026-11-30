@@ -51,6 +51,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   type GuardedSheetHandle,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { selectChannels } from "@/lib/chat/channel-list";
@@ -127,6 +128,7 @@ export interface ForwardSheetProps {
 export const ForwardSheet = forwardRef<GuardedSheetHandle, ForwardSheetProps>(
   function ForwardSheet({ target, nameFor, viewerId }, ref) {
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     // The menu's dismiss on a deleted message is guarded (#3795, #5173); the
     // sheet's own close, on Send or a screen reader's escape, runs only while
     // it is up, so it stays on the modal.
@@ -137,6 +139,7 @@ export const ForwardSheet = forwardRef<GuardedSheetHandle, ForwardSheetProps>(
       <BottomSheetModal
         ref={modalRef}
         stackBehavior="replace"
+        topInset={sheetTopInset}
         enableDynamicSizing={false}
         snapPoints={FORWARD_SNAP_POINTS}
         keyboardBehavior="interactive"

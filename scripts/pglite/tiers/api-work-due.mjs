@@ -74,6 +74,9 @@ console.log("\n=== Functional: api_work_due wakes staging only for due work (#61
       ["the same event once its reminder is claimed", event(", is_mandatory", ", true") + eventClaim, false],
       ["an optional event saved with an empty role list", event(", is_mandatory, required_role_ids, others_invited", ", false, '{}', true"), false],
       ["an event that requires a role", event(", is_mandatory, required_role_ids", `, false, array['${MEMBER}'::uuid]`), true],
+      // #6304: an event that requires only people named one by one.
+      ["an event that requires only a named person", event(", is_mandatory, required_user_ids, others_invited", `, false, array['${USER}'::uuid], false`), true],
+      ["an event that only invites a named person", event(", is_mandatory, optional_user_ids, others_invited", `, false, array['${USER}'::uuid], false`), false],
       ["a mandatory event that invites only listed roles, with none listed", event(", is_mandatory, required_role_ids, others_invited", ", true, '{}', false"), false],
       ["a mandatory event 34 minutes out (window plus lead)", event(", is_mandatory", ", true").replace(at("20 minutes"), at("34 minutes")), true],
       ["a mandatory event 40 minutes out", event(", is_mandatory", ", true").replace(at("20 minutes"), at("40 minutes")), false],

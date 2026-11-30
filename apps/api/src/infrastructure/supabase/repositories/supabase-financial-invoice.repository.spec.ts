@@ -8,6 +8,7 @@ import {
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import { pagedAt, pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for `financial_invoices` — dues. Money makes the read side and
@@ -285,5 +286,29 @@ describe('SupabaseFinancialInvoiceRepository — tenant scope', () => {
       expect(row).toBeNull();
       expect(invoiceA().last_payment_failed_at).toBeNull();
     });
+  });
+});
+
+describe('SupabaseFinancialInvoiceRepository — findByChapter across pages', () => {
+  it('reads every invoice past the server cap, newest first', async () => {
+    const harness = createTenantHarness({
+      tables: {
+        financial_invoices: pagedRows(
+          (n) => ({
+            user_id: USER_SHARED,
+            created_at: pagedAt(n),
+          }),
+          'descending',
+        ),
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseFinancialInvoiceRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findByChapter(CHAPTER_A),
+    );
+
+    expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
   });
 });

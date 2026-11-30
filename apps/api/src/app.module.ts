@@ -26,6 +26,7 @@ import { FrappLinkModule } from './modules/frapp-link/frapp-link.module';
 import { DesktopUpdateModule } from './modules/desktop-update/desktop-update.module';
 import { MeetingDraftModule } from './modules/meeting/meeting-draft.module';
 import { MeetingRecordingModule } from './modules/meeting/meeting-recording.module';
+import { MeetingMinutesFileModule } from './modules/meeting/meeting-minutes-file.module';
 import { MeetingMinutesRequestModule } from './modules/meeting/meeting-minutes-request.module';
 import { MeetingNoMinutesModule } from './modules/meeting/meeting-no-minutes.module';
 import { MeetingDateReminderModule } from './modules/meeting/meeting-date-reminder.module';
@@ -178,6 +179,7 @@ import { validateEnv } from './config/env.validation';
     // the exported contract.
     MeetingDraftModule,
     MeetingRecordingModule,
+    MeetingMinutesFileModule,
     MeetingMinutesRequestModule,
     MeetingNoMinutesModule,
     MeetingDateReminderModule,

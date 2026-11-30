@@ -1,4 +1,17 @@
-import { desktopReleaseObject } from './desktop-updates';
+import { desktopReleaseObject, desktopReleasesBucket } from './desktop-updates';
+
+describe('desktopReleasesBucket', () => {
+  it('gives each deployment its own bucket', () => {
+    expect(desktopReleasesBucket('production')).toBe('frapp-live-downloads');
+    expect(desktopReleasesBucket('staging')).toBe(
+      'frapp-live-downloads-staging',
+    );
+  });
+
+  it("never names production's bucket outside production", () => {
+    expect(desktopReleasesBucket('local')).toBe('frapp-live-downloads-staging');
+  });
+});
 
 describe('desktopReleaseObject', () => {
   it.each([
@@ -9,6 +22,9 @@ describe('desktopReleaseObject', () => {
     'Frapp-Setup-0.2.0.exe',
     'Frapp-0.2.0-universal.dmg',
     'Frapp-0.2.0-universal-mac.zip',
+    'Frapp-Staging-Setup-0.2.0.exe',
+    'Frapp-Staging-0.2.0-universal.dmg',
+    'Frapp-Staging-0.2.0-universal-mac.zip',
   ])('serves %s from the releases prefix', (file) => {
     expect(desktopReleaseObject(file)).toBe(`desktop/${file}`);
   });

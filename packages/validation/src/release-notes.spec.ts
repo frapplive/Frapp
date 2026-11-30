@@ -83,6 +83,17 @@ describe("RELEASE_NOTES", () => {
       for (const line of note.phone ?? []) expect(line).not.toMatch(/^on your phone\b/i);
     }
   });
+
+  // Each line is a card keyed by its text on all three surfaces (#6278), and a
+  // fold once added one twice (#6217), so it showed twice everywhere.
+  // The dialogs list a day's lines across places, so the check is per entry.
+  it("says each line once in an entry", () => {
+    for (const note of RELEASE_NOTES) {
+      const lines = releaseNoteGroups(note).flatMap((group) => group.lines);
+      const repeated = lines.filter((line, i) => lines.indexOf(line) !== i);
+      expect(repeated, note.date).toEqual([]);
+    }
+  });
 });
 
 describe("releaseNoteLineProblem", () => {

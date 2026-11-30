@@ -53,8 +53,8 @@ a screen that does not exist:
   recent-session list below the timer card, and that is what the screen renders.
 - A weekly study goal. Officers set one for everyone, or a different one per
   role, in Chapter settings → Service hours; the week is Sunday to Saturday,
-  local time, as this screen counts it. The week summary reads "4.5 of 6.0
-  hrs" over a meter when the member has one. Rules:
+  local time, as this screen counts it. The week summary reads "4h 30m of
+  6h" over a meter when the member has one (the shared duration format, #5579). Rules:
   [`activity.md` § Goals](activity.md#goals) (#1062).
 
 ## Points Award

@@ -118,6 +118,7 @@ export class EventsAgentTool implements AgentReadTool<Args> {
         event,
         member.role_ids ?? [],
         alumniRoleId,
+        userId,
       );
       const parts = [
         eventHeadline(event, context),

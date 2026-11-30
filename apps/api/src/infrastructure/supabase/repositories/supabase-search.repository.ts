@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
-import type { PagedQueryResult } from '../supabase.utils';
+import { fetchCountedPages, type PagedQueryResult } from '../supabase.utils';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { chunkIds } from '#domain/utils/chunk-ids';
 import type {
@@ -70,7 +70,7 @@ export const BACKWORK_SEARCH_COLUMNS =
   'id, chapter_id, department_id, course_number, professor_id, uploader_id, title, year, semester, assignment_type, assignment_number, document_variant, storage_path, file_hash, is_redacted, tags, created_at, draft_fields, ai_fill_started_at';
 
 export const EVENT_SEARCH_COLUMNS =
-  'id, chapter_id, name, description, location, start_time, end_time, timing, start_date, end_date, is_tentative, calendar_only, point_value, is_mandatory, recurrence_rule, parent_event_id, required_role_ids, optional_role_ids, excluded_role_ids, others_invited, attendance_picks, notes, created_at, check_in_zone, check_in_zone_name, check_in_opens_minutes, created_by, event_type_id, agenda, attachments';
+  'id, chapter_id, name, description, location, start_time, end_time, timing, start_date, end_date, is_tentative, calendar_only, point_value, is_mandatory, recurrence_rule, parent_event_id, required_role_ids, optional_role_ids, excluded_role_ids, required_user_ids, optional_user_ids, excluded_user_ids, others_invited, attendance_picks, notes, created_at, check_in_zone, check_in_zone_name, check_in_opens_minutes, created_by, event_type_id, agenda, attachments';
 
 /**
  * Not `*`: `content_search` is the STORED tsvector `searchMessages` matches on,
@@ -379,23 +379,36 @@ export class SupabaseSearchRepository implements ISearchRepository {
     chapterId: string,
     onlyChannelId?: string,
   ): Promise<SearchChannelAccessRow[]> {
-    const channelQuery = this.supabase
-      .from('chat_channels')
-      .select('id, type, member_ids, who_can_see')
-      .eq('chapter_id', chapterId);
     // Only push the id down when it could actually BE one. `chat_channels.id`
     // is a `uuid` column, so PostgREST rejects a malformed value with 22P02,
-    // thrown below as a `SupabaseQueryError` and so a 500 — which would make
+    // thrown as a `SupabaseQueryError` and so a 500 — which would make
     // `?channelId=general` an error instead of the empty result search's
     // caller documents and the spec promises. A non-uuid simply skips the
     // narrowing, and the caller's own intersection matches nothing and returns
     // empty. The filter is an optimisation; it must never be the thing that
     // decides whether the request succeeds.
-    const { data, error } = (await (onlyChannelId &&
-    UUID_PATTERN.test(onlyChannelId)
-      ? channelQuery.eq('id', onlyChannelId)
-      : channelQuery)) as QueryResult<SearchChannelAccessRow>;
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    const narrowTo =
+      onlyChannelId && UUID_PATTERN.test(onlyChannelId) ? onlyChannelId : null;
+    // Paged, like the channel list (#6269): DMs and group DMs are channels, so
+    // a chapter passes PostgREST's 1000-row cap sooner than its channel list
+    // suggests, and an unpaged read left every channel past the cap out of
+    // search with no error. `id` is unique, so the order is total.
+    const channelQuery = (from: number, to: number, withCount: boolean) => {
+      const query = this.supabase
+        .from('chat_channels')
+        .select(
+          'id, type, member_ids, who_can_see',
+          withCount ? { count: 'exact' } : undefined,
+        )
+        .eq('chapter_id', chapterId);
+      return (narrowTo ? query.eq('id', narrowTo) : query)
+        .order('id', { ascending: true })
+        .range(from, to);
+    };
+    const { rows } = await fetchCountedPages<SearchChannelAccessRow>(
+      channelQuery,
+      { pageSize: 1000 },
+    );
+    return rows;
   }
 }

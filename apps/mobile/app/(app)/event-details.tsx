@@ -1,4 +1,5 @@
 import { describeLoadFailure } from "@repo/hooks/error-copy";
+import { attendancePersonName } from "@repo/hooks/attendance-people";
 import { statusOf } from "@repo/api-sdk";
 import {
   agendaCheckOffOpen,
@@ -44,6 +45,7 @@ import {
   useRoles,
   useEventInvitees,
   useViewerUserId,
+  useMembers,
 } from "@repo/hooks";
 import { attendanceNamesFrom } from "@repo/hooks/attendance-targets";
 import {
@@ -828,6 +830,11 @@ function DetailsSection({
   }, [rows, event, now]);
   // A tier's key reads its name (`tier:<id>`, Paul 2026-11-22).
   const tiersQuery = useRoleTiers();
+  const membersForNames = useMembers();
+  const personName = useMemo(
+    () => attendancePersonName(membersForNames.data),
+    [membersForNames.data],
+  );
   const roleName = useMemo(
     () =>
       attendanceNamesFrom(rolesQuery.data, tiersQuery.data, {
@@ -879,6 +886,7 @@ function DetailsSection({
               {describeAttendance(
                 attendanceFromEvent(event.attendance),
                 roleName,
+                personName,
               )}
             </Text>
             {invitees !== null ? (

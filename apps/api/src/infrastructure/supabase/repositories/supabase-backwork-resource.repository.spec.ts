@@ -10,6 +10,7 @@ import {
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import { pagedAt, pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for `backwork_resources` (backs `use-backwork`).
@@ -474,5 +475,26 @@ describe('SupabaseBackworkResourceRepository — drafts', () => {
       harness.rows('backwork_resources').find((r) => r.id === MINE_A)
         ?.draft_fields,
     ).toEqual({ title: 'My draft' });
+  });
+});
+
+describe('SupabaseBackworkResourceRepository — findByChapter across pages', () => {
+  it('reads every published file past the server cap, newest first', async () => {
+    const harness = createTenantHarness({
+      tables: {
+        backwork_resources: pagedRows(
+          (n) => ({ draft_fields: null, created_at: pagedAt(n) }),
+          'descending',
+        ),
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseBackworkResourceRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findByChapter(CHAPTER_A),
+    );
+
+    expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
   });
 });

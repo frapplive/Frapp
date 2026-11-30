@@ -1986,7 +1986,7 @@ describe("sendMessage — outbox faults (#1718)", () => {
         content: "hi",
         clientMessageId: "c-draft",
       }),
-    ).resolves.toEqual({});
+    ).resolves.toEqual({ sent: expect.objectContaining({ id: "msg-1" }) });
 
     expect(apiClient.POST).toHaveBeenCalledTimes(1);
     expect(onlySendRow(ctx)._status).toBe("confirmed");
@@ -2027,7 +2027,10 @@ describe("sendMessage — outbox faults (#1718)", () => {
 
     await expect(
       sendMessage(ctx, { channelId: "chan-1", content: "hi" }),
-    ).resolves.toEqual({ warning: POSTED_OUTBOX_WARNING });
+    ).resolves.toEqual({
+      warning: POSTED_OUTBOX_WARNING,
+      sent: expect.objectContaining({ id: "msg-1" }),
+    });
 
     expect(onlySendRow(ctx)._status).toBe("confirmed");
     expect(outbox.markFailed).not.toHaveBeenCalled();
@@ -2104,7 +2107,7 @@ describe("sendMessage — outbox faults (#1718)", () => {
         content: "hi",
         clientMessageId: "c-track",
       }),
-    ).resolves.toEqual({});
+    ).resolves.toEqual({ sent: expect.objectContaining({ id: "msg-1" }) });
 
     expect(onlySendRow(ctx)._status).toBe("confirmed");
   });

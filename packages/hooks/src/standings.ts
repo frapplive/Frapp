@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { formatPoints, localIsoDate } from "@repo/formatting";
+import {
+  formatMinutesRounded,
+  formatPoints,
+  localIsoDate,
+} from "@repo/formatting";
 import { POINTS_PERIOD_LABELS } from "@repo/validation";
-import { formatServiceHours } from "./profile-stats";
 import { useLeaderboard } from "./use-points";
 import { useSemesters, type SemesterArchive } from "./use-semesters";
 import {
@@ -110,7 +113,13 @@ export type Standings = {
    * who haven't started, so their row lists after the ranked ones, unnumbered.
    */
   rankOf: (userId: string) => number | null;
-  /** The total as the row prints it: "45 points", "2.5 hours". */
+  /**
+   * How many members share that member's place, them included: 1 alone, 0
+   * unranked. A list draws a shared place's number once, on the first of
+   * them, and says the tie to a screen reader on each (#5579).
+   */
+  tiedOf: (userId: string) => number;
+  /** The total as the row prints it: "45 points", "2h 30m". */
   figure: (total: number) => string;
   isLoading: boolean;
   isError: boolean;
@@ -164,7 +173,9 @@ export function useStandings(
   // (`null`) reads the same board as All time, with no bound.
   const semester = useServiceSemesterStart();
   const waitingOnSemester =
-    metric === "service" && window === "semester" && semester.start === undefined;
+    metric === "service" &&
+    window === "semester" &&
+    semester.start === undefined;
   const range =
     window === "semester"
       ? semester.start
@@ -180,11 +191,10 @@ export function useStandings(
   const places = useMemo(() => {
     if (metric === "points") {
       return rankStandings(
-        asList<{ user_id?: unknown; total?: unknown }>(pointsQuery.data)
-          .filter(
-            (row): row is { user_id: string; total: number } =>
-              typeof row.user_id === "string" && typeof row.total === "number",
-          ),
+        asList<{ user_id?: unknown; total?: unknown }>(pointsQuery.data).filter(
+          (row): row is { user_id: string; total: number } =>
+            typeof row.user_id === "string" && typeof row.total === "number",
+        ),
       );
     }
     if (metric === "service") {
@@ -210,11 +220,20 @@ export function useStandings(
     },
     [places],
   );
+  const tiedOf = useMemo(() => {
+    const sharing = new Map<number, number>();
+    for (const place of places.values()) {
+      if (place.total > 0)
+        sharing.set(place.rank, (sharing.get(place.rank) ?? 0) + 1);
+    }
+    return (userId: string) => {
+      const place = places.get(userId);
+      return place && place.total > 0 ? (sharing.get(place.rank) ?? 1) : 0;
+    };
+  }, [places]);
   const figure = useCallback(
     (total: number) =>
-      metric === "service"
-        ? `${formatServiceHours(total)} ${total === 60 ? "hour" : "hours"}`
-        : formatPoints(total),
+      metric === "service" ? formatMinutesRounded(total) : formatPoints(total),
     [metric],
   );
 
@@ -224,6 +243,7 @@ export function useStandings(
     window,
     totalOf,
     rankOf,
+    tiedOf,
     figure,
     isLoading:
       metric !== null &&
@@ -237,4 +257,40 @@ export function useStandings(
       void query.refetch();
     },
   };
+}
+
+/**
+ * Whether a list row draws its place's number: only the first row of a shared
+ * place does, so a tie reads "#3" once rather than eleven times (#5579).
+ * `previousRank` is the rank of the row drawn just above, `null` for none.
+ */
+export function drawsRank(
+  rank: number | null,
+  previousRank: number | null,
+): boolean {
+  return rank !== null && rank !== previousRank;
+}
+
+/**
+ * A shared place in words, the one wording every surface uses (#5579):
+ * `tieWords` is what a row or a place shows beside the number ("11 tied"),
+ * `tieSpoken` what a screen reader hears after it ("tied with 10 others").
+ * Both `null` for a place held alone.
+ */
+export function tieWords(tied: number): string | null {
+  return tied > 1 ? `${tied} tied` : null;
+}
+
+export function tieSpoken(tied: number): string | null {
+  const others = tied - 1;
+  return others > 0
+    ? `tied with ${others} ${others === 1 ? "other" : "others"}`
+    : null;
+}
+
+/** A ranked row's words for a screen reader: "ranked 3, tied with 10 others". */
+export function rankSpoken(rank: number | null, tied: number): string | null {
+  if (rank === null) return null;
+  const tie = tieSpoken(tied);
+  return tie ? `ranked ${rank}, ${tie}` : `ranked ${rank}`;
 }

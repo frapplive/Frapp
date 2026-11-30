@@ -102,6 +102,7 @@ import type {
   MeetingDateReminder,
   MeetingDraft,
   MeetingLiveRecording,
+  MeetingMinutesFile,
   MeetingMinutesRequest,
   MeetingNextAgendaItem,
   MeetingNoMinutes,
@@ -316,6 +317,7 @@ export interface Database {
       meeting_date_reminders: TableDefinition<MeetingDateReminder>;
       meeting_drafts: TableDefinition<MeetingDraft>;
       meeting_live_recordings: TableDefinition<MeetingLiveRecording>;
+      meeting_minutes_files: TableDefinition<MeetingMinutesFile>;
       meeting_minutes_requests: TableDefinition<MeetingMinutesRequest>;
       meeting_next_agenda_items: TableDefinition<MeetingNextAgendaItem>;
       meeting_no_minutes: TableDefinition<MeetingNoMinutes>;

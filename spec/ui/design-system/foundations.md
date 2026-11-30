@@ -195,6 +195,7 @@ The accent is a signal, so it goes only where a member has to act or notice. The
 5. **The chapter's own mark:** its letters, crest or chosen color where the chapter is the subject (the accent picker, the chapter card).
 6. **Where the member is:** the active row of a navigation list (the sidebar, the channel list, the Settings rail, the mobile tab bar) and the open item of a list-and-detail page (the folder you are in, the role you are editing). Only the active one; its neighbours' hover is neutral.
 7. **A message that addresses the member:** a chat row whose server-resolved mentions include them wears the accent-subtle fill with a 2px accent bar ([`components.md`](components.md) §11, "A row that mentions you"). *(Added 2026-11-06, owner direction "do what discord does".)* It is the one row tint in chat, and it marks being addressed, not unread: the channel list's badges stay §5's red.
+8. **The member's own place on a ranking:** their row or tile in the Directory's standings sorts wears the accent-subtle fill with a 2px accent bar, the mark #7 gives a message that addresses them, so they find their place at a glance (Strava, Duolingo). *(Added 2026-11-30 in #5579 by gampheadband, from Paul's #5579: "your own row is highlighted".)*
 
 **Everything else is neutral**, from the text ladder (§4) and the surface ladder (§2):
 

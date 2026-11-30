@@ -27,7 +27,7 @@
 //   DEV_LOG_TOKEN      the `automation` environment secret. Empty: says so and
 //                      exits 0, so the workflow is green before it is set up.
 //                      So does a 404 from the API: the Dev log is off there.
-//   DEV_LOG_API_URL    optional; defaults to production's API.
+//   DEV_LOG_API_URL    optional; defaults to staging's API.
 //   GITHUB_TOKEN, GITHUB_REPOSITORY
 //   GITHUB_EVENT_PATH  work_started: the `issues` event payload.
 //   GITHUB_RUN_ID      work_started: this run, so a re-run posts nothing twice
@@ -43,12 +43,17 @@
 import { readFileSync } from "node:fs";
 
 import { ALERT_LOOKUP_LABEL } from "./lib/alert-issue.mjs";
+import { RELEASE_NOTES_PATH, newestReleaseNote } from "./release-notes-freshness.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { ghRequest } from "./lib/github.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
-export const DEFAULT_API_URL = "https://api.frapp.live";
+/**
+ * Staging's API: the team talks in the staging team chapter, where every
+ * update lands first (#5193). Production's API has no Dev log configured.
+ */
+export const DEFAULT_API_URL = "https://api-staging.frapp.live";
 export const IN_PROGRESS_LABEL = "in-progress";
 /** Labels that mark an item as machinery, not the team's work. */
 export const SKIPPED_LABELS = ["routine-state", ALERT_LOOKUP_LABEL];
@@ -248,7 +253,44 @@ export async function buildDailySummary({ repo, gh, now = new Date() }) {
   };
 }
 
-export async function buildUpdatePushed({ runId, repo, gh }) {
+/** Production's API: its `/health` names the commit it serves. */
+export const PRODUCTION_API_URL = "https://api.frapp.live";
+const FULL_SHA = /\b[0-9a-f]{40}\b/;
+
+/**
+ * The commit a Deploy production run shipped. Not the run's own `head_sha`:
+ * a dispatch's `head_sha` is `main`'s tip when it was dispatched. A pasted
+ * `sha` is in the run's title (`run-name`); an empty one reads "(newest green
+ * main)" there, and `validate` resolves it inside the run, where nothing
+ * outside can read it, so production's API is asked what it serves. The run
+ * has just finished shipping, so that is this run's commit unless a later
+ * ship has already replaced it. `undefined` when neither answers.
+ */
+export async function shippedSha({ title, fetchImpl = fetch, retryOptions = {} }) {
+  const pasted = FULL_SHA.exec(String(title ?? "").toLowerCase());
+  if (pasted) return pasted[0];
+  const response = await fetchWithRetry(`${PRODUCTION_API_URL}/health`, {}, { fetchImpl, ...retryOptions });
+  if (!response.ok) return undefined;
+  const commit = String((await response.json().catch(() => ({})))?.commit ?? "").toLowerCase();
+  return FULL_SHA.test(commit) ? commit : undefined;
+}
+
+/**
+ * The newest What's new entry at a commit: its date and how many lines it
+ * has. The post goes to staging's API, at `main`'s tip, whose newest entry may
+ * not have shipped yet, and whose copy of a same-day entry may have grown
+ * since, so the API is told which entry shipped and how long it was.
+ * `undefined` when the file has no entry at that commit.
+ */
+export async function whatsNewAt({ sha, repo, gh }) {
+  const file = await gh.get(`/repos/${repo}/contents/${RELEASE_NOTES_PATH}?ref=${sha}`);
+  if (file?.encoding !== "base64" || typeof file.content !== "string") {
+    throw new Error(`Could not read ${RELEASE_NOTES_PATH} at ${sha}.`);
+  }
+  return newestReleaseNote(Buffer.from(file.content, "base64").toString("utf8")) ?? undefined;
+}
+
+export async function buildUpdatePushed({ runId, repo, gh, fetchImpl = fetch, retryOptions, log = console.log }) {
   if (!/^[1-9]\d*$/.test(String(runId ?? ""))) return { skip: "no Deploy production run id" };
   const run = await gh.get(`/repos/${repo}/actions/runs/${runId}`);
   const title = String(run?.display_title ?? "");
@@ -262,12 +304,25 @@ export async function buildUpdatePushed({ runId, repo, gh }) {
   const payload = { event: "update_pushed", run_id: String(runId) };
   if (succeeded(STORE_CONFIRM_JOB)) payload.store_build = true;
   if (succeeded(OTA_UPDATE_JOB)) payload.ota_update = true;
+  // What's new is the post's garnish: a failure to name it costs the post its
+  // What's new lines, never the post.
+  try {
+    const sha = await shippedSha({ title, fetchImpl, retryOptions });
+    const note = sha ? await whatsNewAt({ sha, repo, gh }) : undefined;
+    if (!sha) log("::warning::Could not tell which commit the run shipped, so the post names no What's new entry.");
+    if (note) {
+      payload.whats_new_date = note.date;
+      payload.whats_new_lines = note.lines;
+    }
+  } catch (error) {
+    log(`::warning::Could not read What's new at the shipped commit, so the post names no entry: ${error.message}`);
+  }
   return { payload };
 }
 
 /**
  * Sends one post. Returns `posted` or `duplicate`, or `off` when the API has
- * no Dev log configured (404: every deployment but production, and production
+ * no Dev log configured (404: every deployment but staging, and staging
  * before it is set up or after the token is revoked). Throws on anything else,
  * including a 200 that is not the API's answer.
  */
@@ -323,7 +378,7 @@ export async function main({ env = process.env, fetchImpl = fetch, log = console
   } else if (kind === "daily_summary") {
     built = await buildDailySummary({ repo, gh, now });
   } else if (kind === "update_pushed") {
-    built = await buildUpdatePushed({ runId: env.WORKFLOW_RUN_ID, repo, gh });
+    built = await buildUpdatePushed({ runId: env.WORKFLOW_RUN_ID, repo, gh, fetchImpl, retryOptions, log });
   } else {
     throw new Error(`Unknown DEV_LOG_EVENT: ${kind}`);
   }

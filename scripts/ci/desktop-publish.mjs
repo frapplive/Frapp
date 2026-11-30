@@ -3,11 +3,13 @@
 // Puts a desktop release's files where installed apps look for them, and
 // moves the update feeds between versions (#4843, ADR-29 decision 8).
 //
-// Everything lives under one prefix of one private bucket
-// (scripts/gcp/desktop-downloads.sh). Installed apps reach it through the
-// API's `GET /v1/desktop/updates/:file`, which redirects to a time-limited
-// link (apps/api/src/domain/constants/desktop-updates.ts names the same
-// bucket and prefix):
+// Everything lives under one prefix of one private bucket per environment
+// (scripts/gcp/desktop-downloads.sh): production's holds Frapp, staging's
+// holds Frapp Staging, and the workflow says which this run writes
+// (DESKTOP_BUCKET). Installed apps reach it through their environment's API,
+// `GET /v1/desktop/updates/:file`, which redirects to a time-limited link
+// (apps/api/src/domain/constants/desktop-updates.ts names the same buckets
+// and prefix):
 //
 //   desktop/Frapp-Setup-0.2.0.exe, Frapp-0.2.0-universal.dmg, ...  the files
 //   desktop/feeds/0.2.0/latest.yml, latest-mac.yml                 that release's feeds, kept
@@ -23,11 +25,11 @@
 //   point    points a channel at a version already published, from its kept
 //            feeds. That is the promotion to everyone (same files, nothing
 //            rebuilt or signed again) and also how a bad release is pulled:
-//            point the channel back at the one before. `--staging` offers it
+//            point the channel back at the one before. `--percent` offers it
 //            to that percentage of installs first.
 //
 // The uploads go through `gcloud storage`, which the runner has, signed in as
-// the production project's deployer with the job's OIDC token and no key
+// the environment's deployer with the job's OIDC token and no key
 // (lib/gcp.mjs). The token is handed to gcloud in the child's environment
 // only.
 //
@@ -39,7 +41,7 @@
 //
 // Usage:
 //   node scripts/ci/desktop-publish.mjs release
-//   node scripts/ci/desktop-publish.mjs point --channel latest --version 0.2.0 [--staging 20]
+//   node scripts/ci/desktop-publish.mjs point --channel latest --version 0.2.0 [--percent 20]
 //
 // Unit tests: `scripts/ci/__tests__/desktop-publish.test.mjs`.
 
@@ -111,7 +113,7 @@ export function withStaging(text, percentage) {
   const without = text.replace(/^stagingPercentage:.*\n?/gm, "");
   if (percentage === null || percentage === 100) return without;
   if (!Number.isInteger(percentage) || percentage < 1 || percentage > 99) {
-    throw new Error(`--staging takes a whole number from 1 to 100, not "${percentage}".`);
+    throw new Error(`--percent takes a whole number from 1 to 100, not "${percentage}".`);
   }
   return `${without.replace(/\n*$/, "\n")}stagingPercentage: ${percentage}\n`;
 }
@@ -296,7 +298,7 @@ async function main() {
     await release({ bucket, dir: requireEnv("DESKTOP_RELEASE_DIR"), gcloud });
     return;
   }
-  const staging = options.staging === undefined || options.staging === "" ? null : Number(options.staging);
+  const staging = options.percent === undefined || options.percent === "" ? null : Number(options.percent);
   await point({ bucket, channel: options.channel, version: options.version, staging, gcloud });
 }
 

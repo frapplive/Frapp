@@ -10,13 +10,18 @@ name: Dev log
 #     what is in progress now
 #
 #   - a Deploy production run finishes        → "Update pushed: please
-#     update", with the What's new entry the API now serves, so the channel and
-#     the app say the same thing. Only a run that shipped posts: never a dry
+#     update", with the newest What's new entry at the commit that run shipped,
+#     so the channel and the app say the same thing. Only a run that shipped posts: never a dry
 #     run, a migrations-only run, or a failed deploy. It posts when the whole
 #     run ends, which is hours after the web went live when the run also
 #     builds for the stores.
 #     Read from outside that workflow on purpose: nothing here can fail, slow
 #     or gate the only path to production.
+#
+# The posts go to staging's API and land in the staging team chapter's Dev Log
+# channel, where the team talks (#5193). Production's API is read, never
+# posted to: its /health names the commit a run shipped when the run's title
+# doesn't.
 #
 # What each post says, what is skipped (bots, `routine-state`, `incident`), and
 # the exit codes: scripts/ci/dev-log.mjs. The API side, and why the token can
@@ -80,12 +85,13 @@ jobs:
         with:
           install: none
 
-      # Dependency-free (global fetch), so no npm ci. Titles and names reach
-      # the script through the event file and the API, never through shell.
+      # Dependency-free (global fetch; Node 24 reads the What's new file's
+      # TypeScript itself), so no npm ci. Titles and names reach the script
+      # through the event file and the API, never through shell.
       - name: Post
         env:
           DEV_LOG_EVENT: ${{ github.event_name == 'issues' && 'work_started' || github.event_name == 'push' && 'pr_merged' || github.event_name == 'workflow_run' && 'update_pushed' || 'daily_summary' }}
           WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
           DEV_LOG_TOKEN: ${{ secrets.DEV_LOG_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/ci/dev-log.mjs
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/dev-log.mjs

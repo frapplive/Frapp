@@ -29,7 +29,7 @@ it has a tool for the question:
 
 - Direct `fetch` to Vercel, Sentry, PostHog and the Supabase Management API is blocked by
   the sandbox allowlist. MCP doesn't go through the allowlist.
-- The GitHub MCP is the only sanctioned write path for issues, PRs, and comments.
+- GitHub: the harness's tools ([`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy)).
 
 The `curl`, `gh`, and CLI recipes below are for laptops and Actions. These also work from a session:
 Infisical (which has no MCP), the local-stack Supabase commands, and the staging `/health` check

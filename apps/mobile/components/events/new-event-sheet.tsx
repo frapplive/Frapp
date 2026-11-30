@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { attendancePersonName } from "@repo/hooks/attendance-people";
 import {
   Alert,
   Keyboard,
@@ -29,6 +30,7 @@ import {
   useRoleTiers,
   useRoles,
   useUpdateEvent,
+  useMembers,
 } from "@repo/hooks";
 import {
   addEventDays,
@@ -77,6 +79,7 @@ import {
   useSheetClose,
   useGuardedSheetRef,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import {
   EventTypeSheet,
@@ -381,6 +384,7 @@ export const NewEventSheet = forwardRef<BottomSheetModal, NewEventSheetProps>(
     const brand = useChapterBranding();
     const styles = createStyles(tokens, brand);
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const closeSheet = useSheetClose(ref);
     // Its hosts (the composer among them) dismiss it on a blur or a channel
     // switch, up or not (#5059): the ref they hold only reaches a sheet that
@@ -405,6 +409,11 @@ export const NewEventSheet = forwardRef<BottomSheetModal, NewEventSheetProps>(
     const typeRef = useRef<BottomSheetModal>(null);
     // A tier's key reads its name (`tier:<id>`, Paul 2026-11-22).
     const tiersQuery = useRoleTiers();
+    const membersForNames = useMembers();
+    const personName = useMemo(
+      () => attendancePersonName(membersForNames.data),
+      [membersForNames.data],
+    );
     const roleName = useMemo(
       () =>
         attendanceNamesFrom(rolesQuery.data, tiersQuery.data, {
@@ -990,7 +999,7 @@ export const NewEventSheet = forwardRef<BottomSheetModal, NewEventSheetProps>(
           <PropertyRow
             glyph="attendance"
             label={EVENT_FORM_ROW_LABELS.attendance}
-            value={describeAttendance(draft.attendance, roleName)}
+            value={describeAttendance(draft.attendance, roleName, personName)}
             invalid={!!errors.attendance}
             disabled={pending}
             accessibilityHint="Sets who must attend, by role."
@@ -1205,6 +1214,7 @@ export const NewEventSheet = forwardRef<BottomSheetModal, NewEventSheetProps>(
           <BottomSheetModal
             ref={modalRef}
             stackBehavior={SHEET_STACK_BEHAVIOR}
+            topInset={sheetTopInset}
             enableDynamicSizing
             keyboardBehavior="interactive"
             backgroundStyle={backgroundStyle}
