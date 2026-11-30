@@ -361,12 +361,11 @@ The line under the top bar in a browser on a computer ([`web-dashboard/README.md
 | A picked day with nothing on it | — | `Nothing on Monday.`, `Nothing on November 30.`, `Nothing tomorrow.` (under that day's heading) |
 | Seven days from where the agenda starts hold nothing | — | `Nothing this week.` (one line; the agenda carries on to the next day that has anything) |
 | More past the agenda's four weeks | — | a **Show more** button under the last day |
-| Unfinished tasks due before today (Upcoming) | `Overdue` | the group's heading, over Today; each row still says `Overdue` |
 | Time window empty | — | `No upcoming events.` or `No past events.` then a **Show all events** link (one line); Past says it only when no event is past at all, since it carries back to the last day that has one |
 | Attendance or cadence filter matched nothing | — | `No events match these filters.` then a **Clear filters** link (one line) |
 | Search matched nothing | — | `No events match that search.` then a **Clear search** link (one line) |
 | Error | `Couldn't load events` | the load-failure line (§ copy rules); the phone's title too (#4135) |
-| Offline | `Events workspace unavailable offline` | `Reconnect to load event schedules and attendance updates.` |
+| Offline | `Calendar unavailable offline` | `Reconnect to load event schedules and attendance updates.` |
 
 The agenda (#5560) groups its rows under day headings written out: `Today`, `Tomorrow`, `Yesterday`, the weekday within the coming week (`Sunday`), otherwise the month and day (`November 14`, with the year outside the current one); `formatDayHeading` in `@repo/formatting`.
 A row under one says only its time (`6:48 PM`), and a repeating series, shown once as its next meeting, says how it repeats before it: `Every Sunday · 6:48 PM`, `Every other Sunday · 6:48 PM`, `Every month on the 9th · 6:48 PM` (`seriesCadenceLabel`, `@repo/hooks/event-series`).

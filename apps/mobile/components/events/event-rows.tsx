@@ -4,7 +4,7 @@ import {
   formatEventRowTime,
   formatPoints,
 } from "@repo/formatting";
-import { useEventHue, useRequiredOfViewer } from "@repo/hooks";
+import { eventNowPill, useEventHue, useRequiredOfViewer } from "@repo/hooks";
 import {
   CHECK_IN_OPEN_LABEL,
   EVENT_PAGE_COPY,
@@ -28,6 +28,7 @@ import {
 import { NavGlyph } from "@/components/nav-glyph";
 import { HairlineChip } from "@/components/status-chip";
 import { checkInOpenFor } from "@/lib/events/format";
+import { EventNowPill } from "@/components/now-card";
 import type { EventRow } from "@/lib/events/select";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
@@ -62,10 +63,17 @@ function clockOf(
   );
 }
 
-function accessibilityLabelOf(event: EventRow, cadence: string | null) {
+function accessibilityLabelOf(
+  event: EventRow,
+  cadence: string | null,
+  now: Date,
+) {
+  const pill = eventNowPill(event, now);
   return [
     `Open ${event.name}`,
     cadence,
+    // On right now (#5781), as the pill under the time says it.
+    pill?.live ? pill.label : null,
     event.is_tentative ? EVENT_TENTATIVE_LABEL.toLowerCase() : null,
   ]
     .filter(Boolean)
@@ -154,7 +162,7 @@ export function EventRowFlat({
   return (
     <PressableRow
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabelOf(event, cadence)}
+      accessibilityLabel={accessibilityLabelOf(event, cadence, now)}
       accessibilityHint="View event details and check in."
       onPress={onPress}
       onLongPress={longPressOf(menu)}
@@ -177,6 +185,9 @@ export function EventRowFlat({
         {isOpen ? (
           <Text style={styles.openNow}>{CHECK_IN_OPEN_LABEL}</Text>
         ) : null}
+        {/* On right now (#5781): the event page's "Now · until 10:25 PM"
+            pill, as web's Calendar row wears it. */}
+        <EventNowPill event={event} now={now} liveOnly style={styles.nowPill} />
       </View>
       {/* Tentative is a status, not an alarm (#6098): the same neutral
           hairline chip, before Required. */}
@@ -246,6 +257,11 @@ export function createEventRowStyles(tokens: SignetTokens) {
     meta: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
+    },
+    // The pill sizes to its words, not the text column.
+    nowPill: {
+      alignSelf: "flex-start",
+      marginTop: tokens.spacing.xs,
     },
     openNow: {
       ...typeRole({

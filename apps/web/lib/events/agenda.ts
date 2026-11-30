@@ -60,8 +60,6 @@ export interface AgendaDay<E> {
 }
 
 export type AgendaBlock<E> =
-  /** The viewer's unfinished tasks due before today, over Upcoming. */
-  | { type: "overdue"; rows: AgendaRow<E>[] }
   | { type: "day"; day: AgendaDay<E> }
   /** One line, "Nothing this week.", where seven days hold nothing. */
   | { type: "quiet-week" };
@@ -132,11 +130,6 @@ export interface AgendaInput<E> {
   forceAnchor: boolean;
   /** All: event days before the anchor are listed too, oldest first. */
   eventsBeforeAnchor?: boolean;
-  /**
-   * Upcoming: today's key. Unfinished tasks due before it, and before the
-   * anchor, gather under one Overdue group at the top.
-   */
-  overdueBefore?: string;
   /** Kinds the colour key has switched off. */
   hidden: ReadonlySet<CalendarKind>;
 }
@@ -151,15 +144,6 @@ function itemRow<E>(item: CalendarItem): AgendaRow<E> {
   return item.kind === "birthdays"
     ? { kind: "birthdays", key: item.key, birthday: item }
     : { kind: "tasks", key: item.key, task: item };
-}
-
-/** A task the viewer still has to do or chase: not done, not waiting. */
-function isUnfinished(item: CalendarItem): boolean {
-  return (
-    item.kind !== "birthdays" &&
-    item.state !== "waiting" &&
-    item.state !== "confirmed"
-  );
 }
 
 export function buildAgenda<E>(input: AgendaInput<E>): Agenda<E> {
@@ -207,17 +191,9 @@ export function buildAgenda<E>(input: AgendaInput<E>): Agenda<E> {
       (a, b) => Number(datedRows.has(b)) - Number(datedRows.has(a)),
     );
   }
-  const overdue: AgendaRow<E>[] = [];
+  // A task sits on its due day only. Overdue work is Activity's To do, not
+  // the Calendar's (#5781): the Overdue group that led Upcoming is gone.
   for (const item of input.items) {
-    if (
-      input.overdueBefore &&
-      item.day < input.overdueBefore &&
-      item.day < anchorKey &&
-      isUnfinished(item)
-    ) {
-      overdue.push(itemRow(item));
-      continue;
-    }
     bucketOf(item.day)[calendarKindOf(item)].push(itemRow(item));
   }
 
@@ -268,10 +244,6 @@ export function buildAgenda<E>(input: AgendaInput<E>): Agenda<E> {
   });
 
   const blocks: AgendaBlock<E>[] = [];
-  const shownOverdue = hidden.has("tasks") ? [] : overdue;
-  if (shownOverdue.length > 0) {
-    blocks.push({ type: "overdue", rows: shownOverdue });
-  }
   // Days before the anchor in the reading order (All's earlier events).
   for (const key of shown) {
     if (!fromAnchor(key)) blocks.push(dayBlock(key));
@@ -324,7 +296,6 @@ export function buildAgenda<E>(input: AgendaInput<E>): Agenda<E> {
     }
   }
   counts.events = countedEvents.size;
-  counts.tasks += overdue.length;
   if (forward) counts.events += byDay.get(UNDATED_KEY)?.events.length ?? 0;
 
   return {

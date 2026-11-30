@@ -216,7 +216,7 @@ const MODULE_COPY: readonly ModuleCopy[] = [
     description:
       "The chapter calendar, RSVPs, required attendance and check-in.",
     offNote:
-      "Members don't see Events in the sidebar or as a card in chat, and no new events can be made.",
+      "Members don't see the Calendar in the sidebar or events as a card in chat, and no new events can be made.",
   },
   {
     key: "points",

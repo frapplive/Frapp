@@ -1,4 +1,10 @@
-import { StyleSheet, Text, View } from "react-native";
+import {
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { useRouter } from "expo-router";
 import { formatClockShort } from "@repo/formatting";
 import { eventNowPill, eventNowState, useEventsOnNow } from "@repo/hooks";
@@ -83,17 +89,25 @@ export function NowCard({ testID = "now-card" }: { testID?: string }) {
 export function EventNowPill({
   event,
   now,
+  liveOnly = false,
+  style,
 }: {
   event: Parameters<typeof eventNowPill>[0];
   now: Date;
+  /**
+   * Only while the event is on, never "Ended": the Calendar's row (#5781),
+   * whose day and time already say when it was. Web's pill takes the same.
+   */
+  liveOnly?: boolean;
+  style?: StyleProp<ViewStyle>;
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const pill = eventNowPill(event, now);
-  if (!pill) return null;
+  if (!pill || (liveOnly && !pill.live)) return null;
   return (
     <View
-      style={[styles.pill, pill.live ? styles.pillLive : null]}
+      style={[styles.pill, pill.live ? styles.pillLive : null, style]}
       testID="event-now-pill"
     >
       {pill.live ? <View style={styles.dot} /> : null}

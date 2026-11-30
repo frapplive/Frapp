@@ -230,7 +230,7 @@ beforeEach(() => {
   narrowRef.current = null;
 });
 
-describe("EventsPage ?event=<id> (Activity's Open in Events, #3897)", () => {
+describe("EventsPage ?event=<id> (Activity's Open in Calendar, #3897)", () => {
   it("opens that event's detail sheet", () => {
     setAddress("/events?event=evt-2");
     render(<EventsPage />);
@@ -623,6 +623,44 @@ describe("EventsPage list", () => {
 
     expect(row(/pickup game/i).textContent).toContain("Check-in is open");
     expect(row(/chapter meeting/i).textContent).not.toContain("Check-in");
+  });
+
+  it("wears the Now pill on a row while the event is on, and nothing once it's over (#5781)", () => {
+    const noon = new Date();
+    noon.setHours(12, 0, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now: noon });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const now = noon.getTime();
+    eventsQuery.data = [
+      {
+        ...EVENTS[1],
+        id: "evt-now",
+        name: "Pickup Game",
+        start_time: new Date(now - 5 * 60 * 1000).toISOString(),
+        end_time: new Date(now + 55 * 60 * 1000).toISOString(),
+      },
+      {
+        ...EVENTS[1],
+        id: "evt-over",
+        name: "Breakfast",
+        start_time: new Date(now - 3 * 60 * 60 * 1000).toISOString(),
+        end_time: new Date(now - 2 * 60 * 60 * 1000).toISOString(),
+      },
+      EVENTS[0],
+    ];
+    render(<EventsPage />);
+
+    expect(
+      within(row(/pickup game/i)).getByTestId("event-now-pill"),
+    ).toHaveTextContent(/^Now · until/);
+    expect(
+      within(row(/breakfast/i)).queryByTestId("event-now-pill"),
+    ).toBeNull();
+    expect(
+      within(row(/chapter meeting/i)).queryByTestId("event-now-pill"),
+    ).toBeNull();
   });
 
   it("keeps an event running past midnight under Today while its check-in is open (#5879)", () => {
@@ -1306,7 +1344,7 @@ describe("EventsPage agenda kinds, navigator and key (#5560)", () => {
     return day;
   };
 
-  it("gathers unfinished tasks due before today under Overdue, above Today, counted as Tasks", () => {
+  it("lists no Overdue group: a task due before today stays off Upcoming (#5781)", () => {
     const due = (days: number) => localIsoDate(fromToday(days));
     tasksRef.current = {
       items: selectCalendarTasks(
@@ -1339,16 +1377,12 @@ describe("EventsPage agenda kinds, navigator and key (#5560)", () => {
     render(<EventsPage />);
 
     const headings = screen.getAllByRole("heading", { level: 3 });
-    expect(headings[0]).toHaveTextContent("Overdue");
-    expect(headings[1]).toHaveTextContent("Today");
-    const overdue = screen.getByRole("group", { name: "Overdue" });
-    expect(
-      within(overdue).getByRole("button", { name: /^fix the door/i }),
-    ).toHaveTextContent("Overdue");
-    expect(within(overdue).queryByText("Old form")).toBeNull();
+    expect(headings[0]).toHaveTextContent("Today");
+    expect(screen.queryByRole("group", { name: "Overdue" })).toBeNull();
+    expect(screen.queryByText("Fix the door")).toBeNull();
     expect(
       screen.getByRole("button", { name: /^tasks, \d/i }),
-    ).toHaveAccessibleName("Tasks, 1");
+    ).toHaveAccessibleName("Tasks, 0");
   });
 
   it("carries Past back to the last day with anything, and says when there is none", async () => {
