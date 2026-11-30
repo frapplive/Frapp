@@ -46100,6 +46100,10 @@
             "nullable": true,
             "description": "Place on this semester’s board, equal totals sharing a place. Null when the caller is not on the board."
           },
+          "tied": {
+            "type": "number",
+            "description": "How many members share that place, the caller included: 1 when they hold it alone, 0 when they are not on the board (#5579)."
+          },
           "ranked": {
             "type": "number",
             "description": "How many members the board ranks."
@@ -46113,6 +46117,7 @@
         "required": [
           "total",
           "rank",
+          "tied",
           "ranked",
           "goal"
         ]

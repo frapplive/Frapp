@@ -5,7 +5,7 @@ import { render, screen } from "@testing-library/react";
 const mocks = vi.hoisted(() => ({
   stats: {
     points: 1240 as number | null,
-    serviceHours: "18.5" as string | null,
+    serviceHours: "18h 30m" as string | null,
     serviceMinutes: 1110 as number | null,
     hasChapter: true,
     visible: true,
@@ -21,7 +21,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@repo/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@repo/hooks")>();
   return {
-    formatServiceHours: actual.formatServiceHours,
     profileStatsErrorNote: actual.profileStatsErrorNote,
     useMyProfileStats: (wanted: { points?: boolean; service?: boolean }) => {
       mocks.wanted.push(wanted);
@@ -56,7 +55,7 @@ const session = (minutes: number, status = "COMPLETED") => ({
 describe("StandingStats: your numbers on your Profile, each a door (#5950)", () => {
   beforeEach(() => {
     mocks.stats.points = 1240;
-    mocks.stats.serviceHours = "18.5";
+    mocks.stats.serviceHours = "18h 30m";
     mocks.stats.hasChapter = true;
     mocks.stats.visible = true;
     mocks.stats.pointsFailed = false;
@@ -86,9 +85,9 @@ describe("StandingStats: your numbers on your Profile, each a door (#5950)", () 
       "href",
       "/profile?open=study",
     );
-    // 144 minutes of study, as hours.
+    // 144 minutes of study, in the shared duration format (#5579).
     expect(screen.getByTestId("profile-standing-study")).toHaveTextContent(
-      "2.4",
+      "2h 24m",
     );
   });
 
@@ -113,7 +112,7 @@ describe("StandingStats: your numbers on your Profile, each a door (#5950)", () 
     mocks.sessions = [session(90), session(30, "ACTIVE")];
     render(<StandingStats />);
     expect(screen.getByTestId("profile-standing-study")).toHaveTextContent(
-      "1.5",
+      "1h 30m",
     );
   });
 
@@ -138,7 +137,7 @@ describe("StandingStats: your numbers on your Profile, each a door (#5950)", () 
   });
 
   it("keeps Service hours at zero, where the first hours are logged", () => {
-    mocks.stats.serviceHours = "0";
+    mocks.stats.serviceHours = "0m";
     render(<StandingStats />);
     expect(screen.getByTestId("profile-standing-service")).toHaveTextContent(
       "0",

@@ -657,7 +657,7 @@ Where a state is the same as web's, the row says so and uses web's line, as *No 
 | Location refused or unreadable (Start) | — (Start card failure line) | `Frapp confirms you're in the study zone, so it needs location while you study. Turn it on in <path>.` The same `<path>` as the row above, from the same helper; this line has no button, so the path is the whole way forward. |
 | Error (sessions) | `Couldn't load study hours` | `Your sessions are still recorded — this was a problem fetching them.` |
 | Error (zones) | `Couldn't load study zones` | `A session has to start inside a zone, so this has to load first.` |
-| Paused (backgrounded) | `<zone> · paused` (status row) | `Paused while Frapp was in the background. It resumes on its own — your credited time is safe until the grace window runs out.` |
+| Paused (backgrounded) | `<zone> · paused` (status row) | — (the status row says it; the helper line under it went with #5579, 2026-11-30) |
 | Session closed by grace | — (notice) | `Session closed while the app was in the background. You kept the time you studied before it paused.` |
 | Session expired | — (notice) | `Session ended: you left the study zone, or the app stopped reporting for 10 minutes. No points were awarded.` |
 | Location primer | `Location check` | `Frapp confirms you're in the study zone when you start, and again every five minutes while you study. That check is what turns your time into chapter points.` Declining is `Not now`. |

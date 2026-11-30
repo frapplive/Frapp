@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import {
+  standingPlace,
   useActivityStanding,
   useMyPoints,
   usePermissionList,
@@ -84,6 +85,7 @@ export function MyPointsPanel({ onClose }: { onClose: () => void }) {
   const standing = useActivityStanding();
   const canSeeDirectory = can("members:view", usePermissionList());
   const place = standing.data?.points ?? null;
+  const placed = place ? standingPlace(place) : null;
 
   const summary = summaryQuery.data as
     { balance?: number; transactions?: PointTransactionRow[] } | undefined;
@@ -223,15 +225,16 @@ export function MyPointsPanel({ onClose }: { onClose: () => void }) {
           value={balance === null ? "–" : balance.toLocaleString()}
           detail={balance === null ? null : balance === 1 ? "point" : "points"}
         />
-        {/* A place only once there is something to place: "#24 of 24" for a
-            new member at zero says nothing they can act on. */}
-        {place && place.rank !== null && place.total > 0 ? (
+        {/* A place only once there is something to place (`standingPlace`):
+            "#24 of 24" for a new member at zero says nothing they can act on. */}
+        {placed ? (
           <StandingStat
             label="This semester"
-            value={`#${place.rank}`}
+            value={placed.place}
             detail={
               <>
-                of {place.ranked}
+                {placed.of}
+                {placed.tied ? ` · ${placed.tied}` : null}
                 {canSeeDirectory ? (
                   <>
                     {" · "}

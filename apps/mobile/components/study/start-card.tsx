@@ -41,7 +41,6 @@ export interface StartCardProps {
    * `failure` line; this only removes the affordance.
    */
   isBlocked?: boolean;
-  graceCopy: string;
   /**
    * The screen's notice (a session that just ended) and failure lines, drawn
    * under Start rather than above the card, so the card and the list below it
@@ -59,7 +58,6 @@ export function StartCard({
   canChooseZone,
   isStarting,
   isBlocked = false,
-  graceCopy,
   notice = null,
   failure = null,
   onChooseZone,
@@ -147,15 +145,13 @@ export function StartCard({
       </Pressable>
 
       <CardMessages notice={notice} failure={failure} align="left" />
-
-      <Text style={styles.grace}>{graceCopy}</Text>
     </View>
   );
 }
 
 /**
  * The start card before its zones load, on the card's own styles: the eyebrow,
- * the zone row's name and reward lines, the start button and the grace line.
+ * the zone row's name and reward lines, and the start button.
  * `CardListSkeleton` places it above the session list.
  */
 export function StartCardSkeleton() {
@@ -182,7 +178,6 @@ export function StartCardSkeleton() {
         radius={tokens.radius.control}
         style={styles.skeletonButton}
       />
-      <SkeletonText role={caption} width="72%" style={styles.skeletonGrace} />
     </View>
   );
 }
@@ -193,7 +188,6 @@ function createStyles(tokens: SignetTokens) {
   const margin = {
     zoneMeta: 2,
     button: tokens.spacing.md,
-    grace: tokens.spacing.md,
   };
   return StyleSheet.create({
     card: {
@@ -257,14 +251,6 @@ function createStyles(tokens: SignetTokens) {
     },
     skeletonButton: {
       marginTop: margin.button,
-    },
-    skeletonGrace: {
-      marginTop: margin.grace,
-    },
-    grace: {
-      ...typeRole(tokens.typography.role.caption),
-      color: tokens.color.text.muted,
-      marginTop: margin.grace,
     },
   });
 }

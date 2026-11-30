@@ -71,7 +71,6 @@ function renderStart(props: Partial<React.ComponentProps<typeof StartCard>>) {
       zone={ZONE}
       canChooseZone={false}
       isStarting={false}
-      graceCopy=""
       onChooseZone={() => {}}
       onStart={() => {}}
       {...props}

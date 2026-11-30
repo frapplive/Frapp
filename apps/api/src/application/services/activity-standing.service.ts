@@ -43,6 +43,12 @@ export interface StandingPoints {
    * alumnus with no points this semester).
    */
   rank: number | null;
+  /**
+   * How many members share that place, the member included: 1 when they
+   * hold it alone, 0 when they are not on the board (#5579, "#3 of 23 · 11
+   * tied").
+   */
+  tied: number;
   /** How many members the board ranks. */
   ranked: number;
   /** The member's points goal this semester, or `null` for none. */
@@ -318,11 +324,13 @@ export class ActivityStandingService {
       'semester',
     );
     const index = board.findIndex((row) => row.user_id === userId);
-    if (index < 0) return { total: 0, rank: null, ranked: board.length };
+    if (index < 0)
+      return { total: 0, rank: null, tied: 0, ranked: board.length };
     // Equal totals share a place: the first row on this total is the rank.
     const total = board[index].total;
     const rank = board.findIndex((row) => row.total === total) + 1;
-    return { total, rank, ranked: board.length };
+    const tied = board.filter((row) => row.total === total).length;
+    return { total, rank, tied, ranked: board.length };
   }
 
   private async readRequiredEvents(

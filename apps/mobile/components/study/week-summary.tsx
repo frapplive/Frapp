@@ -4,12 +4,14 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
 import { eyebrowStyle } from "@/components/eyebrow";
 import { meterStyles } from "@/components/meter";
 import { useChapterBranding } from "@/lib/chapter-branding";
-import { formatHoursValue } from "@/lib/study/format";
+import { formatMinutesRounded } from "@repo/formatting";
 
 /**
  * The This week line — `canvas-screens.dc.html`, `id="s10"`.
  *
- * The board draws `5.4 of 6.0 hrs` over a meter. The `6.0` is the member's
+ * The board draws `5.4 of 6.0 hrs` over a meter; this reads it in the shared
+ * duration format, `5h 24m of 6h` (#5579), so a week here and a session on
+ * web's Study panel or You's gauge never read two ways. The `6h` is the member's
  * weekly study goal, which officers set in Chapter settings → Service hours
  * (#1062, `chapter_goals`; one for everyone, or a different one for a role),
  * read here through `useMyGoals` (`GET /v1/goals/mine`). With no goal
@@ -35,10 +37,10 @@ export function WeekSummary({
   const { tokens } = useFrappTheme();
   const { accentPrimary } = useChapterBranding();
   const styles = createStyles(tokens);
-  const hours = formatHoursValue(minutes);
+  const hours = formatMinutesRounded(minutes);
   const sessions = `${sessionCount} ${sessionCount === 1 ? "session" : "sessions"}`;
   const hasGoal = goalMinutes !== null && goalMinutes > 0;
-  const goal = hasGoal ? formatHoursValue(goalMinutes) : null;
+  const goal = hasGoal ? formatMinutesRounded(goalMinutes) : null;
   const progress = hasGoal
     ? Math.min(1, Math.max(0, minutes / goalMinutes))
     : 0;
@@ -51,14 +53,12 @@ export function WeekSummary({
           style={styles.value}
           accessibilityLabel={
             goal === null
-              ? `${hours} hours this week across ${sessions}`
-              : `${hours} of ${goal} study hours this week, across ${sessions}`
+              ? `${hours} this week across ${sessions}`
+              : `${hours} of ${goal} of study this week, across ${sessions}`
           }
         >
           <Text style={styles.valueStrong}>{hours}</Text>
-          {goal === null
-            ? ` hrs · ${sessions}`
-            : ` of ${goal} hrs · ${sessions}`}
+          {goal === null ? ` · ${sessions}` : ` of ${goal} · ${sessions}`}
         </Text>
       </View>
       {hasGoal ? (

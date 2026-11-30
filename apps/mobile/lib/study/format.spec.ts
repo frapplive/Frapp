@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatTimer } from "@repo/formatting";
-import { formatHoursLabel, formatHoursValue, startOfWeek } from "./format";
+import { startOfWeek } from "./format";
 
 describe("formatTimer", () => {
   it("renders the drawn over-an-hour reading", () => {
@@ -18,30 +18,6 @@ describe("formatTimer", () => {
 
   it("never renders a negative clock", () => {
     expect(formatTimer(-10)).toBe("0:00");
-  });
-});
-
-describe("formatHoursLabel", () => {
-  it("renders one decimal, as drawn", () => {
-    expect(formatHoursLabel(126)).toBe("2.1 hrs");
-    expect(formatHoursLabel(108)).toBe("1.8 hrs");
-  });
-
-  it("uses the singular only at exactly one hour", () => {
-    expect(formatHoursLabel(60)).toBe("1.0 hr");
-    expect(formatHoursLabel(66)).toBe("1.1 hrs");
-    expect(formatHoursLabel(0)).toBe("0.0 hrs");
-  });
-
-  it("never renders a negative duration", () => {
-    expect(formatHoursLabel(-60)).toBe("0.0 hrs");
-  });
-});
-
-describe("formatHoursValue", () => {
-  it("is the bare number the week summary leads with", () => {
-    expect(formatHoursValue(324)).toBe("5.4");
-    expect(formatHoursValue(0)).toBe("0.0");
   });
 });
 

@@ -71,6 +71,7 @@ export * from "./search-analytics";
 export * from "./service-entry-card";
 // What Approve will award at the chapter's rate, for both apps' review (#5950).
 export * from "./service-points-preview";
+export * from "./service-totals";
 export * from "./settings-search";
 export * from "./setup-checklist";
 export * from "./similar-tasks";
