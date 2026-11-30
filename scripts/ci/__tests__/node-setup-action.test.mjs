@@ -53,8 +53,9 @@ const ACTION = join(ACTION_DIR, NAME, "action.yml");
 // tagged, `_mobile-build.yml` the one being built for the stores (#3111),
 // `_mobile-update.yml` the one published as an OTA update,
 // `deploy-production.yml`'s `mobile-plan` the one it reads to choose between
-// them, and `mobile-rollback.yml` the release production serves, whose app
-// config eas-cli reads to roll an update back. Asserted to still do so below,
+// them, `desktop-release.yml` the one a staging deploy shipped (its `build`
+// and `sign`, #6409), and `mobile-rollback.yml` the release production
+// serves, whose app config eas-cli reads to roll an update back. Asserted to still do so below,
 // so the list can't outlive its reason.
 const EXCEPTIONS = [
   "_deploy.yml",
@@ -62,6 +63,7 @@ const EXCEPTIONS = [
   "_mobile-build.yml",
   "_mobile-update.yml",
   "deploy-production.yml",
+  "desktop-release.yml",
   "mobile-rollback.yml",
   "staging-app.yml",
 ];
@@ -335,24 +337,27 @@ describe("node-setup call sites", () => {
     }
   });
 
-  // One install is hand-written on purpose: the desktop signing job's, of
-  // electron-builder alone from tools/desktop-release's own lockfile (#4843).
-  // node-setup installs the workspace and runs its lifecycle scripts, which a
-  // job holding certificates must not do (the rule below); this line runs no
-  // scripts, in a step with no secret, and is why that job needs no `npx`,
-  // which would pin one package and resolve the rest fresh. Matched whole, so
-  // dropping `--ignore-scripts` or installing anywhere else fails again.
-  const PINNED_TOOL_INSTALLS = [".github/workflows/desktop-release.yml: run: npm ci --ignore-scripts --no-audit --no-fund"];
-
   it("nothing outside the action and the exceptions hand-writes the install", () => {
     const offenders = guardedFiles()
       .flatMap((f) =>
         shellLines(f.text)
           .filter(runsInstall)
           .map((l) => `${f.name}: ${l.trim()}`),
-      )
-      .filter((offender) => !PINNED_TOOL_INSTALLS.includes(offender));
+      );
     assert.deepEqual(offenders, [], "install through ./.github/actions/node-setup's `install:` input");
+  });
+
+  // The desktop signing job holds certificates, so its one install is
+  // electron-builder alone, from tools/desktop-release's own lockfile, with no
+  // install scripts (#4843); the workspace install is `build`'s, which holds
+  // no secret. desktop-release.yml is an exception file, so the guard above
+  // doesn't read it: this does.
+  it("desktop-release's signing job installs only the pinned packaging tools, with no scripts", () => {
+    const steps = workflowSteps(join(WORKFLOW_DIR, "desktop-release.yml"));
+    const installs = steps.filter((s) => shellLines(s.body).some(runsInstall)).map((s) => `${s.jobId}: ${shellLines(s.body).filter(runsInstall).join(" ").trim()}`);
+    assert.deepEqual(installs, ["build: run: npm ci --no-audit --no-fund", "sign: run: npm ci --ignore-scripts --no-audit --no-fund"]);
+    const pinned = steps.find((s) => s.jobId === "sign" && /--ignore-scripts/.test(s.body));
+    assert.match(pinned.body, /working-directory: tools\/desktop-release/);
   });
 
   // An exception covers the job that moved the tree, not the whole file: a job

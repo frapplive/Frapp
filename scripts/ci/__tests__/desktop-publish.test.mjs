@@ -10,10 +10,12 @@ import {
   SERVED_FILE,
   assertVersion,
   channelFeedName,
+  compareVersions,
   feedFiles,
   feedVersion,
   feedsFor,
   parseArgs,
+  platformsFound,
   point,
   release,
   releasePlan,
@@ -48,7 +50,26 @@ const FILES = [
   "latest-mac.yml",
   "builder-debug.yml",
 ];
-const read = (file) => (file.endsWith("latest-mac.yml") ? MAC_FEED : WIN_FEED);
+const RECORD = { fingerprint: "aaaa1111bbbb2222", version: "0.2.0", commit: "c".repeat(40), app: "staging" };
+const read = (file) => {
+  if (file.endsWith("wrapper.json")) return JSON.stringify(RECORD);
+  return file.endsWith("latest-mac.yml") ? MAC_FEED : WIN_FEED;
+};
+
+/** A bucket in memory behind the gcloud calls the script makes. */
+function fakeBucket(objects) {
+  const calls = [];
+  const gcloud = async (args) => {
+    calls.push(args);
+    if (args[0] === "cat") {
+      const key = args[1].replace(/^gs:\/\/b\//, "");
+      if (!(key in objects)) throw Object.assign(new Error("Command failed"), { stderr: "ERROR: One or more URLs matched no objects." });
+      return objects[key];
+    }
+    return "";
+  };
+  return { calls, gcloud, copies: () => calls.filter((args) => args[0] === "cp").map((args) => args[2]) };
+}
 
 test("a feed's version and files are read from its own lines", () => {
   assert.equal(feedVersion(WIN_FEED), "0.2.0");
@@ -81,9 +102,10 @@ test("a staged feed carries the percentage, and a full one drops it", () => {
   assert.throws(() => withStaging(WIN_FEED, Number.NaN), /whole number/);
 });
 
-test("a release uploads files before feeds, keeps its feeds, and lands on beta only", () => {
-  const { version, steps } = releasePlan({ dir: "/out", files: FILES, read });
+test("a release uploads files before feeds, keeps its feeds and record, and lands on beta only", () => {
+  const { version, record, steps } = releasePlan({ dir: "/out", files: [...FILES, "wrapper.json"], read });
   assert.equal(version, "0.2.0");
+  assert.equal(record.fingerprint, "aaaa1111bbbb2222");
   const targets = steps.map((step) => step.to);
   assert.deepEqual(targets, [
     "desktop/Frapp-0.2.0-universal-mac.zip",
@@ -91,16 +113,34 @@ test("a release uploads files before feeds, keeps its feeds, and lands on beta o
     "desktop/Frapp-Setup-0.2.0.exe",
     "desktop/feeds/0.2.0/latest.yml",
     "desktop/feeds/0.2.0/latest-mac.yml",
+    "desktop/feeds/0.2.0/wrapper.json",
     "desktop/beta.yml",
     "desktop/beta-mac.yml",
   ]);
-  // Nothing a member's app reads by default moves on a release.
+  // Nothing a member's app reads by default moves on a release by hand.
   assert.ok(!targets.includes("desktop/latest.yml"));
   // Blockmaps serve partial downloads, which the app has turned off.
   assert.ok(!targets.some((target) => target.endsWith(".blockmap")));
-  // Published files and kept feeds are never replaced; the channel feed is.
-  assert.ok(steps.slice(0, 5).every((step) => step.noClobber));
-  assert.ok(steps.slice(5).every((step) => !step.noClobber && step.cacheControl.startsWith("no-cache")));
+  assert.ok(steps.slice(3).every((step) => step.cacheControl.startsWith("no-cache")));
+  assert.deepEqual(
+    steps.map((step) => step.feed),
+    ["latest-mac.yml", "latest-mac.yml", "latest.yml", "latest.yml", "latest-mac.yml", null, "latest.yml", "latest-mac.yml"],
+  );
+});
+
+test("an automatic release moves beta and latest, after everything else", () => {
+  const { steps } = releasePlan({ dir: "/out", files: FILES, read, channels: ["beta", "latest"] });
+  assert.deepEqual(
+    steps.slice(-4).map((step) => step.to),
+    ["desktop/beta.yml", "desktop/beta-mac.yml", "desktop/latest.yml", "desktop/latest-mac.yml"],
+  );
+  assert.throws(() => releasePlan({ dir: "/out", files: FILES, read, channels: ["nightly"] }), /--channels/);
+  assert.throws(() => releasePlan({ dir: "/out", files: FILES, read, channels: [] }), /--channels/);
+});
+
+test("a record for another version is refused", () => {
+  const other = (file) => (file.endsWith("wrapper.json") ? JSON.stringify({ ...RECORD, version: "0.3.0" }) : read(file));
+  assert.throws(() => releasePlan({ dir: "/out", files: [...FILES, "wrapper.json"], read: other }), /for 0\.3\.0, not 0\.2\.0/);
 });
 
 test("a release folder missing a feed, a named file, or agreement on the version is refused", () => {
@@ -154,22 +194,21 @@ test("a release is refused when its folder holds other feeds than the run asked 
   assert.deepEqual(feedsFor(""), feedsFor("all"));
 });
 
-test("Windows can join a version the Mac app already shipped, but neither OS is published twice", async () => {
-  const listing = "gs://b/desktop/feeds/0.2.0/latest-mac.yml\ngs://b/desktop/Frapp-0.2.0-universal-mac.zip\n";
-  const calls = [];
-  const gcloud = async (args) => {
-    calls.push(args);
-    return args[0] === "ls" ? listing : "";
-  };
-  await release({ bucket: "b", dir: "/out", platforms: "windows", gcloud, log: () => {}, list: () => WIN_FILES, read });
-  assert.deepEqual(
-    calls.filter((args) => args[0] === "cp").map((args) => args[2]),
-    ["gs://b/desktop/Frapp-Setup-0.2.0.exe", "gs://b/desktop/feeds/0.2.0/latest.yml", "gs://b/desktop/beta.yml"],
-  );
-  await assert.rejects(
-    release({ bucket: "b", dir: "/out", platforms: "mac", gcloud, log: () => {}, list: () => MAC_FILES, read }),
-    /already published/,
-  );
+test("Windows can join a version the Mac app already shipped from the same build", async () => {
+  const bucket = fakeBucket({
+    "desktop/beta-mac.yml": MAC_FEED,
+    "desktop/feeds/0.2.0/latest-mac.yml": MAC_FEED,
+    "desktop/feeds/0.2.0/wrapper.json": JSON.stringify(RECORD),
+    "desktop/Frapp-0.2.0-universal-mac.zip": "zip",
+  });
+  const result = await release({ bucket: "b", dir: "/out", platforms: "windows", gcloud: bucket.gcloud, log: () => {}, list: () => [...WIN_FILES, "wrapper.json"], read });
+  assert.deepEqual(result.released, ["latest.yml"]);
+  assert.deepEqual(bucket.copies(), [
+    "gs://b/desktop/Frapp-Setup-0.2.0.exe",
+    "gs://b/desktop/feeds/0.2.0/latest.yml",
+    "gs://b/desktop/feeds/0.2.0/wrapper.json",
+    "gs://b/desktop/beta.yml",
+  ]);
 });
 
 test("point for one OS moves only that OS's feed", async () => {
@@ -188,39 +227,82 @@ test("point for one OS moves only that OS's feed", async () => {
   assert.deepEqual(written, ["gs://b/desktop/latest-mac.yml"]);
 });
 
-test("release refuses a version that is already published", async () => {
-  const calls = [];
-  const gcloud = async (args) => {
-    calls.push(args);
-    return args[0] === "ls" ? "gs://b/desktop/feeds/0.2.0/latest.yml\n" : "";
-  };
-  await assert.rejects(
-    release({ bucket: "b", dir: "/out", gcloud, log: () => {}, list: () => FILES, read }),
-    /already published/,
-  );
-  assert.equal(calls.filter((args) => args[0] === "cp").length, 0);
+// A version is live once a channel names it: installs may hold its
+// checksums, so its files are never replaced by another build.
+test("release refuses a version a channel already offers from another build", async () => {
+  for (const kept of [undefined, JSON.stringify({ ...RECORD, fingerprint: "ffff0000ffff0000" })]) {
+    const bucket = fakeBucket({
+      "desktop/latest.yml": WIN_FEED,
+      ...(kept ? { "desktop/feeds/0.2.0/wrapper.json": kept } : {}),
+    });
+    await assert.rejects(
+      release({ bucket: "b", dir: "/out", gcloud: bucket.gcloud, log: () => {}, list: () => [...FILES, "wrapper.json"], read }),
+      /already published \(latest\.yml\) from another build/,
+    );
+    assert.deepEqual(bucket.copies(), []);
+  }
 });
 
-// A second build of one version is signed again, so its bytes differ from the
-// files a dead run left: new feeds over old files would fail every download.
-test("release refuses a version an earlier run left half uploaded", async () => {
-  const calls = [];
-  const gcloud = async (args) => {
-    calls.push(args);
-    return args[0] === "ls" ? "gs://b/desktop/Frapp-Setup-0.2.0.exe\ngs://b/desktop/latest.yml\n" : "";
-  };
-  await assert.rejects(
-    release({ bucket: "b", dir: "/out", gcloud, log: () => {}, list: () => FILES, read }),
-    /earlier run left part of Frapp 0\.2\.0 in the bucket \(desktop\/Frapp-Setup-0\.2\.0\.exe\)/,
-  );
-  assert.equal(calls.filter((args) => args[0] === "cp").length, 0);
+// Until a channel names a version nothing points at its files, so a run that
+// died partway is run again over them (#6409): a re-run of one commit keeps
+// its version.
+test("release writes over what a dead run left of a version no channel offers", async () => {
+  const bucket = fakeBucket({
+    "desktop/Frapp-Setup-0.2.0.exe": "old bytes",
+    "desktop/feeds/0.2.0/latest.yml": WIN_FEED,
+    "desktop/beta.yml": WIN_FEED.replaceAll("0.2.0", "0.1.9"),
+  });
+  const result = await release({ bucket: "b", dir: "/out", gcloud: bucket.gcloud, log: () => {}, list: () => [...FILES, "wrapper.json"], read });
+  assert.deepEqual(result.released, ["latest.yml", "latest-mac.yml"]);
+  assert.ok(bucket.copies().includes("gs://b/desktop/Frapp-Setup-0.2.0.exe"));
+  assert.ok(bucket.calls.filter((args) => args[0] === "cp").every((args) => !args.includes("--no-clobber")));
 });
 
-test("release stops when it cannot list the bucket, and uploads nothing", async () => {
+// A retried automatic run whose first attempt moved beta and died before
+// latest: same build, so only latest moves and nothing is uploaded again.
+test("a retried run of the same build moves only the channels it hadn't", async () => {
+  const bucket = fakeBucket({
+    "desktop/beta.yml": WIN_FEED,
+    "desktop/beta-mac.yml": MAC_FEED,
+    "desktop/feeds/0.2.0/wrapper.json": JSON.stringify(RECORD),
+  });
+  const result = await release({
+    bucket: "b",
+    dir: "/out",
+    channels: ["beta", "latest"],
+    gcloud: bucket.gcloud,
+    log: () => {},
+    list: () => [...FILES, "wrapper.json"],
+    read,
+  });
+  assert.deepEqual(result.released, ["latest.yml", "latest-mac.yml"]);
+  assert.deepEqual(bucket.copies(), ["gs://b/desktop/latest.yml", "gs://b/desktop/latest-mac.yml"]);
+});
+
+// Installs never move to an older version; `point` is how a release is pulled.
+test("release leaves an OS alone when a channel already offers a higher version", async () => {
+  const notes = [];
+  const bucket = fakeBucket({ "desktop/latest.yml": WIN_FEED.replaceAll("0.2.0", "0.2.10") });
+  const result = await release({
+    bucket: "b",
+    dir: "/out",
+    channels: ["beta", "latest"],
+    gcloud: bucket.gcloud,
+    log: (line) => notes.push(line),
+    list: () => [...FILES, "wrapper.json"],
+    read,
+  });
+  assert.deepEqual(result.skipped, ["latest.yml"]);
+  assert.deepEqual(result.released, ["latest-mac.yml"]);
+  assert.ok(!bucket.copies().some((to) => /Setup|\/latest\.yml|\/beta\.yml/.test(to)));
+  assert.ok(notes.some((line) => line.startsWith("::notice::latest.yml")));
+});
+
+test("release stops when it cannot read the bucket, and uploads nothing", async () => {
   const calls = [];
   const gcloud = async (args) => {
     calls.push(args);
-    if (args[0] === "ls") throw Object.assign(new Error("Command failed"), { stderr: "ERROR: 403 forbidden" });
+    if (args[0] === "cat") throw Object.assign(new Error("Command failed"), { stderr: "ERROR: 403 forbidden" });
     return "";
   };
   await assert.rejects(
@@ -230,31 +312,28 @@ test("release stops when it cannot list the bucket, and uploads nothing", async 
   assert.equal(calls.filter((args) => args[0] === "cp").length, 0);
 });
 
-test("release uploads the plan with gcloud, never overwriting a published file", async () => {
-  const calls = [];
-  const gcloud = async (args) => {
-    calls.push(args);
-    // An empty prefix is an error to gcloud, on stderr.
-    if (args[0] === "ls") {
-      throw Object.assign(new Error("Command failed"), { stderr: "ERROR: One or more URLs matched no objects." });
-    }
-    return "";
-  };
-  const version = await release({ bucket: "b", dir: "/out", gcloud, log: () => {}, list: () => FILES, read });
+test("release uploads the plan with gcloud into an empty bucket", async () => {
+  const bucket = fakeBucket({});
+  const { version } = await release({ bucket: "b", dir: "/out", gcloud: bucket.gcloud, log: () => {}, list: () => FILES, read });
   assert.equal(version, "0.2.0");
-  const copies = calls.filter((args) => args[0] === "cp");
+  const copies = bucket.calls.filter((args) => args[0] === "cp");
   assert.equal(copies.length, 7);
-  assert.deepEqual(copies[2], [
-    "cp",
-    "/out/Frapp-Setup-0.2.0.exe",
-    "gs://b/desktop/Frapp-Setup-0.2.0.exe",
-    "--no-clobber",
-  ]);
+  assert.deepEqual(copies[2], ["cp", "/out/Frapp-Setup-0.2.0.exe", "gs://b/desktop/Frapp-Setup-0.2.0.exe"]);
   assert.deepEqual(copies[6].slice(2), [
     "gs://b/desktop/beta-mac.yml",
     "--cache-control=no-cache, max-age=0",
     "--content-type=text/yaml",
   ]);
+});
+
+test("versions compare part by part, and a folder's feeds say which OSes signed", () => {
+  assert.equal(compareVersions("0.1.2972", "0.1.1"), 1);
+  assert.equal(compareVersions("0.1.9", "0.1.10"), -1);
+  assert.equal(compareVersions("0.2.0", "0.2.0"), 0);
+  assert.equal(platformsFound(FILES), "all");
+  assert.equal(platformsFound(WIN_FILES), "windows");
+  assert.equal(platformsFound(MAC_FILES), "mac");
+  assert.throws(() => platformsFound(["wrapper.json"]), /no OS signed/);
 });
 
 test("point copies a published version's kept feeds onto a channel, staged when asked", async () => {
@@ -333,14 +412,22 @@ test("the workflow, this script and the API name the same bucket and prefix", ()
   const builder = readFileSync(join(repo, "apps/desktop/electron-builder.base.yml"), "utf8");
   const controller = readFileSync(join(repo, "apps/api/src/interface/controllers/desktop-update.controller.ts"), "utf8");
   const gcp = readFileSync(join(repo, "scripts/gcp/lib.sh"), "utf8");
-  // One bucket per environment. The workflow picks by `inputs.environment`,
-  // and anything that isn't production gets staging's.
+  const deployProduction = readFileSync(join(repo, ".github/workflows/deploy-production.yml"), "utf8");
+  // One bucket per environment. Each job picks by the app it builds or
+  // writes, and anything that isn't production gets staging's; every place
+  // that picks a value must pick the same one.
   const picked = (name) => {
-    const line = new RegExp(`^  ${name}: \\$\\{\\{ inputs\\.environment == 'production' && '([^']+)' \\|\\| '([^']+)' \\}\\}$`, "m").exec(workflow);
-    assert.ok(line, `the workflow picks ${name} by environment`);
-    return { production: line[1], staging: line[2] };
+    const lines = [
+      ...workflow.matchAll(new RegExp(`^ +${name}: \\$\\{\\{ [\\w.]+ == 'production' && '([^']+)' \\|\\| '([^']+)' \\}\\}$`, "gm")),
+    ];
+    assert.ok(lines.length > 0, `the workflow picks ${name} by environment`);
+    const values = new Set(lines.map((line) => `${line[1]} ${line[2]}`));
+    assert.equal(values.size, 1, `every job picks the same ${name}`);
+    return { production: lines[0][1], staging: lines[0][2] };
   };
   const buckets = picked("DESKTOP_BUCKET");
+  // Deploy production's desktop job writes production's bucket only.
+  assert.equal(/^ +DESKTOP_BUCKET: (\S+)$/m.exec(deployProduction)?.[1], buckets.production);
   for (const environment of ["production", "staging"]) {
     const bucket = new RegExp(`^  ${environment}: '([^']+)',$`, "m").exec(api)?.[1];
     assert.ok(bucket, `the API constant names ${environment}'s bucket`);

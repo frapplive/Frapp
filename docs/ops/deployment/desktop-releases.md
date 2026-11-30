@@ -2,7 +2,7 @@
 
 How the two desktop apps, **Frapp Staging** and **Frapp** (`apps/desktop`, [ADR-29](../../../spec/architecture/adr/adr-29.md)) are signed, published and updated ([#4843](https://github.com/frapplive/Frapp/issues/4843)). The app itself is described in [`spec/architecture/README.md` § 3.4a](../../../spec/architecture/README.md#34a-desktop-appsdesktop).
 
-> **Not yet run end to end (2026-11-25).** Everything here is built and unit-tested, and the pieces that could be checked without credentials were: packaging with nothing installed (Linux, in a clean copy), the link signature against Google's own client library, and every `gcloud` and electron-builder flag against the installed tools. No signed build, upload or update has happened yet, because the signing secrets don't exist (production's bucket has since 2026-11-30; staging's does not yet). The first `Desktop release` run is the first real test; correct this note when it has passed.
+> **First signed release 2026-11-30.** Frapp Staging 0.1.0 for Windows was built, signed by Azure Artifact Signing as "Paul Carlson", uploaded and served through `api-staging.frapp.live` by a run by hand ([46518474620](https://github.com/frapplive/Frapp/actions/runs/46518474620)). The automatic path below ([#6409](https://github.com/frapplive/Frapp/issues/6409)) reuses those jobs; its first run is the first merge after it lands, because the release workflow is part of the wrapper's fingerprint. Deploy production's `desktop` job has not run yet.
 
 ## Two apps
 
@@ -20,18 +20,26 @@ The chapter lives on staging, so the app its members install is **Frapp Staging*
 | Package name (Windows install folder, update download folder) | `frapp-staging` | `frapp` |
 | GitHub environment for `publish` and `point` | `staging` | `production` (Paul approves) |
 
-Both install on one computer without touching each other: each has its own settings folder, session, sign-in link and update feed. The **Desktop release** workflow's `environment` input picks the app, and defaults to `staging`. Both are signed with the same certificates, and both share one version number (`apps/desktop/package.json`).
+Both install on one computer without touching each other: each has its own settings folder, session, sign-in link and update feed. Both are signed with the same certificates. Releases are automatic ([below](#automatic-releases)); a run of **Desktop release** by hand picks the app with its `environment` input, which defaults to `staging`.
 
 Everything below reads the same for either app; where a name differs, the table above has it.
 
 ## How it fits together
 
 ```text
-Desktop release (workflow_dispatch, main only)
-  build     ubuntu, no secrets     npm ci, compile apps/desktop/dist
+Desktop release (after each Deploy staging, or by hand on main)
+  plan      ubuntu, no secrets     fingerprint the wrapper, assign the version, decide what to build
+  build     ubuntu, no secrets     npm ci, compile apps/desktop/dist, once per app
   sign      macOS + Windows        `automation` environment: package, sign, notarize, verify;
-                                   installs only the pinned packaging tools (tools/desktop-release)
-  publish   ubuntu                 the run's environment (`production`: Paul approves): upload, point beta
+                                   installs only the pinned packaging tools (tools/desktop-release);
+                                   Frapp's signed files are kept 90 days for Deploy production
+  publish   ubuntu                 `staging` (or a by-hand run's environment): upload, point beta
+                                   (and latest, when automatic)
+  alert     ubuntu                 emails the owner when a job failed
+
+Deploy production
+  desktop   ubuntu                 `production` environment, approved with the deploy: after the
+                                   deploy succeeds, publish the kept signed Frapp to beta and latest
 
 gs://<the app's bucket>/desktop/          private bucket, the environment's project
   the app's installer, dmg and zip
@@ -43,7 +51,7 @@ installed app -> GET <the app's update address>/<file>
               -> 302 to a link into the bucket that works for one hour
 ```
 
-- **Versions are plain** (`0.2.0`). A channel is a feed file, never a version suffix, so promoting a release moves a feed and rebuilds nothing.
+- **Versions are plain and assigned** (`0.1.2972`): `apps/desktop/package.json`'s major and minor, and the number of commits in the released commit's history as the patch (`scripts/ci/plan-desktop-release.mjs`). `main` only moves forward, so a later commit always gets a higher version, which is what installed apps compare. Nobody raises the version by hand; raise the minor in `package.json` only to mark a bigger change. A channel is a feed file, never a version suffix, so promoting a release moves a feed and rebuilds nothing.
 - **The bucket is private**, as the organization requires ([`google-cloud.md`](google-cloud.md): no public buckets). The API signs each link as its own identity with no key file (`apps/api/src/infrastructure/google/gcs-signed-url.client.ts`), and only for a file the bucket holds: the route is public, so a name that merely looks right gets a 404 and costs no signature. The API re-reads the bucket's file list every minute, and ten seconds after a miss (`apps/api/src/application/services/desktop-update/desktop-update.service.ts`; name rules in `apps/api/src/domain/constants/desktop-updates.ts`).
 - **Updates download whole files.** Partial downloads are off (`apps/desktop/src/main/updater.ts`), because each byte range would be its own trip through the redirect, so a release uploads no `.blockmap` files.
 - **Only a signed release updates itself.** `apps/desktop/electron-builder.base.yml`, which both packaging files extend, sets `publish: null`; the `sign` job alone passes the update address, which electron-builder writes into the app as `app-update.yml`. A build without that file (a `Desktop build` artifact, a local `npm run dist`) never checks for updates, so an unsigned copy can't pull a release it would then fail to verify. Don't hand `Desktop build` installers to testers: they stay on that build forever.
@@ -51,6 +59,22 @@ installed app -> GET <the app's update address>/<file>
 - **An installed app never moves to an older version.** Pointing a channel back stops new installs of a bad release; installs that already took it stay until a higher version is published.
 - **Each API serves only its own bucket** (`desktopReleasesBucket` in `apps/api/src/domain/constants/desktop-updates.ts`), so staging can hand out nothing of production's and the reverse. An API whose bucket doesn't exist yet answers 503 on the route.
 - **The two packaging files name each app's own sign-in link, and the shared base names none.** electron-builder joins a list in an extending file onto its base's list, so a scheme in the base would be claimed by both apps (`apps/desktop/src/shared/variant.spec.ts` holds this).
+
+## Automatic releases
+
+Since [#6409](https://github.com/frapplive/Frapp/issues/6409) (Paul, 2026-11-30: "I never need to do this again"), a change to the app reaches installed copies with no step by hand, and a web change starts no build: the app is a window on the web app.
+
+**What counts as a change.** The wrapper's fingerprint (`scripts/ci/desktop-fingerprint.mjs`) hashes every tracked file under `apps/desktop` except unit tests (with `package.json`'s `version` left out), `tools/desktop-release`, the brand images the packaging files name, the TypeScript base config, the root lockfile's entries for what the shell bundles (`electron-updater` and its dependencies, nothing else), and `.github/workflows/desktop-release.yml`. A test holds the bundled list to the shell's imports.
+
+**Frapp Staging.** After every successful **Deploy staging**, **Desktop release** runs for the commit it shipped. `plan` looks, per OS, for the record that this fingerprint is already out (an Actions artifact, `desktop-staging-released-<os>-<fingerprint>`). Where there is none it builds, signs and publishes Frapp Staging to **beta and latest**, so every install takes it, and records it. It also builds and signs **Frapp** for each OS that has no kept signed build of this fingerprint (`desktop-production-signed-<os>-<fingerprint>`, kept 90 days) and publishes nothing for it.
+
+**Frapp.** **Deploy production**'s `desktop` job names the `production` environment and needs only `validate`, as the deploy does, so both wait at the reviewer gate together and the one review approves both (GitHub approves an environment for every job of the run waiting on it; read from GitHub's docs, not yet seen on a run). It then waits for the deploy job, and only if that succeeded compares the fingerprint of the shipped commit with the record kept beside the version production's `latest` channel offers (`feeds/<v>/wrapper.json`). If they differ it publishes the kept signed build of that fingerprint to beta and latest (`scripts/ci/desktop-production.mjs`). A rollback to an older commit publishes nothing: an OS whose channel already offers a higher version is left alone. If a second approval prompt ever appears on a Deploy production run, approve it, and correct this paragraph.
+
+**Records and retries.** A record is an artifact uploaded by this repository's own run on `main`; an expired one (90 days) costs a rebuild of the same wrapper under a new version, never a wrong release. One OS failing never holds back the other: `publish` puts out whichever signed, and the next run builds the one still missing. To retry a failed run without waiting for the next merge, use **Re-run failed jobs**: a re-run keeps the commit, so it keeps the version, and a version's files are written over freely until a channel names it. Once a channel names it they are never replaced; a retry of the same build then only moves the channels it hadn't.
+
+**Failures email the owner.** The `alert` job (and Deploy production's `desktop-outcome`) raise an `incident` issue assigned to Paul through `scripts/ci/mobile-release-alert.mjs`, as a failed phone build does: one email per change in what fails, closed by the next automatic run whose jobs all succeed.
+
+**When Deploy production has no signed build.** The `desktop` job fails for that OS and says so (the artifact expired, or no staging run built that wrapper). Run **Desktop release** by hand with `environment` `production`, then `point` latest at the version it printed.
 
 ## One-time setup
 
@@ -92,17 +116,18 @@ The app registration needs the **Artifact Signing Certificate Profile Signer** r
 
 > Changing the publisher name later (an individual certificate to a company one) needs one bridging release that lists both names in `publisherName`, signed under the old one, before any release signed under the new one. Without it every installed Windows copy refuses the update.
 
-## Releasing a version
+## Releasing by hand
 
-1. Raise `version` in `apps/desktop/package.json` in a PR and merge it. A version is published once: the workflow refuses one whose feeds are already in the bucket. It also refuses one that an earlier run left half uploaded (a `publish` job that died partway), because a second build is signed again and its files no longer match the ones already there. Either way the fix is the same: raise the version and release that.
-2. Actions, **Desktop release**, Run workflow on `main`, `environment` the app to release (`staging` unless it is Frapp itself), action `release`.
-3. `build` and `sign` need no click. The macOS job fails if Gatekeeper would reject the app (`spctl`, `stapler validate`); the Windows job fails unless the installer's signature is valid and its signer is exactly `AZURE_SIGNING_PUBLISHER_NAME`, the name installed copies will check. Both fail if the packaged app doesn't carry its environment's update address, and the macOS job fails if the app's id is its twin's.
-4. For `production`, approve the gate on `publish`; a `staging` run needs no click. It uploads the files, keeps the version's feeds, and points **beta** at it. No ordinary install moves.
-5. Try it: install the previous version, tick **Get Updates Early (Beta)** in the app's menu, and wait for "Frapp Staging X is ready" (or "Frapp X is ready" for production).
+Rarely needed now ([Automatic releases](#automatic-releases)); this is the path for a release the automatic one can't make, or to try a build on beta first.
+
+1. Actions, **Desktop release**, Run workflow on `main`, `environment` the app to release (`staging` unless it is Frapp itself), action `release`. It builds `main`'s tip, every time, under that commit's assigned version (the run summary names it). A version a channel already offers from another build is refused: run it from a newer commit.
+2. `build` and `sign` need no click. The macOS job fails if Gatekeeper would reject the app (`spctl`, `stapler validate`); the Windows job fails unless the installer's signature is valid and its signer is exactly `AZURE_SIGNING_PUBLISHER_NAME`, the name installed copies will check. Both fail if the packaged app doesn't carry its environment's update address, and the macOS job fails if the app's id is its twin's.
+3. For `production`, approve the gate on `publish`; a `staging` run needs no click. It uploads the files, keeps the version's feeds and record, and points **beta** at it. No ordinary install moves.
+4. Try it: install the previous version, tick **Get Updates Early (Beta)** in the app's menu, and wait for "Frapp Staging X is ready" (or "Frapp X is ready" for production).
 
 ### One OS at a time
 
-The `platforms` input (`all`, `mac`, `windows`; default `all`) runs a release or a `point` for one OS: only that OS is built and signed, so the run needs only that OS's signing secrets, and only its files and feed move. It exists so the Mac app can ship while the Windows certificate is still being issued (Azure's identity validation takes days to weeks). Windows can join the same version later with a `windows` run: a version is published once per OS, never twice for the same one. After a one-OS release, promote with the same `platforms` value; a `point` for `all` at a version one OS lacks fails and writes nothing.
+The `platforms` input (`all`, `mac`, `windows`; default `all`) runs a release by hand or a `point` for one OS: only that OS is built and signed, so the run needs only that OS's signing secrets, and only its files and feed move. After a one-OS release, promote with the same `platforms` value; a `point` for `all` at a version one OS lacks fails and writes nothing. Automatic runs handle each OS on its own already.
 
 ## Promoting, staging and pulling a release
 

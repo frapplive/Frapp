@@ -129,7 +129,9 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 # 'production'`. The `release`, `mobile-plan`, `mobile`, `ota` and
 # `deploy-outcome` jobs name no environment and add no clicks; the jobs
 # `release`, `mobile` and `ota` call name `automation`, which has no
-# reviewers.
+# reviewers. The one exception is `desktop` (#6409), which must write
+# production's bucket: it needs only `validate`, as `deploy` does, so the two
+# wait at the gate together and one review approves both.
 #
 # SHA confirmation, trim, and `validate-deploy-sha.mjs` run in a *prior*
 # unscoped job. Run 34234768094 sat on the reviewer gate for 20 minutes, then
@@ -566,6 +568,101 @@ jobs:
           ALERT_CONFIG: production-mobile
           NEEDS: ${{ toJSON(needs) }}
           BUILD: ${{ inputs.mobile_build }}
+          SHA: ${{ needs.validate.outputs.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: node scripts/ci/mobile-release-alert.mjs
+
+  # The desktop app (#6409): gives Frapp on computers the shipped commit's
+  # wrapper when it changed, from the signed build Desktop release's
+  # automatic run kept for it (scripts/ci/desktop-production.mjs). Nothing
+  # is built or signed here.
+  #
+  # The one other job that names `production`, because only a job in that
+  # environment may write production's bucket. It costs no second click:
+  # like `deploy` it needs only `validate`, so both wait at the reviewer gate
+  # at the same moment, and GitHub's review approves an environment for every
+  # job of the run waiting on it. Give it no other `needs`: a job that
+  # reached the gate later would ask again. After approval it waits for the
+  # deploy job and publishes only if that succeeded.
+  desktop:
+    name: Release the desktop app if its wrapper changed
+    needs: validate
+    if: ${{ !inputs.dry_run_only && inputs.scope != 'migrations-only' }}
+    runs-on: ubuntu-latest
+    environment: production
+    # The deploy job's own limit (105 minutes), its queue, then the upload.
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      # This run's jobs (to wait for the deploy), and the kept signed builds.
+      actions: read
+      # Signs in to Google Cloud as production's deployer to write the bucket.
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Before the second checkout, so the action loads from this ref.
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      # The shipped commit's files, read by the fingerprint and nothing else.
+      - name: Check out the shipped commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+          path: shipped
+          persist-credentials: false
+
+      - name: Read the provider ids
+        id: ids
+        env:
+          TARGET_ENVIRONMENT: production
+        run: node scripts/ci/provider-ids.mjs
+
+      - name: Publish the wrapper once the deploy succeeds
+        env:
+          TREE: shipped
+          DESKTOP_BUCKET: frapp-live-downloads
+          CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
+          CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          DEPLOY_JOB: "Migrate, then ship Render + Vercel"
+        run: node scripts/ci/desktop-production.mjs
+
+  # Emails the owner when `desktop` fails, as `mobile-outcome` does for the
+  # phone app (scripts/ci/mobile-release-alert.mjs, `production-desktop`).
+  desktop-outcome:
+    name: Email the owner if the desktop release failed
+    needs: [validate, desktop]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.desktop.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Raise or close the alert
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ALERT_CONFIG: production-desktop
+          NEEDS: ${{ toJSON(needs) }}
+          BUILD: auto
           SHA: ${{ needs.validate.outputs.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RUN_ID: ${{ github.run_id }}
