@@ -62,6 +62,9 @@ export const WEB_ADDRESS_PARAMS = {
   },
   members: { tab: "tab", member: "member", sort: "sort" },
   rush: { view: "view", prospect: "prospect" },
+  // Photos (#6263): the album open in place of the grid, and its docked Add
+  // photos panel (`panel=add`, `DOCKED_PANELS.photos`).
+  photos: { album: "album", panel: "panel" },
   profile: { open: "open" },
   preferences: { section: "section" },
   settings: {
@@ -92,6 +95,7 @@ export const WEB_ADDRESS_PARAMS = {
 export const DOCKED_PANELS = {
   documents: { upload: "upload", import: "import" },
   backwork: { upload: "upload", cleanup: "cleanup" },
+  photos: { add: "add" },
 } as const;
 
 /**
@@ -274,6 +278,18 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         params: { [P.rush.prospect]: "candidateId" },
       },
       { pathname: "/rush" },
+    ],
+  },
+  {
+    path: "/photos",
+    params: Object.values(P.photos),
+    phone: [
+      {
+        when: [P.photos.album],
+        pathname: "/photo-album",
+        params: { [P.photos.album]: "id" },
+      },
+      { pathname: "/photos" },
     ],
   },
   {

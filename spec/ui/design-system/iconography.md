@@ -359,6 +359,7 @@ This table is the intent → glyph map; it MUST change in the same PR as
 | Documents | `DocumentsGlyph` | `documents`, `file-text` |
 | Backwork | `BackworkGlyph` | `backwork`, `books` |
 | Directory | `DirectoryGlyph` | `directory`, `users-three` |
+| Photos ([#6263](https://github.com/pdcarlson/Frapp/issues/6263)) | `PhotosGlyph` | `photos`, `images`; also an album with no photo to show on the Photos grid |
 | Billing | `BillingGlyph` | `billing`, `credit-card` |
 | Settings | `SettingsGlyph` | `settings`, `gear-six` |
 | Roles (in-screen) | `RolesGlyph` | `roles`, `shield-check` |

@@ -5,11 +5,12 @@ import {
   DirectoryGlyph,
   DocumentsGlyph,
   EventsGlyph,
+  PhotosGlyph,
   RecruitmentGlyph,
   type NavGlyphComponent,
 } from "@/components/layout/nav-glyphs";
 import { vocab, type VocabConfig, type VocabKey } from "@repo/org-archetypes";
-import { SECTION_NAMES, type TenantKind } from "@repo/validation";
+import { PHOTOS_COPY, SECTION_NAMES, type TenantKind } from "@repo/validation";
 import { MESSAGES_ROUTE } from "@/components/layout/shell-layout";
 
 /**
@@ -282,6 +283,19 @@ export const SIDEBAR_ROWS: NavItem[] = [
     description: "Actives and alumni, profile cards, invites, deactivation.",
     requirePermission: "members:view",
     kinds: EVERY_TENANT,
+  },
+  {
+    // The chapter's photo albums (#6263, `spec/behavior/photos.md`; asked
+    // for by Winston, 2026-11-29). Every member reads and adds
+    // (`members:view`, which every tier holds); no module, and a chapter's
+    // row only (no `kinds`). A sixth fixed row: the channel list still
+    // keeps its eight rows at 1024x768 (`nav-fit.spec.ts`).
+    id: "photos",
+    label: PHOTOS_COPY.title,
+    icon: PhotosGlyph,
+    href: "/photos",
+    description: "The chapter's photo albums.",
+    requirePermission: "members:view",
   },
 ];
 
