@@ -24,6 +24,7 @@ import type { ChatChannel, ChatMessage } from '#domain/entities/chat.entity';
 import type { Member } from '#domain/entities/member.entity';
 import {
   EMPTY_ACCESS_HOLDER,
+  MEMBER_ACCESS_HOLDER,
   type ChannelAccessHolder,
 } from '#domain/utils/channel-access';
 
@@ -33,11 +34,11 @@ const OFFICERS = 'tier:00000000-0000-4000-8000-0000000000e1';
 const SECRET = 'role:00000000-0000-4000-8000-00000000c0de';
 const ALUMNI = 'role:00000000-0000-4000-8000-0000000a1a11';
 const holderOf = (...entries: string[]): ChannelAccessHolder => ({
-  ...EMPTY_ACCESS_HOLDER,
+  ...MEMBER_ACCESS_HOLDER,
   entries: new Set(entries),
 });
 const WILDCARD: ChannelAccessHolder = {
-  ...EMPTY_ACCESS_HOLDER,
+  ...MEMBER_ACCESS_HOLDER,
   wildcard: true,
 };
 const ALUMNUS: ChannelAccessHolder = {
@@ -160,7 +161,7 @@ describe('ChannelAccessService', () => {
     };
     mockRbac = {
       // Default: an active member holding nothing a list names.
-      getChannelAccessHolder: jest.fn().mockResolvedValue(EMPTY_ACCESS_HOLDER),
+      getChannelAccessHolder: jest.fn().mockResolvedValue(MEMBER_ACCESS_HOLDER),
       getChapterMemberAccess: jest.fn().mockResolvedValue([]),
     };
 
@@ -197,8 +198,34 @@ describe('ChannelAccessService', () => {
       );
 
       expect(result).toBe(publicChannel);
-      // A channel everyone sees needs no role lookup to read.
-      expect(mockRbac.getChannelAccessHolder).not.toHaveBeenCalled();
+      // Even a channel everyone sees reads the roles: `members:view` decides
+      // every channel (#5643).
+      expect(mockRbac.getChannelAccessHolder).toHaveBeenCalledTimes(1);
+    });
+
+    // #5643: the chat routes and `can_read_chat_channel` refuse a member
+    // without `members:view`, and so does every path through here, the AI
+    // catch-up (`ChatCatchUpService`) included, which no route guard covers.
+    it.each([
+      ['a PUBLIC channel', 'ch-public'],
+      ['a DM they are in', 'ch-dm'],
+    ])('refuses %s to a member without members:view', async (_label, id) => {
+      mockChannelRepo.findById.mockResolvedValue(
+        id === 'ch-dm'
+          ? {
+              ...publicChannel,
+              id: 'ch-dm',
+              type: 'DM',
+              member_ids: ['user-1', 'user-2'],
+            }
+          : publicChannel,
+      );
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+      mockRbac.getChannelAccessHolder.mockResolvedValue(EMPTY_ACCESS_HOLDER);
+
+      await expect(
+        service.assertChannelAccess(id, 'chap-1', 'user-1'),
+      ).rejects.toThrow('You do not have access to this channel');
     });
 
     it('denies a non-member of the chapter', async () => {
@@ -242,7 +269,7 @@ describe('ChannelAccessService', () => {
       );
 
       mockRbac.getChannelAccessHolder.mockResolvedValueOnce(
-        EMPTY_ACCESS_HOLDER,
+        MEMBER_ACCESS_HOLDER,
       );
       await expect(
         service.assertChannelAccess('ch-role', 'chap-1', 'user-1'),
@@ -331,7 +358,7 @@ describe('ChannelAccessService', () => {
       mockRbac.getChapterMemberAccess.mockResolvedValue([
         member('president', WILDCARD),
         member('secret-holder', holderOf(SECRET)),
-        member('member-of-private', EMPTY_ACCESS_HOLDER),
+        member('member-of-private', MEMBER_ACCESS_HOLDER),
       ]);
 
       const readers = await service.readersOf('chap-1', [
@@ -361,9 +388,9 @@ describe('ChannelAccessService', () => {
           Promise.resolve([
             member(
               'committee-member',
-              withGroups ? holderOf('group:g-social') : EMPTY_ACCESS_HOLDER,
+              withGroups ? holderOf('group:g-social') : MEMBER_ACCESS_HOLDER,
             ),
-            member('outsider', EMPTY_ACCESS_HOLDER),
+            member('outsider', MEMBER_ACCESS_HOLDER),
           ]),
       );
 
@@ -406,7 +433,7 @@ describe('ChannelAccessService', () => {
         top_role_rank: 4,
         top_tier: null,
         top_role: { id: 'r-mem', name: 'Member' },
-        channel_access: EMPTY_ACCESS_HOLDER,
+        channel_access: MEMBER_ACCESS_HOLDER,
       },
       {
         user_id: 'secret-holder',
@@ -422,7 +449,7 @@ describe('ChannelAccessService', () => {
         top_role_rank: null,
         top_tier: null,
         top_role: null,
-        channel_access: EMPTY_ACCESS_HOLDER,
+        channel_access: MEMBER_ACCESS_HOLDER,
       },
     ];
 
@@ -543,7 +570,7 @@ describe('ChannelAccessService', () => {
           top_role_rank: 4,
           top_tier: null,
           top_role: { id: 'r-everyone', name: 'Everyone', everyone: true },
-          channel_access: EMPTY_ACCESS_HOLDER,
+          channel_access: MEMBER_ACCESS_HOLDER,
         },
       ]);
 
@@ -707,7 +734,7 @@ describe('ChannelAccessService', () => {
     });
 
     it('leaves active members unaffected', async () => {
-      mockRbac.getChannelAccessHolder.mockResolvedValue(EMPTY_ACCESS_HOLDER);
+      mockRbac.getChannelAccessHolder.mockResolvedValue(MEMBER_ACCESS_HOLDER);
       mockChannelRepo.findById.mockResolvedValue(publicChannel);
 
       await expect(
@@ -715,17 +742,12 @@ describe('ChannelAccessService', () => {
       ).resolves.toBe(publicChannel);
     });
 
-    it('does not resolve the alumni role on read paths', async () => {
+    it('lets an alumnus read a channel they cannot post in', async () => {
       mockChannelRepo.findById.mockResolvedValue(publicChannel);
 
-      await service.assertChannelAccess(
-        'ch-public',
-        'chap-1',
-        'user-1',
-        'read',
-      );
-
-      expect(mockRbac.getChannelAccessHolder).not.toHaveBeenCalled();
+      await expect(
+        service.assertChannelAccess('ch-public', 'chap-1', 'user-1', 'read'),
+      ).resolves.toBe(publicChannel);
     });
 
     // Regression guard: without asserting the ARGUMENTS, the lookup can be
@@ -749,11 +771,10 @@ describe('ChannelAccessService', () => {
     it('skips the alumni lookup for always-postable channel types', async () => {
       mockChannelRepo.findById.mockResolvedValue(dmChannel);
 
-      await service.assertChannelAccess('ch-dm', 'chap-1', 'user-1', 'post');
-
-      // A DM is postable by alumni regardless, so the extra round trip on the
-      // chat hot path is not worth paying.
-      expect(mockRbac.getChannelAccessHolder).not.toHaveBeenCalled();
+      // A DM is postable by alumni regardless.
+      await expect(
+        service.assertChannelAccess('ch-dm', 'chap-1', 'user-1', 'post'),
+      ).resolves.toBe(dmChannel);
     });
 
     // "vote" is a write, but participating in a poll is not posting.
@@ -763,8 +784,6 @@ describe('ChannelAccessService', () => {
       await expect(
         service.assertChannelAccess('ch-public', 'chap-1', 'user-1', 'vote'),
       ).resolves.toBe(publicChannel);
-
-      expect(mockRbac.getChannelAccessHolder).not.toHaveBeenCalled();
     });
 
     it('still enforces who can post on a vote', async () => {
@@ -1041,8 +1060,8 @@ describe('ChannelAccessService', () => {
         'ch-private',
       ]);
       expect(mockChannelRepo.findByChapter).not.toHaveBeenCalled();
-      // No candidate with a who-can-see list → no role lookup.
-      expect(mockRbac.getChannelAccessHolder).not.toHaveBeenCalled();
+      // One role lookup for every candidate (#5643: `members:view`).
+      expect(mockRbac.getChannelAccessHolder).toHaveBeenCalledTimes(1);
     });
 
     it('loads roles once when a channel with a who-can-see list is among the candidates', async () => {
@@ -1326,7 +1345,7 @@ describe('ChannelAccessService', () => {
       expect(result?.can_post).toBe(true);
     });
 
-    it('skips the role lookup when every candidate is a DM', async () => {
+    it('reads the roles once for a list of DMs too (#5643)', async () => {
       const dmChannel: ChatChannel = {
         ...publicChannel,
         id: 'ch-dm',
@@ -1334,9 +1353,12 @@ describe('ChannelAccessService', () => {
         member_ids: ['user-1', 'user-2'],
       };
 
-      await service.withPostCapability('chap-1', 'user-1', [dmChannel]);
+      const [view] = await service.withPostCapability('chap-1', 'user-1', [
+        dmChannel,
+      ]);
 
-      expect(mockRbac.getChannelAccessHolder).not.toHaveBeenCalled();
+      expect(mockRbac.getChannelAccessHolder).toHaveBeenCalledTimes(1);
+      expect(view?.can_post).toBe(true);
     });
 
     it('annotates a mixed batch independently per channel, from one lookup', async () => {
@@ -1368,7 +1390,7 @@ describe('ChannelAccessService', () => {
 
     beforeEach(() => {
       jest.useFakeTimers({ now: NOW });
-      mockRbac.getChannelAccessHolder.mockResolvedValue(EMPTY_ACCESS_HOLDER);
+      mockRbac.getChannelAccessHolder.mockResolvedValue(MEMBER_ACCESS_HOLDER);
       mockMemberRepo.findByUserAndChapter.mockResolvedValue(timedOut);
     });
     afterEach(() => jest.useRealTimers());

@@ -2480,6 +2480,7 @@ describe('RbacService', () => {
             entries: new Set(['role:role-member', 'role:role-officer']),
             wildcard: false,
             alumniEntries: null,
+            holdsMembersView: false,
           },
         },
         {
@@ -2728,6 +2729,7 @@ describe('RbacService', () => {
             entries: new Set(['role:role-a', 'role:role-b']),
             wildcard: false,
             alumniEntries: null,
+            holdsMembersView: true,
           },
         },
       ]);

@@ -7,7 +7,7 @@ import {
 import * as Sentry from '@sentry/nestjs';
 import { MAX_UPLOAD_BYTES } from '@repo/validation';
 import type { ReportedAttachment } from '#domain/entities/chat-moderation.entity';
-import { EMPTY_ACCESS_HOLDER } from '#domain/utils/channel-access';
+import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import { ChatAttachmentService } from './chat-attachment.service';
 import {
   baseChannel,
@@ -1127,7 +1127,7 @@ describe('ChatAttachmentService', () => {
           who_can_post: ['tier:00000000-0000-4000-8000-0000000071e1'],
         });
         mockRbac.getChannelAccessHolder.mockResolvedValue({
-          ...EMPTY_ACCESS_HOLDER,
+          ...MEMBER_ACCESS_HOLDER,
           entries: new Set(['role:00000000-0000-4000-8000-0000000000aa']),
         });
 

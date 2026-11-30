@@ -58,6 +58,8 @@ describe('ChapterDocumentService', () => {
     entries: new Set(entries),
     wildcard,
     alumniEntries: new Set(),
+    // Documents read no `members:view` off it; chat does (#5643).
+    holdsMembersView: true,
   });
 
   const baseDocument = {

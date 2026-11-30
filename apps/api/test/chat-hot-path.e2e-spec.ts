@@ -37,7 +37,7 @@ import { MEMBER_REPOSITORY } from '../src/domain/repositories/member.repository.
 import { SUPABASE_CLIENT } from '../src/infrastructure/supabase/supabase.provider';
 import { NotificationService } from '../src/application/services/notification.service';
 import { ActivationService } from '../src/application/services/activation.service';
-import { EMPTY_ACCESS_HOLDER } from '#domain/utils/channel-access';
+import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import { RbacService } from '../src/application/services/rbac.service';
 import { CHAT_NOTIFICATION_PREFERENCE_REPOSITORY } from '../src/domain/repositories/chat-notification-preference.repository.interface';
 import { ChannelCacheService } from '../src/application/services/channel-cache.service';
@@ -336,7 +336,7 @@ describe('Chat hot path (e2e)', () => {
     rbacServiceMock.getEffectivePermissions.mockResolvedValue([]);
     rbacServiceMock.findByChapter.mockResolvedValue([]);
     rbacServiceMock.getChannelAccessHolder.mockResolvedValue(
-      EMPTY_ACCESS_HOLDER,
+      MEMBER_ACCESS_HOLDER,
     );
     attachmentRepoMock.createMany.mockResolvedValue([]);
     attachmentRepoMock.findByMessage.mockResolvedValue([]);
@@ -445,7 +445,7 @@ describe('Chat hot path (e2e)', () => {
   it("allows a post from a sender on the channel's who-can-post list", async () => {
     channelRepoMock.findById.mockResolvedValue(announcementsChannel);
     rbacServiceMock.getChannelAccessHolder.mockResolvedValue({
-      ...EMPTY_ACCESS_HOLDER,
+      ...MEMBER_ACCESS_HOLDER,
       entries: new Set([OFFICERS]),
     });
     const created = makeMessage({

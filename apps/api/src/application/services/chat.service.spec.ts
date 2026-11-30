@@ -11,7 +11,7 @@ import {
 } from '@repo/validation';
 import {
   canAccessChannel,
-  EMPTY_ACCESS_HOLDER,
+  MEMBER_ACCESS_HOLDER,
   type ChannelAccessHolder,
 } from '#domain/utils/channel-access';
 import { tombstoneMetadata } from './chat-block-mask';
@@ -82,11 +82,11 @@ describe('ChatService', () => {
   const EXEC_TIER = '00000000-0000-4000-8000-0000000071e1';
   const OFFICERS = `tier:${EXEC_TIER}`;
   const holderOf = (...entries: string[]): ChannelAccessHolder => ({
-    ...EMPTY_ACCESS_HOLDER,
+    ...MEMBER_ACCESS_HOLDER,
     entries: new Set(entries),
   });
   const WILDCARD: ChannelAccessHolder = {
-    ...EMPTY_ACCESS_HOLDER,
+    ...MEMBER_ACCESS_HOLDER,
     wildcard: true,
   };
   const ALUMNI_ROLE = '00000000-0000-4000-8000-0000000a1a11';
@@ -255,7 +255,7 @@ describe('ChatService', () => {
           channel: created,
           userId: 'u-creator',
           isChapterMember: true,
-          holder: EMPTY_ACCESS_HOLDER,
+          holder: MEMBER_ACCESS_HOLDER,
         }),
       ).toBe(true);
     });
@@ -282,7 +282,7 @@ describe('ChatService', () => {
           userId: 'u-other',
           isChapterMember: true,
           // Even `*` must not open it: the PRIVATE branch has no wildcard bypass.
-          holder: { ...EMPTY_ACCESS_HOLDER, wildcard: true },
+          holder: { ...MEMBER_ACCESS_HOLDER, wildcard: true },
         }),
       ).toBe(false);
     });
@@ -1239,16 +1239,21 @@ describe('ChatService', () => {
         expect(mockMemberRepo.findByUserAndChapter).not.toHaveBeenCalled();
       });
 
-      // The read filter needs no roles when no channel has a who-can-see
-      // list; the post flag (the Alumni rule) reads them once for the list.
-      it('resolves what the caller holds at most once', async () => {
+      // The read filter and the post flag each ask once for the whole list
+      // (#5643: `members:view` decides every channel), with the same role
+      // ids, so the roles are one read per request (`readRolesByIds`).
+      it('resolves what the caller holds once per pass, never per channel', async () => {
         mockChannelRepo.findByChapter.mockResolvedValue([baseChannel, dmMine]);
 
         await service.getChannels('ch-1', 'user-1');
 
-        expect(
-          mockRbac.getChannelAccessHolder.mock.calls.length,
-        ).toBeLessThanOrEqual(1);
+        const calls = mockRbac.getChannelAccessHolder.mock.calls as [
+          string,
+          { role_ids?: string[] | null },
+          boolean,
+        ][];
+        expect(calls).toHaveLength(2);
+        expect(calls[0][1].role_ids).toEqual(calls[1][1].role_ids);
       });
 
       it('reads the chapter’s channels exactly once', async () => {
@@ -4148,7 +4153,7 @@ describe('ChatService', () => {
       mockRbac.getChapterMemberAccess.mockResolvedValue([
         {
           user_id: 'user-2',
-          channel_access: EMPTY_ACCESS_HOLDER,
+          channel_access: MEMBER_ACCESS_HOLDER,
           top_role_rank: 0,
           top_tier: null,
           top_role: null,
@@ -5618,7 +5623,7 @@ describe('ChatService', () => {
       });
 
       it('lets its author delete it', async () => {
-        mockRbac.getChannelAccessHolder.mockResolvedValue(EMPTY_ACCESS_HOLDER);
+        mockRbac.getChannelAccessHolder.mockResolvedValue(MEMBER_ACCESS_HOLDER);
         await service.deleteMessage('msg-1', 'ch-1', 'user-1', false);
         expect(mockMessageRepo.update).toHaveBeenCalledWith(
           'msg-1',
@@ -6298,7 +6303,7 @@ describe('ChatService', () => {
         ...channel,
       });
       mockRbac.getChannelAccessHolder.mockResolvedValue(
-        holder ?? EMPTY_ACCESS_HOLDER,
+        holder ?? MEMBER_ACCESS_HOLDER,
       );
       mockStorageProvider.getSignedUploadUrl.mockResolvedValue(
         'https://storage.example.com/signed-url',
