@@ -485,8 +485,9 @@ function cardFor(
 /**
  * The day divider above the first row of each local calendar day
  * (`components.md` §11 § Grouping): a hairline either side of a centred
- * caption, 12.5 / 600. The only place a date appears in the thread; the label
- * is `dayDividerLabel`, the one web uses.
+ * caption, 12.5 / 600. The only date the rows print; its label is
+ * `dayDividerLabel`, the one web uses, which the floating day (#6325) repeats
+ * over the thread once the divider has scrolled away.
  */
 function DayDivider({ createdAt }: { createdAt: string }) {
   const { tokens } = useFrappTheme();

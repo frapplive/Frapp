@@ -47,6 +47,7 @@ import {
   SheetBackToClose,
   useSheetClose,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { WhoPickerSheet } from "@/components/tasks/who-picker-sheet";
 import { DueDateField } from "@/components/tasks/due-date-field";
@@ -314,6 +315,7 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
     const { accent } = brand;
     const styles = createStyles(tokens, brand);
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const pickerRef = useRef<BottomSheetModal>(null);
     const closeSheet = useSheetClose(ref);
     // Its hosts (the composer among them) dismiss it on a blur or a channel
@@ -893,6 +895,7 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
         <BottomSheetModal
           ref={modalRef}
           stackBehavior={SHEET_STACK_BEHAVIOR}
+          topInset={sheetTopInset}
           enableDynamicSizing
           keyboardBehavior="interactive"
           backgroundStyle={backgroundStyle}

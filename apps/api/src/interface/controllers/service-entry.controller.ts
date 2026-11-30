@@ -165,6 +165,7 @@ export class ServiceEntryController {
   @ApiCreatedResponse({ type: ProofUploadUrlResponseDto })
   async requestProofUploadUrl(
     @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
     @Body() dto: RequestProofUploadUrlDto,
   ): Promise<ProofUploadUrlResponseDto> {
     // Same mapping as BackworkController.requestUploadUrl (#2129) — the
@@ -174,6 +175,7 @@ export class ServiceEntryController {
     // hand-narrow `signedUrl` / `storagePath` off an untyped body.
     const ticket = await this.serviceEntryService.requestProofUploadUrl({
       chapterId,
+      userId,
       filename: dto.filename,
       contentType: dto.content_type,
       sizeBytes: dto.size_bytes,
@@ -225,7 +227,7 @@ export class ServiceEntryController {
   })
   @ApiBadRequestResponse({
     description:
-      "A field is invalid; the chapter requires proof and none was sent (code `service_entry.receipt_required`); or `proof_path` is outside the chapter's service-proof folder, names no uploaded file, or is already on another member's entry. A client holding a refused `proof_path` drops it and uploads the file again.",
+      "A field is invalid; the chapter requires proof and none was sent (code `service_entry.receipt_required`); or `proof_path` is outside the caller's own folder of the chapter's service-proof folder, names no uploaded file, or is already on another member's entry. A client holding a refused `proof_path` drops it and uploads the file again.",
   })
   @FeatureEvent(
     'service-hours-logged',

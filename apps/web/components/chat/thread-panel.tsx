@@ -727,6 +727,7 @@ export function ThreadPanel({
           // The parent heads the list from the first frame, whatever is
           // left to page in above the loaded replies.
           header={rootStart}
+          headerCreatedAt={root?.created_at ?? null}
           tapRevealed={rootReveal}
           onReact={onReact}
           onUnreact={onUnreact}

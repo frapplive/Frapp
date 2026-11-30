@@ -31,6 +31,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   useSheetVisit,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { DueDateField } from "@/components/tasks/due-date-field";
 import { useChapterBranding } from "@/lib/chapter-branding";
@@ -85,6 +86,7 @@ export function RushLogContactSheet({
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens, accent);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const ref = useRef<BottomSheetModal>(null);
   const closeSheet = useSheetClose(ref);
   const { onAnimate, markClosed, dismiss } = useSheetVisit(ref);
@@ -146,6 +148,7 @@ export function RushLogContactSheet({
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       keyboardBehavior="interactive"
       backgroundStyle={backgroundStyle}

@@ -1035,7 +1035,7 @@ describe("Documents search, filters, sort and delete, as web's (#3938)", () => {
     expect(rowLabels(tree)).toEqual(["Alumni mixer flyer", "Budget FY2026"]);
   });
 
-  it("lists web's Filters menu in its order, Folder first and Sort apart", () => {
+  it("lists web's Filter menu in its order, Folder first and Sort apart", () => {
     folderRows = [{ id: "f1", name: "Finance", sort_order: 0 }];
     const tree = loaded();
     const rows = tree.root.findByType(FilterSheet).props.filters as {

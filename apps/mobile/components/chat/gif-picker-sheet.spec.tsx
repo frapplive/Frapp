@@ -27,8 +27,10 @@ const RESULT = {
 const state = vi.hoisted(() => ({
   favorites: [] as unknown[],
   mutate: vi.fn(),
+  autoplay: true,
 }));
 vi.mock("@repo/hooks", () => ({
+  useAutoplayGifs: () => state.autoplay,
   useGifSearch: () => ({
     results: [RESULT],
     isLoading: false,
@@ -49,6 +51,10 @@ vi.mock("@repo/hooks", () => ({
   }),
   useToggleGifFavorite: () => ({ mutate: state.mutate }),
 }));
+
+// The device's Reduce Motion, which the picker no longer reads: on
+// throughout, so a tile that plays proves it.
+vi.mock("@/lib/use-reduce-motion", () => ({ useReduceMotion: () => true }));
 
 import { GifPickerSheet } from "./gif-picker-sheet";
 
@@ -133,5 +139,21 @@ describe("GifPickerSheet favorites (#5772)", () => {
     const star = starOf(firstRow(tree));
     expect(star.props.accessibilityLabel).toBe("Remove from favorites");
     expect(star.props.accessibilityState).toEqual({ selected: true });
+  });
+});
+
+describe("GifPickerSheet and Play GIFs automatically", () => {
+  const tileImage = (drawn: ReactTestRenderer) =>
+    drawn.root.findByType("ExpoImage" as never);
+
+  it("plays results with the switch on, even with Reduce Motion on", () => {
+    state.autoplay = true;
+    expect(tileImage(firstRow(render())).props.autoplay).toBe(true);
+  });
+
+  it("holds results still with the switch off (#4657)", () => {
+    state.autoplay = false;
+    expect(tileImage(firstRow(render())).props.autoplay).toBe(false);
+    state.autoplay = true;
   });
 });

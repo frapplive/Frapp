@@ -430,6 +430,28 @@ describe("MessageItem compact layout (#2873)", () => {
     expect(line.textContent).not.toMatch(/Aug|16,/);
   });
 
+  it("shows the whole date and time when a time is hovered (#6325)", () => {
+    const full = new Date(2026, 7, 16, 17, 9)
+      .toLocaleString(undefined, {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+      .replace(/\u202f/g, " ");
+    const header = renderItem(message());
+    expect(authorLine(header.container)!.querySelector("time")!.title).toBe(
+      full,
+    );
+    header.unmount();
+
+    const { container } = renderItemWithProps({ showHeader: false });
+    expect(
+      container.querySelector<HTMLElement>('[data-slot="gutter-time"]')!.title,
+    ).toBe(full);
+  });
+
   it("draws neither avatar nor author line on a follow-on row", () => {
     const { container } = renderItemWithProps({ showHeader: false });
 
@@ -2528,6 +2550,28 @@ describe("MessageItem compact density", () => {
     act(() => setChatDensity("cozy"));
     window.localStorage.clear();
     resetChatDensityForTests();
+  });
+
+  it("gives every time the full date and time on hover, in each density (#6325)", () => {
+    const full = new Date(2026, 7, 16, 17, 9)
+      .toLocaleString(undefined, {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+      .replace(/\u202f/g, " ");
+    for (const density of ["compact", "bubbles"] as const) {
+      act(() => setChatDensity(density));
+      for (const showHeader of [true, false]) {
+        const { container, unmount } = renderItemWithProps({ showHeader });
+        const times = container.querySelectorAll("time");
+        expect(times.length).toBeGreaterThan(0);
+        for (const time of times) expect(time.title).toBe(full);
+        unmount();
+      }
+    }
   });
 
   it("draws cozy until the member picks compact", () => {

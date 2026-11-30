@@ -2,7 +2,11 @@
 import React from "react";
 import { act } from "react";
 import { Alert } from "react-native";
-import { create, type ReactTestRenderer } from "react-test-renderer";
+import {
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -1300,6 +1304,73 @@ describe("MessageThreadScreen's header (#4297, slice 5)", () => {
     const tree = render();
     expect(titleOf(tree)).toBe("Rides at 10");
     expect(screenText(tree)).toContain("You · #general");
+    act(() => tree.unmount());
+  });
+});
+
+describe("MessageThreadScreen's floating day (#6325)", () => {
+  const chips = (tree: ReactTestRenderer) =>
+    tree.root.findAll(
+      (node) =>
+        node.props.testID === "floating-day" &&
+        (node.type as unknown) === "View",
+    );
+  /** Lays the inverted list out: 400 on screen, 1000 of content, a 200 parent. */
+  function layOut(tree: ReactTestRenderer) {
+    const list = tree.root.findByType("FlatList" as never);
+    const footer = list.props.ListFooterComponent as {
+      props: { children: { props: { onLayout: (e: unknown) => void } }[] };
+    };
+    const layout = (height: number) => ({
+      nativeEvent: { layout: { x: 0, y: 0, width: 375, height } },
+    });
+    act(() => {
+      list.props.onLayout(layout(400));
+      list.props.onContentSizeChange(375, 1000);
+      footer.props.children[0]!.props.onLayout(layout(200));
+    });
+    return list;
+  }
+  const scrollTo = (list: ReactTestInstance, y: number) =>
+    act(() =>
+      list.props.onScroll({
+        nativeEvent: {
+          contentOffset: { x: 0, y },
+          contentSize: { width: 375, height: 1000 },
+          layoutMeasurement: { width: 375, height: 400 },
+        },
+      }),
+    );
+
+  it("names the parent's day while the parent shows, though it is no row", () => {
+    thread = threadState({
+      root: message(ROOT, {
+        content: "Who's driving Saturday?",
+        created_at: new Date(2025, 2, 3, 18, 6).toISOString(),
+        thread: { reply_count: 2, last_reply_at: null, recent_sender_ids: [] },
+      }),
+    });
+    const tree = render();
+    const list = layOut(tree);
+    expect(chips(tree)).toHaveLength(0);
+
+    // Scrolled up to the parent at the top of the inverted list.
+    scrollTo(list, 600);
+    const [chip] = chips(tree);
+    expect(chip!.findByType("Text" as never).props.children).toMatch(
+      /March 3, 2025/,
+    );
+
+    // Back at the newest reply, the parent off screen.
+    scrollTo(list, 0);
+    expect(chips(tree)).toHaveLength(0);
+    act(() => tree.unmount());
+  });
+
+  it("hears the list's rows through its own viewability pairs", () => {
+    const tree = render();
+    const list = tree.root.findByType("FlatList" as never);
+    expect(list.props.viewabilityConfigCallbackPairs).toHaveLength(2);
     act(() => tree.unmount());
   });
 });

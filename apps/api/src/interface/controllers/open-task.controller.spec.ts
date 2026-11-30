@@ -77,6 +77,39 @@ describe('OpenTaskController (2026-11-18)', () => {
     expect(openTasks.create).not.toHaveBeenCalled();
   });
 
+  it('passes an edit through, and claim_scope as who may claim it (#6302)', async () => {
+    await controller.update('ch-1', 'officer-1', 'posting-1', { title: 'A' });
+    expect(openTasks.update).toHaveBeenLastCalledWith(
+      'ch-1',
+      'posting-1',
+      'officer-1',
+      { title: 'A' },
+    );
+    await controller.update('ch-1', 'officer-1', 'posting-1', {
+      claim_scope: { tier_id: 't-1' },
+    });
+    expect(openTasks.update).toHaveBeenLastCalledWith(
+      'ch-1',
+      'posting-1',
+      'officer-1',
+      { target: { kind: 'tier', id: 't-1' } },
+    );
+    await controller.update('ch-1', 'officer-1', 'posting-1', {
+      claim_scope: {},
+    });
+    expect(openTasks.update).toHaveBeenLastCalledWith(
+      'ch-1',
+      'posting-1',
+      'officer-1',
+      { target: { kind: 'chapter' } },
+    );
+    await expect(
+      controller.update('ch-1', 'officer-1', 'posting-1', {
+        claim_scope: { role_id: 'r-1', user_ids: ['a', 'b'] },
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
   it('claims as the caller and assigns to whom the officer names', async () => {
     await controller.claim('ch-1', 'u-1', 'posting-1');
     expect(openTasks.claim).toHaveBeenCalledWith('ch-1', 'posting-1', 'u-1');

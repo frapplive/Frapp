@@ -149,6 +149,10 @@ vi.mock("@/components/meetings/coming-up-post-review", () => ({
 }));
 
 // Each action item's Create task has its own spec (#6051).
+// Its own spec (`uploaded-minutes.spec.tsx`) covers the uploaded file.
+vi.mock("@/components/meetings/uploaded-minutes", () => ({
+  UploadedMinutes: () => null,
+}));
 vi.mock("@/components/meetings/action-item-task", () => ({
   useActionItemTaskRow: () => undefined,
 }));

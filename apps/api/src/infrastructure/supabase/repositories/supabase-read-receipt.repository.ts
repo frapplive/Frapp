@@ -7,6 +7,7 @@ import {
   ChannelUnreadCount,
 } from '#domain/entities/chat.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchCountedPages } from '../supabase.utils';
 import { readOnceShared } from '../request-reads';
 
 @Injectable()
@@ -39,11 +40,22 @@ export class SupabaseReadReceiptRepository implements IChannelReadReceiptReposit
     chapterId: string,
     userId: string,
   ): Promise<ChannelUnreadCount[]> {
-    const { data, error } = await this.supabase.rpc(
-      'get_channel_unread_counts',
-      { p_chapter_id: chapterId, p_user_id: userId },
+    // One row per channel in the chapter, DMs included, so paged and counted
+    // as the channel list is (#6269): PostgREST caps an RPC's rows at 1000
+    // with no error, which dropped the badge of any channel past it.
+    // `channel_id` is unique per row, so the order is total.
+    const { rows: data } = await fetchCountedPages(
+      (from, to, withCount) =>
+        this.supabase
+          .rpc(
+            'get_channel_unread_counts',
+            { p_chapter_id: chapterId, p_user_id: userId },
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .order('channel_id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
     );
-    if (error) throw new SupabaseQueryError(error);
     // `bigint` crosses PostgREST as a JSON number for these magnitudes, but the
     // counts are the whole point of the call, so coerce rather than trust the
     // wire type — a string here would silently render as "12" + "3" concatenated

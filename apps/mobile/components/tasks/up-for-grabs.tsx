@@ -4,16 +4,26 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   useClaimOpenTask,
   useOpenTasks,
+  usePermissionList,
   useReleaseTask,
   useViewerUserId,
   type OpenTask,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { TASK_AUDIENCE_COPY } from "@repo/validation";
+import {
+  TASK_AUDIENCE_COPY,
+  canAll,
+  type OpenTaskWhoEdit,
+} from "@repo/validation";
+import { TASK_CREATE_PERMISSIONS } from "@repo/chat-core/plus-menu";
 import type { SignetTokens } from "@repo/theme/signet";
 import { InlineNote } from "@/components/inline-note";
 import { SectionHeader } from "@/components/list-section";
 import { OpenTaskRow } from "@/components/tasks/open-task-row";
+import { OpenTaskAssignPicker } from "@/components/tasks/open-task-picker";
+import { OpenTaskWhoPicker } from "@/components/tasks/open-task-who-picker";
+import { useItemMenu, type ItemMenu } from "@/components/item-actions-menu";
+import { PersonGlyph, TrashGlyph } from "@/components/control-glyphs";
 import {
   ASSIGNED_PARAM,
   claimLost,
@@ -27,6 +37,10 @@ import {
 import { taskCreatedLine } from "@/lib/tasks/create-task";
 import { useMemberLabel } from "@/lib/tasks/use-member-label";
 import { successHaptic } from "@/lib/haptics";
+import {
+  useOpenTaskOfficer,
+  WHO_CHANGED_LINE,
+} from "@/lib/tasks/use-open-task-officer";
 import { useFrappTheme } from "@/lib/theme";
 
 const CLAIM_FAILED = "Couldn't claim that task. Try again.";
@@ -54,6 +68,10 @@ type UpForGrabsLine = {
  * says what was claimed with Give it back beside it. A claim another member
  * won (a 409) says so, and the row stays gone until the list reads again.
  *
+ * An officer who manages tasks long-presses a posting for its menu (#6302):
+ * Assign to someone, Who can claim (the Who picker on it, changed in place)
+ * and Delete, as its screen's bar offers, each said on the card's line.
+ *
  * Two arrivals speak here too, as they did on the Tasks screen: the task's
  * screen gave a task back (`/activity?released=1`), or a posting's screen
  * handed it to a member (`/activity?assigned=<userId>`, #5570). Each is said
@@ -71,6 +89,13 @@ export function UpForGrabs({ now }: { now: Date }) {
   const claimOpen = useClaimOpenTask();
   const releaseTask = useReleaseTask();
   const [line, setLine] = useState<UpForGrabsLine | null>(null);
+  const permissions = usePermissionList();
+  const canManage = canAll(TASK_CREATE_PERMISSIONS, permissions);
+  const itemMenu = useItemMenu();
+  const [picker, setPicker] = useState<{
+    kind: "assign" | "who";
+    posting: OpenTask;
+  } | null>(null);
 
   // A lost claim hides its posting only until the list reads again: the
   // fresh read leaves out a claimed posting itself, and shows it again if
@@ -154,9 +179,58 @@ export function UpForGrabs({ now }: { now: Date }) {
     [releaseTask, say],
   );
 
+  const nameOfMember = useMemberLabel();
+  const officer = useOpenTaskOfficer({
+    onAssigned: (_posting, userId) =>
+      say({
+        text: taskCreatedLine(nameOfMember(userId), userId === viewerUserId),
+      }),
+    onScopeChanged: () => say({ text: WHO_CHANGED_LINE }),
+    onDeleted: (posting) => say({ text: `Deleted “${posting.title}”.` }),
+    onProblem: (text) => say({ text }),
+  });
+  const assign = (posting: OpenTask, userId: string) => {
+    setLine(null);
+    officer.assign(posting, userId);
+  };
+  const changeWho = (posting: OpenTask, edit: OpenTaskWhoEdit) => {
+    setLine(null);
+    officer.changeWho(posting, edit);
+  };
+  const confirmDelete = (posting: OpenTask) => {
+    setLine(null);
+    officer.confirmDelete(posting);
+  };
+
+  const menuOf = (posting: OpenTask): ItemMenu | null =>
+    canManage
+      ? {
+          title: posting.title,
+          actions: [
+            {
+              key: "assign",
+              label: TASK_AUDIENCE_COPY.assignToSomeone,
+              glyph: (color) => <PersonGlyph color={color} />,
+              run: () => setPicker({ kind: "assign", posting }),
+            },
+            {
+              key: "who",
+              label: TASK_AUDIENCE_COPY.whoCanClaim,
+              run: () => setPicker({ kind: "who", posting }),
+            },
+            {
+              key: "delete",
+              label: "Delete",
+              glyph: (color) => <TrashGlyph color={color} />,
+              destructive: true,
+              run: () => confirmDelete(posting),
+            },
+          ],
+        }
+      : null;
+
   // `?released=1` and `?assigned=<userId>`: said once, then dropped, so
   // coming back to the tab doesn't say them again.
-  const nameOf = useMemberLabel();
   const { [RELEASED_PARAM]: released, [ASSIGNED_PARAM]: assignedTo } =
     useLocalSearchParams<{
       [RELEASED_PARAM]?: string;
@@ -176,7 +250,7 @@ export function UpForGrabs({ now }: { now: Date }) {
         arrival === "released"
           ? RELEASED_LINE
           : taskCreatedLine(
-              nameOf(assignedTo as string),
+              nameOfMember(assignedTo as string),
               assignedTo === viewerUserId,
             ),
     });
@@ -207,11 +281,31 @@ export function UpForGrabs({ now }: { now: Date }) {
     </InlineNote>
   ) : null;
 
+  const pickers = (
+    <>
+      {itemMenu.element}
+      {picker?.kind === "assign" ? (
+        <OpenTaskAssignPicker
+          onPick={(userId) => assign(picker.posting, userId)}
+          onClosed={() => setPicker(null)}
+        />
+      ) : null}
+      {picker?.kind === "who" ? (
+        <OpenTaskWhoPicker
+          posting={picker.posting}
+          onEdit={(edit) => changeWho(picker.posting, edit)}
+          onClosed={() => setPicker(null)}
+        />
+      ) : null}
+    </>
+  );
+
   if (openTasks.length === 0) {
     const failed = openTasksQuery.isError && openTasksQuery.data === undefined;
-    if (!failed && !note) return null;
+    if (!failed && !note) return picker ? pickers : null;
     return (
       <View style={styles.group}>
+        {pickers}
         {note}
         {failed ? (
           <InlineNote>{`Couldn't load ${TASK_AUDIENCE_COPY.upForGrabs}. Pull down to try again.`}</InlineNote>
@@ -225,6 +319,7 @@ export function UpForGrabs({ now }: { now: Date }) {
         {TASK_AUDIENCE_COPY.upForGrabs}
       </SectionHeader>
       {note}
+      {pickers}
       <View>
         {openTasks.map((posting, index) => (
           <OpenTaskRow
@@ -232,6 +327,7 @@ export function UpForGrabs({ now }: { now: Date }) {
             posting={posting}
             now={now}
             isFirst={index === 0}
+            menu={itemMenu.handleFor(menuOf(posting))}
             onClaim={
               posting.viewer_can_claim ? () => claim(posting) : undefined
             }

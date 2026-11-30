@@ -91,6 +91,7 @@ vi.mock("@tiptap/react", async () => {
 });
 
 vi.mock("@repo/hooks", () => ({
+  useAutoplayGifs: () => true,
   useRequestChatUploadUrl: () => ({ mutateAsync: mockRequestUploadUrl }),
   useUploadSignedUrl: () => ({ mutateAsync: mockUploadSignedUrl }),
   useChapterRoster: () => ({ data: [] }),
