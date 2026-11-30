@@ -708,6 +708,7 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | `meeting-posted`             | An officer posts minutes. Posting minutes that are already posted changes nothing, and still counts the request                                                                                                               | `meeting_type`, `has_decisions`, `has_action_items` |
 | `meeting-draft-requested`    | An officer asks for minutes drafted from their notes ([`meetings.md`](meetings.md#drafting-from-notes)). The model call itself is the gateway's `ai-call-finished`                                                            | —                                                   |
 | `meeting-recording-uploaded` | An officer's recording finished uploading and its transcription was queued ([`meetings.md`](meetings.md#uploading-a-recording)). Nothing about the file is sent; the transcription itself is the gateway's `ai-call-finished` | —                                                   |
+| `meeting-minutes-file-uploaded` | An officer uploaded the chapter's own minutes file beside Frapp's minutes ([`meetings.md`](meetings.md#uploaded-minutes)). Nothing about the file is sent | — |
 
 **Polls (`polls`)**
 

@@ -28,13 +28,13 @@ import {
 } from '#domain/utils/document-access';
 import { isDocumentFile } from '#domain/entities/chapter-document.entity';
 import { RbacService } from '../rbac.service';
+import { DOCUMENTS_BUCKET } from '#domain/constants/storage';
 import type {
   CorpusSourceAdapter,
   CorpusSourceDescription,
   CorpusSourceRead,
 } from './corpus-source';
 
-const DOCUMENTS_BUCKET = 'documents';
 
 /**
  * Chapter Docs as a corpus source (#720).

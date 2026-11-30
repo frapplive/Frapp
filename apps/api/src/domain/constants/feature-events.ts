@@ -85,6 +85,12 @@ export const FEATURE_EVENTS = {
     feature: 'meetings',
     properties: [],
   },
+  // A minutes file was uploaded beside Frapp's minutes (#6313). No
+  // property: nothing about the file.
+  'meeting-minutes-file-uploaded': {
+    feature: 'meetings',
+    properties: [],
+  },
 
   // Tasks
   'task-created': {

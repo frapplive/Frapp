@@ -26030,6 +26030,201 @@
         ]
       }
     },
+    "/v1/meetings/{id}/minutes-file": {
+      "get": {
+        "operationId": "MeetingMinutesFileController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinutesFileStateDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The uploaded minutes file, with links to open and save it, and whether the reader may change it. 404 when the reader may not read these minutes",
+        "tags": [
+          "Meetings"
+        ]
+      },
+      "delete": {
+        "operationId": "MeetingMinutesFileController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove the uploaded minutes file. For whoever may edit the minutes, or the member who uploaded it",
+        "tags": [
+          "Meetings"
+        ]
+      }
+    },
+    "/v1/meetings/{id}/minutes-file/upload-url": {
+      "post": {
+        "operationId": "MeetingMinutesFileController_uploadUrl_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MinutesFileUploadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinutesFileUploadUrlDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sign an upload of a minutes file (a Documents type, up to 25 MB). Nothing is stored until `uploaded`. 403 or 404 unless the caller may edit the minutes",
+        "tags": [
+          "Meetings"
+        ]
+      }
+    },
+    "/v1/meetings/{id}/minutes-file/uploaded": {
+      "post": {
+        "operationId": "MeetingMinutesFileController_uploaded_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmMinutesFileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinutesFileStateDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The file is in storage: make it the minutes’ uploaded file, replacing an earlier one. 400 when the upload is missing",
+        "tags": [
+          "Meetings"
+        ]
+      }
+    },
     "/v1/minutes-requests": {
       "get": {
         "operationId": "MeetingMinutesRequestController_state_v1",
@@ -49504,6 +49699,146 @@
           "blocked",
           "max_bytes",
           "max_seconds"
+        ]
+      },
+      "MinutesFileDto": {
+        "type": "object",
+        "properties": {
+          "file_name": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "number"
+          },
+          "uploaded_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null once the uploader’s account is deleted."
+          },
+          "uploaded_by_name": {
+            "type": "string"
+          },
+          "uploaded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string",
+            "description": "Serves the file as stored, for an hour. For a viewer that draws it (pdf.js, an image), never for loading it as a page."
+          },
+          "download_url": {
+            "type": "string",
+            "description": "The same file saved under its name, for an hour."
+          }
+        },
+        "required": [
+          "file_name",
+          "content_type",
+          "size_bytes",
+          "uploaded_by",
+          "uploaded_by_name",
+          "uploaded_at",
+          "url",
+          "download_url"
+        ]
+      },
+      "MinutesFileStateDto": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MinutesFileDto"
+              }
+            ]
+          },
+          "can_manage": {
+            "type": "boolean",
+            "description": "Whether the reader may upload, replace or remove it: whoever may edit the minutes."
+          }
+        },
+        "required": [
+          "file",
+          "can_manage"
+        ]
+      },
+      "MinutesFileUploadDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The file’s own name. Its extension must be one Documents takes."
+          },
+          "content_type": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The file’s type, one Documents takes."
+          },
+          "size_bytes": {
+            "type": "number",
+            "maximum": 26214400,
+            "description": "The file’s size in bytes."
+          }
+        },
+        "required": [
+          "filename",
+          "content_type",
+          "size_bytes"
+        ]
+      },
+      "MinutesFileUploadUrlDto": {
+        "type": "object",
+        "properties": {
+          "upload_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "signed_url": {
+            "type": "string",
+            "description": "PUT the file’s bytes here, with its content type."
+          }
+        },
+        "required": [
+          "upload_id",
+          "signed_url"
+        ]
+      },
+      "ConfirmMinutesFileDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The file’s own name. Its extension must be one Documents takes."
+          },
+          "content_type": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The file’s type, one Documents takes."
+          },
+          "size_bytes": {
+            "type": "number",
+            "maximum": 26214400,
+            "description": "The file’s size in bytes."
+          },
+          "upload_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The `upload_id` the upload URL came with."
+          }
+        },
+        "required": [
+          "filename",
+          "content_type",
+          "size_bytes",
+          "upload_id"
         ]
       },
       "MinutesRequestStateDto": {
