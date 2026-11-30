@@ -84,7 +84,12 @@ export class MyAttendanceAgentTool implements AgentReadTool<Args> {
     const ended = calendar
       .map((event) => ({
         event,
-        asked: memberAttendance(event, member.role_ids ?? [], alumniRoleId),
+        asked: memberAttendance(
+          event,
+          member.role_ids ?? [],
+          alumniRoleId,
+          userId,
+        ),
       }))
       .filter(
         ({ event, asked }) =>

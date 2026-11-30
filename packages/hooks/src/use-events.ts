@@ -41,6 +41,9 @@ const KEPT_EVENT_LIST_FIELDS = [
   "required_role_ids",
   "optional_role_ids",
   "excluded_role_ids",
+  "required_user_ids",
+  "optional_user_ids",
+  "excluded_user_ids",
   "others_invited",
   "attendance_picks",
 ] as const;
@@ -135,6 +138,11 @@ export function useCreateEvent() {
       required_role_ids?: string[];
       optional_role_ids?: string[];
       excluded_role_ids?: string[];
+      // People one by one (#6304); sent only when the event names someone, so
+      // a plain create still works against an API from before the fields.
+      required_user_ids?: string[];
+      optional_user_ids?: string[];
+      excluded_user_ids?: string[];
       others_invited?: boolean;
       notes?: string;
       // Mirrors CreateEventDto: at least 3 vertices, and the field is omitted
@@ -227,6 +235,9 @@ export function useUpdateEvent() {
         required_role_ids?: string[];
         optional_role_ids?: string[];
         excluded_role_ids?: string[];
+        required_user_ids?: string[];
+        optional_user_ids?: string[];
+        excluded_user_ids?: string[];
         others_invited?: boolean;
         notes?: string;
         // Mirrors UpdateEventDto, which deliberately drops @ArrayMinSize so an

@@ -68,6 +68,8 @@ let permissions: string[] = ["*"];
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // The member list Who's coming names people from (#6304).
+  useMembers: () => ({ data: [], isLoading: false, isError: false }),
   useRoleTiers: () => ({ data: [], isSuccess: true }),
   // The chapter, for the Notes field's name (#4934).
   useCurrentChapter: () => ({

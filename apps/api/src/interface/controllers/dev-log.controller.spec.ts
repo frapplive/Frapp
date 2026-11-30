@@ -218,6 +218,14 @@ describe('POST /v1/integrations/dev-log', () => {
       'an update whose flag is a string',
       { event: 'update_pushed', run_id: '1', store_build: 'false' },
     ],
+    [
+      "an update whose What's new date is not a day",
+      { event: 'update_pushed', run_id: '1', whats_new_date: 'yesterday' },
+    ],
+    [
+      "an update whose What's new line count is not a count",
+      { event: 'update_pushed', run_id: '1', whats_new_lines: -1 },
+    ],
   ])('refuses %s with 400', async (_name, body) => {
     await send(body).expect(400);
     expect(messageRepo.insertIdempotent).not.toHaveBeenCalled();
@@ -243,6 +251,8 @@ describe('POST /v1/integrations/dev-log', () => {
       event: 'update_pushed',
       run_id: '35722904165',
       ota_update: true,
+      whats_new_date: '2026-11-24',
+      whats_new_lines: 3,
     }).expect(200);
     expect(messageRepo.insertIdempotent).toHaveBeenCalledTimes(3);
   });

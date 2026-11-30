@@ -49,7 +49,7 @@
  * news, so it shows nothing. Deploy production warns when a release ships with
  * neither a new entry nor new lines, or when the day's entry got shorter
  * (`scripts/ci/release-notes-freshness.mjs`, which reads this file as text at
- * the deployed commit, so keep `date:`, `changes: [...]`, `web: [...]` and
+ * the deployed commit, as does the Dev log's update post, so keep `date:`, `changes: [...]`, `web: [...]` and
  * `phone: [...]` literal, one string per line). A line's count is across all
  * three lists ({@link releaseNoteLineCount}), so moving a line between them
  * is a reword, not news.
@@ -133,6 +133,14 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Groups are gone from Roles: a role with no permissions does the same job, and profiles show class and major under About.",
       "Tasks up for grabs: an officer can change who may claim one in place, without reposting.",
       "Recruitment contacts are a role now: pick one in Recruitment settings to be told about each sign-up.",
+      "Chat keeps the day of older messages at the top as you scroll.",
+      "Documents on the web filter like the rest of the app: one Filter menu, with what's on shown as chips you can remove.",
+      "Meetings: upload the chapter's own minutes file beside Frapp's minutes.",
+      "Send a chat message with a day and time, and Frapp offers to put it on the calendar, just for you.",
+      "Who's coming can name people now: add anyone to an event, leave one person out, or make a few members Required while the rest of their role stays Optional.",
+    ],
+    web: [
+      "Hover a chat message's time to see its full date and time.",
     ],
     phone: [
       "The event editor's Save and Discard now sit below the status bar, where you can tap them.",
