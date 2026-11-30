@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   album: undefined as unknown,
+  error: null as unknown,
   update: vi.fn(),
   remove: vi.fn(),
 }));
@@ -12,8 +13,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   usePhotoAlbum: () => ({
     data: state.album,
-    isPending: state.album === undefined,
-    isError: false,
+    isPending: state.album === undefined && state.error === null,
+    isError: state.error !== null,
+    error: state.error,
     refetch: vi.fn(),
   }),
   useUpdatePhotoAlbum: () => ({ mutateAsync: state.update, isPending: false }),
@@ -60,6 +62,7 @@ const handlers = {
   onCloseAdd: vi.fn(),
   onRename: vi.fn(),
   onDelete: vi.fn(),
+  onGone: vi.fn(),
 };
 
 function renderPanel() {
@@ -69,12 +72,34 @@ function renderPanel() {
 }
 
 beforeEach(() => {
+  state.error = null;
   state.update.mockReset().mockResolvedValue({});
   state.remove.mockReset().mockResolvedValue({});
   for (const fn of Object.values(handlers)) fn.mockReset();
 });
 
 describe("an album", () => {
+  it("says an album deleted elsewhere is gone, not a load to retry", () => {
+    state.album = undefined;
+    state.error = { statusCode: 404, message: "Album not found" };
+    renderPanel();
+    expect(screen.getByText("This album was deleted.")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load this album")).toBeNull();
+    expect(screen.queryByRole("button", { name: /try again|retry/i })).toBeNull();
+    expect(handlers.onGone).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the error card, with its retry, for any other failure", () => {
+    state.album = undefined;
+    state.error = new TypeError("Failed to fetch");
+    renderPanel();
+    expect(screen.queryByText("This album was deleted.")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /try again|retry/i }),
+    ).toBeInTheDocument();
+    expect(handlers.onGone).not.toHaveBeenCalled();
+  });
+
   it("draws the grid's shape while it loads, under its title", () => {
     state.album = undefined;
     renderPanel();

@@ -130,6 +130,7 @@ export function AddPhotosView({
   }
 
   function removeUpload(key: string) {
+    if (busy) return;
     setUploads((current) =>
       current.filter((upload) => {
         if (upload.key !== key) return true;
@@ -219,6 +220,7 @@ export function AddPhotosView({
               uploads={uploads}
               onFiles={addFiles}
               onRemove={removeUpload}
+              busy={busy}
             />
           ) : (
             <ChannelPicks
@@ -239,10 +241,13 @@ function UploadPicks({
   uploads,
   onFiles,
   onRemove,
+  busy,
 }: {
   uploads: readonly LocalUpload[];
   onFiles: (files: readonly File[]) => void;
   onRemove: (key: string) => void;
+  /** While sending, the add has already taken the picks: none can go. */
+  busy: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -280,6 +285,7 @@ function UploadPicks({
           <IconButton
             label={`Remove ${upload.file.name}`}
             onClick={() => onRemove(upload.key)}
+            disabled={busy}
             className="absolute right-1 top-1 bg-black/55 text-white hover:bg-black/70 hover:text-white"
           >
             <X className="h-4 w-4" aria-hidden="true" />

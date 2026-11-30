@@ -63,8 +63,8 @@ export function PhotoSquare({
 }
 
 /**
- * The dashed square in a photo grid's first slot that adds to it: an empty
- * album's Add photos, and Add photos' Upload.
+ * The dashed square in the first slot of Add photos' Upload grid, which opens
+ * the file picker.
  */
 export function AddPhotoSquare({
   label,

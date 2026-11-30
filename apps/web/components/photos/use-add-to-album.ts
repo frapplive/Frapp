@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-  putSignedUpload,
   useAddAlbumPhotos,
   useAlbumUploadTickets,
   useUploadSignedUrl,
@@ -11,6 +10,34 @@ import {
 } from "@repo/hooks";
 import { readPreviewUpload, readSignedUpload } from "@repo/validation";
 import { describeChatPhoto } from "@/lib/chat/photo-preview";
+import { putPhotoWithPreview } from "@/lib/photo-upload";
+
+/**
+ * How many photos describe or upload at once. Each describe holds a decoded
+ * bitmap (about 48 MB for a 12 MP photo), so 50 at once would hold gigabytes;
+ * the phone runs the same pool (`apps/mobile/lib/photos/add-photos.ts`).
+ */
+export const UPLOADS_AT_ONCE = 4;
+
+/** Run `work` over `items`, `limit` at a time, results in order. */
+async function inPool<T, R>(
+  items: readonly T[],
+  limit: number,
+  work: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const lane = async () => {
+    while (next < items.length) {
+      const at = next++;
+      results[at] = await work(items[at]!, at);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, lane),
+  );
+  return results;
+}
 
 /** A photo picked to upload, with the content type the allowlist resolved. */
 export interface PickedUpload {
@@ -21,6 +48,8 @@ export interface PickedUpload {
 /**
  * Adds photos to an album (`spec/behavior/photos.md` § API), the steps in
  * order:
+ *
+ * Describing and uploading run `UPLOADS_AT_ONCE` photos at a time.
  *
  * 1. Describe each upload in the browser, as chat does for its photos
  *    (`describeChatPhoto`): its size, a ThumbHash, and a smaller JPEG copy
@@ -66,8 +95,8 @@ export function useAddToAlbum(): {
         thumbhash: string | null;
       }[] = [];
       if (uploads.length > 0) {
-        const described = await Promise.all(
-          uploads.map((pick) => describeChatPhoto(pick.file, pick.contentType)),
+        const described = await inPool(uploads, UPLOADS_AT_ONCE, (pick) =>
+          describeChatPhoto(pick.file, pick.contentType),
         );
         const files: AlbumUploadFile[] = uploads.map((pick, i) => ({
           filename: pick.file.name,
@@ -76,38 +105,26 @@ export function useAddToAlbum(): {
           with_preview: described[i]?.preview != null,
         }));
         const minted = await tickets.mutateAsync(files);
-        uploaded = await Promise.all(
-          uploads.map(async (pick, i) => {
-            const ticket = minted[i];
-            const { signedUrl, storagePath } = readSignedUpload(ticket);
-            const description = described[i];
-            const previewTicket = readPreviewUpload(ticket);
-            const [, previewPath] = await Promise.all([
-              upload.mutateAsync({
-                signedUrl,
-                file: pick.file,
-                contentType: pick.contentType,
-              }),
-              previewTicket && description?.preview
-                ? putSignedUpload({
-                    signedUrl: previewTicket.signedUrl,
-                    body: description.preview,
-                    contentType: "image/jpeg",
-                  }).then(
-                    () => previewTicket.storagePath,
-                    () => null,
-                  )
-                : Promise.resolve(null),
-            ]);
-            return {
-              storage_path: storagePath,
-              preview_storage_path: previewPath,
-              width: description?.width ?? null,
-              height: description?.height ?? null,
-              thumbhash: description?.thumbhash ?? null,
-            };
-          }),
-        );
+        uploaded = await inPool(uploads, UPLOADS_AT_ONCE, async (pick, i) => {
+          const ticket = minted[i];
+          const { signedUrl, storagePath } = readSignedUpload(ticket);
+          const description = described[i];
+          const previewPath = await putPhotoWithPreview({
+            put: upload.mutateAsync,
+            signedUrl,
+            file: pick.file,
+            contentType: pick.contentType,
+            previewTicket: readPreviewUpload(ticket),
+            preview: description?.preview,
+          });
+          return {
+            storage_path: storagePath,
+            preview_storage_path: previewPath,
+            width: description?.width ?? null,
+            height: description?.height ?? null,
+            thumbhash: description?.thumbhash ?? null,
+          };
+        });
       }
       return await add.mutateAsync({
         albumId,

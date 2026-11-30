@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import {
   usePhotoAlbum,
@@ -9,6 +9,7 @@ import {
   type AlbumPhoto,
   type PhotoAlbum,
 } from "@repo/hooks";
+import { statusOf } from "@repo/api-sdk";
 import { describeLoadFailure, errorCopy } from "@repo/hooks/error-copy";
 import {
   PHOTOS_COPY,
@@ -74,6 +75,10 @@ export interface AlbumHeading {
  * Change cover is a pick, as Google Photos' "Set album cover" is: the count
  * line becomes "Pick a photo for the cover." with Cancel, and the next photo
  * pressed is the cover.
+ *
+ * An album whose read answers 404 was deleted elsewhere while the page's list
+ * still held it: the body says so (`albumGone`) and `onGone` tells the page,
+ * which closes the address the way it closes any dead album id.
  */
 export function AlbumPanel({
   heading,
@@ -83,6 +88,7 @@ export function AlbumPanel({
   onCloseAdd,
   onRename,
   onDelete,
+  onGone,
 }: {
   heading: AlbumHeading | null;
   /** The album's Add photos is open (`&panel=add`). */
@@ -93,6 +99,8 @@ export function AlbumPanel({
   onCloseAdd: () => void;
   onRename: (album: PhotoAlbum) => void;
   onDelete: (album: PhotoAlbum) => void;
+  /** The album's read answered 404: it is gone. */
+  onGone?: () => void;
 }) {
   const inAdd = adding && heading !== null;
   return (
@@ -121,6 +129,7 @@ export function AlbumPanel({
               onAdd={onAdd}
               onRename={onRename}
               onDelete={onDelete}
+              onGone={onGone}
             />
           )}
         </PanelContent>
@@ -134,14 +143,22 @@ function AlbumView({
   onAdd,
   onRename,
   onDelete,
+  onGone,
 }: {
   heading: AlbumHeading;
   onAdd: () => void;
   onRename: (album: PhotoAlbum) => void;
   onDelete: (album: PhotoAlbum) => void;
+  onGone?: () => void;
 }) {
   const albumQuery = usePhotoAlbum(heading.id);
   const album = albumQuery.data;
+  // Deleted elsewhere: Try again could never succeed, so say it is gone.
+  const deleted =
+    albumQuery.isError && !album && statusOf(albumQuery.error) === 404;
+  useEffect(() => {
+    if (deleted) onGone?.();
+  }, [deleted, onGone]);
   const update = useUpdatePhotoAlbum();
   const remove = useRemoveAlbumPhoto();
   const { confirm, confirmDialog } = useConfirmDialog();
@@ -220,6 +237,12 @@ function AlbumView({
   let body;
   if (albumQuery.isPending) {
     body = <AlbumBodySkeleton />;
+  } else if (deleted) {
+    body = (
+      <p role="status" className="text-sm text-muted-foreground">
+        {PHOTOS_COPY.albumGone}
+      </p>
+    );
   } else if (albumQuery.isError && !album) {
     body = (
       <ErrorState

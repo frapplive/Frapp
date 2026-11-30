@@ -24,8 +24,10 @@ export const PHOTO_GRID_CLASS =
 /**
  * A photo square's corners in an album's grid: `--radius-xs` (8px, the
  * theme's `radius.chip`), a step under the album covers' `rounded-md`
- * (12px, `radius.control`) because the squares are smaller. The phone's
- * grid takes the same token.
+ * (12px, `radius.control`) because the squares are smaller. Both apps use
+ * these two: photo squares on `radius.chip`, the album list's covers on
+ * `radius.control` (and the album page's big cover on `radius.card`,
+ * `ALBUM_COVER_CLASS`).
  */
 export const PHOTO_TILE_RADIUS = "rounded-xs";
 

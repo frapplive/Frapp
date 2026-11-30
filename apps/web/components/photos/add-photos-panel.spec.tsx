@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,7 +13,6 @@ const calls = vi.hoisted(() => [] as string[]);
 const state = vi.hoisted(() => ({
   tickets: vi.fn(),
   upload: vi.fn(),
-  put: vi.fn(),
   add: vi.fn(),
   describe: vi.fn(),
   channelPhotos: [] as unknown[],
@@ -17,7 +23,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useAlbumUploadTickets: () => ({ mutateAsync: state.tickets }),
   useUploadSignedUrl: () => ({ mutateAsync: state.upload }),
   useAddAlbumPhotos: () => ({ mutateAsync: state.add }),
-  putSignedUpload: state.put,
   useAlbumSourceChannels: () => ({
     data: [{ id: "c1", name: "general" }],
     isPending: false,
@@ -89,9 +94,6 @@ beforeEach(() => {
   state.upload.mockReset().mockImplementation(async ({ signedUrl }) => {
     calls.push(`put ${signedUrl}`);
   });
-  state.put.mockReset().mockImplementation(async ({ signedUrl }) => {
-    calls.push(`put ${signedUrl}`);
-  });
   state.add.mockReset().mockImplementation(async () => {
     calls.push("add");
     return {};
@@ -150,9 +152,12 @@ describe("Add photos", () => {
         "put https://put.test/1",
       ]),
     );
-    expect(state.put).toHaveBeenCalledWith(
-      expect.objectContaining({ contentType: "image/jpeg" }),
-    );
+    // The copy goes up as chat's does: a JPEG File through the same PUT.
+    const copy = state.upload.mock.calls
+      .map(([input]) => input as { signedUrl: string; file: File })
+      .find((input) => input.signedUrl.endsWith("/preview"));
+    expect(copy?.file.name).toBe("preview.jpg");
+    expect(copy?.file.type).toBe("image/jpeg");
     expect(state.add).toHaveBeenCalledWith({
       albumId: "a",
       uploads: [
@@ -176,7 +181,9 @@ describe("Add photos", () => {
   });
 
   it("adds a photo without its copy when only the copy fails", async () => {
-    state.put.mockRejectedValue(new Error("copy refused"));
+    state.upload.mockImplementation(async ({ signedUrl }) => {
+      if (signedUrl.endsWith("/preview")) throw new Error("copy refused");
+    });
     renderPanel();
     pick(jpeg("big.jpg"));
     await userEvent.click(screen.getByRole("button", { name: "Add 1 photo" }));
@@ -253,5 +260,61 @@ describe("Add photos", () => {
       chat_attachment_ids: ["att-1"],
     });
     expect(within(document.body).queryByRole("alert")).toBeNull();
+  });
+
+  it("holds the Remove buttons while sending, since the add already took the picks", async () => {
+    let release = () => undefined as void;
+    state.describe.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () =>
+            resolve({ width: 1, height: 1, thumbhash: null, preview: null });
+        }),
+    );
+    renderPanel();
+    pick(jpeg("small.jpg"));
+    const remove = screen.getByRole("button", { name: "Remove small.jpg" });
+    expect(remove).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Add 1 photo" }));
+    expect(remove).toBeDisabled();
+    // Neither a click nor the keyboard takes it out mid-send.
+    fireEvent.click(remove);
+    fireEvent.keyDown(remove, { key: "Enter" });
+    expect(
+      screen.getByRole("button", { name: "Remove small.jpg" }),
+    ).toBeInTheDocument();
+    await act(async () => release());
+    await waitFor(() => expect(state.add).toHaveBeenCalled());
+  });
+
+  it("never describes or uploads more than four photos at once", async () => {
+    let describing = 0;
+    let uploading = 0;
+    let mostDescribing = 0;
+    let mostUploading = 0;
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 1));
+    state.describe.mockImplementation(async () => {
+      describing += 1;
+      mostDescribing = Math.max(mostDescribing, describing);
+      await tick();
+      describing -= 1;
+      return { width: 1, height: 1, thumbhash: null, preview: null };
+    });
+    state.upload.mockImplementation(async () => {
+      uploading += 1;
+      mostUploading = Math.max(mostUploading, uploading);
+      await tick();
+      uploading -= 1;
+    });
+    renderPanel();
+    pick(...Array.from({ length: 10 }, (_, i) => jpeg(`p${i}.jpg`)));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add 10 photos" }),
+    );
+    await waitFor(() => expect(state.add).toHaveBeenCalled());
+    expect(state.describe).toHaveBeenCalledTimes(10);
+    expect(state.upload).toHaveBeenCalledTimes(10);
+    expect(mostDescribing).toBe(4);
+    expect(mostUploading).toBe(4);
   });
 });

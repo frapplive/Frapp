@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +13,14 @@ const state = vi.hoisted(() => ({
   },
   refetch: vi.fn(() => Promise.resolve()),
   deleteAlbum: vi.fn(),
+  create: vi.fn(),
+  update: vi.fn(),
+  albumRead: {
+    data: undefined as unknown,
+    isPending: true,
+    isError: false,
+    error: null as unknown,
+  },
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -27,14 +35,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     mutateAsync: state.deleteAlbum,
     isPending: false,
   }),
-  useCreatePhotoAlbum: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useUpdatePhotoAlbum: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  usePhotoAlbum: () => ({
-    data: undefined,
-    isPending: true,
-    isError: false,
-    refetch: vi.fn(),
-  }),
+  useCreatePhotoAlbum: () => ({ mutateAsync: state.create, isPending: false }),
+  useUpdatePhotoAlbum: () => ({ mutateAsync: state.update, isPending: false }),
+  usePhotoAlbum: () => ({ ...state.albumRead, refetch: vi.fn() }),
   useRemoveAlbumPhoto: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useAlbumUploadTickets: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
@@ -90,6 +93,15 @@ beforeEach(() => {
     error: null,
   };
   state.deleteAlbum.mockReset();
+  state.create.mockReset();
+  state.update.mockReset().mockResolvedValue({});
+  state.refetch.mockClear();
+  state.albumRead = {
+    data: undefined,
+    isPending: true,
+    isError: false,
+    error: null,
+  };
   setAddress("/photos");
 });
 
@@ -218,5 +230,86 @@ describe("the Photos page", () => {
       await screen.findByText("This album was deleted."),
     ).toBeInTheDocument();
     expect(window.location.search).toBe("");
+  });
+
+  it("makes a new album from its title, then opens it on Add photos", async () => {
+    state.create.mockImplementation(async (title: string) => {
+      const made = album("new", title);
+      // The list's own invalidation, as the hook's onSuccess does.
+      state.albums = {
+        ...state.albums,
+        data: [made, ...(state.albums.data as unknown[])],
+      };
+      return made;
+    });
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "New album" }));
+    const dialog = await screen.findByRole("dialog");
+    const create = within(dialog).getByRole("button", { name: "Create album" });
+    const field = within(dialog).getByLabelText("Album title");
+
+    // No title, or only spaces, makes nothing.
+    expect(create).toBeDisabled();
+    await userEvent.type(field, "   ");
+    expect(create).toBeDisabled();
+    await userEvent.type(field, "{Enter}");
+    expect(state.create).not.toHaveBeenCalled();
+
+    await userEvent.clear(field);
+    await userEvent.type(field, "  Rush week ");
+    await userEvent.click(create);
+    expect(state.create).toHaveBeenCalledWith("Rush week");
+    expect(window.location.search).toBe("?album=new&panel=add");
+    expect(
+      await screen.findByRole("heading", { name: "Add photos" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "New album" })).toBeNull();
+  });
+
+  it("renames only to a new title", async () => {
+    state.albums = {
+      ...state.albums,
+      data: [album("a", "Spring formal", { can_edit: true })],
+    };
+    renderPage();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Spring formal" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const dialog = await screen.findByRole("dialog");
+    const rename = within(dialog).getByRole("button", { name: "Rename" });
+    const field = within(dialog).getByLabelText("Album title");
+    expect(field).toHaveValue("Spring formal");
+    expect(rename).toBeDisabled();
+    await userEvent.type(field, "  ");
+    expect(rename).toBeDisabled();
+    await userEvent.type(field, "{Enter}");
+    await userEvent.clear(field);
+    await userEvent.type(field, "{Enter}");
+    expect(state.update).not.toHaveBeenCalled();
+
+    await userEvent.type(field, "Spring formal 2026");
+    await userEvent.click(rename);
+    expect(state.update).toHaveBeenCalledWith({
+      id: "a",
+      title: "Spring formal 2026",
+    });
+  });
+
+  it("says an album deleted elsewhere is gone when its own read 404s, and closes it", async () => {
+    state.albumRead = {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error: { statusCode: 404, message: "Album not found" },
+    };
+    setAddress("/photos?album=a");
+    renderPage();
+    expect(
+      await screen.findByText("This album was deleted."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load this album")).toBeNull();
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(state.refetch).toHaveBeenCalled();
   });
 });

@@ -26,11 +26,12 @@ import { MESSAGES_ROUTE } from "@/components/layout/shell-layout";
  *   opens Find (`sidebar.tsx`).
  * - **Activity** and **Calendar** answer what is on me and what is happening,
  *   **Messages** what is being said to me, **Resources** and **Directory**
- *   where it is and who it is (`SIDEBAR_ROWS`).
+ *   where it is and who it is, and **Photos** keeps the chapter's albums
+ *   (`SIDEBAR_ROWS`).
  * - **The chapter's channels** follow, in the rest of the column, always in
  *   view (`chat-shell.tsx` draws the list into the sidebar).
  *
- * There are no section headings: five rows need none, and a heading over
+ * There are no section headings: six rows need none, and a heading over
  * each pair spent 37px the channel list wants.
  *
  * **`MORE_ROWS` is temporary.** Tasks folded into Activity in #5948 (Mine and

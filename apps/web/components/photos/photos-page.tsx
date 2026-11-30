@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useState, type ReactNode } from "react";
 import {
   useDeletePhotoAlbum,
   usePhotoAlbums,
@@ -101,7 +101,20 @@ function AddressedPhotosPage() {
   const gone = useGoneAfterRecheck(openId, albumsQuery, (data, id) =>
     data.some((album) => album.id === id),
   );
-  const deadAlbum = useDeadAddressParam(A.album, openId, gone);
+  // An album whose own read answered 404 (deleted elsewhere while this list
+  // still held it) is as dead as one the list doesn't hold.
+  const [readGoneId, setReadGoneId] = useState<string | null>(null);
+  const deadAlbum = useDeadAddressParam(
+    A.album,
+    openId,
+    gone || (openId !== null && readGoneId === openId),
+  );
+  const refetchAlbums = albumsQuery.refetch;
+  const albumReadGone = useCallback(() => {
+    setReadGoneId(openId);
+    // The list still has it; read it again so its cover goes too.
+    void refetchAlbums();
+  }, [openId, refetchAlbums]);
 
   async function removeAlbum(album: { id: string; title: string }) {
     const ok = await confirm({
@@ -204,6 +217,7 @@ function AddressedPhotosPage() {
           })
         }
         onDelete={(album) => void removeAlbum(album)}
+        onGone={albumReadGone}
       />
       <AlbumTitleDialog
         ask={asking}
