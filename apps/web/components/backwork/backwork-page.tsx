@@ -123,9 +123,10 @@ import { ResourcesViews } from "@/components/documents/resources-views";
  * `/backwork`, rebuilt 2026-11-05 around the files instead of a filter form
  * (proposal: https://claude.ai/artifact/9v4Gv9Mr7UJcbVLNLfDFrX).
  *
- * - **One toolbar row.** Live search plus five filter chips that apply the
- *   moment one is picked; the six full-width selects and the Apply/Clear pair
- *   they needed are gone.
+ * - **One toolbar row.** Live search plus one Filter menu (Course, Professor,
+ *   Term, Type, Copy; #5739), applied the moment one is picked, with what's
+ *   on as removable chips under it; the six full-width selects and the
+ *   Apply/Clear pair they needed are gone.
  * - **Search forgives typos** and covers every field a row shows, tags
  *   included, which the old box's placeholder promised and the server never
  *   did (#585). It runs on the client over the library the list endpoint
@@ -312,7 +313,15 @@ function BackworkPageBody() {
     setFilters((prev) => ({ ...prev, [key]: value }));
   }
 
-  const filterRows: FilterRow[] = FILTERS.map((filter) =>
+  // A filter with nothing to offer (no file carries a term yet) is left out,
+  // as the Directory's are, rather than a row whose only choice is "Any".
+  // A set filter keeps its row: `liveFilters` already dropped any value no
+  // file has, so a set one always has its option.
+  const filterRows: FilterRow[] = FILTERS.filter(
+    (filter) =>
+      options[OPTION_FOR[filter.key]].length > 0 ||
+      applied[filter.key] !== null,
+  ).map((filter) =>
     anyFilterRow({
       key: filter.key,
       label: filter.label,

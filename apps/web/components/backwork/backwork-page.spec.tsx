@@ -1201,6 +1201,17 @@ describe("BackworkPage library (2026-11-05 redesign)", () => {
     await waitFor(() => expect(titles()).toHaveLength(2));
   });
 
+  it("leaves out a filter no file gives anything to pick (#5739)", async () => {
+    const user = userEvent.setup();
+    resourcesQuery.data = LIBRARY.map((r) => ({ ...r, document_variant: null }));
+    render(<BackworkPage />);
+
+    await user.click(screen.getByRole("button", { name: /^filter backwork$/i }));
+    await screen.findAllByRole("menuitem");
+    expect(screen.queryByRole("menuitem", { name: /^copy/i })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: /^professor/i })).toBeInTheDocument();
+  });
+
   it("offers a way out when nothing matches", async () => {
     const user = userEvent.setup();
     render(<BackworkPage />);
