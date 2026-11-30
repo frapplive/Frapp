@@ -3481,6 +3481,7 @@ export function ChatShell({
     react: channelReact,
     unreact: channelUnreact,
     edit: channelEdit,
+    removePreview: channelRemovePreview,
     act: channelAct,
   } = channel;
   const threadWrites = useMemo<ThreadRowWrites>(
@@ -3489,6 +3490,7 @@ export function ChatShell({
       unreact: channelUnreact,
       edit: channelEdit,
       delete: handleDeleteMessage,
+      removePreview: channelRemovePreview,
       closePoll: handleClosePoll,
       closeCard: handleCloseCard,
       act: channelAct,
@@ -3498,6 +3500,7 @@ export function ChatShell({
       channelUnreact,
       channelEdit,
       channelAct,
+      channelRemovePreview,
       handleDeleteMessage,
       handleClosePoll,
       handleCloseCard,
@@ -4910,6 +4913,10 @@ export function ChatShell({
                       : undefined
                   }
                   onDelete={handleDeleteMessage}
+                  onRemoveLinkPreview={(message) =>
+                    // The action toasts a refusal itself; nothing to add here.
+                    void channel.removePreview(message.id).catch(() => {})
+                  }
                   onClosePoll={handleClosePoll}
                   onCloseCard={handleTimelineCloseCard}
                   onFlag={(messageId, flag) =>

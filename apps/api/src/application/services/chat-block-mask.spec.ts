@@ -65,6 +65,7 @@ describe('maskBlockedMessages', () => {
     thread_recent_sender_ids: [],
     thread_last_reply: null,
     forwarded_from: null,
+    link_preview: null,
     is_pinned: false,
     pinned_at: null,
     flag: null,
@@ -414,6 +415,25 @@ describe('maskBlockedMessages', () => {
     });
     expect(clear).toMatchObject({ flag: 'important', flagged_by: null });
     expect(untouched).toMatchObject({ flag: 'important', flagged_by: FRIEND });
+  });
+
+  it('withholds a blocked sender’s link preview card (#4806)', () => {
+    const card = {
+      url: 'https://example.com/a',
+      title: 'A good read',
+      site_name: null,
+      description: null,
+      has_image: true,
+    };
+    const [masked, clear] = maskBlockedMessages(
+      [
+        servedRow({ sender_id: BLOCKED, link_preview: card }),
+        servedRow({ link_preview: card }),
+      ],
+      [BLOCKED],
+    );
+    expect(masked.link_preview).toBeNull();
+    expect(clear.link_preview).toEqual(card);
   });
 
   it('gives a masked row exactly the keys a clear row has', () => {

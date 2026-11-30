@@ -53,6 +53,8 @@ import type {
   ChatFormResponse,
   ChatForwardedMessage,
   ChatLinkMemberState,
+  ChatLinkPreview,
+  ChatLinkPreviewRow,
   ChatMemberBlock,
   ChatMessage,
   ChatMessageAction,
@@ -272,6 +274,7 @@ export interface Database {
       chat_channels: TableDefinition<ChatChannel>;
       chat_form_responses: TableDefinition<ChatFormResponse>;
       chat_link_member_states: TableDefinition<ChatLinkMemberState>;
+      chat_link_previews: TableDefinition<ChatLinkPreviewRow>;
       chat_member_blocks: TableDefinition<ChatMemberBlock>;
       chat_message_actions: TableDefinition<ChatMessageAction>;
       chat_message_attachments: TableDefinition<ChatMessageAttachment>;
@@ -594,6 +597,31 @@ export interface Database {
       chat_corpus_window_channels: {
         Args: { p_chapter_id: string; p_window_ids: string[] };
         Returns: { window_id: string; channel_id: string }[];
+      };
+      /**
+       * `20261130215144` (#4806). Stores a link preview read's card on the
+       * message and ends its row, only while the row still waits for that
+       * URL under that claim. One row: whether it was stored, and the image
+       * an earlier read stored that this one replaced. Service role only.
+       */
+      chat_link_preview_finish: {
+        Args: {
+          p_message_id: string;
+          p_url: string;
+          p_attempts: number;
+          p_preview: ChatLinkPreview | null;
+          p_image_path: string | null;
+        };
+        Returns: { stored: boolean; replaced_image_path: string | null }[];
+      };
+      /**
+       * `20261130215144` (#4806). The sender's "Remove preview": clears the
+       * card and marks the row `gone`, within the chapter. True when a card
+       * was cleared. Service role only.
+       */
+      chat_link_preview_remove: {
+        Args: { p_chapter_id: string; p_message_id: string };
+        Returns: boolean;
       };
       /**
        * `20261127184653` (#6123). The chat messages created at or after

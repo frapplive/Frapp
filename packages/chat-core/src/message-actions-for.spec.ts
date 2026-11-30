@@ -73,6 +73,7 @@ describe("messageActionsFor", () => {
       canReport: true,
       canBlock: true,
       canForward: true,
+      canRemovePreview: false,
     });
   });
 
@@ -85,6 +86,7 @@ describe("messageActionsFor", () => {
       canReport: false,
       canBlock: false,
       canForward: true,
+      canRemovePreview: false,
     });
     expect(canOpenMessageActions(mine, VIEWER)).toBe(true);
   });

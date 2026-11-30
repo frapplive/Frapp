@@ -348,3 +348,23 @@ export function minutesFilePrefix(
   // uppercase id would file where every later cleanup can't see.
   return `chapters/${chapterId.toLowerCase()}/minutes/${meetingId.toLowerCase()}`;
 }
+
+/**
+ * Chat link preview images (#4806): the image of a page a member linked,
+ * copied by the preview sweep so no member's client loads it from the site.
+ * In the private `chat` bucket, signed per read as an attachment is, but
+ * under a prefix of their own beside the channel's attachment prefix
+ * (`chapters/<chapter>/chat/<channel>/`), which a member's attachment claim
+ * is held to: no member can attach, and so delete, one. Each read writes a
+ * fresh key, so a late read can never overwrite or delete a newer one.
+ */
+export const LINK_PREVIEW_BUCKET = 'chat';
+
+export function linkPreviewImagePath(
+  chapterId: string,
+  channelId: string,
+  messageId: string,
+  nonce: string,
+): string {
+  return `chapters/${chapterId}/link-previews/${channelId}/${messageId}-${nonce}`;
+}

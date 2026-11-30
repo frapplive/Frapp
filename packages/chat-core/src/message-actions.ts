@@ -112,6 +112,19 @@ export function canEditMessage(
 }
 
 /**
+ * Remove preview (#4806): your own message only, as Edit, and only while it
+ * shows a card. The card goes for everyone; the link stays plain. Status is
+ * left to `canActOnMessage`, as Edit's is.
+ */
+export function canRemoveLinkPreview(
+  message: Pick<ChatMessage, "sender_id"> &
+    Partial<Pick<ChatMessage, "link_preview">>,
+  viewerId: string | null,
+): boolean {
+  return isOwnMessage(message, viewerId) && !!message.link_preview;
+}
+
+/**
  * Whether the viewer posted this Frapp Intelligence answer to the channel (#4713).
  * The row is the Frapp sender's, so `isOwnMessage` is false for everyone;
  * the server writes who posted it in `payload.asked_by`, and no client can
@@ -243,6 +256,8 @@ export interface MessageActions {
   canBlock: boolean;
   /** Forward to another channel or DM (#4864): `canForwardMessage`. */
   canForward: boolean;
+  /** The sender's Remove preview (#4806): `canRemoveLinkPreview`. */
+  canRemovePreview: boolean;
 }
 
 const NO_ACTIONS: MessageActions = {
@@ -253,6 +268,7 @@ const NO_ACTIONS: MessageActions = {
   canDelete: false,
   canReport: false,
   canBlock: false,
+  canRemovePreview: false,
 };
 
 /** What the open channel and the viewer's permissions allow, beyond the row. */
@@ -403,12 +419,16 @@ export function messageActionsFor(
     canReport: canReportMessage(message, viewerId),
     canBlock: canBlockSender(message, viewerId, context.isMember),
     canForward: canForwardMessage(message),
+    canRemovePreview: canRemoveLinkPreview(message, viewerId),
   };
 }
 
 /** What `canForwardMessage` reads beyond the row's status and kind. */
 type ForwardableFields = Partial<
-  Pick<ChatMessage, "content" | "gif" | "attachment_count" | "forwarded_from">
+  Pick<
+    ChatMessage,
+    "content" | "gif" | "attachment_count" | "forwarded_from" | "link_preview"
+  >
 >;
 
 /**
