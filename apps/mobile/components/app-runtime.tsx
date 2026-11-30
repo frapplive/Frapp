@@ -1,5 +1,6 @@
 import { useUnreadFirstPaintRuntime } from "@/lib/chat/use-unread-first-paint-runtime";
 import { useFirstPaintCacheRuntime } from "@/lib/launch/use-first-paint-cache-runtime";
+import { useKeptShellRuntime } from "@/lib/launch/kept-shell-provider";
 import { useChatRealtimeBinding } from "@/lib/chat/use-chat-runtime";
 import { useConnectionRuntime } from "@/lib/connection/use-connection";
 import { useBadgeSyncRuntime } from "@/lib/notifications/use-badge-sync";
@@ -74,6 +75,10 @@ export function AppRuntime(): null {
   // cache listener is in place before any runtime here or any screen starts a
   // fetch in the same commit: it keeps only answers whose fetch it saw start.
   useFirstPaintCacheRuntime();
+  // The roster and Calendar events kept for the next launch, read, never
+  // seeded (`lib/launch/kept-shell.ts`, #6061 step 4). Up here for the same
+  // reason: it keeps only answers whose fetch it saw start.
+  useKeptShellRuntime();
   useConnectionRuntime();
   useChatRealtimeBinding();
   usePushRuntime();

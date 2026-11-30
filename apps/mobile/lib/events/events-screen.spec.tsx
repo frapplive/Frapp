@@ -37,6 +37,7 @@ import { localIsoDate } from "@repo/formatting";
 import { InlineNote } from "@/components/inline-note";
 import { UndoBar } from "@/components/tasks/undo-bar";
 import { EventEditHost } from "@/lib/events/use-event-edit";
+import { EventsCalendar } from "@/components/events/events-calendar";
 import {
   hasKeptDraft,
   writeKeptDraft,
@@ -73,6 +74,10 @@ const EVENT = {
 let events: unknown[] = [EVENT];
 let chapterId: string | null = "chapter-1";
 let query = { isPending: false, isError: false, isFetching: false };
+/** A first read still out, with no answer yet (`data` undefined). */
+let noAnswerYet = false;
+/** The month this phone kept from its last read (#6061 step 4), or null. */
+let keptEvents: unknown[] | null = null;
 let permissions: string[] = [];
 const refetch = vi.fn();
 const tasksRefetch = vi.fn();
@@ -108,7 +113,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   // A failed first read: nothing loaded. A failed refetch keeps its rows.
   useEvents: () => ({
     ...query,
-    data: query.isError ? undefined : events,
+    data: query.isError || noAnswerYet ? undefined : events,
     refetch,
   }),
   useTasks: () => ({ ...query, data: tasks, refetch: tasksRefetch }),
@@ -199,6 +204,9 @@ vi.mock("@/components/events/new-event-sheet", async (importOriginal) => {
     }),
   };
 });
+vi.mock("@/lib/launch/kept-shell-provider", () => ({
+  useKeptEvents: () => keptEvents,
+}));
 vi.mock("@/components/events/suggested-events-entry", () => ({
   SuggestedEventsEntry: () => null,
 }));
@@ -302,6 +310,8 @@ beforeEach(() => {
   events = [EVENT];
   chapterId = "chapter-1";
   query = { isPending: false, isError: false, isFetching: false };
+  noAnswerYet = false;
+  keptEvents = null;
 });
 
 afterEach(() => {
@@ -435,6 +445,40 @@ describe("Calendar states", () => {
       "Loading the calendar",
     );
     expect(screenText(tree)).not.toMatch(/Loading/);
+  });
+
+  // #6061 step 4: a cold launch draws the month this phone last read while
+  // the live list is out, instead of the skeleton.
+  it("draws the kept month while the first read is out, with no menus on it", () => {
+    query = { isPending: true, isError: false, isFetching: true };
+    noAnswerYet = true;
+    keptEvents = [{ ...EVENT, name: "Kept meeting" }];
+    const tree = render();
+
+    expect(skeletons(tree)).toHaveLength(0);
+    expect(screenText(tree)).toContain("Kept meeting");
+    // A kept row is drawn, never acted on: Edit would start from a cut row.
+    const calendar = tree.root.findByType(EventsCalendar);
+    expect(calendar.props.eventMenuFor).toBeUndefined();
+  });
+
+  it("draws the live list, with its menus, once it answers", () => {
+    keptEvents = [{ ...EVENT, name: "Kept meeting" }];
+    const tree = render();
+
+    expect(screenText(tree)).toContain("Chapter meeting");
+    expect(screenText(tree)).not.toContain("Kept meeting");
+    const calendar = tree.root.findByType(EventsCalendar);
+    expect(calendar.props.eventMenuFor).toEqual(expect.any(Function));
+  });
+
+  it("never draws the kept month over a failed read", () => {
+    query = { isPending: false, isError: true, isFetching: false };
+    keptEvents = [{ ...EVENT, name: "Kept meeting" }];
+    const tree = render();
+
+    expect(screenText(tree)).toContain("Couldn't load events");
+    expect(screenText(tree)).not.toContain("Kept meeting");
   });
 
   it("offers a retry on error", () => {

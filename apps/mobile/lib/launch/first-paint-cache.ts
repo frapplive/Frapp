@@ -68,7 +68,9 @@ import { holdBlockFloor } from "./kept-block-floor";
  * Every entry point swallows. A failure costs one ordinary cold launch.
  */
 
-const PREFIX = "frapp.firstpaint.";
+/** Every key this cache and the shell rows write starts with this. */
+export const FIRST_PAINT_PREFIX = "frapp.firstpaint.";
+const PREFIX = FIRST_PAINT_PREFIX;
 
 /** The keychain key for the profile: one per phone, tagged with its auth uid. */
 export const ME_KEY = "frapp.firstpaint.me";
@@ -79,7 +81,12 @@ export const ME_KEY = "frapp.firstpaint.me";
  */
 export const FIRST_PAINT_FORMAT = 2;
 
-type ScopedPart = "channels" | "blocks" | "tails";
+/**
+ * The parts kept under a member and chapter. `roster` and `events` are the
+ * shell's rows (`kept-shell.ts`): read, never seeded, but filed under this
+ * prefix so `forgetFirstPaint` drops them with the rest.
+ */
+type ScopedPart = "channels" | "blocks" | "tails" | "roster" | "events";
 
 export interface KeptAnswer<T> {
   cachedAt: number;

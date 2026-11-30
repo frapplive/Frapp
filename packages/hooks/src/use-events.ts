@@ -8,9 +8,58 @@ import {
   type components,
 } from "@repo/api-sdk";
 
-/** The key {@link useEvents} reads, for writers and the web's shell cache. */
+/** The key {@link useEvents} reads, for writers and the kept-answer caches. */
 export function eventsQueryKey(chapterId: string | null | undefined) {
   return ["events", chapterId] as const;
+}
+
+/**
+ * The fields a calendar list draws and files a row by (its line, its timing,
+ * its series, who it's for). An event's notes, agenda, description,
+ * attachments and check-in zone are left out: the list never reads them, and
+ * the detail screen loads its own copy (Paul, 2026-11-26: "leave out anything
+ * sensitive"). What web's shell cache and the phone's kept rows keep of a
+ * `GET /v1/events` answer (`spec/ui/resilience/caching.md` § Shell cache).
+ */
+const KEPT_EVENT_LIST_FIELDS = [
+  "id",
+  "name",
+  "location",
+  "start_time",
+  "end_time",
+  "timing",
+  "start_date",
+  "end_date",
+  "is_tentative",
+  "calendar_only",
+  "recurrence_rule",
+  "parent_event_id",
+  "event_type_id",
+  "point_value",
+  "check_in_opens_minutes",
+  "is_mandatory",
+  "required_role_ids",
+  "optional_role_ids",
+  "excluded_role_ids",
+  "others_invited",
+  "attendance_picks",
+] as const;
+
+/**
+ * A `GET /v1/events` answer with each row cut to
+ * {@link KEPT_EVENT_LIST_FIELDS}, or undefined for anything that isn't a list.
+ */
+export function keptEventList(data: unknown): unknown[] | undefined {
+  if (!Array.isArray(data)) return undefined;
+  return data.map((event: unknown) => {
+    if (!event || typeof event !== "object") return event;
+    const row = event as Record<string, unknown>;
+    const kept: Record<string, unknown> = {};
+    for (const field of KEPT_EVENT_LIST_FIELDS) {
+      if (field in row) kept[field] = row[field];
+    }
+    return kept;
+  });
 }
 
 export function useEvents(options?: { enabled?: boolean }) {

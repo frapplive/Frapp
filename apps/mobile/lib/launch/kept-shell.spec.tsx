@@ -1,0 +1,443 @@
+/** @vitest-environment jsdom */
+/**
+ * #6061 step 4 (the phone's half): a cold launch names people and draws the
+ * Calendar from the roster and events this phone last read, only for the
+ * signed-in member's own chapter, and never puts them in the query cache.
+ */
+import type { ReactNode } from "react";
+import { act, render, renderHook, screen } from "@testing-library/react";
+import {
+  QueryClient,
+  QueryClientProvider,
+  QueryObserver,
+} from "@tanstack/react-query";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { createFrappClient } from "@repo/api-sdk";
+import {
+  FrappClientProvider,
+  eventsQueryKey,
+  rosterQueryKey,
+  useMemberDisplayNames,
+} from "@repo/hooks";
+import { KEPT_ROW_MAX_AGE_MS } from "@repo/hooks/kept-rows";
+
+const session = vi.hoisted(() => ({
+  value: {
+    status: "authenticated" as string,
+    userId: "auth-1" as string | null,
+    chapterId: "chapter-1" as string | null,
+    isChapterResolving: false,
+  },
+}));
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => session.value,
+}));
+vi.mock("@/lib/supabase", () => ({
+  sessionStorageAdapter: {
+    getItem: async () => null,
+    setItem: async () => undefined,
+    removeItem: async () => undefined,
+  },
+}));
+const build = vi.hoisted(() => ({ value: "ios/1.0.0+1|embedded" }));
+vi.mock("./kept-shell-build", () => ({ keptShellBuild: () => build.value }));
+
+import {
+  firstPaintGeneration,
+  firstPaintKey,
+  forgetFirstPaint,
+} from "./first-paint-cache";
+import {
+  writeKeptShellRow,
+  keepShellAnswers,
+  readKeptShell,
+  type KeptShellScope,
+} from "./kept-shell";
+import {
+  KeptShellProvider,
+  useKeptEvents,
+  useKeptShellRuntime,
+} from "./kept-shell-provider";
+
+const store = new Map<string, string>();
+const storage = vi.mocked(AsyncStorage) as unknown as Record<
+  "getItem" | "setItem" | "removeItem" | "getAllKeys" | "multiGet",
+  ReturnType<typeof vi.fn>
+>;
+
+const SCOPE: KeptShellScope = {
+  authUserId: "auth-1",
+  chapterId: "chapter-1",
+  build: "ios/1.0.0+1|embedded",
+};
+
+const SAM = { user_id: "u-sam", display_name: "Sam Lee" };
+
+function put(
+  part: "roster" | "events",
+  data: unknown,
+  { user = "auth-1", chapter = "chapter-1", at = Date.now() - 60_000 } = {},
+  rowBuild = SCOPE.build,
+) {
+  store.set(
+    firstPaintKey(user, chapter, part),
+    JSON.stringify({ at, build: rowBuild, data }),
+  );
+}
+
+function stored(
+  part: "roster" | "events",
+  user = "auth-1",
+  chapter = "chapter-1",
+) {
+  const raw = store.get(firstPaintKey(user, chapter, part));
+  return raw ? (JSON.parse(raw) as { data: unknown; build: string }) : null;
+}
+
+async function settled() {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** Runs `queryFn` for `key` through the client, as a screen's read would. */
+async function fetchFor(
+  client: QueryClient,
+  key: readonly unknown[],
+  data: unknown,
+) {
+  await client.fetchQuery({ queryKey: key, queryFn: async () => data });
+  await settled();
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  store.clear();
+  build.value = SCOPE.build;
+  session.value = {
+    status: "authenticated",
+    userId: "auth-1",
+    chapterId: "chapter-1",
+    isChapterResolving: false,
+  };
+  storage.getItem.mockImplementation(
+    async (key: string) => store.get(key) ?? null,
+  );
+  storage.setItem.mockImplementation(async (key: string, value: string) => {
+    store.set(key, value);
+  });
+  storage.removeItem.mockImplementation(async (key: string) => {
+    store.delete(key);
+  });
+  storage.getAllKeys.mockImplementation(async () => [...store.keys()]);
+  storage.multiGet.mockImplementation(async (keys: string[]) =>
+    keys.map((key) => [key, store.get(key) ?? null]),
+  );
+});
+
+describe("readKeptShell", () => {
+  it("reads only the signed-in member's rows for this chapter", async () => {
+    put("roster", [SAM]);
+    put("roster", [{ user_id: "other member" }], { user: "auth-2" });
+    put("roster", [{ user_id: "other chapter" }], { chapter: "chapter-2" });
+
+    expect(await readKeptShell(SCOPE)).toEqual({ roster: [SAM] });
+  });
+
+  it("drops a row another build wrote, so a new build never draws an old shape", async () => {
+    put("roster", [SAM], {}, "ios/0.9.0+7|embedded");
+    put("events", [{ id: "e1" }], {}, "ios/1.0.0+1|some-update");
+
+    expect(await readKeptShell(SCOPE)).toEqual({});
+  });
+
+  it("drops a row older than a week, one from the future and a broken one", async () => {
+    const now = Date.now();
+    put("roster", [SAM], { at: now - KEPT_ROW_MAX_AGE_MS - 1 });
+    put("events", [{ id: "e1" }], { at: now + 120_000 });
+    expect(await readKeptShell(SCOPE, now)).toEqual({});
+
+    store.set(firstPaintKey("auth-1", "chapter-1", "roster"), "{not json");
+    expect(await readKeptShell(SCOPE, now)).toEqual({});
+  });
+
+  it("deletes every other scope's shell rows, and its own that can't be drawn, after the read", async () => {
+    put("roster", [SAM]);
+    put("events", [{ id: "e1" }], {}, "ios/0.9.0+7|embedded");
+    put("roster", [SAM], { chapter: "chapter-2" });
+    put("events", [{ id: "e2" }], { user: "auth-2" });
+    // Chat's first-paint rows aren't the shell's to sweep.
+    const channels = firstPaintKey("auth-1", "chapter-2", "channels");
+    store.set(channels, "{}");
+
+    expect(await readKeptShell(SCOPE)).toEqual({ roster: [SAM] });
+    await settled();
+
+    expect([...store.keys()].sort()).toEqual(
+      [channels, firstPaintKey("auth-1", "chapter-1", "roster")].sort(),
+    );
+  });
+
+  it("reads as nothing when the store throws", async () => {
+    storage.multiGet.mockRejectedValueOnce(new Error("disk"));
+    expect(await readKeptShell(SCOPE)).toEqual({});
+  });
+});
+
+describe("keepShellAnswers", () => {
+  it("keeps a fetched roster whole and the events cut to what the list draws", async () => {
+    const client = new QueryClient();
+    const stop = keepShellAnswers(client, SCOPE);
+    await fetchFor(client, rosterQueryKey("chapter-1"), [SAM]);
+    await fetchFor(client, eventsQueryKey("chapter-1"), [
+      {
+        id: "e1",
+        name: "Chapter meeting",
+        start_time: "2026-12-01T18:00:00Z",
+        end_time: "2026-12-01T19:00:00Z",
+        description: "Dues are due",
+        notes: "Private",
+        check_in_zone: { lat: 1, lng: 2 },
+      },
+    ]);
+    stop();
+
+    expect(stored("roster")).toEqual(
+      expect.objectContaining({ data: [SAM], build: SCOPE.build }),
+    );
+    expect(stored("events")?.data).toEqual([
+      {
+        id: "e1",
+        name: "Chapter meeting",
+        start_time: "2026-12-01T18:00:00Z",
+        end_time: "2026-12-01T19:00:00Z",
+      },
+    ]);
+  });
+
+  it("keeps nothing written by hand (an optimistic update) or for another chapter", async () => {
+    const client = new QueryClient();
+    const stop = keepShellAnswers(client, SCOPE);
+    client.setQueryData(rosterQueryKey("chapter-1"), [SAM]);
+    await fetchFor(client, rosterQueryKey("chapter-2"), [SAM]);
+    stop();
+
+    expect(store.size).toBe(0);
+  });
+
+  it("keeps nothing written by hand onto an answer it did keep", async () => {
+    const client = new QueryClient();
+    const stop = keepShellAnswers(client, SCOPE);
+    await fetchFor(client, rosterQueryKey("chapter-1"), [SAM]);
+    client.setQueryData(rosterQueryKey("chapter-1"), [
+      { user_id: "u-ana", display_name: "Ana (optimistic)" },
+    ]);
+    await settled();
+    stop();
+
+    expect(stored("roster")?.data).toEqual([SAM]);
+  });
+
+  it("keeps nothing a cleared query answers late", async () => {
+    const client = new QueryClient();
+    const stop = keepShellAnswers(client, SCOPE);
+    let answer!: (rows: unknown) => void;
+    const pending = client
+      .fetchQuery({
+        queryKey: rosterQueryKey("chapter-1"),
+        queryFn: () => new Promise((resolve) => (answer = resolve)),
+      })
+      .catch(() => undefined);
+    // A chapter switch clears the cache while the read is out.
+    client.getQueryCache().clear();
+    answer([SAM]);
+    await pending;
+    await settled();
+    stop();
+
+    expect(store.size).toBe(0);
+  });
+
+  it("keeps nothing whose fetch started before this scope began", async () => {
+    const client = new QueryClient();
+    let answer!: (rows: unknown) => void;
+    const pending = client.fetchQuery({
+      queryKey: rosterQueryKey("chapter-1"),
+      queryFn: () => new Promise((resolve) => (answer = resolve)),
+    });
+    const stop = keepShellAnswers(client, SCOPE);
+    answer([SAM]);
+    await pending;
+    await settled();
+    stop();
+
+    expect(store.size).toBe(0);
+  });
+
+  it("drops a write still pending when the member signs out", async () => {
+    const client = new QueryClient();
+    const stop = keepShellAnswers(client, SCOPE);
+    forgetFirstPaint();
+    await fetchFor(client, rosterQueryKey("chapter-1"), [SAM]);
+    stop();
+
+    expect(store.size).toBe(0);
+  });
+
+  it("drops a write already on its way when the member signs out before it lands", async () => {
+    writeKeptShellRow(
+      firstPaintGeneration(),
+      SCOPE,
+      "roster",
+      [SAM],
+      Date.now(),
+    );
+    forgetFirstPaint();
+    await settled();
+
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  it("is deleted with the rest of the first-paint rows at sign-out", async () => {
+    put("roster", [SAM]);
+    put("events", [{ id: "e1" }], { chapter: "chapter-2" });
+    store.set("unrelated", "kept");
+
+    forgetFirstPaint();
+    await settled();
+
+    expect([...store.keys()]).toEqual(["unrelated"]);
+  });
+});
+
+function Names() {
+  const { nameFor } = useMemberDisplayNames();
+  return <p>{nameFor("u-sam")}</p>;
+}
+
+function Events() {
+  const events = useKeptEvents();
+  return <p>{events ? `${events.length} kept` : "none kept"}</p>;
+}
+
+/** An API whose reads never answer: the live roster stays out. */
+const STALLED_CLIENT = {
+  GET: () => new Promise(() => undefined),
+} as unknown as ReturnType<typeof createFrappClient>;
+
+describe("KeptShellProvider", () => {
+  function wrapper(client = new QueryClient()) {
+    return function Wrapper({ children }: { children: ReactNode }) {
+      return (
+        <QueryClientProvider client={client}>
+          <FrappClientProvider
+            client={STALLED_CLIENT}
+            chapterId="chapter-1"
+            userId="auth-1"
+          >
+            <KeptShellProvider>{children}</KeptShellProvider>
+          </FrappClientProvider>
+        </QueryClientProvider>
+      );
+    };
+  }
+
+  it("names members from the kept roster while the live one is out", async () => {
+    put("roster", [SAM]);
+    put("events", [{ id: "e1" }]);
+    render(
+      <>
+        <Names />
+        <Events />
+      </>,
+      { wrapper: wrapper() },
+    );
+    await act(settled);
+
+    expect(screen.getByText("Sam Lee")).toBeTruthy();
+    expect(screen.getByText("1 kept")).toBeTruthy();
+  });
+
+  it("puts nothing in the query cache", async () => {
+    put("roster", [SAM]);
+    const client = new QueryClient();
+    render(<Names />, { wrapper: wrapper(client) });
+    await act(settled);
+
+    expect(client.getQueryData(rosterQueryKey("chapter-1"))).toBeUndefined();
+  });
+
+  it("disowns one chapter's rows the moment the chapter moves", async () => {
+    put("events", [{ id: "e1" }]);
+    const view = render(<Events />, { wrapper: wrapper() });
+    await act(settled);
+    expect(screen.getByText("1 kept")).toBeTruthy();
+
+    session.value = { ...session.value, chapterId: "chapter-2" };
+    view.rerender(<Events />);
+
+    expect(screen.getByText("none kept")).toBeTruthy();
+  });
+
+  it("never offers rows from before a sign-out, even to the same member and chapter", async () => {
+    put("events", [{ id: "e1" }]);
+    const view = render(<Events />, { wrapper: wrapper() });
+    await act(settled);
+    expect(screen.getByText("1 kept")).toBeTruthy();
+
+    // Sign-out wipes the rows (and bumps the generation); the same member
+    // signs straight back in to the same chapter.
+    session.value = {
+      ...session.value,
+      status: "unauthenticated",
+      userId: null,
+    };
+    act(() => forgetFirstPaint());
+    view.rerender(<Events />);
+    // Signing back in takes a round trip; the wipe has landed by then.
+    await act(settled);
+    session.value = {
+      ...session.value,
+      status: "authenticated",
+      userId: "auth-1",
+    };
+    view.rerender(<Events />);
+
+    expect(screen.getByText("none kept")).toBeTruthy();
+    await act(settled);
+    expect(screen.getByText("none kept")).toBeTruthy();
+  });
+
+  it("offers nothing while signed out", async () => {
+    put("roster", [SAM]);
+    session.value = {
+      ...session.value,
+      status: "unauthenticated",
+      userId: null,
+    };
+    render(<Events />, { wrapper: wrapper() });
+    await act(settled);
+
+    expect(screen.getByText("none kept")).toBeTruthy();
+  });
+});
+
+describe("useKeptShellRuntime", () => {
+  it("keeps what a screen's read fetched under the member's scope", async () => {
+    const client = new QueryClient();
+    renderHook(() => useKeptShellRuntime(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    const observer = new QueryObserver(client, {
+      queryKey: rosterQueryKey("chapter-1"),
+      queryFn: async () => [SAM],
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+    await act(settled);
+    unsubscribe();
+
+    expect(stored("roster")?.data).toEqual([SAM]);
+  });
+});

@@ -81,14 +81,18 @@ export function useMembers(options?: { enabled?: boolean }) {
   });
 }
 
-/** The key {@link useChapterRoster} reads; the web's shell cache keeps its answer. */
+/**
+ * The key {@link useChapterRoster} reads; web's shell cache and the phone's
+ * kept shell rows keep its answer.
+ */
 export function rosterQueryKey(chapterId: string | null | undefined) {
   return ["members", chapterId, "roster"] as const;
 }
 
 /**
  * The roster this device last saw for the signed-in member's chapter, offered
- * by a client that keeps one (web's shell cache, #5049), or null. Names and
+ * by a client that keeps one (web's shell cache, #5049; the phone's kept shell
+ * rows, #6061), or null. Names and
  * photos only, for drawing while the live roster is out; never written into
  * the query cache.
  */
@@ -281,12 +285,22 @@ export interface MemberDisplayNames {
  */
 export function useMemberDisplayNames(): MemberDisplayNames {
   const query = useChapterRoster();
-  // While the live roster is out, the names this device last saw (#5049): a
-  // revisit names people at once instead of "Member 2f4a1c". A failed or
-  // finished read never falls back to it.
+  // No roster has landed and the first read is under way: fetching, or
+  // paused offline (the phone's `offlineFirst` reads pause a retry while
+  // offline, which `isLoading` misses). `errorUpdateCount`, not `isError`: a
+  // refetch of a read with no data puts it back to `pending`, so `isError`
+  // drops for every retry.
+  const rosterLoading =
+    query.data === undefined &&
+    query.errorUpdateCount === 0 &&
+    (query.isFetching || query.fetchStatus === "paused");
+  // While the live roster is out, the names this device last saw (#5049,
+  // #6061): a revisit or a cold launch names people at once instead of
+  // "Member 2f4a1c", offline included. A failed or finished read never falls
+  // back to it.
   const kept = useContext(CachedRosterContext);
   const rows: readonly RosterRow[] | undefined =
-    query.data ?? (query.isLoading && kept ? kept : undefined);
+    query.data ?? (rosterLoading && kept ? kept : undefined);
 
   // No `unknown`-parsing here, unlike the channel selectors: this route ships a
   // response DTO, so the SDK gives the rows a real type.
@@ -362,12 +376,7 @@ export function useMemberDisplayNames(): MemberDisplayNames {
     roleColorFor,
     avatarTintFor,
     isPending: query.isPending,
-    // `errorUpdateCount`, not `isError`: a refetch of a read with no data
-    // puts it back to `pending`, so `isError` drops for every retry.
-    rosterLoading:
-      query.data === undefined &&
-      query.errorUpdateCount === 0 &&
-      (query.isFetching || query.fetchStatus === "paused"),
+    rosterLoading,
     isError: query.isError,
     hasData: query.data !== undefined,
     isFetching: query.isFetching,
