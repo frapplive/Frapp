@@ -14,6 +14,7 @@ import { MINUTES_FILE_COPY, acceptAttribute } from "@repo/validation";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { FOCUS_RING_OFFSET } from "@/components/ui/focus";
+import { EYEBROW } from "@/components/ui/typography";
 import { RowMenu, type RowMenuEntry } from "@/components/shared/row-menu";
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
 import {
@@ -179,9 +180,12 @@ export function UploadedMinutes({ meetingId }: { meetingId: string }) {
 
   return (
     <section
-      aria-label={MINUTES_FILE_COPY.label}
-      className="border-t border-border pt-6"
+      aria-labelledby={`minutes-file-${meetingId}`}
+      className="space-y-3 border-t border-border pt-6"
     >
+      <h3 id={`minutes-file-${meetingId}`} className={`${EYEBROW} text-muted`}>
+        {MINUTES_FILE_COPY.label}
+      </h3>
       {input}
       <RowMenu entries={entries} label={`More for ${file.file_name}`}>
         {(menuButton) => (
@@ -206,12 +210,16 @@ export function UploadedMinutes({ meetingId }: { meetingId: string }) {
               >
                 {file.file_name}
               </a>
-              <p className="truncate text-caption text-muted-foreground">
-                {MINUTES_FILE_COPY.label}
-                {meta ? ` · ${meta}` : null}
-              </p>
+              {meta ? (
+                <p className="truncate text-caption text-muted-foreground">
+                  {meta}
+                </p>
+              ) : null}
             </div>
-            <IconButton asChild label={`${MINUTES_FILE_COPY.download} ${file.file_name}`}>
+            <IconButton
+              asChild
+              label={`${MINUTES_FILE_COPY.download} ${file.file_name}`}
+            >
               <a href={file.download_url}>
                 <Download className="h-4 w-4" aria-hidden="true" />
               </a>

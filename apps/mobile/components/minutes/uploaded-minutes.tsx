@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Text, View } from "react-native";
 import {
   useConfirmMinutesFile,
   useMinutesFile,
@@ -10,6 +11,7 @@ import { uploadedLine } from "@repo/hooks/document-library";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { formatDay } from "@repo/formatting";
 import { MINUTES_FILE_COPY } from "@repo/validation";
+import { eyebrowStyle } from "@/components/eyebrow";
 import { ListRow, ListSection } from "@/components/list-section";
 import { openItemMenu } from "@/components/item-actions-menu";
 import { uploadPickedImageGated, type GateCopy } from "@/lib/chat/gated-upload";
@@ -22,6 +24,7 @@ import { shareDocumentFile } from "@/lib/more/document-file";
 import { confirmAlert } from "@/lib/minutes/meetings-on";
 import { MODULE_REFUSAL_COPY } from "@/lib/module-refusal";
 import { SUBSCRIPTION_REFUSAL_COPY } from "@/lib/subscription-refusal";
+import { useFrappTheme } from "@/lib/theme";
 
 const GATE_COPY: GateCopy = {
   subscription: SUBSCRIPTION_REFUSAL_COPY.minutesFile,
@@ -38,6 +41,7 @@ const GATE_COPY: GateCopy = {
  * on a build without the file picker); a reader with no file sees nothing.
  */
 export function UploadedMinutes({ meetingId }: { meetingId: string }) {
+  const { tokens } = useFrappTheme();
   const state = useMinutesFile(meetingId);
   const requestUpload = useRequestMinutesFileUploadUrl(meetingId);
   const confirmUpload = useConfirmMinutesFile(meetingId);
@@ -178,20 +182,27 @@ export function UploadedMinutes({ meetingId }: { meetingId: string }) {
     });
 
   return (
-    <ListSection>
-      <ListRow
-        label={busy ? MINUTES_FILE_COPY.uploading : file.file_name}
-        value={MINUTES_FILE_COPY.label}
-        description={
-          failure ??
-          uploadedLine(formatDay(file.uploaded_at), file.uploaded_by_name)
-        }
-        descriptionTone={failure ? "destructive" : "default"}
-        disabled={busy}
-        onPress={() => void open(file)}
-        onLongPress={openMenu}
-        accessibilityHint="Opens the file to save or share it."
-      />
-    </ListSection>
+    <View style={{ gap: tokens.spacing.sm }}>
+      <Text
+        accessibilityRole="header"
+        style={[eyebrowStyle(tokens), { color: tokens.color.text.muted }]}
+      >
+        {MINUTES_FILE_COPY.label}
+      </Text>
+      <ListSection>
+        <ListRow
+          label={busy ? MINUTES_FILE_COPY.uploading : file.file_name}
+          description={
+            failure ??
+            uploadedLine(formatDay(file.uploaded_at), file.uploaded_by_name)
+          }
+          descriptionTone={failure ? "destructive" : "default"}
+          disabled={busy}
+          onPress={() => void open(file)}
+          onLongPress={openMenu}
+          accessibilityHint="Opens the file to save or share it."
+        />
+      </ListSection>
+    </View>
   );
 }

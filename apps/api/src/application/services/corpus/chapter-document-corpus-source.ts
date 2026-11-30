@@ -35,7 +35,6 @@ import type {
   CorpusSourceRead,
 } from './corpus-source';
 
-
 /**
  * Chapter Docs as a corpus source (#720).
  *

@@ -339,6 +339,9 @@ export const DOCUMENTS_BUCKET = 'documents';
  * Kept apart from `chapters/{chapterId}/documents/`, so a Documents confirm
  * can never claim one.
  */
-export function minutesFilePrefix(chapterId: string, meetingId: string): string {
+export function minutesFilePrefix(
+  chapterId: string,
+  meetingId: string,
+): string {
   return `chapters/${chapterId}/minutes/${meetingId}`;
 }

@@ -89,9 +89,7 @@ function setup(opts: {
     ),
     listFiles: jest.fn((_bucket: string, folder: string) =>
       Promise.resolve(
-        folder === `${PREFIX}/${UPLOAD}`
-          ? [PATH]
-          : [`${folder}/old.pdf`],
+        folder === `${PREFIX}/${UPLOAD}` ? [PATH] : [`${folder}/old.pdf`],
       ),
     ),
     listFolders: jest.fn(() => Promise.resolve(opts.folders ?? [UPLOAD])),
@@ -199,7 +197,10 @@ describe('MeetingMinutesFileService', () => {
       const OLD = '33333333-3333-4333-8333-333333333333';
       const { service, files, storage } = setup({
         editors: ['secretary'],
-        stored: row({ upload_id: OLD, storage_path: `${PREFIX}/${OLD}/old.pdf` }),
+        stored: row({
+          upload_id: OLD,
+          storage_path: `${PREFIX}/${OLD}/old.pdf`,
+        }),
         folders: [OLD, UPLOAD],
       });
       const state = await service.uploaded(
@@ -237,8 +238,14 @@ describe('MeetingMinutesFileService', () => {
     });
 
     it.each([
-      ['a Documents file', `chapters/${CHAPTER}/documents/${UPLOAD}/bylaws.pdf`],
-      ['another meeting’s file', `chapters/${CHAPTER}/minutes/other/${UPLOAD}/a.pdf`],
+      [
+        'a Documents file',
+        `chapters/${CHAPTER}/documents/${UPLOAD}/bylaws.pdf`,
+      ],
+      [
+        'another meeting’s file',
+        `chapters/${CHAPTER}/minutes/other/${UPLOAD}/a.pdf`,
+      ],
       ['a nested path', `${PREFIX}/${UPLOAD}/x/a.pdf`],
       ['a path with no upload id', `${PREFIX}/not-an-id/a.pdf`],
       ['a traversal', `${PREFIX}/${UPLOAD}/..`],

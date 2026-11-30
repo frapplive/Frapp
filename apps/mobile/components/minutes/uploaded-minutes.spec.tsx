@@ -118,7 +118,11 @@ describe("UploadedMinutes", () => {
       destructive?: boolean;
       run: () => void;
     }[];
-    expect(actions.map((a) => a.key)).toEqual(["download", "replace", "remove"]);
+    expect(actions.map((a) => a.key)).toEqual([
+      "download",
+      "replace",
+      "remove",
+    ]);
     expect(actions[2].destructive).toBe(true);
     await act(async () => actions[2].run());
     expect(state.remove).toHaveBeenCalled();

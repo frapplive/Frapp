@@ -29,9 +29,10 @@ export class SupabaseMeetingMinutesFileRepository implements IMeetingMinutesFile
     return data;
   }
 
-  async replace(
-    data: NewMeetingMinutesFile,
-  ): Promise<{ saved: MeetingMinutesFile; replaced: MeetingMinutesFile | null }> {
+  async replace(data: NewMeetingMinutesFile): Promise<{
+    saved: MeetingMinutesFile;
+    replaced: MeetingMinutesFile | null;
+  }> {
     const replaced = await this.find(data.chapter_id, data.meeting_id);
     const row: TablesInsert<'meeting_minutes_files'> = {
       ...data,

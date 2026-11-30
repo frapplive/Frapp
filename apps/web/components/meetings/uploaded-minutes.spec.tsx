@@ -103,7 +103,9 @@ describe("UploadedMinutes", () => {
     });
     mocks.put.mockResolvedValue("chapters/c/minutes/m-1/u/Minutes.pdf");
     render(<UploadedMinutes meetingId="m-1" />);
-    expect(screen.getByRole("button", { name: /Upload minutes/ })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /Upload minutes/ }),
+    ).toBeVisible();
     const file = new File(["x"], "Minutes.pdf", { type: "application/pdf" });
     fireEvent.change(screen.getByTestId("minutes-file-input"), {
       target: { files: [file] },

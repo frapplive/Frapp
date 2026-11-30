@@ -255,6 +255,16 @@ The officer who recorded the meeting on their phone uploads the file on web and 
 >
 > - Changed 2026-11-17 by pdcarlson: (1) and (2) no longer hold. The audio is kept for playback until posting (#5381), and the transcript is kept with the posted minutes and indexed for Ask (#5410).
 
+## Uploaded minutes
+
+Asked by Shawn, 2026-11-30 ([#6313](https://github.com/frapplive/Frapp/issues/6313)): "we also will be taking our own minutes. The recording secretary will also take minutes ... just upload additional minutes." A meeting's minutes keep Frapp's own, and beside them the chapter's own minutes file, as BoardEffect and Diligent keep a board's minutes document with its meeting and Notion keeps a file in a meeting's notes.
+
+- **One file per meeting,** stored with the minutes (`meeting_minutes_files`), not in Documents. Uploading again replaces it. The types and 25 MB cap are Documents' (PDF, Word, Excel, PowerPoint, text, CSV, common images).
+- **Read by whoever may read the minutes,** asked of the minutes' own rule on every read ([Who can read minutes](#who-can-read-minutes)): their event's audience once posted, their author and `meetings:edit` holders while a draft, `meetings:edit` alone once their event is gone. Anyone else gets the 404 a missing set of minutes does. It is not a Documents row and Frapp Intelligence doesn't read it, since either would be read by a rule other than the meeting's.
+- **Changed by whoever may edit the minutes:** their author or `meetings:edit` uploads, replaces and removes it, and its uploader may also remove it. Removing asks first.
+- **Where.** One row at the foot of the minutes page, web and phone, however far Frapp's minutes have got: the file's name over "Uploaded November 30 by Eli Sorensen" (Documents' line). Web has a Download glyph and a menu (right-click or ⋯) with Download, Replace file and Remove file; the phone opens it in the share sheet on a tap, as Documents does, with the same items on a long press. Neither loads it as a page. With no file, an editor sees **Upload minutes** in its place; a reader sees nothing.
+- **Retention.** It goes when it is replaced or removed, or when the minutes are deleted. A deleted account leaves the file with the chapter, its uploader shown as Deleted User.
+
 ## Recording in the app
 
 The secretary opens the meeting's draft minutes on their phone, sets the phone on the table and taps Record. One or two hours later they tap Stop. The recording uploads, is transcribed the same way an uploaded file is, and the draft reads the transcript beside everyone's notes ([Uploading a recording](#uploading-a-recording) owns everything from the upload on: transcription, the attendees' notification, deletion, cost, Standards). Built 2026-11-12 for iOS and Android; it needs a store build at native version 0.12.0 or later, and is offered on any draft the officer may edit. It is written out only where the upload is: AI on, a transcription provider set up, meeting notes on, and the officer's yes to Frapp AI. Anywhere else the recording stays on the phone ("Kept on the phone" below).
@@ -374,4 +384,5 @@ Frapp stores no voiceprint and never recognises a member by voice. Speaker label
 - **Transcripts and posted minutes** follow the chapter's general [data retention](data-retention.md) policy. When a member deletes their account, their name on a speaker label becomes "Deleted User", as it does on their chat messages.
 - **An officer's notes for a draft** are kept only while the minutes are unposted, and never more than 30 days ([Drafting from notes](#drafting-from-notes)).
 - **Each note-taker's notes** follow the same rule, per person, and also go when the note-taker clears them, is removed or deletes their account ([Several note-takers](#several-note-takers)).
+- **An uploaded minutes file** stays until it is replaced or removed, or its minutes are deleted ([Uploaded minutes](#uploaded-minutes)).
 - **Standards minutes** in the vault follow the vault retention rules.

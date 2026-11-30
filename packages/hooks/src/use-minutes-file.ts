@@ -90,10 +90,9 @@ export function useRemoveMinutesFile(meetingId: string) {
     // A retry after a lost answer finds nothing to remove.
     retry: false,
     mutationFn: async () => {
-      const { error } = await client.DELETE(
-        "/v1/meetings/{id}/minutes-file",
-        { params: { path: { id: meetingId } } },
-      );
+      const { error } = await client.DELETE("/v1/meetings/{id}/minutes-file", {
+        params: { path: { id: meetingId } },
+      });
       if (error) throw error;
     },
     onSuccess: () =>

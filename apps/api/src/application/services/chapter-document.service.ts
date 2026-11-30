@@ -79,7 +79,6 @@ import {
   mintChapterUpload,
 } from './chapter-upload';
 
-
 /** Ids one `GET /documents/previews` may sign (#4647). */
 const MAX_PREVIEW_IDS = 100;
 /** A preview link's life: an hour, as the viewer's links. */
