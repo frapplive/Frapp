@@ -322,6 +322,23 @@ export const STARTING_ROLE_TIERS = [
   permissions: readonly string[];
 }[];
 
+/** The Moderator role's seeded name (#6334). Display only: a chapter renames it. */
+export const MODERATOR_ROLE_NAME = 'Moderator';
+
+/**
+ * What the Moderator role switches off from its tier (#6334): every officer
+ * default but the two it exists for. With the tier's member defaults, that
+ * leaves it holding what an active holds plus `members:timeout` and
+ * `members:mute`. Migration `20261130070554_chat_channel_mutes.sql` seeds
+ * existing chapters' Moderator the same way from their own tier.
+ */
+const MODERATOR_WITHHELD_PERMISSIONS: readonly string[] =
+  OFFICER_DEFAULT_PERMISSIONS.filter(
+    (permission) =>
+      permission !== SystemPermissions.MEMBERS_TIMEOUT &&
+      permission !== SystemPermissions.MEMBERS_MUTE,
+  );
+
 /**
  * The seeded roles as authored: each role's starting tier (an index into
  * {@link STARTING_ROLE_TIERS}, or `null` for outside the tiers) and what it
@@ -429,9 +446,30 @@ const SEEDED_ROLES = [
     color: null,
     mentionable: false,
   },
+  {
+    // Moderator (#6334; Winston's pick, the hub's option B, 2026-11-30): an
+    // assignable role a chapter gives to someone outside cabinet who should
+    // keep chat in order. It sits in the officers-and-chairs tier so it
+    // outranks the actives and new members it moderates (rank is by tier,
+    // `role-rank.ts`), and switches off every officer permission that tier
+    // gives except timing out and muting, so it lends nothing else. Not a
+    // system role: a chapter renames or deletes it like any other.
+    name: MODERATOR_ROLE_NAME,
+    system_key: null,
+    starting_tier: 1,
+    extra_permissions: [
+      SystemPermissions.MEMBERS_TIMEOUT,
+      SystemPermissions.MEMBERS_MUTE,
+    ],
+    withheld_permissions: MODERATOR_WITHHELD_PERMISSIONS,
+    is_system: false,
+    display_order: 9,
+    color: roleColor('violet'),
+  },
 ] as const satisfies readonly {
   starting_tier: number | null;
   extra_permissions: readonly string[];
+  withheld_permissions?: readonly string[];
   [key: string]: unknown;
 }[];
 
@@ -447,17 +485,22 @@ const SEEDED_ROLES = [
  * stand out. Migration `20261105200000_role_color_palette_defaults.sql` moves
  * existing chapters' untouched seeds onto the same values.
  */
-export const DEFAULT_SYSTEM_ROLES = SEEDED_ROLES.map((role) => ({
-  ...role,
-  permissions: [
-    ...new Set<string>([
-      ...(role.starting_tier === null
-        ? []
-        : STARTING_ROLE_TIERS[role.starting_tier].permissions),
-      ...role.extra_permissions,
-    ]),
-  ],
-}));
+export const DEFAULT_SYSTEM_ROLES = SEEDED_ROLES.map((role) => {
+  const withheld = new Set<string>(
+    'withheld_permissions' in role ? role.withheld_permissions : [],
+  );
+  return {
+    ...role,
+    permissions: [
+      ...new Set<string>([
+        ...(role.starting_tier === null
+          ? []
+          : STARTING_ROLE_TIERS[role.starting_tier].permissions),
+        ...role.extra_permissions,
+      ]),
+    ].filter((permission) => !withheld.has(permission)),
+  };
+});
 
 /**
  * Who a seeded channel's list names (#3722), resolved against the new

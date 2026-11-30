@@ -101,6 +101,11 @@ export interface TenantSeedRole {
   /** Position in the seed's `tiers`, 0 highest; `null` is outside them. */
   starting_tier: number | null;
   extra_permissions: readonly string[];
+  /**
+   * What the role switches off from its tier, seeded as "off" overrides
+   * (the Moderator role, #6334).
+   */
+  withheld_permissions?: readonly string[];
   is_system: boolean;
   display_order: number;
   color?: string | null;
@@ -430,9 +435,14 @@ export class ChapterService {
         // What the role holds beyond its tier. The database writes
         // `permissions` from the tier and these; the list is sent as well so
         // the insert states what the role should end up with.
-        permission_overrides: Object.fromEntries(
-          roleDef.extra_permissions.map((permission) => [permission, true]),
-        ),
+        permission_overrides: Object.fromEntries([
+          ...roleDef.extra_permissions.map(
+            (permission) => [permission, true] as const,
+          ),
+          ...(roleDef.withheld_permissions ?? []).map(
+            (permission) => [permission, false] as const,
+          ),
+        ]),
         permissions: [
           ...new Set<string>([
             ...(roleDef.starting_tier === null
@@ -440,7 +450,9 @@ export class ChapterService {
               : (seed.tiers[roleDef.starting_tier]?.permissions ?? [])),
             ...roleDef.extra_permissions,
           ]),
-        ],
+        ].filter(
+          (permission) => !roleDef.withheld_permissions?.includes(permission),
+        ),
         is_system: roleDef.is_system,
         display_order: roleDef.display_order,
         color: roleDef.color ?? null,

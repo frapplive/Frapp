@@ -64,3 +64,70 @@ update public.roles
    and not ('*' = any (permissions))
    and not ('members:mute' = any (permissions))
    and not (permission_overrides ? 'members:mute');
+
+-- ---------------------------------------------------------------------------
+-- The Moderator role, for every existing chapter.
+-- ---------------------------------------------------------------------------
+--
+-- An assignable role a chapter can give someone outside cabinet to keep chat
+-- in order (Winston's pick, option B, 2026-11-30). Rank is by tier
+-- (`role-rank.ts`), so to moderate the actives and new members it watches it
+-- sits in the chapter's tier at position 2 ("Officers and chairs" as
+-- seeded), and switches off every permission that tier gives beyond what an
+-- active holds (the chapter's Actives role, system key `MEMBER`), except
+-- `members:timeout` and `members:mute`, which it holds outright. New
+-- chapters get the same role from `DEFAULT_SYSTEM_ROLES`.
+--
+-- Skipped where it can't mean the same thing or would collide: a council
+-- (councils are seeded from their own role packs), a chapter with no tier at
+-- position 2, and a chapter that already has a role named Moderator in any
+-- case (role names are unique per chapter). Not a system role: a chapter
+-- renames or deletes it. Re-applying adds nothing, since the first run's
+-- role carries the name.
+
+do $$
+declare
+  v_tier record;
+  v_actives text[];
+  v_overrides jsonb;
+  v_order int;
+begin
+  for v_tier in
+    select t.id, t.chapter_id, t.permissions
+      from public.role_tiers t
+      join public.chapters c on c.id = t.chapter_id
+     where t.position = 2
+       and c.kind = 'chapter'
+       and not exists (
+         select 1 from public.roles x
+          where x.chapter_id = t.chapter_id
+            and lower(x.name) = 'moderator'
+       )
+  loop
+    select r.permissions into v_actives
+      from public.roles r
+     where r.chapter_id = v_tier.chapter_id and r.system_key = 'MEMBER';
+    v_actives := coalesce(v_actives, '{}'::text[]);
+
+    select jsonb_build_object('members:timeout', true, 'members:mute', true)
+           || coalesce(jsonb_object_agg(p, false), '{}'::jsonb)
+      into v_overrides
+      from unnest(coalesce(v_tier.permissions, '{}'::text[])) as p
+     where not (p = any (v_actives))
+       and p not in ('members:timeout', 'members:mute', '*');
+
+    select coalesce(max(r.display_order), 0) + 1 into v_order
+      from public.roles r
+     where r.chapter_id = v_tier.chapter_id;
+
+    -- `permissions` is written by `trg_roles_sync_permissions` from the tier
+    -- and these overrides.
+    insert into public.roles (
+      chapter_id, name, system_key, tier_id, permission_overrides,
+      is_system, display_order, color, mentionable
+    ) values (
+      v_tier.chapter_id, 'Moderator', null, v_tier.id, v_overrides,
+      false, v_order, '#B392F0', true
+    );
+  end loop;
+end $$;

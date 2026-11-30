@@ -66,7 +66,7 @@ describe('DEFAULT_SYSTEM_ROLES permissions', () => {
     expect(
       Object.fromEntries(
         DEFAULT_SYSTEM_ROLES.map((role) => [
-          role.system_key,
+          role.system_key ?? role.name,
           [...role.permissions].sort(),
         ]),
       ),
@@ -88,6 +88,9 @@ describe('DEFAULT_SYSTEM_ROLES permissions', () => {
       // The floor every member holds (2026-11-21): the directory and the
       // channels open to the whole chapter, nothing else.
       EVERYONE: ['members:view'],
+      // Chat mutes (#6334): ranks with the chairs, holds what an active holds
+      // plus timing out and muting, and none of the chairs' other powers.
+      Moderator: [...MEMBER, 'members:mute', 'members:timeout'].sort(),
     });
   });
 
@@ -176,7 +179,10 @@ describe('DEFAULT_SYSTEM_ROLES permissions', () => {
 describe('DEFAULT_SYSTEM_ROLES colors', () => {
   it('seeds the palette defaults, and none for Actives, New Member and Everyone', () => {
     const colors = Object.fromEntries(
-      DEFAULT_SYSTEM_ROLES.map((role) => [role.system_key, role.color]),
+      DEFAULT_SYSTEM_ROLES.map((role) => [
+        role.system_key ?? role.name,
+        role.color,
+      ]),
     );
     expect(colors).toEqual({
       PRESIDENT: '#F2994A',
@@ -187,6 +193,8 @@ describe('DEFAULT_SYSTEM_ROLES colors', () => {
       NEW_MEMBER: null,
       ALUMNI: '#A9B4C2',
       EVERYONE: null,
+      // Chat mutes (#6334): violet, unused by the other seeds.
+      Moderator: '#B392F0',
     });
   });
 });

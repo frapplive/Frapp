@@ -539,9 +539,15 @@ describe('ChapterService', () => {
         roleDef.starting_tier === null
           ? null
           : `tier-${roleDef.starting_tier + 1}`,
-      permission_overrides: Object.fromEntries(
-        roleDef.extra_permissions.map((permission) => [permission, true]),
-      ),
+      // The Moderator role (#6334) also switches its tier's officer
+      // permissions off.
+      permission_overrides: Object.fromEntries([
+        ...roleDef.extra_permissions.map((permission) => [permission, true]),
+        ...('withheld_permissions' in roleDef
+          ? roleDef.withheld_permissions
+          : []
+        ).map((permission) => [permission, false]),
+      ]),
       permissions: [...roleDef.permissions],
       is_system: roleDef.is_system,
       display_order: roleDef.display_order,
