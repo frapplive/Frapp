@@ -10,7 +10,7 @@ suites, all in the **required** `web-responsive-floor` job:
 | `nav-fit.spec.ts` | the sidebar's channel list keeps room for eight rows at 1024×768 with every row showing (#5946; until then, that the twelve-row nav fit, #2946) |
 | `pre-auth-fit.spec.ts` | `/sign-in` and `/sign-up` fit a 1280×650 window without scrolling |
 | `document-fit.spec.ts` | no `DASHBOARD_ROUTES` entry scrolls the document at 1280×420 (#4000) |
-| `menu-floor.spec.ts` | a submenu opens inside a 375px screen: the Filter menu on Directory (#6350) and the account menu's Status (#6363); signed in only, so CI skips it, and its header says how to run it against the demo seed |
+| `menu-floor.spec.ts` | a submenu opens inside a 375px screen: the Filter menu on Directory (#6350) and the account menu's Status (#6363); a right-click menu does too, from a chat rail row and a Documents row, and still opens at the pointer at 1440 (#6398); signed in only, so CI skips it, and its header says how to run it against the demo seed |
 | `beside-chat-floor.spec.ts` | every tool page (the dashboard routes but `/chat` and `/messages`, which are chat's own, and `/settings`, which takes the whole width and hides chat, plus Chat admin and the Alumni tab) holds 375px beside chat in a 1440px window (#4033); its header says how to run it signed in against the demo seed |
 
 The floor suites and `document-fit.spec.ts` read `routes.ts`. Add a screen

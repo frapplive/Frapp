@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signInAsDemoPresident } from "./demo-sign-in";
 
 /**
- * A submenu stays inside a 375px screen (#6350, #6363).
+ * A menu, and a submenu, stays inside a 375px screen (#6350, #6363, #6398).
  *
  * At phone widths a submenu opens inside its menu, in place of the menu's
  * rows, under a Back row (`MENU_IN_PLACE_QUERY` in
@@ -26,6 +26,14 @@ import { signInAsDemoPresident } from "./demo-sign-in";
  *     npx playwright test menu-floor
  *
  * It fails on the submenu this replaced: two menus, the second off the edge.
+ *
+ * A right-click or long-press menu opens below the press at phone widths and
+ * slides sideways onto the screen (`ui/context-menu.tsx`, #6398). Beside the
+ * press, where it opens on a wide screen, a 220px menu fit on neither side of
+ * a press mid-screen and ran up to 34px past the edge. The chat rail's row
+ * menu and a `RowMenu` row's are measured from presses across the row, and
+ * the wide screen's from one press, which the menu's corner should still
+ * meet. A right-click and a long-press open the menu from the same point.
  *
  * Deliberately NOT a screenshot: it compares integers.
  */
@@ -95,6 +103,101 @@ test.describe("a submenu holds a 375px screen", () => {
     await expectOneMenuOnScreen(page);
   });
 });
+
+test.describe("a right-click menu holds a 375px screen", () => {
+  test.skip(!SIGN_IN, "needs a signed-in chapter: MENU_FLOOR_SIGN_IN=1");
+  test.setTimeout(120_000);
+
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: FLOOR, height: 800 });
+    await signInAsDemoPresident(page);
+  });
+
+  test("a chat rail row's menu opens inside the screen", async ({ page }) => {
+    await page.goto("/chat");
+    await page.waitForLoadState("networkidle");
+    await dismissDialogs(page);
+    // At phone widths /chat opens a channel; its back button shows the rail.
+    await page.getByRole("button", { name: "Back to channels" }).click();
+
+    const row = page.getByRole("button", { name: /announcements/i }).first();
+    await expectMenusOnScreen(page, row);
+  });
+
+  test("a RowMenu row's menu opens inside the screen", async ({ page }) => {
+    await page.goto("/documents");
+    await page.waitForLoadState("networkidle");
+    await dismissDialogs(page);
+
+    // A document's row, found by the ⋯ button it ends in.
+    const row = page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: /^More for / }) })
+      .filter({ visible: true })
+      .first();
+    await expectMenusOnScreen(page, row);
+  });
+});
+
+test.describe("a right-click menu opens at the pointer on a wide screen", () => {
+  test.skip(!SIGN_IN, "needs a signed-in chapter: MENU_FLOOR_SIGN_IN=1");
+  test.setTimeout(120_000);
+
+  test("its corner meets the pointer", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signInAsDemoPresident(page);
+    await page.goto("/chat");
+    await page.waitForLoadState("networkidle");
+    await dismissDialogs(page);
+
+    const box = await page
+      .getByRole("button", { name: /announcements/i })
+      .first()
+      .boundingBox();
+    if (!box) throw new Error("no announcements row");
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.click(x, y, { button: "right" });
+    const corner = await page
+      .locator('[role="menu"]')
+      .evaluate((menu) => menu.getBoundingClientRect());
+    // Radix sets the menu 2px beside the pointer.
+    expect(Math.abs(corner.left - x)).toBeLessThanOrEqual(4);
+    expect(Math.abs(corner.top - y)).toBeLessThanOrEqual(4);
+  });
+});
+
+/**
+ * Right-clicks the row at its left, centre and right, where a menu beside
+ * the press fit, missed, and flipped, and checks each menu is on screen.
+ */
+async function expectMenusOnScreen(page: Page, row: Locator) {
+  await expect(row).toBeVisible();
+  for (const at of ["left", "centre", "right"] as const) {
+    // Measured and pressed again if the list drew its rows anew in between
+    // (a row that is gone measures 0 by 0, and a press there opens nothing).
+    await expect(async () => {
+      if ((await page.getByRole("menu").count()) === 0) {
+        const box = await row.evaluate((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return { x, y, width, height };
+        });
+        expect(box.width).toBeGreaterThan(0);
+        const x =
+          at === "left"
+            ? box.x + 12
+            : at === "centre"
+              ? box.x + box.width / 2
+              : box.x + box.width - 12;
+        await page.mouse.click(x, box.y + box.height / 2, { button: "right" });
+      }
+      await expect(page.getByRole("menu")).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
+    await expectOneMenuOnScreen(page);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  }
+}
 
 async function dismissDialogs(page: Page) {
   // Any dialog the first visit raises (Terms, What's new) sits over the
