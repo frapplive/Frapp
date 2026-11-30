@@ -52,9 +52,7 @@ import { CheckGlyph } from "@/components/tasks/task-glyphs";
 export const MOBILE_SETUP_CHECKLIST_OMIT = ["dues"] as const;
 
 /** Lines the phone does itself, and the route that does it. */
-const SETUP_CHECKLIST_APP_ROUTE: Partial<
-  Record<SetupChecklistKey, string>
-> = {
+const SETUP_CHECKLIST_APP_ROUTE: Partial<Record<SetupChecklistKey, string>> = {
   // `from=chat` gives the screen `‹ Chat`, the way back to this list.
   invite: "/invite?from=chat",
   document: "/documents",

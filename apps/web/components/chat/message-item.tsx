@@ -120,6 +120,7 @@ import {
   formatTimestampFull,
 } from "@repo/formatting";
 import { cn, initials } from "@/lib/utils";
+import { ChatHintLine } from "./chat-hint-line";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { NamePlaceholder } from "./name-placeholder";
 
@@ -150,6 +151,11 @@ export interface MessageItemProps {
    * foreground.
    */
   authorColor?: string | null;
+  /**
+   * Draw no chat hint under this row (#6299). The thread panel's copy of a
+   * parent message: the hint belongs under the timeline's row, once.
+   */
+  noHint?: boolean;
   /**
    * The signed-in member's `users.id`, and it is **known** — never `null`.
    *
@@ -463,6 +469,7 @@ export function MessageItem({
   message,
   avatarUrl,
   authorColor,
+  noHint = false,
   viewerId,
   blockState,
   showHeader,
@@ -1438,6 +1445,16 @@ export function MessageItem({
    * One element for every density, so a fix to the failed-send flow reaches
    * Bubbles too.
    */
+  // A hint for the message the viewer just sent (#6299), on the device that
+  // sent it; gone once the message is deleted or edited.
+  const hint =
+    mine && !noHint ? (
+      <ChatHintLine
+        messageId={message.id}
+        stale={message.is_deleted === true || !!message.edited_at}
+      />
+    ) : null;
+
   const deliveryStatus = (
     <div role="status" aria-live="polite" aria-atomic="true">
       {/*
@@ -1718,6 +1735,7 @@ export function MessageItem({
                 ) : null}
                 {deliveryStatus}
                 {unconfirmedFooter}
+                {hint}
               </div>
               {mine ? null : followOnTime}
             </div>
@@ -1996,6 +2014,7 @@ export function MessageItem({
               ) : null}
               {deliveryStatus}
               {unconfirmedFooter}
+              {hint}
             </div>
           </div>
         </div>

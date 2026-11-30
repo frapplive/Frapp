@@ -23,6 +23,7 @@ export * from "./chapter-logs";
 export * from "./chapter-query-keys";
 export * from "./chapter-scope";
 export * from "./chat-activity";
+export * from "./chat-hints";
 export * from "./chat-record-writes";
 export * from "./coming-up-tracking";
 export * from "./display-names";

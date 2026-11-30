@@ -14,10 +14,7 @@ import {
   useViewerUserId,
   type DmSearchMember,
 } from "@repo/hooks";
-import {
-  buildWhoDirectory,
-  peopleToAdd,
-} from "@repo/hooks/task-who-picker";
+import { buildWhoDirectory, peopleToAdd } from "@repo/hooks/task-who-picker";
 import type { TaskWho } from "@repo/validation";
 import { WhoPickerSheet } from "@/components/tasks/who-picker-sheet";
 import { MessagesGlyph } from "@/components/tab-glyphs";
@@ -109,7 +106,9 @@ export function NewMessageSheet({
         : blockListFailed
           ? {
               text: DM_SEARCH_BLOCK_LIST_FAILED,
-              action: blockList.isPaused ? undefined : tryAgain(blockList.retry),
+              action: blockList.isPaused
+                ? undefined
+                : tryAgain(blockList.retry),
             }
           : rosterQuery.data === undefined &&
               rosterQuery.fetchStatus === "paused"

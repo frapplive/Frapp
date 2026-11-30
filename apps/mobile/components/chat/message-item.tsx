@@ -76,6 +76,7 @@ import {
   runLinkA11yAction,
   type MessageLink,
 } from "./message-markdown";
+import { ChatHintLine } from "./chat-hint-line";
 import { ForwardedCard } from "./forwarded-card";
 import { ReplyQuote } from "./reply-quote";
 
@@ -109,6 +110,11 @@ import { ReplyQuote } from "./reply-quote";
 
 export interface MessageItemProps {
   message: ChatMessage;
+  /**
+   * Draw no chat hint under this row (#6299): a thread's copy of a message,
+   * whose hint belongs under the channel's row, once.
+   */
+  noHint?: boolean;
   /**
    * `users.id` of the viewer — never the Supabase auth uid. Non-nullable on
    * purpose (#2250): an unresolved viewer cannot say whose a row is, so the
@@ -861,6 +867,7 @@ export function OwnLineMarkers({ message }: { message: ChatMessage }) {
 
 export function MessageItem({
   message,
+  noHint = false,
   viewerId,
   nameFor,
   rosterLoading = false,
@@ -1052,6 +1059,16 @@ export function MessageItem({
     />
   ) : null;
 
+  // A hint for the message the viewer just sent (#6299), on the device that
+  // sent it; gone once the message is deleted or edited.
+  const hint =
+    !noHint && isOwnMessage(message, viewerId) ? (
+      <ChatHintLine
+        messageId={message.id}
+        stale={message.is_deleted || !!message.edited_at}
+      />
+    ) : null;
+
   if (bubbles) {
     const mine = isOwnMessage(message, viewerId);
     return (
@@ -1150,6 +1167,7 @@ export function MessageItem({
           onRetry={onRetry}
           onDiscard={onDiscard}
         />
+        {hint}
       </BubbleRowFrame>
     );
   }
@@ -1215,6 +1233,7 @@ export function MessageItem({
         />
       )}
       {threadChip("start")}
+      {hint}
     </MessageRowFrame>
   );
 }
