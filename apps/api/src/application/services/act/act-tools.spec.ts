@@ -456,6 +456,7 @@ describe('CreateTaskActTool', () => {
         plan({
           title: 'Book the bus',
           people: ['Jordan', 'Jacob'],
+          date: '2026-11-14',
           task: extras({ who_does: 'one' }),
         }),
         toolContext(['tasks:manage']),
@@ -501,6 +502,7 @@ describe('CreateTaskActTool', () => {
       await tool.draft(
         plan({
           title: 'x',
+          date: '2026-11-14',
           task: extras({ for_set: 'exec', who_does: 'one' }),
         }),
         toolContext(['tasks:manage']),
@@ -541,6 +543,7 @@ describe('CreateTaskActTool', () => {
       plan({
         title: 'x',
         people: ['Jordan', 'Jacob'],
+        date: '2026-11-14',
         task: extras({ who_does: 'one', from: 'exec' }),
       }),
       toolContext(['tasks:manage']),
@@ -624,6 +627,38 @@ describe('CreateTaskActTool', () => {
     });
   });
 
+  it('reads a time with no day as today, as the task form does (#6310 review)', async () => {
+    const { tool } = build({ userIds: [JORDAN], notes: [] });
+    // NOW is 6 PM on November 12 in New York.
+    expect(
+      await tool.draft(
+        plan({ title: 'Trash', people: ['Jordan'], start_time: '21:00' }),
+        toolContext(['tasks:manage']),
+      ),
+    ).toMatchObject({
+      payload: { due_date: '2026-11-12', due_at: '2026-11-13T02:00:00.000Z' },
+    });
+  });
+
+  it('sends a task up for grabs with no day back for one, rather than a card Confirm refuses (#6310 review)', async () => {
+    const { tool } = build({ userIds: [JORDAN, JACOB], notes: [] });
+    const asked = (date: string | null) =>
+      tool.draft(
+        plan({
+          title: 'Clean the kitchen',
+          people: ['Jordan', 'Jacob'],
+          date,
+          task: extras({ who_does: 'one' }),
+        }),
+        toolContext(['tasks:manage']),
+      );
+    expect(await asked(null)).toEqual({ status: 'unclear', missing: 'date' });
+    expect(await asked('2026-11-14')).toMatchObject({
+      status: 'draft',
+      payload: { due_date: '2026-11-14' },
+    });
+  });
+
   it('drops a date that is not one', async () => {
     const { tool } = build({ userIds: [JORDAN], notes: [] });
     expect(
@@ -634,7 +669,7 @@ describe('CreateTaskActTool', () => {
     ).toMatchObject({ payload: { due_date: null, due_at: null } });
   });
 
-  it('carries "no deadline" from the tool loop to a task with no due date (#6310)', async () => {
+  it('takes a tool call with no due date through to a task with no due date (#6310)', async () => {
     const { tool } = build({ userIds: [JORDAN], notes: [] });
     // The loop's front, with `ActService.proposePlanned` reduced to the
     // action's own draft: what the card would hold.

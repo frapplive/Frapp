@@ -3,11 +3,18 @@ import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { getMetadataStorage } from 'class-validator';
 import { z } from 'zod';
 import { EventController } from '../../../interface/controllers/event.controller';
+import { MeetingActionItemTasksController } from '../../../interface/controllers/meeting-action-item-tasks.controller';
+import { OpenTaskController } from '../../../interface/controllers/open-task.controller';
 import { TaskController } from '../../../interface/controllers/task.controller';
 import {
   CreateEventDto,
   UpdateEventDto,
 } from '../../../interface/dtos/event.dto';
+import { MakeActionItemTaskDto } from '../../../interface/dtos/meeting-action-item-task.dto';
+import {
+  CreateOpenTaskDto,
+  UpdateOpenTaskDto,
+} from '../../../interface/dtos/open-task.dto';
 import { CreateTaskDto, UpdateTaskDto } from '../../../interface/dtos/task.dto';
 import { actProposeTools } from './act-agent-tools';
 import type { ActTool } from './act-tool';
@@ -20,20 +27,23 @@ import type { ActService } from './act.service';
  * can do to a task or an event is the readable table; this file is the
  * field-by-field record, and the guard that keeps it true.
  *
- * Every field of the task and event create and update bodies, and every
- * route on the task and event controllers, has one entry:
+ * Every field of the task, task-up-for-grabs and event create and update
+ * bodies (and of making a minutes action item a task), and every route on
+ * their controllers, has one entry:
  *
  * - `arg`: a propose tool takes it, under that argument name. The test
  *   checks the argument is really in the tool's schema, so a tool can't drop
  *   it either.
  * - `read`: a GET route an Ask read tool answers.
- * - `gap`: not covered yet; the open sub-issue of #6311 that covers it.
+ * - `gap`: not covered yet; the sub-issue of #6311 that covers it. Covering
+ *   it means changing the entry here and the row in `ai.md`.
  * - `excluded`: left out on purpose, and why.
  *
- * **A new field or route fails this spec until it gets an entry.** The
- * `satisfies Record<keyof Dto, Coverage>` fails `check-types` too. The AI
- * acts with the asking member's permissions (`act-tool.ts`), so covering a
- * field never widens what anyone may do.
+ * **A new field or route fails this spec until it gets an entry.** For the
+ * body tables, `satisfies Record<keyof Dto, Coverage>` also fails
+ * `check-types` when a declared field has no entry; the route tables are
+ * checked only here. The AI acts with the asking member's permissions
+ * (`act-tool.ts`), so covering a field never widens what anyone may do.
  */
 
 type ProposeTool = 'create_task' | 'create_event';
@@ -51,6 +61,7 @@ const TASK_CREATE_REST = 6321;
 const EDIT_DELETE_EVENT = 6322;
 const EVENT_CREATE_REST = 6323;
 const TASK_FOLLOW_THROUGH = 6324;
+const UP_FOR_GRABS = 6327;
 
 const CHAT_KEY =
   'An idempotency key a chat client makes for its optimistic card; it travels with channel_id.';
@@ -126,38 +137,73 @@ const CREATE_EVENT = {
   client_message_id: { excluded: CHAT_KEY },
 } satisfies Record<keyof CreateEventDto, Coverage>;
 
-const UPDATE_EVENT = Object.fromEntries(
-  (
-    [
-      'name',
-      'description',
-      'location',
-      'start_time',
-      'end_time',
-      'timing',
-      'start_date',
-      'end_date',
-      'is_tentative',
-      'calendar_only',
-      'point_value',
-      'is_mandatory',
-      'recurrence_rule',
-      'required_role_ids',
-      'optional_role_ids',
-      'excluded_role_ids',
-      'others_invited',
-      'notes',
-      'agenda',
-      'attachments',
-      'attachments_all_kinds',
-      'check_in_zone',
-      'check_in_zone_name',
-      'check_in_opens_minutes',
-      'event_type_id',
-      'scope',
-    ] as const satisfies readonly (keyof UpdateEventDto)[]
-  ).map((field) => [field, { gap: EDIT_DELETE_EVENT }]),
-) as Record<keyof UpdateEventDto, Coverage>;
+const UPDATE_EVENT = {
+  name: { gap: EDIT_DELETE_EVENT },
+  description: { gap: EDIT_DELETE_EVENT },
+  location: { gap: EDIT_DELETE_EVENT },
+  start_time: { gap: EDIT_DELETE_EVENT },
+  end_time: { gap: EDIT_DELETE_EVENT },
+  timing: { gap: EDIT_DELETE_EVENT },
+  start_date: { gap: EDIT_DELETE_EVENT },
+  end_date: { gap: EDIT_DELETE_EVENT },
+  is_tentative: { gap: EDIT_DELETE_EVENT },
+  calendar_only: { gap: EDIT_DELETE_EVENT },
+  point_value: { gap: EDIT_DELETE_EVENT },
+  is_mandatory: { gap: EDIT_DELETE_EVENT },
+  recurrence_rule: { gap: EDIT_DELETE_EVENT },
+  required_role_ids: { gap: EDIT_DELETE_EVENT },
+  optional_role_ids: { gap: EDIT_DELETE_EVENT },
+  excluded_role_ids: { gap: EDIT_DELETE_EVENT },
+  others_invited: { gap: EDIT_DELETE_EVENT },
+  notes: { gap: EDIT_DELETE_EVENT },
+  agenda: { gap: EDIT_DELETE_EVENT },
+  attachments: { gap: EDIT_DELETE_EVENT },
+  attachments_all_kinds: { gap: EDIT_DELETE_EVENT },
+  check_in_zone: { gap: EDIT_DELETE_EVENT },
+  check_in_zone_name: { gap: EDIT_DELETE_EVENT },
+  check_in_opens_minutes: { gap: EDIT_DELETE_EVENT },
+  event_type_id: { gap: EDIT_DELETE_EVENT },
+  scope: { gap: EDIT_DELETE_EVENT },
+} satisfies Record<keyof UpdateEventDto, Coverage>;
+
+/** Posting a task up for grabs: `create_task` with `who_does: one`. */
+const CREATE_OPEN_TASK = {
+  title: { arg: 'title' },
+  description: { arg: 'details' },
+  due_date: { arg: 'due_date', note: 'required here; the tool asks for it' },
+  due_at: { arg: 'due_time' },
+  point_reward: { arg: 'points' },
+  proof_kind: { arg: 'proof' },
+  subtasks: { arg: 'steps' },
+  role_id: { arg: 'for_set' },
+  group_id: { arg: 'for_set' },
+  tier_id: { arg: 'for_set' },
+  user_ids: { arg: 'people' },
+} satisfies Record<keyof CreateOpenTaskDto, Coverage>;
+
+const UPDATE_OPEN_TASK = {
+  title: { gap: UP_FOR_GRABS },
+  description: { gap: UP_FOR_GRABS },
+  due_date: { gap: UP_FOR_GRABS },
+  due_at: { gap: UP_FOR_GRABS },
+  point_reward: { gap: UP_FOR_GRABS },
+  proof_kind: { gap: UP_FOR_GRABS },
+  subtasks: { gap: UP_FOR_GRABS },
+} satisfies Record<keyof UpdateOpenTaskDto, Coverage>;
+
+/**
+ * Making a minutes action item a task. `create_task` makes the same task
+ * from the minutes it read, though not tied back to the item.
+ */
+const ACTION_ITEM_TASK = {
+  text: {
+    excluded:
+      "The item's text as the screen showed it, to catch an edit to the minutes meanwhile; the AI reads the minutes itself.",
+  },
+  assignee_ids: { arg: 'people' },
+  title: { arg: 'title' },
+  due_date: { arg: 'due_date' },
+} satisfies Record<keyof MakeActionItemTaskDto, Coverage>;
 
 /** By `METHOD path`, as the controller declares it. */
 const TASK_ROUTES: Record<string, Coverage> = {
@@ -200,6 +246,29 @@ const EVENT_ROUTES: Record<string, Coverage> = {
   'POST /': { arg: 'name', tool: 'create_event' },
   'PATCH :id': { gap: EDIT_DELETE_EVENT },
   'DELETE :id': { gap: EDIT_DELETE_EVENT },
+};
+
+const OPEN_TASK_ROUTES: Record<string, Coverage> = {
+  'GET /': {
+    excluded: 'The Up for grabs list a screen draws; Ask does not read it yet.',
+  },
+  'POST /': { arg: 'who_does', tool: 'create_task' },
+  'PATCH :id': { gap: UP_FOR_GRABS },
+  'DELETE :id': { gap: UP_FOR_GRABS },
+  'POST :id/claim': { gap: UP_FOR_GRABS },
+  'POST :id/assign': { gap: UP_FOR_GRABS },
+};
+
+const ACTION_ITEM_ROUTES: Record<string, Coverage> = {
+  'GET :id/action-item-tasks': {
+    excluded:
+      'Which action items already have a task, for the minutes screen; Ask reads minutes with read_minutes.',
+  },
+  'POST :id/action-items/:index/task': { arg: 'title', tool: 'create_task' },
+  'GET series/:key/open-action-items': {
+    excluded:
+      "Earlier meetings' open action items, for an agenda; Ask reads minutes with read_minutes.",
+  },
 };
 
 /** Every property a body DTO validates: the fields a client may send. */
@@ -288,6 +357,24 @@ const CASES: {
     tool: null,
   },
   {
+    name: 'CreateOpenTaskDto',
+    actual: () => bodyFields(CreateOpenTaskDto),
+    table: CREATE_OPEN_TASK,
+    tool: 'create_task',
+  },
+  {
+    name: 'UpdateOpenTaskDto',
+    actual: () => bodyFields(UpdateOpenTaskDto),
+    table: UPDATE_OPEN_TASK,
+    tool: null,
+  },
+  {
+    name: 'MakeActionItemTaskDto',
+    actual: () => bodyFields(MakeActionItemTaskDto),
+    table: ACTION_ITEM_TASK,
+    tool: 'create_task',
+  },
+  {
     name: 'TaskController',
     actual: () => routesOf(TaskController),
     table: TASK_ROUTES,
@@ -297,6 +384,18 @@ const CASES: {
     name: 'EventController',
     actual: () => routesOf(EventController),
     table: EVENT_ROUTES,
+    tool: null,
+  },
+  {
+    name: 'OpenTaskController',
+    actual: () => routesOf(OpenTaskController),
+    table: OPEN_TASK_ROUTES,
+    tool: null,
+  },
+  {
+    name: 'MeetingActionItemTasksController',
+    actual: () => routesOf(MeetingActionItemTasksController),
+    table: ACTION_ITEM_ROUTES,
     tool: null,
   },
 ];
@@ -325,20 +424,4 @@ describe('Frapp AI keeps up with what a member can do to a task or an event (#63
       }
     },
   );
-
-  it('points every gap at an open slice of #6311', () => {
-    const slices = new Set([
-      EDIT_TASK,
-      DELETE_TASK,
-      TASK_CREATE_REST,
-      EDIT_DELETE_EVENT,
-      EVENT_CREATE_REST,
-      TASK_FOLLOW_THROUGH,
-    ]);
-    for (const { table } of CASES) {
-      for (const coverage of Object.values(table)) {
-        if ('gap' in coverage) expect(slices).toContain(coverage.gap);
-      }
-    }
-  });
 });

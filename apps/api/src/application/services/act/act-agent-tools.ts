@@ -100,11 +100,13 @@ const TaskArgs = z.object({
   due_date: day
     .optional()
     .describe(
-      'The day it is due, when the member or a source gave one. Leave it out when none was given or the member said there is no deadline: a task may have no due date, and the card reads No due date. Never ask for a day only to fill this in. A task one person claims (who_does one) still needs a day; the card asks for it.',
+      'The day it is due, when the member or a source gave one. Leave it out when no day or time was given or the member said there is no deadline: a task may have no due date, and the card reads No due date. Never ask for a day only to fill this in. A task one of several claims (who_does one) does need a day: if none was given, ask for it.',
     ),
   due_time: time
     .optional()
-    .describe('The time it is due, when one was said. Only with due_date.'),
+    .describe(
+      'The time it is due, when one was said. With no due_date it is due today at that time.',
+    ),
   details: words(2_000).optional().describe('Anything else worth saying.'),
   points: z
     .number()
