@@ -84,3 +84,23 @@ export function createKeptRowRewriteGate(): (
     return true;
   };
 }
+
+/**
+ * The named own fields of `row`, for a kept answer cut to an allowlist (the
+ * Calendar's events, web's Activity), or undefined for anything that isn't a
+ * plain object. One field-copy rule for every cut.
+ */
+export function pickFields(
+  row: unknown,
+  fields: readonly string[],
+): Record<string, unknown> | undefined {
+  if (!row || typeof row !== "object" || Array.isArray(row)) return undefined;
+  const source = row as Record<string, unknown>;
+  const kept: Record<string, unknown> = {};
+  for (const field of fields) {
+    if (Object.prototype.hasOwnProperty.call(source, field)) {
+      kept[field] = source[field];
+    }
+  }
+  return kept;
+}

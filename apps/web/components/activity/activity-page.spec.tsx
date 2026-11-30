@@ -38,6 +38,10 @@ const standingRereads = () =>
     JSON.stringify(options?.queryKey ?? "").includes("standing"),
   ).length;
 const mockMarkRead = vi.fn();
+// What the unread record and the snooze wake were handed: only ever the live
+// answer (#6131).
+const mockUnreadRead = vi.fn();
+const mockSnoozeWakeRead = vi.fn();
 const mockNetwork = vi.fn(() => ({ isOffline: false }));
 const mockModuleGate = vi.fn<() => ((module: string) => boolean) | undefined>(
   () => undefined,
@@ -90,7 +94,9 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     activityRowSnoozable: actual.activityRowSnoozable,
     activitySnoozedRows: actual.activitySnoozedRows,
     activitySnoozeOptions: actual.activitySnoozeOptions,
-    useActivitySnoozeWake: () => undefined,
+    useActivitySnoozeWake: (served: unknown) => {
+      mockSnoozeWakeRead(served);
+    },
     useActivitySnooze: () => ({
       snooze: mockSnooze,
       unsnooze: mockUnsnooze,
@@ -114,7 +120,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useActiveChapterId: () => mockChapterId(),
     useActivity: () => mockActivity(),
     useActivityArchive: () => mockArchive(),
-    useActivityUnread: () => ({ markRead: mockMarkRead }),
+    useActivityUnread: (served: unknown) => {
+      mockUnreadRead(served);
+      return { markRead: mockMarkRead };
+    },
     useMyPermissions: () => mockPermissions(),
     ACTIVITY_CARD_COPY: actual.ACTIVITY_CARD_COPY,
     ACTIVITY_NOW_CARD_COPY: actual.ACTIVITY_NOW_CARD_COPY,
@@ -964,7 +973,10 @@ describe("ActivityPage", () => {
       mockKept.mockImplementation((part) =>
         part === "activity"
           ? data({
-              needs_you: { ...nothingWaiting, tasks: [task] },
+              needs_you: {
+                ...nothingWaiting,
+                tasks: [{ ...task, unread: true }],
+              },
               week: week({ tasks: count(0, 1) }),
             })
           : null,
@@ -994,8 +1006,55 @@ describe("ActivityPage", () => {
         }),
       );
       // jsdom doesn't honour `inert`, so the click lands; the page still
-      // opens no panel on a kept row.
+      // opens no panel on a kept row, records no read, and leaves the address.
       expect(screen.queryByTestId("panel")).toBeNull();
+      expect(mockMarkRead).not.toHaveBeenCalled();
+      expect(window.location.search).toBe("");
+      // The week ring is inert with the lists.
+      expect(ring().closest("[inert]")).not.toBeNull();
+    });
+
+    it("hands the unread record and the snooze wake only the live answer", () => {
+      keptCopy();
+      mockActivity.mockReturnValue(pending());
+      const { rerender } = render(<ActivityPage />);
+      expect(mockUnreadRead).toHaveBeenCalled();
+      for (const [served] of [
+        ...mockUnreadRead.mock.calls,
+        ...mockSnoozeWakeRead.mock.calls,
+      ]) {
+        expect(served).toBeUndefined();
+      }
+
+      const live = loaded();
+      mockActivity.mockReturnValue(live);
+      rerender(<ActivityPage />);
+      expect(mockUnreadRead).toHaveBeenLastCalledWith(live.data);
+      expect(mockSnoozeWakeRead).toHaveBeenLastCalledWith(live.data);
+    });
+
+    it("holds the Archive until the live answer and the viewer are in", () => {
+      keptCopy();
+      setAddress("/activity?view=archive");
+      mockArchive.mockReturnValue({ isPending: false, data: undefined });
+      mockActivity.mockReturnValue(pending());
+      render(<ActivityPage />);
+
+      expect(screen.getByText("Loading your activity")).toBeInTheDocument();
+    });
+
+    it("doesn't call the address's row gone while the viewer loads after the answer", async () => {
+      setAddress("/activity?item=needs:task:t1");
+      mockUser.mockReturnValue({ userId: null, isLoading: true });
+      mockActivity.mockReturnValue(loaded());
+      const { rerender } = render(<ActivityPage />);
+      await act(async () => {});
+      expect(window.location.search).toBe("?item=needs:task:t1");
+
+      mockUser.mockReturnValue({ userId: "me", isLoading: false });
+      rerender(<ActivityPage />);
+      expect(screen.getByText("panel:Book the venue")).toBeInTheDocument();
+      expect(screen.queryByText(/isn't on your Activity any more/)).toBeNull();
     });
 
     it("opens the address's row, or says it's gone, only once the live answer lands", async () => {

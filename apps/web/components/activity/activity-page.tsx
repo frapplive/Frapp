@@ -134,6 +134,7 @@ import {
   useActivityLayout,
   useResetActivityLayout,
   useSaveActivityLayout,
+  type Activity,
   type ActivityCardArrangement,
   type ActivityAgendaDay,
   type ActivityArchiveGroup,
@@ -1097,7 +1098,27 @@ const ACTIVITY_ADDRESS = [A.view, A.item, A.task, A.group, A.posting] as const;
 /** `view=archive`: the Archive in place of the page (#5127). */
 const ARCHIVE_VIEW = "archive";
 
-type ActivityAnswer = NonNullable<ReturnType<typeof useActivity>["data"]>;
+/**
+ * Inert while a kept copy is drawn: the week ring counts polls and cards the
+ * kept lists left out, so a line can't narrow to them (#6131). A layout-free
+ * wrapper, and none at all once settled, so the ring sits in the header row
+ * as before.
+ */
+function InertWhile({
+  settling,
+  children,
+}: {
+  settling: boolean;
+  children: ReactNode;
+}) {
+  return settling ? (
+    <div inert className="contents">
+      {children}
+    </div>
+  ) : (
+    children
+  );
+}
 
 function AddressedActivityPage() {
   const activity = useActivity();
@@ -1125,9 +1146,9 @@ function AddressedActivityPage() {
     decides (marking read, the snooze wake, the row `item=` names, a dead
     address) reads `activity.data`, so nothing acts on a kept copy.
   */
-  const kept = useShellCached<ActivityAnswer>("activity");
+  const kept = useShellCached<Activity>("activity");
   const fromKept = activity.isPending && !isOffline && kept !== null;
-  const data: ActivityAnswer | undefined =
+  const data: Activity | undefined =
     activity.data ?? (fromKept ? (kept ?? undefined) : undefined);
   // Held until the viewer is known, as the skeleton was (the panel a row
   // opens draws for the viewer), and until the live answer is in.
@@ -1501,9 +1522,11 @@ function AddressedActivityPage() {
   // Nothing to draw yet (no answer, and none kept), or the viewer is still
   // out on a first visit. With a kept copy the page stays drawn, inert,
   // rather than going back to the skeleton when the answer beats the viewer.
+  // The Archive draws its own read for the viewer, so it waits for both.
   if (
     (data === undefined && activity.isPending) ||
-    (userLoading && !isOffline && kept === null)
+    (userLoading && !isOffline && kept === null) ||
+    (showArchive && settling)
   ) {
     return (
       <>
@@ -1644,11 +1667,13 @@ function AddressedActivityPage() {
                 week card were. */}
               <PageActions>
                 {summary ? (
-                  <WeekRing
-                    summary={summary}
-                    filter={filter}
-                    onFilter={setPicked}
-                  />
+                  <InertWhile settling={settling}>
+                    <WeekRing
+                      summary={summary}
+                      filter={filter}
+                      onFilter={setPicked}
+                    />
+                  </InertWhile>
                 ) : null}
                 {canEdit ? (
                   <Button

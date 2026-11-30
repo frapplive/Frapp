@@ -40,6 +40,7 @@ import {
 } from "@repo/hooks";
 import {
   KEPT_ROW_MAX_CHARS,
+  pickFields,
   usableKeptRow,
   type KeptRow,
 } from "@repo/hooks/kept-rows";
@@ -98,34 +99,16 @@ function chapterHead(data: unknown): unknown {
   };
 }
 
-/** Copies `fields` of `row` that it has; undefined for anything not an object. */
-function pick(
-  row: unknown,
-  fields: readonly string[],
-): Record<string, unknown> | undefined {
-  if (!row || typeof row !== "object" || Array.isArray(row)) return undefined;
-  const source = row as Record<string, unknown>;
-  const kept: Record<string, unknown> = {};
-  for (const field of fields) {
-    if (field in source) kept[field] = source[field];
-  }
-  return kept;
-}
-
 /**
  * The Activity read (`GET /v1/activity`) cut to the member's own lists
- * (#6131). An allowlist, so a field the answer gains later isn't kept until
- * someone decides it may be.
- *
- * Left out, and drawn when the live answer lands: polls (each carries a whole
- * chat message, DMs included), reminders (the message's text), links (URLs
- * and titles posted in chat), chat cards, and the two review lists that hold
- * another member's own words (an extension's reason and AI note, an hours
- * entry's description). Each left-out list is kept empty rather than marked
- * unavailable, so the kept paint says nothing failed.
+ * (#6131): which sections are kept, and why the rest aren't, is
+ * `spec/ui/resilience/caching.md` § Shell cache. The sections are an
+ * allowlist; the rows inside a kept section (tasks, events, minutes) are kept
+ * whole. Each left-out list is kept empty rather than marked unavailable, so
+ * the kept paint says nothing failed.
  */
 export function keptActivity(data: unknown): unknown {
-  const top = pick(data, [
+  const top = pickFields(data, [
     "coming_up",
     "minutes",
     "needs_you_count",
@@ -133,11 +116,11 @@ export function keptActivity(data: unknown): unknown {
     "week",
     "unread_since",
   ]);
-  const needsYou = pick((data as { needs_you?: unknown } | null)?.needs_you, [
-    "tasks",
-    "task_confirmations",
-  ]);
-  const madeByYou = pick(
+  const needsYou = pickFields(
+    (data as { needs_you?: unknown } | null)?.needs_you,
+    ["tasks", "task_confirmations"],
+  );
+  const madeByYou = pickFields(
     (data as { made_by_you?: unknown } | null)?.made_by_you,
     ["tasks", "task_items", "task_items_total", "events"],
   );

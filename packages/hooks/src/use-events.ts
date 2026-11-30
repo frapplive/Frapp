@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { pickFields } from "./kept-rows";
 import {
   isRequestTimeout,
   serverMessageOf,
@@ -54,15 +55,9 @@ const KEPT_EVENT_LIST_FIELDS = [
  */
 export function keptEventList(data: unknown): unknown[] | undefined {
   if (!Array.isArray(data)) return undefined;
-  return data.map((event: unknown) => {
-    if (!event || typeof event !== "object") return event;
-    const row = event as Record<string, unknown>;
-    const kept: Record<string, unknown> = {};
-    for (const field of KEPT_EVENT_LIST_FIELDS) {
-      if (field in row) kept[field] = row[field];
-    }
-    return kept;
-  });
+  return data.map(
+    (event: unknown) => pickFields(event, KEPT_EVENT_LIST_FIELDS) ?? event,
+  );
 }
 
 export function useEvents(options?: { enabled?: boolean }) {
