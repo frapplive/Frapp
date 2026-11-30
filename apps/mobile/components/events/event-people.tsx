@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   EVENT_PAGE_COPY,
   statusLabel,
@@ -13,12 +13,14 @@ import {
   eventRosterRows,
   eventRosterStatusText,
   eventRosterTally,
+  eventRosterTick,
   orderEventRoster,
   rosterRowCame,
   useAttendance,
   useAutoAbsent,
   useEventInvitees,
   useMarkEventRosterRow,
+  useTickEventRosterRow,
   type EventRosterRow,
   type EventRosterStatus,
 } from "@repo/hooks";
@@ -31,6 +33,7 @@ import { ListPanel, PressableRow } from "@/components/list-section";
 import { eyebrowStyle } from "@/components/eyebrow";
 import { openItemMenu, pressAt } from "@/components/item-actions-menu";
 import { alertFailure } from "@/lib/failure-alert";
+import { TickBox } from "@/components/tick-box";
 import { TextAction } from "@/components/events/event-excuses";
 import { initialsFor } from "@/lib/more/narrow";
 import { avatarRadius, typeRole, useFrappTheme } from "@/lib/theme";
@@ -45,20 +48,41 @@ import { avatarRadius, typeRole, useFrappTheme } from "@/lib/theme";
  *   "9 of 15 checked in", the tally, and one row a person whose status opens
  *   the glass menu with the four answers. The phone had no roster until
  *   this; an exec at the door could not fix a missed check-in.
+ * - **The roll call** (#6288) is that roster: each row leads with a tick,
+ *   and ticking someone checks them in, points and all. The check-in card's
+ *   Take roll call brings it up with everyone showing (`rollCallOpened`).
  */
 export function EventPeopleSection({
   eventId,
   audience,
   phase,
   canTakeAttendance,
+  viewerId = null,
+  rollCallOpened = 0,
+  onRosterLayout,
 }: {
   eventId: string;
   audience: EventAttendanceFields;
   phase: EventPagePhase;
   canTakeAttendance: boolean;
+  /** The signed-in member, whose own row has no tick. */
+  viewerId?: string | null;
+  /** Counts each Take roll call, which shows the whole roster. */
+  rollCallOpened?: number;
+  /** Where the section sits in the screen's scroll. */
+  onRosterLayout?: (y: number) => void;
 }) {
   if (canTakeAttendance && phase !== "upcoming") {
-    return <EventRoster eventId={eventId} audience={audience} phase={phase} />;
+    return (
+      <EventRoster
+        eventId={eventId}
+        audience={audience}
+        phase={phase}
+        viewerId={viewerId}
+        rollCallOpened={rollCallOpened}
+        onRosterLayout={onRosterLayout}
+      />
+    );
   }
   return <EventPeople audience={audience} />;
 }
@@ -113,10 +137,16 @@ function EventRoster({
   eventId,
   audience,
   phase,
+  viewerId,
+  rollCallOpened,
+  onRosterLayout,
 }: {
   eventId: string;
   audience: EventAttendanceFields;
   phase: Exclude<EventPagePhase, "upcoming">;
+  viewerId: string | null;
+  rollCallOpened: number;
+  onRosterLayout?: (y: number) => void;
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
@@ -126,10 +156,17 @@ function EventRoster({
   const attendanceQuery = useAttendance(eventId, {
     refetchInterval: phase === "live" ? 15_000 : false,
   });
-  const markRow = useMarkEventRosterRow(eventId);
+  const markRow = useMarkEventRosterRow(eventId, viewerId);
+  const tickRow = useTickEventRosterRow(eventId);
   const autoAbsent = useAutoAbsent();
   const [marked, setMarked] = useState<Record<string, EventRosterStatus>>({});
   const [showAll, setShowAll] = useState(false);
+  // Take roll call means the whole list: nobody is left behind Show all.
+  const [openedFor, setOpenedFor] = useState(rollCallOpened);
+  if (openedFor !== rollCallOpened) {
+    setOpenedFor(rollCallOpened);
+    setShowAll(true);
+  }
 
   if (invitees === null) return null;
   if (attendanceQuery.data === undefined) {
@@ -149,7 +186,7 @@ function EventRoster({
     ? attendanceQuery.data
     : [];
   const rows = orderEventRoster(
-    eventRosterRows(invitees, attendance, marked),
+    eventRosterRows(invitees, attendance, marked, viewerId),
     phase,
   );
   if (rows.length === 0) return null;
@@ -169,26 +206,35 @@ function EventRoster({
 
   // The answer shows at once and stays until the roster reads it back, so
   // the row doesn't flick to its old status while the read is in flight.
-  const mark = async (
+  // The roll call's tick is Present laid over the row, its untick the row
+  // gone ("UNRECORDED").
+  const apply = async (
     row: EventRosterRow,
-    status: Exclude<EventRosterStatus, "UNRECORDED">,
+    status: EventRosterStatus,
+    write: () => Promise<void>,
   ) => {
     setMarked((current) => ({ ...current, [row.userId]: status }));
     try {
-      await markRow(row, status);
+      await write();
     } catch (error) {
       clear(row.userId);
       alertFailure({
         title: "Couldn't update attendance",
         error,
         fallback: "Your change hasn't been saved. Try again in a moment.",
-        retry: () => mark(row, status),
+        retry: () => apply(row, status, write),
       });
       return;
     }
     await attendanceQuery.refetch();
     clear(row.userId);
   };
+  const mark = (
+    row: EventRosterRow,
+    status: Exclude<EventRosterStatus, "UNRECORDED">,
+  ) => apply(row, status, () => markRow(row, status));
+  const tick = (row: EventRosterRow, ticked: boolean) =>
+    apply(row, ticked ? "PRESENT" : "UNRECORDED", () => tickRow(row, ticked));
 
   const runAutoAbsent = async () => {
     try {
@@ -204,7 +250,11 @@ function EventRoster({
   };
 
   return (
-    <View style={styles.section} accessibilityLabel="Attendance">
+    <View
+      style={styles.section}
+      accessibilityLabel="Attendance"
+      onLayout={(layout) => onRosterLayout?.(layout.nativeEvent.layout.y)}
+    >
       <Text style={styles.label}>
         {phase === "past"
           ? `Attendance · ${EVENT_PAGE_COPY.came(here, rows.length)}`
@@ -220,6 +270,7 @@ function EventRoster({
               : row.status === "EXCUSED"
                 ? row.excuseReason
                 : null;
+          const rollCall = eventRosterTick(row, phase, viewerId);
           return (
             <PressableRow
               key={row.userId}
@@ -241,6 +292,31 @@ function EventRoster({
               }
               style={[styles.row, index > 0 ? styles.divider : null]}
             >
+              {/*
+                The roll call (#6288): one tap down the list, as Google
+                Classroom's and Teams' attendance lists and a paper sign-in
+                sheet do. Its own target, so the row's menu stays for
+                Late, Excused and Absent.
+              */}
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityLabel={EVENT_PAGE_COPY.isHere(row.displayName)}
+                accessibilityState={{
+                  checked: rollCall.ticked,
+                  disabled: !rollCall.enabled,
+                }}
+                disabled={!rollCall.enabled}
+                onPress={() => void tick(row, !rollCall.ticked)}
+                style={({ pressed }) => [
+                  styles.tick,
+                  pressed ? styles.tickPressed : null,
+                ]}
+              >
+                <TickBox
+                  tick={rollCall.ticked ? "all" : "none"}
+                  disabled={!rollCall.enabled}
+                />
+              </Pressable>
               <MemberAvatar
                 uri={row.avatarUrl}
                 initials={initialsFor(row.displayName)}
@@ -372,6 +448,18 @@ function createStyles(tokens: SignetTokens) {
     grow: {
       flex: 1,
       minWidth: 0,
+    },
+    // The tick's own 44pt target at the row's start, inside its padding.
+    tick: {
+      minWidth: tokens.touch.minimum,
+      minHeight: tokens.touch.minimum,
+      marginLeft: -tokens.spacing.sm,
+      marginRight: -tokens.spacing.xs,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    tickPressed: {
+      opacity: 0.7,
     },
     name: {
       flex: 1,

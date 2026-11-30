@@ -2958,10 +2958,34 @@ export interface paths {
         put?: never;
         /**
          * Mark members who were there, after the fact
-         * @description Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark.
+         * @description Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark but the roll call's tick.
          */
         post: operations["AttendanceController_markByHand_v1"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/attendance/roll-call/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tick a member off in the roll call
+         * @description Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.
+         */
+        post: operations["AttendanceController_rollCallCheckIn_v1"];
+        /**
+         * Untick a member in the roll call
+         * @description Undoes a roll-call tick while check-in is open: the row goes and its points are offset in the ledger. 409 for any row a tick didn't make, one an officer has changed since, or once check-in has closed.
+         */
+        delete: operations["AttendanceController_undoRollCallCheckIn_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -11275,6 +11299,11 @@ export interface components {
             excuse_reason: string | null;
             /** Format: uuid */
             marked_by: string | null;
+            /**
+             * Format: uuid
+             * @description The officer whose roll-call tick made this row, or null for a member's own check-in and every other mark. Only such a row can be unticked.
+             */
+            checked_in_by: string | null;
             /** Format: date-time */
             created_at: string;
         };
@@ -23340,6 +23369,66 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MarkAttendanceByHandResultDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AttendanceController_rollCallCheckIn_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventAttendanceDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AttendanceController_undoRollCallCheckIn_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

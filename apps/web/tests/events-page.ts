@@ -106,6 +106,7 @@ export async function eventsPageHooks(overrides: Record<string, unknown> = {}) {
     useUpdateAttendanceStatus: idleMutation,
     useAutoAbsent: idleMutation,
     useMarkEventRosterRow: () => async () => undefined,
+    useTickEventRosterRow: () => async () => undefined,
     useMyPermissions: () => ({
       data: { permissions: ["events:update", "events:create", "members:view"] },
     }),
