@@ -1,13 +1,20 @@
 name: Desktop release
 
-# Builds, signs and publishes the desktop app (apps/desktop, ADR-29), and moves
+# Builds, signs and publishes a desktop app (apps/desktop, ADR-29), and moves
 # its update channels (#4843). Run by hand; the runbook is
 # docs/ops/deployment/desktop-releases.md.
 #
+# There are two apps, and `environment` picks which this run is about
+# (apps/desktop/src/shared/variant.ts): `staging` is Frapp Staging, which
+# opens app.staging.frapp.live and updates from staging's API and bucket;
+# `production` is Frapp. They share nothing a release writes, so a run for one
+# never moves the other. Staging is the default: it is where the chapter is.
+#
 #   release  builds the version in apps/desktop/package.json on macOS and
-#            Windows, signs both, notarizes the Mac app, and after Paul
-#            approves the `production` gate uploads the files and points the
-#            BETA channel at them. Nothing an ordinary install reads moves.
+#            Windows, signs both, notarizes the Mac app, uploads the files and
+#            points the BETA channel at them (for production, after Paul
+#            approves the `production` gate). Nothing an ordinary install
+#            reads moves.
 #   point    points a channel at a version already published: the promotion
 #            to everyone (same files, nothing rebuilt), a staged one, or
 #            pulling a release back to the one before.
@@ -18,15 +25,21 @@ name: Desktop release
 #     `automation` environment (main only, no reviewers, so signing needs no
 #     click). It installs only electron-builder, from its own lockfile
 #     (tools/desktop-release), with no install scripts.
-#   - `publish` and `point` run in `production`, for its reviewer gate and
-#     because Google accepts this repository's sign-in only from a job in it
-#     (scripts/gcp/bootstrap.sh). The signing secrets never reach them.
+#   - `publish` and `point` run in the GitHub environment the run is for,
+#     because each Google project accepts this repository's sign-in only from
+#     a job in its own environment (scripts/gcp/bootstrap.sh); `production`
+#     also brings its reviewer gate. The signing secrets never reach them.
 #
 # Unsigned packaging on every PR stays in desktop-build.yml.
 
 on:
   workflow_dispatch:
     inputs:
+      environment:
+        description: "Which app: staging is Frapp Staging (the chapter's), production is Frapp"
+        type: choice
+        options: [staging, production]
+        default: staging
       action:
         description: "release: build, sign and publish to beta. point: move a channel to a published version."
         type: choice
@@ -41,26 +54,37 @@ on:
         description: "point only: a published version, like 0.2.0"
         type: string
         default: ""
-      staging:
+      percent:
         description: "point only: offer it to this percent of installs first (blank or 100 is everyone)"
         type: string
         default: ""
 
-# One at a time: two runs moving the same feeds would race.
+# One at a time per app: two runs moving the same feeds would race.
 concurrency:
-  group: desktop-release
+  group: desktop-release-${{ inputs.environment }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
+# What differs between the two apps, each line picked by `environment`. Anything
+# but `production` gets staging's value, so no slip can aim a staging run at
+# production. A test holds these to the API, the Cloud Shell script and the
+# packaging files (scripts/ci/__tests__/desktop-publish.test.mjs).
 env:
-  # The bucket scripts/gcp/desktop-downloads.sh makes (DESKTOP_RELEASES_BUCKET in scripts/gcp/lib.sh).
-  DESKTOP_BUCKET: frapp-live-downloads
-  # Where a released app asks for updates: the API route in front of that
-  # bucket. Only this workflow gives a build the address (electron-builder.yml
-  # sets `publish: null`), so only a signed build ever updates itself.
-  DESKTOP_UPDATE_URL: https://api.frapp.live/v1/desktop/updates
+  # The bucket scripts/gcp/desktop-downloads.sh makes for the environment
+  # (DESKTOP_RELEASES_BUCKET_* in scripts/gcp/lib.sh).
+  DESKTOP_BUCKET: ${{ inputs.environment == 'production' && 'frapp-live-downloads' || 'frapp-live-downloads-staging' }}
+  # Where a released app asks for updates: its environment's API route in
+  # front of that bucket. Only this workflow gives a build the address
+  # (electron-builder.base.yml sets `publish: null`), so only a signed build
+  # ever updates itself.
+  DESKTOP_UPDATE_URL: ${{ inputs.environment == 'production' && 'https://api.frapp.live/v1/desktop/updates' || 'https://api-staging.frapp.live/v1/desktop/updates' }}
+  # The packaging file, and the names it gives the app and its installer.
+  DESKTOP_BUILDER_CONFIG: ${{ inputs.environment == 'production' && 'electron-builder.yml' || 'electron-builder.staging.yml' }}
+  DESKTOP_APP_NAME: ${{ inputs.environment == 'production' && 'Frapp' || 'Frapp Staging' }}
+  DESKTOP_APP_ID: ${{ inputs.environment == 'production' && 'live.frapp.desktop' || 'live.frapp.desktop.staging' }}
+  DESKTOP_INSTALLER_PREFIX: ${{ inputs.environment == 'production' && 'Frapp-Setup-' || 'Frapp-Staging-Setup-' }}
 
 jobs:
   # Compiles the shell with the full install, and holds no secret: `npm ci`
@@ -80,7 +104,11 @@ jobs:
         with:
           install: ci
 
+      # The variant is written into the compiled shell here, and nowhere
+      # later: it decides which web app the build opens.
       - name: Build the shell
+        env:
+          FRAPP_DESKTOP_VARIANT: ${{ inputs.environment == 'production' && 'production' || 'staging' }}
         run: npm run build -w apps/desktop
 
       - name: Upload the compiled shell
@@ -92,7 +120,7 @@ jobs:
           retention-days: 7
 
   # Packages and signs without the workspace install: the app ships no
-  # node_modules (electron-builder.yml), so packaging needs only the compiled
+  # node_modules (electron-builder.base.yml), so packaging needs only the compiled
   # shell and electron-builder itself.
   sign:
     name: package and sign (${{ matrix.os }})
@@ -173,6 +201,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name desktop-dist --dir apps/desktop/dist
 
+      # The compiled shell says which app it is (scripts/bundle.mjs). A staging
+      # name on a shell that opens production, or the reverse, stops here.
+      - name: Check the compiled shell is the app this run packages
+        shell: bash
+        env:
+          EXPECTED: ${{ inputs.environment == 'production' && 'production' || 'staging' }}
+        run: test "$(node -p "require('./apps/desktop/dist/variant.json').name")" = "$EXPECTED"
+
       # electron-builder and its whole dependency tree, at the versions and
       # checksums tools/desktop-release/package-lock.json pins, with no
       # install scripts run. `npx electron-builder@x` would pin one package and
@@ -209,7 +245,7 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s' "$APPLE_API_KEY_P8" > "$key"
           APPLE_API_KEY="$key" node ../../tools/desktop-release/node_modules/electron-builder/cli.js \
-            --mac --publish never \
+            --mac --publish never --config "$DESKTOP_BUILDER_CONFIG" \
             "-c.electronVersion=$ELECTRON_VERSION" \
             -c.publish.provider=generic "-c.publish.url=$DESKTOP_UPDATE_URL"
 
@@ -220,8 +256,11 @@ jobs:
         shell: bash
         working-directory: apps/desktop
         run: |
-          app="$(find release -maxdepth 2 -name 'Frapp.app' -print -quit)"
+          app="$(find release -maxdepth 2 -name "$DESKTOP_APP_NAME.app" -print -quit)"
           test -n "$app"
+          # The app this run was asked for, not its twin: the two install side
+          # by side only while each keeps its own id.
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = "$DESKTOP_APP_ID"
           # The update address, without which this build would never update.
           grep -q "^url: $DESKTOP_UPDATE_URL\$" "$app/Contents/Resources/app-update.yml"
           codesign --verify --deep --strict --verbose=2 "$app"
@@ -246,7 +285,7 @@ jobs:
           ELECTRON_VERSION: ${{ steps.electron.outputs.version }}
         run: |
           node ../../tools/desktop-release/node_modules/electron-builder/cli.js \
-            --win --publish never \
+            --win --publish never --config "$DESKTOP_BUILDER_CONFIG" \
             "-c.electronVersion=$ELECTRON_VERSION" \
             -c.publish.provider=generic "-c.publish.url=$DESKTOP_UPDATE_URL" \
             "-c.win.azureSignOptions.publisherName=$PUBLISHER_NAME" \
@@ -265,7 +304,7 @@ jobs:
         env:
           PUBLISHER_NAME: ${{ secrets.AZURE_SIGNING_PUBLISHER_NAME }}
         run: |
-          $installers = Get-ChildItem release -Filter 'Frapp-Setup-*.exe'
+          $installers = Get-ChildItem release -Filter "$($env:DESKTOP_INSTALLER_PREFIX)*.exe"
           if ($installers.Count -eq 0) { throw 'No installer was built.' }
           foreach ($installer in $installers) {
             $signature = Get-AuthenticodeSignature $installer.FullName
@@ -300,8 +339,9 @@ jobs:
     name: publish to the beta channel
     needs: sign
     runs-on: ubuntu-latest
-    # Paul's approval, and the only place Google takes this repository's sign-in.
-    environment: production
+    # The only place the environment's Google project takes this repository's
+    # sign-in. For production it is also Paul's approval.
+    environment: ${{ inputs.environment }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -314,7 +354,7 @@ jobs:
       - name: Read the provider ids
         id: ids
         env:
-          TARGET_ENVIRONMENT: production
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
         run: node scripts/ci/provider-ids.mjs
 
       - name: Fetch the signed files
@@ -337,7 +377,7 @@ jobs:
     name: point ${{ inputs.channel }} at ${{ inputs.version }}
     if: inputs.action == 'point' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: production
+    environment: ${{ inputs.environment }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -349,14 +389,14 @@ jobs:
       - name: Read the provider ids
         id: ids
         env:
-          TARGET_ENVIRONMENT: production
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
         run: node scripts/ci/provider-ids.mjs
 
       - name: Move the channel
         env:
           CHANNEL: ${{ inputs.channel }}
           VERSION: ${{ inputs.version }}
-          STAGING: ${{ inputs.staging }}
+          PERCENT: ${{ inputs.percent }}
           CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
           CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
-        run: node scripts/ci/desktop-publish.mjs point --channel "$CHANNEL" --version "$VERSION" --staging "$STAGING"
+        run: node scripts/ci/desktop-publish.mjs point --channel "$CHANNEL" --version "$VERSION" --percent "$PERCENT"

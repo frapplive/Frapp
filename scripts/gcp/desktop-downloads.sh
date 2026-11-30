@@ -1,19 +1,17 @@
 #!/usr/bin/env bash
 #
-# Where the desktop app's releases are kept (#4843, ADR-29 decision 8): one
-# private bucket in the production project. The `Desktop release` workflow
-# writes to it, and installed apps read it only through the API's
+# Where a desktop app's releases are kept (#4843, ADR-29 decision 8): one
+# private bucket in each environment's project, Frapp Staging's in staging and
+# Frapp's in production. The `Desktop release` workflow writes to it, and
+# installed apps read it only through that environment's API,
 # `GET /v1/desktop/updates/:file`, which redirects to a time-limited link.
 #
-# Run it once in Cloud Shell, signed in as an owner of the frapp.live
-# organization, after scripts/gcp/bootstrap.sh:
+# Run it once per environment in Cloud Shell, signed in as an owner of the
+# frapp.live organization, after scripts/gcp/bootstrap.sh:
 #
-#   bash scripts/gcp/desktop-downloads.sh <prod-project-id>
+#   bash scripts/gcp/desktop-downloads.sh <staging|production> <project-id>
 #
 # It is safe to run again: every step looks for what it would create first.
-#
-# Production only. The desktop app has one update address, and staging's API
-# answers 503 on that route because nothing here grants it anything.
 #
 # The bucket stays private, which is what the organization requires
 # (`storage.publicAccessPrevention`, docs/ops/deployment/google-cloud.md), so
@@ -33,23 +31,33 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() {
-  echo "usage: bash scripts/gcp/desktop-downloads.sh <prod-project-id>" >&2
+  echo "usage: bash scripts/gcp/desktop-downloads.sh <staging|production> <project-id>" >&2
   exit 2
 }
 
-[[ $# -eq 1 ]] || usage
-PROJECT_ID="$1"
-REGION="$GCP_PRODUCTION_REGION"
-BUCKET="gs://$DESKTOP_RELEASES_BUCKET"
+[[ $# -eq 2 ]] || usage
+ENVIRONMENT="$1"
+PROJECT_ID="$2"
+case "$ENVIRONMENT" in
+  staging)
+    REGION="$GCP_STAGING_REGION"
+    BUCKET="gs://$DESKTOP_RELEASES_BUCKET_STAGING"
+    ;;
+  production)
+    REGION="$GCP_PRODUCTION_REGION"
+    BUCKET="gs://$DESKTOP_RELEASES_BUCKET_PRODUCTION"
+    ;;
+  *) usage ;;
+esac
 RUNTIME_SA="frapp-api-runtime@$PROJECT_ID.iam.gserviceaccount.com"
 DEPLOYER_SA="frapp-deployer@$PROJECT_ID.iam.gserviceaccount.com"
 
 step "Checking project $PROJECT_ID"
 PROJECT_NAME="$(gcloud projects describe "$PROJECT_ID" --format='value(name)')"
-require_project_for_environment production "$PROJECT_ID" "$PROJECT_NAME"
+require_project_for_environment "$ENVIRONMENT" "$PROJECT_ID" "$PROJECT_NAME"
 for account in "$RUNTIME_SA" "$DEPLOYER_SA"; do
   if ! exists iam service-accounts describe "$account"; then
-    echo "There is no $account yet. Run scripts/gcp/bootstrap.sh for production first." >&2
+    echo "There is no $account yet. Run scripts/gcp/bootstrap.sh for $ENVIRONMENT first." >&2
     exit 1
   fi
 done
@@ -75,6 +83,7 @@ gc iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
 
 step "Done. Paste this block back into the chat (none of it is secret):"
 cat <<DONE
+environment:      $ENVIRONMENT
 bucket:           $BUCKET
 location:         $(gc storage buckets describe "$BUCKET" --format='value(location)')
 writer:           $DEPLOYER_SA

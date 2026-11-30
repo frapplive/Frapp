@@ -1,0 +1,78 @@
+# Packaging both desktop apps share (ADR-29). Never built from directly:
+# electron-builder.yml (Frapp) and electron-builder.staging.yml (Frapp
+# Staging) each extend this file and add what makes them separate apps: the
+# name, the id, the sign-in link and the file names. Those live in the two
+# files and not here because electron-builder joins a list in an extending
+# file onto this file's list, so a sign-in scheme named here would be claimed
+# by both apps.
+#
+# `npm run dist -w apps/desktop` builds for the current OS, unsigned. The
+# `Desktop release` workflow builds the signed ones: it supplies the Mac
+# certificate and Apple API key through the environment, and the Windows
+# `azureSignOptions` on the command line, so no publisher name or account
+# lives in these files (#4843, docs/ops/deployment/desktop-releases.md).
+copyright: Copyright © Frapp
+
+directories:
+  output: release
+
+# No `publish` here, on purpose. The update address is given only by the
+# `Desktop release` workflow (`-c.publish.*`), which is what writes
+# `app-update.yml` into a signed build. A build without that file, which is
+# every `npm run dist` and every `Desktop build` run, never looks for updates
+# (src/main/updater.ts): an unsigned Windows build would otherwise install
+# whatever the feed names with no publisher check. `null` and not simply
+# absent: left out, electron-builder invents a GitHub address from
+# package.json's `repository`.
+publish: null
+
+# The compiled shell, bundled into one file by scripts/bundle.mjs.
+# Nothing from node_modules: its one runtime library is compiled into the
+# bundle, and without the exclusion electron-builder walks up to the monorepo
+# root and packs the whole workspace's node_modules into the app.
+files:
+  - dist/**/*
+  - package.json
+  - "!**/node_modules/**/*"
+npmRebuild: false
+asar: true
+
+# The tray icon, read from `process.resourcesPath` (src/main/index.ts).
+# Brand rasters stay canonical in packages/brand-assets; nothing is copied
+# into this app.
+extraResources:
+  - from: ../../packages/brand-assets/assets/signet-emblem-B-32.png
+    to: tray.png
+
+mac:
+  icon: ../../packages/brand-assets/assets/signet-emblem-B-1024.png
+  category: public.app-category.social-networking
+  target:
+    # The zip is what electron-updater downloads; the dmg is what people install.
+    - target: dmg
+      arch: [universal]
+    - target: zip
+      arch: [universal]
+  hardenedRuntime: true
+  # No `identity`: electron-builder signs with the certificate in CSC_LINK
+  # when the release workflow provides one, and skips signing when there is
+  # none (desktop-build.yml sets CSC_IDENTITY_AUTO_DISCOVERY=false).
+
+win:
+  # The PNG, not the favicon .ico: electron-builder needs a 256px frame and
+  # builds the .ico itself.
+  icon: ../../packages/brand-assets/assets/signet-emblem-B-1024.png
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+
+# One click, per user, no admin prompt: how Discord and Slack install.
+nsis:
+  oneClick: true
+  perMachine: false
+
+linux:
+  icon: ../../packages/brand-assets/assets/signet-emblem-B-1024.png
+  category: Network
+  target:
+    - AppImage
