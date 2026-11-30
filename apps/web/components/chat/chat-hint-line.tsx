@@ -88,16 +88,21 @@ function HintLine({
   if (!fact) return null;
   return (
     <p
-      className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-muted-foreground"
+      className="mt-0.5 text-caption text-muted-foreground"
       data-testid="chat-hint"
     >
-      <CalendarDays className="h-3 w-3 shrink-0" aria-hidden="true" />
+      {/* One run of text, so a narrow row wraps the words, not the parts:
+          the glyph stays on the fact's first line and the actions follow it. */}
+      <CalendarDays
+        className="mr-1.5 inline-block h-3 w-3 align-[-2px]"
+        aria-hidden="true"
+      />
       <span>{fact}</span>
       <span className="sr-only">{CHAT_HINT_COPY.onlyYou}</span>
       {hint.status === "proposed" ? (
         <button
           type="button"
-          className="font-semibold text-foreground hover:underline focus-visible:underline pointer-coarse:min-h-11"
+          className="ml-1.5 font-semibold text-foreground hover:underline focus-visible:underline pointer-coarse:min-h-11"
           onClick={() => openChatHint(messageId)}
         >
           {CHAT_HINT_COPY.makeEvent}
@@ -105,7 +110,7 @@ function HintLine({
       ) : (
         <Link
           href={eventDeepLink(hint.event.id)}
-          className="font-semibold text-foreground hover:underline focus-visible:underline pointer-coarse:min-h-11"
+          className="ml-1.5 font-semibold text-foreground hover:underline focus-visible:underline pointer-coarse:min-h-11"
         >
           {CHAT_HINT_COPY.openEvent}
         </Link>
@@ -114,7 +119,7 @@ function HintLine({
         type="button"
         aria-label={CHAT_HINT_COPY.dismiss}
         className={cn(
-          "inline-flex h-control-chip items-center justify-center rounded-sm px-1 hover:text-foreground",
+          "ml-0.5 inline-flex h-control-chip items-center justify-center rounded-sm px-1 align-middle hover:text-foreground",
           CHIP_HIT_AREA,
         )}
         onClick={() => dismiss(messageId)}
