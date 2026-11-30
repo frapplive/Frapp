@@ -308,6 +308,7 @@ export const AddPhotosSheet = forwardRef<
       >
         <SheetBackToClose onClose={close} />
         <BottomSheetFlatList
+          onAccessibilityEscape={close}
           data={gridRows(allCells, PHOTO_COLUMNS)}
           keyExtractor={(row: Cell[]) => cellKey(row[0]!)}
           ListHeaderComponent={header}
