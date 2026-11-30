@@ -10,6 +10,10 @@ import { MembersDirectory } from "@/components/members/members-directory";
 import { AlumniDirectory } from "@/components/alumni/alumni-directory";
 import { useIsCouncil } from "@/lib/hooks/use-tenant-kind";
 import { DirectoryBodySkeleton } from "@/components/members/directory-skeleton";
+import { Can } from "@/components/shared/can";
+import { PermissionsOfflineSurface } from "@/components/shared/async-states";
+import { NestedError } from "@/components/shared/nested-states";
+import { describeLoadFailure } from "@repo/hooks/error-copy";
 
 /**
  * Actives and alumni, one surface, two views.
@@ -91,6 +95,10 @@ function DirectoryPageContent() {
 // `DirectoryPageContent` reads `?tab=` via `useSearchParams`, which Next
 // requires to sit under a Suspense boundary (matches the settings page).
 export function DirectoryPage() {
+  // Also drawn before a chapter is known, when it shows its own skeleton or
+  // "Pick a chapter" state with its reads disabled: no permission has been
+  // read yet, so the denied line would be untrue (`Can` `noChapterFallback`).
+  const body = <DirectoryPageContent />;
   return (
     // A container (#4033): beside chat (#3779) the page is narrow while the
     // window is wide, so both lists' rows count the page's width.
@@ -100,7 +108,40 @@ export function DirectoryPage() {
         swap a placeholder for the page.
       */}
       <Suspense fallback={<DirectoryBodySkeleton />}>
-        <DirectoryPageContent />
+        {/*
+          Both lists read behind `members:view` (the members and alumni
+          controllers are class-level gated), so a role without it gets the
+          screen-level denied line, not a load error whose Retry can never
+          succeed (#4225). The gate also keeps the lists unmounted, so their
+          reads never fire for that viewer.
+        */}
+        <Can
+          permission="members:view"
+          noChapterFallback={body}
+          fallback={<DirectoryBodySkeleton />}
+          deniedFallback={
+            <p className="text-sm text-muted-foreground">
+              Your role can&apos;t see the directory. Ask your chapter president
+              for access.
+            </p>
+          }
+          offlineFallback={(retry) => (
+            <PermissionsOfflineSurface
+              description="Reconnect to check whether you can see the directory."
+              onRetry={retry}
+            />
+          )}
+          errorFallback={(retry, error) => (
+            <NestedError
+              sole
+              title="Couldn't check your access"
+              description={describeLoadFailure(error)}
+              onRetry={retry}
+            />
+          )}
+        >
+          {body}
+        </Can>
       </Suspense>
     </div>
   );

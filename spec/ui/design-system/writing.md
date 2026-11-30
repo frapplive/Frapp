@@ -239,6 +239,7 @@ Until 2026-11-06 the composer said it in a line of its own and the chat header p
 |---|---|---|
 | Offline (permission check), control slot | — | `Offline — can't check your access.` |
 | Offline (permission check), whole surface | `Can't confirm your access` | `Reconnect to check whether you can <do the thing the surface does>.` |
+| Failed (permission check, connection up), whole surface | `Couldn't check your access` | the load-failure line (§ copy rules) for the permission read, with **Retry** (2026-11-30, [#4225](https://github.com/frapplive/Frapp/issues/4225); `<Can errorFallback>`, on `/members` and `/backwork` so far) |
 
 A paused permission check is **not** the surface being unavailable, and must not borrow that row's copy.
 "Study zones unavailable offline" states a fact about the zones; here we do not know whether this member may manage them at all, and saying otherwise promises access on reconnect that may not arrive.
@@ -282,6 +283,8 @@ A `/points` command refused 429 on its first attempt adds the body's sentence to
 | Error | `Couldn't load the directory` | the load-failure line (§ copy rules); the page is Directory in the nav, and the phone says the same *(was `Couldn't load members` until #4135, 2026-11-12)* |
 | Error (roles and points) | `Couldn't load roles and points` | `Filtering, sorting and assignment need both.` |
 | Offline | `Members unavailable offline` | `Reconnect to load the roster.` |
+| Permission denied (no `members:view`; both Actives and Alumni) | — | `Your role can't see the directory. Ask your chapter president for access.` (one line, #4225) |
+| Offline (permission check) | `Can't confirm your access` | `Reconnect to check whether you can see the directory.` |
 | Member sheet and card: taking away the last role carrying member access | `Take away <name>'s access?` | `Without this role, <name> can't open chat, the member list or events.` Buttons `Cancel` and `Remove <role>`, the same on mobile s13 ([Edit roles](#edit-roles-mobile-s13)); each x or untick removes one role (2026-11-19, #5684). A failed role save is `Couldn't save roles`; a group one `Couldn't add to that group` or `Couldn't take out of that group`, with the API's reason. Held once in `@repo/hooks` (`ASSIGN_COPY`) for both apps |
 | Member sheet: Remove from chapter (web and mobile s13, from the `⋯`) | `Remove <name> from the chapter?` | `They lose chat, events and the member list right away, and can come back only with a new invite.` Buttons `Cancel` and `Remove from chapter`. The `⋯` row reads `Remove from chapter`; the button is named `More for <name>`. A refusal says `Couldn't remove <name>` (mobile alert) or `Could not remove member` (web toast) with the API's reason. Held once in `@repo/hooks/member-removal-copy` for both apps |
 | Time out (web and mobile, from a message's menu or the profile's `⋯`, #6006) | `Time out <name>` | `They can still read and send DMs, but can't post or react in channels.` · `How long`: `5 minutes`, `1 hour`, `1 day`, `1 week` · `Reason` (placeholder `Optional. They'll see it.`) · `Time out`; ranked too high: `You can only time out members ranked below you.` A running one: `Timed out until 3:40 PM · <reason>` and `Lift timeout`, which lifts it from the form at once and, from the profile's `⋯`, asks `Lift <name>'s timeout?` / `They can post and react in channels again right away.` first. The composer while timed out: `You're timed out until 3:40 PM` and `Reason: …`; a refused send: `You're timed out, so you can't post or react in channels right now.` The form's and the profile's words are `CHAT_TIMEOUT_COPY` and `runningTimeoutLine`, the banner's `chatTimeoutNotice` (all `@repo/chat-core/chat-timeout`); the refused send's sentence is `CHAT_TIMED_OUT_REFUSAL` in `@repo/validation`. |
@@ -577,6 +580,8 @@ Changed in #3977 by shawnatomklein-eng, 2026-11-10: the Truncated description sa
 | Empty (no files at all) | — | `No backwork yet.` (one line; Upload sits in the toolbar above it) |
 | Empty (search or filters match nothing) | — | `No files match.` then a **Clear search and filters** link (one line) |
 | No chapter | — | `Pick a chapter to browse its backwork.` (one line); bulk upload's reads `Pick a chapter to upload backwork to it.` |
+| Permission denied (neither `backwork:upload` nor `backwork:admin`) | — | `Your role can't see the backwork library. Ask your chapter president for access.` (one line, #4225) |
+| Offline (permission check) | `Can't confirm your access` | `Reconnect to check whether you can browse backwork.` |
 | Can't upload (bulk upload) | — | `Your role can't upload backwork. Ask an officer who manages roles.` (one line) |
 | Truncated (the list hit the server's 1,000-row cap, #3525) | — | `Showing the newest 1,000 files. Search and filters look only at these for now.` |
 | Error | `Couldn't load backwork` | the load-failure line (§ copy rules) |
