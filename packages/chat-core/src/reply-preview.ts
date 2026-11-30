@@ -37,6 +37,7 @@ const KIND_LABELS: Partial<Record<ChatMessageKind, string>> = {
   // says whose they are when the body is empty.
   ask_answer: "Answer from Frapp",
   role_picker: "Role picker",
+  find_time: "Find a time",
 };
 
 /**

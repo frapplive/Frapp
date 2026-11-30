@@ -798,12 +798,35 @@ export class ForwardMessageDto {
 }
 
 /**
+ * `POST /v1/channels/messages/{messageId}/schedule` (#6335): record that the
+ * organizer of a Find a time card made one of its times into an event. The
+ * client makes the event first through the events route, then links it here.
+ */
+export class ScheduleFindTimeDto {
+  @ApiProperty({
+    maxLength: 32,
+    description: 'The id of the card’s proposed time that was scheduled.',
+  })
+  @IsString()
+  @MaxLength(32)
+  option_id: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'The event the organizer made for that time. It must be in this chapter and made by the caller.',
+  })
+  @IsUUID()
+  event_id: string;
+}
+
+/**
  * Per-user reaction / vote / sign-up claim. Writes to `chat_message_actions`
  * (Chunk 02). For `action_type === "vote"` the server UPSERTS — same row,
  * replaced `payload` — so a poll vote can be changed without thrashing the
  * Realtime subscription.
  *
- * `action_type` is one of the three the apps send
+ * `action_type` is one of the four the apps send
  * (`MESSAGE_ACTION_TYPE_PATTERN`); it was free-form, and every reader of the
  * channel loads every row with the message.
  */

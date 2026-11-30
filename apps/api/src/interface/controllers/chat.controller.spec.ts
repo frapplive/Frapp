@@ -10,6 +10,7 @@ import { ChatAttachmentService } from '../../application/services/chat-attachmen
 import { ChatNotificationPreferenceService } from '../../application/services/chat-notification-preference.service';
 import { ChatCategoryService } from '../../application/services/chat-category.service';
 import { ChatReactionService } from '../../application/services/chat-reaction.service';
+import { ChatFindTimeService } from '../../application/services/chat-find-time.service';
 import type { MaskedChatMessage } from '../../application/services/chat-block-mask';
 import { RbacService } from '../../application/services/rbac.service';
 import { ChatMentionService } from '../../application/services/chat-mention.service';
@@ -52,10 +53,12 @@ describe('ChatController', () => {
   let mentions: jest.Mocked<Pick<ChatMentionService, 'listMentionRoles'>>;
   let accessLists: jest.Mocked<Pick<ChannelAccessListService, 'listOptions'>>;
   let gifs: jest.Mocked<Pick<GifService, 'messageGif' | 'recordShare'>>;
+  let findTimes: jest.Mocked<Pick<ChatFindTimeService, 'schedule'>>;
 
   beforeEach(async () => {
     accessLists = { listOptions: jest.fn() };
     gifs = { messageGif: jest.fn(), recordShare: jest.fn() };
+    findTimes = { schedule: jest.fn() };
     rbacService = { memberHasAnyPermission: jest.fn() };
     attachments = { requestChatUploadUrl: jest.fn() };
     categories = { updateCategory: jest.fn(), deleteCategory: jest.fn() };
@@ -105,6 +108,7 @@ describe('ChatController', () => {
         { provide: ChatMentionService, useValue: mentions },
         { provide: ChannelAccessListService, useValue: accessLists },
         { provide: GifService, useValue: gifs },
+        { provide: ChatFindTimeService, useValue: findTimes },
       ],
     }).compile();
 
@@ -204,6 +208,33 @@ describe('ChatController', () => {
       await controller.closeCard('msg-1', 'ch-1', 'user-1');
       const canModerate = service.closeCard.mock.calls[0][3];
       await expect(canModerate!()).resolves.toBe(false);
+    });
+  });
+
+  // Schedule follows Close's rule (#6335): the organizer needs no permission,
+  // so the moderator check is the same lazy closure.
+  describe('scheduleFindTime', () => {
+    it('passes the time and event, and asks for channels:manage only lazily', async () => {
+      rbacService.memberHasAnyPermission.mockResolvedValue(true);
+      await controller.scheduleFindTime('msg-1', 'ch-1', 'user-1', {
+        option_id: 'opt-1',
+        event_id: 'ev-1',
+      });
+      const [messageId, chapterId, userId, input, canModerate] =
+        findTimes.schedule.mock.calls[0];
+      expect([messageId, chapterId, userId, input]).toEqual([
+        'msg-1',
+        'ch-1',
+        'user-1',
+        { option_id: 'opt-1', event_id: 'ev-1' },
+      ]);
+      expect(rbacService.memberHasAnyPermission).not.toHaveBeenCalled();
+      await expect(canModerate!()).resolves.toBe(true);
+      expect(rbacService.memberHasAnyPermission).toHaveBeenCalledWith(
+        'ch-1',
+        'user-1',
+        [SystemPermissions.CHANNELS_MANAGE],
+      );
     });
   });
 

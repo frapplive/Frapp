@@ -31,6 +31,7 @@ import { ChatNotificationPreferenceService } from '../../application/services/ch
 import { ChatCategoryService } from '../../application/services/chat-category.service';
 import { ChannelAccessListService } from '../../application/services/channel-access-list.service';
 import { ChatReactionService } from '../../application/services/chat-reaction.service';
+import { ChatFindTimeService } from '../../application/services/chat-find-time.service';
 import { RbacService } from '../../application/services/rbac.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
@@ -90,6 +91,7 @@ import {
   ChatMessageDto,
   ForwardMessageDto,
   ForwardResultDto,
+  ScheduleFindTimeDto,
 } from '../dtos/chat.dto';
 import type {
   ChannelType,
@@ -125,6 +127,7 @@ export class ChatController {
     private readonly mentions: ChatMentionService,
     private readonly accessLists: ChannelAccessListService,
     private readonly gifs: GifService,
+    private readonly findTimes: ChatFindTimeService,
   ) {}
 
   // ── Channels ─────────────────────────────────────────────────────────
@@ -895,6 +898,34 @@ export class ChatController {
       this.rbacService.memberHasAnyPermission(chapterId, userId, [
         SystemPermissions.CHANNELS_MANAGE,
       ]),
+    );
+  }
+
+  // ── Find a time (#6335) ──────────────────────────────────────────────
+
+  @Post('messages/:messageId/schedule')
+  @ApiOperation({
+    summary:
+      'Link the event the organizer made from a Find a time card (its creator, or channels:manage); closes the card',
+  })
+  // The scheduled row, so a client can draw it before its Realtime echo.
+  @ApiCreatedResponse({ type: ChatMessageDto })
+  async scheduleFindTime(
+    @Param('messageId', ParseUUIDPipe) messageId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: ScheduleFindTimeDto,
+  ) {
+    // Who may schedule is Close's rule, resolved the same way.
+    return this.findTimes.schedule(
+      messageId,
+      chapterId,
+      userId,
+      { option_id: dto.option_id, event_id: dto.event_id },
+      () =>
+        this.rbacService.memberHasAnyPermission(chapterId, userId, [
+          SystemPermissions.CHANNELS_MANAGE,
+        ]),
     );
   }
 

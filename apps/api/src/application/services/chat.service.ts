@@ -23,6 +23,7 @@ import {
 import { channelAllowsThreads } from '#domain/utils/channel-access';
 import { stampCardClosed } from './card-close';
 import { normalizeSignupCard } from '#domain/utils/signup-card-rules';
+import { normalizeFindTimeCard } from '#domain/utils/find-time-card-rules';
 import { isCardClosed } from '#domain/utils/card-closing';
 import { normalizeFormCard } from '#domain/utils/form-card-rules';
 import { normalizeRolePickerCard } from '#domain/utils/role-picker-card-rules';
@@ -264,6 +265,8 @@ const SERVER_ONLY_KINDS: ReadonlySet<ChatMessageKind> = new Set([
 const MODULE_GATED_KINDS: Readonly<Partial<Record<ChatMessageKind, string>>> = {
   poll: 'polls',
   dues: 'dues',
+  // Find a time (#6335) ends in an event, so it is the Events module's.
+  find_time: 'events',
 };
 
 /**
@@ -282,7 +285,7 @@ function normalizedMemberIds(memberIds: readonly string[]): string[] {
  */
 const CLOSE_COPY: Readonly<
   Record<
-    'signup' | 'form',
+    'signup' | 'form' | 'find_time',
     {
       deleted: string;
       forbidden: string;
@@ -304,6 +307,13 @@ const CLOSE_COPY: Readonly<
       'Only the form’s creator or a member who manages channels can close it',
     malformed: 'Malformed form card',
     alreadyClosed: 'This form is already closed',
+  },
+  find_time: {
+    deleted: 'Cannot close a deleted Find a time',
+    forbidden:
+      'Only the organizer or a member who manages channels can close Find a time',
+    malformed: 'Malformed Find a time card',
+    alreadyClosed: 'Find a time is already closed',
   },
 };
 
@@ -361,6 +371,13 @@ function checkedCardPayload(
   // answer against its questions.
   if (kind === 'form') {
     const checked = normalizeFormCard(payload);
+    if ('error' in checked) throw new BadRequestException(checked.error);
+    return { ...checked.card };
+  }
+  // Find a time (#6335) likewise: the answer route trusts its option ids and
+  // the Schedule route its times.
+  if (kind === 'find_time') {
+    const checked = normalizeFindTimeCard(payload);
     if ('error' in checked) throw new BadRequestException(checked.error);
     return { ...checked.card };
   }
@@ -2216,7 +2233,8 @@ export class ChatService {
   // ── Sign-up cards (#3926) ────────────────────────────────────────────
 
   /**
-   * Close a sign-up card (#3926 step 2) or a form card (step 3) early, as
+   * Close a sign-up card (#3926 step 2), a form card (step 3) or a Find a
+   * time card (#6335) early, as
    * `PollService.closeCard` closes a poll card: its creator may, whatever
    * their permissions now, and so may a `channels:manage` holder
    * (`canModerate`, asked only when the caller isn't the creator). Channel
@@ -2244,9 +2262,11 @@ export class ChatService {
       userId,
       'close',
     );
-    const copy = CLOSE_COPY[message.kind as 'signup' | 'form'];
+    const copy = CLOSE_COPY[message.kind as 'signup' | 'form' | 'find_time'];
     if (!copy) {
-      throw new BadRequestException('Message is not a sign-up or form card');
+      throw new BadRequestException(
+        'Message is not a sign-up, form or Find a time card',
+      );
     }
     if (message.is_deleted) {
       throw new BadRequestException(copy.deleted);

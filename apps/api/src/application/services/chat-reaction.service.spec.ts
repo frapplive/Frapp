@@ -390,6 +390,116 @@ describe('ChatReactionService', () => {
       });
     });
 
+    describe('Find a time answers (#6335)', () => {
+      const findTimeMessage: ChatMessage = {
+        ...baseMessage,
+        kind: 'find_time',
+        payload: {
+          title: 'Formal planning',
+          duration_minutes: 60,
+          options: [
+            { id: 'a', starts_at: '2099-01-01T19:00:00.000Z' },
+            { id: 'b', starts_at: '2099-01-02T19:00:00.000Z' },
+            { id: 'c', starts_at: '2099-01-03T19:00:00.000Z' },
+          ],
+        },
+      };
+      const answerRow: ChatMessageAction = {
+        ...baseAction,
+        action_type: 'availability',
+        payload: { answers: { a: 'yes' } },
+      };
+      const answer = (
+        payload: Record<string, unknown>,
+        enabledModules: Record<string, boolean> | null = null,
+      ) =>
+        reactions.recordMessageAction(
+          'msg-1',
+          'ch-1',
+          'user-1',
+          { action_type: 'availability', payload },
+          enabledModules,
+        );
+
+      it('stores only the answers map, rebuilt from the known times', async () => {
+        mockMessageRepo.findById.mockResolvedValue(findTimeMessage);
+        mockActionRepo.create.mockResolvedValue(answerRow);
+
+        await answer({ answers: { a: 'yes', b: 'maybe' }, extra: 'dropped' });
+
+        expect(mockActionRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            action_type: 'availability',
+            payload: { answers: { a: 'yes', b: 'maybe' } },
+          }),
+        );
+      });
+
+      it('changes the row in place on a second answer, as a vote does', async () => {
+        mockMessageRepo.findById.mockResolvedValue(findTimeMessage);
+        mockActionRepo.create.mockRejectedValue(
+          new ChatMessageActionDuplicateError(),
+        );
+        mockActionRepo.updateForVote.mockResolvedValue(answerRow);
+
+        const result = await answer({ answers: { a: 'no' } });
+
+        expect(mockActionRepo.updateForVote).toHaveBeenCalledWith(
+          'msg-1',
+          'user-1',
+          'availability',
+          { answers: { a: 'no' } },
+        );
+        expect(result).toEqual({
+          action: answerRow,
+          deduplicated: false,
+          updated: true,
+        });
+      });
+
+      it.each([
+        ['an unknown time', { answers: { z: 'yes' } }, 'Invalid time: z'],
+        ['an unknown answer', { answers: { a: 'sure' } }, 'yes, maybe or no'],
+        ['no map', { answers: ['a'] }, 'answers must map'],
+      ])('refuses %s', async (_label, payload, message) => {
+        mockMessageRepo.findById.mockResolvedValue(findTimeMessage);
+        await expect(answer(payload)).rejects.toThrow(message);
+        expect(mockActionRepo.create).not.toHaveBeenCalled();
+      });
+
+      it('refuses answers on any other kind of message', async () => {
+        mockMessageRepo.findById.mockResolvedValue({
+          ...baseMessage,
+          kind: 'poll',
+        });
+        await expect(answer({ answers: { a: 'yes' } })).rejects.toThrow(
+          'not a Find a time card',
+        );
+      });
+
+      it('refuses a closed or scheduled card', async () => {
+        mockMessageRepo.findById.mockResolvedValue({
+          ...findTimeMessage,
+          payload: {
+            ...findTimeMessage.payload,
+            closed_at: '2026-11-30T00:00:00.000Z',
+            event_id: 'ev-1',
+          },
+        });
+        await expect(answer({ answers: { a: 'yes' } })).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(mockActionRepo.create).not.toHaveBeenCalled();
+      });
+
+      it('is frozen with the Events module', async () => {
+        mockMessageRepo.findById.mockResolvedValue(findTimeMessage);
+        await expect(
+          answer({ answers: { a: 'yes' } }, { events: false }),
+        ).rejects.toThrow(moduleDisabledMessage('events'));
+      });
+    });
+
     describe('sign-up card claims (#3926)', () => {
       const signupMessage: ChatMessage = {
         ...baseMessage,

@@ -47,6 +47,8 @@ export const CARD_KINDS: ReadonlySet<string> = new Set([
   "ask_answer",
   // A role picker (#4958): the roles it lists live in `payload`.
   "role_picker",
+  // Find a time (#6335): the proposed times live in `payload`.
+  "find_time",
 ]);
 
 /**

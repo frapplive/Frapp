@@ -134,6 +134,8 @@ export const CHAT_MESSAGE_KINDS = [
   // An officer's role picker (#4958): members tap to join or leave the
   // Non-chapter business roles it lists.
   "role_picker",
+  // Find a time (#6335): proposed times members answer Yes, If needed or No.
+  "find_time",
 ] as const;
 export type ChatMessageKind = (typeof CHAT_MESSAGE_KINDS)[number];
 

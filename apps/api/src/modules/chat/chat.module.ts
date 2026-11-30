@@ -21,6 +21,9 @@ import { CHAT_THREAD_REPOSITORY } from '#domain/repositories/chat-thread.reposit
 import { ChatController } from '../../interface/controllers/chat.controller';
 import { ChatFormController } from '../../interface/controllers/chat-form.controller';
 import { ChatFormService } from '../../application/services/chat-form.service';
+import { ChatFindTimeService } from '../../application/services/chat-find-time.service';
+import { SupabaseEventRepository } from '../../infrastructure/supabase/repositories/supabase-event.repository';
+import { EVENT_REPOSITORY } from '#domain/repositories/event.repository.interface';
 import { SupabaseChatFormResponseRepository } from '../../infrastructure/supabase/repositories/supabase-chat-form-response.repository';
 import { CHAT_FORM_RESPONSE_REPOSITORY } from '#domain/repositories/chat-form-response.repository.interface';
 import { GifController } from '../../interface/controllers/gif.controller';
@@ -171,6 +174,11 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     ChatReactionService,
     // Form cards' private answers (#3926 step 3).
     ChatFormService,
+    // Find a time (#6335): linking the event its organizer made to the card.
+    // The event repository is provided here for that one read, as the
+    // attendance and link modules provide it for theirs.
+    ChatFindTimeService,
+    { provide: EVENT_REPOSITORY, useClass: SupabaseEventRepository },
     {
       provide: CHAT_FORM_RESPONSE_REPOSITORY,
       useClass: SupabaseChatFormResponseRepository,
