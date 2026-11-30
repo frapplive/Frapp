@@ -618,17 +618,19 @@ Both renderers apply it, from `packages/chat-core/src/markdown-parse-budget.ts`.
   `chat_messages.metadata.attachment_count` — a count, never a copy of the data — rides on the row so a client knows whether the call is worth making; without it a file-only message would render as an empty bubble for everyone except its sender.
 - **An image opens in a viewer, not as a download** (#2874).
   An attachment whose declared type is on `isViewableImage`'s raster list (`@repo/chat-core/attachments`: JPEG, PNG, GIF, WebP, BMP) previews inline, and clicking or tapping it opens it large.
-  Both clients open it full screen over a dim backdrop, with no card around the image and no filename drawn (the filename is the image's accessible name).
-  Every control is an icon with no words: close, download or share sit together in the top corner, and the step arrows (when the message has more than one image) sit at the sides on web and at the bottom on mobile (2026-11-05).
+  Both clients open it full screen, with no card around the image and no filename drawn: web over a dim backdrop, with the filename as the image's accessible name; mobile in the shared photo pager (below).
+  Every control is an icon with no words: close, download or share sit together in the top corner, and on web the step arrows (when the message has more than one image) sit at the sides (2026-11-05).
+  Mobile's step arrows sat at the bottom until it moved onto the photo pager, which steps by a sideways swipe (Changed in #6418 by gampheadband, 2026-11-30).
   Web draws the image at its own size, shrunk to fit and never enlarged past it; mobile fits it to the screen, as a phone's photo viewer does, and pinch zooms from there.
   Web's viewer (`apps/web/components/chat/image-viewer.tsx`, built on the full-screen frame `apps/web/components/shared/media-viewer.tsx` that chapter documents also open in, [chapter-docs § Preview](../chapter-docs.md#preview)) is hosted by the timeline above its virtualized rows so a row scrolling away can't take it with it.
   Esc, a press on the backdrop (one that starts and ends there) or the close icon dismisses it;
   focus stays inside while it is open and returns to the preview of the image it was showing, when that row is still on the page (the timeline may have scrolled it out of its window, and then Radix's default applies);
   the arrow keys step through the message's other images, wrapping at the ends.
   Its download icon is the same link to the same signed URL a file row is, so the download is still forced by the URL's `Content-Disposition`.
-  Mobile opens an overlay over the whole thread (`apps/mobile/components/chat/image-viewer.tsx`, an in-tree overlay per [`../../ui/mobile/patterns.md`](../../ui/mobile/patterns.md) § Overlays) with pinch, pan and double-tap to zoom.
-  The thread takes the whole window, with no tab bar ([#2889](https://github.com/pdcarlson/Frapp/issues/2889)), so the viewer does too, and its controls keep clear of the top and bottom safe-area insets.
-  Its share icon downloads the image and hands it to the system share sheet.
+  Mobile opens the message's images in the photo pager albums and tasks open in (`apps/mobile/components/chat/image-viewer.tsx` on `apps/mobile/components/photo-pager.tsx`, drawn in the overlay layer per [`../../ui/mobile/patterns.md`](../../ui/mobile/patterns.md) § Overlays): one image a page on an opaque black ground, swiped sideways, "2 of 3" and the close in the top corner, each page read as "Photo 2 of 3" with a hint to pinch or double-tap to zoom.
+  Each image zooms by pinch, pan and double-tap; while it is zoomed the swipe holds, so a drag pans the image, and once it fits again a swipe pages, as Apple Photos does.
+  Its controls keep clear of the top and bottom safe-area insets. An image that can't load says "Couldn't load this photo." (`PHOTO_LOAD_FAILED`, `@repo/validation`), the words every phone photo viewer uses.
+  Its share icon, beside the close, downloads the image and hands it to the system share sheet.
   The file keeps the sender's name as its stem, made safe to be one path segment, but its extension comes from the declared type, never from that name (`shareFileName`).
   On iOS that sheet offers Save to Files but not Save Image: saving to Photos needs a purpose string the app doesn't declare yet ([#2888](https://github.com/pdcarlson/Frapp/issues/2888)).
   On Android it lists the installed apps that accept an image.

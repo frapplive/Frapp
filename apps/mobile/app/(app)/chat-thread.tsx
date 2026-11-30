@@ -1978,7 +1978,7 @@ function ChannelThreadScreen() {
     }, [channelId, closeMuteMenu]),
   );
 
-  // The image viewer (#2874) covers the whole thread and is drawn last, below.
+  // The image viewer (#2874) opens the photo pager over the whole window.
   // It closes on a blur or a channel switch for the mute menu's reason: left
   // open, it would come back over the next channel.
   const imageViewer = useImageViewer();
