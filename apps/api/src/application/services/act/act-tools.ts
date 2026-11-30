@@ -504,7 +504,7 @@ const CHAPTER_NAMES = new Set([
 export class CreateTaskActTool implements ActTool {
   readonly name = 'create_task';
   readonly description =
-    'Create a task for members to do. Uses title, people (the members it is for), date (the day it is due), start_time (the time it is due, when one was said) and details.';
+    'Create a task for members to do. Uses title, people (the members it is for), date (the day it is due; null when none was said, since a task may have no due date), start_time (the time it is due, when one was said) and details.';
   readonly permission = SystemPermissions.TASKS_MANAGE;
   readonly module = 'tasks';
   readonly effect = 'propose' as const;

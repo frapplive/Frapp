@@ -97,8 +97,14 @@ const TaskArgs = z.object({
     .describe(
       'With for_set or several people: each (every one of them does it and gets their own copy) or one (one of them claims it). Left out: each.',
     ),
-  due_date: day.optional().describe('The day it is due.'),
-  due_time: time.optional().describe('The time it is due, when one was said.'),
+  due_date: day
+    .optional()
+    .describe(
+      'The day it is due, when the member or a source gave one. Leave it out when none was given or the member said there is no deadline: a task may have no due date, and the card reads No due date. Never ask for a day only to fill this in. A task one person claims (who_does one) still needs a day; the card asks for it.',
+    ),
+  due_time: time
+    .optional()
+    .describe('The time it is due, when one was said. Only with due_date.'),
   details: words(2_000).optional().describe('Anything else worth saying.'),
   points: z
     .number()
@@ -235,7 +241,7 @@ const FRONTS: Readonly<Record<string, Front<unknown>>> = {
   }),
   create_task: front<z.infer<typeof TaskArgs>>({
     description:
-      'Prepare a card that creates one task, for the member asking to confirm. It can be for one member, several, or a role, tier or group (each of them doing it, or one claiming it). Use it only when they asked for a task, or for tasks to be made from something you read; call it once for each task. Before naming a role, tier or group in for_set or from, read chapter_roles with for_card task. It changes nothing by itself.',
+      'Prepare a card that creates one task, for the member asking to confirm. It can be for one member, several, or a role, tier or group (each of them doing it, or one claiming it). Use it only when they asked for a task, or for tasks to be made from something you read; call it once for each task. It needs no due date. Before naming a role, tier or group in for_set or from, read chapter_roles with for_card task. It changes nothing by itself.',
     reading: 'Working out the task',
     input: TaskArgs,
     plan: (args) => ({
