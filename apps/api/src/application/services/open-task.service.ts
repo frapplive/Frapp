@@ -61,7 +61,10 @@ export interface CreateOpenTaskInput extends OpenTaskFields {
 }
 
 /** An officer's edit of an open posting. Omitted fields stay as they are. */
-export type UpdateOpenTaskInput = Partial<OpenTaskFields>;
+export type UpdateOpenTaskInput = Partial<OpenTaskFields> & {
+  /** Who may claim it from now on (#6302). */
+  target?: TaskAudienceTarget;
+};
 
 /** A posting's scope as the target its eligibility is read from. */
 function targetOf(posting: OpenTask): TaskAudienceTarget {
@@ -200,7 +203,7 @@ export class OpenTaskService {
 
   /**
    * Tell who may claim a new posting that it's up: "Up for grabs: Drive to
-   * the store" / "10 points · Due Fri, Nov 21", a few at a time. One push
+   * the store" / "10 points · Due Friday, November 21", a few at a time. One push
    * failing doesn't stop the rest.
    */
   private async notifyPosted(
@@ -259,8 +262,10 @@ export class OpenTaskService {
 
   /**
    * An officer's edit of a posting while it is open: its title, description,
-   * due, points, proof and checklist. Who may claim it stays; delete and post
-   * it again to change that. 409 once someone has claimed it.
+   * due, points, proof and checklist, and who may claim it (#6302), checked
+   * as a new posting's is. Whoever may claim it now and couldn't before, the
+   * editor aside, gets the "Up for grabs" push. 409 once someone has claimed
+   * it.
    */
   async update(
     chapterId: string,
@@ -305,6 +310,23 @@ export class OpenTaskService {
     if (input.subtasks !== undefined) {
       changes.subtask_titles = checkedSubtaskTitles(input.subtasks);
     }
+    const reader =
+      input.target === undefined
+        ? null
+        : await this.audiences.reader(chapterId);
+    let newlyEligible: string[] = [];
+    if (reader && input.target) {
+      const before = new Set(await reader.eligible(targetOf(posting)));
+      const resolved = await reader.resolve(input.target);
+      changes.scope = resolved.kind;
+      changes.scope_id = resolved.targetId;
+      changes.scope_name = resolved.targetName;
+      changes.scope_user_ids =
+        resolved.kind === 'people' ? resolved.userIds : null;
+      newlyEligible = resolved.userIds.filter(
+        (id) => id !== userId && !before.has(id),
+      );
+    }
     if (Object.keys(changes).length === 0) {
       return this.viewOne(chapterId, posting, userId);
     }
@@ -314,7 +336,10 @@ export class OpenTaskService {
       this.assertOpen(await this.posting(chapterId, id));
       throw new ConflictException(TASK_AUDIENCE_COPY.alreadyClaimed);
     }
-    return this.viewOne(chapterId, updated, userId);
+    await this.notifyPosted(updated, newlyEligible);
+    return reader
+      ? this.view(reader, updated, userId)
+      : this.viewOne(chapterId, updated, userId);
   }
 
   /** Delete a posting while it is open; 409 once someone has claimed it. */

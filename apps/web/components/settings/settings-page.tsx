@@ -3,6 +3,12 @@
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { replaceAddress } from "@/lib/address/address";
+import { pushSameRouteLink } from "@/lib/address/address-links";
+import {
+  SettingsTabAddress,
+  useSettingsRowsAddress,
+} from "@/components/settings/settings-rows-address";
 import {
   type OrgDues,
   useCurrentChapter,
@@ -21,7 +27,11 @@ import {
   type ChapterLogoUpload,
   type SemesterArchive,
 } from "@repo/hooks";
-import { type PatchChapterConfig } from "@repo/validation";
+import {
+  type GoalMetric,
+  type PatchChapterConfig,
+  PRIVACY_SETTINGS_COPY,
+} from "@repo/validation";
 import { memberViewVocabulary, titleCase, vocab } from "@repo/org-archetypes";
 import { InlineNote } from "@/components/shared/inline-note";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -50,7 +60,9 @@ import { downscaleImage } from "@/lib/downscale-image";
 import {
   isSettingsTabVisible,
   visibleSettingsTools,
+  type SettingsTool,
 } from "@/components/settings/settings-access";
+import { SettingsGroup } from "@/components/shared/settings-row";
 import {
   SETTINGS_TABS,
   SettingsNothingHere,
@@ -58,31 +70,59 @@ import {
   resolveSettingsTabParam,
 } from "@/components/settings/settings-rail";
 import {
+  MODULE_GOAL_METRICS,
+  goalPageId,
   isModuleSettingsTab,
   shownModuleSettings,
-} from "@/components/settings/settings-modules";
-import { chapterProfileSaveBody } from "@/components/settings/chapter-profile-save-body";
-import { ModuleSettingsPage } from "@/components/settings/module-settings-page";
-import { RushModuleSettings } from "@/components/settings/rush-module-settings";
+} from "@repo/hooks/module-settings";
 import {
-  SettingsToolBody,
+  chapterProfileFieldBody,
+  readChapterBranding,
+} from "@repo/hooks/chapter-tab";
+import {
+  ModuleSettingsPage,
+  type ModulePage,
+} from "@/components/settings/module-settings-page";
+import {
+  RUSH_READ_NOTES,
+  RushModuleSettings,
+  RushInterestFormPage,
+  RushNotesAccess,
+  RushStagesPage,
+  RushTagsPage,
+} from "@/components/settings/rush-module-settings";
+import {
+  AnnouncementsChannelGroup,
+  ModuleToolsGroup,
+} from "@/components/settings/module-settings-groups";
+import {
+  SettingsToolPage,
   SettingsToolSubpage,
 } from "@/components/settings/settings-tool-views";
 import {
-  SETTINGS_SUBPAGE_PARAMS,
+  CHAT_REPORTS_ANCHOR,
   chapterSettingsHref,
   isChapterSettingsPage,
+  moduleSettingsHref,
   settingsSubpageFor,
 } from "@/components/settings/settings-paths";
 import { useSettingJump } from "@/lib/settings/use-setting-jump";
 import { settingEntryById } from "@repo/hooks/settings-search";
-import { MeetingSectionsRules } from "@/components/meetings/meeting-sections-rules";
+import { rushPipelineAccess } from "@repo/hooks/rush-pipeline";
+import {
+  MeetingSectionsRow,
+  MeetingSectionsRules,
+} from "@/components/meetings/meeting-sections-rules";
 import {
   DuesGraceRule,
   PointsRules,
   ServiceHoursRules,
 } from "@/components/settings/module-rules";
-import { ModuleGoals } from "@/components/settings/module-goals";
+import {
+  ModuleGoals,
+  ModuleGoalsGroup,
+  goalPageTitle,
+} from "@/components/settings/module-goals";
 import {
   SettingsAccentTab,
   useAccentDraft,
@@ -107,15 +147,6 @@ import {
   SettingsTabSkeleton,
 } from "@/components/settings/settings-skeleton";
 
-type Branding = {
-  greek_letters?: string;
-  short_name?: string;
-  show_greek_letters?: boolean;
-  designation?: string;
-  school_short?: string;
-  founded_at?: number;
-};
-
 // Fallback shown before the config query resolves. Mirrors the API's
 // chapter_dues_config defaults for an unconfigured chapter.
 const DEFAULT_DUES: OrgDues = {
@@ -134,6 +165,20 @@ const DEFAULT_DUES: OrgDues = {
 function chapterPageOfSetting(settingId: string | null): string | undefined {
   const web = settingEntryById(settingId)?.web;
   return web?.page === "org" ? web.params?.page : undefined;
+}
+
+/**
+ * The page inside module page `moduleKey` a settings-search result lives on
+ * (#6030), for a `?setting=` link made before the pages existed: a shipped
+ * phone build opens `/settings?tab=points&setting=points-goal` with no
+ * `page`, and the goal it names is on the Points goal page.
+ */
+function modulePageOfSetting(
+  settingId: string | null,
+  moduleKey: string,
+): string | null {
+  const web = settingEntryById(settingId)?.web;
+  return web?.page === moduleKey ? (web.params?.page ?? null) : null;
 }
 
 function SettingsPageContent() {
@@ -196,13 +241,9 @@ function SettingsPageContent() {
     rawTabParam === "modules" && requestedModuleKey
       ? requestedModuleKey
       : resolveSettingsTabParam(rawTabParam);
-  const [activeTab, setActiveTab] = useState(tabParam ?? "org");
-  useEffect(() => {
-    if (tabParam) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- follow `?tab=` deep links without wiping a tab the member already picked
-      setActiveTab(tabParam);
-    }
-  }, [tabParam]);
+  // The row on screen is the address's (#6049): Back, Forward and a reload
+  // land on it, so no copy is kept in state.
+  const activeTab = tabParam ?? "org";
   /*
     A page opened inside a module page (#3837): one channel's settings
     (`?channel=`, the chat rail's Edit channel) or Discord import
@@ -213,37 +254,47 @@ function SettingsPageContent() {
   const toolParam = searchParams.get("tool");
   // A search result (`?setting=`) on one of the Chapter tab's pages opens that
   // page even from a link made before the pages existed, and the old Accent
-  // tab (`?tab=theme`) opens Accent color.
+  // tab (`?tab=theme`) opens Accent color. `?page=` is the Chapter tab's only
+  // on that tab: another row's page (Plan and billing's, #6031) is that row's.
+  const onChapterTab =
+    rawTabParam === null || rawTabParam === "org" || rawTabParam === "theme";
   const pageParam =
-    searchParams.get("page") ??
+    (onChapterTab ? searchParams.get("page") : null) ??
     chapterPageOfSetting(searchParams.get("setting")) ??
     (rawTabParam === "theme" ? "accent" : null);
   const chapterPage = isChapterSettingsPage(pageParam) ? pageParam : null;
+  // A page opened from one of a module page's rows (#6030): a tool, a goal,
+  // a rule's own page, one permission's Who can. The module page checks it
+  // against its own pages, so an unknown one shows the module page.
+  const modulePageParam = (moduleKey: string) =>
+    searchParams.get("page") ??
+    modulePageOfSetting(searchParams.get("setting"), moduleKey);
   // Write a page the address only implied into it, so it stays open once the
   // setting jump drops `?setting=`, and a refresh lands on it.
   useEffect(() => {
     if (!chapterPage) return;
     const url = new URL(window.location.href);
     if (url.searchParams.get("page") === chapterPage) return;
-    url.searchParams.set("tab", "org");
-    url.searchParams.set("page", chapterPage);
-    window.history.replaceState(null, "", url.toString());
+    // In place, keeping the entry's mark, so its page still closes Back.
+    replaceAddress({ tab: "org", page: chapterPage });
   }, [chapterPage]);
-  // Switching rows starts the panel at its top, not wherever the last one
-  // was scrolled to: the panel scrolls inside the shell's tool pane. The
-  // address follows the row, without the params that opened a page inside
-  // the last one, so Chat shows its own page when the officer comes back to
-  // it, and a refresh or a copied link lands on the row they were on. Next
-  // keeps `useSearchParams` in step with `replaceState`.
-  const changeTab = useCallback((next: string) => {
-    setActiveTab(next);
+  // A new-report link from before the queue had a page of its own (#6031)
+  // carried `#reported-messages` on the Chat page or on Chat admin: it opens
+  // the queue's page.
+  useEffect(() => {
     const url = new URL(window.location.href);
-    url.searchParams.set("tab", next);
-    for (const param of SETTINGS_SUBPAGE_PARAMS) url.searchParams.delete(param);
+    if (url.hash !== `#${CHAT_REPORTS_ANCHOR}`) return;
+    if (url.searchParams.get("tab") !== "chat") return;
+    if (url.searchParams.has("channel")) return;
+    const page = url.searchParams.get("page");
+    if (page !== null && page !== "chat-admin") return;
+    url.searchParams.set("page", "reports");
     url.hash = "";
     window.history.replaceState(null, "", url.toString());
-    document.querySelector("[data-tool-page]")?.scrollTo?.({ top: 0 });
   }, []);
+  // Switching rows starts the panel at its top, not wherever the last one
+  // was scrolled to: the panel scrolls inside the shell's tool pane.
+  const { changeTab, onRowClick } = useSettingsRowsAddress();
 
   /**
    * `?module=` lands an officer on that module's page with its switch
@@ -252,10 +303,10 @@ function SettingsPageContent() {
    * through.
    *
    * **Consumed once, not held for the visit.** `TabsContent` carries no
-   * `forceMount`, so Radix unmounts the inactive page, and the tab is driven
-   * by local state without rewriting the URL, so `?module=` survives the whole
-   * visit. Without this latch, an officer who follows the nudge, wanders to
-   * another row and comes back gets focus yanked to the switch every time.
+   * `forceMount`, so Radix unmounts the inactive page and remounts it when
+   * the officer comes back. The switch that took focus latches here and
+   * takes `?module=` off the address (a one-shot, § Addresses), so neither
+   * coming back to the row nor Back onto it yanks focus to the switch again.
    */
   const [consumedModuleKey, setConsumedModuleKey] = useState<string | null>(
     null,
@@ -278,10 +329,12 @@ function SettingsPageContent() {
     State rather than a ref because `focusModuleKey` is read during render, and
     `react-hooks/refs` rightly forbids reading `ref.current` there.
   */
-  const handleModuleFocused = useCallback(
-    (key: string) => setConsumedModuleKey(key),
-    [],
-  );
+  const handleModuleFocused = useCallback((key: string) => {
+    setConsumedModuleKey(key);
+    // One-shot (#6049): off the address once acted on, so a reload or Back
+    // doesn't focus the switch again. The page stays the module's.
+    replaceAddress({ tab: key, module: null });
+  }, []);
 
   // `?setting=` from settings search: scroll to the setting and light it.
   useSettingJump();
@@ -434,60 +487,34 @@ function SettingsPageContent() {
   // name the pledge class tab and everything in it (#3939).
   const classTerm = vocab("class", chapterWords);
   const orderTerm = vocab("order", chapterWords);
-  const brandingRaw = config?.branding ?? {};
-  const branding: Branding = {
-    greek_letters:
-      typeof brandingRaw.greek_letters === "string"
-        ? brandingRaw.greek_letters
-        : undefined,
-    short_name:
-      typeof brandingRaw.short_name === "string"
-        ? brandingRaw.short_name
-        : undefined,
-    show_greek_letters:
-      typeof brandingRaw.show_greek_letters === "boolean"
-        ? brandingRaw.show_greek_letters
-        : undefined,
-    designation:
-      typeof brandingRaw.designation === "string"
-        ? brandingRaw.designation
-        : undefined,
-    school_short:
-      typeof brandingRaw.school_short === "string"
-        ? brandingRaw.school_short
-        : undefined,
-    founded_at:
-      typeof brandingRaw.founded_at === "number"
-        ? brandingRaw.founded_at
-        : undefined,
-  };
+  // Key by key, so one malformed key doesn't empty the rest (#2844).
+  const branding = readChapterBranding(config?.branding);
   const enabledModules = config?.enabled_modules;
   const workflows = config?.workflows ?? [];
   const dues = config?.dues ?? DEFAULT_DUES;
   const semesters = asArray<SemesterArchive>(semestersQuery.data);
 
-  async function saveProfile(next: {
-    name: string;
-    university: string;
-    donation_url: string;
-  }) {
+  // One profile field, saved on its own (#6033): the field shows "Saved", so
+  // only a failure toasts. Resolves whether it landed.
+  async function saveProfileField(
+    field: keyof typeof profile,
+    next: string,
+  ): Promise<boolean> {
     // Only what the officer changed, so a name stored before the API's rule
     // never refuses an edit of the donation link.
-    const body = chapterProfileSaveBody(profile, next);
+    const body = chapterProfileFieldBody(profile, field, next);
     try {
       if (Object.keys(body).length > 0) {
         await updateChapter.mutateAsync(body);
       }
-      toast({
-        title: "Chapter profile saved",
-        description: "Everyone sees the changes on their next refresh.",
-      });
+      return true;
     } catch (error) {
       toast({
         title: "Couldn't save chapter profile",
         description: getErrorMessage(error, "Retry or check your connection."),
         variant: "destructive",
       });
+      return false;
     }
   }
 
@@ -527,13 +554,24 @@ function SettingsPageContent() {
     }
   }
 
-  async function patchConfig(diff: PatchChapterConfig, successTitle: string) {
+  /**
+   * The audited config PATCH. `successTitle` toasts once it lands; `null`
+   * for a field that saves on its own and says "Saved" itself (#6033).
+   * Resolves whether it landed.
+   */
+  async function patchConfig(
+    diff: PatchChapterConfig,
+    successTitle: string | null,
+  ): Promise<boolean> {
     try {
       await patchOrgConfig.mutateAsync(diff);
-      toast({
-        title: successTitle,
-        description: "An entry was written to the chapter audit log.",
-      });
+      if (successTitle) {
+        toast({
+          title: successTitle,
+          description: "An entry was written to the chapter audit log.",
+        });
+      }
+      return true;
     } catch (error) {
       toast({
         title: "Couldn't save settings",
@@ -543,6 +581,7 @@ function SettingsPageContent() {
         ),
         variant: "destructive",
       });
+      return false;
     }
   }
 
@@ -562,40 +601,64 @@ function SettingsPageContent() {
     return node;
   }
 
-  /** The Rules block for a module that has stored rules, else nothing. */
-  function renderModuleRules(key: string): React.ReactNode {
-    const patchRules = (diff: PatchChapterConfig, title: string) =>
-      patchConfig(diff, title);
-    if (key === "hours") {
-      return renderConfigGated(
-        <div className="space-y-4">
-          <ServiceHoursRules
-            minutesPerPoint={config?.service?.minutes_per_point}
-            workflows={workflows}
-            canManage={canManage}
-            savingRate={pendingConfigKeys.has("service")}
-            savingWorkflows={pendingConfigKeys.has("workflows")}
-            onPatch={patchRules}
-          />
-          <ModuleGoals metrics={["service", "study"]} canManage={canManage} />
-        </div>,
+  /**
+   * A module page's own groups and the pages their rows open (#6030): its
+   * Rules typed in place, its officer tools, its Goals, in that order, and
+   * any line a Who can page carries. Rules and Goals read chapter config, so
+   * they show only to a viewer who can read it; a tool shows to its holder.
+   */
+  function moduleContent(
+    key: string,
+    moduleTools: readonly SettingsTool[],
+  ): {
+    body: React.ReactNode;
+    pages: ModulePage[];
+    permissionNotes?: Record<string, React.ReactNode>;
+  } {
+    const href = (page: string) => moduleSettingsHref(key, page);
+    const patchRules = async (diff: PatchChapterConfig, title: string) => {
+      await patchConfig(diff, title);
+    };
+    const pages: ModulePage[] = [];
+    let rules: React.ReactNode = null;
+    let goals: React.ReactNode = null;
+    let permissionNotes: Record<string, React.ReactNode> | undefined;
+
+    const goalsFor = (metrics: readonly GoalMetric[]) => {
+      goals = <ModuleGoalsGroup metrics={metrics} pageHref={href} />;
+      for (const metric of metrics) {
+        pages.push({
+          id: goalPageId(metric),
+          title: goalPageTitle(metric),
+          body: <ModuleGoals metrics={[metric]} canManage={canManage} />,
+        });
+      }
+    };
+
+    if (key === "hours" && canViewConfig) {
+      rules = renderConfigGated(
+        <ServiceHoursRules
+          minutesPerPoint={config?.service?.minutes_per_point}
+          workflows={workflows}
+          canManage={canManage}
+          savingRate={pendingConfigKeys.has("service")}
+          savingWorkflows={pendingConfigKeys.has("workflows")}
+          onPatch={patchRules}
+        />,
       );
-    }
-    if (key === "points") {
-      return renderConfigGated(
-        <div className="space-y-4">
-          <PointsRules
-            points={config?.points}
-            canManage={canManage}
-            saving={pendingConfigKeys.has("points")}
-            onPatch={patchRules}
-          />
-          <ModuleGoals metrics={["points"]} canManage={canManage} />
-        </div>,
+      goalsFor(MODULE_GOAL_METRICS.hours!);
+    } else if (key === "points" && canViewConfig) {
+      rules = renderConfigGated(
+        <PointsRules
+          points={config?.points}
+          canManage={canManage}
+          saving={pendingConfigKeys.has("points")}
+          onPatch={patchRules}
+        />,
       );
-    }
-    if (key === "dues") {
-      return renderConfigGated(
+      goalsFor(MODULE_GOAL_METRICS.points!);
+    } else if (key === "dues" && canViewConfig) {
+      rules = renderConfigGated(
         <div className="space-y-4">
           <SettingsDuesTab
             dues={dues}
@@ -612,11 +675,79 @@ function SettingsPageContent() {
           />
         </div>,
       );
+    } else if (key === "meetings" && canViewConfig) {
+      rules = (
+        <SettingsGroup heading="Rules">
+          <MeetingSectionsRow href={href("sections")} />
+        </SettingsGroup>
+      );
+      pages.push({
+        id: "sections",
+        title: "Sections in the minutes",
+        body: <MeetingSectionsRules canManage={canManage} />,
+      });
+    } else if (key === "rush") {
+      // Recruitment's stages, tags and picks read through the pipeline's own
+      // routes, not the config.
+      rules = (
+        <RushModuleSettings
+          moduleOn={moduleOn(key)}
+          canSeeWhoCan={canSeeWhoCan}
+          pageHref={href}
+        />
+      );
+      // The stages and tags read through the pipeline's routes, which
+      // refuse a viewer without rush:view and a chapter with Recruitment
+      // off, so their pages exist only where their rows do.
+      if (moduleOn(key) && rushPipelineAccess(permissions).view) {
+        pages.push(
+          {
+            id: "interest-form",
+            title: "Interest form",
+            body: <RushInterestFormPage />,
+          },
+          { id: "stages", title: "Stages", body: <RushStagesPage /> },
+          { id: "tags", title: "Tags", body: <RushTagsPage /> },
+        );
+      }
+      if (canSeeWhoCan) {
+        permissionNotes = {
+          [RUSH_READ_NOTES]: (
+            <RushNotesAccess canEditRoles={can("roles:manage", permissions)} />
+          ),
+        };
+      }
+    } else if (key === "announcements") {
+      rules = <AnnouncementsChannelGroup canOpen={holdsTool("chat-admin")} />;
     }
-    if (key === "meetings") {
-      return <MeetingSectionsRules canManage={canManage} />;
+
+    // Every tool but Discord import opens as this page's own page; Discord
+    // import keeps `?tool=`, which its consent screen comes back to.
+    for (const tool of moduleTools) {
+      if (tool.id === "discord-import") continue;
+      pages.push({
+        id: tool.id,
+        title: tool.label,
+        body: <SettingsToolPage toolId={tool.id} />,
+      });
     }
-    return undefined;
+
+    return {
+      body: (
+        <>
+          {rules}
+          <ModuleToolsGroup
+            tools={moduleTools}
+            hrefOf={(tool) =>
+              tool.id === "discord-import" ? tool.href : href(tool.id)
+            }
+          />
+          {goals}
+        </>
+      ),
+      pages,
+      permissionNotes,
+    };
   }
 
   /*
@@ -660,7 +791,11 @@ function SettingsPageContent() {
   const subpageFor = (key: string) =>
     settingsSubpageFor(
       key,
-      { channel: channelParam, tool: toolParam },
+      {
+        channel: channelParam,
+        tool: toolParam,
+        page: searchParams.get("page"),
+      },
       holdsTool,
     );
 
@@ -679,8 +814,15 @@ function SettingsPageContent() {
     );
   }
 
+  // A row's link to another page of Chapter settings pushes with the
+  // address's mark, so that page's back arrow goes Back to it (#6049).
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" onClickCapture={pushSameRouteLink}>
+      <SettingsTabAddress
+        rawTab={rawTabParam}
+        resolvedTab={activeTab}
+        shownTab={shownTab}
+      />
       {/*
         Above the tabs, so switching tab never unmounts an open confirmation
         mid-flight — `ConfirmDialogHost` would settle it `null` and the
@@ -705,20 +847,12 @@ function SettingsPageContent() {
       <Tabs
         value={shownTab}
         onValueChange={changeTab}
+        activationMode="manual"
         className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-10"
       >
         <SettingsRail
           visibleTabs={visibleTabs}
-          onRowClick={(value) => {
-            // The lit row closes a page opened inside it (a channel's
-            // settings, Discord import) and goes back to the row's own page.
-            if (
-              value === shownTab &&
-              (channelParam || toolParam || chapterPage)
-            ) {
-              changeTab(value);
-            }
-          }}
+          onRowClick={(value) => onRowClick(value, shownTab)}
         />
 
         <div className="w-full min-w-0 max-w-[960px] flex-1">
@@ -739,16 +873,11 @@ function SettingsPageContent() {
                 canEditProfile={canEditProfile}
                 page={chapterPage}
                 pageHref={chapterSettingsHref}
-                onSaveProfile={saveProfile}
-                onPatchConfig={(diff) =>
-                  patchConfig(diff, "Organization settings saved")
+                onSaveProfileField={saveProfileField}
+                onPatchConfig={(diff, successTitle) =>
+                  patchConfig(diff, successTitle ?? null)
                 }
-                savingProfile={updateChapter.isPending}
-                savingConfig={
-                  pendingConfigKeys.has("branding") ||
-                  pendingConfigKeys.has("vocabulary") ||
-                  pendingConfigKeys.has("org_archetype")
-                }
+                switchingType={pendingConfigKeys.has("org_archetype")}
                 accentSection={
                   <SettingsAccentTab
                     draft={accentDraft}
@@ -813,6 +942,11 @@ function SettingsPageContent() {
               rolloverGate={rolloverGate}
               semesters={semesters}
               semestersPending={semestersQuery.isPending}
+              semestersFailed={
+                semestersQuery.isError && semestersQuery.data === undefined
+              }
+              onRetrySemesters={() => void semestersQuery.refetch()}
+              page={searchParams.get("page")}
             />
           </TabsContent>
 
@@ -822,7 +956,7 @@ function SettingsPageContent() {
             it reads the billing record and invoices, not chapter config.
           */}
           <TabsContent value="billing" className="mt-0">
-            <PlanAndBilling />
+            <PlanAndBilling page={searchParams.get("page")} />
           </TabsContent>
 
           {/*
@@ -855,11 +989,12 @@ function SettingsPageContent() {
               }
               defaultInviteRoleId={config?.default_invite_role_id ?? null}
               isSavingConfig={pendingConfigKeys.has("default_invite_role_id")}
-              onSaveDefaultInviteRole={(roleId) =>
-                patchConfig(
+              onSaveDefaultInviteRole={async (roleId) => {
+                await patchConfig(
                   { default_invite_role_id: roleId },
                   "Default invite role saved",
-                )
+                );
+              }
               }
             />
           </TabsContent>
@@ -888,6 +1023,10 @@ function SettingsPageContent() {
           */}
           {shownModuleSettings().map((module) => {
             const subpage = subpageFor(module.key);
+            const content = moduleContent(
+              module.key,
+              tools.filter((tool) => tool.page === module.key),
+            );
             return (
               <TabsContent key={module.key} value={module.key} className="mt-0">
                 {subpage ? (
@@ -908,30 +1047,15 @@ function SettingsPageContent() {
                           : `${module.label} turned off`,
                       )
                     }
-                    tools={tools.filter((tool) => tool.page === module.key)}
-                    toolBody={
-                      <SettingsToolBody
-                        moduleKey={module.key}
-                        holdsTool={holdsTool}
-                      />
-                    }
+                    body={content.body}
+                    pages={content.pages}
+                    page={modulePageParam(module.key)}
+                    pageHref={(page) => moduleSettingsHref(module.key, page)}
+                    permissionNotes={content.permissionNotes}
                     canSeeWhoCan={canSeeWhoCan}
                     canEditRoles={can("roles:manage", permissions)}
                     focusSwitch={focusModuleKey === module.key}
                     onSwitchFocused={handleModuleFocused}
-                    rules={
-                      // Recruitment's stages, tags and notes access read
-                      // through the pipeline's own routes, not the config.
-                      module.key === "rush" ? (
-                        <RushModuleSettings
-                          moduleOn={moduleOn(module.key)}
-                          canEditRoles={can("roles:manage", permissions)}
-                          canSeeWhoCan={canSeeWhoCan}
-                        />
-                      ) : canViewConfig ? (
-                        renderModuleRules(module.key)
-                      ) : undefined
-                    }
                   />
                 )}
               </TabsContent>
@@ -957,7 +1081,9 @@ function SettingsPageContent() {
                 onToggle={(optOut) =>
                   patchConfig(
                     { analytics_opt_out: optOut },
-                    optOut ? "Analytics disabled" : "Analytics enabled",
+                    optOut
+                      ? PRIVACY_SETTINGS_COPY.turnedOff
+                      : PRIVACY_SETTINGS_COPY.turnedOn,
                   )
                 }
               />,

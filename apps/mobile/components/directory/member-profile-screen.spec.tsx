@@ -6,7 +6,12 @@ import { Alert } from "react-native";
 import * as expoRouter from "expo-router";
 import { useRouter } from "expo-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SYSTEM_SENDER_ID, type BlockListStatus } from "@repo/validation";
+import {
+  classYearLabel,
+  SYSTEM_SENDER_ID,
+  TASK_EXTENSION_COPY,
+  type BlockListStatus,
+} from "@repo/validation";
 import { FrappThemeProvider } from "@/lib/theme";
 import {
   MESSAGE_CHECKING_BLOCK_LIST,
@@ -16,7 +21,7 @@ import {
 
 /**
  * The member profile screen (#5568), rendered: its header, the Message action
- * (#2773), the ⋯ menu, the fact rows, roles, class and presence, and that a
+ * (#2773), the ⋯ menu, the fact rows, roles, About, class and presence, and that a
  * request landing after the member has gone back neither navigates nor
  * alerts.
  */
@@ -41,8 +46,6 @@ const state = vi.hoisted(() => ({
     scope: "chapter" | "self";
     byUserId: Map<string, unknown>;
   },
-  // `GET /v1/groups` (#4076); `undefined` is a read not answered yet.
-  groups: undefined as unknown[] | undefined,
   // `GET /v1/pledge-classes` and the options the sheet reads it with (#3939).
   classes: [] as { id: string; name: string }[],
   vocabulary: undefined as Record<string, string> | undefined,
@@ -56,6 +59,10 @@ const state = vi.hoisted(() => ({
   correctMutate: vi.fn(),
   removeMutate: vi.fn(),
   block: vi.fn(),
+  // Members who can't ask for more time (#6096), and the restore's write.
+  extensionBlocked: [] as { user_id: string; blocked_at: string }[],
+  extensionReads: [] as ({ enabled?: boolean } | undefined)[],
+  restoreMutate: vi.fn(),
 }));
 
 function profile(userId: string, name: string) {
@@ -104,7 +111,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: vi.fn(),
   }),
   useRoles: () => ({ data: state.roles, isPending: false, isSuccess: true }),
-  useGroups: () => ({ data: state.groups }),
   usePermissionList: () => state.permissions,
   useCurrentChapter: () => ({
     data: state.vocabulary ? { vocabulary: state.vocabulary } : undefined,
@@ -116,17 +122,27 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
       : { data: state.classes, isPending: false, isSuccess: true };
   },
   useUpdateMemberRoles: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useSetGroupMembership: () => ({ mutateAsync: vi.fn() }),
   useRoleTiers: () => ({ data: [] }),
   useMembers: () => ({ data: [], isSuccess: true }),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useAssignPledgeClasses: () => ({ mutate: vi.fn(), isPending: false }),
   useRemoveMember: () => ({ mutate: state.removeMutate, isPending: false }),
+  // Chat timeouts (#6006): the lift from the menu, and the sheet's writes.
+  useLiftChatTimeout: () => ({ mutate: vi.fn(), isPending: false }),
+  useTimeOutMember: () => ({ mutate: vi.fn(), isPending: false }),
   useCorrectMemberProfile: () => ({
     mutate: state.correctMutate,
     isPending: false,
   }),
   useViewerUserId: () => state.viewer,
+  useBlockedFromExtensions: (options?: { enabled?: boolean }) => {
+    state.extensionReads.push(options);
+    return { data: options?.enabled ? state.extensionBlocked : undefined };
+  },
+  useRestoreTaskExtensions: () => ({
+    mutate: state.restoreMutate,
+    isPending: false,
+  }),
   useBlockedUserIds: () => ({
     ids: state.blocked,
     unblocked: new Set<string>(),
@@ -292,10 +308,19 @@ describe("MemberProfile as a screen", () => {
   });
 });
 
-describe("MemberProfile groups (#4076)", () => {
+// #6290: the member's pledge class, class year and major as read-only chips
+// under Roles, where the automatic groups' chips were.
+describe("MemberProfile About row (#6290)", () => {
+  const DEE = "55555555-5555-4555-8555-555555555555";
+
   beforeEach(() => {
     vi.clearAllMocks();
     state.viewer = VIEWER;
+  });
+
+  afterEach(() => {
+    delete PROFILES[DEE];
+    state.classes = [];
   });
 
   const texts = (tree: ReturnType<typeof render>) =>
@@ -303,54 +328,31 @@ describe("MemberProfile groups (#4076)", () => {
       .findAll((node) => (node.type as unknown) === "Text")
       .map((node) => node.props.children);
 
-  it("lists the groups the member is in, and only those", () => {
-    state.groups = [
-      { id: "g1", name: "Third floor", color: null, member_ids: [ADA] },
-      { id: "g2", name: "Live-ins", color: null, member_ids: ["someone"] },
-    ];
-    const tree = render(ADA);
-    expect(texts(tree)).toContain("Groups");
-    expect(texts(tree)).toContain("Third floor");
-    expect(texts(tree)).not.toContain("Live-ins");
+  it("shows the member's pledge class, class year and major under About", () => {
+    PROFILES[DEE] = {
+      ...profile(DEE, "Dee"),
+      pledge_class_id: "pc-1",
+      graduation_year: 2029,
+      major: "Economics",
+    } as never;
+    state.classes = [{ id: "pc-1", name: "Fall 2025" }];
+    const tree = render(DEE);
+    const shown = texts(tree);
+    const at = shown.indexOf("About");
+    expect(at).toBeGreaterThan(-1);
+    expect(shown.slice(at + 1, at + 4)).toEqual([
+      "Fall 2025",
+      classYearLabel(2029),
+      "Economics",
+    ]);
     act(() => tree.unmount());
   });
 
-  it("says No groups when they are in none, and nothing before the read answers", () => {
-    state.groups = [];
-    let tree = render(ADA);
-    expect(texts(tree)).toContain("No groups");
-    act(() => tree.unmount());
-    state.groups = undefined;
-    tree = render(ADA);
+  it("draws no About row for a member with none of them", () => {
+    PROFILES[DEE] = profile(DEE, "Dee");
+    const tree = render(DEE);
+    expect(texts(tree)).not.toContain("About");
     expect(texts(tree)).not.toContain("Groups");
-    act(() => tree.unmount());
-  });
-
-  it("folds a long Groups row behind +N more, as the roles row does (#5783)", () => {
-    const names = ["G1", "G2", "G3", "G4", "G5", "G6"];
-    state.groups = names.map((name) => ({
-      id: `g-${name}`,
-      name,
-      kind: "manual",
-      color: null,
-      member_ids: [ADA],
-    }));
-    const tree = render(ADA);
-    const shown = () =>
-      texts(tree).filter(
-        (child) => typeof child === "string" && names.includes(child),
-      );
-    expect(shown()).toEqual(["G1", "G2", "G3"]);
-    const toggle = (label: string) =>
-      tree.root.findAll(
-        (node) =>
-          node.props.accessibilityLabel === label &&
-          typeof node.props.onPress === "function",
-      )[0];
-    act(() => toggle("+3 more groups").props.onPress());
-    expect(shown()).toEqual(names);
-    act(() => toggle("Show less groups").props.onPress());
-    expect(shown()).toHaveLength(3);
     act(() => tree.unmount());
   });
 });
@@ -754,6 +756,28 @@ describe("MemberProfile ⋯ menu", () => {
     expect(router.back).not.toHaveBeenCalled();
     expect(router.dismissTo).not.toHaveBeenCalled();
     act(() => nav.__refocus());
+    act(() => tree.unmount());
+  });
+
+  // #5936: the removed member's profile read isn't re-read, so the page
+  // can't stay on them; it goes once it is back in view.
+  it("goes back once shown again after a removal landed under another screen", () => {
+    state.removable = new Set([ADA]);
+    let land = () => {};
+    state.removeMutate.mockImplementation(
+      (_id: string, handlers: { onSuccess: () => void }) => {
+        land = handlers.onSuccess;
+      },
+    );
+    const tree = render(ADA);
+    openMenu(tree).pick("Remove from chapter");
+    pressAlert("Remove from chapter");
+    act(() => nav.__blur());
+    act(() => land());
+    expect(router.dismissTo).not.toHaveBeenCalled();
+    act(() => nav.__refocus());
+    expect(router.dismissTo).toHaveBeenCalledTimes(1);
+    expect(router.dismissTo).toHaveBeenCalledWith("/directory");
     act(() => tree.unmount());
   });
 
@@ -1186,34 +1210,24 @@ describe("MemberProfile roles", () => {
     PROFILES[ADA] = profile(ADA, "Ada");
   });
 
-  it("offers no Add to a viewer without roles:manage or groups:manage", () => {
+  it("offers no Add role to a viewer without roles:manage", () => {
     state.permissions = ["members:view"];
-    state.groups = [];
     const tree = render(ADA);
     expect(editButton(tree)).toBeUndefined();
     expect(editButton(tree, "Add to group")).toBeUndefined();
     act(() => tree.unmount());
-    state.groups = undefined;
   });
 
-  it("opens the one sheet at the groups for Add to group", () => {
+  it("offers no Add role to a viewer holding only groups:manage", () => {
     state.permissions = ["members:view", "groups:manage"];
-    state.groups = [];
     const tree = render(ADA);
-    act(() => editButton(tree, "Add to group")?.props.onPress());
-    const editor = tree.root.findByType(MemberRolesSheet);
-    expect(editor.props.session).toMatchObject({
-      focus: "groups",
-      userId: ADA,
-      canManageRoles: false,
-      canManageGroups: true,
-    });
+    expect(editButton(tree)).toBeUndefined();
+    expect(editButton(tree, "Add to group")).toBeUndefined();
     act(() => tree.unmount());
     state.permissions = [];
-    state.groups = undefined;
   });
 
-  it("opens the roles-and-groups sheet for this member when the viewer holds roles:manage", () => {
+  it("opens the roles sheet for this member when the viewer holds roles:manage", () => {
     state.permissions = ["members:view", "roles:manage"];
     const tree = render(ADA);
     const button = editButton(tree);
@@ -1224,9 +1238,7 @@ describe("MemberProfile roles", () => {
     expect(editor.props.session).toMatchObject({
       memberId: `m-${ADA}`,
       userId: ADA,
-      focus: "roles",
       canManageRoles: true,
-      canManageGroups: false,
       name: "Ada",
       heldIds: [],
     });
@@ -1312,5 +1324,56 @@ describe("MemberProfile presence (#3917)", () => {
           node.props.children === "In lab until 6",
       ),
     ).toHaveLength(1);
+  });
+});
+
+// #6096: an officer sees that a member can't ask for more time, and restores it.
+describe("MemberProfile extension requests (#6096)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.viewer = VIEWER;
+    state.permissions = [];
+    state.extensionBlocked = [
+      { user_id: ADA, blocked_at: "2026-11-20T12:00:00.000Z" },
+    ];
+    state.extensionReads = [];
+  });
+
+  const texts = (tree: ReactTestRenderer) =>
+    tree.root
+      .findAll((node) => typeof node.props.children === "string")
+      .map((node) => node.props.children as string);
+
+  it("says nothing to a viewer without tasks:manage, and doesn't ask", () => {
+    const tree = render(ADA);
+    expect(texts(tree)).not.toContain(TASK_EXTENSION_COPY.blockedBadge);
+    expect(state.extensionReads.every((read) => !read?.enabled)).toBe(true);
+    act(() => tree.unmount());
+  });
+
+  it("shows the badge and Restore to an officer, and says when it lands", () => {
+    state.permissions = ["tasks:manage"];
+    state.restoreMutate.mockImplementation(
+      (_id: string, handlers: { onSuccess: () => void }) =>
+        handlers.onSuccess(),
+    );
+    const tree = render(ADA);
+    expect(texts(tree)).toContain(TASK_EXTENSION_COPY.blockedBadge);
+    const restore = tree.root.find(
+      (node) =>
+        node.props.accessibilityLabel === TASK_EXTENSION_COPY.restore &&
+        typeof node.props.onPress === "function",
+    );
+    act(() => restore.props.onPress());
+    expect(state.restoreMutate).toHaveBeenCalledWith(ADA, expect.anything());
+    expect(texts(tree)).toContain(TASK_EXTENSION_COPY.restored);
+    act(() => tree.unmount());
+  });
+
+  it("draws nothing for a member who can still ask", () => {
+    state.permissions = ["tasks:manage"];
+    const tree = render(BOB);
+    expect(texts(tree)).not.toContain(TASK_EXTENSION_COPY.blockedBadge);
+    act(() => tree.unmount());
   });
 });

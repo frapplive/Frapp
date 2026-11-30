@@ -6,7 +6,13 @@ import React, { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RELEASE_NOTES, releaseNoteVersion } from "@repo/validation";
+import {
+  RELEASE_NOTES,
+  releaseNoteGroups,
+  releaseNoteVersion,
+  whatsNewPreview,
+} from "@repo/validation";
+import { useRouter } from "expo-router";
 import { FrappThemeProvider } from "@/lib/theme";
 import { WELCOME_DUE_STORAGE_KEY } from "@/lib/onboarding/welcome-due";
 import {
@@ -15,8 +21,12 @@ import {
   resetWhatsNewBootReadForTests,
   resetWhatsNewQuietForTests,
 } from "@/lib/whats-new";
-import { ReleaseNoteCard } from "./release-note-card";
+import { ReleaseNoteChangeCard } from "./release-note-change-card";
 import { WHATS_NEW_OPEN_DELAY_MS, WhatsNewHost } from "./whats-new-host";
+
+vi.mock("@/lib/chapter-branding", () => ({
+  useChapterBranding: () => ({ accent: "#F4CB63" }),
+}));
 
 const USER = "11111111-1111-4111-8111-111111111111";
 
@@ -82,7 +92,7 @@ async function mount({ sheet = true } = {}): Promise<ReactTestRenderer> {
         createNodeMock: (element) =>
           (element.type as unknown) === "BottomSheetModal"
             ? sheet
-              ? { present }
+              ? { present, dismiss: vi.fn() }
               : null
             : {},
       },
@@ -94,8 +104,20 @@ async function mount({ sheet = true } = {}): Promise<ReactTestRenderer> {
   return tree;
 }
 
-const shown = (tree: ReactTestRenderer) =>
-  tree.root.findAllByType(ReleaseNoteCard).map((card) => card.props.note);
+// The entries the sheet's cards come from: it glances at their first changes
+// (#5571), so an entry counts as shown when any of its lines is.
+const shown = (tree: ReactTestRenderer) => {
+  const lines = new Set(
+    tree.root
+      .findAllByType(ReleaseNoteChangeCard)
+      .map((card) => card.props.line as string),
+  );
+  return RELEASE_NOTES.filter((note) =>
+    releaseNoteGroups(note).some((group) =>
+      group.lines.some((line) => lines.has(line)),
+    ),
+  );
+};
 
 describe("WhatsNewHost", () => {
   it("shows the new entry once to a phone that saw an older one, and records it once presented", async () => {
@@ -108,6 +130,34 @@ describe("WhatsNewHost", () => {
     expect(present).toHaveBeenCalledTimes(1);
     expect(shown(tree)[0]).toEqual(NEWEST);
     expect(values.get(WHATS_NEW_SEEN_STORAGE_KEY)).toBe(NEWEST_ID);
+  });
+
+  it("glances at the first few changes and opens the full list from See all updates", async () => {
+    values.set(WHATS_NEW_SEEN_STORAGE_KEY, "2000-01-01#1");
+    vi.mocked(vi.mocked(useRouter)().push).mockClear();
+    const tree = await mount();
+    // The phone's own changes before web-only ones, each card naming where
+    // it is when that's only one app.
+    expect(
+      tree.root.findAllByType(ReleaseNoteChangeCard).map((card) => ({
+        line: card.props.line,
+        place: card.props.place,
+        showPlace: card.props.showPlace,
+      })),
+    ).toEqual(
+      whatsNewPreview([NEWEST], "phone").changes.map((change) => ({
+        line: change.line,
+        place: change.place,
+        showPlace: true,
+      })),
+    );
+    const link = tree.root.find(
+      (node) =>
+        node.props.accessibilityRole === "link" &&
+        typeof node.props.onPress === "function",
+    );
+    act(() => link.props.onPress());
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith("/whats-new");
   });
 
   it("stays shut once the newest entry is recorded", async () => {

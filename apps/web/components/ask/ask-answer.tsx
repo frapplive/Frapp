@@ -127,17 +127,16 @@ export function AskQuestionBubble({ children }: { children: string }) {
  * answer. Each opens its source: the document in the viewer, the minutes,
  * the message in its channel, or the page live data came from.
  *
- * **Nothing above the fold moves while it works.** What Frapp is doing is a
- * list of steps (`ask-steps.tsx`, #5427) that only grows at the end of the
- * thread and folds into one row at the answer's first word, before any of
- * the answer is under it. The streamed text is a preview: the server decides
+ * **Nothing above the fold moves while it works.** What Frapp is doing is
+ * one small line (`ask-steps.tsx`, #6287), "Thinking" and then "Thought for
+ * 12 seconds", whose words change in place; its caret opens what it read. The streamed text is a preview: the server decides
  * what stands after the model stops, and `done` replaces it (`ask.ts`).
  *
  * **The answer is the loudest thing in its turn** (Paul, 2026-11-13: "there
  * just needs to be better hierarchy", "report shouldn't be so obvious", and
- * the conversation "should feel more agentic"). Above the words, the folded
- * steps say what Frapp did, as Perplexity's "Completed 2 steps" and Claude's
- * tool rows do (until #5427 one line under the words said what it read).
+ * the conversation "should feel more agentic"). Above the words, one quiet
+ * line says how long Frapp thought, as ChatGPT's and Claude's "Thought for
+ * 12s" do, and opens onto what it read (#6287; #5427's list of steps before).
  * Then the source chips. Last, small muted icons, Copy and Report, as
  * ChatGPT, Claude and Gemini end an answer with a row of quiet icons.
  * "Report this" was a labelled button there, the only control under every
@@ -235,16 +234,9 @@ export function AskReply({
 }) {
   return (
     <div aria-live="polite" className="space-y-3">
-      {/* What Frapp did, as steps: live while it reads, folded into one
-          row from the answer's first word (#5427). */}
-      <AskSteps
-        steps={exchange.steps}
-        folded={
-          exchange.phase !== "working" ||
-          exchange.step === "writing" ||
-          exchange.preview !== ""
-        }
-      />
+      {/* "Thinking", then "Thought for 12 seconds", with a caret that
+          opens what it read (#6287). */}
+      <AskSteps turn={exchange} />
       {exchange.phase === "working" && exchange.preview ? (
         <div className="whitespace-pre-wrap text-sm text-foreground">
           <AskStreamingText text={exchange.preview} />
@@ -356,7 +348,7 @@ function CountedAnswerCards({
  * finger.
  */
 const QUIET_ACTION =
-  "h-8 w-8 text-muted-foreground/70 hover:text-foreground pointer-coarse:h-11 pointer-coarse:w-11";
+  "h-control-row w-control-row text-muted-foreground/70 hover:text-foreground pointer-coarse:h-11 pointer-coarse:w-11";
 
 /**
  * Copy, the thumbs, Think harder and Report under a finished answer, and under them what a
@@ -792,7 +784,7 @@ function SourceChip({
   const { name: words, when, meta } = askSourceChip(source);
   const name = [`Source ${number}: ${words}`, meta].filter(Boolean).join(", ");
   const chip =
-    "inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-border bg-surface-1 pl-2.5 pr-3 text-caption pointer-coarse:h-11";
+    "inline-flex h-control-row max-w-full items-center gap-1.5 rounded-full border border-border bg-surface-1 pl-2.5 pr-3 text-caption pointer-coarse:h-11";
   const body = (pending: boolean) => (
     <>
       <span

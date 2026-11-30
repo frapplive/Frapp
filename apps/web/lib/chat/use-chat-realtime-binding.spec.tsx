@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const liveViewerId = vi.hoisted(() => ({ current: null as string | null }));
 const onMessageActivity = vi.hoisted(() => vi.fn());
+const flushChatReadStamps = vi.hoisted(() => vi.fn());
 const queryClient = vi.hoisted(() => ({ client: "query" }));
 
 vi.mock("@tanstack/react-query", () => ({
@@ -17,6 +18,7 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 vi.mock("@repo/hooks", () => ({
   useChatActivityHandler: () => onMessageActivity,
+  flushChatReadStamps,
   useFrappClient: () => ({ GET: vi.fn() }),
 }));
 vi.mock("@/lib/auth/use-frapp-user", () => ({
@@ -124,11 +126,14 @@ describe("useChatRealtimeBinding", () => {
       expect(chatRealtime.resume).not.toHaveBeenCalled();
       // Hidden, the member isn't reading the open channel (#4842).
       expect(chatRealtime.setViewerAway).toHaveBeenLastCalledWith(true);
+      // And the read stamp held back for it goes now (#5937).
+      expect(flushChatReadStamps).toHaveBeenCalledTimes(1);
 
       visibility = "visible";
       document.dispatchEvent(new Event("visibilitychange"));
       expect(chatRealtime.resume).toHaveBeenCalledTimes(1);
       expect(chatRealtime.setViewerAway).toHaveBeenLastCalledWith(false);
+      expect(flushChatReadStamps).toHaveBeenCalledTimes(1);
 
       unmount();
       document.dispatchEvent(new Event("visibilitychange"));

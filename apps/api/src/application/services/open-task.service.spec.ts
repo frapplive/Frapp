@@ -65,6 +65,7 @@ const task = (over: Partial<Task> = {}): Task => ({
   meeting_id: null,
   followed_by: null,
   attachments: [],
+  fixed_deadline: false,
   created_at: '2026-11-18T00:00:00.000Z',
   ...over,
 });
@@ -468,6 +469,75 @@ describe('OpenTaskService (2026-11-18)', () => {
         point_reward: null,
         subtask_titles: ['A', 'B'],
       });
+    });
+
+    it('changes who may claim it, and pushes only who newly may (#6302)', async () => {
+      repo.findById.mockResolvedValue(
+        posting({ scope: 'people', scope_user_ids: ['sam', 'jo'] }),
+      );
+      repo.updateOpen.mockImplementation(async (_c, _i, changes) =>
+        posting({ ...changes }),
+      );
+
+      const view = await service.update(CHAPTER, 'posting-1', OFFICER, {
+        target: { kind: 'role', id: 'role-phil' },
+      });
+
+      expect(repo.updateOpen).toHaveBeenCalledWith(CHAPTER, 'posting-1', {
+        scope: 'role',
+        scope_id: 'role-phil',
+        scope_name: 'Philanthropy Chair',
+        scope_user_ids: null,
+      });
+      // Sam could already; the alum never may; Alex is new.
+      expect(notifications.notifyUser.mock.calls.map((c) => c[0])).toEqual([
+        'alex',
+      ]);
+      expect(view).toMatchObject({ scope: 'role', eligible_count: 2 });
+    });
+
+    it('opens it to the chapter, the editor never pushed (#6302)', async () => {
+      repo.findById.mockResolvedValue(
+        posting({ scope: 'people', scope_user_ids: ['sam', 'alex'] }),
+      );
+      repo.updateOpen.mockImplementation(async (_c, _i, changes) =>
+        posting({ ...changes }),
+      );
+
+      await service.update(CHAPTER, 'posting-1', OFFICER, {
+        target: { kind: 'chapter' },
+      });
+
+      expect(repo.updateOpen).toHaveBeenCalledWith(
+        CHAPTER,
+        'posting-1',
+        expect.objectContaining({ scope: 'chapter', scope_id: null }),
+      );
+      expect(notifications.notifyUser.mock.calls.map((c) => c[0])).toEqual([
+        'jo',
+      ]);
+    });
+
+    it('refuses a scope nobody is in, and pushes nobody when a claim wins (#6302)', async () => {
+      await expect(
+        service.update(CHAPTER, 'posting-1', OFFICER, {
+          target: { kind: 'role', id: 'role-empty' },
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(repo.updateOpen).not.toHaveBeenCalled();
+
+      repo.findById
+        .mockResolvedValueOnce(
+          posting({ scope: 'people', scope_user_ids: ['sam', 'jo'] }),
+        )
+        .mockResolvedValueOnce(posting({ status: 'claimed' }));
+      repo.updateOpen.mockResolvedValue(null);
+      await expect(
+        service.update(CHAPTER, 'posting-1', OFFICER, {
+          target: { kind: 'chapter' },
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(notifications.notifyUser).not.toHaveBeenCalled();
     });
 
     it('refuses null proof or checklist with 400, never a failed write', async () => {

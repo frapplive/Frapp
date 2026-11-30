@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   RELEASE_NOTES,
   formatReleaseNoteDate,
+  releaseNoteDay,
   releaseNoteText,
   releaseNoteVersion,
   parseReleaseNoteVersion,
@@ -19,6 +21,40 @@ import {
   freshReleaseNoteLines,
   type ReleaseNote,
 } from "./release-notes";
+import {
+  RELEASE_NOTE_AREAS,
+  releaseNoteArea,
+  releaseNoteChangesByDate,
+  WHATS_NEW_PREVIEW_LIMIT,
+  whatsNewPreview,
+} from "./release-note-areas";
+
+// #6054: at 8:31 PM Eastern on Nov 24 it was already Nov 25 in UTC, and the
+// update read "November 25". Each instant is pinned, never the clock.
+describe("releaseNoteDay", () => {
+  const day = (iso: string) => releaseNoteDay(new Date(iso));
+
+  it("is the Eastern day, not the UTC one", () => {
+    expect(day("2026-11-25T01:31:00Z")).toBe("2026-11-24");
+    expect(day("2026-11-25T04:59:00Z")).toBe("2026-11-24");
+    expect(day("2026-11-25T05:00:00Z")).toBe("2026-11-25");
+    expect(day("2026-07-04T03:59:00Z")).toBe("2026-07-03");
+    expect(day("2026-07-04T04:00:00Z")).toBe("2026-07-04");
+  });
+
+  it("turns over at local midnight on both switchover days", () => {
+    // Clocks spring forward at 2 AM on Mar 8, 2026: midnight is still EST.
+    expect(day("2026-03-08T04:59:00Z")).toBe("2026-03-07");
+    expect(day("2026-03-08T05:00:00Z")).toBe("2026-03-08");
+    expect(day("2026-03-09T03:59:00Z")).toBe("2026-03-08");
+    expect(day("2026-03-09T04:00:00Z")).toBe("2026-03-09");
+    // Clocks fall back at 2 AM on Nov 1, 2026: midnight is still EDT.
+    expect(day("2026-11-01T03:59:00Z")).toBe("2026-10-31");
+    expect(day("2026-11-01T04:00:00Z")).toBe("2026-11-01");
+    expect(day("2026-11-02T04:59:00Z")).toBe("2026-11-01");
+    expect(day("2026-11-02T05:00:00Z")).toBe("2026-11-02");
+  });
+});
 
 describe("RELEASE_NOTES", () => {
   it("is newest first, one entry per day", () => {
@@ -45,6 +81,17 @@ describe("RELEASE_NOTES", () => {
     for (const note of RELEASE_NOTES) {
       for (const line of note.web ?? []) expect(line).not.toMatch(/^on the web\b/i);
       for (const line of note.phone ?? []) expect(line).not.toMatch(/^on your phone\b/i);
+    }
+  });
+
+  // Each line is a card keyed by its text on all three surfaces (#6278), and a
+  // fold once added one twice (#6217), so it showed twice everywhere.
+  // The dialogs list a day's lines across places, so the check is per entry.
+  it("says each line once in an entry", () => {
+    for (const note of RELEASE_NOTES) {
+      const lines = releaseNoteGroups(note).flatMap((group) => group.lines);
+      const repeated = lines.filter((line, i) => lines.indexOf(line) !== i);
+      expect(repeated, note.date).toEqual([]);
     }
   });
 });
@@ -467,5 +514,145 @@ describe("freshReleaseNoteLines", () => {
   it("sets apart nothing when the whole entry is fresh, or nothing is", () => {
     expect(freshReleaseNoteLines(note, ["a", "b", "c"]).size).toBe(0);
     expect(freshReleaseNoteLines(note, []).size).toBe(0);
+  });
+});
+
+describe("releaseNoteArea", () => {
+  it("leads with the first area the line names", () => {
+    expect(releaseNoteArea("Tasks can repeat every week.").area).toBe("tasks");
+    expect(
+      releaseNoteArea("Chat shows who finished each task.").area,
+    ).toBe("chat");
+    expect(
+      releaseNoteArea("Posted minutes show each action item's task.").area,
+    ).toBe("meetings");
+    expect(releaseNoteArea("Service hours count toward points.").area).toBe(
+      "service",
+    );
+  });
+
+  it("matches whole words, whatever their case", () => {
+    expect(releaseNoteArea("EVENTS open faster.").area).toBe("events");
+    // "pointsy" and "chatter" name no area.
+    expect(releaseNoteArea("Nothing pointsy or chatter here.").area).toBe(
+      "chapter",
+    );
+  });
+
+  it("doesn't read the verb \"points you to\" as Points", () => {
+    expect(
+      releaseNoteArea("The dashboard now points you to the app.").area,
+    ).toBe("chapter");
+    expect(releaseNoteArea("You earn 10 points.").area).toBe("points");
+  });
+
+  it("falls back to the chapter's mark, labelled Frapp", () => {
+    expect(releaseNoteArea("The app opens faster.")).toEqual({
+      area: "chapter",
+      label: "Frapp",
+    });
+  });
+
+  it("is the area table the release-notes README gives writers", () => {
+    const readme = readFileSync(
+      new URL("../release-notes/README.md", import.meta.url),
+      "utf8",
+    );
+    const start = readme.indexOf("| Card |");
+    const table = readme.slice(start, readme.indexOf("\n\n", start));
+    const rows = [...table.matchAll(/^\| ([^|]+?) \| ([^|]+?) \|$/gm)]
+      .map((row) => ({ label: row[1]!, words: row[2]!.split(", ") }))
+      .filter((row) => !/^(-+|Card)$/.test(row.label));
+    expect(rows.map((row) => row.label)).toEqual(
+      RELEASE_NOTE_AREAS.map((rule) => rule.label),
+    );
+    for (const row of rows) {
+      for (const word of row.words) {
+        expect(releaseNoteArea(`Now ${word} here.`).label).toBe(row.label);
+      }
+    }
+  });
+
+  it("gives every area a label", () => {
+    for (const rule of RELEASE_NOTE_AREAS) expect(rule.label.trim()).not.toBe("");
+    expect(new Set(RELEASE_NOTE_AREAS.map((rule) => rule.area)).size).toBe(
+      RELEASE_NOTE_AREAS.length,
+    );
+  });
+});
+
+describe("whatsNewPreview", () => {
+  const note = (date: string, extra: Partial<ReleaseNote> = {}): ReleaseNote => ({
+    date,
+    title: "New in this update",
+    changes: [`${date} both`],
+    web: [`${date} web`],
+    phone: [`${date} phone`],
+    ...extra,
+  });
+  const lines = (preview: ReturnType<typeof whatsNewPreview>) =>
+    preview.changes.map((change) => change.line);
+
+  it("leads with changes for both and for the asking app, newest first", () => {
+    const notes = [note("2026-11-29"), note("2026-11-28")];
+    const web = whatsNewPreview(notes, "web");
+    expect(lines(web)).toEqual([
+      "2026-11-29 both",
+      "2026-11-29 web",
+      "2026-11-28 both",
+    ]);
+    expect(web.more).toBe(3);
+    expect(lines(whatsNewPreview(notes, "phone"))).toEqual([
+      "2026-11-29 both",
+      "2026-11-29 phone",
+      "2026-11-28 both",
+    ]);
+  });
+
+  it("falls back to the other app's changes when there is room", () => {
+    const preview = whatsNewPreview([note("2026-11-29")], "phone");
+    expect(preview.changes.map((change) => change.place)).toEqual([
+      "everywhere",
+      "phone",
+      "web",
+    ]);
+  });
+
+  it("puts the lines this update brought first, and hides none", () => {
+    const grown = note("2026-11-29", {
+      changes: ["a", "b", "c"],
+      web: [],
+      phone: ["fresh"],
+    });
+    const preview = whatsNewPreview([grown], "web", ["fresh"]);
+    // A lower place rank never beats freshness, and the older lines stay in
+    // the glance: "fresh" can run ahead of what this device showed.
+    expect(lines(preview)).toEqual(["fresh", "a", "b"]);
+    expect(preview.more).toBe(1);
+  });
+
+  it("is everything, in place order, when an entry is new as a whole", () => {
+    const preview = whatsNewPreview(
+      [note("2026-11-29")],
+      "web",
+      ["2026-11-29 both", "2026-11-29 web", "2026-11-29 phone"],
+      WHATS_NEW_PREVIEW_LIMIT,
+    );
+    expect(preview.changes).toHaveLength(3);
+  });
+});
+
+describe("releaseNoteChangesByDate", () => {
+  it("groups under each date, newest first, keeping order within a date", () => {
+    expect(
+      releaseNoteChangesByDate([
+        { date: "2026-11-28", place: "everywhere", line: "old" },
+        { date: "2026-11-29", place: "everywhere", line: "a" },
+        { date: "2026-11-29", place: "web", line: "b" },
+      ]).map((group) => [group.date, group.changes.map((c) => c.line)]),
+    ).toEqual([
+      ["2026-11-29", ["a", "b"]],
+      ["2026-11-28", ["old"]],
+    ]);
   });
 });

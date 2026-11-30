@@ -37,7 +37,9 @@ vi.mock("@repo/hooks", () => ({
     return viewer.id;
   },
   useChatActivityHandler: () => onMessageActivity,
+  flushChatReadStamps: () => flushChatReadStamps(),
 }));
+const flushChatReadStamps = vi.fn();
 vi.mock("@/lib/use-is-api-authenticated", () => ({
   useIsApiAuthenticated: () => auth.signedIn,
 }));
@@ -230,6 +232,22 @@ describe("useChatRealtimeBinding", () => {
     setAppState("background");
     setAppState("active");
     expect(chatRealtime.resume).toHaveBeenCalledTimes(1);
+  });
+  it("sends the held read stamps when the app leaves the foreground, inactive included (#5937)", () => {
+    flushChatReadStamps.mockClear();
+    const { unmount } = renderHook(() => useChatRealtimeBinding(), {
+      wrapper: queryWrapper(),
+    });
+
+    setAppState("inactive");
+    expect(flushChatReadStamps).toHaveBeenCalledTimes(1);
+    // Inactive to background is not a second departure.
+    setAppState("background");
+    expect(flushChatReadStamps).toHaveBeenCalledTimes(1);
+    setAppState("active");
+    expect(flushChatReadStamps).toHaveBeenCalledTimes(1);
+
+    unmount();
   });
 });
 

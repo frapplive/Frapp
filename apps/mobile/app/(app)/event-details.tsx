@@ -8,11 +8,18 @@ import {
   describeAttendance,
   EVENT_FORM_ROW_LABELS,
   EVENT_PAGE_COPY,
+  EVENT_TENTATIVE_LABEL,
   eventPagePhase,
   statusLabel,
 } from "@repo/validation";
 import type { EventFormGlyphName } from "@repo/theme/event-form-glyphs";
-import { formatDayTime, formatPointsChip } from "@repo/formatting";
+import {
+  ALL_DAY_CHECK_IN_OPEN,
+  allDayCheckInWords,
+  formatDayTime,
+  formatEventWhen,
+  formatPointsChip,
+} from "@repo/formatting";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
@@ -42,6 +49,7 @@ import { attendanceNamesFrom } from "@repo/hooks/attendance-targets";
 import {
   ExcuseReviewSection,
   MyExcuse,
+  TextAction,
 } from "@/components/events/event-excuses";
 import { SignetTokens } from "@repo/theme/signet";
 import { ScreenShell } from "@/components/screen-shell";
@@ -71,7 +79,6 @@ import { useChapterBranding } from "@/lib/chapter-branding";
 import {
   formatCheckInOpens,
   formatEventClock,
-  formatEventWindow,
   resolveCheckInWindow,
   sortEventsByStart,
   type CheckInWindow,
@@ -83,6 +90,7 @@ import {
   selectSeriesOccurrences,
   type EventDetail,
 } from "@/lib/events/select";
+import { eventPageShows } from "@/lib/events/event-page-shape";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { eyebrowStyle } from "@/components/eyebrow";
 import { pageSurfaces } from "@/lib/surfaces";
@@ -217,6 +225,9 @@ export default function EventDetailsScreen() {
   const notesLabel = useNotesLabel();
   // The body's scroll view, which keeps a focused field above the keyboard.
   const scrollRef = useRef<ScrollView>(null);
+  // Where the roster sits in the scroll, for Take roll call.
+  const rosterY = useRef<number | null>(null);
+  const [rollCallOpened, setRollCallOpened] = useState(0);
   const reveal = useScrollReveal(scrollRef, {
     // The pinned back row floats over the top of the scroll view.
     top: pinnedBackClearance(tokens),
@@ -259,12 +270,36 @@ export default function EventDetailsScreen() {
     event.check_in_opens_minutes,
   );
   const requiredOfViewer = requiredOf(event.attendance);
+  // The shape decides what attending looks like here (#6098): no check-in
+  // for a calendar-only or time-TBD event, no roster, points or excuses on
+  // one that's on the calendar only, and never on now for a dated one.
+  const shows = eventPageShows(event);
   const phase = eventPagePhase(
     event.start_time,
     event.end_time,
     event.check_in_opens_minutes,
     now.getTime(),
+    event,
   );
+  const nowPill = eventNowPill(event, now);
+  // The roll call (#6288) is the roster below, the one list of who's
+  // invited: Take roll call brings it up with everyone showing.
+  const rosterTakes = shows.roster && canDecideExcuses && !eventGone;
+  const rosterShown = rosterTakes && phase !== "upcoming";
+  const takeRollCall = () => {
+    setRollCallOpened((count) => count + 1);
+    scrollRef.current?.scrollTo({
+      // Under the pinned back row, as a focused field is kept.
+      y: Math.max(
+        0,
+        (rosterY.current ?? 0) -
+          pinnedBackClearance(tokens) -
+          tokens.spacing.md,
+      ),
+      animated: true,
+    });
+  };
+  const points = shows.points ? event.point_value : 0;
 
   return (
     // Around the shell, not inside it: a provider in the body would fold the
@@ -292,31 +327,41 @@ export default function EventDetailsScreen() {
         }
         title={event.name}
         subtitle={[
-          formatEventWindow(event.start_time, event.end_time, now),
+          // By its days for an all-day or time-TBD event, never its stored
+          // midnights (#6098).
+          formatEventWhen(event, now),
           event.location,
         ]
           .filter(Boolean)
           .join(" · ")}
       >
-        {requiredOfViewer || event.point_value || eventNowPill(event, now) ? (
+        {requiredOfViewer || points || nowPill || shows.tentative ? (
           <View style={styles.badgeRow}>
             {/* Where it stands, first (#5777): on now, or ended today. */}
-            <EventNowPill event={event} now={now} />
+            {nowPill ? <EventNowPill event={event} now={now} /> : null}
+            {/* It might not happen (#6098): a status beside the name, in
+                the neutral hairline, never an alarm. */}
+            {shows.tentative ? (
+              <HairlineChip label={EVENT_TENTATIVE_LABEL} />
+            ) : null}
             {requiredOfViewer ? (
               // The hairline kind, as the list and the chat card draw it
               // (#4132): one look for Mandatory on every screen.
               <HairlineChip label={EVENT_PAGE_COPY.required} />
             ) : null}
-            {event.point_value ? (
-              <AccentChip label={formatPointsChip(event.point_value)} />
-            ) : null}
+            {points ? <AccentChip label={formatPointsChip(points)} /> : null}
           </View>
         ) : null}
 
         {/* While check-in is open it is the one thing to do, so its card
             leads (web's sheet lifts its Check-in row the same way). */}
-        {phase === "live" ? (
-          <CheckInCard event={event} window={window} now={now} />
+        {shows.checkIn && phase === "live" ? (
+          <CheckInCard
+            event={event}
+            window={window}
+            now={now}
+            onTakeRollCall={rosterShown ? takeRollCall : undefined}
+          />
         ) : null}
 
         {/* Details first, then the agenda, then attendance (Paul
@@ -328,20 +373,27 @@ export default function EventDetailsScreen() {
           event={event}
           now={now}
           excuse={
-            <MyExcuse
-              eventId={event.id}
-              required={requiredOfViewer}
-              start={event.start_time}
-              end={event.end_time}
-              opensMinutes={event.check_in_opens_minutes}
-              now={now}
-              startWriting={startExcuse}
-            />
+            shows.excuses ? (
+              <MyExcuse
+                eventId={event.id}
+                required={requiredOfViewer}
+                start={event.start_time}
+                end={event.end_time}
+                opensMinutes={event.check_in_opens_minutes}
+                now={now}
+                startWriting={startExcuse}
+              />
+            ) : null
           }
         />
 
-        {phase !== "live" ? (
-          <CheckInCard event={event} window={window} now={now} />
+        {shows.checkIn && phase !== "live" ? (
+          <CheckInCard
+            event={event}
+            window={window}
+            now={now}
+            onTakeRollCall={rosterShown ? takeRollCall : undefined}
+          />
         ) : null}
 
         {/* Keyed by meeting: a half-typed item, or a change still waiting
@@ -363,8 +415,9 @@ export default function EventDetailsScreen() {
 
         {/* The event's creator receives its excuses; an events:update
             holder may decide them too (§ Excuses). */}
-        {canDecideExcuses ||
-        (viewerId !== null && event.created_by === viewerId) ? (
+        {shows.excuses &&
+        (canDecideExcuses ||
+          (viewerId !== null && event.created_by === viewerId)) ? (
           <ExcuseReviewSection
             eventId={event.id}
             viewerId={viewerId}
@@ -379,7 +432,12 @@ export default function EventDetailsScreen() {
           eventId={event.id}
           audience={event.attendance}
           phase={phase}
-          canTakeAttendance={canDecideExcuses && !eventGone}
+          canTakeAttendance={rosterTakes}
+          viewerId={viewerId}
+          rollCallOpened={rollCallOpened}
+          onRosterLayout={(y) => {
+            rosterY.current = y;
+          }}
         />
 
         <EventMinutesRow eventId={event.id} eventName={event.name} />
@@ -388,7 +446,7 @@ export default function EventDetailsScreen() {
           // Every member the event invites reads these, so never "internal"
           // (#4934); labeled as web's sheet labels them.
           <DetailSection
-            label={notesLabel.toUpperCase()}
+            label={notesLabel}
             body={event.notes}
             styles={styles}
           />
@@ -469,10 +527,16 @@ function CheckInCard({
   event,
   window,
   now,
+  onTakeRollCall,
 }: {
   event: EventDetail;
   window: CheckInWindow;
   now: Date;
+  /**
+   * Take roll call, for whoever takes attendance once check-in has opened
+   * (#6288): it leads the card, and the code screen steps down under it.
+   */
+  onTakeRollCall?: () => void;
 }) {
   const { tokens } = useFrappTheme();
   const { accent, accentSubtle, accentBorder } = useChapterBranding();
@@ -487,15 +551,26 @@ function CheckInCard({
   const marked = own && !checkedInAt ? own.status : null;
   const isOpen = window.state === "open";
   const hostable = canHost && (isOpen || window.state === "upcoming");
+  // Shawn (#6288): "instead of where the check-in button is ... I just go
+  // down the list and check everyone off". Once check-in opens, and after it
+  // closes, the officer's main action is the roll call; the code is still a
+  // tap away for a room that scans.
+  const rollCall = canHost && onTakeRollCall && window.state !== "upcoming";
 
+  // An all-day event's window sits around the saver's midnights, so it says
+  // its day rather than a clock where that is true for this viewer (#6144):
+  // "Check-in opens tomorrow", "Check-in is open all day".
+  const allDay = allDayCheckInWords(event, window, now);
   const title = checkedInAt
     ? `Checked in at ${formatEventClock(checkedInAt)}`
     : marked
       ? `Marked ${statusLabel("attendance", marked).toLowerCase()}`
       : isOpen
-        ? "Check-in is open"
+        ? allDay?.openAllDay
+          ? ALL_DAY_CHECK_IN_OPEN
+          : "Check-in is open"
         : window.state === "upcoming" && window.opensAt
-          ? `Check-in opens ${formatCheckInOpens(window.opensAt, now)}`
+          ? `Check-in opens ${allDay?.opens ?? formatCheckInOpens(window.opensAt, now)}`
           : window.state === "closed"
             ? "Check-in is closed"
             : "Check-in is unavailable";
@@ -503,7 +578,7 @@ function CheckInCard({
     ? event.point_value
       ? formatPointsChip(event.point_value)
       : null
-    : isOpen && !own
+    : isOpen && !own && !allDay?.openAllDay
       ? `closes ${formatEventClock(window.closesAt)}`
       : null;
   const zone =
@@ -514,7 +589,7 @@ function CheckInCard({
   // been read (or the read is paused offline).
   const canScan = isOpen && !own && !(mine.isPending && !mine.isPaused);
   // The accent fill marks a card with something to do now.
-  const active = (isOpen && !own) || hostable;
+  const active = (isOpen && !own) || hostable || Boolean(rollCall);
   const showScan = canScan && !canHost;
   // s18 with Scan code's viewport already up: the member tapped Scan code.
   const openScanner = useCallback(
@@ -566,7 +641,46 @@ function CheckInCard({
 
       {zone ? <Text style={styles.zoneText}>{zone}</Text> : null}
 
-      {hostable ? (
+      {rollCall ? (
+        <>
+          <SheetPrimaryButton
+            label={EVENT_PAGE_COPY.takeRollCall}
+            accent={accent}
+            onAccent={tokens.color.gold.onHouse}
+            onPress={onTakeRollCall}
+          />
+          {isOpen ? (
+            <View style={styles.cardLinks}>
+              <TextAction
+                label={EVENT_PAGE_COPY.showCheckInCode}
+                color={accent}
+                onPress={() =>
+                  router.push({
+                    pathname: "/host-check-in",
+                    params: { eventId: event.id },
+                  })
+                }
+              />
+            </View>
+          ) : null}
+          {canScan ? (
+            <SelfCheckInLink
+              accent={accent}
+              pending={tap.pending}
+              message={tap.message}
+              onPress={
+                oneTap
+                  ? tap.checkIn
+                  : () =>
+                      router.push({
+                        pathname: "/check-in",
+                        params: { eventId: event.id },
+                      })
+              }
+            />
+          ) : null}
+        </>
+      ) : hostable ? (
         <>
           <SheetPrimaryButton
             label="Host check-in"
@@ -629,7 +743,7 @@ function CheckInCard({
 /**
  * The screen's loading state, on the loaded screen's own styles: the check-in
  * card's frame and header line (components.md §10). The badge row and the
- * DETAILS and NOTES sections are left out: each draws only when the
+ * Details and Notes sections are left out: each draws only when the
  * event carries one, and a placeholder for one would leave a gap when it
  * doesn't land.
  *
@@ -663,7 +777,7 @@ export function EventDetailSkeleton() {
 }
 
 /**
- * DETAILS: the event form's rows read back (`EVENT_FORM_ROWS`, the same
+ * Details: the event form's rows read back (`EVENT_FORM_ROWS`, the same
  * marks and words), as web's event page lists them, so the page reads as
  * the form that made it. When and the place are the subtitle and the points
  * a chip, so the rows here are how it repeats, who's coming and what it's
@@ -730,7 +844,7 @@ function DetailsSection({
 
   return (
     <View style={styles.section} accessibilityLabel="Details">
-      <Text style={styles.sectionLabel}>DETAILS</Text>
+      <Text style={styles.sectionLabel}>Details</Text>
       <ListPanel>
         {key ? (
           <DetailRow glyph="repeat" label={EVENT_FORM_ROW_LABELS.repeat}>
@@ -815,7 +929,7 @@ function DetailRow({
   );
 }
 
-/** DETAILS and NOTES share this shape; only the label and body differ. */
+/** Details and Notes share this shape; only the label and body differ. */
 function DetailSection({
   label,
   body,
@@ -880,6 +994,10 @@ function createStyles(tokens: SignetTokens) {
     checkInMeta: {
       color: tokens.color.text.mutedForeground,
       ...typeRole(tokens.typography.role.caption),
+    },
+    // Under the card's main button, centred like the self check-in link.
+    cardLinks: {
+      alignItems: "center",
     },
     zoneText: {
       color: tokens.color.text.mutedForeground,

@@ -751,15 +751,6 @@ const WEEKDAY_LONG = [
   "Friday",
   "Saturday",
 ] as const;
-const WEEKDAY_SHORT = [
-  "Sun",
-  "Mon",
-  "Tue",
-  "Wed",
-  "Thu",
-  "Fri",
-  "Sat",
-] as const;
 const NTH_WORDS: Record<NthWeek, string> = {
   1: "first",
   2: "second",
@@ -793,8 +784,7 @@ function joinWords(words: readonly string[]): string {
 function weekdaysPhrase(days: readonly number[]): string {
   const sorted = [...days].sort((a, b) => a - b);
   if (sorted.join(",") === "1,2,3,4,5") return "weekday";
-  if (sorted.length === 1) return WEEKDAY_LONG[sorted[0]!]!;
-  return joinWords(sorted.map((d) => WEEKDAY_SHORT[d]!));
+  return joinWords(sorted.map((d) => WEEKDAY_LONG[d]!));
 }
 
 /** "the second Tuesday", "the last Friday". */
@@ -879,7 +869,7 @@ function zonedDayNumber(instant: number, timeZone: string): number {
 }
 
 /**
- * How a structured rule says when it repeats: "Every Mon and Thu", "Every
+ * How a structured rule says when it repeats: "Every Monday and Thursday", "Every
  * other Tuesday", "Every 3 weeks on Wednesday", "Every month on the second
  * Tuesday", "Every 2 months on the 9th", "Every day". `start` (the first
  * meeting) supplies the day of the month a by-date monthly rule without

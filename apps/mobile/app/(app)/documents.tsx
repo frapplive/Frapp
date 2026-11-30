@@ -1,7 +1,15 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   AccessibilityInfo,
   Alert,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -18,36 +26,57 @@ import {
   useMarkFilterHold,
   useDocuments,
   useDocumentStars,
+  useReplaceDocumentFile,
+  useRequestDocumentVersionUploadUrl,
+  useViewerUserId,
+  useGoogleDriveStatus,
   useMemberDisplayNames,
   useSetDocumentPin,
   useSetDocumentStar,
+  useUpdateDocument,
   usePermissionList,
   useSemesters,
 } from "@repo/hooks";
 import {
   DELETE_DOCUMENT_BODY,
   DELETE_DOCUMENT_LABEL,
-  SORT_OPTIONS,
   deleteDocumentTitle,
   documentFolderHues,
-  isActiveDateFilter,
+  driveLink,
   isDriveCopy,
   isMinutesDocument,
   limitedDocumentCheck,
+  mayMoveDocument,
+  mayRenameDocument,
+  mayUploadNewVersion,
   markedItems,
+  MOVE_DOCUMENT_TITLE,
+  moveAccessNote,
+  NO_FOLDER_LABEL,
   NO_MARK_FILTER,
   tierRows,
   type DocumentMarkFilter,
   type DocumentSort,
   type FileKind,
 } from "@repo/hooks/document-library";
+import { nearScrollEnd, useRenderWindow } from "@repo/hooks/use-render-window";
+import {
+  ScreenScrollWatchProvider,
+  type ScreenScroll,
+} from "@/lib/floating-chrome";
 import {
   buildFolderTree,
-  folderLevel,
-  folderPlace,
   liftMarkedFolders,
   type FolderTreeNode,
 } from "@repo/hooks/document-folder-tree";
+import {
+  documentFilterRows,
+  type DocumentDatePreset,
+} from "@repo/hooks/document-filter-rows";
+import {
+  clearFilters as clearFilterRows,
+  filtersOn,
+} from "@repo/hooks/filter-rows";
 import { describeLoadFailure, errorCopy } from "@repo/hooks/error-copy";
 import { SignetTokens } from "@repo/theme/signet";
 import { can, SECTION_NAMES } from "@repo/validation";
@@ -58,34 +87,23 @@ import {
   UploadDocumentSheet,
   type PendingDocumentUpload,
 } from "@/components/documents/upload-document-sheet";
-import {
-  Chip,
-  ChipRow,
-  FilterChips,
-  MenuChip,
-  SearchField,
-  type FilterChip,
-} from "@/components/filter-chips";
+import { Chip, SearchField } from "@/components/filter-chips";
+import { ActiveFilterChips, FilterSheet } from "@/components/filter-sheet";
 import {
   DocumentActionsSheet,
   type DocumentActionsTarget,
 } from "@/components/documents/document-actions-sheet";
-import { PinGlyph, StarGlyph } from "@/components/documents/document-glyphs";
 import {
   LIMITED_LABEL,
   LimitedMark,
 } from "@/components/documents/limited-mark";
 import { MarkedCards } from "@/components/documents/marked-cards";
-import { DocumentTiles } from "@/components/documents/document-tiles";
-import { ListLayoutToggle } from "@/components/list-layout-toggle";
-import {
-  BackGlyph,
-  DisclosureGlyph,
-  ForwardGlyph,
-} from "@/components/control-glyphs";
+import { DocumentMarks } from "@/components/documents/document-marks";
+import { DriveFolderRow } from "@/components/documents/drive-folder-row";
+import { MoreGlyph, SlidersGlyph } from "@/components/control-glyphs";
 import { OptionSheet } from "@/components/option-sheet";
-import { useListLayout } from "@/lib/list-layout";
-import { useChapterBranding } from "@/lib/chapter-branding";
+import { confirmAlert } from "@/lib/minutes/meetings-on";
+import { RenameDocumentSheet } from "@/components/documents/rename-document-sheet";
 import {
   ListRow,
   ListRowSkeleton,
@@ -106,6 +124,7 @@ import {
 } from "@repo/validation";
 import {
   MINUTES_SPOKEN_KIND,
+  documentActionsHint,
   documentMeta,
   documentOpenHint,
   selectDocumentFolders,
@@ -113,6 +132,12 @@ import {
   type MobileDocument,
 } from "@/lib/more/documents";
 import { shareDocumentFile } from "@/lib/more/document-file";
+import {
+  canPickFiles,
+  pickDocumentFile,
+  pickDocumentPhoto,
+  uploadDocumentVersion,
+} from "@/lib/more/document-upload";
 import { firstParam } from "@/lib/route-params";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
@@ -127,7 +152,7 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * member with one chapter gets their real library even when the mobile client
  * has no `active_chapter_id` claim to read (no membership on the token yet,
  * or a hook-off incident — #805 itself is closed). Rendering "no chapter
- * selected" over that would contradict the folder chips sitting above it, and
+ * selected" over that would contradict the library sitting under it, and
  * point at a picker that would not change the outcome. A member who genuinely
  * has no resolvable chapter gets a `400` instead, which the error state covers.
  *
@@ -139,9 +164,9 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * starred). On All with no search or filter, PINNED and then STARRED cards
  * (`components/documents/marked-cards.tsx`) sit above the list, folders and
  * files together, as web's cards do. Anywhere else the same tiers lead the
- * list. The folder chips run pinned, then starred, then the rest, each
- * wearing its pin or star. A long press on a chip, a card or a row opens the
- * actions sheet (`components/documents/document-actions-sheet.tsx`): Star for
+ * list, and the filter sheet's Folder row lists pinned, then starred, then
+ * the rest. A long press on a card or a row, or the ⋯ on an open folder's
+ * heading, opens the actions sheet (`components/documents/document-actions-sheet.tsx`): Star for
  * everyone, Pin for the chapter for `chapter_docs:manage`.
  *
  * ## Upload, for whoever may
@@ -165,25 +190,28 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * The screen reads the chapter's whole library once (`GET /v1/documents`
  * with no `search` or `folder`) and runs web's library logic over it
  * (`@repo/hooks/document-library`, the module `/documents` imports): the
- * folder chip, then a typo-tolerant search over title, description,
+ * folder, then a typo-tolerant search over title, description,
  * uploader, folder and type, the Uploaded by and Date added filters, and the
  * order, Name A–Z by default as on web. A File type filter (PDF, Word,
  * Slides, Spreadsheet, Image, Other) reads each file's declared type or its
  * stored extension, and search finds those words too. Pinned and Starred
- * toggles (#4290) keep marked files, either when both are on. All of it is local, so a keystroke or
- * a chip re-ranks what is in hand, offline too. Web's custom date range is
+ * (#4290) keep marked files, either when both are on. All of it is local, so a
+ * keystroke or a pick re-ranks what is in hand, offline too. Web's custom date range is
  * not offered: a phone date picker is a native module that waits for a store
  * build.
  *
- * Each filter is its own chip in one row under the folders (#5278, Paul
- * 2026-11-17: "sort and filter on mobile, it just sucks"), as Google Drive's
- * Type, People and Modified chips are on a phone: Type, Uploaded by and Date
- * added each open their choices in a sheet (`OptionSheet`) and name the pick
- * once set; Starred and Pinned toggle in place; Clear leads the row while
- * anything is set. The order is across from the count over the list ("Name
- * A–Z ⌄"), as Files, Drive and Dropbox put theirs, and opens its own sheet.
- * Until then all of it sat behind a "Sort & filter" chip at the far end of the
- * folder row, opening a panel of five chip rows.
+ * One Filters chip beside the search opens one sheet (`FilterSheet`,
+ * #5569, from Paul's screen-by-screen critique: two chip rows that ran off
+ * the edge, four sheets and a List | Grid switch before the first file). It
+ * lists Folder, then web's Filter menu in its order and words, built once in
+ * `@repo/hooks/document-filter-rows`: Uploaded by, Date added, File type,
+ * Pinned and starred, then Sort apart. What is on shows as removable chips
+ * under the search (`ActiveFilterChips`), and the list's heading names the
+ * folder it is in, as Files and Google Drive keep theirs behind one control.
+ * Until then each filter was its own chip in a row under a row of folder
+ * chips (#5278), and the order its own sheet over the list; before that, a
+ * "Sort & filter" chip opened a panel of five chip rows. The List | Grid
+ * switch (#4175) went with them: the rows carry what the tiles did.
  *
  * ## Delete, for whoever may
  *
@@ -242,11 +270,14 @@ export default function DocumentsScreen() {
   const openOnMinutes =
     firstParam(params[DOCUMENTS_TYPE_PARAM]) === MINUTES_TYPE_PARAM_VALUE;
 
-  const [folder, setFolder] = useState<string | null>(null);
+  // The folder the list is narrowed to, held with the chapter it was picked
+  // in, as `pendingFor` is, so a chapter switch opens the new one on All.
+  const [folderPick, setFolderPick] = useState<{
+    chapterId: string | null;
+    name: string | null;
+  }>({ chapterId: null, name: null });
   const [search, setSearch] = useState("");
   const [openingId, setOpeningId] = useState<string | null>(null);
-  // List or Grid (#4175), kept on this phone, its switch on the title row.
-  const layout = useListLayout("documents");
   const [openFailed, setOpenFailed] = useState(false);
   // The upload the sheet closed on, drawn as the list's first row until the
   // filed document arrives in the list's order (`UploadDocumentSheet` §
@@ -260,6 +291,10 @@ export default function DocumentsScreen() {
   const uploadSheetRef = useRef<BottomSheetModal>(null);
   const canUpload = can("chapter_docs:upload", usePermissionList());
   const chapterId = useActiveChapterId();
+  const folder =
+    folderPick.chapterId === (chapterId ?? null) ? folderPick.name : null;
+  const setFolder = (name: string | null) =>
+    setFolderPick({ chapterId: chapterId ?? null, name });
   const pendingUpload =
     pendingFor.chapterId === (chapterId ?? null) ? pendingFor.upload : null;
   const setPendingUpload = (
@@ -284,7 +319,7 @@ export default function DocumentsScreen() {
   const deferredSearch = useDeferredValue(search.trim());
   const [sort, setSort] = useState<DocumentSort>("name");
   const [pickedUploader, setPickedUploader] = useState<string | null>(null);
-  const [datePreset, setDatePreset] = useState<"semester" | "30d" | null>(null);
+  const [datePreset, setDatePreset] = useState<DocumentDatePreset | null>(null);
   const [kind, setKind] = useState<FileKind | null>(() =>
     openOnMinutes ? "minutes" : null,
   );
@@ -294,12 +329,8 @@ export default function DocumentsScreen() {
   // A file starred or pinned from the sheet while one of them is on stays in
   // the list until the filter changes, rather than vanishing (#4290).
   const { held, hold } = useMarkFilterHold(markFilter);
-  // The filter and sort sheets (#5278): one tap on a chip or the sort
-  // control, one pick in the sheet.
-  const typeSheetRef = useRef<BottomSheetModal>(null);
-  const uploaderSheetRef = useRef<BottomSheetModal>(null);
-  const dateSheetRef = useRef<BottomSheetModal>(null);
-  const sortSheetRef = useRef<BottomSheetModal>(null);
+  // The one filter sheet (#5569): folder, filters and order together.
+  const filterSheetRef = useRef<BottomSheetModal>(null);
   const [deletingIds, setDeletingIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -315,7 +346,8 @@ export default function DocumentsScreen() {
     message: string;
   } | null>(null);
   const canManage = can("chapter_docs:manage", usePermissionList());
-  const { accent, accentOnPrimary } = useChapterBranding();
+  // A folder's long press, spoken: Star, and Pin for an officer.
+  const folderHint = canManage ? "Star or pin" : "Star or unstar";
 
   // Pins and stars (#3934). A star moves on the tap and settles on the
   // server's answer (`useSetDocumentStar`); a pin moves once the server has it.
@@ -330,6 +362,19 @@ export default function DocumentsScreen() {
     chapterId: string | null;
     message: string;
   } | null>(null);
+  // A new version of a file (#6055): each row a version is going onto spins
+  // while it uploads, as `deletingIds` does, and each file's failure is held
+  // with its chapter, so one upload starting or landing never clears
+  // another's.
+  const viewerId = useViewerUserId();
+  const requestVersionUpload = useRequestDocumentVersionUploadUrl();
+  const replaceFile = useReplaceDocumentFile();
+  const [versioningIds, setVersioningIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [versionFailures, setVersionFailures] = useState<
+    ReadonlyMap<string, { chapterId: string | null; message: string }>
+  >(() => new Map());
   const starredFolders = useMemo(
     () => new Set(starsQuery.data?.folder_ids ?? []),
     [starsQuery.data],
@@ -349,6 +394,12 @@ export default function DocumentsScreen() {
     () => selectDocumentFolders(foldersQuery.data),
     [foldersQuery.data],
   );
+  // The Google Drive folder's row (officers), as on web: over a folder sync
+  // made, or at the top of Documents for the connected folder itself when
+  // its list leaves this officer out or the first pass hasn't made it yet,
+  // so Disconnect never depends on seeing the folder.
+  const driveConnection = useGoogleDriveStatus({ enabled: canManage }).data
+    ?.connection;
   // Each row's tile wears its folder's hue, as web's rows do (#5576,
   // `documentFolderHues`): a hue names a folder, never a state.
   const folderHue = useMemo(
@@ -407,6 +458,29 @@ export default function DocumentsScreen() {
     () => (showCards ? visible : tierRows(visible, starredDocuments)),
     [visible, showCards, starredDocuments],
   );
+  // A page of rows at a time (#6088): mounting one per file before the
+  // screen painted is what kept a chapter with a few hundred on a blank
+  // list. The next page is drawn as the reader nears the end of the shell's
+  // scroll, and a new folder, search, filter or order starts over.
+  const listKey = JSON.stringify([folder, deferredSearch, sort, filters]);
+  const rowWindow = useRenderWindow(rows, listKey);
+  const { showMore } = rowWindow;
+  // One page per growth of the content: the scroll reports every 16 ms, and
+  // several reports before the new rows lay out would add several pages.
+  // Forgotten with each new list, whose first page may lay out at the very
+  // height the last growth was asked at, and would then never grow.
+  const grownAt = useRef(-1);
+  useEffect(() => {
+    grownAt.current = -1;
+  }, [listKey]);
+  const watchScroll = useCallback(
+    (scroll: ScreenScroll) => {
+      if (scroll.content === grownAt.current || !nearScrollEnd(scroll)) return;
+      grownAt.current = scroll.content;
+      showMore();
+    },
+    [showMore],
+  );
   const cards = useMemo(
     () =>
       markedItems({
@@ -419,125 +493,43 @@ export default function DocumentsScreen() {
     [documents, folders, visible, starredFolders, starredDocuments],
   );
   /*
-    The folders as a tree (#5337, Shawn's pick of option C), the way web's
-    rail draws them (`document-folder-tree.ts`): a folder named by its path
-    sits under its parent and reads its own name. A sideways chip row can't
-    indent, so the chips show one level at a time and step in and out, as the
-    Files app and Google Drive's phone app walk a tree. The top level runs
-    pinned, then starred, then the rest (#3934), each marked folder bringing
-    what is under it.
+    The folders as a tree (#5337), the way web's rail draws them
+    (`document-folder-tree.ts`): pinned, then starred, then the rest (#3934),
+    each folder followed by those under it. The Folder row of the filter
+    sheet lists them in that order by their whole name ("Rush / 2024"), so a
+    deep folder reads where it lives and its search finds any part of the
+    path (#5569: the chip row that stepped through the tree is gone).
   */
-  const folderForest = useMemo(() => {
+  const folderOptions = useMemo(() => {
     const tiers = liftMarkedFolders(
       buildFolderTree(folders),
       (entry) => !!entry.pinned_at,
       (entry) => starredFolders.has(entry.id),
     );
-    return [...tiers.pinned, ...tiers.starred, ...tiers.rest];
-  }, [folders, starredFolders]);
+    const flat: { value: string; label: string }[] = [];
+    const walk = (nodes: FolderTreeNode<(typeof folders)[number]>[]) => {
+      for (const node of nodes) {
+        flat.push({ value: node.folder.name, label: node.folder.name });
+        walk(node.children);
+      }
+    };
+    walk([...tiers.pinned, ...tiers.starred, ...tiers.rest]);
+    // A folder renamed, deleted or hidden while it is open stays a choice,
+    // as a kept uploader or type does, so its chip names it and takes it off
+    // rather than reading "Folder: " or vanishing with the list narrowed.
+    if (folder !== null && !flat.some((option) => option.value === folder)) {
+      flat.push({ value: folder, label: folder });
+    }
+    return flat;
+  }, [folders, starredFolders, folder]);
   const folderNames = useMemo(
     () => new Set(folders.map((entry) => entry.name)),
     [folders],
   );
-  const chipLevel = useMemo(
-    () => folderLevel(folderForest, folder),
-    [folderForest, folder],
-  );
-  /*
-    A folder chip: its own name, its marks before it, and a chevron after it
-    when it holds folders, so a tap that steps in is expected. A long press
-    opens the folder's Star and Pin sheet (#3934); a folder both pinned and
-    starred wears both marks.
-  */
-  function folderChip(
-    node: FolderTreeNode<(typeof folders)[number]>,
-    back = false,
-  ): FilterChip {
-    const entry = node.folder;
-    const on = folder === entry.name;
-    const holdsFolders =
-      !back && node.children.length > 0 && node !== chipLevel.level;
-    /*
-      A pinned or starred folder lifted to the top row, away from the folder
-      it sits in, says which folder that is ("Flyers · 2024"), so two
-      "Flyers" read apart, as web's rail and both apps' cards do (#5337).
-    */
-    const where =
-      !back && chipLevel.level === null && node.parentName
-        ? node.parentName
-        : null;
-    const label = where
-      ? `${node.label} · ${folderPlace(where, folderNames).label}`
-      : node.label;
-    const marked =
-      !!entry.pinned_at || starredFolders.has(entry.id) || !!entry.who_can_see;
-    const mark = back ? (
-      <BackGlyph color={tokens.color.text.mutedForeground} size={14} />
-    ) : marked ? (
-      <View style={styles.marks}>
-        {entry.who_can_see ? (
-          <LimitedMark
-            color={on ? accentOnPrimary : tokens.color.text.mutedForeground}
-          />
-        ) : null}
-        {entry.pinned_at ? (
-          <PinGlyph color={on ? accentOnPrimary : accent} on size={14} />
-        ) : null}
-        {starredFolders.has(entry.id) ? (
-          <StarGlyph color={on ? accentOnPrimary : accent} on size={14} />
-        ) : null}
-      </View>
-    ) : undefined;
-    return {
-      value: entry.name,
-      label,
-      mark,
-      trailing: holdsFolders ? (
-        <ForwardGlyph
-          color={on ? accentOnPrimary : tokens.color.text.mutedForeground}
-          size={14}
-        />
-      ) : undefined,
-      accessibilityLabel: back
-        ? `Back to ${node.label}`
-        : [
-            node.label,
-            where ? `in ${where}` : null,
-            holdsFolders ? "holds folders" : null,
-          ]
-            .filter(Boolean)
-            .join(", ") || undefined,
-      onLongPress: () => openActions(folderTarget(entry)),
-      longPressLabel: canManage ? "Star or pin" : "Star or unstar",
-    };
-  }
-  /*
-    At the top: All, then the top-level folders. Inside a folder that holds
-    others: a chip back to the level above (All at the top), the folder
-    itself, then its folders, so its own files stay one tap away.
-  */
-  const folderChips: FilterChip[] = chipLevel.level
-    ? [
-        chipLevel.up
-          ? folderChip(chipLevel.up, true)
-          : {
-              value: null,
-              label: "All",
-              mark: (
-                <BackGlyph
-                  color={tokens.color.text.mutedForeground}
-                  size={14}
-                />
-              ),
-              accessibilityLabel: "Back to All",
-            },
-        folderChip(chipLevel.level),
-        ...chipLevel.items.map((node) => folderChip(node)),
-      ]
-    : [
-        { value: null, label: "All" },
-        ...chipLevel.items.map((node) => folderChip(node)),
-      ];
+  // The folder the list is narrowed to, for its heading's ⋯ (Star and Pin).
+  const openFolder = folder
+    ? (folders.find((entry) => entry.name === folder) ?? null)
+    : null;
 
   const markFailed =
     markFailure && markFailure.chapterId === (chapterId ?? null)
@@ -567,6 +559,17 @@ export default function DocumentsScreen() {
     };
   }
 
+  // What a file's long press holds, spoken (#5563): the sheet's own rows.
+  function documentHint(doc: MobileDocument): string {
+    const target = documentTarget(doc);
+    return documentActionsHint({
+      canPin: canManage,
+      canRename: !!target.canRename,
+      canMove: !!target.canMove,
+      canDelete: canManage && !target.fromDrive && !target.minutes,
+    });
+  }
+
   function documentTarget(doc: MobileDocument) {
     return {
       kind: "document" as const,
@@ -575,8 +578,128 @@ export default function DocumentsScreen() {
       pinned: !!doc.pinned_at,
       starred: starredDocuments.has(doc.id),
       fromDrive: isDriveCopy(doc),
+      driveUrl: driveLink(doc),
       minutes: isMinutesDocument(doc),
+      canUploadVersion: mayUploadNewVersion(doc, viewerId, {
+        uploads: canUpload,
+        manages: canManage,
+      }),
+      canRename: mayRenameDocument(doc, viewerId, { manages: canManage }),
+      canMove: mayMoveDocument(doc, viewerId, {
+        manages: canManage,
+        folders: foldersQuery.data === undefined ? null : folders,
+      }),
+      folder: doc.folder ?? null,
     };
+  }
+
+  /*
+    Rename and Move to folder (#5563), from a file's long-press sheet. Rename
+    is its own sheet, mounted per file so it opens on that file's name; Move
+    is the folder pick, an option sheet whose pick moves the file at once, as
+    the Files app's Move does. A refusal comes back in the server's words.
+  */
+  const updateDocument = useUpdateDocument();
+  const [renameTarget, setRenameTarget] =
+    useState<DocumentActionsTarget | null>(null);
+  const [moveTarget, setMoveTarget] = useState<DocumentActionsTarget | null>(
+    null,
+  );
+  const moveSheetRef = useRef<BottomSheetModal>(null);
+  useEffect(() => {
+    if (moveTarget) moveSheetRef.current?.present();
+  }, [moveTarget]);
+  const moveOptions = useMemo(
+    () => [
+      { value: null, label: NO_FOLDER_LABEL },
+      ...folders.map((entry) => ({ value: entry.name, label: entry.name })),
+    ],
+    [folders],
+  );
+
+  async function moveDocument(
+    target: DocumentActionsTarget,
+    to: string | null,
+  ) {
+    const from = target.folder ?? null;
+    if (to === from) return;
+    // Said before the move, as the spec asks: who sees it changes with its
+    // folder's list (`spec/behavior/chapter-docs.md` § Rename and move).
+    const doc = documents.find((row) => row.id === target.id);
+    const note = doc ? moveAccessNote(doc, folders, from, to) : null;
+    if (
+      note &&
+      !(await confirmAlert({
+        title: `Move to ${to ?? NO_FOLDER_LABEL}?`,
+        body: note,
+        confirmLabel: "Move",
+      }))
+    ) {
+      return;
+    }
+    try {
+      await updateDocument.mutateAsync({ id: target.id, folder: to });
+      AccessibilityInfo.announceForAccessibility(
+        `Moved “${target.name}” to ${to ?? NO_FOLDER_LABEL.toLowerCase()}.`,
+      );
+    } catch (caught) {
+      Alert.alert(
+        "Couldn't move the file",
+        errorCopy(caught, "Try again in a moment.", {
+          serverWritesForMembers: true,
+        }),
+      );
+    }
+  }
+
+  /**
+   * Upload a new version (#6055): the system file picker (Photos on a build
+   * without it), then the picked file goes onto this same document, which
+   * keeps its name, folder, who can see it, pin and stars.
+   */
+  async function uploadVersion(target: DocumentActionsTarget) {
+    const failedIn = chapterId ?? null;
+    const setFailure = (message: string | null) =>
+      setVersionFailures((current) => {
+        const next = new Map(current);
+        if (message === null) next.delete(target.id);
+        else next.set(target.id, { chapterId: failedIn, message });
+        return next;
+      });
+    setFailure(null);
+    const picked = canPickFiles()
+      ? await pickDocumentFile()
+      : await pickDocumentPhoto();
+    if (picked.status === "cancelled") return;
+    if (picked.status === "refused") {
+      setFailure(picked.reason);
+      return;
+    }
+    setVersioningIds((current) => new Set(current).add(target.id));
+    const result = await uploadDocumentVersion(picked.image, {
+      requestUploadUrl: ({ filename, content_type, size_bytes }) =>
+        requestVersionUpload.mutateAsync({
+          id: target.id,
+          filename,
+          content_type,
+          size_bytes,
+        }),
+      replace: (body) => replaceFile.mutateAsync({ id: target.id, ...body }),
+    });
+    setVersioningIds((current) => {
+      const next = new Set(current);
+      next.delete(target.id);
+      return next;
+    });
+    if (result.status === "uploaded") {
+      AccessibilityInfo.announceForAccessibility(
+        `A new version of “${target.name}” is in the library.`,
+      );
+      return;
+    }
+    setFailure(
+      `Couldn't upload a new version of “${target.name}”. ${result.reason}`,
+    );
   }
 
   // `mutateAsync`, not `mutate` with per-call callbacks: TanStack runs a
@@ -631,30 +754,20 @@ export default function DocumentsScreen() {
   }
 
   const uploader = applied.uploader;
-  const dateActive = isActiveDateFilter(applied.date, semesterKnown);
-  const filterCount =
-    (uploader !== null ? 1 : 0) +
-    (dateActive ? 1 : 0) +
-    (kind !== null ? 1 : 0) +
-    (markFilter.pinned ? 1 : 0) +
-    (markFilter.starred ? 1 : 0);
   const deleteFailed =
     deleteFailure && deleteFailure.chapterId === (chapterId ?? null)
       ? deleteFailure.message
       : null;
+  const versionFailed = [...versionFailures].filter(
+    ([, failure]) => failure.chapterId === (chapterId ?? null),
+  );
 
-  // The empty state's way out (web's Clear filters): the search too.
+  // The empty state's way out (web's Clear filters): the search too, and
+  // the folder stays, as web's does. Read off the sheet's rows, so a row
+  // added there is cleared here too.
   function clearFilters() {
     setSearch("");
-    clearFilterChips();
-  }
-
-  // The chip row's Clear (#5278): the filters it holds, not what was typed.
-  function clearFilterChips() {
-    setPickedUploader(null);
-    setDatePreset(null);
-    setKind(null);
-    setMarkFilter(NO_MARK_FILTER);
+    clearFilterRows(narrowing);
   }
 
   // The latest tap's number, and whether a share sheet is already up.
@@ -831,7 +944,7 @@ export default function DocumentsScreen() {
     if (rows.length === 0 && !pendingRow) {
       // Empty-states plan rule 7: one line where the rows would be. A search
       // or filter that matched nothing says so and offers the way out: inside
-      // a folder chip, widening to every folder (the search and filters
+      // a folder, widening to every folder (the search and filters
       // stay); otherwise clearing them, as web's Clear filters does.
       // Uploading lives on the screen's + (writing.md § Chapter Documents).
       // The Minutes filter alone, where the Minutes screen and a minutes
@@ -842,13 +955,12 @@ export default function DocumentsScreen() {
         kind === "minutes" &&
         !folder &&
         !deferredSearch &&
-        uploader === null &&
-        !dateActive &&
-        !markFilter.pinned &&
-        !markFilter.starred
+        narrowing.length === 1
       ) {
         return (
-          <InlineNote>No minutes yet. Posted minutes are filed here.</InlineNote>
+          <InlineNote>
+            No minutes yet. Posted minutes are filed here.
+          </InlineNote>
         );
       }
       if (filtering) {
@@ -866,12 +978,7 @@ export default function DocumentsScreen() {
           <InlineNote
             action={{
               label:
-                deferredSearch &&
-                uploader === null &&
-                !dateActive &&
-                kind === null &&
-                !markFilter.pinned &&
-                !markFilter.starred
+                deferredSearch && narrowing.length === 0
                   ? "Clear search"
                   : "Clear filters",
               onPress: clearFilters,
@@ -888,34 +995,10 @@ export default function DocumentsScreen() {
         </InlineNote>
       );
     }
-    if (layout === "grid") {
-      return (
-        <>
-          {/* The upload in flight stays a row, heading the tiles. */}
-          {pendingRow ? <ListSection>{pendingRow}</ListSection> : null}
-          <DocumentTiles
-            rows={rows}
-            isStarred={(id) => starredDocuments.has(id)}
-            isLimited={isLimited}
-            busyIds={
-              new Set(
-                [...deletingIds, openingId].filter(
-                  (id): id is string => id !== null,
-                ),
-              )
-            }
-            deletingIds={deletingIds}
-            actionsLabel={canManage ? "Star, pin or delete" : "Star or unstar"}
-            onOpen={(doc) => void open(doc)}
-            onActions={(doc) => openActions(documentTarget(doc))}
-          />
-        </>
-      );
-    }
     return (
       <ListSection>
         {pendingRow}
-        {rows.map((row) => (
+        {rowWindow.shown.map((row) => (
           <ListRow
             key={row.doc.id}
             leading={
@@ -927,30 +1010,23 @@ export default function DocumentsScreen() {
             // Only the row being opened, or deleted, shows it. The others
             // stay as they are and take a tap, which moves the spinner to
             // them (`open`).
-            busy={row.doc.id === openingId || deletingIds.has(row.doc.id)}
+            busy={
+              row.doc.id === openingId ||
+              versioningIds.has(row.doc.id) ||
+              deletingIds.has(row.doc.id)
+            }
             onPress={() => void open(row.doc)}
             // Star for everyone; Pin and Delete for `chapter_docs:manage`
             // (#3934). The row's pin or star shows in its label's tail.
             onLongPress={() => openActions(documentTarget(row.doc))}
-            longPressLabel={
-              canManage ? "Star, pin or delete" : "Star or unstar"
-            }
+            longPressLabel={documentHint(row.doc)}
             trailing={
-              row.doc.pinned_at ||
-              starredDocuments.has(row.doc.id) ||
-              isLimited(row.doc) ? (
-                <View style={styles.marks}>
-                  {isLimited(row.doc) ? (
-                    <LimitedMark color={tokens.color.text.mutedForeground} />
-                  ) : null}
-                  {row.doc.pinned_at ? (
-                    <PinGlyph color={accent} on size={14} />
-                  ) : null}
-                  {starredDocuments.has(row.doc.id) ? (
-                    <StarGlyph color={accent} on size={14} />
-                  ) : null}
-                </View>
-              ) : undefined
+              <DocumentMarks
+                limited={isLimited(row.doc)}
+                fromDrive={isDriveCopy(row.doc)}
+                pinned={!!row.doc.pinned_at}
+                starred={starredDocuments.has(row.doc.id)}
+              />
             }
             accessibilityValue={
               [
@@ -968,268 +1044,268 @@ export default function DocumentsScreen() {
     );
   }
 
-  const kindLabel = kinds.find((option) => option.value === kind)?.label;
-  const uploaderLabel = uploaders.find(
-    (option) => option.value === uploader,
-  )?.label;
-  const dateOptions = [
-    { value: null, label: "Any time" },
-    // Offered once the archives have loaded, as on web.
-    ...(semesterKnown ? [{ value: "semester", label: "This semester" }] : []),
-    { value: "30d", label: "Last 30 days" },
-  ];
-  const dateLabel = dateActive
-    ? dateOptions.find((option) => option.value === datePreset)?.label
-    : undefined;
-  const sortLabel =
-    SORT_OPTIONS.find((option) => option.value === sort)?.label ?? "Name A–Z";
-  const anyFilter = filterCount > 0;
-
   /*
-    The filters, each a chip that names what it holds (#5278), as Google
-    Drive's Type, People and Modified chips do on a phone: a tap opens the
-    choices in a sheet, a pick applies and closes. Starred and Pinned stay
-    toggles (#4290). Lit while set; Clear leads the row once anything is.
+    One Filters chip beside the search, opening one sheet (#5569, Paul's
+    critique of two clipped chip rows and four sheets): Folder, then web's
+    Filters menu in its order and words (`documentFilterRows`), Sort apart,
+    as Files and Google Drive keep theirs behind one control. What is on
+    shows as removable chips under the search.
   */
-  const filterRow = (
-    <ChipRow scroll>
-      {anyFilter ? (
-        <Chip
-          accessibilityRole="button"
-          accessibilityState={{}}
-          accessibilityLabel="Clear filters"
-          label="Clear"
-          on={false}
-          onPress={clearFilterChips}
-        />
-      ) : null}
-      {kinds.length > 0 ? (
-        <MenuChip
-          name="Type"
-          value={kindLabel}
-          hint="Opens the file types."
-          onPress={() => typeSheetRef.current?.present()}
-        />
-      ) : null}
-      {uploaders.length > 0 ? (
-        <MenuChip
-          name="Uploaded by"
-          value={uploaderLabel}
-          hint="Opens who uploaded files."
-          onPress={() => uploaderSheetRef.current?.present()}
-        />
-      ) : null}
-      <MenuChip
-        name="Date added"
-        value={dateLabel}
-        hint="Opens date ranges."
-        onPress={() => dateSheetRef.current?.present()}
-      />
-      {(
-        [
-          ["starred", "Starred", StarGlyph],
-          ["pinned", "Pinned", PinGlyph],
-        ] as const
-      ).map(([key, label, Glyph]) => {
-        const on = markFilter[key];
-        return (
+  const filterRows = documentFilterRows({
+    folder: { options: folderOptions, value: folder, onChange: setFolder },
+    uploader: {
+      options: uploaders,
+      value: uploader,
+      onChange: setPickedUploader,
+    },
+    date: { value: datePreset, semesterKnown, onChange: setDatePreset },
+    kind: { options: kinds, value: kind, onChange: setKind },
+    marks: { value: markFilter, onChange: setMarkFilter },
+    sort: { value: sort, onChange: setSort },
+  });
+  const filterCount = filtersOn(filterRows).length;
+  // The filters that narrow the list beyond its folder, for the empty state.
+  const narrowing = filtersOn(filterRows).filter((row) => row.key !== "folder");
+  const listTitle = folder ?? "All documents";
+  const listCount = documentsQuery.isSuccess
+    ? `${visible.length} ${visible.length === 1 ? "document" : "documents"}`
+    : null;
+
+  return (
+    <ScreenScrollWatchProvider value={watchScroll}>
+      <ScreenShell
+        back={BACK_TO_YOU}
+        refresh={refresh}
+        createAction={
+          canUpload
+            ? {
+                label: "Upload document",
+                hint: "Opens a sheet to upload a file or a photo to the library.",
+                onPress: () => uploadSheetRef.current?.present(),
+              }
+            : undefined
+        }
+        title={SECTION_NAMES.resources}
+      >
+        <View style={styles.searchLine}>
+          <View style={styles.searchField}>
+            <SearchField
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search documents"
+              accessibilityLabel="Search documents"
+              searchGlyph
+            />
+          </View>
           <Chip
-            key={key}
-            accessibilityRole="togglebutton"
-            accessibilityState={{ checked: on }}
-            label={label}
-            on={on}
-            onPress={() =>
-              setMarkFilter((prev) => ({ ...prev, [key]: !prev[key] }))
+            accessibilityRole="button"
+            accessibilityState={{}}
+            accessibilityLabel={
+              filterCount > 0 ? `Filters, ${filterCount} on` : "Filters"
             }
+            accessibilityHint="Opens the folder, filters and order."
+            label={filterCount > 0 ? `Filters · ${filterCount}` : "Filters"}
             mark={
-              <Glyph
-                color={on ? accentOnPrimary : tokens.color.text.muted}
-                on={on}
+              <SlidersGlyph
+                color={
+                  filterCount > 0
+                    ? tokens.color.text.foreground
+                    : tokens.color.text.mutedForeground
+                }
                 size={14}
               />
             }
+            on={filterCount > 0}
+            quiet
+            onPress={() => filterSheetRef.current?.present()}
           />
-        );
-      })}
-    </ChipRow>
-  );
+        </View>
+        <ActiveFilterChips filters={filterRows} />
 
-  return (
-    <ScreenShell
-      back={BACK_TO_YOU}
-      refresh={refresh}
-      createAction={
-        canUpload
-          ? {
-              label: "Upload document",
-              hint: "Opens a sheet to upload a file or a photo to the library.",
-              onPress: () => uploadSheetRef.current?.present(),
-            }
-          : undefined
-      }
-      title={SECTION_NAMES.resources}
-      headerAction={<ListLayoutToggle screen="documents" />}
-    >
-      <SearchField
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Search documents"
-        accessibilityLabel="Search documents"
-        searchGlyph
-      />
+        {openFailed ? (
+          <Text style={styles.errorNote}>
+            That document couldn&apos;t be opened. Try again in a moment.
+          </Text>
+        ) : null}
+        {starsQuery.isError ? (
+          <Text accessibilityLiveRegion="polite" style={styles.errorNote}>
+            Couldn&apos;t load your stars. Pull down to try again.
+          </Text>
+        ) : null}
+        {markFailed ? (
+          <Text accessibilityLiveRegion="polite" style={styles.errorNote}>
+            {markFailed}
+          </Text>
+        ) : null}
+        {deleteFailed ? (
+          <Text accessibilityLiveRegion="polite" style={styles.errorNote}>
+            {deleteFailed}
+          </Text>
+        ) : null}
+        {versionFailed.map(([id, failure]) => (
+          <Text
+            key={id}
+            accessibilityLiveRegion="polite"
+            style={styles.errorNote}
+          >
+            {failure.message}
+          </Text>
+        ))}
 
-      {folders.length > 0 ? (
-        <FilterChips
-          // A new row for each level, so it starts at its back chip rather
-          // than keeping the scroll the last level was at (#5337).
-          key={chipLevel.level?.folder.name ?? "top"}
-          accessibilityLabel="Filter by folder"
-          scroll
-          selected={folder}
-          onSelect={setFolder}
-          chips={folderChips}
-        />
-      ) : null}
-      {filterRow}
-
-      {openFailed ? (
-        <Text style={styles.errorNote}>
-          That document couldn&apos;t be opened. Try again in a moment.
-        </Text>
-      ) : null}
-      {starsQuery.isError ? (
-        <Text accessibilityLiveRegion="polite" style={styles.errorNote}>
-          Couldn&apos;t load your stars. Pull down to try again.
-        </Text>
-      ) : null}
-      {markFailed ? (
-        <Text accessibilityLiveRegion="polite" style={styles.errorNote}>
-          {markFailed}
-        </Text>
-      ) : null}
-      {deleteFailed ? (
-        <Text accessibilityLiveRegion="polite" style={styles.errorNote}>
-          {deleteFailed}
-        </Text>
-      ) : null}
-
-      {showCards &&
-      !documentsQuery.isPending &&
-      !(documentsQuery.isError && documentsQuery.data === undefined) ? (
-        <MarkedCards
-          pinned={cards.pinned}
-          starred={cards.starred}
-          folderNames={folderNames}
-          isStarred={(item) =>
-            item.kind === "folder"
-              ? starredFolders.has(item.folder.id)
-              : starredDocuments.has(item.doc.id)
-          }
-          isLimited={(item) =>
-            item.kind === "folder"
-              ? !!item.folder.who_can_see
-              : isLimited(item.doc)
-          }
-          openingId={openingId}
-          deletingIds={deletingIds}
-          actionsLabel={canManage ? "Star, pin or delete" : "Star or unstar"}
-          onOpenFolder={setFolder}
-          onOpenDocument={(doc) => void open(doc)}
-          onActions={(item) =>
-            openActions(
+        {showCards &&
+        !documentsQuery.isPending &&
+        !(documentsQuery.isError && documentsQuery.data === undefined) ? (
+          <MarkedCards
+            pinned={cards.pinned}
+            starred={cards.starred}
+            folderNames={folderNames}
+            isStarred={(item) =>
               item.kind === "folder"
-                ? folderTarget(item.folder)
-                : documentTarget(item.doc),
+                ? starredFolders.has(item.folder.id)
+                : starredDocuments.has(item.doc.id)
+            }
+            isLimited={(item) =>
+              item.kind === "folder"
+                ? !!item.folder.who_can_see
+                : isLimited(item.doc)
+            }
+            openingId={openingId}
+            deletingIds={deletingIds}
+            actionsLabel={(item) =>
+              item.kind === "folder" ? folderHint : documentHint(item.doc)
+            }
+            onOpenFolder={setFolder}
+            onOpenDocument={(doc) => void open(doc)}
+            onActions={(item) =>
+              openActions(
+                item.kind === "folder"
+                  ? folderTarget(item.folder)
+                  : documentTarget(item.doc),
+              )
+            }
+          />
+        ) : null}
+
+        {canManage ? (
+          <DriveFolderRow
+            folder={
+              folder
+                ? folders.find((entry) => entry.name === folder)
+                : driveConnection &&
+                    !folders.some(
+                      (entry) =>
+                        entry.drive_folder_id === driveConnection.folder_id,
+                    )
+                  ? {
+                      name: driveConnection.folder_name,
+                      drive_folder_id: driveConnection.folder_id,
+                    }
+                  : undefined
+            }
+          />
+        ) : null}
+        {/*
+          The list's heading names what it holds, as web's does: All
+          documents, or the folder it is narrowed to, with the count. Inside a
+          folder its ⋯ opens the folder's Star and Pin, which the folder chips'
+          long press held until #5569.
+        */}
+        <View style={styles.listHeader}>
+          {/* Shrinks, so a long synced path wraps and the ⋯ stays on screen. */}
+          <View style={styles.listTitle}>
+            <SectionHeader count={listCount}>{listTitle}</SectionHeader>
+          </View>
+          {openFolder?.who_can_see ? (
+            // The lock the folder's chip wore (#5216), said aloud here.
+            <View
+              accessible
+              accessibilityLabel={LIMITED_LABEL}
+              style={styles.headingMark}
+            >
+              <LimitedMark color={tokens.color.text.mutedForeground} />
+            </View>
+          ) : null}
+          {openFolder ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${openFolder.name} actions`}
+              accessibilityHint={folderHint}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              onPress={() => openActions(folderTarget(openFolder))}
+              style={({ pressed }) => (pressed ? styles.pressed : null)}
+            >
+              <MoreGlyph color={tokens.color.text.mutedForeground} size={20} />
+            </Pressable>
+          ) : null}
+        </View>
+        {renderList()}
+
+        <FilterSheet
+          ref={filterSheetRef}
+          title="Filter documents"
+          filters={filterRows}
+          showLabel={`Show ${visible.length} ${visible.length === 1 ? "document" : "documents"}`}
+        />
+
+        <DocumentActionsSheet
+          ref={actionsSheetRef}
+          target={actionsTarget}
+          canManage={canManage}
+          onToggleStar={(target) => void toggleStar(target)}
+          onTogglePin={(target) => void togglePin(target)}
+          onDelete={(target) => confirmDelete(target.id, target.name)}
+          onUploadVersion={(target) => void uploadVersion(target)}
+          onRename={setRenameTarget}
+          onMove={setMoveTarget}
+          // The Drive app when it's installed (its links are universal
+          // links), the browser otherwise.
+          onOpenInDrive={(url) =>
+            void Linking.openURL(url).catch(() =>
+              Alert.alert("Couldn't open Google Drive."),
             )
           }
         />
-      ) : null}
 
-      {/* The count and, across from it, the order (#5278), as Files, Drive
-          and Dropbox put "Name ↑" over their lists: one tap opens the sort. */}
-      <View style={styles.listHeader}>
-        <SectionHeader>
-          {documentsQuery.isSuccess
-            ? `${visible.length} ${visible.length === 1 ? "document" : "documents"}`
-            : "Documents"}
-        </SectionHeader>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Sort: ${sortLabel}`}
-          accessibilityHint="Opens the sort orders."
-          hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-          onPress={() => sortSheetRef.current?.present()}
-          style={({ pressed }) => [
-            styles.sortControl,
-            pressed ? styles.pressed : null,
-          ]}
-        >
-          <Text style={styles.sortLabel}>{sortLabel}</Text>
-          <DisclosureGlyph
-            color={tokens.color.text.mutedForeground}
-            size={14}
-            direction="down"
-          />
-        </Pressable>
-      </View>
-      {renderList()}
-
-      <OptionSheet
-        ref={sortSheetRef}
-        title="Sort by"
-        options={SORT_OPTIONS}
-        selected={sort}
-        onSelect={(value) => setSort((value as DocumentSort | null) ?? "name")}
-      />
-      <OptionSheet
-        ref={typeSheetRef}
-        title="File type"
-        options={[{ value: null, label: "Any type" }, ...kinds]}
-        selected={kind}
-        onSelect={(value) => setKind(value as FileKind | null)}
-      />
-      <OptionSheet
-        ref={uploaderSheetRef}
-        title="Uploaded by"
-        options={[{ value: null, label: "Anyone" }, ...uploaders]}
-        selected={uploader}
-        onSelect={setPickedUploader}
-      />
-      <OptionSheet
-        ref={dateSheetRef}
-        title="Date added"
-        options={dateOptions}
-        selected={dateActive ? datePreset : null}
-        onSelect={(value) => setDatePreset(value as "semester" | "30d" | null)}
-      />
-
-      <DocumentActionsSheet
-        ref={actionsSheetRef}
-        target={actionsTarget}
-        canManage={canManage}
-        onToggleStar={(target) => void toggleStar(target)}
-        onTogglePin={(target) => void togglePin(target)}
-        onDelete={(target) => confirmDelete(target.id, target.name)}
-      />
-
-      {canUpload ? (
-        <UploadDocumentSheet
-          // A new sheet per chapter: a kept draft belongs to the chapter it
-          // was started in, and a retry the sheet holds after a failed
-          // confirm names a path minted under the chapter it was sent from.
-          key={chapterId ?? "no-chapter"}
-          ref={uploadSheetRef}
-          folders={folders}
-          initialFolder={folder}
-          onUploaded={uploaded}
-          onPending={setPendingUpload}
-          // Kept past this screen (#4593): going back and coming here again
-          // opens Upload on the draft left in it.
-          keptDraft="documents-upload"
+        <OptionSheet
+          ref={moveSheetRef}
+          title={MOVE_DOCUMENT_TITLE}
+          options={moveOptions}
+          selected={moveTarget?.folder ?? null}
+          searchPlaceholder="Find a folder"
+          onSelect={(value) => {
+            if (moveTarget) void moveDocument(moveTarget, value);
+          }}
+          onDismiss={() => setMoveTarget(null)}
         />
-      ) : null}
-    </ScreenShell>
+        {renameTarget ? (
+          <RenameDocumentSheet
+            key={renameTarget.id}
+            name={renameTarget.name}
+            onSubmit={async (title) => {
+              await updateDocument.mutateAsync({ id: renameTarget.id, title });
+            }}
+            onClosed={() => setRenameTarget(null)}
+          />
+        ) : null}
+
+        {canUpload ? (
+          <UploadDocumentSheet
+            // A new sheet per chapter: a kept draft belongs to the chapter it
+            // was started in, and a retry the sheet holds after a failed
+            // confirm names a path minted under the chapter it was sent from.
+            key={chapterId ?? "no-chapter"}
+            ref={uploadSheetRef}
+            folders={folders}
+            initialFolder={folder}
+            onUploaded={uploaded}
+            onPending={setPendingUpload}
+            // Kept past this screen (#4593): going back and coming here again
+            // opens Upload on the draft left in it.
+            keptDraft="documents-upload"
+          />
+        ) : null}
+      </ScreenShell>
+    </ScreenScrollWatchProvider>
   );
 }
 
@@ -1250,28 +1326,30 @@ function DocumentTile({ doc, hue }: { doc: MobileDocument; hue: string }) {
 
 function createStyles(tokens: SignetTokens) {
   return StyleSheet.create({
-    // On the count's baseline: the caption carries a top margin, which
-    // centring would split.
-    listHeader: {
-      flexDirection: "row",
-      alignItems: "baseline",
-      justifyContent: "space-between",
-    },
-    sortControl: {
+    // The search takes the line; the Filters chip keeps its own width.
+    searchLine: {
       flexDirection: "row",
       alignItems: "center",
-      gap: tokens.spacing.xs,
+      gap: tokens.spacing.sm,
     },
-    sortLabel: {
-      ...typeRole(tokens.typography.role.caption),
-      color: tokens.color.text.mutedForeground,
+    searchField: {
+      flex: 1,
+    },
+    // The ⋯ on the heading's line, at its end.
+    listHeader: {
+      flexDirection: "row",
+      alignItems: "flex-end",
+      gap: tokens.spacing.sm,
+    },
+    listTitle: {
+      flex: 1,
+      minWidth: 0,
+    },
+    headingMark: {
+      paddingBottom: tokens.spacing.xs,
     },
     pressed: {
       opacity: 0.7,
-    },
-    marks: {
-      flexDirection: "row",
-      gap: tokens.spacing.xs,
     },
     errorNote: {
       ...typeRole(tokens.typography.role.caption),

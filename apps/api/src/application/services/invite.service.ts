@@ -22,6 +22,8 @@ import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.inte
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
+import { SCHOOL_REPOSITORY } from '#domain/repositories/school.repository.interface';
+import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 import { Invite } from '#domain/entities/invite.entity';
 import type { Role } from '#domain/entities/role.entity';
 import {
@@ -49,6 +51,7 @@ import { ActivationService } from './activation.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
 import { EMAIL_PROVIDER } from '#domain/adapters/email.interface';
 import type { IEmailProvider } from '#domain/adapters/email.interface';
+import { EMAIL_SEND_CONCURRENCY, mapWithConcurrency } from './email-send-pool';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
@@ -57,13 +60,17 @@ import {
 } from '../../infrastructure/email/invite-link.util';
 import {
   assertHttpsJoinOrigin,
-  chapterTextMark,
   dedupeEmails,
   EVERYONE_ROLE_NAME,
   MEMBER_JOINED_AUDIENCE,
   needsBaseRole,
+  POSSIBLE_EXISTING_MEMBER_CODE,
 } from '@repo/validation';
-import { orgHidingGreekLettersIn } from '@repo/org-archetypes';
+import { chapterCardMarkText } from '#domain/utils/chapter-card-mark';
+import {
+  findPossibleExistingMember,
+  possibleExistingMemberMessage,
+} from '#domain/utils/possible-existing-member';
 
 /**
  * What an invite is for, read without using it up (#3352). Only what the
@@ -73,8 +80,8 @@ export interface InvitePreview {
   chapter_name: string;
   university: string;
   /**
-   * The chapter's text mark, resolved by `chapterTextMark` after the org
-   * override in `preview`. The rule clients read is the `mark_text`
+   * The chapter's text mark, resolved by `chapterCardMarkText`, which
+   * applies the org override first. The rule clients read is the `mark_text`
    * description on `InvitePreviewResponseDto` (invite.dto.ts).
    */
   mark_text: string | null;
@@ -257,35 +264,6 @@ export interface BulkEmailInviteResult {
   failed: string[];
 }
 
-/**
- * Resend's default rate limit is low (2 requests/second on the standard
- * tier), and a bulk invite can carry up to 50 addresses (`BulkEmailInviteDto`).
- * Firing all of them as one `Promise.all` would send up to 50 concurrent
- * requests and turn a healthy provider into a wall of spurious 429s reported
- * back as address failures. A small worker pool keeps genuine delivery
- * failures distinguishable from self-inflicted rate-limiting.
- */
-const EMAIL_SEND_CONCURRENCY = 2;
-
-async function mapWithConcurrency<T, R>(
-  items: T[],
-  limit: number,
-  fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = new Array(items.length);
-  let cursor = 0;
-  async function worker(): Promise<void> {
-    while (cursor < items.length) {
-      const index = cursor++;
-      results[index] = await fn(items[index]);
-    }
-  }
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, worker),
-  );
-  return results;
-}
-
 /** The emailed-invite ceiling's refusal (429), on top of its sentence. */
 export const INVITE_EMAIL_LIMIT_CODE = 'invite.email_daily_limit';
 
@@ -333,6 +311,7 @@ export class InviteService {
     private readonly config: ConfigService,
     private readonly legalAcceptance: LegalAcceptanceService,
     private readonly rbac: RbacService,
+    @Inject(SCHOOL_REPOSITORY) private readonly schoolRepo: ISchoolRepository,
   ) {}
 
   private prepareInviteData(
@@ -1165,19 +1144,10 @@ export class InviteService {
       this.resolveRedeemRole(invite),
     ]);
     if (!chapter) return null;
-    // An organization that never displays its letters (FIJI) keeps them off
-    // the card even when the chapter's stored switch was never turned off, as
-    // for one created before its org profile knew to (#3421). The match reads
-    // the organization's name inside the chapter's ("Phi Gamma Delta Tau
-    // Nu"), the override web's nav crest and mobile's Chat home also apply.
-    // Done here rather than on the card so every client gets it.
-    const branding = orgHidingGreekLettersIn(chapter.name)
-      ? { ...chapter.branding, show_greek_letters: false }
-      : chapter.branding;
     const preview: InvitePreview = {
       chapter_name: chapter.name,
       university: chapter.university,
-      mark_text: chapterTextMark(branding)?.text ?? null,
+      mark_text: chapterCardMarkText(chapter),
       accent_color: chapter.accent_color,
       invited_by: inviter?.display_name ?? null,
       role: shownInviteRole(role),
@@ -1240,11 +1210,20 @@ export class InviteService {
    * not accepted the current Terms must tick it, or the join is refused with
    * `legal.acceptance_required` and the token is left unconsumed. A user who
    * already accepted this version joins without it.
+   *
+   * `existingMemberCheck` is the join screens' "Already a member?" (#5775):
+   * when set, a chapter member who looks like the caller under another account
+   * (`findPossibleExistingMember`) refuses the join with 409
+   * `invite.possible_existing_member`, before the token is claimed, and the
+   * screen offers signing in another way or joining anyway, which redeems
+   * again without it. `verifiedEmail` is the caller's address as Supabase Auth
+   * verified it (`verifiedEmailOf`), never one the client names.
    */
   async redeem(
     token: string,
     userId: string,
     acceptTerms = false,
+    existingMemberCheck: { verifiedEmail: string | null } | null = null,
   ): Promise<{ chapterId: string; memberId: string }> {
     const invite = await this.findLiveInvite(token);
 
@@ -1290,6 +1269,24 @@ export class InviteService {
     // and a refusal leaves it for an officer to revoke.
     const { roleIds, refusal } = await this.resolveRedeemRoles(invite);
     if (refusal) throw inviteRoleOutOfReach();
+
+    // Last before the claim, so every refusal above answers with what is
+    // actually wrong, and a warning leaves the token for "Join as a new
+    // member" (#5775).
+    if (existingMemberCheck) {
+      const message = await this.possibleExistingMember(
+        userId,
+        invite.chapter_id,
+        chapter?.name ?? 'this chapter',
+        existingMemberCheck.verifiedEmail,
+      );
+      if (message) {
+        throw new ConflictException({
+          code: POSSIBLE_EXISTING_MEMBER_CODE,
+          message,
+        });
+      }
+    }
 
     // A chapter link (#3353) is never claimed: the next person joins with it
     // too. Turning it off sets `used_at`, which `findLiveInvite` refuses.
@@ -1359,6 +1356,59 @@ export class InviteService {
     // told "welcome.email joined" or "A new member joined".
 
     return { chapterId: invite.chapter_id, memberId: member.id };
+  }
+
+  /**
+   * The "Already a member?" line for a caller who may be in the chapter under
+   * another account (#5775), or null. A warning, not a gate: when the members
+   * can't be read, the join goes ahead as it did before the check existed. The
+   * line names the member and the chapter, nothing else, and only the person
+   * joining reads it.
+   */
+  private async possibleExistingMember(
+    userId: string,
+    chapterId: string,
+    chapterName: string,
+    verifiedEmail: string | null,
+  ): Promise<string | null> {
+    try {
+      const [joiner, members] = await Promise.all([
+        this.userRepo.findById(userId),
+        this.memberRepo.findChapterMemberIdentities(chapterId),
+      ]);
+      const ids = members.map((m) => m.user_id);
+      // Sign-in addresses always (they tell a member's stand-in name from a
+      // real one); school addresses only when there is a verified one to match.
+      const [contacts, schoolEmails] = await Promise.all([
+        this.userRepo.findContactsByIds(ids),
+        verifiedEmail
+          ? this.schoolRepo.findLiveVerifiedEmailsByUsers(ids)
+          : Promise.resolve(new Map<string, string[]>()),
+      ]);
+      const signInEmail = new Map(contacts.map((c) => [c.id, c.email]));
+      const match = findPossibleExistingMember(
+        {
+          display_name: joiner?.display_name ?? null,
+          email: joiner?.email ?? null,
+          verified_email: verifiedEmail,
+        },
+        members.map((m) => ({
+          user_id: m.user_id,
+          display_name: m.display_name,
+          email: signInEmail.get(m.user_id) ?? null,
+          school_emails: schoolEmails.get(m.user_id) ?? [],
+        })),
+      );
+      return match ? possibleExistingMemberMessage(match, chapterName) : null;
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'invite-redeem-existing-member-check-failed',
+        message: 'Could not check for an existing member; joining anyway',
+        error,
+      });
+      return null;
+    }
   }
 
   /**

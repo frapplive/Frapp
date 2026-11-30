@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,15 +9,20 @@ import { InlineNote, InlineNoteAction } from "@/components/shared/inline-note";
 import { SearchGlyph } from "@/components/documents/resources-glyphs";
 import { FOCUS_RING_OFFSET } from "@/components/ui/focus";
 import { DocumentRow } from "@/components/documents/document-row";
+import type { DocumentRefile } from "@/components/documents/document-refile";
 import type { ChapterDocument } from "@/components/documents/document-types";
-import { DocumentFilterMenu } from "@/components/documents/document-filters";
+import { DateRangeDialog } from "@/components/documents/date-range-dialog";
+import { ActiveFilterChips, FilterMenu } from "@/components/shared/filter-menu";
 import {
-  NO_DOCUMENT_FILTERS,
+  dateFilterLabel,
+  isActiveDateFilter,
   type DocumentFilters,
   type DocumentSort,
+  type FileKind,
   type LibraryDocument,
 } from "@repo/hooks/document-library";
-import type { FilterOption } from "@/components/shared/filter-chip";
+import { documentFilterRows } from "@repo/hooks/document-filter-rows";
+import type { FilterRowOption } from "@repo/hooks/filter-rows";
 import { SectionLabel } from "@/components/shared/section-label";
 import {
   dashboardToolbarSearchClassName,
@@ -28,6 +33,8 @@ import type { SubscriptionGate } from "@/components/shared/subscription-gate";
 import type { DocumentMarks } from "@/components/documents/use-document-marks";
 import { useKeepFocus } from "@/components/documents/use-keep-focus";
 import { DocumentRowsSkeleton } from "@/components/documents/documents-skeleton";
+import { MoreRowsSentinel } from "@/components/shared/more-rows-sentinel";
+import { useRenderWindow } from "@repo/hooks/use-render-window";
 
 export type DocumentListState =
   "offline" | "loading" | "error" | "empty" | "ready";
@@ -63,9 +70,13 @@ export function DocumentList({
   onHoldRow,
   isLimited,
   canSetAccess,
+  canUploadVersion,
   onSetAccess,
+  refile,
   folderPicker,
+  folderLine,
   folderHue,
+  revealId = null,
 }: {
   listState: DocumentListState;
   /** The failed read behind `listState === "error"`, for its wording. */
@@ -83,10 +94,11 @@ export function DocumentList({
   filters: DocumentFilters;
   /** The chapter's semester archives have loaded. */
   semesterKnown: boolean;
-  setFilters: (filters: DocumentFilters) => void;
-  uploaders: readonly FilterOption[];
+  /** Applies what changes over the latest filters. */
+  setFilters: (patch: Partial<DocumentFilters>) => void;
+  uploaders: readonly FilterRowOption[];
   /** The File type choices: groups some document is in (`kindOptions`). */
-  kinds: readonly FilterOption[];
+  kinds: readonly { value: FileKind; label: string }[];
   sort: DocumentSort;
   setSort: (sort: DocumentSort) => void;
   /** Clears the search and every filter, leaving the folder and the order. */
@@ -119,19 +131,85 @@ export function DocumentList({
   isLimited?: (doc: ChapterDocument) => boolean;
   /** The member may set who can see this file. */
   canSetAccess?: (doc: ChapterDocument) => boolean;
+  /** The member may upload a new version of this file (#6055). */
+  canUploadVersion?: (doc: ChapterDocument) => boolean;
   /** Opens Who can see for a file. */
   onSetAccess?: (doc: ChapterDocument) => void;
+  /**
+   * Rename and Move to folder (#5563): who may do which to a file, and what
+   * opens each question. Absent rows get neither.
+   */
+  refile?: DocumentRefile;
   /**
    * The folder control the page draws at the toolbar's start where the page
    * is too narrow for its folder rail (#5576).
    */
   folderPicker?: ReactNode;
+  /**
+   * Under the toolbar: a synced Google Drive folder's state line and its ⋯
+   * (`drive-folder-line.tsx`), when the folder on screen is one.
+   */
+  folderLine?: ReactNode;
   /** The hue a file's tile wears, by its folder (#5576). */
   folderHue: (folder: string | null) => string;
+  /**
+   * The document the viewer is showing, whose row is drawn wherever it sits
+   * so closing the viewer can hand focus back to it (#6088).
+   */
+  revealId?: string | null;
 }) {
   // Starring a file inside a folder or a search moves its row to the head of
   // the list; this keeps focus on the Star that moved it (#3934).
   const { rootRef, remember } = useKeepFocus<HTMLElement>();
+  // A page of rows at a time (#6088), the next drawn as the reader nears
+  // the end; a new folder, search, filter or order starts over.
+  // The row whose Star or Pin was just pressed stays drawn wherever its new
+  // place is, so `useKeepFocus` finds it; the viewer's document likewise.
+  const [markedRowId, setMarkedRowId] = useState<string | null>(null);
+  // Date added's Custom range… asks for its dates in a dialog (#6272).
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const custom = filters.date?.preset === "custom" ? filters.date : null;
+  /*
+    The rows phone Documents draws (`documentFilterRows`), Folder left to the
+    rail, in the one `FilterMenu` every web list filters with (#6272,
+    `components.md` § 13 Filter bar).
+  */
+  const filterRows = documentFilterRows({
+    folder: null,
+    uploader: {
+      options: uploaders,
+      value: filters.uploader,
+      onChange: (uploader) => setFilters({ uploader }),
+    },
+    date: {
+      value: filters.date?.preset ?? null,
+      semesterKnown,
+      onChange: (preset) =>
+        setFilters({ date: preset ? { preset } : null }),
+      custom: {
+        label:
+          custom && isActiveDateFilter(custom) ? dateFilterLabel(custom) : null,
+        onPick: () => setRangeOpen(true),
+      },
+    },
+    kind: {
+      options: kinds,
+      value: filters.kind,
+      onChange: (kind) => setFilters({ kind }),
+    },
+    marks: {
+      value: filters.marks,
+      onChange: (marks) => setFilters({ marks }),
+    },
+    sort: { value: sort, onChange: setSort },
+  });
+  const rowWindow = useRenderWindow(
+    visible,
+    JSON.stringify([activeFolder, deferredSearch, filters, sort]),
+    {
+      reveal: ({ doc }) => doc.id === markedRowId || doc.id === revealId,
+    },
+  );
   return (
     // Its own container (#4022): the rows break on the list's width, which
     // the folder rail and, beside chat, the chat panel both take from.
@@ -182,9 +260,10 @@ export function DocumentList({
         */}
         {/*
           One line (#5576): the folder (where the page has no room for its
-          rail), the search, and one Filters menu holding everything that
-          narrows or orders the list, as Google Drive and Dropbox keep theirs,
-          so the files start right under it.
+          rail), the search, and the one Filter menu holding everything that
+          narrows or orders the list (#6272), as Google Drive and Dropbox keep
+          theirs, so the files start right under it. What's on shows as chips
+          under it.
         */}
         <div className="flex w-full items-center gap-2 @md:w-auto">
           {folderPicker}
@@ -202,18 +281,21 @@ export function DocumentList({
               placeholder="Search titles, people, folders"
             />
           </div>
-          <DocumentFilterMenu
-            filters={filters}
-            semesterKnown={semesterKnown}
-            setFilters={setFilters}
-            uploaders={uploaders}
-            kinds={kinds}
-            sort={sort}
-            setSort={setSort}
-            onClear={() => setFilters(NO_DOCUMENT_FILTERS)}
-          />
+          <FilterMenu filters={filterRows} thing="documents" />
         </div>
       </div>
+      <div className="empty:hidden pt-2">
+        <ActiveFilterChips filters={filterRows} />
+      </div>
+      <DateRangeDialog
+        open={rangeOpen}
+        range={custom}
+        onApply={(range) =>
+          setFilters({ date: { preset: "custom", ...range } })
+        }
+        onClose={() => setRangeOpen(false)}
+      />
+      {folderLine}
       {/*
         Above the rows and whatever state replaces them, as backwork's is: a
         search that finds nothing past the cap is exactly when it matters.
@@ -344,39 +426,61 @@ export function DocumentList({
             `denseListClassName`; the Directory lane extracted them when it
             became the third and fourth copy of the same string.
           */
-          <ul className={denseListClassName}>
-            {visible.map(({ doc, uploader }) => {
-              const props = {
-                doc,
-                uploader,
-                hue: folderHue(doc.folder),
-                gate,
-                deleting: deletingIds.has(doc.id),
-                starred: marks.isStarred({ kind: "document", id: doc.id }),
-                pinBusy: marks.pinBusy,
-                onOpen,
-                onDelete,
-                onToggleStar: (row: ChapterDocument) => {
-                  onHoldRow?.(row.id);
-                  remember(`star:${row.id}`);
-                  marks.toggleStar({ kind: "document", id: row.id }, row.title);
-                },
-                onTogglePin: (row: ChapterDocument) => {
-                  onHoldRow?.(row.id);
-                  remember(`pin:${row.id}`);
-                  void marks.setPinned(
-                    { kind: "document", id: row.id },
-                    row.title,
-                    !row.pinned_at,
-                  );
-                },
-                limited: isLimited?.(doc) ?? false,
-                onSetAccess:
-                  onSetAccess && canSetAccess?.(doc) ? onSetAccess : undefined,
-              };
-              return <DocumentRow key={doc.id} {...props} />;
-            })}
-          </ul>
+          <>
+            <ul className={denseListClassName}>
+              {rowWindow.shown.map(({ doc, uploader }) => {
+                const props = {
+                  doc,
+                  uploader,
+                  hue: folderHue(doc.folder),
+                  gate,
+                  deleting: deletingIds.has(doc.id),
+                  starred: marks.isStarred({ kind: "document", id: doc.id }),
+                  pinBusy: marks.pinBusy,
+                  onOpen,
+                  onDelete,
+                  onToggleStar: (row: ChapterDocument) => {
+                    onHoldRow?.(row.id);
+                    setMarkedRowId(row.id);
+                    remember(`star:${row.id}`);
+                    marks.toggleStar(
+                      { kind: "document", id: row.id },
+                      row.title,
+                    );
+                  },
+                  onTogglePin: (row: ChapterDocument) => {
+                    onHoldRow?.(row.id);
+                    setMarkedRowId(row.id);
+                    remember(`pin:${row.id}`);
+                    void marks.setPinned(
+                      { kind: "document", id: row.id },
+                      row.title,
+                      !row.pinned_at,
+                    );
+                  },
+                  limited: isLimited?.(doc) ?? false,
+                  onSetAccess:
+                    onSetAccess && canSetAccess?.(doc)
+                      ? onSetAccess
+                      : undefined,
+                  canUploadVersion: canUploadVersion?.(doc) ?? false,
+                  onRename:
+                    refile && refile.canRename(doc)
+                      ? refile.onRename
+                      : undefined,
+                  onMove:
+                    refile && refile.canMove(doc) ? refile.onMove : undefined,
+                };
+                return <DocumentRow key={doc.id} {...props} />;
+              })}
+            </ul>
+            {rowWindow.hasMore ? (
+              <MoreRowsSentinel
+                key={rowWindow.shown.length}
+                onReach={rowWindow.showMore}
+              />
+            ) : null}
+          </>
         )}
       </div>
     </section>

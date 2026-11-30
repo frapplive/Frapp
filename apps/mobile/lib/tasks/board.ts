@@ -1,6 +1,7 @@
 /**
- * The s08 task board: narrow `GET /v1/tasks`, keep the viewer's own rows, and
- * split them into the two drawn sections.
+ * The phone's task rows: narrow `GET /v1/tasks` into `TaskRowModel`, and
+ * group the chapter's for Activity's Everyone's (`selectEveryonesTasks`,
+ * #5948; the s08 board's My tasks until it folded into Activity).
  *
  * `GET /v1/tasks` is declared in `openapi.json` with no response schema, so
  * `openapi-typescript` infers its body as `never`. Narrowed at the boundary
@@ -13,17 +14,19 @@ import { dayDelta } from "@repo/formatting";
 import {
   isSentBack,
   isTaskStatus,
-  myTasksGroup,
   readLiveTaskPhotos,
   readTaskSeries,
   type LiveTaskPhoto,
-  type MyTasksGroup,
+  type TaskExtensionSummary,
 } from "@repo/hooks";
 import {
   readFrappLinks,
   taskNeedsSignOff,
   taskSignedOffAutomatically,
+  TASK_EXTENSION_NEEDS_OFFICER,
+  TASK_EXTENSION_STATUSES,
   type FrappLink,
+  type TaskExtensionNeedsOfficer,
   type TaskProofKind,
   type TaskSeriesLine,
 } from "@repo/validation";
@@ -113,6 +116,18 @@ export interface TaskRowModel {
    * and whether it ended, or `null` for a task that doesn't repeat.
    */
   series: TaskSeriesLine | null;
+  /**
+   * A fixed deadline (#6096): never extendable, and drawn urgent (the
+   * danger red) to its assignee.
+   */
+  fixedDeadline: boolean;
+  /** Its latest request for more time (#6096), or `null` for none. */
+  extension: TaskExtensionSummary | null;
+  /**
+   * On the assignee's own task (#6096): they used 3 extensions in 30 days and
+   * can't ask again until an officer restores it.
+   */
+  extensionRequestsBlocked: boolean;
 }
 
 /** A group task's summary, as the task reads carry it (`group`). */
@@ -201,22 +216,6 @@ function toSubtasks(value: unknown): TaskRowSubtask[] {
   return rows;
 }
 
-/**
- * The board by My tasks' groups (#4295 step 5): Overdue (#5906), Today, This
- * week, Later, then No due date (#5761), by the rule web's My tasks uses
- * (`myTasksGroup`).
- */
-export interface TaskBoard {
-  groups: Record<MyTasksGroup, TaskRowModel[]>;
-  /** Rows kept after filtering — what distinguishes an empty board from a full one. */
-  total: number;
-}
-
-const EMPTY_BOARD: TaskBoard = {
-  groups: { overdue: [], today: [], week: [], later: [], none: [] },
-  total: 0,
-};
-
 /** One `GET /v1/tasks` row as the board draws it, or `null` if it can't be. */
 export function toTaskRow(row: Record<string, unknown>): TaskRowModel | null {
   const id = str(row, "id");
@@ -269,6 +268,49 @@ export function toTaskRow(row: Record<string, unknown>): TaskRowModel | null {
     group: toGroup(row.group),
     openTaskId: str(row, "open_task_id"),
     series: readTaskSeries(row.series),
+    fixedDeadline: row.fixed_deadline === true,
+    extension: readExtension(row.extension),
+    extensionRequestsBlocked: row.extension_requests_blocked === true,
+  };
+}
+
+const EXTENSION_STATUSES: readonly string[] = TASK_EXTENSION_STATUSES;
+const NEEDS_OFFICER: readonly string[] = TASK_EXTENSION_NEEDS_OFFICER;
+
+function readNeedsOfficer(
+  value: string | null,
+): TaskExtensionSummary["needs_officer"] {
+  return value && NEEDS_OFFICER.includes(value)
+    ? (value as TaskExtensionNeedsOfficer)
+    : null;
+}
+
+/**
+ * A task read's `extension` (#6096), or `null` for none or one this build
+ * can't read: a status it doesn't know, or no day asked for.
+ */
+function readExtension(value: unknown): TaskExtensionSummary | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  const id = str(record, "id");
+  const status = str(record, "status");
+  const toDueDate = str(record, "to_due_date");
+  if (!id || !status || !EXTENSION_STATUSES.includes(status) || !toDueDate) {
+    return null;
+  }
+  return {
+    id,
+    status: status as TaskExtensionSummary["status"],
+    reason: str(record, "reason") ?? "",
+    from_due_date: str(record, "from_due_date") ?? "",
+    from_due_at: str(record, "from_due_at"),
+    to_due_date: toDueDate,
+    to_due_at: str(record, "to_due_at"),
+    needs_officer: readNeedsOfficer(str(record, "needs_officer")),
+    auto_approved: record.auto_approved === true,
+    decline_reason: str(record, "decline_reason"),
+    decided_at: str(record, "decided_at"),
+    created_at: str(record, "created_at") ?? "",
   };
 }
 
@@ -308,101 +350,87 @@ function compareRows(a: RankedRow, b: RankedRow): number {
 }
 
 /**
- * The viewer's board.
- *
- * ## Why this filters by assignee
- *
- * `TaskService.list` returns the chapter's *whole* task set to a `tasks:manage`
- * holder and only the caller's own rows to everyone else, and `useTasks()`
- * deliberately takes no assignee argument (`GET /v1/tasks` accepts no query
- * parameters). s08 is drawn as a personal board, so an officer would otherwise
- * see every brother's tasks under "Semester points" and a checkbox they cannot
- * legally tap. The hook's own doc comment names this as the caller's job.
- *
- * ## `viewerUserId === null` is not "no tasks"
- *
- * It means `/v1/users/me` has not resolved yet. Returning an empty board is
- * correct here — there is no identity to filter against — but the *screen* must
- * treat it as still-loading, or every cold start flashes "No tasks assigned"
- * before the real rows arrive.
+ * Everyone's lanes on the phone (#5948 slice 3), in the order web's List
+ * draws its status groups (`tasks-board.tsx` `LIST_STATUS_ORDER`): late
+ * first, then To do, In progress, what waits on an officer's sign-off, and
+ * what was confirmed in the last week.
  */
-export function selectTaskRows(
+export const EVERYONES_TASK_LANES = [
+  "overdue",
+  "todo",
+  "in_progress",
+  "completed",
+  "confirmed",
+] as const;
+export type EveryonesTaskLane = (typeof EVERYONES_TASK_LANES)[number];
+
+export interface EveryonesTasks {
+  lanes: Record<EveryonesTaskLane, TaskRowModel[]>;
+  total: number;
+}
+
+/**
+ * The chapter's tasks by status, for Activity's Everyone's view (#5948).
+ *
+ * Every row the viewer's read holds: a `tasks:manage` holder's read is the
+ * chapter's whole board, and a member who follows tasks (#5473) reads their
+ * own and the followed ones (`everyoneOffered`). A lane is the shown status
+ * (the server's synthesized `OVERDUE` included); a finished task waits under
+ * Completed until an officer confirms it (or it needed no sign-off), then
+ * sits under Confirmed for `COMPLETED_RETENTION_DAYS`, as on My tasks.
+ */
+export function selectEveryonesTasks(
   data: unknown,
-  viewerUserId: string | null,
   now: Date,
-): TaskBoard {
-  if (!viewerUserId) return EMPTY_BOARD;
-
-  const groups: Record<MyTasksGroup, RankedRow[]> = {
+): EveryonesTasks {
+  const lanes: Record<EveryonesTaskLane, RankedRow[]> = {
     overdue: [],
-    today: [],
-    week: [],
-    later: [],
-    none: [],
+    todo: [],
+    in_progress: [],
+    completed: [],
+    confirmed: [],
   };
-
   for (const raw of records(data)) {
-    if (str(raw, "assignee_id") !== viewerUserId) continue;
     const row = toTaskRow(raw);
     if (!row) continue;
-
-    const days = dueInDays(row, now);
-
-    // A finished task stops being news. Without a retention rule the board
-    // accumulates every task the member has ever closed, and no other surface
-    // holds that history — the ledger in `spec/behavior/points.md` records the
-    // award, not the task. Canvas draws one done row and specifies no policy;
-    // this window is the PR's proposal.
-    //
-    // Only a confirmed row retires. One still waiting on an officer is still
-    // the member's business: it says so, and its box can take the completion
-    // back until it is confirmed, so it stays however old it is. A confirmed
-    // row's age runs from its confirmation (its completion where that is
-    // missing), and a row with neither timestamp readable is **kept**: the
-    // alternative is retiring a task on a timestamp this module never saw.
-    if (row.isDone && row.pointsAwarded) {
-      const sinceDone = daysSinceCompletion(
-        row.confirmedAt ?? row.completedAt,
-        now,
-      );
-      if (sinceDone !== null && sinceDone > COMPLETED_RETENTION_DAYS) continue;
+    let lane: EveryonesTaskLane;
+    if (row.isDone) {
+      const confirmed = row.pointsAwarded || rowSignedOffAutomatically(row);
+      if (confirmed) {
+        const sinceDone = daysSinceCompletion(
+          row.confirmedAt ?? row.completedAt,
+          now,
+        );
+        if (sinceDone !== null && sinceDone > COMPLETED_RETENTION_DAYS) {
+          continue;
+        }
+        lane = "confirmed";
+      } else {
+        lane = "completed";
+      }
+    } else if (row.isOverdue || row.displayStatus === "OVERDUE") {
+      lane = "overdue";
+    } else if (
+      row.displayStatus === "IN_PROGRESS" ||
+      row.storedStatus === "IN_PROGRESS"
+    ) {
+      lane = "in_progress";
+    } else {
+      lane = "todo";
     }
-
-    // Overdue, Today, This week or Later by the shared rule. Overdue has its
-    // own section above Today since #5906 (Shawn: "the stuff that's overdue
-    // should go into an overdue section not the today section"). A finished
-    // row stays where it was finished until it retires above: one finished
-    // late in Overdue, one whose day has since passed in Today.
-    const stored = isTaskStatus(row.storedStatus) ? row.storedStatus : null;
-    const shown = isTaskStatus(row.displayStatus) ? row.displayStatus : stored;
-    const group = myTasksGroup(
-      {
-        due_date: row.dueDay ?? row.dueDate,
-        due_at: row.dueAt,
-        status: shown,
-        stored_status: stored ?? undefined,
-        completed_at: row.completedAt,
-      },
-      now,
-    );
-    groups[group].push({ row, days });
+    lanes[lane].push({ row, days: dueInDays(row, now) });
   }
-
   const sorted = (rows: RankedRow[]) =>
     rows.sort(compareRows).map((entry) => entry.row);
+  const out = {
+    overdue: sorted(lanes.overdue),
+    todo: sorted(lanes.todo),
+    in_progress: sorted(lanes.in_progress),
+    completed: sorted(lanes.completed),
+    confirmed: sorted(lanes.confirmed),
+  };
   return {
-    groups: {
-      overdue: sorted(groups.overdue),
-      today: sorted(groups.today),
-      week: sorted(groups.week),
-      later: sorted(groups.later),
-      none: sorted(groups.none),
-    },
-    total:
-      groups.overdue.length +
-      groups.today.length +
-      groups.week.length +
-      groups.later.length +
-      groups.none.length,
+    lanes: out,
+    total: EVERYONES_TASK_LANES.reduce((n, lane) => n + out[lane].length, 0),
   };
 }

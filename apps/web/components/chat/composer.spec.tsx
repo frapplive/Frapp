@@ -91,6 +91,7 @@ vi.mock("@tiptap/react", async () => {
 });
 
 vi.mock("@repo/hooks", () => ({
+  useAutoplayGifs: () => true,
   useRequestChatUploadUrl: () => ({ mutateAsync: mockRequestUploadUrl }),
   useUploadSignedUrl: () => ({ mutateAsync: mockUploadSignedUrl }),
   useChapterRoster: () => ({ data: [] }),
@@ -319,10 +320,11 @@ describe("Composer slash palette (#396)", () => {
     // `findBy`, not `getBy`: the palette is a `next/dynamic` boundary now
     // (`cmdk` and a Radix Dialog are `chat-extras` under the board's `1s`
     // split), so the first open resolves a module before the dialog exists.
-    expect(await screen.findByRole("dialog")).toHaveAttribute(
-      "aria-modal",
-      "true",
-    );
+    // A cold import on a loaded CI runner can take longer than `findBy`'s
+    // default second, so it gets room.
+    expect(
+      await screen.findByRole("dialog", {}, { timeout: 5000 }),
+    ).toHaveAttribute("aria-modal", "true");
   });
 });
 
@@ -368,12 +370,12 @@ describe("Composer asks which one when a command names several", () => {
           options: [
             {
               label: "Jake Smith",
-              detail: "New · added Nov 2",
+              detail: "New · added November 2",
               args: "vote id-1",
             },
             {
               label: "Jake Smith",
-              detail: "Met · added Nov 20",
+              detail: "Met · added November 20",
               args: "vote id-2",
             },
           ],
@@ -396,7 +398,7 @@ describe("Composer asks which one when a command names several", () => {
     });
     expect(mockToast).not.toHaveBeenCalled();
     fireEvent.click(
-      within(picker).getByRole("button", { name: /Met · added Nov 20/ }),
+      within(picker).getByRole("button", { name: /Met · added November 20/ }),
     );
 
     await waitFor(() => expect(onSlashDispatch).toHaveBeenCalledTimes(2));
@@ -1492,11 +1494,11 @@ describe("Composer help and controls (#2142)", () => {
     expect(help).toHaveTextContent("/ for commands. @ to mention.");
   });
 
-  it("sends from a round 32px arrow, mobile's send (principles.md P6.5)", () => {
+  it("sends from a round Row-step arrow, mobile's send (principles.md P6.5)", () => {
     render(<Composer {...baseProps()} />);
 
     const send = screen.getByRole("button", { name: "Send message" });
-    expect(send.className).toContain("h-8");
+    expect(send.className).toContain("h-control-row");
     expect(send.className).toContain("rounded-full");
     expect(send.querySelector("svg")).not.toBeNull();
     expect(send).not.toHaveTextContent("Send");
@@ -2694,6 +2696,29 @@ describe("Composer in the audit log", () => {
     expect(
       screen.queryByText("This channel is read-only for your role."),
     ).not.toBeInTheDocument();
+  });
+});
+
+// #6006: a timed-out member reads until when, and the reason, where the
+// editor would be; the server refuses their post either way.
+describe("Composer while timed out", () => {
+  it("shows the timeout in place of the editor", () => {
+    render(
+      <Composer
+        {...baseProps({
+          canPost: true,
+          timeoutNotice: {
+            title: "You're timed out until 3:40 PM",
+            detail: "Reason: spamming",
+          },
+        })}
+      />,
+    );
+    expect(
+      screen.getByText("You're timed out until 3:40 PM"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Reason: spamming")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 });
 

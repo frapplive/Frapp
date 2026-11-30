@@ -17,7 +17,9 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  *
  * While the phone records a meeting, has paused, is uploading, or is
  * holding a recording that hasn't been uploaded, a pill floats at the top of
- * the window: a red dot and "Recording 1:02:33". A tap opens that meeting's
+ * the window: a red dot and "Recording 1:02:33". A recording kept on the
+ * phone because it can't be written out (#5289) keeps a pill too, "Recording
+ * on this phone", since it holds Record on every other meeting. A tap opens that meeting's
  * minutes, where the controls are. On the minutes screen itself the row
  * says all of this, so the pill steps aside. It is the in-app twin of what
  * the system already shows (iOS's orange microphone dot, Android's

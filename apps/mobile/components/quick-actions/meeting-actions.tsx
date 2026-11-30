@@ -32,10 +32,12 @@ import {
   SheetScrim,
   useSheetBackgroundStyle,
   useSheetClose,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
+import { canWriteOut, writeOutSettled } from "@/lib/minutes/recorder/row-view";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import { useMeetingsOn } from "@/lib/minutes/meetings-on";
 import {
@@ -81,12 +83,13 @@ const REQUEST_LIVES_MS = 8000;
  * first, as it always has.
  *
  * New minutes is offered to every member who holds `meetings:record` with
- * the module on (#5288). Record is offered where the minutes screen's own
- * Record is: the
- * chapter drafts from notes, this server can write a recording out, and this build has a microphone.
- * Recording where it can't be written out is #5289. While the phone holds a
- * recording, Record isn't offered, so a second recording is never started
- * from here; the recording's own pill opens it.
+ * the module on (#5288), and Record with it wherever this build has a
+ * microphone. Where the recording can't be written out (no drafting from
+ * notes, no transcription on this server, or a No on the AI question) it is
+ * kept on this phone to listen back to, and the notice says so (#5289).
+ * While the phone holds a recording, Record isn't offered, so a second
+ * recording is never started from here; the recording's own pill opens it
+ * (one kept on the phone keeps a pill too, saying so).
  */
 export function useMeetingQuickActions({
   confirm,
@@ -103,19 +106,21 @@ export function useMeetingQuickActions({
   const canRecord = can("meetings:record", usePermissionList());
   const ai = useAiSurfaces();
   const { state, recorder } = useMeetingRecorder();
-  // Minutes start for every officer who records them (#5288); recording
-  // still needs drafting, which is what a transcript is for (#5289 records
-  // without it).
+  // Minutes start for every officer who records them (#5288), and record
+  // wherever the phone can: written out where the server can, else kept on
+  // the phone (#5289).
   const mayStart = on && canRecord;
-  const availability = useMeetingRecorderAvailability({
-    enabled: mayStart && ai.meetingNotes && !!recorder,
-  });
+  const asksServer = mayStart && ai.meetingNotes && !!recorder;
+  const availability = useMeetingRecorderAvailability({ enabled: asksServer });
+  const writable = ai.meetingNotes && canWriteOut(availability.data ?? null);
+  // Record waits for the AI reads and the server's answer, as the minutes
+  // screen's does (`writeOutSettled`).
   const recordable =
     mayStart &&
-    ai.meetingNotes &&
     !!recorder &&
-    availability.data?.available === true &&
-    availability.data.blocked !== "chapter_off";
+    writeOutSettled(ai, asksServer ? availability : null);
+  // Settled when Record is tapped, by the server and the AI question.
+  const [onPhone, setOnPhone] = useState(false);
 
   // The calendar and the minutes are read once New minutes is asked for,
   // not with the tab bar, so a member who never takes minutes never reads
@@ -203,18 +208,20 @@ export function useMeetingQuickActions({
   /**
    * Record, from New minutes: the AI question first when it is owed
    * (§ Recording in the app), over the sheet, then the notice on the meeting
-   * the sheet had. Whether to go on, so a No leaves New minutes open with
-   * the meeting the officer picked.
+   * the sheet had. A No records on the phone rather than stopping (#5289).
    */
   async function recordFromSheet(): Promise<boolean> {
-    if (consentNeeded) {
+    let yes = true;
+    if (writable && consentNeeded) {
       try {
-        if (!(await ensureConsent())) return false;
+        yes = await ensureConsent();
       } catch {
-        return false;
+        yes = false;
       }
-      void refetchAvailability();
+      if (yes) void refetchAvailability();
     }
+    // A No on the AI question still records, kept on this phone (#5289).
+    setOnPhone(!(writable && yes));
     present("record", true);
     return true;
   }
@@ -267,7 +274,12 @@ export function useMeetingQuickActions({
     recorder.clearRefusal();
     open();
     await recorder.start(
-      { meetingId: minutes.id, eventName: minutes.eventName, maxSeconds },
+      {
+        meetingId: minutes.id,
+        eventName: minutes.eventName,
+        maxSeconds,
+        ...(onPhone ? { keepOnPhone: true as const } : {}),
+      },
       true,
     );
   }
@@ -303,6 +315,7 @@ export function useMeetingQuickActions({
           ref={noticeRef}
           maxSeconds={maxSeconds}
           subject={pick}
+          onPhone={onPhone}
           onStart={() => {
             if (choice) void startRecording(choice);
           }}
@@ -348,6 +361,7 @@ const StartMinutesSheet = forwardRef<
   const { accent, accentOnPrimary } = useChapterBranding();
   const styles = createStyles(tokens);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -368,6 +382,7 @@ const StartMinutesSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}

@@ -345,7 +345,7 @@ function EventAgendaSection({
     <View style={styles.section} accessibilityLabel="Agenda">
       {bare ? null : (
         <View style={styles.headerRow}>
-          <Text style={styles.sectionLabel}>AGENDA</Text>
+          <Text style={styles.sectionLabel}>Agenda</Text>
           {agenda.length > 0 && checkOffOpen && checkable ? (
             <Text style={styles.caption}>
               {done} of {agenda.length} done
@@ -779,7 +779,7 @@ function AgendaSuggestions({
     <View style={styles.section} accessibilityLabel="Suggested">
       <View style={styles.headerRow}>
         <Text style={styles.sectionLabel}>
-          {AGENDA_SUGGESTION_COPY.heading.toUpperCase()}
+          {AGENDA_SUGGESTION_COPY.heading}
         </Text>
         {list.aiAvailable && !list.writing ? (
           <TextAction
@@ -869,7 +869,7 @@ function EventAttachmentsSection({
   if (attachments.length === 0 && !canEdit) return null;
   return (
     <View style={styles.section} accessibilityLabel="Attachments">
-      <Text style={styles.sectionLabel}>ATTACHMENTS</Text>
+      <Text style={styles.sectionLabel}>Attachments</Text>
       <ListPanel>
         <FrappLinksEditor
           links={attachments}
@@ -888,7 +888,7 @@ function createStyles(tokens: SignetTokens, accent?: string) {
     accent ?? tokens.color.text.foreground,
   );
   return StyleSheet.create({
-    // Event details' DETAILS and NOTES sections: an eyebrow over the body.
+    // Event details' Details and Notes sections: an eyebrow over the body.
     section: {
       gap: tokens.spacing.xs,
     },

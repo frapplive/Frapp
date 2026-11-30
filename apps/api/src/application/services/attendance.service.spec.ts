@@ -74,6 +74,11 @@ describe('AttendanceService', () => {
     location: null,
     start_time: '2026-02-26T18:00:00.000Z',
     end_time: '2026-02-26T19:00:00.000Z',
+    timing: 'timed',
+    start_date: null,
+    end_date: null,
+    is_tentative: false,
+    calendar_only: false,
     point_value: 10,
     is_mandatory: false,
     recurrence_rule: null,
@@ -102,6 +107,7 @@ describe('AttendanceService', () => {
     check_in_time: '2026-02-26T18:30:00.000Z',
     excuse_reason: null,
     marked_by: null,
+    checked_in_by: null,
     created_at: '2026-02-26T18:30:00.000Z',
   };
 
@@ -114,13 +120,15 @@ describe('AttendanceService', () => {
       createMany: jest.fn(),
       update: jest.fn(),
       checkInAtomic: jest.fn(),
+      rollCallCheckInAtomic: jest.fn(),
+      undoRollCallCheckIn: jest.fn(),
     };
 
     mockEventRepo = {
       findById: jest.fn(),
       findByIds: jest.fn(),
       findByChapter: jest.fn(),
-      findCreatedBy: jest.fn(),
+      readActivityEvents: jest.fn(),
       create: jest.fn(),
       createMany: jest.fn(),
       update: jest.fn(),
@@ -133,6 +141,8 @@ describe('AttendanceService', () => {
 
     mockMemberRepo = {
       completeOnboarding: jest.fn(),
+      clearChatTimeout: jest.fn(),
+      findEndedChatTimeouts: jest.fn(),
       findById: jest.fn(),
       findByUserAndChapter: jest.fn(),
       findByChapter: jest.fn(),
@@ -679,6 +689,64 @@ describe('AttendanceService', () => {
       expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
     });
 
+    it('refuses check-in at an event on the calendar only (#6098)', async () => {
+      mockEventRepo.findById.mockResolvedValue({
+        ...baseEvent,
+        calendar_only: true,
+        point_value: 0,
+        start_time: new Date(Date.now() - 60_000).toISOString(),
+        end_time: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+
+      expect(
+        await refusalCode(service.checkIn('evt-1', 'user-1', 'ch-1')),
+      ).toBe('attendance.calendar_only');
+      await expect(
+        service.markByHand('evt-1', 'ch-1', ['user-1'], 'PRESENT', 'officer'),
+      ).rejects.toThrow(ConflictException);
+      await expect(service.mintCheckInToken('evt-1', 'ch-1')).rejects.toThrow(
+        ConflictException,
+      );
+      await expect(
+        service.reportCheckInScreen('evt-1', 'ch-1', 'officer-1', {
+          lat: 1,
+          lng: 1,
+          accuracy: 5,
+        } as never),
+      ).rejects.toThrow(ConflictException);
+      await expect(
+        service.updateStatus(
+          'evt-1',
+          'user-1',
+          'ch-1',
+          'PRESENT',
+          null,
+          'officer',
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
+    });
+
+    it('refuses check-in while the time is TBD, and marks nobody absent (#6098)', async () => {
+      mockEventRepo.findById.mockResolvedValue({
+        ...baseEvent,
+        timing: 'time_tbd',
+        start_date: '2026-02-26',
+        end_date: '2026-02-26',
+        is_mandatory: true,
+        start_time: '2026-02-26T05:00:00.000Z',
+        end_time: '2026-02-27T05:00:00.000Z',
+      });
+
+      expect(
+        await refusalCode(service.checkIn('evt-1', 'user-1', 'ch-1')),
+      ).toBe('attendance.time_tbd');
+      await expect(service.markAutoAbsent('evt-1', 'ch-1')).resolves.toEqual({
+        marked: 0,
+      });
+      expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
+    });
+
     it('should throw ConflictException when already checked in', async () => {
       const wideWindowEvent: Event = {
         ...baseEvent,
@@ -839,6 +907,224 @@ describe('AttendanceService', () => {
         new NotFoundException('Event not found'),
       );
       expect(mockAttendanceRepo.findByEvent).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('rollCallCheckIn', () => {
+    // Check-in opens at 17:50 and closes at 19:15 for `baseEvent`.
+    const during = new Date('2026-02-26T18:20:00.000Z');
+    const ticked: EventAttendance = {
+      ...baseAttendance,
+      user_id: 'u-1',
+      marked_by: 'admin-1',
+      checked_in_by: 'admin-1',
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(during);
+      mockEventRepo.findById.mockResolvedValue(baseEvent);
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+        user_id: 'u-1',
+        role_ids: [],
+      } as never);
+      mockAttendanceRepo.findByEventAndUser.mockResolvedValue(null);
+      mockAttendanceRepo.rollCallCheckInAtomic.mockResolvedValue(ticked);
+    });
+
+    afterEach(() => jest.useRealTimers());
+
+    it("checks the member in with the event's points, the officer recorded", async () => {
+      await expect(
+        service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
+      ).resolves.toEqual(ticked);
+      expect(mockAttendanceRepo.rollCallCheckInAtomic).toHaveBeenCalledWith(
+        'evt-1',
+        'u-1',
+        'ch-1',
+        during.toISOString(),
+        10,
+        'Chapter Meeting',
+        'admin-1',
+      );
+      // An untick could follow, and a withdrawn excuse is gone for good, so
+      // a pending one is left for its receiver while check-in is open.
+      expect(mockExcuseRepo.withdrawAtomic).not.toHaveBeenCalled();
+    });
+
+    it('still ticks after check-in has closed, as a mark with no check-in time', async () => {
+      jest.setSystemTime(new Date('2026-02-27T12:00:00.000Z'));
+      await expect(
+        service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
+      ).resolves.toEqual(ticked);
+      expect(mockAttendanceRepo.rollCallCheckInAtomic).toHaveBeenCalledWith(
+        'evt-1',
+        'u-1',
+        'ch-1',
+        null,
+        10,
+        'Chapter Meeting',
+        'admin-1',
+      );
+      // No untick after the close, so the excuse goes as a check-in's does.
+      expect(mockExcuseRepo.withdrawAtomic).toHaveBeenCalledWith(
+        'ch-1',
+        'evt-1',
+        'u-1',
+      );
+    });
+
+    it('leaves another status to its own change: a 409 of its own', async () => {
+      mockAttendanceRepo.findByEventAndUser.mockResolvedValue({
+        ...baseAttendance,
+        status: 'EXCUSED',
+      });
+      await expect(
+        service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
+      ).rejects.toMatchObject({
+        response: { code: 'attendance.roll_call.has_row' },
+      });
+      expect(mockAttendanceRepo.rollCallCheckInAtomic).not.toHaveBeenCalled();
+    });
+
+    it('refuses before check-in opens', async () => {
+      jest.setSystemTime(new Date('2026-02-26T17:40:00.000Z'));
+      await expect(
+        service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
+      ).rejects.toMatchObject({
+        response: { code: 'attendance.roll_call.not_open' },
+      });
+      expect(mockAttendanceRepo.rollCallCheckInAtomic).not.toHaveBeenCalled();
+    });
+
+    it("never ticks the officer's own row", async () => {
+      await expect(
+        service.rollCallCheckIn('evt-1', 'ch-1', 'admin-1', 'admin-1'),
+      ).rejects.toMatchObject({
+        response: { code: 'attendance.roll_call.self' },
+      });
+      expect(mockAttendanceRepo.rollCallCheckInAtomic).not.toHaveBeenCalled();
+    });
+
+    it("refuses a member the event's roles leave out, and an alumnus it doesn't name", async () => {
+      mockEventRepo.findById.mockResolvedValue({
+        ...baseEvent,
+        others_invited: false,
+        optional_role_ids: ['role-exec'],
+      });
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+        user_id: 'u-1',
+        role_ids: ['role-new'],
+      } as never);
+      await expect(
+        service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      mockEventRepo.findById.mockResolvedValue(baseEvent);
+      mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+        user_id: 'u-1',
+        role_ids: ['role-alumni'],
+      } as never);
+      await expect(
+        service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
+      ).rejects.toMatchObject({
+        response: { code: 'attendance.roll_call.not_invited' },
+      });
+      expect(mockAttendanceRepo.rollCallCheckInAtomic).not.toHaveBeenCalled();
+    });
+
+    it('awards nothing twice: a member with a row, or a lost race, is a 409', async () => {
+      mockAttendanceRepo.findByEventAndUser.mockResolvedValue(baseAttendance);
+      await expect(
+        service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(mockAttendanceRepo.rollCallCheckInAtomic).not.toHaveBeenCalled();
+
+      mockAttendanceRepo.findByEventAndUser.mockResolvedValue(null);
+      mockAttendanceRepo.rollCallCheckInAtomic.mockResolvedValue(null);
+      await expect(
+        service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
+      ).rejects.toMatchObject({
+        response: { code: 'attendance.already_checked_in' },
+      });
+    });
+
+    it('refuses an event that takes no attendance', async () => {
+      mockEventRepo.findById.mockResolvedValue({
+        ...baseEvent,
+        calendar_only: true,
+      });
+      await expect(
+        service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
+      ).rejects.toMatchObject({
+        response: { code: 'attendance.calendar_only' },
+      });
+    });
+  });
+
+  describe('undoRollCallCheckIn', () => {
+    const during = new Date('2026-02-26T18:20:00.000Z');
+    const ticked: EventAttendance = {
+      ...baseAttendance,
+      user_id: 'u-1',
+      marked_by: 'admin-1',
+      checked_in_by: 'admin-1',
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(during);
+      mockEventRepo.findById.mockResolvedValue(baseEvent);
+      mockAttendanceRepo.findByEventAndUser.mockResolvedValue(ticked);
+      mockAttendanceRepo.undoRollCallCheckIn.mockResolvedValue(true);
+    });
+
+    afterEach(() => jest.useRealTimers());
+
+    it("removes a tick's row and offsets its points while check-in is open", async () => {
+      await expect(
+        service.undoRollCallCheckIn('evt-1', 'ch-1', 'u-1'),
+      ).resolves.toBeUndefined();
+      expect(mockAttendanceRepo.undoRollCallCheckIn).toHaveBeenCalledWith(
+        'evt-1',
+        'u-1',
+        'ch-1',
+        'Chapter Meeting',
+      );
+    });
+
+    it('refuses once check-in has closed', async () => {
+      jest.setSystemTime(new Date('2026-02-26T19:20:00.000Z'));
+      await expect(
+        service.undoRollCallCheckIn('evt-1', 'ch-1', 'u-1'),
+      ).rejects.toMatchObject({
+        response: { code: 'attendance.roll_call.closed' },
+      });
+      expect(mockAttendanceRepo.undoRollCallCheckIn).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a member's own check-in", { ...baseAttendance, user_id: 'u-1' }],
+      ['a tick an officer changed to Late', { ...ticked, status: 'LATE' }],
+      ['no row', null],
+    ])('leaves %s alone', async (_, row) => {
+      mockAttendanceRepo.findByEventAndUser.mockResolvedValue(
+        row as EventAttendance | null,
+      );
+      await expect(
+        service.undoRollCallCheckIn('evt-1', 'ch-1', 'u-1'),
+      ).rejects.toMatchObject({
+        response: { code: 'attendance.roll_call.not_undoable' },
+      });
+      expect(mockAttendanceRepo.undoRollCallCheckIn).not.toHaveBeenCalled();
+    });
+
+    it('is a 409 when the row changed between the read and the delete', async () => {
+      mockAttendanceRepo.undoRollCallCheckIn.mockResolvedValue(false);
+      await expect(
+        service.undoRollCallCheckIn('evt-1', 'ch-1', 'u-1'),
+      ).rejects.toBeInstanceOf(ConflictException);
     });
   });
 

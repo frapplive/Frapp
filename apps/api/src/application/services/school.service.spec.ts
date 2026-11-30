@@ -91,6 +91,7 @@ describe('SchoolService', () => {
         .fn()
         .mockResolvedValue(new Map([[SCHOOL_ID, ['rpi.edu']]])),
       findLiveMembershipsByUser: jest.fn().mockResolvedValue([]),
+      findLiveVerifiedEmailsByUsers: jest.fn().mockResolvedValue(new Map()),
       findLiveMembership: jest.fn().mockResolvedValue(membership()),
       findLatestVerification: jest.fn().mockResolvedValue({
         id: 'v-1',
@@ -114,6 +115,9 @@ describe('SchoolService', () => {
       sendInviteEmail: jest.fn().mockResolvedValue(true),
       sendSchoolCodeEmail: jest.fn().mockResolvedValue(true),
       sendBidConfirmEmail: jest.fn().mockResolvedValue(true),
+      sendInterestFormCodeEmail: jest.fn().mockResolvedValue(true),
+      sendInterestFormReceiptEmail: jest.fn().mockResolvedValue(true),
+      sendInterestFormPushedUpEmail: jest.fn().mockResolvedValue(true),
     };
     service = new SchoolService(repo, email);
   });

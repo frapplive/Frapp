@@ -1,5 +1,6 @@
 "use client";
 
+import { NO_FOLDER_LABEL } from "@repo/hooks/document-library";
 import React, {
   useEffect,
   useLayoutEffect,
@@ -23,7 +24,12 @@ import {
   writeKeptPanel,
 } from "@repo/hooks/kept-drafts";
 import { KeptDraftNote } from "@/components/shared/kept-draft-note";
-import { MAX_UPLOAD_LABEL, acceptAttribute } from "@repo/validation";
+import {
+  DOCKED_PANELS,
+  MAX_UPLOAD_LABEL,
+  WEB_ADDRESS_PARAMS,
+  acceptAttribute,
+} from "@repo/validation";
 import {
   BulkDropZone,
   type DropZoneCopy,
@@ -46,10 +52,11 @@ import {
   PanelFooter,
   PanelHeader,
 } from "@/components/shared/panel";
+import type { SubscriptionGate } from "@/components/shared/subscription-gate";
 import {
-  useGatedDialog,
-  type SubscriptionGate,
-} from "@/components/shared/subscription-gate";
+  useAddressArrival,
+  useAddressedDialog,
+} from "@/lib/address/use-addressed-dialog";
 import {
   dashboardCheckboxHitAreaClassName,
   dashboardTableCheckboxClassName,
@@ -113,7 +120,13 @@ export function FolderImportPanel({
    */
   openerRef?: RefObject<(() => void) | null>;
 }) {
-  const dialog = useGatedDialog(gate);
+  // `?panel=import` (#6157): Back closes the panel, Forward and a reload
+  // reopen it, saying so when it comes back to a review.
+  const dialog = useAddressedDialog(
+    gate,
+    WEB_ADDRESS_PARAMS.documents.panel,
+    DOCKED_PANELS.documents.import,
+  );
   const requestUrls = useRequestDocumentUploadUrls();
   const confirmUploads = useConfirmDocumentUploads();
   const invalidate = useInvalidateDocuments();
@@ -187,8 +200,10 @@ export function FolderImportPanel({
     run !== null &&
     !view.applied &&
     (view.rows.length > 0 || view.leftOut.length > 0);
+  useAddressArrival(dialog, () => setRestored(reviewing));
 
   function open() {
+    if (dialog.open) return;
     setRestored(reviewing);
     dialog.setOpen(true);
   }
@@ -225,7 +240,7 @@ export function FolderImportPanel({
     if (!leftOpen || !gate.allowed) return;
     /* eslint-disable react-hooks/set-state-in-effect -- reopen, once, the review the page was left with */
     setLeftOpen(false);
-    if (reviewing) {
+    if (reviewing && !dialog.open) {
       setRestored(true);
       dialog.setOpen(true);
     }
@@ -444,11 +459,11 @@ function ImportReview({
           <section
             key={folder || NONE}
             className="grid gap-2"
-            aria-label={folder ? `Folder ${folder}` : "No folder"}
+            aria-label={folder ? `Folder ${folder}` : NO_FOLDER_LABEL}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex min-w-0 items-center gap-2 text-label font-semibold">
-                <span className="truncate">{folder || "No folder"}</span>
+                <span className="truncate">{folder || NO_FOLDER_LABEL}</span>
                 {folder && !folders.includes(folder) ? (
                   <Badge variant="outline">New folder</Badge>
                 ) : null}
@@ -463,13 +478,13 @@ function ImportReview({
                 }
               >
                 <SelectTrigger
-                  className="h-8 w-auto min-w-36 text-sm"
+                  className="h-control-row w-auto min-w-36 text-sm"
                   aria-label={`Move ${folder || "unfiled files"} to`}
                 >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>No folder</SelectItem>
+                  <SelectItem value={NONE}>{NO_FOLDER_LABEL}</SelectItem>
                   {allFolders.map((name) => (
                     <SelectItem key={name} value={name}>
                       {name}
@@ -557,7 +572,7 @@ const FileRow = React.memo(function FileRow({
         <div className="grid grid-cols-[minmax(0,1fr)_9rem] gap-2">
           <Input
             aria-label={`Title for ${row.path}`}
-            className="h-8 text-sm"
+            className="h-control-row text-sm"
             value={row.title}
             maxLength={255}
             onChange={(event) =>
@@ -571,7 +586,7 @@ const FileRow = React.memo(function FileRow({
             }
           >
             <SelectTrigger
-              className="h-8 text-sm"
+              className="h-control-row text-sm"
               aria-label={`Type for ${row.path}`}
             >
               <SelectValue />

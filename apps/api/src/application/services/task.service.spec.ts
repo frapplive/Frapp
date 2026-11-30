@@ -36,6 +36,7 @@ import { ROLE_TIER_REPOSITORY } from '#domain/repositories/role-tier.repository.
 import type { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
 import { accessHolderFromRoles } from '#domain/utils/channel-access';
 import { OPEN_TASK_REPOSITORY } from '#domain/repositories/open-task.repository.interface';
+import { TASK_EXTENSION_REQUEST_REPOSITORY } from '#domain/repositories/task-extension-request.repository.interface';
 import type { IOpenTaskRepository } from '#domain/repositories/open-task.repository.interface';
 import {
   STORAGE_PROVIDER,
@@ -83,6 +84,7 @@ describe('TaskService', () => {
       'findByChapter' | 'findMemberIds' | 'findById'
     >
   >;
+  let mockExtensionRepo: Record<string, jest.Mock>;
   let mockOpenTaskRepo: jest.Mocked<
     Pick<IOpenTaskRepository, 'findClaimedFrom'>
   >;
@@ -122,6 +124,7 @@ describe('TaskService', () => {
     meeting_id: null,
     followed_by: null,
     attachments: [],
+    fixed_deadline: false,
     created_at: '2026-02-26T00:00:00.000Z',
   };
 
@@ -144,7 +147,6 @@ describe('TaskService', () => {
       findById: jest.fn(),
       findByIds: jest.fn().mockResolvedValue([]),
       findByChapter: jest.fn(),
-      findByChapterCounted: jest.fn(),
       findSince: jest.fn(),
       countByChapter: jest.fn(),
       create: jest.fn(),
@@ -171,7 +173,7 @@ describe('TaskService', () => {
       createGroup: jest.fn(),
       findGroups: jest.fn().mockResolvedValue([]),
       findGroupCopies: jest.fn().mockResolvedValue([]),
-      findUnfinishedGroupsByCreator: jest.fn().mockResolvedValue([]),
+      readActivityTasks: jest.fn(),
       // A projection of the copies: whatever `findGroupCopies` is serving.
       findGroupCopyStates: jest.fn((chapterId: string, ids: string[]) =>
         mockTaskRepo.findGroupCopies(chapterId, ids),
@@ -206,6 +208,8 @@ describe('TaskService', () => {
 
     mockMemberRepo = {
       completeOnboarding: jest.fn(),
+      clearChatTimeout: jest.fn(),
+      findEndedChatTimeouts: jest.fn(),
       findById: jest.fn(),
       findByUserAndChapter: jest.fn(),
       findByChapter: jest.fn(),
@@ -245,6 +249,12 @@ describe('TaskService', () => {
       }),
     };
 
+    mockExtensionRepo = {
+      latestForTasks: jest.fn().mockResolvedValue(new Map()),
+      standing: jest.fn().mockResolvedValue(null),
+      withdrawPending: jest.fn().mockResolvedValue(undefined),
+      listPending: jest.fn().mockResolvedValue([]),
+    };
     linkRepos = frappLinkRepoMocks();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -261,6 +271,10 @@ describe('TaskService', () => {
         { provide: CHAPTER_GROUP_REPOSITORY, useValue: mockGroupRepo },
         { provide: ROLE_TIER_REPOSITORY, useValue: mockTierRepo },
         { provide: OPEN_TASK_REPOSITORY, useValue: mockOpenTaskRepo },
+        {
+          provide: TASK_EXTENSION_REQUEST_REPOSITORY,
+          useValue: mockExtensionRepo,
+        },
         FrappLinkChecker,
         ...linkRepos.providers,
       ],
@@ -608,7 +622,7 @@ describe('TaskService', () => {
       mockGroupRepo.findById.mockResolvedValue({
         id: GROUP,
         name: 'Social committee',
-        kind: 'manual',
+        kind: 'pledge_class',
       } as never);
       mockGroupRepo.findMemberIds.mockImplementation(() =>
         Promise.resolve([...inGroup]),
@@ -860,6 +874,7 @@ describe('TaskService', () => {
         subtask_titles: ['Open it'],
         followed_by: null,
         attachments: [],
+        fixed_deadline: false,
       });
       expect(mockTaskRepo.create).not.toHaveBeenCalled();
       expect(mockTaskRepo.createSubtasks).not.toHaveBeenCalled();
@@ -1223,18 +1238,128 @@ describe('TaskService', () => {
 
       expect(marks.get('copy-user-1')).toEqual({
         done: true,
+        overdue: false,
         group: { done: 2, total: 2 },
+        // Everyone is said by its name, not by 150 ids (#6051).
+        who: { audience: 'everyone', audience_name: null, assignee_ids: [] },
       });
-      expect(marks.get('solo')).toEqual({ done: true, group: null });
+      expect(marks.get('solo')).toEqual({
+        done: true,
+        overdue: false,
+        group: null,
+        who: { audience: null, audience_name: null, assignee_ids: ['user-1'] },
+      });
 
       mockTaskRepo.findGroupCopies.mockResolvedValue([
         copyOf('user-1', { status: TaskStatus.COMPLETED }),
         copyOf('user-2'),
       ]);
       const partway = await service.doneMarks('ch-1', ['copy-user-1']);
-      expect(partway.get('copy-user-1')).toEqual({
+      expect(partway.get('copy-user-1')).toMatchObject({
         done: false,
         group: { done: 1, total: 2 },
+      });
+    });
+
+    it('marks a task overdue past its due until it is done, a group until every copy is (doneMarks, #6245)', async () => {
+      const past = { due_date: '2020-01-01', due_at: null };
+      mockTaskRepo.findByIds.mockResolvedValue([
+        { ...baseTask, id: 'late', ...past },
+        { ...baseTask, id: 'late-done', ...past, status: TaskStatus.COMPLETED },
+        { ...baseTask, id: 'soon' },
+        copyOf('user-1', { ...past, status: TaskStatus.COMPLETED }),
+      ]);
+      mockTaskRepo.findGroups.mockResolvedValue([
+        {
+          id: 'group-1',
+          chapter_id: 'ch-1',
+          created_by: 'admin-1',
+          audience: 'everyone' as const,
+          target_id: null,
+          target_name: null,
+          created_at: '2026-11-17T00:00:00.000Z',
+        },
+      ]);
+      mockTaskRepo.findGroupCopies.mockResolvedValue([
+        copyOf('user-1', { ...past, status: TaskStatus.COMPLETED }),
+        copyOf('user-2', past),
+      ]);
+
+      const marks = await service.doneMarks('ch-1', [
+        'late',
+        'late-done',
+        'soon',
+        'copy-user-1',
+      ]);
+
+      expect(marks.get('late')?.overdue).toBe(true);
+      expect(marks.get('late-done')?.overdue).toBe(false);
+      expect(marks.get('soon')?.overdue).toBe(false);
+      // Its own copy is done, but the group isn't: still overdue.
+      expect(marks.get('copy-user-1')).toMatchObject({
+        done: false,
+        overdue: true,
+      });
+
+      // Overdue follows the open copies' dues, not the linked copy's: the
+      // linked copy is late but confirmed, the open one was given more time.
+      mockTaskRepo.findGroupCopies.mockResolvedValue([
+        copyOf('user-1', { ...past, status: TaskStatus.COMPLETED }),
+        copyOf('user-2'),
+      ]);
+      const extended = await service.doneMarks('ch-1', ['copy-user-1']);
+      expect(extended.get('copy-user-1')).toMatchObject({
+        done: false,
+        overdue: false,
+      });
+      // And the other way round: the linked copy is open and not yet due,
+      // another open copy is past its own.
+      mockTaskRepo.findByIds.mockResolvedValue([copyOf('user-1')]);
+      mockTaskRepo.findGroupCopies.mockResolvedValue([
+        copyOf('user-1'),
+        copyOf('user-2', past),
+      ]);
+      const late = await service.doneMarks('ch-1', ['copy-user-1']);
+      expect(late.get('copy-user-1')?.overdue).toBe(true);
+    });
+
+    it('finds one live copy of a group whose linked copy is gone (copyOfGroups, #6062)', async () => {
+      mockTaskRepo.findGroupCopies.mockResolvedValue([
+        copyOf('user-2'),
+        copyOf('user-3'),
+      ]);
+      await expect(
+        service.copyOfGroups('ch-1', ['group-1', 'group-1']),
+      ).resolves.toEqual(new Map([['group-1', 'copy-user-2']]));
+      await expect(service.copyOfGroups('ch-1', [])).resolves.toEqual(
+        new Map(),
+      );
+    });
+
+    it('names the people of a task for several, for an officer’s minutes row (doneMarks, #6051)', async () => {
+      mockTaskRepo.findByIds.mockResolvedValue([copyOf('user-1')]);
+      mockTaskRepo.findGroups.mockResolvedValue([
+        {
+          id: 'group-1',
+          chapter_id: 'ch-1',
+          created_by: 'admin-1',
+          audience: 'people' as const,
+          target_id: null,
+          target_name: null,
+          created_at: '2026-11-17T00:00:00.000Z',
+        },
+      ]);
+      mockTaskRepo.findGroupCopies.mockResolvedValue([
+        copyOf('user-1'),
+        copyOf('user-2', { status: TaskStatus.COMPLETED }),
+      ]);
+
+      const marks = await service.doneMarks('ch-1', ['copy-user-1']);
+
+      expect(marks.get('copy-user-1')?.who).toEqual({
+        audience: 'people',
+        audience_name: null,
+        assignee_ids: ['user-1', 'user-2'],
       });
     });
 
@@ -1387,7 +1512,7 @@ describe('TaskService', () => {
     });
   });
 
-  describe('listAssignedItems (#5492)', () => {
+  describe('activityLists (#5492, #6061)', () => {
     const NOW = new Date('2026-11-18T12:00:00.000Z');
     /** `n` minutes before NOW, so a higher `n` is older. */
     const ago = (n: number) =>
@@ -1420,70 +1545,205 @@ describe('TaskService', () => {
         created_at: ago(10),
         ...over(i),
       }));
-    /** The repository's one-person read: newest first, at most `limit`. */
-    const serveSingles = (rows: Task[]) =>
-      mockTaskRepo.findByChapter.mockImplementation((_chapterId, query) =>
-        Promise.resolve(rows.slice(0, query?.limit ?? rows.length)),
-      );
+    const WEEK_START = new Date('2026-11-16T00:00:00.000Z');
+    type Reads = Awaited<ReturnType<ITaskRepository['readActivityTasks']>>;
+    const stateOf = ({
+      id,
+      group_id,
+      assignee_id,
+      status,
+      points_awarded,
+      due_date,
+      due_at,
+    }: Task) => ({
+      id,
+      group_id,
+      assignee_id,
+      status,
+      points_awarded,
+      due_date,
+      due_at,
+    });
     /**
-     * The copies as the two reads give them: their states (the narrow read)
-     * and, by id, whole rows.
+     * What `activity_task_reads` answers, as the function works it out: the
+     * made groups capped at `limit`, every copy of a group drawn (by id), and
+     * the lowest-id unconfirmed copy of each made group whole.
      */
-    const serveCopies = (copies: Task[]) => {
-      mockTaskRepo.findGroupCopyStates.mockImplementation(
-        (_chapterId, groupIds) =>
-          Promise.resolve(
-            copies
-              .filter((copy) => groupIds.includes(copy.group_id!))
-              .map(
-                ({
-                  id,
-                  group_id,
-                  assignee_id,
-                  status,
-                  points_awarded,
-                  due_date,
-                  due_at,
-                }) => ({
-                  id,
-                  group_id,
-                  assignee_id,
-                  status,
-                  points_awarded,
-                  due_date,
-                  due_at,
-                }),
-              ),
-          ),
+    const serve = ({
+      singles = [],
+      groups = [],
+      copies = [],
+      own = [],
+      waiting = [],
+      waitingTotal = waiting.length,
+      itemsTotal,
+      made = [],
+      rowGroups = [],
+      limit = 25,
+    }: {
+      singles?: Task[];
+      groups?: ReturnType<typeof groupRow>[];
+      copies?: Task[];
+      own?: Task[];
+      waiting?: Task[];
+      waitingTotal?: number;
+      itemsTotal?: number;
+      made?: Task[];
+      rowGroups?: ReturnType<typeof groupRow>[];
+      limit?: number;
+    }) => {
+      const madeGroups = groups.slice(0, limit);
+      const drawn = new Set(
+        [...madeGroups, ...rowGroups].map((group) => group.id),
       );
-      mockTaskRepo.findByIds.mockImplementation((_chapterId, ids) =>
-        Promise.resolve(copies.filter((copy) => ids.includes(copy.id))),
-      );
+      const sorted = [...copies].sort((a, b) => a.id.localeCompare(b.id));
+      const reads: Reads = {
+        own,
+        waiting,
+        waiting_total: waitingTotal,
+        ...(itemsTotal === undefined ? {} : { items_total: itemsTotal }),
+        made,
+        singles: singles.slice(0, limit),
+        made_groups: madeGroups,
+        row_groups: rowGroups,
+        copy_states: sorted
+          .filter((copy) => drawn.has(copy.group_id!))
+          .map(stateOf),
+        shared: madeGroups.flatMap((group) => {
+          const open = sorted.find(
+            (copy) => copy.group_id === group.id && !copy.points_awarded,
+          );
+          return open ? [open] : [];
+        }),
+      };
+      mockTaskRepo.readActivityTasks.mockResolvedValue(reads);
     };
+    const items = async (limit = 25) =>
+      (
+        await service.activityLists('ch-1', 'admin-1', true, {
+          weekStart: WEEK_START,
+          limit,
+          now: NOW,
+        })
+      ).items;
+
+    it('says it has no count from a database that does not count (#6253)', async () => {
+      serve({});
+
+      const lists = await service.activityLists('ch-1', 'admin-1', true, {
+        weekStart: WEEK_START,
+        limit: 25,
+        now: NOW,
+      });
+
+      expect(lists.itemsTotal).toBeNull();
+    });
+
+    it('reads every list in one request, scoped to the caller', async () => {
+      serve({});
+
+      await service.activityLists('ch-1', 'member-1', false, {
+        weekStart: WEEK_START,
+        limit: 25,
+        now: NOW,
+      });
+
+      expect(mockTaskRepo.readActivityTasks).toHaveBeenCalledTimes(1);
+      expect(mockTaskRepo.readActivityTasks).toHaveBeenCalledWith('ch-1', {
+        userId: 'member-1',
+        canManage: false,
+        weekStart: '2026-11-16T00:00:00.000Z',
+        limit: 25,
+      });
+      // Nothing else is read: the groups and their copies came with it.
+      expect(mockTaskRepo.findByChapter).not.toHaveBeenCalled();
+      expect(mockTaskRepo.findGroups).not.toHaveBeenCalled();
+      expect(mockTaskRepo.findGroupCopyStates).not.toHaveBeenCalled();
+      expect(mockTaskRepo.findByIds).not.toHaveBeenCalled();
+    });
+
+    it('gives each row its group’s progress and its display status at `now`', async () => {
+      const copies = copiesOf('group-1', 3, (i) =>
+        i === 0
+          ? {
+              assignee_id: 'admin-1',
+              due_date: '2026-11-01',
+            }
+          : i === 1
+            ? {
+                status: TaskStatus.COMPLETED,
+                completed_at: ago(30),
+                confirmed_at: ago(20),
+                points_awarded: true,
+              }
+            : { status: TaskStatus.COMPLETED, completed_at: ago(30) },
+      );
+      const solo = { ...single(1), assignee_id: 'admin-1' };
+      serve({
+        own: [copies[0], solo],
+        waiting: [copies[2]],
+        waitingTotal: 31,
+        itemsTotal: 40,
+        made: [copies[2], solo],
+        rowGroups: [groupRow('group-1', 10)],
+        copies,
+      });
+
+      const lists = await service.activityLists('ch-1', 'admin-1', true, {
+        weekStart: WEEK_START,
+        limit: 25,
+        now: NOW,
+      });
+
+      const progress = expect.objectContaining({
+        id: 'group-1',
+        total: 3,
+        done: 2,
+        confirmed: 1,
+      });
+      expect(lists.own).toEqual([
+        expect.objectContaining({
+          id: copies[0].id,
+          status: TaskStatus.OVERDUE,
+          stored_status: TaskStatus.TODO,
+          group: progress,
+        }),
+        expect.objectContaining({ id: solo.id, group: null }),
+      ]);
+      expect(lists.waiting).toEqual([
+        expect.objectContaining({ id: copies[2].id, group: progress }),
+      ]);
+      expect(lists.waitingTotal).toBe(31);
+      // Counted in SQL past the cap (#6253); `null` from a database that
+      // doesn't count them yet.
+      expect(lists.itemsTotal).toBe(40);
+      expect(lists.made.map((task) => task.group?.id ?? null)).toEqual([
+        'group-1',
+        null,
+      ]);
+    });
 
     it('counts a task for everyone once: 30 copies and 26 one-person tasks are 25 items', async () => {
       // 26 one-person tasks, made 1 to 26 minutes ago, and one group of 30
       // copies made 9.5 minutes ago, between them.
-      serveSingles(Array.from({ length: 26 }, (_, i) => single(i + 1)));
-      mockTaskRepo.findUnfinishedGroupsByCreator.mockResolvedValue([
-        groupRow('group-1', 9.5),
-      ]);
-      serveCopies(
-        copiesOf('group-1', 30, (i) =>
+      serve({
+        singles: Array.from({ length: 26 }, (_, i) => single(i + 1)),
+        groups: [groupRow('group-1', 9.5)],
+        copies: copiesOf('group-1', 30, (i) =>
           i < 4 ? { status: TaskStatus.COMPLETED, completed_at: ago(5) } : {},
         ),
-      );
+      });
 
-      const items = await service.listAssignedItems('ch-1', 'admin-1', 25, NOW);
+      const list = await items();
 
-      expect(items).toHaveLength(25);
-      expect(items.map((item) => item.kind === 'group')).toEqual(
+      expect(list).toHaveLength(25);
+      expect(list.map((item) => item.kind === 'group')).toEqual(
         Array.from({ length: 25 }, (_, i) => i === 9),
       );
       // Newest first; the group sits in its place, and the two oldest
       // one-person tasks fall past the 25.
       expect(
-        items.map((item) =>
+        list.map((item) =>
           item.kind === 'task' ? item.task.id : item.group.id,
         ),
       ).toEqual([
@@ -1491,79 +1751,40 @@ describe('TaskService', () => {
         'group-1',
         ...Array.from({ length: 15 }, (_, i) => single(i + 10).id),
       ]);
-      const group = items[9];
+      const group = list[9];
       expect(group).toEqual(
         expect.objectContaining({
           kind: 'group',
           created_at: ago(9.5),
           group: expect.objectContaining({ total: 30, done: 4, confirmed: 0 }),
+          shared: expect.objectContaining({ id: 'group-1-copy-00' }),
         }),
       );
       expect(group.kind === 'group' && group.copies).toHaveLength(30);
-      // Both lists are narrowed and capped in SQL.
-      expect(mockTaskRepo.findByChapter).toHaveBeenCalledWith('ch-1', {
-        createdBy: 'admin-1',
-        groupless: true,
-        confirmed: false,
-        limit: 25,
-      });
-      expect(mockTaskRepo.findUnfinishedGroupsByCreator).toHaveBeenCalledWith(
-        'ch-1',
-        'admin-1',
-        25,
-      );
-      // The copies are read once for every group, a few columns each; one
-      // whole copy per group is read for what they share.
-      expect(mockTaskRepo.findGroupCopyStates).toHaveBeenCalledTimes(1);
-      expect(mockTaskRepo.findGroupCopyStates).toHaveBeenCalledWith('ch-1', [
-        'group-1',
-      ]);
-      expect(mockTaskRepo.findGroupCopies).not.toHaveBeenCalled();
-      expect(mockTaskRepo.findByIds).toHaveBeenCalledTimes(1);
-      expect(mockTaskRepo.findByIds).toHaveBeenCalledWith('ch-1', [
-        'group-1-copy-00',
-      ]);
-      // The group summary is worked out from the copies already read.
-      expect(mockTaskRepo.findGroups).not.toHaveBeenCalled();
     });
 
-    it('reads the copies only of groups that make the cut, all at once', async () => {
-      serveSingles(Array.from({ length: 3 }, (_, i) => single(i + 1)));
-      mockTaskRepo.findUnfinishedGroupsByCreator.mockResolvedValue([
-        groupRow('group-new', 1.5),
-        groupRow('group-old', 50),
-      ]);
-      serveCopies([...copiesOf('group-new', 3), ...copiesOf('group-old', 3)]);
+    it('cuts a group that falls past the limit once merged', async () => {
+      serve({
+        singles: Array.from({ length: 3 }, (_, i) => single(i + 1)),
+        groups: [groupRow('group-new', 1.5), groupRow('group-old', 50)],
+        copies: [...copiesOf('group-new', 3), ...copiesOf('group-old', 3)],
+        limit: 2,
+      });
 
-      const cut = await service.listAssignedItems('ch-1', 'admin-1', 2, NOW);
+      const cut = await items(2);
 
       expect(
         cut.map((item) =>
           item.kind === 'task' ? item.task.id : item.group.id,
         ),
       ).toEqual(['single-01', 'group-new']);
-      expect(mockTaskRepo.findGroupCopyStates).toHaveBeenCalledWith('ch-1', [
-        'group-new',
-      ]);
-
-      mockTaskRepo.findGroupCopyStates.mockClear();
-      mockTaskRepo.findByIds.mockClear();
-      mockTaskRepo.findUnfinishedGroupsByCreator.mockResolvedValue([
-        groupRow('group-old', 50),
-      ]);
-      await service.listAssignedItems('ch-1', 'admin-1', 2, NOW);
-      expect(mockTaskRepo.findGroupCopyStates).not.toHaveBeenCalled();
-      expect(mockTaskRepo.findByIds).not.toHaveBeenCalled();
     });
 
     it('reads what the copies share from one not yet confirmed', async () => {
       // A group edit leaves a confirmed copy as it was.
-      serveSingles([]);
-      mockTaskRepo.findUnfinishedGroupsByCreator.mockResolvedValue([
-        groupRow('group-1', 5),
-      ]);
-      serveCopies(
-        copiesOf('group-1', 3, (i) =>
+      serve({
+        groups: [groupRow('group-1', 5)],
+        copies: copiesOf('group-1', 3, (i) =>
           i === 0
             ? {
                 title: 'Old title',
@@ -1573,56 +1794,41 @@ describe('TaskService', () => {
               }
             : { title: 'New title' },
         ),
-      );
+      });
 
-      const [item] = await service.listAssignedItems(
-        'ch-1',
-        'admin-1',
-        25,
-        NOW,
-      );
+      const [item] = await items();
 
       expect(item.kind === 'group' && item.shared).toEqual(
         expect.objectContaining({ id: 'group-1-copy-01', title: 'New title' }),
       );
     });
 
-    it('leaves out a group whose last open copy was confirmed between the reads', async () => {
-      serveSingles([single(1)]);
-      mockTaskRepo.findUnfinishedGroupsByCreator.mockResolvedValue([
-        groupRow('group-1', 5),
-      ]);
-      serveCopies(
-        copiesOf('group-1', 3, () => ({
-          status: TaskStatus.COMPLETED,
-          completed_at: ago(6),
-          confirmed_at: ago(4),
-          points_awarded: true,
-        })),
-      );
+    it('leaves out a group with every copy confirmed', async () => {
+      // The function leaves such a group out; were one to arrive, it is not
+      // drawn as unfinished.
+      const copies = copiesOf('group-1', 3, () => ({
+        status: TaskStatus.COMPLETED,
+        completed_at: ago(6),
+        confirmed_at: ago(4),
+        points_awarded: true,
+      }));
+      serve({ singles: [single(1)], groups: [groupRow('group-1', 5)], copies });
 
-      const items = await service.listAssignedItems('ch-1', 'admin-1', 25, NOW);
+      const list = await items();
 
-      expect(items.map((item) => item.kind)).toEqual(['task']);
+      expect(list.map((item) => item.kind)).toEqual(['task']);
     });
 
     it('gives each copy and one-person task its display status at `now`', async () => {
-      serveSingles([{ ...single(1), due_date: '2026-11-01' }]);
-      mockTaskRepo.findUnfinishedGroupsByCreator.mockResolvedValue([
-        groupRow('group-1', 5),
-      ]);
-      serveCopies(
-        copiesOf('group-1', 2, (i) => ({
+      serve({
+        singles: [{ ...single(1), due_date: '2026-11-01' }],
+        groups: [groupRow('group-1', 5)],
+        copies: copiesOf('group-1', 2, (i) => ({
           due_date: i === 0 ? '2026-11-01' : '2026-12-01',
         })),
-      );
+      });
 
-      const [task, group] = await service.listAssignedItems(
-        'ch-1',
-        'admin-1',
-        25,
-        NOW,
-      );
+      const [task, group] = await items();
 
       expect(task).toEqual({
         kind: 'task',
@@ -2012,6 +2218,7 @@ describe('TaskService', () => {
         latest_due_at: '2026-11-17T02:00:00.000Z',
         next_due_date: '2026-11-23',
         attachments: [],
+        fixed_deadline: false,
       });
       expect(mockTaskRepo.create).not.toHaveBeenCalled();
       expect(mockTaskRepo.createSubtasks).not.toHaveBeenCalled();
@@ -2418,7 +2625,7 @@ describe('TaskService', () => {
             userId: 'user-1',
             timeZone: 'America/Chicago',
           }).body,
-        ).toContain('due Sun, Mar 15, 2099, 9 PM');
+        ).toContain('due Sunday, March 15, 2099, 9 PM');
       });
 
       it('refuses an instant that is not on the due day', async () => {
@@ -3321,6 +3528,8 @@ describe('TaskService', () => {
         group: null,
         open_task_id: null,
         followed_by_name: null,
+        extension: null,
+        extension_requests_blocked: false,
       });
     });
 
@@ -3341,6 +3550,8 @@ describe('TaskService', () => {
         group: null,
         open_task_id: null,
         followed_by_name: null,
+        extension: null,
+        extension_requests_blocked: false,
       });
     });
 
@@ -3362,31 +3573,23 @@ describe('TaskService', () => {
       });
     });
 
-    it('listRows: bare rows and their total in one read, a member only their own (#5746)', async () => {
-      mockTaskRepo.findByChapterCounted.mockResolvedValue({
-        tasks: [baseTask],
-        total: 7,
-      });
+    it('listRows: bare rows, a member only their own (#5746)', async () => {
+      mockTaskRepo.findByChapter.mockResolvedValue([baseTask]);
 
       const result = await service.listRows('ch-1', 'user-1', false, {
         // A member's option can't widen the read past their own tasks.
-        unconfirmedOrCompletedSince: '2026-11-08T00:00:00.000Z',
-        limit: 25,
-        withTotal: true,
+        createdBy: 'user-2',
+        status: TaskStatus.COMPLETED,
       });
 
-      expect(mockTaskRepo.findByChapterCounted).toHaveBeenCalledWith(
-        'ch-1',
-        {
-          unconfirmedOrCompletedSince: '2026-11-08T00:00:00.000Z',
-          limit: 25,
-          assigneeId: 'user-1',
-        },
-        { withTotal: true },
-      );
+      expect(mockTaskRepo.findByChapter).toHaveBeenCalledWith('ch-1', {
+        createdBy: 'user-2',
+        status: TaskStatus.COMPLETED,
+        assigneeId: 'user-1',
+      });
       // None of what `list` adds to a task: no subtask, photo, series or
       // open-task read.
-      expect(result).toEqual({ tasks: [asView(baseTask)], total: 7 });
+      expect(result).toEqual([asView(baseTask)]);
       expect(mockTaskRepo.findSubtasks).not.toHaveBeenCalled();
       expect(mockTaskRepo.findPhotos).not.toHaveBeenCalled();
       expect(mockTaskRepo.findSeries).not.toHaveBeenCalled();
@@ -3394,18 +3597,13 @@ describe('TaskService', () => {
     });
 
     it('listRows: a tasks:manage holder reads the chapter as asked', async () => {
-      mockTaskRepo.findByChapterCounted.mockResolvedValue({
-        tasks: [],
-        total: 0,
-      });
+      mockTaskRepo.findByChapter.mockResolvedValue([]);
 
       await service.listRows('ch-1', 'user-1', true, { createdBy: 'user-1' });
 
-      expect(mockTaskRepo.findByChapterCounted).toHaveBeenCalledWith(
-        'ch-1',
-        { createdBy: 'user-1' },
-        { withTotal: undefined },
-      );
+      expect(mockTaskRepo.findByChapter).toHaveBeenCalledWith('ch-1', {
+        createdBy: 'user-1',
+      });
     });
 
     it("withGroupSummaries: every task's group from one read, null for one-person tasks", async () => {
@@ -3617,6 +3815,7 @@ describe('TaskService', () => {
         group: null,
         open_task_id: null,
         followed_by_name: null,
+        extension: null,
       });
     });
 
@@ -3939,7 +4138,7 @@ describe('TaskService', () => {
         'ch-1',
         expect.objectContaining({
           title: 'Test Task',
-          body: 'From Paul Carlson · due Sun, Mar 15, 2099 · 10 points',
+          body: 'From Paul Carlson · due Sunday, March 15, 2099 · 10 points',
           priority: 'NORMAL',
           category: 'tasks',
         }),
@@ -5291,6 +5490,155 @@ describe('TaskService', () => {
         ).rejects.toThrow(NotFoundException);
         expect(mockStorage.getSignedDownloadUrl).not.toHaveBeenCalled();
       });
+    });
+  });
+  describe('asking for more time and fixed deadlines (#6096)', () => {
+    const request = (over: Record<string, unknown> = {}) => ({
+      id: 'req-1',
+      task_id: 'task-1',
+      requester_id: baseTask.assignee_id,
+      reason: 'Shift ran late',
+      status: 'declined',
+      from_due_date: '2099-03-15',
+      from_due_at: null,
+      to_due_date: '2099-03-16',
+      to_due_at: null,
+      needs_officer: 'over_a_day',
+      auto_approved: false,
+      decline_reason: 'No',
+      decided_at: '2099-03-14T00:00:00.000Z',
+      created_at: '2099-03-13T00:00:00.000Z',
+      ...over,
+    });
+
+    it('creates a task with a fixed deadline', async () => {
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(baseMember);
+      mockTaskRepo.create.mockResolvedValue({
+        ...baseTask,
+        fixed_deadline: true,
+      });
+      await service.create({
+        chapter_id: 'ch-1',
+        title: 'Book the venue',
+        assignee_id: 'user-1',
+        created_by: 'admin-1',
+        due_date: '2099-03-15',
+        fixed_deadline: true,
+      });
+      expect(mockTaskRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ fixed_deadline: true }),
+      );
+    });
+
+    it('fixes a deadline on an edit and closes the request waiting on it', async () => {
+      mockTaskRepo.findById.mockResolvedValue(baseTask);
+      mockTaskRepo.updateUnconfirmed.mockImplementation((_id, _ch, patch) =>
+        Promise.resolve({ ...baseTask, ...patch }),
+      );
+
+      await service.update('task-1', 'ch-1', 'admin-1', {
+        fixed_deadline: true,
+      });
+
+      expect(mockTaskRepo.updateUnconfirmed).toHaveBeenCalledWith(
+        'task-1',
+        'ch-1',
+        { fixed_deadline: true },
+      );
+      expect(mockExtensionRepo.withdrawPending).toHaveBeenCalledWith(
+        'ch-1',
+        'task-1',
+      );
+    });
+
+    it('closes the waiting request when an officer moves the due', async () => {
+      mockTaskRepo.findById.mockResolvedValue(baseTask);
+      mockTaskRepo.updateUnconfirmed.mockImplementation((_id, _ch, patch) =>
+        Promise.resolve({ ...baseTask, ...patch }),
+      );
+
+      await service.update('task-1', 'ch-1', 'admin-1', {
+        due_date: '2099-03-20',
+      });
+
+      expect(mockExtensionRepo.withdrawPending).toHaveBeenCalledWith(
+        'ch-1',
+        'task-1',
+      );
+    });
+
+    it('closes the waiting request when the task is marked done', async () => {
+      const inProgress: Task = { ...baseTask, status: TaskStatus.IN_PROGRESS };
+      mockTaskRepo.findById.mockResolvedValue(inProgress);
+      mockTaskRepo.updateIfMatches.mockResolvedValue({
+        ...baseTask,
+        status: TaskStatus.COMPLETED,
+        completed_at: '2026-02-26T18:30:00.000Z',
+      });
+
+      await service.updateStatus(
+        'task-1',
+        'ch-1',
+        baseTask.assignee_id,
+        false,
+        TaskStatus.COMPLETED,
+      );
+
+      expect(mockExtensionRepo.withdrawPending).toHaveBeenCalledWith(
+        'ch-1',
+        'task-1',
+      );
+    });
+
+    it("carries the assignee's latest request, never a follower's read of it", async () => {
+      mockTaskRepo.findById.mockResolvedValue(baseTask);
+      mockExtensionRepo.latestForTasks.mockResolvedValue(
+        new Map([['task-1', request()]]),
+      );
+
+      const view = await service.findById('task-1', 'ch-1');
+
+      expect(view.extension).toMatchObject({
+        status: 'declined',
+        reason: 'Shift ran late',
+      });
+      expect(service.asReadBy(view, 'follower-1', false).extension).toBeNull();
+    });
+
+    it("hides a previous assignee's request from the new one", async () => {
+      mockTaskRepo.findById.mockResolvedValue(baseTask);
+      mockExtensionRepo.latestForTasks.mockResolvedValue(
+        new Map([['task-1', request({ requester_id: 'someone-before' })]]),
+      );
+
+      const view = await service.findById('task-1', 'ch-1');
+
+      expect(view.extension).toBeNull();
+    });
+
+    it('tells a blocked assignee so on their own tasks only', async () => {
+      mockTaskRepo.findByChapter.mockResolvedValue([
+        baseTask,
+        { ...baseTask, id: 'task-2', assignee_id: 'someone-else' },
+      ]);
+      mockExtensionRepo.standing.mockResolvedValue({
+        blocked_at: '2099-03-01T00:00:00.000Z',
+        restored_at: null,
+      });
+
+      const views = await service.list('ch-1', baseTask.assignee_id, true);
+
+      expect(views[0].extension_requests_blocked).toBe(true);
+      expect(views[1].extension_requests_blocked).toBeUndefined();
+    });
+
+    it('still reads tasks when the requests cannot be read', async () => {
+      mockTaskRepo.findById.mockResolvedValue(baseTask);
+      mockExtensionRepo.latestForTasks.mockRejectedValue(new Error('down'));
+
+      const view = await service.findById('task-1', 'ch-1');
+
+      expect(view.extension).toBeNull();
     });
   });
 });

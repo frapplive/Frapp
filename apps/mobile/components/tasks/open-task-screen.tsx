@@ -1,12 +1,10 @@
-import { describeLoadFailure, errorCopy } from "@repo/hooks/error-copy";
-import { useCallback, useMemo, useState } from "react";
-import { AccessibilityInfo, Alert, StyleSheet, Text, View } from "react-native";
+import { describeLoadFailure } from "@repo/hooks/error-copy";
+import { useMemo, useState } from "react";
+import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { formatPoints } from "@repo/formatting";
 import {
-  useAssignOpenTask,
   useClaimOpenTask,
-  useDeleteOpenTask,
   useOpenTasks,
   usePermissionList,
   useViewerUserId,
@@ -16,19 +14,22 @@ import {
   TASK_AUDIENCE_COPY,
   TASK_PROOF_KIND_HINTS,
   canAll,
+  type OpenTaskWhoEdit,
 } from "@repo/validation";
 import { TASK_CREATE_PERMISSIONS } from "@repo/chat-core/plus-menu";
 import { SignetTokens } from "@repo/theme/signet";
 import { ScreenShell } from "@/components/screen-shell";
-import { BACK_TO_TASKS } from "@/components/back-row";
+import { BACK_TO_ACTIVITY } from "@/components/back-row";
 import { HairlineChip } from "@/components/status-chip";
 import { InlineNote } from "@/components/inline-note";
 import { ErrorState } from "@/components/state-block";
 import {
   CheckGlyph,
+  DisclosureGlyph,
   PersonGlyph,
   TrashGlyph,
 } from "@/components/control-glyphs";
+import { gutterBleed, PressableRow } from "@/components/list-section";
 import {
   TaskActionBar,
   TaskActionBarSpacer,
@@ -36,6 +37,7 @@ import {
   TaskBarPill,
 } from "@/components/tasks/task-action-bar";
 import { OpenTaskAssignPicker } from "@/components/tasks/open-task-picker";
+import { OpenTaskWhoPicker } from "@/components/tasks/open-task-who-picker";
 import {
   createTaskFactStyles,
   TaskDetailSkeleton,
@@ -51,14 +53,16 @@ import { taskCreatedLine } from "@/lib/tasks/create-task";
 import { useMemberLabel } from "@/lib/tasks/use-member-label";
 import {
   ASSIGNED_PARAM,
-  claimLost,
   claimedLine,
   claimedTaskId,
   openTaskWho,
 } from "@/lib/tasks/open-tasks";
+import {
+  postingProblem,
+  useOpenTaskOfficer,
+  WHO_CHANGED_LINE,
+} from "@/lib/tasks/use-open-task-officer";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-
-const POSTING_FAILED = "That didn't go through. Try again.";
 
 /**
  * A task up for grabs as its own pushed screen (#5570), where its sheet rose
@@ -72,12 +76,15 @@ const POSTING_FAILED = "That didn't go through. Try again.";
  * as Things 3 keeps a to-do's: Claim, the accent pill, for a member who may
  * claim it; Assign to someone and Delete, rounds, for an officer who manages
  * tasks (`tasks:manage` under `members:view`, the quick actions' grant).
+ * For that officer, Who can claim is a row that opens the Who picker on it
+ * (#6302): who may claim it changes in place, or one member gets it.
  *
- * The posting is read off the board's `GET /v1/open-tasks`, which the board
- * that pushed this screen has already read. A claim takes the member to the
- * task it made (the screen is replaced, so back is the board), where Give it
- * back sits in More. A hand-over goes back to the board, which says who has
- * it in its line (`/tasks?assigned=<userId>`); a delete goes back to it too.
+ * The posting is read off `GET /v1/open-tasks`, which Activity's Up for
+ * grabs card that pushed this screen has already read. A claim takes the
+ * member to the task it made (the screen is replaced, so back is Activity),
+ * where Give it back sits in More. A hand-over goes back to Activity, whose
+ * card says who has it in its line (`/activity?assigned=<userId>`); a delete
+ * goes back there too. (The Tasks screen's, until #5948.)
  * A posting someone else took or an officer took down while it was open
  * says so, rather than a load failure.
  */
@@ -110,20 +117,32 @@ export function OpenTaskScreen({ postingId }: { postingId: string }) {
   const viewerUserId = useViewerUserId();
 
   const claimOpen = useClaimOpenTask();
-  const assignOpen = useAssignOpenTask();
-  const deleteOpen = useDeleteOpenTask();
-  const busy =
-    claimOpen.isPending || assignOpen.isPending || deleteOpen.isPending;
-  const posting = found ?? (busy || leaving ? held : null);
   const [problem, setProblem] = useState<string | null>(null);
   const [assigning, setAssigning] = useState(false);
-  const failed = useCallback((error: unknown) => {
-    setProblem(
-      claimLost(error)
-        ? TASK_AUDIENCE_COPY.alreadyClaimed
-        : errorCopy(error, POSTING_FAILED, { serverWritesForMembers: true }),
-    );
-  }, []);
+  const [changingWho, setChangingWho] = useState(false);
+  const officer = useOpenTaskOfficer({
+    onAssigned: (_item, userId) => {
+      setLeaving(true);
+      // Said here, as Give it back says its line before it goes: the
+      // board's line has no live region to speak it on arrival.
+      AccessibilityInfo.announceForAccessibility(
+        taskCreatedLine(nameOf(userId), userId === viewerUserId),
+      );
+      goBackTo(router, {
+        pathname: "/activity",
+        params: { [ASSIGNED_PARAM]: userId },
+      });
+    },
+    onScopeChanged: () =>
+      AccessibilityInfo.announceForAccessibility(WHO_CHANGED_LINE),
+    onDeleted: () => {
+      setLeaving(true);
+      goBackTo(router, BACK_TO_ACTIVITY.href);
+    },
+    onProblem: setProblem,
+  });
+  const busy = claimOpen.isPending || officer.busy;
+  const posting = found ?? (busy || leaving ? held : null);
 
   const claim = (item: OpenTask) => {
     setProblem(null);
@@ -138,69 +157,38 @@ export function OpenTaskScreen({ postingId }: { postingId: string }) {
         if (taskId) {
           router.replace({ pathname: "/task-details", params: { id: taskId } });
         } else {
-          goBackTo(router, BACK_TO_TASKS.href);
+          goBackTo(router, BACK_TO_ACTIVITY.href);
         }
       },
-      onError: failed,
+      onError: (error) => setProblem(postingProblem(error)),
     });
   };
 
   const assign = (item: OpenTask, userId: string) => {
     setProblem(null);
-    assignOpen.mutate(
-      { id: item.id, assigneeId: userId },
-      {
-        onSuccess: () => {
-          setLeaving(true);
-          // Said here, as Give it back says its line before it goes: the
-          // board's line has no live region to speak it on arrival.
-          AccessibilityInfo.announceForAccessibility(
-            taskCreatedLine(nameOf(userId), userId === viewerUserId),
-          );
-          goBackTo(router, {
-            pathname: "/tasks",
-            params: { [ASSIGNED_PARAM]: userId },
-          });
-        },
-        onError: failed,
-      },
-    );
+    officer.assign(item, userId);
   };
-
-  const confirmDelete = (item: OpenTask) =>
-    Alert.alert(
-      `Delete “${item.title}”?`,
-      `It comes off ${TASK_AUDIENCE_COPY.upForGrabs} for everyone.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            setProblem(null);
-            deleteOpen.mutate(item.id, {
-              onSuccess: () => {
-                setLeaving(true);
-                goBackTo(router, BACK_TO_TASKS.href);
-              },
-              onError: failed,
-            });
-          },
-        },
-      ],
-    );
+  // Who can claim, changed in place (#6302): one person hands it over.
+  const changeWho = (item: OpenTask, edit: OpenTaskWhoEdit) => {
+    setProblem(null);
+    officer.changeWho(item, edit);
+  };
+  const confirmDelete = (item: OpenTask) => {
+    setProblem(null);
+    officer.confirmDelete(item);
+  };
 
   if (!posting) {
     if (openTasksQuery.data === undefined && !openTasksQuery.isError) {
       return (
-        <ScreenShell back={BACK_TO_TASKS} title="Task">
+        <ScreenShell back={BACK_TO_ACTIVITY} title="Task">
           <TaskDetailSkeleton />
         </ScreenShell>
       );
     }
     if (openTasksQuery.data === undefined) {
       return (
-        <ScreenShell back={BACK_TO_TASKS} title="Task">
+        <ScreenShell back={BACK_TO_ACTIVITY} title="Task">
           <ErrorState
             title="Couldn't load this task"
             body={describeLoadFailure(openTasksQuery.error)}
@@ -211,7 +199,7 @@ export function OpenTaskScreen({ postingId }: { postingId: string }) {
       );
     }
     return (
-      <ScreenShell back={BACK_TO_TASKS} title="Task">
+      <ScreenShell back={BACK_TO_ACTIVITY} title="Task">
         <InlineNote>
           {`This task isn't on ${TASK_AUDIENCE_COPY.upForGrabs} any more.`}
         </InlineNote>
@@ -225,7 +213,7 @@ export function OpenTaskScreen({ postingId }: { postingId: string }) {
 
   return (
     <View style={styles.frame}>
-      <ScreenShell back={BACK_TO_TASKS} title={posting.title}>
+      <ScreenShell back={BACK_TO_ACTIVITY} title={posting.title}>
         <View style={styles.chipRow}>
           <HairlineChip label={TASK_AUDIENCE_COPY.upForGrabs} />
         </View>
@@ -250,12 +238,38 @@ export function OpenTaskScreen({ postingId }: { postingId: string }) {
           </TaskFacts>
         ) : null}
 
-        <View style={styles.whoFact}>
-          <Text style={factStyles.factLabel}>Who can claim</Text>
-          <Text style={factStyles.factValue}>
-            {openTaskWho(posting, nameOf)}
-          </Text>
-        </View>
+        {canManage ? (
+          <PressableRow
+            accessibilityRole="button"
+            accessibilityLabel={`${TASK_AUDIENCE_COPY.whoCanClaim}: ${openTaskWho(posting, nameOf)}`}
+            accessibilityHint="Changes who may claim it, or gives it to one member."
+            disabled={busy}
+            onPress={() => setChangingWho(true)}
+            style={styles.whoRow}
+          >
+            <View style={styles.whoFact}>
+              <Text style={factStyles.factLabel}>
+                {TASK_AUDIENCE_COPY.whoCanClaim}
+              </Text>
+              <Text style={factStyles.factValue}>
+                {openTaskWho(posting, nameOf)}
+              </Text>
+            </View>
+            <DisclosureGlyph
+              direction="right"
+              color={tokens.color.text.mutedForeground}
+            />
+          </PressableRow>
+        ) : (
+          <View style={styles.whoFact}>
+            <Text style={factStyles.factLabel}>
+              {TASK_AUDIENCE_COPY.whoCanClaim}
+            </Text>
+            <Text style={factStyles.factValue}>
+              {openTaskWho(posting, nameOf)}
+            </Text>
+          </View>
+        )}
 
         {problem ? (
           <Text style={styles.problem} accessibilityLiveRegion="polite">
@@ -324,6 +338,14 @@ export function OpenTaskScreen({ postingId }: { postingId: string }) {
           onClosed={() => setAssigning(false)}
         />
       ) : null}
+
+      {changingWho ? (
+        <OpenTaskWhoPicker
+          posting={posting}
+          onEdit={(edit) => changeWho(posting, edit)}
+          onClosed={() => setChangingWho(false)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -337,7 +359,15 @@ function createStyles(tokens: SignetTokens) {
       flexDirection: "row",
     },
     whoFact: {
+      flex: 1,
       gap: tokens.spacing.xs,
+    },
+    whoRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: tokens.spacing.md,
+      minHeight: tokens.touch.minimum,
+      ...gutterBleed(tokens),
     },
     description: {
       ...typeRole(tokens.typography.role.body),

@@ -176,6 +176,59 @@ describe("SupabaseSchoolRepository — a person's own schools", () => {
   });
 });
 
+describe('SupabaseSchoolRepository — verified addresses for the join match', () => {
+  it('findLiveVerifiedEmailsByUsers reads only the named people’s live addresses', async () => {
+    const harness = createTenantHarness({
+      tables: {
+        school_members: [
+          {
+            ...memberRow(SCHOOL_A, CHAPTER_A),
+            verified_email: 'a@example.edu',
+          },
+          {
+            ...memberRow(SCHOOL_B, CHAPTER_A),
+            verified_email: 'gone@example.edu',
+            left_at: '2026-11-24T00:00:00Z',
+          },
+          {
+            ...memberRow(SCHOOL_A, CHAPTER_B),
+            verified_email: 'a@example.edu',
+          },
+          {
+            ...memberRow(SCHOOL_B, CHAPTER_B),
+            verified_email: 'gone@example.edu',
+            left_at: '2026-11-24T00:00:00Z',
+          },
+        ],
+      },
+      tenantColumns: { school_members: 'user_id' },
+    });
+    const repo = new SupabaseSchoolRepository(harness.client);
+
+    // Scoped by the named people (`.in`), not one chapter, so the harness's
+    // single-tenant assertion doesn't apply: the result is the check.
+    const byUser = await repo.findLiveVerifiedEmailsByUsers([CHAPTER_A]);
+
+    expect([...byUser.entries()]).toEqual([[CHAPTER_A, ['a@example.edu']]]);
+  });
+
+  it('asks nothing for nobody', async () => {
+    const harness = createTenantHarness({
+      tables: {
+        school_members: [
+          memberRow(SCHOOL_A, CHAPTER_A),
+          memberRow(SCHOOL_A, CHAPTER_B),
+        ],
+      },
+      tenantColumns: { school_members: 'user_id' },
+    });
+    const repo = new SupabaseSchoolRepository(harness.client);
+
+    expect((await repo.findLiveVerifiedEmailsByUsers([])).size).toBe(0);
+    expect(harness.client.from).not.toHaveBeenCalled();
+  });
+});
+
 describe("SupabaseSchoolRepository — chapter setup's school link", () => {
   const SCHOOL = '00000000-0000-4000-8000-0000000000c1';
   const OTHER_SCHOOL = '00000000-0000-4000-8000-0000000000c2';

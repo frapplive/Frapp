@@ -3,42 +3,59 @@ import { StyleSheet, Text, View, type ScrollView } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
+  rushPipelineAccess,
   useAiChapterSettings,
+  useCustomFields,
+  usePledgeClasses,
+  useRoles,
   useAiConsent,
   useCategories,
   useChannelAccessOptions,
   useChapterChatBackground,
-  useCurrentChapter,
-  useGeofences,
-  useOrgConfig,
-  usePatchOrgConfig,
-  usePermissionList,
-  useUpdateAiChapterSettings,
 } from "@repo/hooks";
+import {
+  CHAPTER_TAB_COPY,
+  chapterIdentityValue,
+  chapterMarkValue,
+  chapterVocabularyValue,
+} from "@repo/hooks/chapter-tab";
 import { selectChannelAccessOptions } from "@repo/hooks/channel-access";
+import { parseChapterRoles } from "@repo/hooks/chapter-roles";
+import { shownModuleSettings } from "@repo/hooks/module-settings";
 import { SignetTokens } from "@repo/theme/signet";
 import {
   AI_SETTINGS_COPY,
-  AI_SWITCHES,
-  aiSwitchState,
-  can,
-  canAll,
-  type AiChapterSwitchKey,
+  aiSwitchesInEffect,
+  CHAPTER_ABOUT_FOOTNOTE,
   CHAPTER_LOGS_TITLE,
-  CHAPTER_PROFILE_PERMISSIONS,
+  CHAPTER_LOOK_FOOTNOTE,
   CHAT_BACKGROUND_LABELS,
+  canAny,
   isModuleEnabled,
+  MEMBER_FIELDS_COPY,
   NAME_LOCK_COPY,
+  PEOPLE_SETTINGS_COPY,
+  PRIVACY_SETTINGS_COPY,
 } from "@repo/validation";
 import { ScreenShell } from "@/components/screen-shell";
 import { BACK_TO_CHAT } from "@/components/back-row";
 import { ListRow, ListSection, SectionHeader } from "@/components/list-section";
 import {
+  BuildingGlyph,
+  GraduationCapGlyph,
+  IdCardGlyph,
+  ImageGlyph,
+  LandmarkGlyph,
+  LockGlyph,
   PaletteGlyph,
   ScrollTextGlyph,
+  ShieldGlyph,
+  SparklesGlyph,
+  TypeGlyph,
   WallpaperGlyph,
 } from "@/components/settings-glyphs";
-import { CHAPTER_LOOK_FOOTNOTE } from "@repo/validation";
+import { BirthdayPostsRow } from "@/components/settings/birthday-posts-row";
+import { ChapterProfileForm } from "@/components/settings/chapter-profile-form";
 import { AccentSheet } from "@/components/settings/accent-sheet";
 import { ChatBackgroundSheet } from "@/components/settings/chat-background-sheet";
 import {
@@ -53,16 +70,13 @@ import {
   ChannelFormSheet,
   type ChannelFormMode,
 } from "@/components/chat/channel-form-sheet";
-import { NewRoleSheet } from "@/components/roles/new-role-sheet";
 import { accessOptionsStateOf } from "@/lib/chat/create-channel";
 import { useCreateChannelAndOpen } from "@/lib/chat/use-create-channel-and-open";
 import { selectCategories } from "@/lib/chat/channel-list";
-import { newRolePlacements, type NewRolePlacement } from "@/lib/roles/new-role";
-import { useRolesData } from "@/lib/roles/use-roles-data";
+import { usePledgeClassTerms } from "@/lib/directory/pledge-class";
 import { useChapterBranding } from "@/lib/chapter-branding";
-import { chapterSettingsAccess } from "@/lib/more/chapter-settings";
+import { useChapterTab } from "@/lib/settings/chapter-tab";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-import { useServesChapterFeatures } from "@/lib/tenant-kind";
 
 /**
  * Chapter settings, on the phone (#4074): the chapter's side of settings, as
@@ -71,24 +85,45 @@ import { useServesChapterFeatures } from "@/lib/tenant-kind";
  * member's own; until this screen it also carried a "Chapter · Admin" group,
  * which moved here whole.
  *
- * - **Chapter**: the accent and the chat background, each a sheet for a
- *   member holding `CHAPTER_PROFILE_PERMISSIONS` and read-only, saying who
- *   sets it, for anyone else; Members can change their own name (#5801), a
- *   switch for `chapter-config:manage`, as web's Chapter tab has it; and
- *   Study zones, read-only, since zones are drawn on the web dashboard.
- * - **AI**: the president's three switches (#4789), the same ones and the
- *   same rules as web's AI tab (`settings-ai-tab.tsx`): every member here can
- *   read them, only the president changes them, and Include channel messages
- *   sits nested under Questions and requests and waits for it to be on before it can be
- *   turned on (never off), by `aiSwitchState`, which web's tab shares. For
- *   `chapter-config:view`, as web's tab is.
- *   Inline switches, as iOS Settings draws a short list of them, rather than
- *   a page of their own. Drawn only where the server has AI.
- * - **People**: Roles and groups, the chapter's tiers and their roles, then
- *   its groups (`app/(app)/chapter-roles.tsx`).
+ * Its top half is web's Chapter tab (#5965, #6027), in web's order and
+ * words, its rules shared through `@repo/hooks/chapter-tab`:
  *
- * Web's other pages (Plan and billing, the module pages, vocabulary, member
- * fields) stay on web for now: they are setup an officer does once, at a desk.
+ * - **The profile** on top: Chapter name, University and Donation link, each
+ *   saved on its own when left (`ChapterProfileForm`, #6033).
+ * - **Look**: Chapter mark (a pushed page: the logo from the photo library,
+ *   the short name and Show Greek letters), Chapter accent and Chat
+ *   background (each a sheet).
+ * - **About the chapter**: Identity & founding, Organization type and
+ *   Vocabulary, each a pushed page.
+ * - **Chapter**: Birthday posts (a channel sheet, Off or a channel), Members
+ *   can change their own name (#5801), then Privacy, AI and Logs in web's
+ *   rail order (#6028), each pushing web's page as a screen: Privacy's one
+ *   switch (`chapter-privacy.tsx`) and the president's AI switches
+ *   (`chapter-ai.tsx`), which Settings' Chapter AI row opens too. AI draws
+ *   only where the server has AI and the switches have been read.
+ *
+ * A member who can't change something still reads every value: a row that
+ * opens a sheet doesn't open for them and says an officer sets it; a row
+ * that opens a page opens it read-only, its fields muted, with a line saying
+ * the role can't change it.
+ *
+ * Then the rest:
+ *
+ * - **Chat**: New channel.
+ * - **People**: Roles, the chapter's tiers and their roles
+ *   (`app/(app)/chapter-roles.tsx`); Pledge class
+ *   (`pledge-classes.tsx`) and Member fields (`member-fields.tsx`), each
+ *   with web's page's rows (#6029). Adding a role sits in its tier on Roles,
+ *   as on web, so New role is no longer a row here.
+ *
+ * - **Modules** (#6030): a row per module, in web's rail order, each pushing
+ *   the module's screen (`app/(app)/module-settings.tsx`) with web's module
+ *   page's rows: the switch, rules, goals and who can. Study zones' zone
+ *   count moved there from Chapter. The officer tools stay on web.
+ *
+ * Web's other pages (Plan and billing, the semester, Diagnostics) stay on
+ * web: they are setup an officer does once, at a desk (#4074; Paul,
+ * 2026-11-27, for the semester and Diagnostics).
  * Grouped rows with a chevron, as iOS Settings and Discord mobile's Server
  * Settings draw theirs.
  *
@@ -114,35 +149,31 @@ export default function ChapterSettingsScreen() {
     jumpHere: jump.jump,
   });
 
-  const permissions = usePermissionList();
-  const access = chapterSettingsAccess(permissions);
-  // The guard on `PATCH /v1/chapters/current`, which the accent save calls,
-  // and on the chat background default (#4031).
-  const canEditProfile = canAll(CHAPTER_PROFILE_PERMISSIONS, permissions);
+  // The profile, branding, type and words, and both gates: the profile
+  // PATCH's `CHAPTER_PROFILE_PERMISSIONS` (accent, chat background, logo,
+  // #4031) and the config PATCH's `chapter-config:manage` (the rest). The
+  // config read refuses a council (#5933), so its parts don't draw there.
+  const tab = useChapterTab();
+  const {
+    access,
+    chapterQuery,
+    orgConfig,
+    patchConfig,
+    canEditProfile,
+    canManage: canManageConfig,
+    branding,
+    archetype,
+    vocabulary,
+  } = tab;
   const chapterBackground = useChapterChatBackground();
-  // Member names (#5801): the config PATCH's guard, as web's switch reads it.
-  const canManageConfig = can("chapter-config:manage", permissions);
-  // `/v1/chapters/:id/config` is a chapter route and refuses a council
-  // (#5933), so a council's settings go without the name switch for now.
-  const chapterFeatures = useServesChapterFeatures();
-  const orgConfig = useOrgConfig({
-    enabled: access.chapter && chapterFeatures,
-  });
-  const patchConfig = usePatchOrgConfig();
   const [namesSaveFailed, setNamesSaveFailed] = useState(false);
+  const [birthdaySaving, setBirthdaySaving] = useState(false);
   const membersCanRename = orgConfig.data?.members_can_change_name === true;
-
-  const chapterQuery = useCurrentChapter();
-  const geofencesEnabled =
-    access.chapter &&
-    isModuleEnabled(chapterQuery.data?.enabled_modules, "geofences");
-  // Gated, not just hidden: the route requires `members:view` and the
-  // `geofences` module, so firing it for a member who won't see the row
-  // spends a request to collect a 403. No response schema, so narrowed
-  // through `unknown`.
-  const geofencesQuery = useGeofences({ enabled: geofencesEnabled });
-  const zones = geofencesQuery.data as unknown;
-  const zoneCount = Array.isArray(zones) ? zones.length : null;
+  const config = orgConfig.data;
+  const birthdayChannelId =
+    typeof config?.birthday_channel_id === "string"
+      ? config.birthday_channel_id
+      : null;
 
   // The consent read says whether the server has AI at all (null when it
   // doesn't), as every AI entry on the phone asks before drawing.
@@ -153,17 +184,12 @@ export default function ChapterSettingsScreen() {
   const aiAvailable = access.chapter && !!aiConsent.data;
   const aiSettingsQuery = useAiChapterSettings({ enabled: aiAvailable });
   const aiSettings = aiSettingsQuery.data;
-  const updateAi = useUpdateAiChapterSettings();
-  // The switch whose last save failed. The phone has no toast, so the failure
-  // is that row's second line, and the switch snaps back (navigation.md §
-  // Chapter settings).
-  const [aiFailedKey, setAiFailedKey] = useState<AiChapterSwitchKey | null>(
-    null,
-  );
-
-  const readOnlyLine = canEditProfile
-    ? null
-    : "Set by an officer with chapter settings access.";
+  const readOnlyLine = canEditProfile ? null : CHAPTER_TAB_COPY.rowReadOnly;
+  // Recruitment's screen reads only what `rush:view` opens, with the module
+  // on, so a chair without the config key still reaches its interest form.
+  const recruitmentChair =
+    rushPipelineAccess(tab.permissions).view &&
+    isModuleEnabled(chapterQuery.data?.enabled_modules, "rush");
 
   return (
     <ScreenShell
@@ -183,8 +209,32 @@ export default function ChapterSettingsScreen() {
           <>
             {access.chapter ? (
               <>
+                {tab.chapterFeatures ? (
+                  <ChapterProfileForm
+                    stored={tab.profile}
+                    canEdit={canEditProfile}
+                  />
+                ) : null}
                 <SectionHeader>Look</SectionHeader>
                 <ListSection footnote={CHAPTER_LOOK_FOOTNOTE}>
+                  {config ? (
+                    // A page anyone here can open: the mark, the logo and the
+                    // short name read there for a viewer who can't change
+                    // them, with the line saying so.
+                    <SettingAnchor id="chapter-mark">
+                      <ListRow
+                        leading={<ImageGlyph color={glyphColor} />}
+                        label="Chapter mark"
+                        value={chapterMarkValue({
+                          logoUrl: tab.logoUrl,
+                          branding,
+                          name: tab.name,
+                        })}
+                        accessibilityHint="Opens the chapter's logo, short name and letters."
+                        onPress={() => router.push("/chapter-mark")}
+                      />
+                    </SettingAnchor>
+                  ) : null}
                   <SettingAnchor id="accent">
                     <ListRow
                       leading={<PaletteGlyph color={glyphColor} />}
@@ -236,13 +286,68 @@ export default function ChapterSettingsScreen() {
                     />
                   </SettingAnchor>
                 </ListSection>
+                {config ? (
+                  // Each opens its page for anyone here, so a member who
+                  // can't change them still reads every value; the page
+                  // says so where its Save would be.
+                  <>
+                    <SectionHeader>About the chapter</SectionHeader>
+                    <ListSection footnote={CHAPTER_ABOUT_FOOTNOTE}>
+                      <SettingAnchor id="identity">
+                        <ListRow
+                          leading={<LandmarkGlyph color={glyphColor} />}
+                          label="Identity & founding"
+                          value={chapterIdentityValue(branding, tab.name)}
+                          accessibilityHint="Opens the chapter's letters, designation, school and founding year."
+                          onPress={() => router.push("/chapter-identity")}
+                        />
+                      </SettingAnchor>
+                      <SettingAnchor id="organization-type">
+                        <ListRow
+                          leading={<BuildingGlyph color={glyphColor} />}
+                          label="Organization type"
+                          value={archetype.short}
+                          accessibilityHint="Opens the organization types."
+                          onPress={() => router.push("/chapter-type")}
+                        />
+                      </SettingAnchor>
+                      <SettingAnchor id="vocabulary">
+                        <ListRow
+                          leading={<TypeGlyph color={glyphColor} />}
+                          label="Vocabulary"
+                          value={chapterVocabularyValue(
+                            vocabulary,
+                            archetype.key,
+                          )}
+                          accessibilityHint="Opens the chapter's own words."
+                          onPress={() => router.push("/chapter-vocabulary")}
+                        />
+                      </SettingAnchor>
+                    </ListSection>
+                  </>
+                ) : null}
                 {/* Every row below is conditional, so the group draws only
                     when one of them does, never as an empty card. */}
-                {orgConfig.data || geofencesEnabled || access.logs ? (
+                {config || access.logs || (aiAvailable && aiSettings) ? (
                   <>
                     <SectionHeader>Chapter</SectionHeader>
                     <ListSection>
-                      {orgConfig.data ? (
+                      {config ? (
+                        <BirthdayPostsRow
+                          channelId={birthdayChannelId}
+                          canManage={canManageConfig}
+                          saving={birthdaySaving}
+                          glyphColor={glyphColor}
+                          onSave={(diff, { onError }) => {
+                            setBirthdaySaving(true);
+                            patchConfig
+                              .mutateAsync(diff)
+                              .catch(onError)
+                              .finally(() => setBirthdaySaving(false));
+                          }}
+                        />
+                      ) : null}
+                      {config ? (
                         <SettingAnchor id="member-names">
                           <ListRow
                             label={NAME_LOCK_COPY.settingLabel}
@@ -264,10 +369,15 @@ export default function ChapterSettingsScreen() {
                                 }
                                 onValueChange={(next) => {
                                   setNamesSaveFailed(false);
-                                  patchConfig.mutate(
-                                    { members_can_change_name: next },
-                                    { onError: () => setNamesSaveFailed(true) },
-                                  );
+                                  // Awaited, not a `mutate` callback: the
+                                  // birthday pick shares this mutation, and
+                                  // a second `mutate` drops the first's
+                                  // callbacks, failure line and all.
+                                  patchConfig
+                                    .mutateAsync({
+                                      members_can_change_name: next,
+                                    })
+                                    .catch(() => setNamesSaveFailed(true));
                                 }}
                                 accessibilityLabel={NAME_LOCK_COPY.settingLabel}
                               />
@@ -275,18 +385,35 @@ export default function ChapterSettingsScreen() {
                           />
                         </SettingAnchor>
                       ) : null}
-                      {geofencesEnabled ? (
-                        // Read-only here (the phone has no zone editor), so it says
-                        // where zones are changed: the dashboard's Study zones tool.
-                        <ListRow
-                          label="Study zones"
-                          description="Managed on the web dashboard."
-                          value={
-                            zoneCount === null
-                              ? "—"
-                              : `${zoneCount} ${zoneCount === 1 ? "zone" : "zones"}`
-                          }
-                        />
+                      {config ? (
+                        // Web's rail order: Privacy, then AI, then Logs
+                        // (#6028). Each pushes web's page as a screen.
+                        <SettingAnchor id="analytics">
+                          <ListRow
+                            leading={<LockGlyph color={glyphColor} />}
+                            label={PRIVACY_SETTINGS_COPY.title}
+                            value={
+                              config.analytics_opt_out === true
+                                ? PRIVACY_SETTINGS_COPY.off
+                                : PRIVACY_SETTINGS_COPY.on
+                            }
+                            accessibilityHint="Opens whether the chapter shares usage analytics."
+                            onPress={() => router.push("/chapter-privacy")}
+                          />
+                        </SettingAnchor>
+                      ) : null}
+                      {aiAvailable && aiSettings ? (
+                        <SettingAnchor id="ai">
+                          <ListRow
+                            leading={<SparklesGlyph color={glyphColor} />}
+                            label={AI_SETTINGS_COPY.title}
+                            value={AI_SETTINGS_COPY.chapterRowValue(
+                              aiSwitchesInEffect(aiSettings),
+                            )}
+                            accessibilityHint="Opens the chapter's AI features."
+                            onPress={() => router.push("/chapter-ai")}
+                          />
+                        </SettingAnchor>
                       ) : null}
                       {access.logs ? (
                         // Last in Chapter, as web's Logs row is (Paul,
@@ -303,82 +430,42 @@ export default function ChapterSettingsScreen() {
                 ) : null}
               </>
             ) : null}
-
-            {aiAvailable && aiSettings ? (
-              <SettingAnchor id="ai">
-                <SectionHeader>{AI_SETTINGS_COPY.title}</SectionHeader>
-                <ListSection>
-                  {AI_SWITCHES.map((entry) => {
-                    const { checked, parentOff, waitsOnParent } = aiSwitchState(
-                      entry,
-                      aiSettings,
-                    );
-                    const failed = aiFailedKey === entry.key;
-                    return (
-                      <ListRow
-                        key={entry.key}
-                        label={entry.label}
-                        nested={entry.dependsOn !== undefined}
-                        muted={parentOff}
-                        description={
-                          failed
-                            ? `${AI_SETTINGS_COPY.saveFailed}. Try again.`
-                            : waitsOnParent
-                              ? `${entry.short} ${AI_SETTINGS_COPY.dependsOnAsk}`
-                              : entry.short
-                        }
-                        descriptionTone={failed ? "destructive" : "default"}
-                        trailing={
-                          <Toggle
-                            value={checked}
-                            disabled={
-                              !aiSettings.can_change ||
-                              // One save at a time: each answer replaces the whole
-                              // cached row, so two in flight could draw one wrong.
-                              updateAi.isPending ||
-                              // Waiting on Ask blocks turning it on, never off.
-                              waitsOnParent
-                            }
-                            onValueChange={(next) => {
-                              setAiFailedKey(null);
-                              updateAi.mutate(
-                                { [entry.key]: next },
-                                { onError: () => setAiFailedKey(entry.key) },
-                              );
-                            }}
-                            accessibilityLabel={entry.label}
-                          />
-                        }
-                      />
-                    );
-                  })}
-                </ListSection>
-                <Text style={styles.footnote}>
-                  {aiSettings.can_change
-                    ? AI_SETTINGS_COPY.phoneFootnote
-                    : `${AI_SETTINGS_COPY.presidentOnly} ${AI_SETTINGS_COPY.phoneFootnote}`}
-                </Text>
-              </SettingAnchor>
-            ) : null}
           </>
         )}
         {/* Mounted through a search, as the accent and background sheets
-            are, so a New role draft kept on a close survives typing in
+            are, so a New channel draft kept on a close survives typing in
             Search settings; only their rows hide (`searching`). */}
         {access.newChannel ? (
           <ChatSection searching={search.searching} />
         ) : null}
-        {access.roles ? (
-          access.newRole ? (
-            <PeopleSectionWithNewRole searching={search.searching} />
-          ) : (
-            <PeopleSection searching={search.searching} placements={[]} />
-          )
+        {access.roles && !search.searching ? (
+          <PeopleSection
+            canSeeRoles={canAny(
+              ["roles:manage", "chapter-config:view"],
+              tab.permissions,
+            )}
+            // Both routes refuse a council (ChapterGuard, no `@TenantKinds`),
+            // so their rows draw only where the tenant serves chapter features.
+            pledgeClasses={tab.chapterFeatures && access.pledgeClasses}
+            memberFields={tab.chapterFeatures && access.memberFields}
+          />
         ) : null}
-        {/* Where the phone stops (Shawn, 2026-11-22): permissions, channel
-            access, reordering, the chapter profile and the rest are web's
-            Settings, which an officer sets up once, at a desk. One quiet
-            line, as iOS Settings ends a group with its footnote. */}
+        {search.searching || !tab.chapterFeatures ? null : (
+          <ModulesSection
+            enabledModules={
+              orgConfig.data?.enabled_modules ??
+              chapterQuery.data?.enabled_modules
+            }
+            // A council's config route refuses it (#5933), so it has none.
+            // A recruitment chair without `chapter-config:view` gets
+            // Recruitment alone, for the interest form (#5977).
+            only={access.chapter ? null : recruitmentChair ? ["rush"] : []}
+          />
+        )}
+        {/* Where the phone stops (Shawn, 2026-11-22): Plan and billing, the
+            semester and the officer tools are web's Settings, which an officer sets up once, at a
+            desk. One quiet line, as iOS Settings ends a group with its
+            footnote. */}
         {search.searching ? null : (
           <Text style={styles.footnote}>{MORE_ON_THE_WEB}</Text>
         )}
@@ -391,6 +478,48 @@ export default function ChapterSettingsScreen() {
         </>
       ) : null}
     </ScreenShell>
+  );
+}
+
+/**
+ * Modules (#6030): a row per module, in web's rail order and words
+ * (`shownModuleSettings`), saying Off where the chapter switched it off, each
+ * pushing the module's screen: its switch, rules, goals and who can.
+ */
+function ModulesSection({
+  enabledModules,
+  only,
+}: {
+  enabledModules: Record<string, boolean> | null | undefined;
+  /** The modules this viewer may open, or `null` for every one. */
+  only: readonly string[] | null;
+}) {
+  const router = useRouter();
+  const modules = shownModuleSettings().filter(
+    (module) => only === null || only.includes(module.key),
+  );
+  if (modules.length === 0) return null;
+  return (
+    <>
+      <SectionHeader>Modules</SectionHeader>
+      <ListSection>
+        {modules.map((module) => (
+          <SettingAnchor key={module.key} id={`module-${module.key}`}>
+            <ListRow
+              label={module.label}
+              value={isModuleEnabled(enabledModules, module.key) ? null : "Off"}
+              accessibilityHint={`Opens ${module.label}: its switch, rules and who can.`}
+              onPress={() =>
+                router.push({
+                  pathname: "/module-settings",
+                  params: { module: module.key },
+                })
+              }
+            />
+          </SettingAnchor>
+        ))}
+      </ListSection>
+    </>
   );
 }
 
@@ -461,81 +590,92 @@ function ChatSection({ searching }: { searching: boolean }) {
 
 const NEW_CHANNEL_MODE: ChannelFormMode = { kind: "create", categoryId: null };
 
-/**
- * People for a `roles:manage` holder: the roles reads, then Roles and groups
- * and New role (#5296). Split from {@link PeopleSection} so the reads (the
- * roles, tiers and member list) are spent only on someone who can add a role.
- */
-function PeopleSectionWithNewRole({ searching }: { searching: boolean }) {
-  const { tiers, reach, words } = useRolesData();
-  const placements = useMemo(
-    () => newRolePlacements(reach, tiers, `Outside the ${words.plural}`),
-    [reach, tiers, words.plural],
-  );
-  return (
-    <PeopleSection
-      searching={searching}
-      placements={placements}
-      tierLabel={words.Singular}
-    />
-  );
+/** "1 role", "12 roles": the Roles row's value. */
+function roleCountLabel(count: number): string {
+  return count === 1 ? "1 role" : `${count} roles`;
+}
+
+/** "No fields", "1 field", "4 fields": the Member fields row's value. */
+function fieldCountLabel(count: number): string {
+  if (count === 0) return "No fields";
+  return count === 1 ? "1 field" : `${count} fields`;
 }
 
 /**
- * People: Roles and groups, then New role where the officer has somewhere to
- * put one (#5296): a name, a tier and a color, then the role's page, where
- * what it can do is switched.
+ * People (#6029), in web's rail order: Roles, Pledge class (titled
+ * with the chapter's own word) and Member fields, each a pushed page with
+ * its count, each shown only to whoever web's tab shows to.
  */
 function PeopleSection({
-  searching,
-  placements,
-  tierLabel = "Tier",
+  canSeeRoles,
+  pledgeClasses,
+  memberFields,
 }: {
-  searching: boolean;
-  placements: readonly NewRolePlacement[];
-  tierLabel?: string;
+  /** Roles are read for a roles manager or config viewer. */
+  canSeeRoles: boolean;
+  pledgeClasses: boolean;
+  memberFields: boolean;
 }) {
   const router = useRouter();
   const { tokens } = useFrappTheme();
-  const sheetRef = useRef<BottomSheetModal>(null);
-  const showNewRole = placements.length > 0;
-
+  const glyphColor = tokens.color.text.mutedForeground;
+  const rolesQuery = useRoles({ enabled: canSeeRoles });
+  const roleCount =
+    canSeeRoles && rolesQuery.data !== undefined
+      ? parseChapterRoles(rolesQuery.data).length
+      : undefined;
   return (
     <>
-      {searching ? null : (
-        <>
-          <SectionHeader>People</SectionHeader>
-          <ListSection>
-            <ListRow
-              label="Roles and groups"
-              accessibilityHint="Opens the chapter's tiers, roles and groups."
-              onPress={() => router.push("/chapter-roles")}
-            />
-            {showNewRole ? (
-              <SettingAnchor id="new-role">
-                <ListRow
-                  label="New role"
-                  leading={
-                    <PlusGlyph color={tokens.color.text.mutedForeground} />
-                  }
-                  accessibilityHint="Opens the form for a new role."
-                  onPress={() => sheetRef.current?.present()}
-                />
-              </SettingAnchor>
-            ) : null}
-          </ListSection>
-        </>
-      )}
-      {showNewRole ? (
-        <NewRoleSheet
-          ref={sheetRef}
-          chapterRole={{ placements, tierLabel }}
-          onCreated={(roleId) =>
-            router.push({ pathname: "/role", params: { roleId } })
-          }
+      <SectionHeader>People</SectionHeader>
+      <ListSection>
+        <ListRow
+          leading={<ShieldGlyph color={glyphColor} />}
+          label={PEOPLE_SETTINGS_COPY.pageTitle}
+          value={roleCount === undefined ? null : roleCountLabel(roleCount)}
+          accessibilityHint="Opens the chapter's tiers and roles."
+          onPress={() => router.push("/chapter-roles")}
         />
-      ) : null}
+        {pledgeClasses ? <PledgeClassRow glyphColor={glyphColor} /> : null}
+        {memberFields ? <MemberFieldsRow glyphColor={glyphColor} /> : null}
+      </ListSection>
     </>
+  );
+}
+
+/** People → Pledge class, in the chapter's own word, with how many it has. */
+function PledgeClassRow({ glyphColor }: { glyphColor: string }) {
+  const router = useRouter();
+  const { classTerm } = usePledgeClassTerms();
+  const classesQuery = usePledgeClasses();
+  const count = classesQuery.data?.length;
+  return (
+    <SettingAnchor id="pledge-class">
+      <ListRow
+        leading={<GraduationCapGlyph color={glyphColor} />}
+        label={classTerm}
+        value={count === undefined ? null : String(count)}
+        accessibilityHint="Opens the chapter's list, oldest first, and who is in each."
+        onPress={() => router.push("/pledge-classes")}
+      />
+    </SettingAnchor>
+  );
+}
+
+/** People → Member fields, with how many the chapter has. */
+function MemberFieldsRow({ glyphColor }: { glyphColor: string }) {
+  const router = useRouter();
+  const fieldsQuery = useCustomFields();
+  const count = fieldsQuery.data?.length;
+  return (
+    <SettingAnchor id="member-fields">
+      <ListRow
+        leading={<IdCardGlyph color={glyphColor} />}
+        label={MEMBER_FIELDS_COPY.pageTitle}
+        value={count === undefined ? null : fieldCountLabel(count)}
+        accessibilityHint="Opens the questions members answer under More details."
+        onPress={() => router.push("/member-fields")}
+      />
+    </SettingAnchor>
   );
 }
 

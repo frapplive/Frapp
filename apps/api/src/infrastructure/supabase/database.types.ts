@@ -1,15 +1,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { FrappLink } from '@repo/validation';
 import type {
+  ActivityCardReads,
   ActivityItemRead,
   ActivityItemSnooze,
   ActivityLayout,
   ActivityRecapPush,
+  ActivityTaskReads,
   ActivityUnreadStart,
   AiReport,
   AiRun,
   AiSuggestion,
   AiSuggestionChange,
+  ApiWake,
   AskDiagnosticsExchange,
   AskDiagnosticsWindow,
   AskFeedbackRow,
@@ -21,6 +24,7 @@ import type {
   BackworkResource,
   BirthdayPost,
   CalendarFeed,
+  ChannelPhotoAttachment,
   ChannelReadReceipt,
   Chapter,
   ChapterActivationMilestone,
@@ -40,6 +44,8 @@ import type {
   ChapterGroup,
   ChapterGroupMember,
   ChapterGroupMembership,
+  ChapterInterestForm,
+  ChapterInterestFormLabel,
   ChapterPointsConfig,
   ChapterServiceConfig,
   ChapterWorkflow,
@@ -89,11 +95,15 @@ import type {
   GifFavorite,
   GoogleCalendarConnection,
   GoogleCalendarOAuthState,
+  InterestFormSubmission,
+  InterestFormVerification,
   Invite,
   Meeting,
+  MeetingActionItemTaskLink,
   MeetingDateReminder,
   MeetingDraft,
   MeetingLiveRecording,
+  MeetingMinutesFile,
   MeetingMinutesRequest,
   MeetingNextAgendaItem,
   MeetingNoMinutes,
@@ -109,6 +119,9 @@ import type {
   Notification,
   NotificationPreference,
   OpenTask,
+  PhotoAlbum,
+  PhotoAlbumPhoto,
+  PhotoAlbumSummary,
   PledgeClass,
   PledgeClassAssignment,
   Pnm,
@@ -141,6 +154,7 @@ import type {
   StudyGeofence,
   StudySession,
   Task,
+  TaskExtensionRequest,
   TaskGroup,
   TaskPhoto,
   TaskSeries,
@@ -149,6 +163,7 @@ import type {
   User,
   UserAiConsent,
   UserSettings,
+  VisibleAlbumPhoto,
 } from '#domain/entities';
 import type {
   RushCandidateContact,
@@ -160,6 +175,8 @@ import type {
   RushTag,
 } from '#domain/entities/rush-pipeline.entity';
 import type { RushCandidateTableRow } from '#domain/entities/rush-candidate.entity';
+import type { ActivityMemberReads } from '#domain/repositories/activity-item-read.repository.interface';
+import type { ActivityEventReads } from '#domain/repositories/event.repository.interface';
 import type { RushBidConfirmation } from '#domain/repositories/rush-bid.repository.interface';
 import type { StripeWebhookClaimOutcome } from '#domain/repositories/stripe-webhook-event.repository.interface';
 
@@ -220,6 +237,8 @@ export interface Database {
       ai_runs: TableDefinition<AiRun>;
       ai_suggestion_changes: TableDefinition<AiSuggestionChange>;
       ai_suggestions: TableDefinition<AiSuggestion>;
+      /** `20261127184653` (#6123): one row, the API's address for `wake_api()`. */
+      api_wake: TableDefinition<ApiWake>;
       backwork_courses: TableDefinition<BackworkCourse>;
       backwork_departments: TableDefinition<BackworkDepartment>;
       backwork_professors: TableDefinition<BackworkProfessor>;
@@ -243,6 +262,8 @@ export interface Database {
       chapter_goals: TableDefinition<ChapterGoalRow>;
       chapter_group_members: TableDefinition<ChapterGroupMember>;
       chapter_groups: TableDefinition<ChapterGroup>;
+      chapter_interest_form_labels: TableDefinition<ChapterInterestFormLabel>;
+      chapter_interest_forms: TableDefinition<ChapterInterestForm>;
       chapter_pledge_classes: TableDefinition<PledgeClass>;
       chapter_points_config: TableDefinition<ChapterPointsConfig>;
       chapter_service_config: TableDefinition<ChapterServiceConfig>;
@@ -291,10 +312,14 @@ export interface Database {
       gif_favorites: TableDefinition<GifFavorite>;
       google_calendar_connections: TableDefinition<GoogleCalendarConnection>;
       google_calendar_oauth_states: TableDefinition<GoogleCalendarOAuthState>;
+      interest_form_submissions: TableDefinition<InterestFormSubmission>;
+      interest_form_verifications: TableDefinition<InterestFormVerification>;
       invites: TableDefinition<Invite>;
+      meeting_action_item_tasks: TableDefinition<MeetingActionItemTaskLink>;
       meeting_date_reminders: TableDefinition<MeetingDateReminder>;
       meeting_drafts: TableDefinition<MeetingDraft>;
       meeting_live_recordings: TableDefinition<MeetingLiveRecording>;
+      meeting_minutes_files: TableDefinition<MeetingMinutesFile>;
       meeting_minutes_requests: TableDefinition<MeetingMinutesRequest>;
       meeting_next_agenda_items: TableDefinition<MeetingNextAgendaItem>;
       meeting_no_minutes: TableDefinition<MeetingNoMinutes>;
@@ -310,6 +335,8 @@ export interface Database {
       notification_preferences: TableDefinition<NotificationPreference>;
       notifications: TableDefinition<Notification>;
       open_tasks: TableDefinition<OpenTask>;
+      photo_album_photos: TableDefinition<PhotoAlbumPhoto>;
+      photo_albums: TableDefinition<PhotoAlbum>;
       pnm_council_registrations: TableDefinition<PnmCouncilRegistration>;
       pnm_duplicate_dismissals: TableDefinition<PnmDuplicateDismissal>;
       pnm_interests: TableDefinition<PnmInterest>;
@@ -346,6 +373,7 @@ export interface Database {
       stripe_webhook_events: TableDefinition<StripeWebhookEvent>;
       study_geofences: TableDefinition<StudyGeofence>;
       study_sessions: TableDefinition<StudySession>;
+      task_extension_requests: TableDefinition<TaskExtensionRequest>;
       task_groups: TableDefinition<TaskGroup>;
       task_photos: TableDefinition<TaskPhoto>;
       task_series: TableDefinition<TaskSeries>;
@@ -364,6 +392,68 @@ export interface Database {
       };
     };
     Functions: {
+      /**
+       * `20261128174419` (#6061 step 2). Activity's poll, sign-up and form
+       * cards, the caller's votes and answers on them and every claim on the
+       * sign-ups, in one round trip; service role only.
+       */
+      activity_card_reads: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_limit: number;
+          p_polls: boolean;
+          p_cards: boolean;
+        };
+        Returns: ActivityCardReads;
+      };
+      /**
+       * `20261129193915` (#6061 step 2). Activity's event lists (invited,
+       * made, ended), the Alumni role and the caller's attendance on them, in
+       * one round trip; service role only.
+       */
+      activity_event_reads: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_invited_ends_after: string | null;
+          p_invited_starts_before: string | null;
+          p_made_ends_after: string | null;
+          p_made_limit: number;
+          p_ended_ends_after: string | null;
+          p_ended_starts_before: string | null;
+        };
+        Returns: ActivityEventReads;
+      };
+      /**
+       * `20261129003217` (#6061 step 2). The caller's own Activity rows (due
+       * and waiting reminders, snoozes, unread start) in one round trip;
+       * service role only.
+       */
+      activity_member_reads: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_now: string;
+          p_snoozes_ended_after: string;
+          p_reminder_limit: number;
+        };
+        Returns: ActivityMemberReads;
+      };
+      /**
+       * `20261128043840` (#6061). Every task list Activity draws for one
+       * member, in one round trip; service role only.
+       */
+      activity_task_reads: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_can_manage: boolean;
+          p_week_start: string;
+          p_limit: number;
+        };
+        Returns: ActivityTaskReads;
+      };
       /**
        * `20260928170000` (#1302). Atomically appends `p_user_id` to a PRIVATE
        * channel's `member_ids` unless already listed. Empty result set means
@@ -474,6 +564,22 @@ export interface Database {
         };
         Returns: BackworkCourse;
       };
+      /**
+       * `20261129223009` (#6263). A channel's image attachments, newest
+       * first, for Photos' "Add from a channel"; only a channel open to the
+       * whole chapter answers. Service role only.
+       */
+      channel_photo_attachments: {
+        Args: {
+          p_chapter_id: string;
+          p_channel_id: string;
+          p_before: string | null;
+          p_before_id: string | null;
+          p_limit: number;
+          p_hidden_user_ids: string[];
+        };
+        Returns: ChannelPhotoAttachment[];
+      };
       /** `20261112170000` (#4314) — who the chapter's chat index holds or left out. */
       chat_corpus_authors: {
         Args: { p_chapter_id: string };
@@ -488,6 +594,17 @@ export interface Database {
       chat_corpus_window_channels: {
         Args: { p_chapter_id: string; p_window_ids: string[] };
         Returns: { window_id: string; channel_id: string }[];
+      };
+      /**
+       * `20261127184653` (#6123). The chat messages created at or after
+       * `p_since` that no instance has claimed in `chat_push_dispatches`,
+       * oldest first, at most `p_limit` (capped at 500). Imported, posted-answer
+       * and deleted rows are left out. Service role only: it reads across
+       * chapters, for the push worker's catch-up.
+       */
+      chat_push_unclaimed_messages: {
+        Args: { p_since: string; p_limit: number };
+        Returns: ChatMessage[];
       };
       /** `20260603140000` — `returns setof event_attendance`. */
       check_in_event: {
@@ -599,6 +716,21 @@ export interface Database {
         }[];
       };
       /**
+       * `20261125005308` (#5977). Checks a code typed on an interest form and,
+       * on a match, stores the hash of the proof the submission spends.
+       */
+      confirm_interest_form_code: {
+        Args: {
+          p_form_id: string;
+          p_verification_id: string;
+          p_code_hash: string;
+          p_proof_hash: string;
+          p_proof_ttl_seconds: number;
+          p_max_attempts: number;
+        };
+        Returns: Json;
+      };
+      /**
        * `20261124182353` (#5929). Checks a school-email code against the
        * account's open verification and writes the `school_members` row on a
        * match. Answers `{ ok, reason, attempts_left, member_id }`.
@@ -660,6 +792,8 @@ export interface Database {
           p_subtask_titles: string[];
           p_followed_by: string | null;
           p_attachments?: FrappLink[];
+          /** Since `20261126033214` (#6096). */
+          p_fixed_deadline?: boolean;
         };
         Returns: Task[];
       };
@@ -685,6 +819,8 @@ export interface Database {
           p_latest_due_at: string;
           p_next_due_date: string;
           p_attachments?: FrappLink[];
+          /** Since `20261126033214` (#6096). */
+          p_fixed_deadline?: boolean;
         };
         Returns: Task[];
       };
@@ -948,6 +1084,8 @@ export interface Database {
           channel_id: string;
           unread_count: number;
           mention_count: number;
+          /** `20261126001026` (#6052): the cursor counted from; null if never opened. */
+          last_read_at: string | null;
         }[];
       };
       /**
@@ -1168,6 +1306,14 @@ export interface Database {
         };
         Returns: PredictionMarket;
       };
+      /**
+       * `20261129223009` (#6263). Every album of the chapter with the photo
+       * count and cover the reader sees; service role only.
+       */
+      photo_album_summaries: {
+        Args: { p_chapter_id: string; p_hidden_user_ids: string[] };
+        Returns: PhotoAlbumSummary[];
+      };
       /** `20261116135639` (#5133) — one stake, locked on the staker then the market. */
       place_prediction_stake: {
         Args: {
@@ -1182,10 +1328,23 @@ export interface Database {
         };
         Returns: PredictionStake;
       };
+      /** `20261125005308` (#5977). What the withdraw link's page shows. */
+      preview_interest_form_withdrawal: {
+        Args: { p_token_hash: string };
+        Returns: Json;
+      };
       /** `20261124223705` (#5974) — the PNM retention sweep; returns the count. */
       purge_expired_pnms: {
         Args: { p_now: string };
         Returns: number;
+      };
+      /**
+       * `20261125005308` (#5977). A chapter's form PNMs join its council's
+       * master list once the link is accepted and a season is open.
+       */
+      push_up_chapter_form_interests: {
+        Args: { p_chapter_id: string };
+        Returns: Json;
       };
       /**
        * `20261112170000` (#4314), `kind` since `20261116171551` — a chat window's readable messages, oldest
@@ -1353,6 +1512,11 @@ export interface Database {
         Args: { p_chapter_id: string; p_ids: string[]; p_fixed_ids: string[] };
         Returns: RoleTier[];
       };
+      /** `20261125005308` (#5977). Replaces a chapter's live interest form in one transaction. */
+      replace_interest_form: {
+        Args: { p_chapter_id: string; p_slug: string; p_actor: string };
+        Returns: ChapterInterestForm;
+      };
       /**
        * `20261119181810` (#5471). Records a member's ask for unposted minutes
        * and decides, under a lock on the meeting, whether it pings: one ask
@@ -1402,6 +1566,22 @@ export interface Database {
           platform_spent_before: number | string;
           platform_spent_after: number | string;
         }[];
+      };
+      /**
+       * `20261130021214` (#6288) — a roll-call tick: the PRESENT row and the
+       * event's points, or no row when the member already has one.
+       */
+      roll_call_check_in: {
+        Args: {
+          p_event_id: string;
+          p_user_id: string;
+          p_chapter_id: string;
+          p_check_in_time: string | null;
+          p_point_value: number;
+          p_event_name: string;
+          p_checked_in_by: string;
+        };
+        Returns: EventAttendance[];
       };
       /**
        * `20260829000000` — `returns semester_archives`. Archives the period and
@@ -1623,6 +1803,22 @@ export interface Database {
         };
         Returns: string;
       };
+      /** `20261125005308` (#5977). Records an interest form's code under its ceilings. */
+      start_interest_form_code: {
+        Args: {
+          p_form_id: string;
+          p_email: string;
+          p_code_salt: string;
+          p_code_hash: string;
+          p_ip_hash: string | null;
+          p_ttl_seconds: number;
+          p_window_seconds: number;
+          p_max_per_address: number;
+          p_max_per_ip: number;
+          p_cooldown_seconds: number;
+        };
+        Returns: Json;
+      };
       /**
        * `20261124182353` (#5929). Opens a school-email code, counting the
        * address, IP and account ceilings under advisory locks. Answers
@@ -1645,6 +1841,27 @@ export interface Database {
         };
         Returns: Json;
       };
+      /** `20261125005308` (#5977). The whole interest-form submission, in one transaction. */
+      submit_interest_form: {
+        Args: {
+          p_form_id: string;
+          p_verification_id: string;
+          p_proof_hash: string;
+          p_first_name: string;
+          p_last_name: string;
+          p_preferred_name: string | null;
+          p_class_year: number | null;
+          p_phone: string | null;
+          p_answers: Json;
+          p_referrer_text: string | null;
+          p_source_label: string | null;
+          p_consent_version: string;
+          p_consent_boxes: string[];
+          p_withdraw_token_hash: string;
+          p_withdraw_ttl_seconds: number;
+        };
+        Returns: Json;
+      };
       /**
        * `20260604120000` — `returns setof members`. Returns both updated rows
        * on success, or zero rows when the caller no longer holds President.
@@ -1657,6 +1874,19 @@ export interface Database {
           p_president_role_id: string;
         };
         Returns: Member[];
+      };
+      /**
+       * `20261130021214` (#6288) — removes a roll-call tick's row and offsets
+       * its points; whether a row was removed.
+       */
+      undo_roll_call_check_in: {
+        Args: {
+          p_event_id: string;
+          p_user_id: string;
+          p_chapter_id: string;
+          p_event_name: string;
+        };
+        Returns: boolean;
       };
       /**
        * `20260929230000` (#2878). Removes the member's link in the chapter and
@@ -1683,6 +1913,20 @@ export interface Database {
         };
         Returns: Json;
       };
+      /**
+       * `20261129223009` (#6263). An album's photos as a member sees them
+       * (every album's with `p_album_id` null): uploads, and pulled photos
+       * whose message stands in a channel still open to the whole chapter;
+       * none by an author in `p_hidden_user_ids`. Service role only.
+       */
+      visible_photo_album_photos: {
+        Args: {
+          p_chapter_id: string;
+          p_album_id: string | null;
+          p_hidden_user_ids: string[];
+        };
+        Returns: VisibleAlbumPhoto[];
+      };
       /** `20261116135639` (#5133) — refunds every stake; a paid market's payouts are reversed first. */
       void_prediction_market: {
         Args: {
@@ -1700,6 +1944,11 @@ export interface Database {
       withdraw_event_excuse: {
         Args: { p_event_id: string; p_user_id: string; p_chapter_id: string };
         Returns: EventExcuse[];
+      };
+      /** `20261125005308` (#5977). Withdraws from one chapter, or deletes everywhere. */
+      withdraw_interest_form: {
+        Args: { p_token_hash: string; p_scope: string };
+        Returns: Json;
       };
       /**
        * `20261112165050` (#720) — one batch of a source's passages, written

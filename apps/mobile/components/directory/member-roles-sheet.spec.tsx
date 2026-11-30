@@ -6,18 +6,16 @@ import { Alert } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FrappThemeProvider } from "@/lib/theme";
 import { parseChapterRoles } from "@repo/hooks/chapter-roles";
-import { ASSIGN_COPY, type ChapterGroup } from "@repo/hooks";
+import { ASSIGN_COPY } from "@repo/hooks";
 
 /**
- * The roles-and-groups editor behind Directory > member > "+ Add role" or
- * "+ Add to group": each tap saves, quick role taps go out one at a time with
+ * The roles editor behind Directory > member > "+ Add role": each tap saves, quick role taps go out one at a time with
  * the newest set, a failure puts the list back, and taking away basic access
  * asks first.
  */
 
 const state = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
-  setMembership: vi.fn(),
   refetchRoles: vi.fn(),
 }));
 
@@ -43,7 +41,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     mutateAsync: state.mutateAsync,
     isPending: false,
   }),
-  useSetGroupMembership: () => ({ mutateAsync: state.setMembership }),
 }));
 
 vi.mock("@/lib/roles/use-roles-data", async () => {
@@ -67,36 +64,10 @@ import {
 
 const OPTIONS = parseChapterRoles(RAW_ROLES);
 
-const GROUPS = [
-  {
-    id: "g-house",
-    name: "In house",
-    kind: "manual",
-    color: null,
-    member_ids: ["u-ada"],
-  },
-  {
-    id: "g-campus",
-    name: "On campus",
-    kind: "manual",
-    color: null,
-    member_ids: [],
-  },
-  {
-    id: "g-class",
-    name: "Fall 2025",
-    kind: "pledge_class",
-    color: null,
-    member_ids: ["u-ada"],
-  },
-] as unknown as ChapterGroup[];
-
 const SESSION: MemberRolesSession = {
   memberId: "m-ada",
   userId: "u-ada",
-  focus: "roles",
   canManageRoles: true,
-  canManageGroups: true,
   name: "Ada",
   heldIds: ["r-brothers", "r-member"],
   // A profile fetched before any save in a test.
@@ -106,7 +77,7 @@ const SESSION: MemberRolesSession = {
 function sheet(session: MemberRolesSession) {
   return (
     <FrappThemeProvider>
-      <MemberRolesSheet session={session} options={OPTIONS} groups={GROUPS} />
+      <MemberRolesSheet session={session} options={OPTIONS} />
     </FrappThemeProvider>
   );
 }
@@ -167,16 +138,14 @@ describe("MemberRolesSheet", () => {
     vi.mocked(Alert.alert).mockClear?.();
   });
 
-  it("lists the roles, then the chapter's own groups, as web's card does", () => {
+  it("lists the roles, and nothing else, as web's card does", () => {
     const tree = render();
-    expect(headings(tree)).toEqual(["Other roles", "Groups"]);
+    expect(headings(tree)).toEqual(["Other roles"]);
     expect(shownIds(tree)).toEqual([
       "r-brothers",
       "r-cabinet",
       "r-member",
       "r-pres",
-      "g-house",
-      "g-campus",
     ]);
     expect(row(tree, "r-brothers").props.accessibilityState.checked).toBe(true);
     expect(row(tree, "r-cabinet").props.accessibilityState.checked).toBe(false);
@@ -255,7 +224,7 @@ describe("MemberRolesSheet", () => {
       }>[];
     }>;
     const input = header.props.children.find(
-      (child) => child?.props?.accessibilityLabel === "Search roles and groups",
+      (child) => child?.props?.accessibilityLabel === "Search roles",
     )!;
     act(() => input.props.onChangeText?.("cab"));
     expect(shownIds(tree)).toEqual(["r-cabinet"]);
@@ -405,45 +374,13 @@ describe("MemberRolesSheet", () => {
     act(() => tree.unmount());
   });
 
-  it("opened for a group, lists the groups first, and saves a tick at once", async () => {
-    state.setMembership.mockResolvedValue({});
-    const tree = render({ ...SESSION, focus: "groups" });
-    expect(headings(tree)).toEqual(["Groups", "Other roles"]);
-    // A pledge class's group follows the member's details and is never listed.
-    expect(shownIds(tree)).not.toContain("g-class");
-    expect(row(tree, "g-house").props.accessibilityState.checked).toBe(true);
-    await tap(tree, "g-campus");
-    expect(state.setMembership).toHaveBeenCalledWith({
-      groupId: "g-campus",
-      userId: "u-ada",
-      in: true,
-    });
-    act(() => tree.unmount());
-  });
-
-  it("says the API's reason when a group save is refused", async () => {
-    state.setMembership.mockRejectedValueOnce({
-      statusCode: 403,
-      message:
-        "A channel uses this group to decide who can see or post in it. Only someone who can manage channels can change who is in it.",
-    });
-    const tree = render({ ...SESSION, focus: "groups" });
-    await tap(tree, "g-campus");
-    const [title, body] = vi.mocked(Alert.alert).mock.calls.at(-1)!;
-    expect(title).toBe(ASSIGN_COPY.groupAddFailed);
-    expect(body).toContain("Only someone who can manage channels");
-    act(() => tree.unmount());
-  });
-
-  it("keeps Saving… while a role save is out, whatever a group tap does", async () => {
+  it("says Saving… while a role save is out", async () => {
     let release!: () => void;
     state.mutateAsync.mockImplementationOnce(
       () => new Promise<void>((resolve) => (release = resolve)),
     );
-    state.setMembership.mockResolvedValueOnce({});
     const tree = render();
     await tap(tree, "r-cabinet");
-    await tap(tree, "g-campus");
     // The header is a prop element the FlatList stand-in doesn't render.
     const header = list(tree).props.ListHeaderComponent as React.ReactElement<{
       children: React.ReactElement<{
@@ -456,17 +393,6 @@ describe("MemberRolesSheet", () => {
     );
     expect(statusLine?.props.children).toBe("Saving…");
     await act(async () => release());
-    act(() => tree.unmount());
-  });
-
-  it("says why a group can't be ticked by someone without groups:manage", () => {
-    const tree = render({ ...SESSION, canManageGroups: false });
-    const house = row(tree, "g-house").props as unknown as {
-      disabled: boolean;
-      accessibilityHint?: string;
-    };
-    expect(house.disabled).toBe(true);
-    expect(house.accessibilityHint).toBe("Your role can't change groups");
     act(() => tree.unmount());
   });
 });

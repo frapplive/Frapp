@@ -8,11 +8,65 @@ import {
   type components,
 } from "@repo/api-sdk";
 
+/** The key {@link useEvents} reads, for writers and the kept-answer caches. */
+export function eventsQueryKey(chapterId: string | null | undefined) {
+  return ["events", chapterId] as const;
+}
+
+/**
+ * The fields a calendar list draws and files a row by (its line, its timing,
+ * its series, who it's for). An event's notes, agenda, description,
+ * attachments and check-in zone are left out: the list never reads them, and
+ * the detail screen loads its own copy (Paul, 2026-11-26: "leave out anything
+ * sensitive"). What web's shell cache and the phone's kept rows keep of a
+ * `GET /v1/events` answer (`spec/ui/resilience/caching.md` § Shell cache).
+ */
+const KEPT_EVENT_LIST_FIELDS = [
+  "id",
+  "name",
+  "location",
+  "start_time",
+  "end_time",
+  "timing",
+  "start_date",
+  "end_date",
+  "is_tentative",
+  "calendar_only",
+  "recurrence_rule",
+  "parent_event_id",
+  "event_type_id",
+  "point_value",
+  "check_in_opens_minutes",
+  "is_mandatory",
+  "required_role_ids",
+  "optional_role_ids",
+  "excluded_role_ids",
+  "others_invited",
+  "attendance_picks",
+] as const;
+
+/**
+ * A `GET /v1/events` answer with each row cut to
+ * {@link KEPT_EVENT_LIST_FIELDS}, or undefined for anything that isn't a list.
+ */
+export function keptEventList(data: unknown): unknown[] | undefined {
+  if (!Array.isArray(data)) return undefined;
+  return data.map((event: unknown) => {
+    if (!event || typeof event !== "object") return event;
+    const row = event as Record<string, unknown>;
+    const kept: Record<string, unknown> = {};
+    for (const field of KEPT_EVENT_LIST_FIELDS) {
+      if (field in row) kept[field] = row[field];
+    }
+    return kept;
+  });
+}
+
 export function useEvents(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: ["events", chapterId],
+    queryKey: eventsQueryKey(chapterId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/events", { signal });
       if (error) throw error;
@@ -61,9 +115,19 @@ export function useCreateEvent() {
       name: string;
       description?: string;
       location?: string;
-      start_time: string;
-      end_time: string;
-      point_value: number;
+      // A timed event sends its times; an all-day or time-TBD one sends
+      // `timing` and its days instead, and the API writes the bounds (#6098).
+      start_time?: string;
+      end_time?: string;
+      timing?: "timed" | "all_day" | "time_tbd";
+      start_date?: string;
+      end_date?: string;
+      // Sent only when true, so a create still works against an API from
+      // before the fields.
+      is_tentative?: boolean;
+      calendar_only?: boolean;
+      // Omitted on a calendar-only event, which the API stores with 0.
+      point_value?: number;
       is_mandatory: boolean;
       recurrence_rule?: string;
       // Attendance by role (`@repo/validation` § event-attendance). Send
@@ -95,7 +159,11 @@ export function useCreateEvent() {
       // carries no message of the API's (an empty body, or an edge's page:
       // the client hands both back as a bare `{ statusCode }`, #3394).
       const result = await client
-        .POST("/v1/events", { body })
+        // The contract marks `point_value` required for its default; a
+        // calendar-only event leaves it out and the API stores 0 (#6098).
+        .POST("/v1/events", {
+          body: { ...body, point_value: body.point_value ?? 0 },
+        })
         .catch((thrown: unknown) => {
           if (isRequestTimeout(thrown)) {
             throw new Error(EVENT_CREATE_UNCONFIRMED);
@@ -118,7 +186,7 @@ export function useCreateEvent() {
     // member is told to check the calendar instead.
     retry: false,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["events", chapterId] });
+      queryClient.invalidateQueries({ queryKey: eventsQueryKey(chapterId) });
     },
     onError: (error) => {
       // The event may exist, and the copy says to check for it: refetch the
@@ -127,7 +195,9 @@ export function useCreateEvent() {
         error instanceof Error &&
         error.message === EVENT_CREATE_UNCONFIRMED
       ) {
-        void queryClient.invalidateQueries({ queryKey: ["events", chapterId] });
+        void queryClient.invalidateQueries({
+          queryKey: eventsQueryKey(chapterId),
+        });
       }
     },
   });
@@ -180,7 +250,7 @@ export function useUpdateEvent() {
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["events", chapterId] });
+      queryClient.invalidateQueries({ queryKey: eventsQueryKey(chapterId) });
     },
   });
 }
@@ -205,7 +275,7 @@ export function useDeleteEvent() {
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["events", chapterId] });
+      queryClient.invalidateQueries({ queryKey: eventsQueryKey(chapterId) });
     },
   });
 }

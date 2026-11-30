@@ -444,6 +444,7 @@ export function createTermWorld(
       due_date: task.due,
       due_at: null,
       attachments: [],
+      fixed_deadline: false,
       status: pastDue ? TaskStatus.OVERDUE : stored,
       stored_status: stored,
       point_reward: task.points > 0 ? task.points : null,
@@ -504,6 +505,11 @@ export function createTermWorld(
     end_time: new Date(
       Date.parse(termEvent.start) + EVENT_HOURS * HOUR_MS,
     ).toISOString(),
+    timing: 'timed',
+    start_date: null,
+    end_date: null,
+    is_tentative: false,
+    calendar_only: false,
     point_value: termEvent.points,
     is_mandatory: termEvent.invites
       ? termEvent.invites.everyoneElse === 'required'
@@ -578,6 +584,7 @@ export function createTermWorld(
           : new Date(termEvent.start).toISOString(),
         excuse_reason: null,
         marked_by: null,
+        checked_in_by: null,
         created_at: new Date(termEvent.start).toISOString(),
       }));
     },
@@ -911,6 +918,8 @@ export function createTermWorld(
     total: rows.length,
   });
   const stretches: IChatCatchUpRepository = {
+    // The term's chat holds no recruitment candidate's card.
+    findRushRootIds: () => quietly(new Set<string>()),
     unreadStart: () => quietly(null),
     readChannelSince: (input) =>
       quietly(

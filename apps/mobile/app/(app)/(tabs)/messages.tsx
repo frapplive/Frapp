@@ -1,10 +1,6 @@
 import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Alert, StyleSheet, Text, View } from "react-native";
-// Only the ref's type: the field is `SearchField`, at the top of the screen as
-// on the Directory, so it needs no keyboard avoidance (#3354 guards fields a
-// route draws itself).
-import type { TextInput } from "react-native";
 import {
   canHideConversation,
   compareLatestFirst,
@@ -19,6 +15,7 @@ import {
   useChapterRoster,
   useChannelNotificationPreferences,
   useChannels,
+  useCreateGroupDm,
   useGetOrCreateDm,
   useLeaveChannel,
   useMemberDisplayNames,
@@ -27,12 +24,16 @@ import {
   useViewerUserId,
   sidebarMutedChannelIds,
   DM_SEARCH_BLOCK_LIST_FAILED,
+  DM_SEARCH_MEMBERS_WAITING,
   DM_SEARCH_CHECKING_BLOCK_LIST,
   DM_SEARCH_MEMBERS_HEADING,
   DM_SEARCH_PLACEHOLDER,
+  MESSAGES_EMPTY_COPY,
   DM_SEARCH_ROSTER_FAILED,
   dmChannelIdOf,
   dmSearchNoMatches,
+  NEW_GROUP_FAILED_TITLE,
+  newGroupFailedBody,
   type DmSearchMember,
 } from "@repo/hooks";
 import {
@@ -56,9 +57,14 @@ import {
 import { gutterBleed, PressableRow } from "@/components/list-section";
 import { ErrorState } from "@/components/state-block";
 import { InlineNote } from "@/components/inline-note";
+import { LEAD_TILE_GLYPH } from "@/components/lead-tile";
+import { NavGlyph } from "@/components/nav-glyph";
+import { PlaceEmptyState } from "@/components/place-empty-state";
+import { EMPTY_STATE_HUE } from "@/lib/more/destination-hue";
 import { HeaderButton } from "@/components/header-button";
 import { PencilGlyph } from "@/components/control-glyphs";
 import { SearchField } from "@/components/filter-chips";
+import { NewMessageSheet } from "@/components/chat/new-message-sheet";
 import {
   START_DM_FAILED_BODY,
   startDmFailedTitle,
@@ -76,12 +82,10 @@ import { channelsErrorCopy } from "@/lib/chat/channels-error";
 import { useShownUnreadCounts } from "@/lib/chat/unread-first-paint";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { SECTION_NAMES } from "@repo/validation";
+import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 
 /** Under the search while the roster is still being read. */
 const MEMBERS_LOADING = "Loading your chapter's members…";
-/** The same, while that read waits for the network. */
-const MEMBERS_WAITING_FOR_NETWORK =
-  "Your chapter's members will load when you're back online.";
 
 /**
  * Messages: the member's direct and group messages, the third tab since
@@ -108,9 +112,13 @@ const MEMBERS_WAITING_FOR_NETWORK =
  * and iMessage's inbox search and the Directory's own field do: a name narrows
  * the screen to the member's conversations, then everyone else it matches
  * under "Start a conversation", and tapping one of those opens the DM,
- * creating it if needed. The pencil focuses it rather than leaving for the
- * Directory. What it finds is web's people search exactly
+ * creating it if needed. What it finds is web's people search exactly
  * (`searchDirectMessages` in `@repo/hooks/dm-search`).
+ *
+ * The pencil opens New message (#6190, Shawn, 2026-11-27): the shared people
+ * picker, one person for a DM, two or more for a group DM, as iMessage's,
+ * Instagram's and WhatsApp's compose button does. Until then it only focused
+ * the search right under it, which read as a button that did nothing.
  */
 export default function MessagesScreen() {
   const { tokens } = useFrappTheme();
@@ -150,17 +158,18 @@ export default function MessagesScreen() {
   // A tap on a member opens the thread as soon as the DM exists; this screen
   // already watches `["channels"]` (the member profile's Message does the same).
   const startDm = useGetOrCreateDm({ awaitRefetch: false });
+  const startGroup = useCreateGroupDm();
+  const [composing, setComposing] = useState(false);
   const rosterQuery = useChapterRoster();
   const blockList = useBlockedUserIds();
   const [showHidden, setShowHidden] = useState(false);
   const [query, setQuery] = useState("");
-  const searchRef = useRef<TextInput>(null);
-  // The member whose DM is being opened, so no second start runs meanwhile,
-  // and a count of picks: any later pick (another row, another member) or
-  // leaving the screen bumps it, so a slow start that lands after it opens
+  // The pick whose conversation is being opened, so no second start runs
+  // meanwhile, and a count of picks: any later pick (another row, another
+  // member, the pencil) or leaving the screen bumps it, so a slow start that lands after it opens
   // nothing (web's search and the member profile guard the same way). A tab is
   // never unmounted, so leaving is a blur: switching tabs or pushing a screen.
-  const startingRef = useRef<string | null>(null);
+  const startingRef = useRef<number | null>(null);
   const pickSeq = useRef(0);
   useFocusEffect(
     useCallback(() => {
@@ -271,31 +280,54 @@ export default function MessagesScreen() {
     // network, which can be a long time, so it says so.
     heldNote =
       rosterQuery.fetchStatus === "paused"
-        ? MEMBERS_WAITING_FOR_NETWORK
+        ? DM_SEARCH_MEMBERS_WAITING
         : MEMBERS_LOADING;
   }
 
-  async function startConversation(member: DmSearchMember) {
-    if (startingRef.current !== null) return;
+  // A search pick, or New message's people: one opens (or reopens) the DM
+  // with them, two or more start a group DM.
+  async function startConversation(members: DmSearchMember[]) {
+    if (members.length === 0 || startingRef.current !== null) return;
     const seq = ++pickSeq.current;
-    startingRef.current = member.user_id;
+    const one = members.length === 1 ? members[0] : null;
+    startingRef.current = seq;
     try {
       const channelId = dmChannelIdOf(
-        await startDm.mutateAsync({ member_id: member.user_id }),
+        one
+          ? await startDm.mutateAsync({ member_id: one.user_id })
+          : await startGroup.mutateAsync({
+              member_ids: members.map((member) => member.user_id),
+            }),
       );
       if (seq !== pickSeq.current) return;
       if (!channelId) throw new Error("No channel id returned");
       setQuery("");
       openChannel(channelId);
-    } catch {
+    } catch (error) {
       if (seq !== pickSeq.current) return;
-      Alert.alert(
-        startDmFailedTitle(member.display_name),
-        START_DM_FAILED_BODY,
-      );
+      if (one) {
+        Alert.alert(startDmFailedTitle(one.display_name), START_DM_FAILED_BODY);
+      } else {
+        // A member who left, or the API's 10 a minute, isn't fixed by a
+        // better connection, so the group's alert says which.
+        Alert.alert(
+          NEW_GROUP_FAILED_TITLE,
+          newGroupFailedBody(error, START_DM_FAILED_BODY),
+        );
+      }
     } finally {
-      startingRef.current = null;
+      // Only this start's own hold: New message may have let another go.
+      if (startingRef.current === seq) startingRef.current = null;
     }
+  }
+
+  // The pencil drops a search start still on its way, as any later pick
+  // does, so it can't open its thread under New message, and lets the
+  // sheet's own start go.
+  function openNewMessage() {
+    pickSeq.current += 1;
+    startingRef.current = null;
+    setComposing(true);
   }
 
   // Thread rows go under the list's rows, not under a search result (#5277).
@@ -371,23 +403,22 @@ export default function MessagesScreen() {
       keyboardShouldPersistTaps="handled"
       title={SECTION_NAMES.messages}
       refresh={refresh}
-      // New message, where iMessage and Instagram keep it. It focuses the
-      // search below, as their pencil opens a "To:" field (#4668).
+      // New message, where iMessage and Instagram keep it: their pencil
+      // opens a "To:" list of people, and so does this one (#6190).
       headerAction={
         <HeaderButton
-          label="New message"
-          hint="Opens the search to find someone."
-          onPress={() => searchRef.current?.focus()}
+          label={MESSAGES_EMPTY_COPY.action}
+          hint={MESSAGES_EMPTY_COPY.actionHint}
+          onPress={openNewMessage}
         >
           <PencilGlyph color={tokens.color.text.foreground} />
         </HeaderButton>
       }
     >
-      {/* Drawn in every state, so the pencil always has a field to focus:
-          a member can still be found and messaged while the list loads or
-          after it failed, as the Directory's Message could before. */}
+      {/* Drawn in every state: a member can still be found and messaged
+          while the list loads or after it failed, as the Directory's Message
+          could before. */}
       <SearchField
-        inputRef={searchRef}
         value={query}
         onChangeText={setQuery}
         placeholder={DM_SEARCH_PLACEHOLDER}
@@ -431,7 +462,7 @@ export default function MessagesScreen() {
                         avatarTint={avatarTintFor(member.user_id)}
                         unreadCount={0}
                         mentionCount={0}
-                        onPress={() => void startConversation(member)}
+                        onPress={() => void startConversation([member])}
                       />
                     ))}
                   </View>
@@ -453,9 +484,23 @@ export default function MessagesScreen() {
               ) : null}
             </>
           ) : listed.length === 0 && hidden.length === 0 ? (
-            <InlineNote>
-              No messages yet. Search for someone above to start one.
-            </InlineNote>
+            <PlaceEmptyState
+              hue={EMPTY_STATE_HUE.messages}
+              glyph={(color) => (
+                <NavGlyph
+                  paths={NAV_GLYPHS.direct}
+                  color={color}
+                  size={LEAD_TILE_GLYPH}
+                />
+              )}
+              title={MESSAGES_EMPTY_COPY.title}
+              body={MESSAGES_EMPTY_COPY.body}
+              action={{
+                label: MESSAGES_EMPTY_COPY.action,
+                hint: MESSAGES_EMPTY_COPY.actionHint,
+                onPress: openNewMessage,
+              }}
+            />
           ) : (
             <>
               <View style={styles.rows}>
@@ -504,6 +549,12 @@ export default function MessagesScreen() {
             </>
           )}
         </>
+      ) : null}
+      {composing ? (
+        <NewMessageSheet
+          onStart={(members) => void startConversation(members)}
+          onClose={() => setComposing(false)}
+        />
       ) : null}
     </ScreenShell>
   );

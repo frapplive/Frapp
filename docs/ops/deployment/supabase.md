@@ -176,7 +176,7 @@ personal token that can write; no stored CI token can.
 | Leaked password protection ("Prevent use of leaked passwords", Authentication → Sign In / Providers → Email; Pro plan and up) | **on** (owner 2026-09-29; security advisor clear at 21:14Z; asserted daily as `auth-leaked-password`) | **on** (owner 2026-09-29; security advisor clear at 21:31Z; asserted daily as `auth-leaked-password`) |
 | Custom access-token hook | `public.custom_access_token_hook` (enabled) | same |
 
-**The per-IP Auth limits were raised on `frapp-prod` on 2026-11-06 ([#925](https://github.com/pdcarlson/Frapp/issues/925)).** About 100 members sign in at once on migration day ([#2776](https://github.com/pdcarlson/Frapp/issues/2776)), many from one campus IP, and at the default 30 per 5 minutes the sign-in and verification buckets would refuse part of the chapter. The web magic-link `verifyOtp` and the PKCE `exchangeCodeForSession` run server-side in `apps/web/app/auth/callback/route.ts`, so GoTrue counts those against the web host's egress IPs, shared by every web member, not the member's own IP. The values were set in the dashboard, not read through the Management API (agent sandboxes can't reach `api.supabase.com`), and nothing asserts them daily yet. Staging still has whatever it had; match it before the migration-day rehearsal.
+**The per-IP Auth limits were raised on `frapp-prod` on 2026-11-06 ([#925](https://github.com/pdcarlson/Frapp/issues/925)).** About 100 members sign in at once on migration day ([#2776](https://github.com/pdcarlson/Frapp/issues/2776)), many from one campus IP, and at the default 30 per 5 minutes the sign-in and verification buckets would refuse part of the chapter. The web magic-link `verifyOtp` and the PKCE `exchangeCodeForSession` run server-side in `apps/web/app/auth/callback/route.ts`, so GoTrue counts those against the web host's egress IPs, shared by every web member, not the member's own IP. *2026-11-26: a code typed on web is verified from the member's browser (#6134), so it counts against the member's own IP; only transition-era links and Google and Apple returns still go through the callback.* The values were set in the dashboard, not read through the Management API (agent sandboxes can't reach `api.supabase.com`), and nothing asserts them daily yet. Staging still has whatever it had; match it before the migration-day rehearsal.
 
 **`frapp://**` was added to both allow lists on 2026-09-06.** The mobile app's magic-link
 `emailRedirectTo` is `Linking.createURL("/")` with a trailing `?` (`frapp:///?` in a build that
@@ -230,7 +230,11 @@ and the send cap daily (`auth-smtp`) so a revert to the hosted 2/hour mailer, a 
 Signet sender, or the burned apex From cannot sit green. It also asserts the Magic Link
 subject and `token_hash` href daily (`auth-magic-link`) so a dashboard reset to
 `{{ .ConfirmationURL }}` cannot sit green, and fails any `mailer_subjects_*` or a Magic
-Link body that still says Signet.
+Link body that still says Signet. *2026-11-26 (#6134): `auth-magic-link` now judges the
+Magic Link and Confirm signup bodies on both projects. Staging's must print the 6-digit
+code and make no link; production's must print the code and may keep a `token_hash` link
+beside it until its switch
+([§ Auth email templates](#auth-email-templates-a-6-digit-code-no-link-6134)).*
 
 Production SMTP is on, so the 07:45 `production-auth-conformance.yml` watchdog
 fails an empty host, as staging does. It requires `Frapp <no-reply@mail.frapp.live>`
@@ -239,8 +243,8 @@ at ≥300/hour and fails a burned apex From. The Magic Link href must carry
 Both used to be skipped while the host was empty (#2349). The
 Magic Link body is now on prod; confirm and invite were intentionally left uncopied.
 
-The Magic Link *href* on staging is `app.staging.frapp.live/auth/callback`
-(`token_hash`, #1916). Gmail trained the apex From `invites@frapp.live` on the first
+The Magic Link *href* on staging was `app.staging.frapp.live/auth/callback`
+(`token_hash`, #1916) until the code-only templates (#6134), which print no link. Gmail trained the apex From `invites@frapp.live` on the first
 generic hosted templates, so sending now uses mail subdomains (Resend domains
 `mail.staging.frapp.live` and `mail.frapp.live`, created 2026-09-08, tracking off)
 so staging tests cannot burn production reputation. Staging invite mail doesn't follow
@@ -259,6 +263,10 @@ says `Signet` until the owner makes that change (the table above has the last re
 
 Leave the existing `frapp.live` Resend domain in place until nothing uses it.
 
+*Superseded 2026-11-26: this link-only body prints no code, so both conformance checks
+now fail it; paste the bodies in
+[§ Auth email templates](#auth-email-templates-a-6-digit-code-no-link-6134) instead.*
+
 The Magic Link template, as ADR-25 step 3 sets it. The one on staging and prod as of
 2026-09-09 is the same with Signet in the subject, heading and link text. Confirm and
 invite were **intentionally not copied**:
@@ -276,6 +284,10 @@ mail subdomain From above, then 300/hour — dashboard-only; do not put the key 
 or git. Auth SMTP itself is proven on staging and production.
 
 #### Confirm signup template: the link signs in on any device
+
+*Superseded on 2026-11-26: the Confirm signup email carries only a code
+([§ Auth email templates](#auth-email-templates-a-6-digit-code-no-link-6134)), which
+removes this case wherever it is pasted. Kept for production until its switch.*
 
 *2026-11-09, launch day.* The hosted **Confirm signup** template still links
 `{{ .ConfirmationURL }}`. Production's auth log shows the cost: an invited member signed up
@@ -311,19 +323,17 @@ needs no deploy first. The paste is
 [#1925](https://github.com/pdcarlson/Frapp/issues/1925), which covers the invite,
 recovery and email-change templates too. Until
 [#1926](https://github.com/pdcarlson/Frapp/issues/1926) asserts the template daily, a
-dashboard reset to `{{ .ConfirmationURL }}` would sit green.
+dashboard reset to `{{ .ConfirmationURL }}` would sit green. *2026-11-26: both projects'
+`auth-magic-link` now judge Confirm signup and fail `ConfirmationURL` (#6134).*
 
 #### Both templates print the 6-digit code (#5625)
 
 *2026-11-19.* The invite card's Continue with email (web `/join` and the phone's join
-screen) sends this email and asks for the code in it, so a member signs in without
-leaving the card or switching devices (`EMAIL_CODE_COPY` in
-`packages/hooks/src/auth-error-copy.ts`). GoTrue sends **Magic Link** to a confirmed
-address and **Confirm signup** to a new one, so both print `{{ .Token }}` (6 digits, the
-hosted default `mailer_otp_length`). The link stays: it still signs in on another device,
-and until these are pasted it is the only way in from the email. Paste on staging, sign in
-there with a new address and an old one, then production. These replace the two bodies
-above; subjects and the `type` in each link are unchanged.
+screen) sent this email and asked for the code in it. GoTrue sends **Magic Link** to a
+confirmed address and **Confirm signup** to a new one, so both printed `{{ .Token }}` (6
+digits, the hosted default `mailer_otp_length`) beside the link. *Superseded on 2026-11-26
+by the code-only templates below (#6134); these bodies are what production keeps until its
+switch.*
 
 Magic Link:
 
@@ -333,7 +343,84 @@ Confirm signup:
 
 `<h2>Confirm your email</h2><p>Your code is <strong>{{ .Token }}</strong>. Enter it where you asked for it, or open this link to finish creating your Frapp account.</p><p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Confirm your email</a></p><p>If you did not create a Frapp account, you can ignore this email.</p>`
 
-The local stack prints it too, from `supabase/templates/magic-link.html` (`supabase/config.toml`; confirmations are off locally, so only Magic Link is sent). The CLI's own default prints only the link. Restart the local stack to pick it up.
+#### Auth email templates: a 6-digit code, no link (#6134)
+
+*2026-11-26, Paul's decision ("codes are the new standard"; asked to pick code-first with a
+link as backup or code only, he chose code only).* Every Auth email the apps send carries a
+6-digit code and no link, and the member types it where they asked for it: web, the desktop
+app (which loads the web pages), and the phone. The code boxes are
+`apps/web/components/auth/email-code-step.tsx` and
+`apps/mobile/components/onboarding/email-code-step.tsx`.
+
+**Which emails.** The apps send two: **Magic Link** (Email me a code on sign-in, and the
+invite card's Continue with email, to a confirmed address) and **Confirm signup** (web
+sign-up, its Send a new code, and GoTrue's answer to a sign-in code for an address that isn't
+confirmed). Both clients check either code with one call, `verifyOtp({ email, token,
+type: "email" })`: GoTrue's `email` type checks the address's confirmation token and then its
+sign-in token, so the same call confirms a new account and signs an old one in. Proven on the
+local stack with confirmations on, 2026-11-26.
+
+**Password reset and email change send nothing today.** Neither app has a password reset or
+an email change (`spec/behavior/observability.md` § Signed-out auth failures), and invites
+are the API's own Resend mail, not GoTrue's Invite template. So the Reset Password, Change
+Email Address and Invite templates are left as they are; none is reachable from the product.
+When either flow is built it uses a code too: the Reset Password template prints `{{ .Token }}`
+only, and the screen calls `verifyOtp({ email, token, type: "recovery" })`, then
+`updateUser({ password })`; email change verifies the new address's code with
+`type: "email_change"`. That PR pastes its template and adds it to `auth-magic-link`.
+
+**The templates.** Subjects are unchanged. `mailer_otp_exp` (the code's lifetime) is left at
+its value, so the copy says only that it expires soon.
+
+Magic Link, subject `Sign in to Frapp`:
+
+`<h2>Sign in to Frapp</h2><p>Your code is <strong>{{ .Token }}</strong>. Enter it where you asked for it. It expires soon.</p><p>If you did not ask to sign in, you can ignore this email.</p>`
+
+Confirm signup, subject `Confirm your Frapp account`:
+
+`<h2>Confirm your email</h2><p>Your code is <strong>{{ .Token }}</strong>. Enter it where you created your account to finish setting it up. It expires soon.</p><p>If you did not create a Frapp account, you can ignore this email.</p>`
+
+The local stack sends the same two, from `supabase/templates/` (`supabase/config.toml`;
+confirmations are off locally, so only Magic Link goes out unless a run turns them on).
+Restart the local stack to pick them up.
+
+**Who pastes them.** No session can: the Management API (`api.supabase.com`) is unreachable
+from agent sandboxes, and no stored token can write Auth config. Staging is pasted in the
+dashboard by Paul (frapp-staging → Authentication → Emails → Templates: Magic Link, then
+Confirm signup) once #6134's merge is live on staging and before the next 07:30 UTC Staging
+conformance run, which requires the code-only pair from that merge on. Production is Paul's
+alone, in the order below.
+
+**Production waits for the phone build that asks for the code.** Phone builds
+before the one that carries #6134 have a code box only on the invite card; their s01
+"Magic link" and "Resend email" wait for a link. Mobile JavaScript reaches an installed build
+only as an update for its own `expo.version` (`docs/ops/deployment/mobile.md`), and #6134
+lands on 0.15.0, so no update reaches 0.14.x. Production therefore keeps the code-and-link
+pair above, and the apps keep the link's handling (web `/auth/callback`'s `token_hash`
+branch and email intents, mobile `createSessionFromUrl`), until:
+
+0. Before #6134 merges, Paul pastes the code-and-link pair
+   ([§ Both templates print the 6-digit code](#both-templates-print-the-6-digit-code-5625))
+   on `frapp-prod`, Magic Link and Confirm signup. It is safe on the build production
+   serves today (web `/auth/callback` and the phone verify both `token_hash` links), and
+   from the merge on Production Auth conformance requires the code in both bodies, so a
+   template that lacks it opens an incident before any member meets an empty code box.
+1. Deploy production ships #6134's merge (web and desktop ask for the code from then; the
+   link beside it still works).
+2. The first phone build with #6134 is recorded in `apps/mobile/store/shipped-builds.json` on
+   both platforms.
+3. Paul pastes the two code-only templates on `frapp-prod`.
+
+*Paul, 2026-11-26: switch without forcing an update.* The minimum version is not raised for
+this. A build older than the one with #6134 keeps signing in with a password, Google or Apple,
+but its s01 email sign-in and "Resend email" wait for a link that no longer comes, until the
+member updates. Raising `MOBILE_MIN_VERSION_IOS` and `MOBILE_MIN_VERSION_ANDROID` to that build
+(`ENV_REFERENCE.md`) remains the way to retire those builds if that changes.
+
+Then [#6136](https://github.com/pdcarlson/Frapp/issues/6136) deletes the link handling from both apps, drops `emailRedirectTo` from
+the email sends, and drops production conformance's `allowTransitionLink`. Until step 3,
+Production Auth conformance requires the code in both bodies and allows a `token_hash` link
+beside it (`checkAuthMagicLink` in `scripts/ci/staging-conformance.mjs`).
 
 #### ADR-25 step 3: the sender becomes Frapp
 
@@ -396,16 +483,16 @@ this observation did not do.
 
 ### Auth OAuth providers (Google and Apple)
 
-Provider client ids and secrets live in the **Supabase dashboard** (Authentication → Providers), not Infisical. Do not invent values here. The web and mobile clients call `signInWithOAuth`, and mobile also signs in natively (SIWA, and Google per [Native Google Sign-In](#native-google-sign-in-2126)) through `signInWithIdToken`, against whatever the hosted project has enabled. Until a provider is enabled, the UI maps `provider is not enabled` to member-facing copy and magic-link still works.
+Provider client ids and secrets live in the **Supabase dashboard** (Authentication → Providers), not Infisical. Do not invent values here. The web and mobile clients call `signInWithOAuth`, and Settings → Account's Link calls `linkIdentity` for the same providers (#2223, which also needs Manual linking, row below); mobile also signs in natively (SIWA, and Google per [Native Google Sign-In](#native-google-sign-in-2126)) through `signInWithIdToken`, against whatever the hosted project has enabled. Until a provider is enabled, the UI maps `provider is not enabled` to member-facing copy and magic-link still works.
 
 **Redirect URLs the clients send** (must stay on the allow list in § Auth settings — the `/**` and `frapp://**` wildcards already cover them; confirm rather than adding a second copy of the origin):
 
 | Surface | Redirect the app asks GoTrue to use |
 | --- | --- |
-| Web staging | `https://app.staging.frapp.live/auth/callback?next=<guarded path>` (the sign-in screen's OAuth adds `&intent=sign-in`, #3786) |
+| Web staging | `https://app.staging.frapp.live/auth/callback?next=<guarded path>` (the sign-in screen's OAuth adds `&intent=sign-in`, #3786; Settings → Account's Link sends `next=/preferences?section=account&linking=<provider>` and `&intent=link`, #2223) |
 | Web production | `https://app.frapp.live/auth/callback?next=<guarded path>` (same) |
 | Desktop app (Google and Apple only) | `https://app.frapp.live/auth/desktop?next=<guarded path>&flow=<random>`, or the staging origin when the app was launched on staging. It is a route of the web app, opened in the member's browser, so the web origin's `/**` covers it and the allow list needs no `frapp-desktop://` entry (#4841) |
-| Mobile (release / dev-client) | `frapp:///?` (`Linking.createURL("/")` plus a trailing `?`) |
+| Mobile (release / dev-client) | `frapp:///?` (`Linking.createURL("/")` plus a trailing `?`); Settings → Account's Link returns to `frapp://preferences?page=account` (#2223) |
 | Mobile Expo Go | `exp://<host>:8081/--/?` — same per-machine gap as magic-link (#765) |
 
 GoTrue's own provider callback (what you paste into Google Cloud / Apple, **not** the app URL) is `https://<project-ref>.supabase.co/auth/v1/callback` per hosted project.
@@ -422,6 +509,7 @@ Observation 2026-09-10 for the first two Google rows, **2026-09-13 for the Apple
 | Google Auth Platform → **Audience** (publishing) | **Published: In production**, user type External, after the brand was verified (next row). Any Google account can now reach the consent screen. Earlier that day the status was **Testing** with **0 test users**, and the OAuth user cap read "0 users … counted over the entire lifetime of the app". **Google had already admitted accounts on both projects before that reading**: Google identities were linked on `frapp-staging` on 2026-09-10 and on `frapp-prod` on 2026-09-15, and a Google sign-in completed on `frapp-prod` on 2026-09-17 (see **Observed sign-ins** below). On 2026-10-01 both projects' Google providers listed only the `signet-frapp` client (first row). Nothing records which client either provider held when these sign-ins happened. Staging fits this client. It was created at 18:05Z on 2026-09-10, an hour before staging's identity was linked, and its **Last used date** reads September 10, 2026. So the counter missed at least the staging sign-in. Prod doesn't fit as well. That Last used date is earlier than the `frapp-prod` sign-ins of 09-15 and 09-17, though Google says it can lag "a day or more". **Unresolved:** whether `frapp-prod`'s provider used another client on 09-15 and 09-17 and was switched to this one later, or Google's usage data misses those sign-ins too; and why Testing with no test users didn't stop these sign-ins, if that was the status then. Nobody recorded the publishing status before 2026-09-28. *2026-09-28: the Testing reading, from the owner's screenshots ([#2669](https://github.com/pdcarlson/Frapp/issues/2669)). In production and External, from the owner's later Audience screenshot the same evening ([#2758](https://github.com/pdcarlson/Frapp/issues/2758)). 2026-09-30: this row said no Google sign-in had been seen to complete, and read the counter as "nobody had ever been admitted". Both projects' `auth.identities` disprove that ([#2945](https://github.com/pdcarlson/Frapp/issues/2945)). 2026-10-01: the "Unresolved" sentence also asked whether a project's provider used a different client. Both use this one now ([#2960](https://github.com/pdcarlson/Frapp/issues/2960)). 2026-11-17: no longer; `frapp-prod` uses its own production client (second row) and this one is staging's only. That settles current config, not what `frapp-prod` used in mid-September.* |
 | Google Auth Platform → **Branding** | App name **Frapp**. Home page `https://www.frapp.live`; privacy and terms `https://frapp.live/privacy` and `https://frapp.live/terms`; authorized domains `frapp.live`, `hnoyzpidbmizhbqaiity.supabase.co` and `unttyvyfezddlyafcydh.supabase.co`; `team@frapp.live` as the developer contact (the only one since at least 2026-11-17); a crest logo that looks, by eye, like the more orange pre-#2153 export. Brand verification: **verified**. Google's Verification status reads "Your branding has been verified and is being shown to users." An earlier attempt had been flagged with two issues: the home page wasn't registered to the Cloud project's owner, and the app name didn't match the home page. The banner doesn't report on each issue. We infer both cleared through two fixes: the Search Console record in [`vercel.md` § 4.4](vercel.md#44-dns-records-squarespace-domains), and the Frapp landing (#2770) reaching production in [Deploy production run 36464014731](https://github.com/pdcarlson/Frapp/actions/runs/36464014731) of `0719d521`. *2026-09-24: the owner renamed the app name from Signet, with no verification prompt on save. 2026-09-28: the rest, from the owner's screenshots ([#2669](https://github.com/pdcarlson/Frapp/issues/2669), [#2758](https://github.com/pdcarlson/Frapp/issues/2758)). The verified status comes from a later screenshot the same evening, taken after that deploy ([#2758 comment](https://github.com/pdcarlson/Frapp/issues/2758#issuecomment-5876200553)). It shows app name Frapp, the owner's personal Gmail as user support email, and a gold crest logo, not compared against the current export. It doesn't show the links or domains above, which are the earlier reading. An agent read `www.frapp.live`, `/privacy` and `/terms` through the Vercel MCP and found Frapp on all three and no "Signet". 2026-11-17: user support email changed to the group `support@frapp.live` and the developer contact read as `team@frapp.live` only; the page still read verified after the save, before the personal account lost its Owner role and Search Console ownership later that hour and unread since, and its authorized domains match the list above (the owner's screenshots, [#5323](https://github.com/frapplive/Frapp/issues/5323), [`google-cloud.md` § The sign-in project](google-cloud.md#the-sign-in-project)).* |
 | Automatic linking | **On** (a later Google/Apple identity can attach to an existing email/password or magic-link user; do not merge `public.users` rows — unique on `supabase_auth_id` only) |
+| Manual linking (the Auth dashboard's manual linking switch; #2223 calls it "Enable Manual Linking", not read from the dashboard) | **Not done** on `frapp-staging` or `frapp-prod` as of 2026-11-27, as far as the tracker records: the owner's step 1 on [#2223](https://github.com/frapplive/Frapp/issues/2223). Settings → Account's Link and Unlink on Google and Apple call `linkIdentity` / `unlinkIdentity`, which GoTrue refuses with `manual_linking_disabled` while it is off; the app then says linking isn't turned on yet. On locally (`enable_manual_linking` in `supabase/config.toml`). |
 | Skip nonce (Google provider) | `frapp-staging`: **On** since 2026-11-24 (owner's report, 22:37Z), with Frapp Staging's iOS client added after the Web client in its **Client IDs** (steps 3 and 4 below). `frapp-prod`: **On** since 2026-11-24 (owner's screenshot, 22:49Z), with the store app's iOS client after the production Web client in its **Client IDs**. Native Google sign-in on iOS needs it **On** ([#2126](https://github.com/pdcarlson/Frapp/issues/2126)): step 4 of [Native Google Sign-In](#native-google-sign-in-2126) below. |
 | Allow users without email — **Google** | **Off** |
 | Allow users without email — **Apple** | **On** (2026-09-13). Apple may omit the email claim on a later native grant; AuthSync then stores the `noreply+<auth-id>@users.invalid` placeholder ([`spec/architecture/README.md`](../../../spec/architecture/README.md)). With this **Off**, GoTrue rejects that sign-in outright and the placeholder path is unreachable. Not an App Store requirement — Apple requires that a member be able to *hide* an address, and Hide My Email still returns a real `@privaterelay.appleid.com` relay address (deliverable **once the sending domain is registered** — see **Still open** below). |

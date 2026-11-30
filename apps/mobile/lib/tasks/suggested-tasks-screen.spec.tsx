@@ -523,15 +523,15 @@ describe("Suggested tasks", () => {
     expect(menuAction(render(), "Book the hall", "report")).toBeUndefined();
   });
 
-  it("goes to Tasks, and asks the server nothing, where AI is off", () => {
+  it("goes down to Activity, and asks the server nothing, where AI is off", () => {
     ai.available = false;
     state.source = "untouched";
-    const tree = render();
+    const router = vi.mocked(expoRouter.useRouter)();
+    vi.mocked(router.dismissTo).mockClear();
+    render();
     ai.available = true;
-    expect(
-      tree.root.findAll((node) => (node.type as unknown) === "Redirect")[0]
-        .props.href,
-    ).toBe("/tasks");
+    // A tab: popped down to, never a `<Redirect>` that stacks a second.
+    expect(router.dismissTo).toHaveBeenCalledWith("/activity");
     expect(state.source).toBe("untouched");
   });
 
@@ -662,6 +662,25 @@ describe("This time last year", () => {
     expect(text).toContain(AI_SUGGESTION_COPY.fromMinutesOf);
     next(tree);
     expect(screenText(tree)).toContain(lastYearTaskLine("November 18, 2025"));
+  });
+
+  // #6148. The instant is a day off from its date in every zone, so the
+  // card can only say the 22nd by reading the event's own day.
+  it("says a dated event's own day, never its stored midnight", () => {
+    state.items = [
+      {
+        ...FORMAL,
+        event: {
+          name: "Retreat",
+          last_year_at: "2025-11-20T12:00:00Z",
+          last_year_date: "2025-11-22",
+          times: 1,
+        },
+      },
+    ];
+    expect(screenText(render())).toContain(
+      lastYearEventLine("November 22, 2025", 1),
+    );
   });
 
   it("opens the event form on last year's event, and adds nothing until it is created", async () => {

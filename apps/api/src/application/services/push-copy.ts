@@ -1,13 +1,18 @@
 import { formatPoints } from '@repo/formatting';
 import {
+  EVENT_ALL_DAY_LABEL,
+  EVENT_TIME_TBD_LABEL,
   describeRepeatPattern,
+  eventDayNumber,
+  eventTiming,
   ordinal,
   taskNeedsSignOff,
+  type EventTimingFields,
 } from '@repo/validation';
 
 /**
  * How a push names a time: what a member glancing at a lock screen needs, in
- * the shape iOS Calendar and Google Calendar use ("Mon, Nov 9, 8–9 PM").
+ * the shape iOS Calendar and Google Calendar use ("Monday, November 9, 8–9 PM").
  * `spec/behavior/notifications.md` § What a push says owns the rules.
  *
  * Rendered on the server, before the push reaches a phone, so every function
@@ -19,7 +24,7 @@ import {
 /** The zone used when neither the recipient nor anyone else reported one. */
 export const DEFAULT_PUSH_TIME_ZONE = 'America/New_York';
 
-/** Separates the facts in a push body: "Required · Mon, Nov 9, 8–9 PM". */
+/** Separates the facts in a push body: "Required · Monday, November 9, 8–9 PM". */
 const PUSH_SEPARATOR = ' · ';
 
 interface ZonedParts {
@@ -39,8 +44,8 @@ function zonedParts(at: Date, timeZone: string): ZonedParts {
   if (!formatter) {
     formatter = new Intl.DateTimeFormat('en-US', {
       timeZone,
-      weekday: 'short',
-      month: 'short',
+      weekday: 'long',
+      month: 'long',
       day: 'numeric',
       year: 'numeric',
       hour: 'numeric',
@@ -73,7 +78,7 @@ function sameDay(a: ZonedParts, b: ZonedParts): boolean {
   return a.year === b.year && a.month === b.month && a.day === b.day;
 }
 
-/** "Mon, Nov 9", with the year only when it is not this year. */
+/** "Monday, November 9", with the year only when it is not this year. */
 function dayLabel(parts: ZonedParts, now: ZonedParts): string {
   const base = `${parts.weekday}, ${parts.month} ${parts.day}`;
   return parts.year === now.year ? base : `${base}, ${parts.year}`;
@@ -108,24 +113,78 @@ export interface EventWhenOptions {
    */
   labelZone?: boolean;
   /**
-   * A series renders as its pattern ("Every Mon, 8–9 PM, from Nov 9"): a
+   * A series renders as its pattern ("Every Monday, 8–9 PM, from November 9"): a
    * legacy token or a structured rule (`packages/validation/src/recurrence.ts`).
    */
   recurrence?: string | null;
   /** Injected for tests; decides only whether the year is shown. */
   now?: Date;
+  /**
+   * The event's timing and days (#6098). A dated event (all day, or time TBD)
+   * reads as its days, never as a clock time: its `start_time`/`end_time`
+   * are only the saving request's midnights.
+   */
+  dates?: EventTimingFields | null;
+}
+
+/** "January 22", "January 22, 2027": the year only when it is not this year. */
+function monthDay(parts: ZonedParts, withYear: boolean): string {
+  const base = `${parts.month} ${parts.day}`;
+  return withYear ? `${base}, ${parts.year}` : base;
+}
+
+/** A zone-free `YYYY-MM-DD` as parts, read at noon UTC so the day never shifts. */
+function calendarDayParts(date: string): ZonedParts | null {
+  const n = eventDayNumber(date);
+  if (n === null) return null;
+  return zonedParts(new Date(n * 86_400_000 + 12 * 3_600_000), 'UTC');
 }
 
 /**
- * When an event happens, as a member reads it: "Mon, Nov 9, 8–9 PM",
- * "Sat, Nov 7, 6 PM – Mon, Nov 9, 12 PM" for one that spans days, and
- * "Every Mon, 8–9 PM, from Nov 9" for a series.
+ * A dated event's days as a member reads them, or null for a timed event (or
+ * a dated row whose days don't read): "Monday, January 11 · All day",
+ * "January 22 – February 12 · All day", "Thursday, January 14 · Time TBD". Zone-free, so the
+ * same days for every recipient, with no zone label.
+ */
+export function formatEventDays(
+  dates: EventTimingFields,
+  now: Date = new Date(),
+): string | null {
+  const timing = eventTiming(dates);
+  if (timing === 'timed' || !dates.start_date) return null;
+  const start = calendarDayParts(dates.start_date);
+  if (!start) return null;
+  const end =
+    timing === 'all_day' && dates.end_date
+      ? calendarDayParts(dates.end_date)
+      : null;
+  const today = zonedParts(now, 'UTC');
+  const label =
+    timing === 'time_tbd' ? EVENT_TIME_TBD_LABEL : EVENT_ALL_DAY_LABEL;
+  if (!end || sameDay(start, end)) {
+    return joinFacts(dayLabel(start, today), label);
+  }
+  const span =
+    `${monthDay(start, start.year !== end.year)} – ` +
+    monthDay(end, end.year !== today.year || start.year !== end.year);
+  return joinFacts(span, label);
+}
+
+/**
+ * When an event happens, as a member reads it: "Monday, November 9, 8–9 PM",
+ * "Saturday, November 7, 6 PM – Monday, November 9, 12 PM" for one that spans days,
+ * "Every Monday, 8–9 PM, from November 9" for a series, and a dated event's days
+ * ({@link formatEventDays}) when `options.dates` names one.
  */
 export function formatEventWhen(
   startIso: string,
   endIso: string | null | undefined,
   options: EventWhenOptions,
 ): string {
+  const days = options.dates
+    ? formatEventDays(options.dates, options.now)
+    : null;
+  if (days) return days;
   const { timeZone } = options;
   const startAt = new Date(startIso);
   const endAt = endIso ? new Date(endIso) : null;
@@ -141,7 +200,7 @@ export function formatEventWhen(
   const span = oneDay ? timeSpan(start, end) : null;
 
   if (options.recurrence) {
-    // A weekly overnight event ("Fri, 10 PM–2 AM") is still a pattern.
+    // A weekly overnight event ("Friday, 10 PM–2 AM") is still a pattern.
     const hours = timeSpan(start, end);
     const from = `${start.month} ${start.day}`;
     switch (options.recurrence) {
@@ -172,7 +231,7 @@ export function formatEventWhen(
 }
 
 /**
- * A due date as a member reads it: "Fri, Nov 14". `tasks.due_date` is a
+ * A due date as a member reads it: "Friday, November 14". `tasks.due_date` is a
  * calendar `date` with no zone, so it is rendered as written, never shifted.
  */
 export function formatDueDate(date: string, now: Date = new Date()): string {
@@ -184,8 +243,8 @@ export function formatDueDate(date: string, now: Date = new Date()): string {
 }
 
 /**
- * A task's due as a member reads it: "Fri, Nov 14" for a task due on a day,
- * "Fri, Nov 14, 5 PM" for one due at a time (#4003), with the zone's short
+ * A task's due as a member reads it: "Friday, November 14" for a task due on a day,
+ * "Friday, November 14, 5 PM" for one due at a time (#4003), with the zone's short
  * name when the zone is a fallback rather than the reader's own. Without a
  * zone at all the time is left off, so a guessed clock is never shown.
  */
@@ -274,19 +333,7 @@ export function taskSubmittedCopy(
       ? 'resubmitted'
       : 'submitted';
   const note = task.completion_note?.trim() || null;
-  // Cut by character, not UTF-16 unit, so the cut never splits an emoji
-  // (as `chat-push-preview.ts` cuts).
-  const chars = note ? Array.from(note) : [];
-  const quoted = note
-    ? `"${
-        chars.length > SUBMITTED_REPLY_MAX
-          ? `${chars
-              .slice(0, SUBMITTED_REPLY_MAX - 1)
-              .join('')
-              .trimEnd()}…`
-          : note
-      }"`
-    : null;
+  const quoted = note ? quotedLine(note, SUBMITTED_REPLY_MAX) : null;
   const points = task.point_reward ?? 0;
   return {
     title: `${name} ${verb}: ${task.title}`,
@@ -300,5 +347,69 @@ export function taskSubmittedCopy(
       // push never goes out blank (#3846).
       !needsSignOff && 'Done',
     ),
+  };
+}
+
+/** The iOS stack every "asks for more time" push joins (#6096). */
+export const TASK_EXTENSION_PUSH_THREAD = 'tasks:extension';
+
+/** The longest reason an "asks for more time" push quotes before it is cut. */
+const EXTENSION_REASON_MAX = 60;
+
+/**
+ * Quotes a member's words for a push, cut at `max` characters. Cut by
+ * character, not UTF-16 unit, so the cut never splits an emoji (as
+ * `chat-push-preview.ts` cuts).
+ */
+function quotedLine(text: string, max: number): string {
+  const chars = Array.from(text.trim());
+  return `"${
+    chars.length > max
+      ? `${chars
+          .slice(0, max - 1)
+          .join('')
+          .trimEnd()}…`
+      : chars.join('')
+  }"`;
+}
+
+/**
+ * A member asks for more time on a task an officer can decide (#6096):
+ * "Sam asks for more time: Sweep the porch" / "To Saturday, November 28 · "Shift ran
+ * late"". `due` is the asked-for due, already formatted for the reader.
+ */
+export function taskExtensionAskedCopy(
+  name: string,
+  task: { title: string },
+  request: { reason: string },
+  due: string,
+): { title: string; body: string } {
+  return {
+    title: `${name} asks for more time: ${task.title}`,
+    body: joinFacts(
+      `To ${due}`,
+      quotedLine(request.reason, EXTENSION_REASON_MAX),
+    ),
+  };
+}
+
+/**
+ * An officer answered a member's request (#6096): "Sweep the porch" / "More
+ * time granted · now due Saturday, November 28", or "Not extended · "The event is
+ * Friday"".
+ */
+export function taskExtensionDecidedCopy(
+  task: { title: string },
+  decision:
+    { approved: true; due: string } | { approved: false; reason: string },
+): { title: string; body: string } {
+  return {
+    title: task.title,
+    body: decision.approved
+      ? joinFacts('More time granted', `now due ${decision.due}`)
+      : joinFacts(
+          'Not extended',
+          quotedLine(decision.reason, EXTENSION_REASON_MAX),
+        ),
   };
 }

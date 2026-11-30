@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { codeOf } from "@repo/api-sdk";
 import {
   dueEntryFromTask,
   formatDateEntry,
   lastYearBareDay,
-  lastYearDay,
+  lastYearEventDay,
 } from "@repo/formatting";
 import {
   useAcceptAiSuggestion,
@@ -46,7 +46,7 @@ import {
   useAiReport,
   type AiReportTarget,
 } from "@/components/ai/report-ai-sheet";
-import { BACK_TO_TASKS } from "@/components/back-row";
+import { BACK_TO_ACTIVITY } from "@/components/back-row";
 import {
   BackGlyph,
   CloseGlyph,
@@ -85,7 +85,7 @@ import { useChapterBranding } from "@/lib/chapter-branding";
 import type { NewEventDraft } from "@/lib/events/create-event";
 import { lastYearTemplate } from "@/lib/events/last-year-template";
 import { selectEventDetail } from "@/lib/events/select";
-import { suggestionEdits } from "@/lib/tasks/suggestion-edits";
+import { suggestionSeed } from "@/components/tasks/suggestion-seed";
 import { useWhoDirectory } from "@/lib/tasks/use-who-directory";
 import { whoLabel } from "@repo/hooks/task-who-picker";
 import { fontFamilyFor, typeRole, useFrappTheme } from "@/lib/theme";
@@ -166,8 +166,21 @@ export default function SuggestedTasksScreen() {
   // Every way in is drawn only where the server has AI; this catches one
   // that skips them, such as an old notification after AI was turned off.
   const available = useAiSurfaces().available;
-  if (available === false) return <Redirect href="/tasks" />;
+  if (available === false) return <ToActivity />;
   return <SuggestedTasks />;
+}
+
+/**
+ * Pops down to the Activity tab, where tasks live (#5948): `dismissTo`,
+ * never `<Redirect>`, which would replace this pushed screen with the tab
+ * and stack a second tab navigator (`navigation.md` § Going back).
+ */
+function ToActivity() {
+  const router = useRouter();
+  useEffect(() => {
+    router.dismissTo("/activity");
+  }, [router]);
+  return null;
 }
 
 function SuggestedTasks() {
@@ -448,21 +461,7 @@ function SuggestedTasks() {
   }
 
   const seed: TaskSuggestionSeed | undefined = formFor
-    ? {
-        title: formFor.task.title,
-        // One member, several, a role, a group or everyone, each doing it
-        // or one claiming it (2026-11-18).
-        who: taskWhoOf(formFor.task),
-        dueDay: formFor.task.due_date,
-        dueAt: formFor.task.due_at,
-        subtasks: formFor.task.subtasks,
-        accept: async (form) => {
-          await accept.mutateAsync({
-            id: formFor.id,
-            task: suggestionEdits(formFor.task, form),
-          });
-        },
-      }
+    ? suggestionSeed(formFor, accept.mutateAsync)
     : undefined;
 
   /** Who a suggestion names, in the picker's words, or `null` for nobody. */
@@ -553,7 +552,7 @@ function SuggestedTasks() {
   return (
     <>
       <ScreenShell
-        back={BACK_TO_TASKS}
+        back={BACK_TO_ACTIVITY}
         title={AI_SUGGESTION_COPY.listHeading}
         refresh={refresh}
       >
@@ -1199,7 +1198,7 @@ function LastYearEventRow({
   styles: Styles;
 }) {
   const { event } = item;
-  const line = lastYearEventLine(lastYearDay(event.last_year_at), event.times);
+  const line = lastYearEventLine(lastYearEventDay(event), event.times);
   return (
     <View style={styles.card}>
       <View

@@ -1,12 +1,19 @@
 import { BadRequestException } from '@nestjs/common';
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import { ActivityService } from './activity.service';
+import { minutesToWriteWindow } from './activity-minutes.service';
 import type { ActivityLink } from './activity-link.service';
-import type { AssignedTaskItem, TaskRowListOptions } from './task.service';
+import type {
+  ActivityTaskLists,
+  AssignedTaskItem,
+  TaskListOptions,
+} from './task.service';
 import { TaskStatus } from '#domain/entities/task.entity';
 import type { TaskView } from '#domain/entities/task.entity';
 import type { ChatMessage } from '#domain/entities/chat.entity';
+import type { ActivityMemberReads } from '#domain/repositories/activity-item-read.repository.interface';
 import type { Event } from '#domain/entities/event.entity';
+import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 
 const CHAPTER = 'chapter-1';
@@ -50,6 +57,7 @@ const task = (overrides: Partial<TaskView>): TaskView => ({
   meeting_id: null,
   followed_by: null,
   attachments: [],
+  fixed_deadline: false,
   created_at: iso(-48 * HOUR),
   ...overrides,
 });
@@ -96,7 +104,7 @@ const event = (overrides: Partial<Event>): Event =>
 
 function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
   const taskService = {
-    listRows: jest.fn().mockResolvedValue({ tasks: [], total: 0 }),
+    listRows: jest.fn().mockResolvedValue([]),
     // As `TaskService.withGroupSummaries` gives them: a fixture's group, or
     // null for a one-person task.
     withGroupSummaries: jest.fn((_chapterId: string, tasks: TaskView[]) =>
@@ -104,14 +112,91 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
         tasks.map((row) => ({ ...row, group: row.group ?? null })),
       ),
     ),
-    listAssignedItems: jest.fn().mockResolvedValue([]),
+    // As `activity_task_reads` answers, from the fixtures `serveTasks` and
+    // `serveItems` hold: none until a spec serves some.
+    activityLists: jest.fn(activityListsFrom({ own: [], all: [], items: [] })),
+    waitingExtensions: jest.fn().mockResolvedValue([]),
   };
   const serviceEntryService = {
     findByChapterFiltered: jest.fn().mockResolvedValue([]),
   };
+  // `activity_event_reads` (#6061) is one call; this fake answers it from
+  // fixtures named for the reads it replaced, so a test serves the invited or
+  // ended events (`findByChapter`, on each window), the caller's own
+  // (`findCreatedBy`), the Alumni role (`rbacService.getAlumniRoleId`) or the
+  // caller's attendance (`findByUserForEvents`, or one event's row through
+  // `findByEventAndUser`) as before. Like the function, it reads the
+  // attendance on every event it returns.
+  const findByChapter = jest.fn().mockResolvedValue([]);
+  const findCreatedBy = jest.fn().mockResolvedValue([]);
   const eventService = {
-    findByChapter: jest.fn().mockResolvedValue([]),
-    findCreatedBy: jest.fn().mockResolvedValue([]),
+    findByChapter,
+    findCreatedBy,
+    activityReads: jest.fn(
+      async (
+        chapterId: string,
+        userId: string,
+        windows: {
+          invited: { endsAfter: string; startsBefore: string } | null;
+          made: { endsAfter: string; limit: number } | null;
+          ended: { endsAfter: string; startsBefore: string } | null;
+        },
+      ) => {
+        const [invited, made, ended, alumniRoleId] = await Promise.all([
+          windows.invited
+            ? (findByChapter(chapterId, userId, windows.invited) as Promise<
+                Event[]
+              >)
+            : Promise.resolve([] as Event[]),
+          windows.made
+            ? (findCreatedBy(
+                chapterId,
+                userId,
+                windows.made.endsAfter,
+                windows.made.limit,
+              ) as Promise<Event[]>)
+            : Promise.resolve([] as Event[]),
+          windows.ended
+            ? (findByChapter(chapterId, userId, windows.ended) as Promise<
+                Event[]
+              >)
+            : Promise.resolve([] as Event[]),
+          rbacService.getAlumniRoleId(chapterId) as Promise<string | null>,
+        ]);
+        const ids = [
+          ...new Set([...invited, ...made, ...ended].map((event) => event.id)),
+        ];
+        const rows =
+          ids.length === 0
+            ? []
+            : ((await attendanceRepo.findByUserForEvents(
+                userId,
+                ids,
+              )) as EventAttendance[]);
+        const single = await Promise.all(
+          ids.map(
+            (id) =>
+              attendanceRepo.findByEventAndUser(
+                id,
+                userId,
+              ) as Promise<Partial<EventAttendance> | null>,
+          ),
+        );
+        const attendance = [
+          ...rows,
+          ...single.flatMap((row, i) =>
+            row ? [{ event_id: ids[i], ...row } as EventAttendance] : [],
+          ),
+        ];
+        return {
+          invited,
+          made,
+          ended,
+          alumni_role_id: alumniRoleId,
+          attendance,
+        };
+      },
+    ),
     // No officer's screen is live unless a test says so (#4808).
     checkInNeedsCode: jest.fn().mockResolvedValue(false),
   };
@@ -148,12 +233,84 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
     // so (`asAlumnus`).
     getAlumniRoleId: jest.fn().mockResolvedValue('role-alumni'),
   };
-  const messageRepo = {
-    findCardsByChapter: jest.fn().mockResolvedValue([]),
-  };
+  // `activity_card_reads` (#6061) is one call; this fake answers it from
+  // fixtures named for the reads it replaced, so a test serves the chapter's
+  // cards of one kind (`findCardsByChapter`), the caller's actions
+  // (`findActionsOnMessages`), every member's claims
+  // (`findAllActionsOnMessages`) or the caller's form answers (`findAnswered`)
+  // as before. Like the function, it reads the actions and answers on every
+  // card it scanned.
   const actionRepo = {
     findActionsOnMessages: jest.fn().mockResolvedValue([]),
     findAllActionsOnMessages: jest.fn().mockResolvedValue([]),
+  };
+  const formResponseRepo = {
+    findAnswered: jest.fn().mockResolvedValue([]),
+  };
+  const findCardsByChapter = jest.fn().mockResolvedValue([]);
+  const messageRepo = {
+    findCardsByChapter,
+    readActivityCards: jest.fn(
+      async (
+        chapterId: string,
+        userId: string,
+        {
+          limit,
+          polls: withPolls,
+          cards: withCards,
+        }: { limit: number; polls: boolean; cards: boolean },
+      ) => {
+        const scan = async (
+          kind: string,
+          senderId?: string,
+        ): Promise<ChatMessage[]> =>
+          !(kind === 'poll' ? withPolls : withCards)
+            ? []
+            : (findCardsByChapter(chapterId, {
+                kind,
+                limit,
+                ...(senderId ? { senderId } : {}),
+              }) as Promise<ChatMessage[]>);
+        const [polls, own_polls, signups, forms] = await Promise.all([
+          scan('poll'),
+          scan('poll', userId),
+          scan('signup'),
+          scan('form'),
+        ]);
+        // As the function does: no claim on a sheet the caller posted.
+        const othersSignups = signups.filter(
+          (message) => message.sender_id !== userId,
+        );
+        const idsOf = (messages: ChatMessage[]) => [
+          ...new Set(messages.map((message) => message.id)),
+        ];
+        const [votes, signup_claims, form_answers] = await Promise.all([
+          withPolls
+            ? actionRepo.findActionsOnMessages(
+                idsOf([...polls, ...own_polls]),
+                userId,
+                'vote',
+              )
+            : [],
+          withCards
+            ? actionRepo.findAllActionsOnMessages(
+                idsOf(othersSignups),
+                'signup',
+              )
+            : [],
+          withCards ? formResponseRepo.findAnswered(idsOf(forms), userId) : [],
+        ]);
+        return {
+          polls,
+          own_polls,
+          signups,
+          forms,
+          votes,
+          signup_claims,
+          form_answers,
+        };
+      },
+    ),
   };
   const linkService = { listFor: jest.fn().mockResolvedValue([]) };
   const reminderService = { listFor: jest.fn().mockResolvedValue([]) };
@@ -173,17 +330,28 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
     findByEventAndUser: jest.fn().mockResolvedValue(null),
     findByUserForEvents: jest.fn().mockResolvedValue([]),
   };
-  const formResponseRepo = {
-    findAnswered: jest.fn().mockResolvedValue([]),
+  // The parts `activity_member_reads` returns (#6061), each its own mock so
+  // a test can serve or fail one of them; `readMember` fails when any does,
+  // as the one database call would.
+  const memberReads = {
+    // No client has begun this member's dots: every row is read.
+    unreadSince: jest.fn().mockResolvedValue(null),
+    // Nothing snoozed.
+    snoozes: jest.fn().mockResolvedValue([]),
+    reminders: jest.fn().mockResolvedValue([]),
   };
   const readRepo = {
-    // No client has begun this member's dots: every row is read.
-    findUnreadStart: jest.fn().mockResolvedValue(null),
+    readMember: jest.fn(async (): Promise<ActivityMemberReads> => {
+      const [reminders, snoozes, unreadSince] = await Promise.all([
+        memberReads.reminders(),
+        memberReads.snoozes(),
+        memberReads.unreadSince(),
+      ]);
+      return { reminders, snoozes, unread_since: unreadSince };
+    }),
     startUnread: jest.fn().mockResolvedValue(undefined),
     findReads: jest.fn().mockResolvedValue([]),
     markRead: jest.fn().mockResolvedValue(undefined),
-    // Nothing snoozed.
-    findSnoozes: jest.fn().mockResolvedValue([]),
     snooze: jest.fn().mockResolvedValue(undefined),
     unsnooze: jest.fn().mockResolvedValue(undefined),
   };
@@ -208,7 +376,6 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
     memberRepo as never,
     attendanceRepo as never,
     readRepo,
-    formResponseRepo as never,
     channelAccess as never,
     minutesService as never,
   );
@@ -217,6 +384,7 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
     minutesService,
     channelAccess,
     readRepo,
+    memberReads,
     formResponseRepo,
     taskService,
     serviceEntryService,
@@ -309,16 +477,101 @@ const formCard = (
     ...overrides,
   }) as ChatMessage;
 
+interface TaskFixtures {
+  /** The caller's own tasks. */
+  own: TaskView[];
+  /** The chapter's tasks, as a `tasks:manage` holder reads them. */
+  all: TaskView[];
+  /** What the caller assigned, a task for everyone once (#5492). */
+  items: AssignedTaskItem[];
+}
+
 /**
- * `TaskService.list` answers the caller's own tasks and the chapter-wide list
- * separately, each narrowed as the repository narrows it in SQL (#4037).
+ * `TaskService.activityLists` over fixtures, each list narrowed, ordered and
+ * capped as `activity_task_reads` does it in SQL (#6061), and every list but
+ * the caller's own empty without `tasks:manage`. A row keeps a fixture's
+ * group, or none.
+ */
+function activityListsFrom(fixtures: TaskFixtures) {
+  return (
+    _chapterId: string,
+    userId: string,
+    canManage: boolean,
+    { weekStart, limit }: { weekStart: Date; limit: number },
+  ): Promise<ActivityTaskLists> => {
+    const since = weekStart.toISOString();
+    const withGroup = (row: TaskView) => ({ ...row, group: row.group ?? null });
+    const waiting = canManage
+      ? fixtures.all
+          .filter(
+            (row) =>
+              row.stored_status === TaskStatus.COMPLETED &&
+              row.confirmed_at === null &&
+              row.assignee_id !== userId,
+          )
+          .sort((a, b) =>
+            (a.completed_at ?? '').localeCompare(b.completed_at ?? ''),
+          )
+      : [];
+    return Promise.resolve({
+      own: fixtures.own
+        .filter(
+          (row) =>
+            row.confirmed_at === null ||
+            (row.completed_at !== null && row.completed_at >= since),
+        )
+        .map(withGroup),
+      waiting: waiting.slice(0, limit).map(withGroup),
+      waitingTotal: waiting.length,
+      made: canManage
+        ? fixtures.all
+            .filter((row) => row.created_by === userId)
+            .slice(0, limit)
+            .map(withGroup)
+        : [],
+      items: canManage ? fixtures.items.slice(0, limit) : [],
+      // As `activity_task_reads` counts them: past the cap, less the tasks
+      // the caller gave themselves (#6253).
+      itemsTotal: canManage
+        ? fixtures.items.filter(
+            (item) => item.kind === 'group' || item.task.assignee_id !== userId,
+          ).length
+        : 0,
+    });
+  };
+}
+
+/** The fixtures each spec's task service serves, by its mock. */
+const taskFixtures = new WeakMap<jest.Mock, TaskFixtures>();
+
+function serveFixtures(
+  taskService: { activityLists: jest.Mock },
+  change: Partial<TaskFixtures>,
+) {
+  const fixtures = {
+    ...(taskFixtures.get(taskService.activityLists) ?? {
+      own: [],
+      all: [],
+      items: [],
+    }),
+    ...change,
+  };
+  taskFixtures.set(taskService.activityLists, fixtures);
+  taskService.activityLists.mockImplementation(activityListsFrom(fixtures));
+}
+
+/**
+ * The caller's own tasks and the chapter's, for Activity
+ * (`TaskService.activityLists`) and for the Archive (`TaskService.listRows`),
+ * each narrowed as the repository narrows it in SQL (#4037).
  */
 function serveTasks(
-  taskService: { listRows: jest.Mock },
+  taskService: { listRows: jest.Mock; activityLists: jest.Mock },
   own: TaskView[],
   all: TaskView[] = [],
 ) {
-  const matching = (isAdmin: boolean, options: TaskRowListOptions) =>
+  serveFixtures(taskService, { own, all });
+  const matching = (isAdmin: boolean, options: TaskListOptions) =>
     (isAdmin ? all : own).filter(
       (row) =>
         (options.status === undefined ||
@@ -327,33 +580,19 @@ function serveTasks(
           (row.confirmed_at !== null) === options.confirmed) &&
         (options.createdBy === undefined ||
           row.created_by === options.createdBy) &&
-        (options.notAssigneeId === undefined ||
-          row.assignee_id !== options.notAssigneeId) &&
         (options.completedSince === undefined ||
           (row.completed_at !== null &&
-            row.completed_at >= options.completedSince)) &&
-        (options.unconfirmedOrCompletedSince === undefined ||
-          row.confirmed_at === null ||
-          (row.completed_at !== null &&
-            row.completed_at >= options.unconfirmedOrCompletedSince)),
+            row.completed_at >= options.completedSince)),
     );
   taskService.listRows.mockImplementation(
     (
       _chapterId: string,
       _userId: string,
       isAdmin: boolean,
-      options: TaskRowListOptions = {},
+      options: TaskListOptions = {},
     ) => {
       const rows = matching(isAdmin, options);
-      if (options.order === 'longest_waiting') {
-        rows.sort((a, b) =>
-          (a.completed_at ?? '').localeCompare(b.completed_at ?? ''),
-        );
-      }
-      return Promise.resolve({
-        tasks: rows.slice(0, options.limit ?? rows.length),
-        total: rows.length,
-      });
+      return Promise.resolve(rows.slice(0, options.limit ?? rows.length));
     },
   );
 }
@@ -413,9 +652,10 @@ describe('ActivityService', () => {
       expect(view.needs_you.polls).toEqual([]);
       expect(view.made_by_you.polls).toEqual([]);
       expect(view.needs_you_count).toBe(0);
-      // Nothing about the hidden polls is even asked of the vote table.
+      // `activity_card_reads` reads the caller's own votes on every poll it
+      // scanned (#6061); a vote on a hidden poll still draws nothing.
       expect(actionRepo.findActionsOnMessages).toHaveBeenCalledWith(
-        [],
+        ['poll-hidden', 'poll-mine-hidden'],
         ME,
         'vote',
       );
@@ -491,16 +731,25 @@ describe('ActivityService', () => {
     });
 
     it('serves the caller’s reminders and counts the due ones in needs_you_count (#4957)', async () => {
-      const { service, reminderService, chatService } = build();
+      const { service, reminderService, chatService, memberReads, readRepo } =
+        build();
       const waiting = { id: 'rem-1', message_id: 'msg-1', due: false };
       const due = { id: 'rem-2', message_id: 'msg-2', due: true };
+      // The rows the member read returned, which the service presents.
+      const rows = [{ id: 'stored-1' }];
+      memberReads.reminders.mockResolvedValue(rows);
       reminderService.listFor.mockResolvedValue([due, waiting]);
 
-      const view = await service.getActivity(CHAPTER, ME, null);
+      const view = await service.getActivity(CHAPTER, ME, null, { now: NOW });
 
-      expect(reminderService.listFor).toHaveBeenCalledWith(
+      expect(readRepo.readMember).toHaveBeenCalledWith(
         CHAPTER,
         ME,
+        // Due and waiting split at the load's own time.
+        expect.objectContaining({ now: NOW.toISOString(), reminderLimit: 50 }),
+      );
+      expect(reminderService.listFor).toHaveBeenCalledWith(
+        rows,
         expect.any(Number),
         {
           channels: [{ id: READABLE, name: 'general', type: 'PUBLIC' }],
@@ -521,6 +770,35 @@ describe('ActivityService', () => {
 
       expect(view.reminders).toEqual([]);
       expect(view.unavailable).toEqual(['reminders']);
+    });
+
+    it('fails only the reminders section, and leaves the snoozes and dots out, when the member read fails (#6061)', async () => {
+      const reported = jest
+        .spyOn(caughtFailure, 'reportCaughtFailure')
+        .mockImplementation(() => undefined);
+      const { service, memberReads } = build();
+      memberReads.reminders.mockRejectedValue(new Error('db down'));
+
+      try {
+        const view = await service.getActivity(CHAPTER, ME, null);
+        // Reminders, snoozes and the unread start share one read
+        // (`activity_member_reads`); every other section reads on its own.
+        expect(view.unavailable).toEqual(['reminders']);
+        expect(view.unread_since).toBeNull();
+        expect(
+          reported.mock.calls
+            .map(([, failure]) => [failure.level, failure.site])
+            .sort(),
+        ).toEqual([
+          ['error', 'activity-section:reminders'],
+          // The snoozes and the dots are hints: left out, reported, and
+          // never a section.
+          ['warning', 'activity-snooze'],
+          ['warning', 'activity-unread'],
+        ]);
+      } finally {
+        reported.mockRestore();
+      }
     });
 
     it('reads chat’s channel list and the block list once for polls and links', async () => {
@@ -553,8 +831,13 @@ describe('ActivityService', () => {
       );
 
       try {
-        await service.getActivity(CHAPTER, ME, null);
-        expect(reported).toHaveBeenCalledTimes(1);
+        const view = await service.getActivity(CHAPTER, ME, null);
+        // One read serves the polls and the cards (#6061), so both sections
+        // fail with it, and each is reported.
+        expect(view.unavailable).toEqual(
+          expect.arrayContaining(['polls', 'cards']),
+        );
+        expect(reported).toHaveBeenCalledTimes(2);
         expect(reported).toHaveBeenCalledWith(
           expect.anything(),
           expect.objectContaining({
@@ -689,16 +972,34 @@ describe('ActivityService', () => {
       });
     });
 
-    it('reads no polls while the Polls module is off', async () => {
-      const { service, messageRepo, chatService } = build();
-      servePolls(messageRepo, [pollCard({ id: 'poll-1' })]);
+    it('lists no polls while the Polls module is off', async () => {
+      const { service, messageRepo, actionRepo } = build();
+      servePolls(
+        messageRepo,
+        [pollCard({ id: 'poll-1' })],
+        [pollCard({ id: 'poll-mine', sender_id: ME })],
+      );
 
       const view = await service.getActivity(CHAPTER, ME, { polls: false });
 
-      expect(view.needs_you.polls).toEqual([]);
+      // The cards' one read still runs for sign-ups and forms, which have no
+      // module switch (#6061), but without its poll half: no poll is
+      // scanned, and no poll row, count or progress is drawn.
+      expect(messageRepo.readActivityCards).toHaveBeenCalledWith(CHAPTER, ME, {
+        limit: 100,
+        polls: false,
+        cards: true,
+      });
       expect(messageRepo.findCardsByChapter).not.toHaveBeenCalledWith(
         CHAPTER,
         expect.objectContaining({ kind: 'poll' }),
+      );
+      expect(view.needs_you.polls).toEqual([]);
+      expect(view.made_by_you.polls).toEqual([]);
+      expect(view.week.polls).toBeNull();
+      expect(actionRepo.findAllActionsOnMessages).not.toHaveBeenCalledWith(
+        expect.anything(),
+        'vote',
       );
     });
   });
@@ -892,12 +1193,38 @@ describe('ActivityService', () => {
       const view = await service.getActivity(CHAPTER, ME, null);
 
       expect(view.needs_you.cards).toEqual([]);
-      expect(view.unavailable).toContain('cards');
+      // The answers come in the same call as the polls (#6061), so the polls
+      // are served empty and named with them.
+      expect(view.unavailable).toEqual(
+        expect.arrayContaining(['cards', 'polls']),
+      );
+    });
+
+    it('counts no answer on a form the caller can’t read, posted, or whose sender they blocked', async () => {
+      const { service, messageRepo, formResponseRepo, chatBlocks } = build();
+      chatBlocks.listBlockedUserIds.mockResolvedValue(['user-blocked']);
+      serveCards(messageRepo, [
+        formCard({ id: 'readable' }),
+        formCard({ id: 'hidden', channel_id: UNREADABLE }),
+        formCard({ id: 'own', sender_id: ME }),
+        formCard({ id: 'blocked', sender_id: 'user-blocked' }),
+      ]);
+      // The function reads the caller's answers on every form it scanned.
+      formResponseRepo.findAnswered.mockResolvedValue(
+        ['readable', 'hidden', 'own', 'blocked'].map((id) => ({
+          message_id: id,
+          created_at: iso(-HOUR),
+        })),
+      );
+
+      const view = await service.getActivity(CHAPTER, ME, null);
+
+      expect(view.week.cards).toEqual({ done: 1, total: 1 });
     });
 
     it('dots a card the caller has not opened, under its own read kind', async () => {
-      const { service, messageRepo, readRepo } = build();
-      readRepo.findUnreadStart.mockResolvedValue(iso(-10 * HOUR));
+      const { memberReads, service, messageRepo, readRepo } = build();
+      memberReads.unreadSince.mockResolvedValue(iso(-10 * HOUR));
       readRepo.findReads.mockResolvedValue([
         { kind: 'signup', item_id: 'sheet', read_at: iso(-HOUR) },
         // A read under the wrong kind is not this card's.
@@ -951,11 +1278,20 @@ describe('ActivityService', () => {
 
       const view = await service.getActivity(CHAPTER, ME, null);
 
-      // One read: their tasks not yet confirmed, with this week's done ones.
-      expect(taskService.listRows).toHaveBeenCalledTimes(1);
-      expect(taskService.listRows).toHaveBeenCalledWith(CHAPTER, ME, false, {
-        unconfirmedOrCompletedSince: WEEK_START,
-      });
+      // One read: their tasks not yet confirmed, with this week's done ones,
+      // and nothing of anyone else's.
+      expect(taskService.activityLists).toHaveBeenCalledTimes(1);
+      expect(taskService.activityLists).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        false,
+        {
+          weekStart: new Date(WEEK_START),
+          limit: 25,
+          now: expect.any(Date),
+        },
+      );
+      expect(taskService.listRows).not.toHaveBeenCalled();
       expect(view.needs_you.tasks.map((row) => row.id)).toEqual([
         'sooner',
         'later',
@@ -1034,24 +1370,19 @@ describe('ActivityService', () => {
 
       const view = await service.getActivity(CHAPTER, ME, null);
 
-      // Two filtered reads, never the chapter's whole history (#4037); the
-      // waiting ones counted by the same read (#5746).
-      expect(taskService.listRows).toHaveBeenCalledWith(CHAPTER, ME, true, {
-        status: TaskStatus.COMPLETED,
-        confirmed: false,
-        notAssigneeId: ME,
-        order: 'longest_waiting',
-        limit: 25,
-        withTotal: true,
-      });
-      expect(taskService.listRows).toHaveBeenCalledWith(CHAPTER, ME, true, {
-        createdBy: ME,
-        limit: 25,
-      });
-      // Every chapter-wide read is narrowed and capped.
-      for (const [, , isAdmin, options] of taskService.listRows.mock.calls) {
-        if (isAdmin) expect(options).toHaveProperty('limit', 25);
-      }
+      // One read for every list, each narrowed and capped in SQL, never the
+      // chapter's whole history (#4037, #6061).
+      expect(taskService.activityLists).toHaveBeenCalledTimes(1);
+      expect(taskService.activityLists).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        true,
+        {
+          weekStart: new Date(WEEK_START),
+          limit: 25,
+          now: expect.any(Date),
+        },
+      );
       expect(view.needs_you.task_confirmations.map((row) => row.id)).toEqual([
         'to-confirm',
       ]);
@@ -1062,6 +1393,54 @@ describe('ActivityService', () => {
       // chapter-wide one, and the count holds both kinds.
       expect(view.needs_you.tasks.map((row) => row.id)).toEqual(['own-open']);
       expect(view.needs_you_count).toBe(2);
+    });
+
+    it('lists requests for more time for a client that asks, and counts them (#6096)', async () => {
+      const { service, taskService } = build([
+        SystemPermissions.MEMBERS_VIEW,
+        SystemPermissions.TASKS_MANAGE,
+      ]);
+      taskService.waitingExtensions.mockResolvedValue([
+        {
+          request: {
+            id: 'req-1',
+            requester_id: OTHER,
+            reason: 'Shift ran late',
+            from_due_date: '2026-11-26',
+            from_due_at: null,
+            to_due_date: '2026-11-28',
+            to_due_at: null,
+            needs_officer: 'over_a_day',
+            ai_verdict: null,
+            ai_note: null,
+            created_at: '2026-11-26T00:00:00.000Z',
+          },
+          task: { ...task({ id: 'asked-on', assignee_id: OTHER }) },
+        },
+      ]);
+
+      const old = await service.getActivity(CHAPTER, ME, null);
+      // A build from before them neither reads nor counts them.
+      expect(old.needs_you.task_extensions).toEqual([]);
+      expect(taskService.waitingExtensions).not.toHaveBeenCalled();
+
+      const view = await service.getActivity(CHAPTER, ME, null, {
+        extensions: true,
+      });
+      expect(taskService.waitingExtensions).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        25,
+      );
+      expect(view.needs_you.task_extensions).toEqual([
+        expect.objectContaining({
+          id: 'req-1',
+          reason: 'Shift ran late',
+          needs_officer: 'over_a_day',
+          task: expect.objectContaining({ id: 'asked-on' }),
+        }),
+      ]);
+      expect(view.needs_you_count).toBe(old.needs_you_count + 1);
     });
 
     it("carries a task for everyone's group on its rows (#5492)", async () => {
@@ -1109,8 +1488,7 @@ describe('ActivityService', () => {
 
       const view = await service.getActivity(CHAPTER, ME, { tasks: false });
 
-      expect(taskService.listRows).not.toHaveBeenCalled();
-      expect(taskService.listAssignedItems).not.toHaveBeenCalled();
+      expect(taskService.activityLists).not.toHaveBeenCalled();
       expect(view.made_by_you.task_items).toEqual([]);
     });
 
@@ -1152,14 +1530,14 @@ describe('ActivityService', () => {
         kind: 'group',
         group: { ...summary, total: copies.length },
         copies,
-        // As `TaskService.listAssignedItems` picks it: a copy not confirmed.
+        // As `TaskService.activityLists` picks it: a copy not confirmed.
         shared: copies.find((one) => !one.points_awarded) ?? copies[0],
         created_at: iso(-HOUR),
       });
       const serveItems = (
-        taskService: { listAssignedItems: jest.Mock },
+        taskService: { activityLists: jest.Mock },
         items: AssignedTaskItem[],
-      ) => taskService.listAssignedItems.mockResolvedValue(items);
+      ) => serveFixtures(taskService, { items });
       const onlyGroup = async (copies: [TaskView, ...TaskView[]]) => {
         const { service, taskService } = build(MANAGER);
         serveItems(taskService, [groupItem(copies)]);
@@ -1183,11 +1561,11 @@ describe('ActivityService', () => {
           now: NOW,
         });
 
-        expect(taskService.listAssignedItems).toHaveBeenCalledWith(
+        expect(taskService.activityLists).toHaveBeenCalledWith(
           CHAPTER,
           ME,
-          25,
-          NOW,
+          true,
+          { weekStart: new Date(WEEK_START), limit: 25, now: NOW },
         );
         expect(view.made_by_you.task_items).toEqual([
           {
@@ -1297,7 +1675,12 @@ describe('ActivityService', () => {
 
         const view = await service.getActivity(CHAPTER, ME, null);
 
-        expect(taskService.listAssignedItems).not.toHaveBeenCalled();
+        expect(taskService.activityLists).toHaveBeenCalledWith(
+          CHAPTER,
+          ME,
+          false,
+          expect.anything(),
+        );
         expect(view.made_by_you.task_items).toEqual([]);
       });
 
@@ -1313,9 +1696,56 @@ describe('ActivityService', () => {
         expect(view.made_by_you.task_items).toHaveLength(1);
       });
 
+      it('counts everything assigned past the 25 it serves (#6253)', async () => {
+        const { service, taskService } = build(MANAGER);
+        const singles = Array.from(
+          { length: 30 },
+          (_, index): AssignedTaskItem => ({
+            kind: 'task',
+            task: task({
+              id: `single-${index}`,
+              assignee_id: OTHER,
+              created_by: ME,
+            }),
+          }),
+        );
+        serveItems(taskService, singles);
+
+        const view = await service.getActivity(CHAPTER, ME, null);
+
+        expect(view.made_by_you.task_items).toHaveLength(25);
+        expect(view.made_by_you.task_items_total).toBe(30);
+      });
+
+      it('counts the rows read, less the caller’s own, from a database that does not count', async () => {
+        const { service, taskService } = build(MANAGER);
+        const mine = task({ id: 'mine', assignee_id: ME, created_by: ME });
+        const theirs = task({
+          id: 'theirs',
+          assignee_id: OTHER,
+          created_by: ME,
+        });
+        serveItems(taskService, [
+          { kind: 'task', task: mine },
+          { kind: 'task', task: theirs },
+        ]);
+        const serve = taskService.activityLists.getMockImplementation()!;
+        taskService.activityLists.mockImplementation(
+          async (...args: Parameters<typeof serve>) => ({
+            ...(await serve(...args)),
+            itemsTotal: null,
+          }),
+        );
+
+        const view = await service.getActivity(CHAPTER, ME, null);
+
+        expect(view.made_by_you.task_items).toHaveLength(2);
+        expect(view.made_by_you.task_items_total).toBe(1);
+      });
+
       it('serves the tasks section unavailable, not a partial list, when the read fails', async () => {
         const { service, taskService } = build(MANAGER);
-        taskService.listAssignedItems.mockRejectedValue(new Error('db down'));
+        taskService.activityLists.mockRejectedValue(new Error('db down'));
         jest
           .spyOn(caughtFailure, 'reportCaughtFailure')
           .mockImplementation(() => undefined);
@@ -1324,6 +1754,7 @@ describe('ActivityService', () => {
 
         expect(view.unavailable).toContain('tasks');
         expect(view.made_by_you.task_items).toEqual([]);
+        expect(view.made_by_you.task_items_total).toBe(0);
       });
     });
   });
@@ -1425,17 +1856,21 @@ describe('ActivityService', () => {
         }),
       ]);
 
+      attendanceRepo.findByUserForEvents.mockResolvedValue([
+        { event_id: 'tomorrow', user_id: ME, status: 'EXCUSED' },
+      ]);
+
       const view = await service.getActivity(CHAPTER, ME, null);
 
       expect(view.coming_up.map((row) => row.id)).toEqual([
         'tomorrow',
         'next-week',
       ]);
+      // Whether they checked in is answered only for an event whose check-in
+      // is open, even when they hold a row on one that isn't.
       expect(view.coming_up[0]).toEqual(
         expect.objectContaining({ check_in_open: false, checked_in: null }),
       );
-      // Attendance is read only for an event whose check-in is open.
-      expect(attendanceRepo.findByEventAndUser).not.toHaveBeenCalled();
       expect(view.needs_you_count).toBe(0);
     });
 
@@ -1528,7 +1963,10 @@ describe('ActivityService', () => {
       );
     });
 
-    it('still lists an open event, as needing the caller, when its attendance cannot be read', async () => {
+    it('serves the event sections empty and names them when the event read fails', async () => {
+      // One read for every event list and the caller's attendance (#6061):
+      // when it fails, each section it serves is unavailable, never a list
+      // that reads as nothing coming up.
       const { service, eventService, attendanceRepo } = build();
       eventService.findByChapter.mockResolvedValue([
         event({
@@ -1537,24 +1975,16 @@ describe('ActivityService', () => {
           end_time: iso(HOUR / 2),
         }),
       ]);
-      attendanceRepo.findByEventAndUser.mockRejectedValue(new Error('db down'));
-      const reported = jest.spyOn(caughtFailure, 'reportCaughtFailure');
+      attendanceRepo.findByUserForEvents.mockRejectedValue(
+        new Error('db down'),
+      );
 
       const view = await service.getActivity(CHAPTER, ME, null);
 
-      expect(view.coming_up[0]).toEqual(
-        expect.objectContaining({ check_in_open: true, checked_in: null }),
-      );
-      expect(view.needs_you_count).toBe(1);
-      expect(view.unavailable).toEqual([]);
-      expect(reported).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          level: 'warning',
-          site: 'activity-attendance-read',
-        }),
-      );
-      reported.mockRestore();
+      expect(view.coming_up).toEqual([]);
+      expect(view.unavailable).toEqual(['coming_up', 'made_events']);
+      expect(view.week).toMatchObject({ events: null });
+      expect(view.week.unavailable).toContain('events');
     });
   });
 
@@ -1594,7 +2024,6 @@ describe('ActivityService', () => {
         }),
       ]);
       expect(view.needs_you_count).toBe(0);
-      expect(attendanceRepo.findByEventAndUser).not.toHaveBeenCalled();
     });
 
     it('holds an alumnus to an event that lists a role of theirs', async () => {
@@ -1767,7 +2196,7 @@ describe('ActivityService', () => {
     });
 
     it('leaves out the caller’s event when it does not invite them, since its card would offer a check-in the server refuses', async () => {
-      const { service, eventService, attendanceRepo } = build();
+      const { service, eventService } = build();
       eventService.findCreatedBy.mockResolvedValue([
         event({
           id: 'not-for-me',
@@ -1782,7 +2211,6 @@ describe('ActivityService', () => {
       const view = await service.getActivity(CHAPTER, ME, null);
 
       expect(view.made_by_you.events).toEqual([]);
-      expect(attendanceRepo.findByEventAndUser).not.toHaveBeenCalled();
       expect(view.needs_you_count).toBe(0);
     });
 
@@ -1795,6 +2223,35 @@ describe('ActivityService', () => {
       expect(view.made_by_you.events).toEqual([]);
     });
 
+    it('says whether the maker checked in to their own open event, and whether the code is needed, from the shared attendance', async () => {
+      const { service, eventService, attendanceRepo } = build();
+      eventService.findCreatedBy.mockResolvedValue([
+        event({
+          id: 'mine-now',
+          start_time: iso(-HOUR / 2),
+          end_time: iso(HOUR / 2),
+          created_by: ME,
+        }),
+      ]);
+      attendanceRepo.findByEventAndUser.mockResolvedValue({
+        status: 'PRESENT',
+        check_in_time: iso(-HOUR / 4),
+      });
+      eventService.checkInNeedsCode.mockResolvedValue(true);
+
+      const view = await service.getActivity(CHAPTER, ME, null);
+
+      expect(view.made_by_you.events).toEqual([
+        expect.objectContaining({
+          id: 'mine-now',
+          check_in_open: true,
+          checked_in: true,
+          checked_in_at: iso(-HOUR / 4),
+          check_in_needs_code: true,
+        }),
+      ]);
+    });
+
     it('serves the rest of the page when the read fails, and names it', async () => {
       const { service, eventService } = build();
       eventService.findCreatedBy.mockRejectedValue(new Error('db down'));
@@ -1804,7 +2261,8 @@ describe('ActivityService', () => {
 
       const view = await service.getActivity(CHAPTER, ME, null);
 
-      expect(view.unavailable).toEqual(['made_events']);
+      // One read serves every event section (#6061), so Coming up fails with it.
+      expect(view.unavailable).toEqual(['coming_up', 'made_events']);
       expect(view.made_by_you.events).toEqual([]);
       reported.mockRestore();
     });
@@ -1941,7 +2399,7 @@ describe('ActivityService', () => {
     /** `build`, with the caller's dots begun at `STARTED`. */
     function buildStarted(permissions?: string[]) {
       const built = build(permissions);
-      built.readRepo.findUnreadStart.mockResolvedValue(STARTED);
+      built.memberReads.unreadSince.mockResolvedValue(STARTED);
       return built;
     }
 
@@ -2060,9 +2518,9 @@ describe('ActivityService', () => {
       });
 
       it('serves a snoozed row with its time and leaves it out of the count', async () => {
-        const { service, readRepo } = buildEverySection();
+        const { memberReads, service, readRepo } = buildEverySection();
         const before = await service.getActivity(CHAPTER, ME, null);
-        readRepo.findSnoozes.mockResolvedValue([
+        memberReads.snoozes.mockResolvedValue([
           snooze('task', 'mine', at(3 * HOUR)),
           snooze('task', 'to-confirm', at(3 * HOUR)),
           snooze('poll', 'poll-1', at(3 * HOUR)),
@@ -2081,21 +2539,22 @@ describe('ActivityService', () => {
         // Three fewer waiting: the task, the confirmation and the poll. A
         // link was never counted.
         expect(view.needs_you_count).toBe(before.needs_you_count - 3);
-        expect(readRepo.findSnoozes).toHaveBeenCalledWith(
+        // Those still holding, and those that ended in the last 30 days.
+        expect(readRepo.readMember).toHaveBeenCalledWith(
           CHAPTER,
           ME,
-          at(-30 * 24 * HOUR),
+          expect.objectContaining({ snoozesEndedAfter: at(-30 * 24 * HOUR) }),
         );
       });
 
       it('brings a row back unread when its snooze ended after the caller last opened it', async () => {
-        const { service, readRepo } = buildEverySection();
+        const { memberReads, service, readRepo } = buildEverySection();
         // Opened, then snoozed until ten minutes ago.
         readRepo.findReads.mockResolvedValue([
           { kind: 'poll', item_id: 'poll-1', read_at: at(-30 * 60 * 1000) },
           { kind: 'link', item_id: 'link-1', read_at: at(-30 * 60 * 1000) },
         ]);
-        readRepo.findSnoozes.mockResolvedValue([
+        memberReads.snoozes.mockResolvedValue([
           snooze('poll', 'poll-1', at(-10 * 60 * 1000)),
           // Ended before the last open: read.
           snooze('link', 'link-1', at(-40 * 60 * 1000)),
@@ -2114,7 +2573,7 @@ describe('ActivityService', () => {
       });
 
       it('leaves a snoozed hours entry, card and open check-in out of the count', async () => {
-        const { service, readRepo, messageRepo, eventService } =
+        const { memberReads, service, readRepo, messageRepo, eventService } =
           buildEverySection();
         serveCards(messageRepo, [
           signupCard(
@@ -2132,7 +2591,7 @@ describe('ActivityService', () => {
         const before = await service.getActivity(CHAPTER, ME, null);
         expect(before.needs_you.cards).toHaveLength(1);
         expect(before.coming_up[0].check_in_open).toBe(true);
-        readRepo.findSnoozes.mockResolvedValue([
+        memberReads.snoozes.mockResolvedValue([
           snooze('hours_entry', 'entry-1', at(3 * HOUR)),
           snooze('signup', 'sheet', at(3 * HOUR)),
           snooze('event', 'event-1', at(3 * HOUR)),
@@ -2149,13 +2608,13 @@ describe('ActivityService', () => {
       });
 
       it('serves a snoozed row after every row still waiting, so it never pushes one out', async () => {
-        const { service, readRepo, taskService } = buildStarted();
+        const { memberReads, service, readRepo, taskService } = buildStarted();
         serveTasks(taskService, [
           task({ id: 'first', due_date: '2026-11-14' }),
           task({ id: 'second', due_date: '2026-11-15' }),
           task({ id: 'third', due_date: '2026-11-16' }),
         ]);
-        readRepo.findSnoozes.mockResolvedValue([
+        memberReads.snoozes.mockResolvedValue([
           snooze('task', 'first', at(3 * HOUR)),
         ]);
 
@@ -2169,15 +2628,17 @@ describe('ActivityService', () => {
       });
 
       it('serves nothing as snoozed when the snoozes cannot be read', async () => {
-        const { service, readRepo } = buildEverySection();
+        const { memberReads, service, readRepo } = buildEverySection();
         const before = await service.getActivity(CHAPTER, ME, null);
-        readRepo.findSnoozes.mockRejectedValue(new Error('db down'));
+        memberReads.snoozes.mockRejectedValue(new Error('db down'));
 
         const view = await service.getActivity(CHAPTER, ME, null);
 
         expect(view.needs_you.tasks[0].snoozed_until).toBeNull();
         expect(view.needs_you_count).toBe(before.needs_you_count);
-        expect(view.unavailable).toEqual([]);
+        // The snoozes come in the member read with the reminders, so that
+        // section fails with them; every other section still serves.
+        expect(view.unavailable).toEqual(['reminders']);
       });
 
       it('stores a snooze in the future and refuses one in the past or too far ahead', async () => {
@@ -2239,7 +2700,11 @@ describe('ActivityService', () => {
       expect(view.unread_since).toBeNull();
       expect(view.needs_you.tasks[0].unread).toBe(false);
       expect(view.links[0].unread).toBe(false);
-      expect(readRepo.findUnreadStart).toHaveBeenCalledWith(CHAPTER, ME);
+      expect(readRepo.readMember).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        expect.anything(),
+      );
       expect(readRepo.findReads).not.toHaveBeenCalled();
     });
 
@@ -2372,8 +2837,8 @@ describe('ActivityService', () => {
       const report = jest
         .spyOn(caughtFailure, 'reportCaughtFailure')
         .mockImplementation(() => undefined);
-      const { service, readRepo } = buildEverySection();
-      readRepo.findUnreadStart.mockRejectedValue(new Error('db down'));
+      const { memberReads, service, readRepo } = buildEverySection();
+      memberReads.unreadSince.mockRejectedValue(new Error('db down'));
 
       const view = await service.getActivity(CHAPTER, ME, null);
 
@@ -2422,7 +2887,7 @@ describe('ActivityService', () => {
 
   it('serves the other sections when one fails, and names the one that did', async () => {
     const { service, taskService, messageRepo } = build();
-    taskService.listRows.mockRejectedValue(new Error('db down'));
+    taskService.activityLists.mockRejectedValue(new Error('db down'));
     servePolls(messageRepo, [pollCard({ id: 'poll-1' })]);
 
     const view = await service.getActivity(CHAPTER, ME, null);
@@ -2461,12 +2926,10 @@ describe('ActivityService', () => {
 
   it('caps each list at 25 rows and counts what waits before the cap', async () => {
     const { service, taskService } = build();
-    taskService.listRows.mockResolvedValue({
-      tasks: Array.from({ length: 30 }, (_, index) =>
-        task({ id: `task-${index}` }),
-      ),
-      total: 30,
-    });
+    serveTasks(
+      taskService,
+      Array.from({ length: 30 }, (_, index) => task({ id: `task-${index}` })),
+    );
 
     const view = await service.getActivity(CHAPTER, ME, null);
 
@@ -2511,9 +2974,14 @@ describe('ActivityService', () => {
 
       expect(named.week.start).toBe('2026-11-08T05:00:00.000Z');
       expect(named.week.end).toBe('2026-11-15T05:00:00.000Z');
-      expect(taskService.listRows).toHaveBeenCalledWith(CHAPTER, ME, false, {
-        unconfirmedOrCompletedSince: '2026-11-08T05:00:00.000Z',
-      });
+      expect(taskService.activityLists).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        false,
+        expect.objectContaining({
+          weekStart: new Date('2026-11-08T05:00:00.000Z'),
+        }),
+      );
       expect(wide.week.start).toBe(WEEK_START);
     });
 
@@ -2656,16 +3124,23 @@ describe('ActivityService', () => {
           payload: { slot_ids: ['fri'] },
           created_at: iso(-HOUR),
         },
-      ]);
-      actionRepo.findActionsOnMessages.mockResolvedValue([
         {
           message_id: 'closed-sheet',
+          user_id: ME,
+          payload: { slot_ids: ['sat'] },
+          created_at: iso(-2 * HOUR),
+        },
+        // Nor on a sheet that has closed since.
+        {
+          message_id: 'closed-sheet',
+          user_id: OTHER,
           payload: { slot_ids: ['sat'] },
           created_at: iso(-2 * HOUR),
         },
         // Gave every slot back before the sheet closed: not an answer.
         {
           message_id: 'gave-up-sheet',
+          user_id: ME,
           payload: { slot_ids: [] },
           created_at: iso(-2 * HOUR),
         },
@@ -2681,12 +3156,8 @@ describe('ActivityService', () => {
         'open-sheet',
         'open-form',
       ]);
-      // The closed sheet's claims are read for the caller alone.
-      expect(actionRepo.findActionsOnMessages).toHaveBeenCalledWith(
-        ['closed-sheet', 'gave-up-sheet'],
-        ME,
-        'signup',
-      );
+      // Every claim on every sheet is one read (#6061); the closed sheets
+      // count only the caller's own.
       expect(view.week.cards).toEqual({ done: 3, total: 5 });
     });
 
@@ -2725,16 +3196,21 @@ describe('ActivityService', () => {
 
       const view = await service.getActivity(CHAPTER, ME, null);
 
-      expect(attendanceRepo.findByUserForEvents).toHaveBeenCalledWith(ME, [
-        'attended',
-        'late',
-        'excused',
-        'missed-required',
-        'skipped-optional',
-        'required-ahead',
-        'optional-ahead',
-        'not-invited',
-      ]);
+      // The caller's attendance comes with the event read, on every event it
+      // returns (#6061); the week reads the rows of its own events.
+      expect(attendanceRepo.findByUserForEvents).toHaveBeenCalledWith(
+        ME,
+        expect.arrayContaining([
+          'attended',
+          'late',
+          'excused',
+          'missed-required',
+          'skipped-optional',
+          'required-ahead',
+          'optional-ahead',
+          'not-invited',
+        ]),
+      );
       // Done: attended, late. Open: missed-required, required-ahead,
       // optional-ahead.
       expect(view.week.events).toEqual({ done: 2, total: 5 });
@@ -2832,7 +3308,7 @@ describe('ActivityService', () => {
 
     it('serves a part that failed null and names it, so it never reads as zero', async () => {
       const { service, taskService, eventService, attendanceRepo } = build();
-      taskService.listRows.mockRejectedValue(new Error('boom'));
+      taskService.activityLists.mockRejectedValue(new Error('boom'));
       eventService.findByChapter.mockResolvedValue([
         event({ id: 'e', start_time: iso(HOUR), end_time: iso(2 * HOUR) }),
       ]);
@@ -2846,9 +3322,10 @@ describe('ActivityService', () => {
         polls: { done: 0, total: 0 },
         unavailable: ['events', 'tasks'],
       });
-      // The list's own events section is a different read and still serves.
-      expect(view.coming_up.map((row) => row.id)).toEqual(['e']);
-      expect(view.unavailable).toEqual(['tasks']);
+      // The event sections share the one event read (#6061), so they fail
+      // with it.
+      expect(view.coming_up).toEqual([]);
+      expect(view.unavailable).toEqual(['tasks', 'coming_up', 'made_events']);
     });
 
     it('serves polls and cards null and named when their read fails', async () => {
@@ -3237,8 +3714,89 @@ describe('ActivityService', () => {
       added: true,
     });
 
+    it('reads no invited or made events while Events is off, only To write’s', async () => {
+      const { service, eventService, minutesService } = build([
+        SystemPermissions.MEMBERS_VIEW,
+        SystemPermissions.MEETINGS_RECORD,
+      ]);
+      // As the real service does: To write awaits the events it is handed,
+      // in one Promise.all with the drafts and notes.
+      minutesService.listFor.mockImplementation(
+        async (
+          _chapterId: string,
+          _userId: string,
+          _permissions: string[],
+          _now: number,
+          endedEvents: () => Promise<Event[]>,
+        ) => {
+          await endedEvents();
+          return { to_write: [], drafts: [], taking_notes: [] };
+        },
+      );
+
+      await service.getActivity(
+        CHAPTER,
+        ME,
+        { events: false },
+        { now: NOW, minutes: true },
+      );
+
+      expect(eventService.activityReads).toHaveBeenCalledWith(CHAPTER, ME, {
+        invited: null,
+        made: null,
+        ended: minutesToWriteWindow(NOW.getTime()),
+      });
+    });
+
+    it('names Minutes whole when the shared event read fails, since To write is read with it', async () => {
+      const { service, eventService, minutesService } = build([
+        SystemPermissions.MEMBERS_VIEW,
+        SystemPermissions.MEETINGS_RECORD,
+      ]);
+      // As the real service does: To write awaits the events it is handed,
+      // in one Promise.all with the drafts and notes.
+      minutesService.listFor.mockImplementation(
+        async (
+          _chapterId: string,
+          _userId: string,
+          _permissions: string[],
+          _now: number,
+          endedEvents: () => Promise<Event[]>,
+        ) => {
+          await endedEvents();
+          return { to_write: [], drafts: [], taking_notes: [] };
+        },
+      );
+      eventService.findByChapter.mockRejectedValue(new Error('db down'));
+      const reported = jest
+        .spyOn(caughtFailure, 'reportCaughtFailure')
+        .mockImplementation(() => undefined);
+
+      const view = await service.getActivity(CHAPTER, ME, null, {
+        now: NOW,
+        minutes: true,
+      });
+
+      expect(view.unavailable).toEqual(
+        expect.arrayContaining(['coming_up', 'made_events', 'minutes']),
+      );
+      reported.mockRestore();
+    });
+
+    it('reads no ended events for a member who writes no minutes', async () => {
+      const { service, eventService } = build();
+
+      await service.getActivity(CHAPTER, ME, null, { now: NOW, minutes: true });
+
+      expect(eventService.activityReads).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        expect.objectContaining({ ended: null }),
+      );
+    });
+
     it('serves the minutes rows and counts what asks something', async () => {
-      const { service, minutesService } = build([
+      const { service, minutesService, eventService } = build([
         SystemPermissions.MEMBERS_VIEW,
         SystemPermissions.MEETINGS_RECORD,
       ]);
@@ -3259,6 +3817,17 @@ describe('ActivityService', () => {
         ME,
         [SystemPermissions.MEMBERS_VIEW, SystemPermissions.MEETINGS_RECORD],
         NOW.getTime(),
+        expect.any(Function),
+      );
+      // To write's events come with Activity's one event read (#6061), on
+      // Minutes' own window.
+      expect(eventService.activityReads).toHaveBeenCalledTimes(1);
+      expect(eventService.activityReads).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        expect.objectContaining({
+          ended: minutesToWriteWindow(NOW.getTime()),
+        }),
       );
       expect(view.minutes.to_write.map((row) => row.event_id)).toEqual([
         'a',
@@ -3690,6 +4259,12 @@ describe('ActivityService', () => {
         'voted-closed',
         'mine-closed',
       ]);
+      // The poll half of the cards' read only: no sign-up or form.
+      expect(messageRepo.readActivityCards).toHaveBeenCalledWith(CHAPTER, ME, {
+        limit: 100,
+        polls: true,
+        cards: false,
+      });
       expect(archive.polls.every((row) => row.is_closed)).toBe(true);
     });
 

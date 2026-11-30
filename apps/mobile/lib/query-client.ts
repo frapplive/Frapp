@@ -10,6 +10,7 @@ import {
   markChannelReadMutationKey,
   markNotificationReadOnOpenMutationKey,
 } from "@repo/hooks";
+import { SIGN_IN_REFRESH_UNREACHABLE_MESSAGE } from "@repo/hooks/auth-error-copy";
 import { createReportingCaches } from "@/lib/sentry/query-errors";
 import { forgetDuesMemory } from "@/lib/dues/visit-memory";
 import { forgetCachedChatPhotos } from "@/lib/chat/photo-cache";
@@ -92,16 +93,12 @@ export function retryQuery(failureCount: number, error: unknown): boolean {
   return failureCount < 1;
 }
 
-
 /**
  * One more attempt for a failure that may pass next time (a dropped
  * connection, a 5xx), never for a definitive refusal
  * (`spec/ui/resilience/api-retry.md` § Writes).
  */
-function retryOnceIfRetryable(
-  failureCount: number,
-  error: unknown,
-): boolean {
+function retryOnceIfRetryable(failureCount: number, error: unknown): boolean {
   return failureCount < 1 && isRetryableFailure(error);
 }
 
@@ -168,12 +165,21 @@ let signInGeneration = 0;
 const generationSentUnder = new WeakMap<Query, number>();
 
 function refusedForSignIn(error: unknown): boolean {
-  return statusOf(error) === 401;
+  return (
+    statusOf(error) === 401 ||
+    // Held back unsent because its token had expired and Auth couldn't be
+    // reached to refresh it (`lib/fresh-auth-token.ts`, #5935): the same
+    // wait for a new token, without the 401.
+    (error instanceof Error &&
+      error.message === SIGN_IN_REFRESH_UNREACHABLE_MESSAGE)
+  );
 }
 
 function retryUnderCurrentToken(query: Query): void {
   generationSentUnder.set(query, signInGeneration);
-  void queryClient.refetchQueries({ predicate: (candidate) => candidate === query });
+  void queryClient.refetchQueries({
+    predicate: (candidate) => candidate === query,
+  });
 }
 
 queryClient.getQueryCache().subscribe((event) => {
@@ -201,10 +207,7 @@ queryClient.getQueryCache().subscribe((event) => {
 export function noteRefreshedSignInToken(): void {
   signInGeneration += 1;
   for (const query of queryClient.getQueryCache().getAll()) {
-    if (
-      query.state.status === "error" &&
-      refusedForSignIn(query.state.error)
-    ) {
+    if (query.state.status === "error" && refusedForSignIn(query.state.error)) {
       retryUnderCurrentToken(query);
     }
   }

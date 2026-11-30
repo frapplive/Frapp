@@ -35,6 +35,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   useSheetVisit,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { CheckGlyph } from "@/components/tasks/task-glyphs";
 import { ChevronGlyph } from "@/components/chat/viewer-glyphs";
@@ -71,6 +72,7 @@ export const StatusSheet = forwardRef<BottomSheetModal>(
     const { accent } = useChapterBranding();
     const styles = createStyles(tokens, accent);
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const closeSheet = useSheetClose(ref);
     const own = useOwnStatus();
     const { save, isSaving } = useSaveOwnStatus();
@@ -142,6 +144,7 @@ export const StatusSheet = forwardRef<BottomSheetModal>(
       <BottomSheetModal
         ref={ref}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         enableDynamicSizing
         keyboardBehavior="interactive"
         backgroundStyle={backgroundStyle}

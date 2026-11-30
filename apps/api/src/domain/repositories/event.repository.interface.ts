@@ -1,10 +1,39 @@
 import { Event } from '../entities/event.entity';
 import type { EventExcuse } from '../entities/event-excuse.entity';
+import type { EventAttendance } from '../entities/event-attendance.entity';
 
 /** One rebuilt occurrence's old id and the new one replacing it (#4620). */
 export interface OccurrenceCarry {
   from: string;
   to: string;
+}
+
+/** The windows `IEventRepository.readActivityEvents` reads (ISO timestamps). */
+export interface ActivityEventWindows {
+  /**
+   * Events that overlap it (`end_time >= endsAfter`,
+   * `start_time <= startsBefore`); `null` reads none.
+   */
+  invited: { endsAfter: string; startsBefore: string } | null;
+  /**
+   * Events `userId` made that end at or after `endsAfter`, earliest start
+   * first, at most `limit`; `null` reads none. An event with no recorded
+   * creator is never one.
+   */
+  made: { endsAfter: string; limit: number } | null;
+  /** Overlapping events, as `invited`; `null` reads none. */
+  ended: { endsAfter: string; startsBefore: string } | null;
+}
+
+/** What `activity_event_reads` returns; each list earliest start first. */
+export interface ActivityEventReads {
+  invited: Event[];
+  made: Event[];
+  ended: Event[];
+  /** The chapter's Alumni system role, or `null` when it has none. */
+  alumni_role_id: string | null;
+  /** The caller's own attendance rows on the events in the three lists. */
+  attendance: EventAttendance[];
 }
 
 export const EVENT_REPOSITORY = 'EVENT_REPOSITORY';
@@ -22,21 +51,21 @@ export interface IEventRepository {
     window?: { endsAfter: string; startsBefore: string },
   ): Promise<Event[]>;
   /**
-   * Events one member made that have not ended by `endsAfter`
-   * (`end_time >= endsAfter`), earliest start first, at most `limit` rows.
-   * An event with no recorded creator is never returned.
-   */
-  /**
    * The events among `ids` that are in this chapter, in no order. An id from
    * another chapter, or one that no longer exists, is left out.
    */
   findByIds(ids: readonly string[], chapterId: string): Promise<Event[]>;
-  findCreatedBy(
+  /**
+   * Activity's event reads in one round trip (`activity_event_reads`,
+   * #6061): the events on each window, the chapter's Alumni role, and the
+   * caller's own attendance on those events. Nothing is narrowed by who may
+   * see it; the caller applies the visibility rule to each list.
+   */
+  readActivityEvents(
     chapterId: string,
-    createdBy: string,
-    endsAfter: string,
-    limit: number,
-  ): Promise<Event[]>;
+    userId: string,
+    windows: ActivityEventWindows,
+  ): Promise<ActivityEventReads>;
   /**
    * The generated instances of a recurring event, oldest first.
    *

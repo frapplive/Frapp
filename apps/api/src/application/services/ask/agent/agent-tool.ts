@@ -108,6 +108,12 @@ export interface AgentSource {
   title: string;
   /** The section, page or author, when it has one. */
   detail: string | null;
+  /**
+   * What the record is, for the model only, beside its title: a document's
+   * type, folder and uploader, who posted minutes (#5180). The member's chip
+   * does not show it; the page it opens does. Left out when there is none.
+   */
+  about?: string | null;
   /** ISO time of the thing itself, or null for live data read just now. */
   date: string | null;
   /** Where a tap on the chip opens. */
@@ -154,7 +160,7 @@ export interface AgentReadTool<Args = unknown> extends AgentToolSpec {
    * sensible default. The loop turns it into the JSON schema the model sees.
    */
   readonly input: z.ZodType<Args>;
-  /** The line under a working turn while this runs: "Searching messages". */
+  /** The read's words on the wire while it runs ("Searching messages"); clients since #6287 show "Thinking" instead. */
   readonly reading: string;
   run(args: Args, context: AgentToolContext): Promise<AgentToolResult>;
 }
@@ -199,7 +205,7 @@ export interface AgentProposeResult {
 export interface AgentProposeTool<Args = unknown> extends AgentToolSpec {
   readonly effect: 'propose';
   readonly input: z.ZodType<Args>;
-  /** The line under a working turn while the card is worked out. */
+  /** The words on the wire while the card is worked out; clients since #6287 show "Thinking" instead. */
   readonly reading: string;
   propose(args: Args, context: AgentToolContext): Promise<AgentProposeResult>;
 }

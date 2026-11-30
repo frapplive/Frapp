@@ -181,10 +181,16 @@ vi.mock("@/lib/hooks/use-toast", () => ({
 
 vi.mock("@/lib/providers/network-provider", () => networkMock(mockOffline));
 
-vi.mock("next/navigation", () => ({
+// The router's search params follow the History API, as Next's do, so the
+// docked panels' `?panel=` moves as it would (#6157).
+vi.mock("next/navigation", async () => ({
+  useSearchParams: (await import("@/tests/address-search-params"))
+    .useAddressSearchParams,
   useRouter: () => ({ push: mockPush }),
   usePathname: () => "/backwork",
 }));
+// Every test opens on the bare library; the address carries no state over.
+beforeEach(() => window.history.replaceState(null, "", "/backwork"));
 
 const { BackworkPage } = await import("./backwork-page");
 const { takeStagedBulkUpload } = await import("@/lib/backwork-bulk/handoff");
@@ -650,7 +656,7 @@ describe("BackworkPage subscription gating", () => {
     chapter.incomplete();
     render(<BackworkPage />);
 
-    expect(screen.getByRole("button", { name: /^course$/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^filter backwork$/i })).toBeEnabled();
     expect(
       screen.getByRole("button", { name: /^download cs 3320 midterm$/i }),
     ).toBeEnabled();
@@ -1020,6 +1026,27 @@ describe("BackworkPage upload: course name (#3848)", () => {
     expect(within(dialog).getByText(/MATH 1010 ·/)).toBeInTheDocument();
   });
 
+  // #5580: the API stores "MATH 1010" under MATH as "1010", so the sheet
+  // finds that course and labels it with the code once.
+  it("finds a named course when the number repeats the department code", async () => {
+    taxonomyData.courses = [
+      {
+        id: "c1",
+        department_id: "dept-math",
+        course_number: "1010",
+        course_key: "1010",
+        name: "Calculus I",
+        nicknames: [],
+      },
+    ];
+    const dialog = await typeCourse("MATH", "MATH 1010");
+
+    expect(within(dialog).getByText("Calculus I")).toBeInTheDocument();
+    expect(within(dialog).getByText(/MATH 1010 ·/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/MATH MATH/)).toBeNull();
+    expect(within(dialog).queryByLabelText(/course name/i)).toBeNull();
+  });
+
   it("asks for a new course's name and confirms the upload with it", async () => {
     const dialog = await typeCourse("MATH", "1010");
 
@@ -1158,20 +1185,52 @@ describe("BackworkPage library (2026-11-05 redesign)", () => {
     await waitFor(() => expect(titles()).toEqual(["Data Structures Exam 1"]));
   });
 
-  it("applies a filter chip the moment it is picked, and clears it", async () => {
+  it("filters from the one Filter menu, shows the filter as a chip, and clears it (#5739)", async () => {
     const user = userEvent.setup();
     render(<BackworkPage />);
 
-    await user.click(screen.getByRole("button", { name: /^professor$/i }));
-    await user.click(await screen.findByRole("menuitem", { name: "Thompson" }));
+    // The five chips are gone: one Filter button holds their rows.
+    expect(screen.queryByRole("button", { name: /^professor$/i })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^filter backwork$/i }));
+    const rows = (await screen.findAllByRole("menuitem")).map(
+      (item) => item.textContent ?? "",
+    );
+    expect(rows.map((row) => row.split(/Any /)[0])).toEqual([
+      "Course",
+      "Professor",
+      "Term",
+      "Type",
+      "Copy",
+    ]);
+
+    const professor = screen.getByRole("menuitem", { name: /^professor/i });
+    professor.focus();
+    await user.keyboard("{ArrowRight}");
+    await user.click(await screen.findByRole("menuitemradio", { name: "Thompson" }));
+    for (let i = 0; i < 3 && screen.queryAllByRole("menu").length > 0; i++) {
+      await user.keyboard("{Escape}");
+    }
 
     await waitFor(() => expect(titles()).toEqual(["Data Structures Exam 1"]));
     expect(
-      screen.getByRole("button", { name: /^professor: thompson$/i }),
+      screen.getByRole("button", { name: /^filter backwork, 1 on$/i }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /^clear$/i }));
+    await user.click(
+      screen.getByRole("button", { name: /^remove filter professor: thompson$/i }),
+    );
     await waitFor(() => expect(titles()).toHaveLength(2));
+  });
+
+  it("leaves out a filter no file gives anything to pick (#5739)", async () => {
+    const user = userEvent.setup();
+    resourcesQuery.data = LIBRARY.map((r) => ({ ...r, document_variant: null }));
+    render(<BackworkPage />);
+
+    await user.click(screen.getByRole("button", { name: /^filter backwork$/i }));
+    await screen.findAllByRole("menuitem");
+    expect(screen.queryByRole("menuitem", { name: /^copy/i })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: /^professor/i })).toBeInTheDocument();
   });
 
   it("offers a way out when nothing matches", async () => {
@@ -1640,7 +1699,9 @@ describe("BackworkPage library (2026-11-05 redesign)", () => {
     rerender(<BackworkPage />);
 
     await waitFor(() => expect(titles()).toHaveLength(2));
-    expect(screen.getByRole("button", { name: /^professor$/i })).toBeInTheDocument();
+    // No chip names the deleted professor, and the Filter button counts none.
+    expect(screen.queryByRole("group", { name: "Filters on" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^filter backwork$/i })).toBeInTheDocument();
   });
 
   it("ties a disabled row write to the notice, and gates the clean-up entry", async () => {
@@ -1801,6 +1862,63 @@ describe("BackworkPage library (2026-11-05 redesign)", () => {
     expect(
       await screen.findByText(/manage departments & professors/i),
     ).toBeInTheDocument();
+    // Its address (#6157): Back closes it.
+    expect(window.location.search).toBe("?panel=cleanup");
+    window.history.back();
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/manage departments & professors/i),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it("reopens the clean-up drawer and Upload from their addresses (#6157)", async () => {
+    window.history.replaceState(null, "", "/backwork?panel=cleanup");
+    const first = render(<BackworkPage />);
+    expect(
+      await screen.findByText(/manage departments & professors/i),
+    ).toBeInTheDocument();
+    first.unmount();
+    window.history.replaceState(null, "", "/backwork?panel=upload");
+    render(<BackworkPage />);
+    expect(
+      await screen.findByRole("heading", { name: "Upload backwork" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the clean-up drawer shut on a lapsed chapter, and drops its address (#6157)", async () => {
+    chapter.pastDue();
+    window.history.replaceState(null, "", "/backwork?panel=cleanup");
+    render(<BackworkPage />);
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(
+      screen.queryByText(/manage departments & professors/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("drops ?panel=cleanup for a member who isn't an admin (#6157)", async () => {
+    mockPermissions.value = ["backwork:upload"];
+    window.history.replaceState(null, "", "/backwork?panel=cleanup");
+    render(<BackworkPage />);
+    await waitFor(() => expect(window.location.search).toBe(""));
+  });
+
+  it("addresses Upload as ?panel=upload: Back closes it, Forward reopens it (#6157)", async () => {
+    render(<BackworkPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: /^upload$/i }),
+    );
+    expect(window.location.search).toBe("?panel=upload");
+    window.history.back();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("heading", { name: "Upload backwork" }),
+      ).not.toBeInTheDocument(),
+    );
+    window.history.forward();
+    expect(
+      await screen.findByRole("heading", { name: "Upload backwork" }),
+    ).toBeInTheDocument();
   });
 
   it("renames a row's professor from its menu", async () => {
@@ -1906,15 +2024,23 @@ describe("BackworkPage hand-off to bulk upload", () => {
     expect(takeStagedBulkUpload()).toBeNull();
   });
 
-  it("closes the sheet when it hands a Student Copy on", async () => {
+  it("hands a Student Copy on without stepping Back first (#6157)", async () => {
     render(<BackworkPage />);
     await userEvent.click(uploadTrigger());
     const dialog = screen.getByRole("dialog");
     const file = new File(["%PDF-1.7"], "midterm.pdf", { type: "application/pdf" });
     fireEvent.change(within(dialog).getByLabelText(/^file$/i), { target: { files: [file] } });
     await chooseVariant(dialog, "Student Copy");
+    const go = vi.spyOn(window.history, "go");
+    const back = vi.spyOn(window.history, "back");
     await userEvent.click(within(dialog).getByRole("button", { name: "Redact and upload" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // Leaving the route closes it. A Back step here would overtake the push,
+    // and Next drops a push a Back overtakes.
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/backwork/upload"));
+    expect(go).not.toHaveBeenCalled();
+    expect(back).not.toHaveBeenCalled();
+    go.mockRestore();
+    back.mockRestore();
   });
 
   it("won't upload with the variant left blank, since that could be an unmarked Student Copy", async () => {

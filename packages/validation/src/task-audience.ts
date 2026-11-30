@@ -95,6 +95,11 @@ export const TASK_AUDIENCE_COPY = {
   release: "Give it back",
   /** An officer hands an open task to one member. */
   assignToSomeone: "Assign to someone",
+  /** A posting's Who row, on both apps (#6302). */
+  whoCanClaim: "Who can claim",
+  /** A posting's Who picked as a copy each, which it can't be (#6302). */
+  postingTakesOne:
+    "Up for grabs is one task for one person. Pick Someone takes it, or one member.",
   /** Refused claim: another member got there first (the API's 409). */
   alreadyClaimed: "Someone already claimed this",
   /** Refused: the role, group or chapter has nobody in it to give it to. */
@@ -258,6 +263,22 @@ export function normalizeTaskWho(who: TaskWho): TaskWho | null {
 }
 
 /**
+ * The members a {@link TaskWho} names one by one, for a route that takes
+ * members only (an action item's task, #6178): one person, or several each
+ * getting a copy. Null for anything else (a role, a group, a tier, everyone,
+ * or up for grabs), which such a route can't make.
+ */
+export function taskWhoPeopleIds(who: TaskWho | null): string[] | null {
+  const picked = who ? normalizeTaskWho(who) : null;
+  if (!picked) return null;
+  if (picked.kind === "person") return [picked.userId];
+  if (picked.kind === "each" && picked.target.kind === "people") {
+    return picked.target.userIds;
+  }
+  return null;
+}
+
+/**
  * The create to send for a {@link TaskWho}: `POST /v1/tasks` for one person
  * or a copy each, `POST /v1/open-tasks` for one task up for grabs. Spread
  * `fields` into the body beside the task's own fields. Null when nobody is
@@ -384,6 +405,36 @@ export function sameTaskWho(a: TaskWho | null, b: TaskWho | null): boolean {
     return `${picked.kind}:${target.kind}:${on}`;
   };
   return key(a) === key(b);
+}
+
+/**
+ * What a new answer to Who? does to a task up for grabs (#6302), on both
+ * apps: one person is handing it to them (`POST /v1/open-tasks/:id/assign`,
+ * as if they had claimed it); "Someone takes it" for a role, group, tier,
+ * the chapter or several people changes who may claim it (`claim_scope` on
+ * `PATCH /v1/open-tasks/:id`); a copy each is something a posting can't be,
+ * one task with one taker, so it is `each` for the caller to say so. Null
+ * for nobody picked, or the posting's own answer sent back unchanged.
+ */
+export type OpenTaskWhoEdit =
+  | { kind: "assign"; userId: string }
+  | { kind: "scope"; claimScope: TaskWhoOpenTaskFields }
+  | { kind: "each" };
+
+export function openTaskWhoEdit(
+  posting: TaskWhoOpenTaskSource,
+  who: TaskWho | null,
+): OpenTaskWhoEdit | null {
+  const picked = who ? normalizeTaskWho(who) : null;
+  // Unchanged first: a posting only one person may claim reads back as
+  // that person, and sending it back untouched must not hand it to them.
+  if (!picked || sameTaskWho(picked, taskWhoOf(posting))) return null;
+  if (picked.kind === "person") return { kind: "assign", userId: picked.userId };
+  if (picked.kind === "each") return { kind: "each" };
+  const request = taskWhoRequest(picked);
+  return request?.endpoint === "/v1/open-tasks"
+    ? { kind: "scope", claimScope: request.fields }
+    : null;
 }
 
 /** A task up for grabs, as `GET /v1/open-tasks` reads it. */

@@ -98,7 +98,10 @@ describe('RbacService self-assignable roles (#4958)', () => {
       expect(audit.record).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'role_updated',
-          diff: { self_assignable: { from: false, to: true } },
+          diff: {
+            self_assignable: { from: false, to: true },
+            role_name: 'Study group',
+          },
         }),
       );
     });
@@ -401,7 +404,11 @@ describe('RbacService self-assignable roles (#4958)', () => {
         action: 'role_self_joined',
         targetType: 'role',
         targetId: INTRAMURALS,
-        diff: { member_id: { from: null, to: 'member-brother' } },
+        diff: {
+          member_id: { from: null, to: 'member-brother' },
+          // Named, so Logs reads "joined Intramurals" (#5817).
+          role_name: 'Intramurals',
+        },
         memberVisible: false,
       });
 
@@ -416,7 +423,10 @@ describe('RbacService self-assignable roles (#4958)', () => {
         expect.objectContaining({
           action: 'role_self_left',
           targetId: INTRAMURALS,
-          diff: { member_id: { from: 'member-brother', to: null } },
+          diff: {
+            member_id: { from: 'member-brother', to: null },
+            role_name: 'Intramurals',
+          },
           memberVisible: false,
         }),
       );

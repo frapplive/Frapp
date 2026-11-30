@@ -1,7 +1,9 @@
 "use client";
 
+import { EYEBROW } from "@/components/ui/typography";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import {
+  Suspense,
   useDeferredValue,
   useEffect,
   useMemo,
@@ -31,7 +33,18 @@ import {
   useMyPermissions,
   useProfessors,
 } from "@repo/hooks";
-import { MAX_BACKWORK_ZIP_LABEL, can } from "@repo/validation";
+import {
+  DOCKED_PANELS,
+  MAX_BACKWORK_ZIP_LABEL,
+  WEB_ADDRESS_PARAMS,
+  backworkCourseNumber,
+  can,
+} from "@repo/validation";
+import {
+  useAddressParams,
+  useDeadAddressParam,
+} from "@/lib/address/use-address-params";
+import { useAddressedDialog } from "@/lib/address/use-addressed-dialog";
 import { formatDay } from "@repo/formatting";
 import { Button } from "@/components/ui/button";
 import { PageActions } from "@/components/layout/page-actions";
@@ -45,7 +58,8 @@ import {
   RowMenu,
   type RowMenuEntry,
 } from "@/components/shared/row-menu";
-import { FilterChip } from "@/components/shared/filter-chip";
+import { ActiveFilterChips, FilterMenu } from "@/components/shared/filter-menu";
+import { anyFilterRow, type FilterRow } from "@repo/hooks/filter-rows";
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Can } from "@/components/shared/can";
 import {
@@ -110,9 +124,10 @@ import { ResourcesViews } from "@/components/documents/resources-views";
  * `/backwork`, rebuilt 2026-11-05 around the files instead of a filter form
  * (proposal: https://claude.ai/artifact/9v4Gv9Mr7UJcbVLNLfDFrX).
  *
- * - **One toolbar row.** Live search plus five filter chips that apply the
- *   moment one is picked; the six full-width selects and the Apply/Clear pair
- *   they needed are gone.
+ * - **One toolbar row.** Live search plus one Filter menu (Course, Professor,
+ *   Term, Type, Copy; #5739), applied the moment one is picked, with what's
+ *   on as removable chips under it; the six full-width selects and the
+ *   Apply/Clear pair they needed are gone.
  * - **Search forgives typos** and covers every field a row shows, tags
  *   included, which the old box's placeholder promised and the server never
  *   did (#585). It runs on the client over the library the list endpoint
@@ -125,9 +140,13 @@ import { ResourcesViews } from "@/components/documents/resources-views";
  *   drawer moved from a header button into the page's ⋯ menu.
  */
 
-type ChipKey = keyof LibraryFilters;
+type FilterKey = keyof LibraryFilters;
 
-const CHIPS: { key: ChipKey; label: string; anyLabel: string }[] = [
+/**
+ * The rows of the page's one Filter menu (`components.md` § Filter bar,
+ * #5739), in the order the chips they replaced stood.
+ */
+const FILTERS: { key: FilterKey; label: string; anyLabel: string }[] = [
   { key: "course", label: "Course", anyLabel: "Any course" },
   { key: "professorId", label: "Professor", anyLabel: "Any professor" },
   { key: "term", label: "Term", anyLabel: "Any term" },
@@ -158,6 +177,19 @@ function courseHits(row: LibraryRow, hits: readonly string[]): readonly string[]
 }
 
 export function BackworkPage() {
+  return (
+    // `useSearchParams` (the docked panels' `?panel=`) needs a boundary.
+    <Suspense fallback={<BackworkRowsSkeleton />}>
+      <BackworkPageBody />
+    </Suspense>
+  );
+}
+
+/** `/backwork?panel=`: its docked panels (#6157). */
+const PANEL = WEB_ADDRESS_PARAMS.backwork.panel;
+const CLEANUP = DOCKED_PANELS.backwork.cleanup;
+
+function BackworkPageBody() {
   const { toast } = useToast();
   // `POST /v1/backwork/upload-url` and `POST /v1/backwork` carry no `@FreeTier`,
   // so the upload flow is paid-ops and its trigger has to mirror the
@@ -179,7 +211,11 @@ export function BackworkPage() {
   // priority than the keystroke that asked for it.
   const deferredQuery = useDeferredValue(query);
   const [filters, setFilters] = useState<LibraryFilters>(NO_FILTERS);
-  const [cleanupOpen, setCleanupOpen] = useState(false);
+  // `?panel=cleanup`: the cleanup drawer pushes, so Back closes it, and
+  // Forward and a reload reopen it (#6157). Through the gate, as its menu
+  // item is: never open onto writes a lapsed chapter refuses.
+  const panelAddress = useAddressParams([PANEL]);
+  const cleanupDialog = useAddressedDialog(gate, PANEL, CLEANUP);
   // A set, not one slot: two downloads in flight must not clear each other's
   // spinner.
   const [downloading, setDownloading] = useState<ReadonlySet<string>>(
@@ -209,6 +245,19 @@ export function BackworkPage() {
   const { data: permissionsPayload } = useMyPermissions();
   const isAdmin = can("backwork:admin", permissionsPayload?.permissions);
   const canUpload = can("backwork:upload", permissionsPayload?.permissions);
+  // A panel the member can't open (or no panel at all) comes off the
+  // address once their permissions are known, as a forbidden id does.
+  const panelParam = panelAddress.values[PANEL];
+  useDeadAddressParam(
+    PANEL,
+    panelParam,
+    panelParam !== null &&
+      permissionsPayload !== undefined &&
+      !(
+        (panelParam === CLEANUP && isAdmin) ||
+        (panelParam === DOCKED_PANELS.backwork.upload && canUpload)
+      ),
+  );
   const taxonomy = useBackworkTaxonomyActions(gate);
   const courseDialog = useBackworkCourseDialog(gate, isAdmin);
   const { confirm, confirmDialog } = useConfirmDialog();
@@ -261,9 +310,28 @@ export function BackworkPage() {
   const narrowed = deferredQuery.trim() !== "" || hasActiveFilters(applied);
   const truncated = rows.length >= BACKWORK_LIST_CAP;
 
-  function setFilter(key: ChipKey, value: string | null) {
+  function setFilter(key: FilterKey, value: string | null) {
     setFilters((prev) => ({ ...prev, [key]: value }));
   }
+
+  // A filter with nothing to offer (no file carries a term yet) is left out,
+  // as the Directory's are, rather than a row whose only choice is "Any".
+  // A set filter keeps its row: `liveFilters` already dropped any value no
+  // file has, so a set one always has its option.
+  const filterRows: FilterRow[] = FILTERS.filter(
+    (filter) =>
+      options[OPTION_FOR[filter.key]].length > 0 ||
+      applied[filter.key] !== null,
+  ).map((filter) =>
+    anyFilterRow({
+      key: filter.key,
+      label: filter.label,
+      anyLabel: filter.anyLabel,
+      options: options[OPTION_FOR[filter.key]],
+      value: applied[filter.key],
+      onChange: (value) => setFilter(filter.key, value),
+    }),
+  );
 
   function clearAll() {
     setFilters(NO_FILTERS);
@@ -417,7 +485,12 @@ export function BackworkPage() {
     // admin may also rename (#3848; the rule is the API's
     // `courseEditRefusal`, and the dialog shows a member a set name
     // read-only).
-    const courseNumber = row.resource.course_number?.trim();
+    // As the API stores it (#5580), so the dialog finds and saves the course
+    // this row joins even when its number still holds the code.
+    const courseNumber =
+      department && row.resource.course_number
+        ? backworkCourseNumber(department.code, row.resource.course_number)
+        : undefined;
     const courseName = row.courseEntry?.name;
     // Not until the course list has loaded: before then a named course looks
     // unnamed, and the entry and its dialog would offer the wrong thing.
@@ -607,28 +680,12 @@ export function BackworkPage() {
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {CHIPS.map((chip) => (
-            <FilterChip
-              key={chip.key}
-              label={chip.label}
-              anyLabel={chip.anyLabel}
-              options={options[OPTION_FOR[chip.key]]}
-              value={applied[chip.key]}
-              onChange={(value) => setFilter(chip.key, value)}
-            />
-          ))}
-          {narrowed ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="toolbar"
-              onClick={clearAll}
-            >
-              Clear
-            </Button>
-          ) : null}
-        </div>
+        {/*
+          One Filter button beside the search (`components.md` § Filter bar,
+          #5739), as the Directory, Tasks and Events filter; what's on shows
+          as chips under the toolbar.
+        */}
+        <FilterMenu filters={filterRows} thing="backwork" />
 
         <div className="ml-auto flex items-center gap-2">
           <span
@@ -667,6 +724,8 @@ export function BackworkPage() {
         </div>
       </section>
 
+      <ActiveFilterChips filters={filterRows} />
+
       {/* Documents and Backwork, the two views of Resources (#5949). */}
       <ResourcesViews />
       {/*
@@ -699,7 +758,7 @@ export function BackworkPage() {
                       icon: Pencil,
                       disabled: !gate.allowed,
                       describedBy: gate.controlProps()["aria-describedby"],
-                      onSelect: () => setCleanupOpen(true),
+                      onSelect: () => cleanupDialog.setOpen(true),
                     },
                   ]
                 : []),
@@ -709,8 +768,7 @@ export function BackworkPage() {
         <Can permission="backwork:admin">
           {/* Portaled, so it can live beside the menu that opens it. */}
           <BackworkTaxonomyDrawer
-            open={cleanupOpen}
-            onOpenChange={setCleanupOpen}
+            {...cleanupDialog.dialogProps}
             gate={gate}
           />
         </Can>
@@ -832,7 +890,7 @@ export function BackworkPage() {
             <div
               aria-hidden="true"
               className={cn(
-                "hidden gap-3 px-2 pb-1.5 text-caption font-semibold uppercase tracking-[0.06em] text-muted @4xl:grid",
+                `${EYEBROW} hidden gap-3 px-2 pb-1.5 text-muted @4xl:grid`,
                 ROW_GRID,
               )}
             >

@@ -252,6 +252,8 @@ export function storedFilename(storagePath: string): string {
 /**
  * Where a chat photo's preview copy lives: `preview/preview.jpg` inside the
  * folder the original's upload URL minted (`chapters/…/chat/<channel>/<id>/`).
+ * Photos' album uploads (#6263) keep theirs at the same place in their own
+ * folder, so one client preview step serves both.
  *
  * One function for the mint, the claim check and the purge, so a preview is
  * bound to exactly one original. A key the mint builds is that folder plus one
@@ -312,4 +314,37 @@ export function archiveMediaObjectPath(
   return `${archiveMediaPrefix(chapterId, importId)}/${hashSegment(
     relativePath,
   )}-${flattenArchiveRelativePath(relativePath)}`;
+}
+
+/**
+ * Photos' album uploads (#6263), under `chapters/{chapterId}/photos/` with a
+ * preview copy beside each (`chatPreviewPathFor`). Private; every read and
+ * write is an API-signed URL, and the bucket pins image types and the size
+ * cap (migration `20261129223009_photo_albums.sql`). A photo pulled from chat
+ * stays chat's object and is never copied here.
+ */
+export const PHOTOS_BUCKET = 'photos';
+
+/**
+ * Chapter Documents' private bucket (`chapters/{chapterId}/documents/`), which
+ * also holds a meeting's uploaded minutes (`minutesFilePrefix`). Every read
+ * and write is an API-signed URL.
+ */
+export const DOCUMENTS_BUCKET = 'documents';
+
+/**
+ * Where a meeting's uploaded minutes are stored (#6313, no trailing slash):
+ * `{prefix}/{upload id}/{file}`. One function for the upload, its check, and
+ * the deletes when the file is replaced or removed or its minutes deleted.
+ * Kept apart from `chapters/{chapterId}/documents/`, so a Documents confirm
+ * can never claim one.
+ */
+export function minutesFilePrefix(
+  chapterId: string,
+  meetingId: string,
+): string {
+  // Lowercased, as the task-photo and service-proof prefixes are: a route's
+  // uuid check is case-blind but storage keys are exact-case, so an
+  // uppercase id would file where every later cleanup can't see.
+  return `chapters/${chapterId.toLowerCase()}/minutes/${meetingId.toLowerCase()}`;
 }

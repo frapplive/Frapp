@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  CHAT_TIMEOUT_COPY,
+  canTimeOutSender,
+} from "@repo/chat-core/chat-timeout";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Ban,
@@ -10,6 +15,7 @@ import {
   MoreHorizontal,
   Pencil,
   Tag,
+  Timer,
   Trash2,
 } from "lucide-react";
 import {
@@ -18,6 +24,11 @@ import {
   type MentionPick,
 } from "@repo/validation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  HollySprig,
+  SantaHat,
+  useHolidayFlairOn,
+} from "@/components/chat/holiday-flair";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import {
   DropdownMenu,
@@ -95,15 +106,22 @@ import { blockActionLabel } from "@repo/chat-core/block-copy";
 import type { ChatMessage, ReplayRequest } from "@repo/chat-core/types";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import {
+  authorAwaitsRoster,
   authorInitialsFallback,
+  authorNameAwaitsRoster,
   memberAvatarHue,
   memberAvatarTint,
   resolveAuthorLabel,
   resolveAuthorName,
 } from "@repo/hooks";
-import { formatTimeOfDay, formatTimeOfDayShort } from "@repo/formatting";
+import {
+  formatTimeOfDay,
+  formatTimeOfDayShort,
+  formatTimestampFull,
+} from "@repo/formatting";
 import { cn, initials } from "@/lib/utils";
 import { useChatDensity } from "@/lib/chat/chat-density";
+import { NamePlaceholder } from "./name-placeholder";
 
 /**
  * The crest at 180², synced from `@repo/brand-assets` by `SYNCED` in
@@ -188,6 +206,14 @@ export interface MessageItemProps {
    * a truncated uuid by forgetting it.
    */
   nameFor: (userId: string) => string | null;
+  /**
+   * The first roster read is still in flight
+   * (`useMemberDisplayNames().rosterLoading`). An author it hasn't named yet
+   * draws a name-shaped placeholder and a neutral avatar disc, not
+   * `Member 2f4a1c` and id initials (#6127). Optional; without it the row
+   * draws the fallback label at once.
+   */
+  rosterLoading?: boolean;
   onReact: (messageId: string, emoji: string) => void;
   onUnreact: (messageId: string, emoji: string) => void;
   /**
@@ -325,6 +351,12 @@ export interface MessageItemProps {
    */
   onBlock?: (message: ChatMessage) => void;
   /**
+   * Opens Time out on this message's sender (#6006). Passed only where the
+   * viewer holds `members:timeout` and the conversation is a channel
+   * (`timeOutOfferedIn`); the row adds `canTimeOutSender`.
+   */
+  onTimeOut?: (message: ChatMessage) => void;
+  /**
    * Whether a sender is a chapter member (`rosterMembership`). Only a sender
    * positively known to have left loses Block; one the roster does not list yet
    * keeps it.
@@ -437,6 +469,7 @@ export function MessageItem({
   endsRun = true,
   runStartedAt,
   nameFor,
+  rosterLoading = false,
   onReact,
   onUnreact,
   onReply,
@@ -463,6 +496,7 @@ export function MessageItem({
   onReport,
   onForward,
   onBlock,
+  onTimeOut,
   isMember,
   isTapRevealed,
   onToggleTapReveal,
@@ -476,14 +510,30 @@ export function MessageItem({
   // `sender_id` is nullable now: an imported archive message names its author in
   // `author_name` and has no roster entry at all, and the old
   // `message.sender_id.slice(...)` fallbacks below threw on it.
+  const holidayFlair = useHolidayFlairOn();
   const authorName = resolveAuthorName(message, nameFor);
-  const authorLabel = resolveAuthorLabel(message, nameFor, viewerId);
+  // While the roster is loading, an author it hasn't named yet draws a
+  // placeholder name and a neutral avatar disc rather than a fake identity
+  // built from their id (#6127). The viewer's own row keeps "You"; only its
+  // avatar waits.
+  const awaitingName = authorAwaitsRoster(message, nameFor, rosterLoading);
+  const authorLabel: React.ReactNode = authorNameAwaitsRoster(
+    message,
+    nameFor,
+    viewerId,
+    rosterLoading,
+  ) ? (
+    <NamePlaceholder />
+  ) : (
+    resolveAuthorLabel(message, nameFor, viewerId)
+  );
   // The name and photo open the author's profile, as Discord's and mobile's
   // do; Frapp's own posts, an imported author and a member who left open
   // nothing (`authorProfileUserId`).
-  const authorUserId = onOpenProfile
-    ? authorProfileUserId(message, nameFor)
-    : null;
+  const authorUserId =
+    onOpenProfile && !awaitingName
+      ? authorProfileUserId(message, nameFor)
+      : null;
   const openAuthor =
     onOpenProfile && authorUserId
       ? (event: React.MouseEvent<HTMLElement>) =>
@@ -548,12 +598,15 @@ export function MessageItem({
   const bubbled = density === "bubbles" && !auditLine;
   // The viewer's own message sits on the right in the chapter accent.
   const mine = isOwnMessage(message, viewerId);
+  // Every time on the row shows the whole date and time on hover (#6325), as
+  // Slack's and Discord's do: the row itself prints only the time.
+  const fullTime = formatTimestampFull(message.created_at) ?? undefined;
   const avatarSrc = isSystemPost ? SYSTEM_AVATAR_SRC : avatarUrl;
   // The initials take the author's own color (#3860): their name's role color
   // when it has one, so the two always match, otherwise their hashed hue. An
   // imported message with no sender keeps the neutral circle.
   const avatarTint =
-    !isSystemPost && message.sender_id
+    !isSystemPost && message.sender_id && !awaitingName
       ? memberAvatarTint(memberAvatarHue(message.sender_id, authorColor))
       : null;
   const isPending = message._status === "pending";
@@ -587,6 +640,8 @@ export function MessageItem({
   // Forward is the phone's rule (#4864, #4907), on the viewer's own messages
   // too, so the More button now shows on every forwardable row.
   const canForward = canForwardMessage(message) && !!onForward;
+  // Time out (#6006): moderation, so after Report and before Block.
+  const canTimeOut = !!onTimeOut && canTimeOutSender(message, viewerId, true);
 
   const [isEditing, setIsEditing] = useState(false);
   // The tokens the row paints as chips, which the editor opens as chips.
@@ -845,9 +900,22 @@ export function MessageItem({
         />
         <QuotedMessage
           author={
-            replyParent
-              ? resolveAuthorLabel(replyParent, nameFor, viewerId)
-              : null
+            replyParent ? (
+              authorNameAwaitsRoster(
+                replyParent,
+                nameFor,
+                viewerId,
+                rosterLoading,
+              ) ? (
+                // The parent's author, while the roster loads (#6127).
+                <NamePlaceholder
+                  className="h-auto"
+                  barClassName="h-[11px] w-16"
+                />
+              ) : (
+                resolveAuthorLabel(replyParent, nameFor, viewerId)
+              )
+            ) : null
           }
           preview={
             replyParent
@@ -880,6 +948,7 @@ export function MessageItem({
       forwarded={forwardedCopy}
       hidden={hiddenForwardedText(forwardedCopy, message, blockState, viewerId)}
       nameFor={nameFor}
+      rosterLoading={rosterLoading}
       viewerId={viewerId}
     />
   ) : null;
@@ -947,8 +1016,9 @@ export function MessageItem({
     !trailingOnOwnLine &&
     !flagOnAuthorLine;
 
-  // The run's first row draws the author's 32px photo in the cozy gutter.
-  const authorAvatar = (
+  // The run's first row draws the author's 32px photo in the cozy gutter,
+  // with a Santa hat on it in the Holiday season (#6149).
+  const avatarCircle = (
     <Avatar
       className="h-8 w-8"
       aria-hidden="true"
@@ -966,7 +1036,7 @@ export function MessageItem({
         tint={avatarTint}
         style={isSystemPost ? { backgroundColor: CREST_FIELD } : undefined}
       >
-        {isSystemPost
+        {isSystemPost || awaitingName
           ? null
           : authorName
             ? initials(authorName)
@@ -974,6 +1044,16 @@ export function MessageItem({
       </AvatarFallback>
     </Avatar>
   );
+  const authorAvatar =
+    holidayFlair && !isSystemPost ? (
+      <span className="relative block">
+        {avatarCircle}
+        <SantaHat className="-right-[7px] -top-[10px] h-[19px] w-[23px]" />
+      </span>
+    ) : (
+      avatarCircle
+    );
+  const holly = holidayFlair && !isSystemPost ? <HollySprig /> : null;
   const renderer = (
     <MentionOpenerContext.Provider value={onOpenProfile ? openMention : null}>
       <MessageRenderer
@@ -1203,7 +1283,7 @@ export function MessageItem({
             <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
         ) : null}
-        {canForward || canReport || canBlock ? (
+        {canForward || canReport || canTimeOut || canBlock ? (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <button
@@ -1222,13 +1302,19 @@ export function MessageItem({
                   Forward
                 </DropdownMenuItem>
               ) : null}
-              {canForward && (canReport || canBlock) ? (
+              {canForward && (canReport || canTimeOut || canBlock) ? (
                 <DropdownMenuSeparator />
               ) : null}
               {canReport ? (
                 <DropdownMenuItem onSelect={() => onReport?.(message)}>
                   <Flag aria-hidden="true" />
                   Report message
+                </DropdownMenuItem>
+              ) : null}
+              {canTimeOut ? (
+                <DropdownMenuItem onSelect={() => onTimeOut?.(message)}>
+                  <Timer aria-hidden="true" />
+                  {CHAT_TIMEOUT_COPY.action}
                 </DropdownMenuItem>
               ) : null}
               {canBlock ? (
@@ -1465,6 +1551,7 @@ export function MessageItem({
     const followOnTime = drawsHeader ? null : (
       <time
         dateTime={message.created_at}
+        title={fullTime}
         data-slot="gutter-time"
         className={cn(
           "shrink-0 self-center whitespace-nowrap text-caption text-muted-foreground",
@@ -1564,8 +1651,10 @@ export function MessageItem({
                         {authorLabel}
                       </AuthorName>
                     )}
+                    {mine ? null : holly}
                     <time
                       dateTime={message.created_at}
+                      title={fullTime}
                       className="shrink-0 text-caption leading-5 text-muted-foreground"
                     >
                       {formatTimeOfDay(message.created_at)}
@@ -1615,6 +1704,7 @@ export function MessageItem({
                     <ThreadChip
                       summary={message.thread}
                       nameFor={nameFor}
+                      rosterLoading={rosterLoading}
                       avatarFor={avatarFor}
                       roleColorFor={roleColorFor}
                       unread={threadUnread}
@@ -1753,6 +1843,7 @@ export function MessageItem({
                 */
                 <time
                   dateTime={message.created_at}
+                  title={fullTime}
                   data-slot={drawsHeader ? "compact-time" : "gutter-time"}
                   className={cn(
                     "flex justify-end whitespace-nowrap text-caption leading-[25px] text-muted-foreground",
@@ -1797,6 +1888,7 @@ export function MessageItem({
             */
                 <time
                   dateTime={message.created_at}
+                  title={fullTime}
                   data-slot="gutter-time"
                   className={cn(
                     // A flex box ending at the gutter's right edge, so a time wider
@@ -1828,8 +1920,10 @@ export function MessageItem({
                   >
                     {authorLabel}
                   </AuthorName>
+                  {holly}
                   <time
                     dateTime={message.created_at}
+                    title={fullTime}
                     className="shrink-0 text-caption leading-5 text-muted-foreground"
                   >
                     {formatTimeOfDay(message.created_at)}
@@ -1889,6 +1983,7 @@ export function MessageItem({
                 <ThreadChip
                   summary={message.thread}
                   nameFor={nameFor}
+                  rosterLoading={rosterLoading}
                   avatarFor={avatarFor}
                   roleColorFor={roleColorFor}
                   unread={threadUnread}

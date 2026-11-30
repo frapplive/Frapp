@@ -680,6 +680,113 @@ describe("a bad connection", () => {
   });
 });
 
+describe("kept on the phone where it can't be written out (#5289)", () => {
+  const onPhone: RecordingSubject = { ...subject, keepOnPhone: true };
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  it("keeps the file on Stop and sends nothing", async () => {
+    const h = harness();
+    await h.controller.start(onPhone, true);
+    h.recordTo(3600);
+    await h.controller.stop();
+    expect(h.api.start).not.toHaveBeenCalled();
+    expect(h.send).not.toHaveBeenCalled();
+    expect(h.controller.getState()).toMatchObject({
+      phase: "kept",
+      reason: "on_phone",
+      seconds: 3600,
+      subject: { keepOnPhone: true },
+    });
+    expect(h.files.has(URI)).toBe(true);
+    expect(h.disk.value).toMatchObject({
+      stage: "kept",
+      reason: "on_phone",
+      subject: { keepOnPhone: true },
+    });
+  });
+
+  it("says where the file is and the day it leaves the phone", async () => {
+    const h = harness();
+    const startedAt = h.time.now;
+    expect(h.controller.keptFile()).toBeNull();
+    await h.controller.start(onPhone, true);
+    h.recordTo(600);
+    expect(h.controller.keptFile()).toBeNull();
+    await h.controller.stop();
+    expect(h.controller.keptFile()).toEqual({
+      uri: URI,
+      until: startedAt + MEETING_RECORDER_KEEP_DAYS * DAY_MS,
+    });
+  });
+
+  it("is found again after a relaunch, still kept and still unsent", async () => {
+    const first = harness();
+    await first.controller.start(onPhone, true);
+    first.recordTo(1200);
+    await first.controller.stop();
+    const stored = first.disk.value!;
+
+    const h = harness(stored);
+    h.files.set(URI, meetingRecorderBytes(1200));
+    await h.controller.restore();
+    expect(h.controller.getState()).toMatchObject({
+      phase: "kept",
+      reason: "on_phone",
+      subject: { keepOnPhone: true },
+    });
+    expect(h.api.start).not.toHaveBeenCalled();
+  });
+
+  it("Write it out sends it through the same upload, then leaves nothing on the phone", async () => {
+    const h = harness();
+    await h.controller.start(onPhone, true);
+    h.recordTo(2400);
+    await h.controller.stop();
+    await h.controller.upload();
+    expect(h.api.start).toHaveBeenCalledWith(
+      "meeting-1",
+      expect.objectContaining({ notice_confirmed: true, duration_seconds: 2400 }),
+    );
+    expect(h.api.confirm).toHaveBeenCalledWith("meeting-1", "upload-1");
+    expect(h.controller.getState()).toEqual({ phase: "idle", refusal: null });
+    expect(h.files.has(URI)).toBe(false);
+    expect(h.disk.value).toBeNull();
+    expect(h.controller.keptFile()).toBeNull();
+  });
+
+  it("goes once its 7 days pass while the app stays open, and not before", async () => {
+    const h = harness();
+    await h.controller.start(onPhone, true);
+    h.recordTo(600);
+    await h.controller.stop();
+    h.time.now += MEETING_RECORDER_KEEP_DAYS * DAY_MS - 60_000;
+    expect(await h.controller.expire()).toBe(false);
+    expect(h.files.has(URI)).toBe(true);
+    h.time.now += 120_000;
+    expect(await h.controller.expire()).toBe(true);
+    expect(h.controller.getState()).toEqual({ phase: "idle", refusal: null });
+    expect(h.files.has(URI)).toBe(false);
+    expect(h.disk.value).toBeNull();
+    expect(h.api.start).not.toHaveBeenCalled();
+  });
+
+  it("goes after its 7 days like any other", async () => {
+    const first = harness();
+    await first.controller.start(onPhone, true);
+    first.recordTo(1200);
+    await first.controller.stop();
+    const stored = first.disk.value!;
+
+    const h = harness(stored);
+    h.files.set(URI, meetingRecorderBytes(1200));
+    h.time.now = stored.startedAt + (MEETING_RECORDER_KEEP_DAYS + 1) * DAY_MS;
+    await h.controller.restore();
+    expect(h.controller.getState()).toEqual({ phase: "idle", refusal: null });
+    expect(h.files.has(URI)).toBe(false);
+    expect(h.disk.value).toBeNull();
+  });
+});
+
 describe("Delete", () => {
   it("removes the kept file, drops the upload it had begun and transcribes nothing", async () => {
     const h = harness();

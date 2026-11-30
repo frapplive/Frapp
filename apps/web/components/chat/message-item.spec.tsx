@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, it, expect, vi } from "vitest";
+import { useHolidayFlairOn } from "@/components/chat/holiday-flair";
 import { CHAT_DENSITY_STORAGE_KEY } from "@repo/chat-core/density";
 import { memberHashHue } from "@repo/hooks";
 import {
@@ -190,6 +191,43 @@ describe("MessageItem author rendering", () => {
     renderItem(message(), () => null);
 
     expect(screen.getByText("Member 222222")).toBeInTheDocument();
+  });
+
+  // #6127: rows painted from the device cache before the roster answers.
+  it("draws a name placeholder, not the id, while the roster loads", () => {
+    renderItemWithProps({ nameFor: () => null, rosterLoading: true });
+
+    expect(screen.queryByText(/^Member /)).not.toBeInTheDocument();
+    expect(screen.queryByText("22")).not.toBeInTheDocument();
+    expect(screen.getByText("Loading name")).toBeInTheDocument();
+    expect(
+      document.querySelector('[data-slot="name-placeholder"]'),
+    ).not.toBeNull();
+  });
+
+  it("keeps You on the viewer's own row while the roster loads, with no id initials", () => {
+    renderItemWithProps({
+      message: message({ sender_id: VIEWER }),
+      nameFor: () => null,
+      rosterLoading: true,
+    });
+
+    expect(screen.queryByText("Loading name")).not.toBeInTheDocument();
+    expect(screen.queryByText("11")).not.toBeInTheDocument();
+  });
+
+  it("draws a name the loading roster already has", () => {
+    renderItemWithProps({ rosterLoading: true });
+
+    expect(screen.getByText("Alice Chen")).toBeInTheDocument();
+    expect(screen.queryByText("Loading name")).not.toBeInTheDocument();
+  });
+
+  it("falls back to the truncated id once the roster has loaded or failed", () => {
+    renderItemWithProps({ nameFor: () => null, rosterLoading: false });
+
+    expect(screen.getByText("Member 222222")).toBeInTheDocument();
+    expect(screen.queryByText("Loading name")).not.toBeInTheDocument();
   });
 
   it("treats an empty resolved name as unresolvable rather than blank", () => {
@@ -385,6 +423,28 @@ describe("MessageItem compact layout (#2873)", () => {
     );
     // `formatClock` printed "Aug 16, 5:09 PM" on every author line.
     expect(line.textContent).not.toMatch(/Aug|16,/);
+  });
+
+  it("shows the whole date and time when a time is hovered (#6325)", () => {
+    const full = new Date(2026, 7, 16, 17, 9)
+      .toLocaleString(undefined, {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+      .replace(/\u202f/g, " ");
+    const header = renderItem(message());
+    expect(authorLine(header.container)!.querySelector("time")!.title).toBe(
+      full,
+    );
+    header.unmount();
+
+    const { container } = renderItemWithProps({ showHeader: false });
+    expect(
+      container.querySelector<HTMLElement>('[data-slot="gutter-time"]')!.title,
+    ).toBe(full);
   });
 
   it("draws neither avatar nor author line on a follow-on row", () => {
@@ -966,6 +1026,25 @@ describe("MessageItem reply-with-quote (#489)", () => {
     });
     expect(screen.getByText("the original")).toBeInTheDocument();
     expect(screen.getByText("agreed")).toBeInTheDocument();
+  });
+
+  it("draws a name placeholder for the quoted author while the roster loads (#6127)", () => {
+    renderItemWithProps({
+      message: message({
+        id: "child-1",
+        reply_to_id: "parent-1",
+        content: "agreed",
+      }),
+      replyParent: PARENT,
+      nameFor: () => null,
+      rosterLoading: true,
+    });
+    expect(screen.getByText("the original")).toBeInTheDocument();
+    expect(screen.queryByText(/^Member /)).not.toBeInTheDocument();
+    // The row's author line and the quote each draw one.
+    expect(
+      document.querySelectorAll('[data-slot="name-placeholder"]'),
+    ).toHaveLength(2);
   });
 
   it("jumps to the quoted message from the quote (#2142)", async () => {
@@ -2344,6 +2423,36 @@ describe("MessageItem Forward (#4907)", () => {
   });
 });
 
+describe("MessageItem Time out (#6006)", () => {
+  it("puts Time out after Report and before Block, and hands over the message", async () => {
+    const onTimeOut = vi.fn();
+    renderItemWithProps({
+      onReport: vi.fn(),
+      onBlock: vi.fn(),
+      onTimeOut,
+      isMember: () => true,
+    });
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Report message", "Time out", "Block Alice Chen"]);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Time out" }));
+    expect(onTimeOut).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "msg-1" }),
+    );
+  });
+
+  it("never on the viewer's own message", () => {
+    renderItemWithProps({
+      message: message({ sender_id: VIEWER }),
+      onTimeOut: vi.fn(),
+    });
+    expect(
+      screen.queryByRole("button", { name: "More actions" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("MessageItem Report and Block (#2687)", () => {
   const everyoneIsMember = () => true;
 
@@ -2436,6 +2545,28 @@ describe("MessageItem compact density", () => {
     act(() => setChatDensity("cozy"));
     window.localStorage.clear();
     resetChatDensityForTests();
+  });
+
+  it("gives every time the full date and time on hover, in each density (#6325)", () => {
+    const full = new Date(2026, 7, 16, 17, 9)
+      .toLocaleString(undefined, {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+      .replace(/\u202f/g, " ");
+    for (const density of ["compact", "bubbles"] as const) {
+      act(() => setChatDensity(density));
+      for (const showHeader of [true, false]) {
+        const { container, unmount } = renderItemWithProps({ showHeader });
+        const times = container.querySelectorAll("time");
+        expect(times.length).toBeGreaterThan(0);
+        for (const time of times) expect(time.title).toBe(full);
+        unmount();
+      }
+    }
   });
 
   it("draws cozy until the member picks compact", () => {
@@ -2916,5 +3047,33 @@ describe("MessageItem thread entry points", () => {
       screen.queryByRole("button", { name: /Open thread/ }),
     ).not.toBeInTheDocument();
     expect(screen.getByText("2 replies")).toBeInTheDocument();
+  });
+});
+
+/** The Holiday season's flair (#6149): stubbed off in `tests/setup.ts`. */
+describe("MessageItem in the Holiday season", () => {
+  afterEach(() => vi.mocked(useHolidayFlairOn).mockReturnValue(false));
+
+  it("tips a Santa hat onto the author's photo and puts holly after the name", () => {
+    vi.mocked(useHolidayFlairOn).mockReturnValue(true);
+    renderItem(message());
+    expect(screen.getByTestId("holiday-santa-hat")).toBeInTheDocument();
+    expect(screen.getByTestId("holiday-holly")).toBeInTheDocument();
+  });
+
+  it("dresses no system post", () => {
+    vi.mocked(useHolidayFlairOn).mockReturnValue(true);
+    renderItem(
+      message({ sender_id: SYSTEM_SENDER_ID, kind: "system_audit" }),
+      () => null,
+    );
+    expect(screen.queryByTestId("holiday-santa-hat")).toBeNull();
+    expect(screen.queryByTestId("holiday-holly")).toBeNull();
+  });
+
+  it("draws none of it out of season", () => {
+    renderItem(message());
+    expect(screen.queryByTestId("holiday-santa-hat")).toBeNull();
+    expect(screen.queryByTestId("holiday-holly")).toBeNull();
   });
 });

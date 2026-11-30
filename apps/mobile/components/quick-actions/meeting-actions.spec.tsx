@@ -22,6 +22,8 @@ const data = vi.hoisted(() => ({
   meetingsOn: true,
   meetingNotes: true,
   available: true as boolean | null,
+  aiReady: true,
+  availabilitySettled: true,
   blocked: null as null | "consent_required" | "chapter_off",
   events: [] as object[],
   meetings: [] as object[],
@@ -39,7 +41,11 @@ const data = vi.hoisted(() => ({
   clearRefusal: vi.fn(),
   noticePresent: vi.fn(),
   minutesPresent: vi.fn(),
-  noticeProps: null as null | { onStart: () => void; maxSeconds: number },
+  noticeProps: null as null | {
+    onStart: () => void;
+    maxSeconds: number;
+    onPhone?: boolean;
+  },
   startButton: null as null | {
     onPress: () => Promise<void>;
     disabled?: boolean;
@@ -103,6 +109,7 @@ vi.mock("@repo/hooks", () => ({
             max_bytes: 1,
             max_seconds: 3600,
           },
+    isSuccess: data.availabilitySettled,
     refetch: data.refetchAvailability,
   }),
   useStartMeeting: () => ({ mutateAsync: data.start, isPending: false }),
@@ -111,7 +118,10 @@ vi.mock("@/lib/minutes/meetings-on", () => ({
   useMeetingsOn: () => data.meetingsOn,
 }));
 vi.mock("@/lib/ai/availability", () => ({
-  useAiSurfaces: () => ({ meetingNotes: data.meetingNotes }),
+  useAiSurfaces: () => ({
+    meetingNotes: data.meetingNotes,
+    ready: data.aiReady,
+  }),
 }));
 vi.mock("@/components/ai/meet-frapp-ai", () => ({
   useAiConsentGate: () => ({ ensureConsent: data.consent, consentSheet: null }),
@@ -127,14 +137,18 @@ vi.mock("@/lib/minutes/recorder/session", () => ({
 vi.mock("@/lib/chapter-branding", () => ({
   useChapterBranding: () => ({ accent: "#F4CB63", accentOnPrimary: "#131211" }),
 }));
-function keepNoticeProps(props: { onStart: () => void; maxSeconds: number }) {
+function keepNoticeProps(props: {
+  onStart: () => void;
+  maxSeconds: number;
+  onPhone?: boolean;
+}) {
   data.noticeProps = props;
 }
 vi.mock("@/components/minutes/recording-notice-sheet", async () => {
   const { forwardRef, useImperativeHandle } = await import("react");
   return {
     RecordingNoticeSheet: forwardRef(function RecordingNoticeSheet(
-      props: { onStart: () => void; maxSeconds: number },
+      props: { onStart: () => void; maxSeconds: number; onPhone?: boolean },
       ref,
     ) {
       keepNoticeProps(props);
@@ -184,6 +198,7 @@ vi.mock("@/components/sheet-scaffold", () => ({
   SheetScrim: () => null,
   useSheetBackgroundStyle: () => ({}),
   useSheetClose: () => data.sheetClose,
+  useSheetTopInset: () => 0,
   // Record leads where the phone can record; Start minutes otherwise.
   SheetPrimaryButton: (props: {
     label: string;
@@ -244,6 +259,8 @@ beforeEach(() => {
   data.meetingsOn = true;
   data.meetingNotes = true;
   data.available = true;
+  data.aiReady = true;
+  data.availabilitySettled = true;
   data.blocked = null;
   data.events = [];
   data.meetings = [];
@@ -270,20 +287,48 @@ async function record() {
 
 describe("Record, on New minutes", () => {
   it.each([
-    ["no transcription", () => (data.available = false)],
-    ["AI off on the server", () => (data.available = null)],
-    ["the chapter's switch off", () => (data.blocked = "chapter_off")],
-    ["a build with no microphone", () => (data.hasRecorder = false)],
-    // New minutes still starts them there (#5288); recording without
-    // drafting is #5289.
-    ["no drafting from notes", () => (data.meetingNotes = false)],
-  ])("is not offered with %s, though New minutes is", (_why, set) => {
+    ["the AI reads are out", () => (data.aiReady = false)],
+    [
+      "the server's answer is out or failed",
+      () => (data.availabilitySettled = false),
+    ],
+  ])("is not offered while %s, so nothing is kept on the phone by mistake (#5289)", (_why, set) => {
     set();
     render();
     act(() => latest.newMinutes());
     expect(data.startButton).not.toBeNull();
     expect(data.recordButton).toBeNull();
   });
+
+  it("is not offered on a build with no microphone, though New minutes is", () => {
+    data.hasRecorder = false;
+    render();
+    act(() => latest.newMinutes());
+    expect(data.startButton).not.toBeNull();
+    expect(data.recordButton).toBeNull();
+  });
+
+  it.each([
+    ["no transcription", () => (data.available = false)],
+    ["AI off on the server", () => (data.available = null)],
+    ["the chapter's switch off", () => (data.blocked = "chapter_off")],
+    ["no drafting from notes", () => (data.meetingNotes = false)],
+  ])(
+    "records on the phone with %s, with the on-phone notice (#5289)",
+    async (_why, set) => {
+      set();
+      render();
+      await record();
+      expect(data.consent).not.toHaveBeenCalled();
+      expect(data.noticePresent).toHaveBeenCalledTimes(1);
+      expect(data.noticeProps?.onPhone).toBe(true);
+      await act(async () => data.noticeProps?.onStart());
+      expect(data.recorderStart).toHaveBeenCalledWith(
+        expect.objectContaining({ keepOnPhone: true }),
+        true,
+      );
+    },
+  );
 
   it("is not offered while the phone already holds a recording", () => {
     data.state = {
@@ -305,13 +350,18 @@ describe("Record, on New minutes", () => {
     expect(data.noticePresent).toHaveBeenCalledTimes(1);
   });
 
-  it("stops at a No on the AI question, leaving New minutes open", async () => {
+  it("records on the phone after a No on the AI question (#5289)", async () => {
     data.blocked = "consent_required";
     data.consent.mockResolvedValue(false);
     render();
     await record();
-    expect(data.noticePresent).not.toHaveBeenCalled();
-    expect(data.sheetClose).not.toHaveBeenCalled();
+    expect(data.noticePresent).toHaveBeenCalledTimes(1);
+    expect(data.noticeProps?.onPhone).toBe(true);
+    await act(async () => data.noticeProps?.onStart());
+    expect(data.recorderStart).toHaveBeenCalledWith(
+      expect.objectContaining({ keepOnPhone: true }),
+      true,
+    );
   });
 
   it("starts the minutes with no meeting, opens them and starts the recorder on Start", async () => {

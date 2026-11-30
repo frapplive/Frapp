@@ -5,16 +5,13 @@ import {
 } from "@/components/events/attendance-status";
 import { serviceStatusKind } from "@/components/service/service-status";
 import { studySessionStatusKind } from "@/components/study/study-status";
-import { geofenceStatusKind } from "@/components/geofences/geofence-status";
 import { taskStatusKind } from "@/components/tasks/task-status";
 import {
   invoiceStatusKind,
   subscriptionStatusKind,
 } from "@/components/billing/invoice-status";
-import {
-  moduleTierKind,
-  moduleTierLabel,
-} from "@/components/settings/settings-status";
+import { moduleTierKind } from "@/components/settings/settings-status";
+import { moduleTierLabel } from "@repo/validation";
 
 /**
  * The defect this file exists for.
@@ -65,17 +62,6 @@ const MAPPERS = {
   },
 } as const;
 
-/**
- * Mappers whose input is a derived boolean rather than a server status
- * token, so they cannot join the table above. They are held to the same two
- * invariants that can apply — never the accent, never Neutral. The third
- * (an unmapped status falls back to Hairline) has no meaning for a boolean:
- * there is no unmapped third value for the server to add.
- */
-const BOOLEAN_MAPPERS: Record<string, (value: boolean) => string> = {
-  geofence: geofenceStatusKind,
-};
-
 describe("a cancelled invoice is not a failure", () => {
   // VOID is a cancelled invoice, not a failed payment: quiet Hairline, as
   // DRAFT is, and as mobile draws it.
@@ -86,7 +72,7 @@ describe("a cancelled invoice is not a failure", () => {
 });
 
 describe("status colour is never the chapter accent", () => {
-  it("would have caught PRESENT, APPROVED, COMPLETED and Active painted in it", () => {
+  it("would have caught PRESENT, APPROVED and COMPLETED painted in it", () => {
     for (const [family, { fn, inputs }] of Object.entries(MAPPERS)) {
       for (const status of inputs) {
         expect(
@@ -94,10 +80,6 @@ describe("status colour is never the chapter accent", () => {
           `${family}: ${status}`,
         ).not.toBe("default");
       }
-    }
-    for (const [family, fn] of Object.entries(BOOLEAN_MAPPERS)) {
-      expect(fn(true), `${family}: true`).not.toBe("default");
-      expect(fn(false), `${family}: false`).not.toBe("default");
     }
   });
 
@@ -123,10 +105,6 @@ describe("status colour is never the chapter accent", () => {
           `${family}: ${status}`,
         ).not.toBe("secondary");
       }
-    }
-    for (const [family, fn] of Object.entries(BOOLEAN_MAPPERS)) {
-      expect(fn(true), `${family}: true`).not.toBe("secondary");
-      expect(fn(false), `${family}: false`).not.toBe("secondary");
     }
   });
 });
@@ -165,11 +143,6 @@ describe("the mappings themselves", () => {
     expect(serviceStatusKind("REJECTED")).toBe("destructive");
   });
 
-  it("treats a disabled study zone as the absence of a status, not a failure", () => {
-    expect(geofenceStatusKind(true)).toBe("success");
-    expect(geofenceStatusKind(false)).toBe("outline");
-  });
-
   it("keeps a module's price tag out of the status channel entirely", () => {
     // Both tiers are Hairline, which is the finding rather than a compromise:
     // a tier is a fixed property of the module, the same for every chapter,
@@ -196,9 +169,9 @@ describe("a task's status, as the phone draws it (#4133)", () => {
   });
 
   it("keeps a completed task amber until its points are awarded", () => {
-    expect(
-      taskStatusKind({ status: "COMPLETED", points_awarded: false }),
-    ).toBe("warning");
+    expect(taskStatusKind({ status: "COMPLETED", points_awarded: false })).toBe(
+      "warning",
+    );
     expect(taskStatusKind({ status: "COMPLETED", points_awarded: true })).toBe(
       "success",
     );

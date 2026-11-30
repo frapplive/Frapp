@@ -34,9 +34,12 @@ import { CalendarSubscribeSheet } from "@/components/events/calendar-subscribe-s
 import { CalendarPlusGlyph } from "@/components/control-glyphs";
 import { HeaderButton } from "@/components/header-button";
 import { useCalendarItemsByDay } from "@/lib/events/calendar-items";
+import { useHiddenCalendarKinds } from "@/lib/events/calendar-kinds";
+import { CalendarKey } from "@/components/events/calendar-key";
 import { isCurrentOrUpcoming } from "@/lib/events/format";
 import { selectAllEventRows } from "@/lib/events/select";
 import { useFrappTheme } from "@/lib/theme";
+import { useKeptEvents } from "@/lib/launch/kept-shell-provider";
 
 /**
  * s06, the Calendar (`canvas-screens.dc.html:195`): the chapter's month and
@@ -50,9 +53,11 @@ import { useFrappTheme } from "@/lib/theme";
  * #3792, #4144, #4818). Paul (2026-11-17): "I hate the calendar page ... the
  * list and the calendar and like all of those options ... bars up top is not
  * great." Activity's To do is the list now; the month is the one view, and
- * it shows every kind: events (a series on each of its days, Mandatory in
- * the accent), the member's tasks and the ones they assigned on their due
- * day, and birthdays all day. One day's hour grid survives as its own
+ * it shows events (a series on each of its days, Mandatory in the accent)
+ * and birthdays all day, and the member's tasks and the ones they assigned
+ * on their due day once the member turns Tasks on in the colour key under
+ * the month (#5948; Paul's decision 1 on #5943: the Calendar is the
+ * chapter's, tasks off unless their key is turned on). One day's hour grid survives as its own
  * screen, opened from the picked day's heading (`app/(app)/calendar-day.tsx`).
  *
  * A member who can create events (`events:create`, every member by default
@@ -92,14 +97,20 @@ export default function EventsScreen() {
   const taskMenu = useCalendarTaskMenu({
     aboveCreate: chapterId !== null && canCreateEvents,
   });
+  // While the live list is out, the month this phone last read (#6061 step
+  // 4), cut to what the list draws. Drawing only: a kept row opens its own
+  // live copy on a tap, and gets no long-press menu until the live list is in.
+  const keptEvents = useKeptEvents();
+  const drawingKept =
+    eventsQuery.data === undefined && eventsQuery.isPending && !!keptEvents;
   const allEvents = useMemo(
-    () => selectAllEventRows(eventsQuery.data),
-    [eventsQuery.data],
+    () => selectAllEventRows(drawingKept ? keptEvents : eventsQuery.data),
+    [drawingKept, keptEvents, eventsQuery.data],
   );
   const nothingAhead = useMemo(
     () =>
       !allEvents.some((event) =>
-        isCurrentOrUpcoming(event.start_time, event.end_time, now),
+        isCurrentOrUpcoming(event.start_time, event.end_time, now, event),
       ),
     [allEvents, now],
   );
@@ -112,7 +123,10 @@ export default function EventsScreen() {
   const monthAnchor = pickedMonth ?? startOfMonth(now);
   const selectedDay = pickedDay ?? startOfDay(now);
 
-  const tasksByDay = useCalendarItemsByDay(selectedDay);
+  // The key's kinds (#5948): Tasks off until the member turns them on.
+  const kinds = useHiddenCalendarKinds();
+  const tasksByDay = useCalendarItemsByDay(selectedDay, kinds.hidden);
+  const shownEvents = kinds.hidden.has("events") ? NO_EVENTS : allEvents;
   const rosterQuery = useChapterRoster();
   const viewerUserId = useViewerUserId();
   const nameOf = useMemo(() => {
@@ -151,7 +165,9 @@ export default function EventsScreen() {
     // screen showed its loading state forever.
     if (!chapterId) return <NoChapterState noun="events" />;
 
-    if (eventsQuery.isPending) return <EventsCalendarSkeleton />;
+    if (eventsQuery.isPending && !drawingKept) {
+      return <EventsCalendarSkeleton />;
+    }
 
     if (eventsQuery.isError && eventsQuery.data === undefined) {
       // An explicit retry as well as the pull (#3385): a button is the
@@ -168,8 +184,9 @@ export default function EventsScreen() {
 
     return (
       <EventsCalendar
-        events={allEvents}
+        events={shownEvents}
         tasksByDay={tasksByDay}
+        kindKey={<CalendarKey hidden={kinds.hidden} onToggle={kinds.toggle} />}
         nameOf={nameOf}
         onOpenTask={(taskId) =>
           router.push({ pathname: "/task-details", params: { id: taskId } })
@@ -193,7 +210,7 @@ export default function EventsScreen() {
           setPickedMonth(startOfMonth(day));
         }}
         onOpen={openEvent}
-        eventMenuFor={eventMenu.menuFor}
+        eventMenuFor={drawingKept ? undefined : eventMenu.menuFor}
         taskMenuFor={taskMenu.menuForCalendarTask}
         onOpenDay={(day) =>
           router.push({
@@ -254,6 +271,8 @@ export default function EventsScreen() {
     </View>
   );
 }
+
+const NO_EVENTS: never[] = [];
 
 const styles = StyleSheet.create({
   frame: {

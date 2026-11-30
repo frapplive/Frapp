@@ -1,11 +1,11 @@
 "use client";
 
+import { NO_FOLDER_LABEL } from "@repo/hooks/document-library";
 import { useNewIntent } from "@/components/layout/new-intent";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { localIsoDate } from "@repo/formatting";
 import { ChevronRight, Loader2, Upload } from "lucide-react";
 import {
-  putSignedUpload,
   useConfirmDocumentUpload,
   useRequestDocumentUploadUrl,
   type DocumentTypeRow,
@@ -36,10 +36,11 @@ import {
   UploadField,
   UploadFileField,
 } from "@/components/shared/upload-sheet";
+import type { SubscriptionGate } from "@/components/shared/subscription-gate";
 import {
-  useGatedDialog,
-  type SubscriptionGate,
-} from "@/components/shared/subscription-gate";
+  useAddressArrival,
+  useAddressedDialog,
+} from "@/lib/address/use-addressed-dialog";
 import { DocumentTypeField } from "@/components/documents/document-type-field";
 import { ChannelAccessField } from "@/components/chat-admin/channel-access-field";
 import {
@@ -60,35 +61,16 @@ import {
   useKeptPanel,
 } from "@repo/hooks/kept-drafts";
 import { KeptDraftNote } from "@/components/shared/kept-draft-note";
-import { ZIP_REFUSAL } from "@/lib/documents/folder-import";
 import {
+  DOCKED_PANELS,
   MAX_UPLOAD_LABEL,
+  WEB_ADDRESS_PARAMS,
   acceptAttribute,
-  inspectUploadFile,
-  readSignedUpload,
 } from "@repo/validation";
-
-/*
-  The signed-URL flow blocks SVG + executables. Kind `document` in
-  `@repo/validation` is shared with Backwork and chat so the three cannot drift.
-
-  Each string names the verdict, because it is the whole inline error under the
-  file field rather than a toast body under a title that named it.
-*/
-function uploadRejectionDescription(
-  reason: "type" | "size",
-  filename: string,
-): string {
-  if (reason === "size") {
-    return `That file is too large. Chapter documents accept files up to ${MAX_UPLOAD_LABEL}.`;
-  }
-  // A zipped folder is a way forward, not a dead end (#5331): Import a folder
-  // takes the folder once it's unzipped.
-  if (/\.zip$/i.test(filename)) {
-    return ZIP_REFUSAL;
-  }
-  return "That file type is not allowed. Chapter documents accept PDFs, Office files, text, CSV, and common images (no SVG).";
-}
+import {
+  inspectDocumentFile,
+  putDocumentFile,
+} from "@/lib/documents/document-upload";
 
 type UploadDraft = {
   title: string;
@@ -189,7 +171,13 @@ export function useDocumentUpload(
   const { toast } = useToast();
   const requestUpload = useRequestDocumentUploadUrl();
   const confirmUpload = useConfirmDocumentUpload();
-  const uploadDialog = useGatedDialog(gate);
+  // `?panel=upload` (#6157): Back closes the panel, Forward and a reload
+  // reopen it. Arriving that way does what the toolbar button does first.
+  const uploadDialog = useAddressedDialog(
+    gate,
+    WEB_ADDRESS_PARAMS.documents.panel,
+    DOCKED_PANELS.documents.upload,
+  );
   const keptKeys = useKeptDraftKeys();
   /*
     Kept when the officer goes back or leaves the page mid-upload (#4593),
@@ -270,7 +258,7 @@ export function useDocumentUpload(
     folder on screen, and a spent rejection from the last attempt is cleared.
     A folder picked by hand is kept, like the rest of the draft.
   */
-  const openPanel = useCallback(
+  const preparePanel = useCallback(
     (file?: File) => {
       setUploadError(null);
       // What the officer left here, said so in the footer (#4593).
@@ -284,10 +272,23 @@ export function useDocumentUpload(
           : { ...prev, folder: activeFolder || "", autoFolder: !activeFolder };
       });
       if (file) chooseFile(file);
-      uploadDialog.setOpen(true);
     },
-    [activeFolder, chooseFile, uploadDialog, kept],
+    [activeFolder, chooseFile, kept],
   );
+  const openPanel = useCallback(
+    (file?: File, options?: { replace?: boolean }) => {
+      // Already open (Back or a reload landed on it, or a file dropped on
+      // the page around it): nothing to prepare but the dropped file.
+      if (panelOpen) {
+        if (file) chooseFile(file);
+        return;
+      }
+      preparePanel(file);
+      uploadDialog.setOpen(true, options);
+    },
+    [panelOpen, chooseFile, preparePanel, uploadDialog],
+  );
+  useAddressArrival(uploadDialog, () => preparePanel());
   // Back to the panel the page was left with open, through the same door as
   // the toolbar button, so it says the draft was restored.
   const reopenPanel = useCallback(
@@ -295,7 +296,11 @@ export function useDocumentUpload(
     [openPanel, uploadDialog],
   );
   // New's "Upload" (`new-intent.ts`): the panel this page's button opens.
-  useNewIntent(() => openPanel(), gate.allowed && canUpload);
+  // It takes `?new=1`'s place in the address, so Back leaves for New.
+  useNewIntent(
+    () => openPanel(undefined, { replace: true }),
+    gate.allowed && canUpload,
+  );
   useKeptPanel({
     page: "documents",
     form: UPLOAD_DRAFT,
@@ -319,9 +324,9 @@ export function useDocumentUpload(
     // The API refuses an empty Chosen list, and only after the file is in
     // the bucket, so the panel waits for an entry (its field says so).
     if (isEmptyChannelAccessChoice(uploadDraft.whoCanSee ?? null)) return;
-    const inspected = inspectUploadFile("document", file);
+    const inspected = inspectDocumentFile(file);
     if (!inspected.ok) {
-      setUploadError(uploadRejectionDescription(inspected.reason, file.name));
+      setUploadError(inspected.description);
       return;
     }
     setUploadError(null);
@@ -331,20 +336,12 @@ export function useDocumentUpload(
     // before it lands mustn't be offered the same file to upload twice.
     kept.hold();
     try {
-      const signed = await requestUpload.mutateAsync({
-        filename: file.name,
-        content_type: contentType,
-      });
-      const { signedUrl, storagePath } = readSignedUpload(signed);
-
-      await putSignedUpload({
-        signedUrl,
-        body: file,
-        contentType,
-        upsert: true,
-        describeRejection: () =>
-          "The file didn't upload. Check its size and try again.",
-      });
+      const storagePath = await putDocumentFile(file, contentType, () =>
+        requestUpload.mutateAsync({
+          filename: file.name,
+          content_type: contentType,
+        }),
+      );
 
       await confirmUpload.mutateAsync({
         storage_path: storagePath,
@@ -606,7 +603,7 @@ export function UploadDocumentPanel({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NO_FOLDER}>No folder</SelectItem>
+                  <SelectItem value={NO_FOLDER}>{NO_FOLDER_LABEL}</SelectItem>
                   {folders.map((name) => (
                     <SelectItem key={name} value={name}>
                       {name}

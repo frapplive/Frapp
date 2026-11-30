@@ -11,6 +11,7 @@ import {
   MAX_BACKWORK_UPLOAD_BYTES,
   MAX_BACKWORK_UPLOAD_LABEL,
   MAX_COURSE_NICKNAMES,
+  backworkCourseNumber,
   collapseCourseText,
   courseTextTooLong,
   departmentCodeKey,
@@ -47,6 +48,7 @@ import {
   type IStorageProvider,
 } from '#domain/adapters/storage.interface';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { storedFilename } from '#domain/constants/storage';
 import { hasValue } from '#domain/utils/backwork-fill';
 import {
@@ -275,14 +277,23 @@ export class BackworkService {
   }
 
   /**
-   * Deletes a file a row no longer points at, unless another row still does,
-   * and only logs when storage refuses: the row change already stands.
+   * Deletes a file a row no longer points at, unless another row still does
+   * or it lies outside this chapter's folder (a row saved before confirm
+   * checked the prefix could name another chapter's file, which this
+   * chapter's row count can't see), and reports rather than throws when
+   * storage refuses: the row change already stands.
    */
   private async deleteFileIfUnused(
     chapterId: string,
     storagePath: string,
     context: string,
   ) {
+    if (!storagePath.startsWith(`chapters/${chapterId}/backwork/`)) {
+      this.logger.warn(
+        `${context}: kept ${storagePath}, it is outside the chapter backwork folder`,
+      );
+      return;
+    }
     try {
       if (
         (await this.resourceRepo.countByStoragePath(chapterId, storagePath)) > 0
@@ -294,9 +305,14 @@ export class BackworkService {
       }
       await this.storageProvider.deleteFile(BACKWORK_BUCKET, storagePath);
     } catch (error) {
-      this.logger.warn(
-        `${context}: couldn't delete ${storagePath}: ${(error as Error)?.message ?? String(error)}`,
-      );
+      // Reported, not only logged: the row is gone, so nothing in the app
+      // can retry, and an admin may have deleted it to take the file down.
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'backwork-file-delete',
+        message: `${context}: couldn't delete ${storagePath}`,
+        error,
+      });
     }
   }
 
@@ -744,8 +760,11 @@ export class BackworkService {
       title: fields.title ?? null,
       department_id: departmentId,
       // Trimmed like the course key (`lower(btrim(course_number))`), so the
-      // stored number and the course join agree.
-      course_number: fields.course_number?.trim() || null,
+      // stored number and the course join agree, and without the department
+      // code typed in again ("MATH 2010" under MATH is "2010", #5580).
+      course_number:
+        backworkCourseNumber(departmentCode, fields.course_number ?? '') ||
+        null,
       professor_id: professorId,
       year: fields.year ?? null,
       semester: (fields.semester as Semester) ?? null,
@@ -863,11 +882,16 @@ export class BackworkService {
       throw new NotFoundException('Backwork resource not found');
     }
 
-    await this.storageProvider.deleteFile(
-      BACKWORK_BUCKET,
-      resource.storage_path,
-    );
+    // The row first, then its file only if no other row still names it
+    // (#4550): a row confirmed with another resource's path before confirm
+    // refused one in use would otherwise take that resource's file with it
+    // when an admin deletes it. Same order and rule as a draft's delete.
     await this.resourceRepo.delete(id, chapterId);
+    await this.deleteFileIfUnused(
+      chapterId,
+      resource.storage_path,
+      `Backwork delete ${id}`,
+    );
   }
 
   async getDepartments(chapterId: string): Promise<BackworkDepartment[]> {
@@ -927,7 +951,12 @@ export class BackworkService {
     if (!department) {
       throw new NotFoundException('Department not found');
     }
-    const courseNumber = input.course_number.trim();
+    // Stored as files store it (#5580), so a course named from "MATH 2010"
+    // is the course the files under "2010" join.
+    const courseNumber = backworkCourseNumber(
+      department.code,
+      input.course_number,
+    );
     if (!courseNumber) {
       throw new BadRequestException('course_number must not be blank');
     }

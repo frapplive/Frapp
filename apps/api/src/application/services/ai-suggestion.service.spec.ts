@@ -111,6 +111,23 @@ class FakeRepo implements IAiSuggestionRepository {
     },
   );
 
+  findKeyed = jest.fn(
+    async (
+      chapterId: string,
+      source: { type: string; id: string },
+      kind: string,
+      dedupeKey: string,
+    ) =>
+      this.rows.find(
+        (r) =>
+          r.chapter_id === chapterId &&
+          r.source_type === source.type &&
+          r.source_id === source.id &&
+          r.kind === kind &&
+          r.dedupe_key === dedupeKey,
+      ) ?? null,
+  );
+
   listKeyedForSource = jest.fn(
     async (
       chapterId: string,

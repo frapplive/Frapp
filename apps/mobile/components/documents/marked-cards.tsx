@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 import { SignetTokens } from "@repo/theme/signet";
 import { formatDay } from "@repo/formatting";
-import type { MarkedItem } from "@repo/hooks/document-library";
+import { isDriveCopy, type MarkedItem } from "@repo/hooks/document-library";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { pageSurfaces } from "@/lib/surfaces";
 import { useChapterBranding } from "@/lib/chapter-branding";
@@ -16,7 +16,7 @@ import {
   type DocumentFolder,
   type MobileDocument,
 } from "@/lib/more/documents";
-import { StarGlyph } from "./document-glyphs";
+import { DriveGlyph, StarGlyph } from "./document-glyphs";
 import { LIMITED_LABEL, LimitedMark } from "./limited-mark";
 
 /** A pinned or starred thing on s12: a folder, or a single file (#3934). */
@@ -54,8 +54,8 @@ export function MarkedCards({
   openingId: string | null;
   /** Files being deleted: their cards take no press, as their rows don't. */
   deletingIds: ReadonlySet<string>;
-  /** The long press's spoken name, matched to what the viewer may do. */
-  actionsLabel: string;
+  /** Each card's long press, spoken: what the viewer may do to that item (#5563). */
+  actionsLabel: (item: MarkedCardItem) => string;
   onOpenFolder: (name: string) => void;
   onOpenDocument: (doc: MobileDocument) => void;
   onActions: (item: MarkedCardItem) => void;
@@ -124,7 +124,7 @@ function CardList({
   isLimited: (item: MarkedCardItem) => boolean;
   openingId: string | null;
   deletingIds: ReadonlySet<string>;
-  actionsLabel: string;
+  actionsLabel: (item: MarkedCardItem) => string;
   onOpenFolder: (name: string) => void;
   onOpenDocument: (doc: MobileDocument) => void;
   onActions: (item: MarkedCardItem) => void;
@@ -141,7 +141,7 @@ function CardList({
           item.kind === "folder" ? `f:${item.folder.id}` : `d:${item.doc.id}`;
         /*
           A folder card reads the folder's own name and says where it sits,
-          as web's cards and the folder chips do (#5337): a synced folder's
+          as web's cards do (#5337): a synced folder's
           whole path would truncate before its own name.
         */
         const card =
@@ -208,7 +208,7 @@ function CardList({
             accessibilityActions={
               deleting
                 ? undefined
-                : [{ name: "longpress", label: actionsLabel }]
+                : [{ name: "longpress", label: actionsLabel(item) }]
             }
             onAccessibilityAction={(event) => {
               if (!deleting && event.nativeEvent.actionName === "longpress") {
@@ -251,6 +251,10 @@ function CardList({
                 color={tokens.color.text.mutedForeground}
                 size={16}
               />
+            ) : null}
+            {/* Drive's mark, as the file's row wears it (#6055). */}
+            {item.kind === "document" && isDriveCopy(item.doc) ? (
+              <DriveGlyph size={16} />
             ) : null}
             {starred ? <StarGlyph color={accent} on size={16} /> : null}
           </PressableRow>

@@ -159,15 +159,15 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "Remove members",
     "Remove a member from the chapter.",
   ),
-  // Groups (#4076) carry no permissions, so keeping one current needs less
-  // trust than `roles:manage`: a house manager can keep "Third floor" right.
+  // Chat timeouts (#6006; Paul's go, relayed by Shawn, 2026-11-25): a
+  // permission of its own rather than `channels:manage`, so a chapter can
+  // hand moderation to someone who shouldn't edit channels.
   chapterPermission(
-    "groups:manage",
+    "members:timeout",
     "members",
-    "Manage groups",
-    "Create, rename and delete groups like Third floor or Live-ins, choose who is in them, and choose which can be pinged.",
+    "Time out members",
+    "Stop a member ranked below them from posting or reacting in channels for up to a week. DMs aren't affected.",
   ),
-
   chapterPermission(
     "channels:create",
     "chat",
@@ -179,6 +179,14 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "chat",
     "Manage channels and pins",
     "Edit and delete channels, pin messages, close anyone's poll, and set who can use a channel.",
+  ),
+  // Photos (#6263, `spec/behavior/photos.md`): any member makes an album and
+  // adds photos; this edits anyone's album, as its creator can their own.
+  chapterPermission(
+    "albums:manage",
+    "chat",
+    "Manage photo albums",
+    "Rename any album, change its cover, remove its photos and delete it.",
   ),
   chapterPermission(
     "alumni:post",
@@ -475,7 +483,8 @@ export const COUNCIL_SHARED_PERMISSIONS: ReadonlySet<string> = new Set([
   "members:view",
   "members:invite",
   "members:remove",
-  "groups:manage",
+  // Chat timeouts (#6006): a council's channels are chat like a chapter's.
+  "members:timeout",
   "channels:create",
   "channels:manage",
   "events:create",

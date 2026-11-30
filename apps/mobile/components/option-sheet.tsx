@@ -18,6 +18,7 @@ import {
   SHEET_STACK_BEHAVIOR,
   useSheetBackgroundStyle,
   useSheetClose,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
 
@@ -133,6 +134,7 @@ export const OptionSheet = forwardRef<
   const insets = useSafeAreaInsets();
   const styles = createStyles(tokens);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const fits = fitsContent(options);
   const bottomPad = { paddingBottom: insets.bottom + tokens.spacing.md };
   const [query, setQuery] = useState("");
@@ -152,7 +154,9 @@ export const OptionSheet = forwardRef<
       : option.value === selected;
     const row = (
       <Pressable
-        key={option.value ?? "any"}
+        // Prefixed, so a value that reads "any" (a folder a chapter named
+        // so) can't share the none row's key.
+        key={option.value === null ? "none" : `value:${option.value}`}
         accessibilityRole={many ? "checkbox" : "radio"}
         accessibilityState={{ checked: on }}
         accessibilityLabel={option.accessibilityLabel ?? option.label}
@@ -202,6 +206,7 @@ export const OptionSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       {...pickSheetSizing(fits)}
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}

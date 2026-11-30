@@ -47,10 +47,12 @@ import {
   SheetBackToClose,
   useSheetClose,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { WhoPickerSheet } from "@/components/tasks/who-picker-sheet";
 import { DueDateField } from "@/components/tasks/due-date-field";
 import { DueTimeField } from "@/components/tasks/due-time-field";
+import { FixedDeadlineRow } from "@/components/tasks/fixed-deadline-row";
 import { SubtaskDraftField } from "@/components/tasks/subtask-draft-field";
 import { TaskPhotoPicker } from "@/components/tasks/task-photos";
 import { TaskRepeatField } from "@/components/tasks/repeat-field";
@@ -239,6 +241,8 @@ type KeptTask = {
   repeat?: RepeatDraft;
   /** The tier, role or group it is from (#5473); absent before From. */
   followedBy?: string | null;
+  /** Fixed deadline (#6096); absent in a draft kept before it. */
+  fixedDeadline?: boolean;
 };
 
 /** Who a kept draft holds, read from a draft kept before `who` too. */
@@ -270,7 +274,26 @@ export interface TaskSuggestionSeed {
    * error, whose refusal codes the sheet puts into words.
    */
   accept: (task: ValidatedNewTask) => Promise<void>;
+  /**
+   * Members only, one or several each getting a copy: no roles, groups,
+   * Everyone or up for grabs. An action item with no suggestion waiting
+   * (#6178), whose route takes members.
+   */
+  peopleOnly?: boolean;
+  /**
+   * A day, with no time of day and no subtasks: the route an action item
+   * with no suggestion waiting goes to takes neither (#6178).
+   */
+  dayOnly?: boolean;
+  /**
+   * The words for a refusal `accept` rejects with, in place of a suggestion's
+   * own (`aiSuggestionRefusalLine`): an action item's route answers with its
+   * own codes (#6178).
+   */
+  refusalLine?: (code: string | null | undefined) => string | null;
 }
+
+const NOBODY_MARKED: ReadonlySet<string> = new Set();
 
 export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
   function NewTaskSheet(
@@ -292,6 +315,7 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
     const { accent } = brand;
     const styles = createStyles(tokens, brand);
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const pickerRef = useRef<BottomSheetModal>(null);
     const closeSheet = useSheetClose(ref);
     // Its hosts (the composer among them) dismiss it on a blur or a channel
@@ -390,6 +414,10 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
         prefill?.followedBy ??
         null,
     );
+    // Fixed deadline (#6096): no extensions, urgent to its assignee.
+    const [fixedDeadline, setFixedDeadline] = useState(
+      () => opening?.fixedDeadline ?? prefill?.fixedDeadline ?? false,
+    );
     const kept = useKeptSheetDraft<KeptTask>(
       keptName,
       {
@@ -404,6 +432,7 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
         pickedPhotos,
         repeat,
         followedBy,
+        fixedDeadline,
       },
       JSON.stringify([
         title,
@@ -417,6 +446,7 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
         pickedPhotos.map(({ image }) => image.uri),
         repeat,
         followedBy,
+        fixedDeadline,
       ]),
       opening,
     );
@@ -545,9 +575,17 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
         : null;
     const sentFollower =
       fromOffered && !upForGrabs && !repeating ? ownFollower : null;
-    const body = withFollower(
-      withRepeat(validateNewTask(draft, at), repeatRule),
-      sentFollower,
+    // Only from the Tasks screen's own create, on a dated task for someone:
+    // a chat card and a minutes suggestion send through routes that carry
+    // none, and a task up for grabs has none.
+    const fixedOffered =
+      !suggestion && !postToChannel && !upForGrabs && dueDate !== null;
+    const body = withFixedDeadline(
+      withFollower(
+        withRepeat(validateNewTask(draft, at), repeatRule),
+        sentFollower,
+      ),
+      fixedOffered && fixedDeadline,
     );
     const timePassed =
       dueDate !== null && dueTimePassed({ dueDate, dueTime }, at);
@@ -571,6 +609,7 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
       setRepeat(noTaskRepeatDraft());
       setRepeatOpen(false);
       setFollowedBy(null);
+      setFixedDeadline(false);
     }, [clearKept]);
 
     /** Add photos from the library, several at once, up to the room left. */
@@ -684,7 +723,9 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
               setPosting(false);
               // Decided by someone else, expired, or its minutes changed:
               // asking again can't work, so the reason takes the button.
-              const line = aiSuggestionRefusalLine(codeOf(error));
+              const line = (suggestion.refusalLine ?? aiSuggestionRefusalLine)(
+                codeOf(error),
+              );
               if (line && isSameVisit(sentFrom)) {
                 sending.current = false;
                 setRefusal(line);
@@ -854,6 +895,7 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
         <BottomSheetModal
           ref={modalRef}
           stackBehavior={SHEET_STACK_BEHAVIOR}
+          topInset={sheetTopInset}
           enableDynamicSizing
           keyboardBehavior="interactive"
           backgroundStyle={backgroundStyle}
@@ -952,7 +994,7 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
               accessibilityLabel="Due date"
             />
 
-            {dueDate ? (
+            {dueDate && !suggestion?.dayOnly ? (
               <View style={styles.field}>
                 <DueTimeField
                   value={dueTime}
@@ -961,6 +1003,15 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
                   onChange={setDueTime}
                 />
               </View>
+            ) : null}
+
+            {fixedOffered ? (
+              <FixedDeadlineRow
+                value={fixedDeadline}
+                onChange={setFixedDeadline}
+                disabled={pending}
+                style={styles.field}
+              />
             ) : null}
 
             {showRepeat ? (
@@ -989,14 +1040,16 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
               </Text>
             ) : null}
 
-            <SubtaskDraftField
-              items={subtasks}
-              onChange={setSubtasks}
-              text={subtaskText}
-              onTextChange={setSubtaskText}
-              disabled={pending}
-              fieldStyle={styles.field}
-            />
+            {suggestion?.dayOnly ? null : (
+              <SubtaskDraftField
+                items={subtasks}
+                onChange={setSubtasks}
+                text={subtaskText}
+                onTextChange={setSubtaskText}
+                disabled={pending}
+                fieldStyle={styles.field}
+              />
+            )}
 
             {/* Photos of what the job is, and what Mark done needs (#4635),
               the way Google Classroom and Canvas set what a submission takes.
@@ -1108,11 +1161,30 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
           people={whoRead.people}
           sets={whoRead.sets}
           single={!offerGroups}
+          // People only (#6178): ticks and one Done, as Add people.
+          add={
+            suggestion?.peopleOnly
+              ? {
+                  marked: NOBODY_MARKED,
+                  alreadyNote: "",
+                  label: () => "Done",
+                  onAdd: () => {},
+                }
+              : undefined
+          }
         />
       </>
     );
   },
 );
+
+/** The validated task with a fixed deadline (#6096), sent only when on. */
+function withFixedDeadline(
+  task: ValidatedNewTask | null,
+  fixed: boolean,
+): ValidatedNewTask | null {
+  return task && fixed ? { ...task, fixed_deadline: true } : task;
+}
 
 /** The validated task with its From (#5473), when it has one. */
 function withFollower(

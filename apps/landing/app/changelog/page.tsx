@@ -4,6 +4,7 @@ import {
   formatReleaseNoteDate,
   releaseNoteGroups,
 } from "@repo/validation";
+import { ReleaseNoteChangeCard } from "../../components/changelog/release-note-change-card";
 import { SitePage } from "../../components/site-page";
 import { routeMetadata } from "../../lib/route-metadata";
 
@@ -21,7 +22,9 @@ export const metadata: Metadata = routeMetadata({
  * apps cannot disagree. Entries are written there, never here; how to write
  * one is the comment at the top of `packages/validation/src/release-notes.ts`.
  * An entry split by place lists its lines for both first, then a Web and a
- * Mobile subheading, as the apps do (`releaseNoteGroups`).
+ * Mobile subheading, as the apps do (`releaseNoteGroups`). Each line is its own
+ * card led by its area's glyph (`ReleaseNoteChangeCard`, #6278), the card the
+ * apps' What's new draws, never a bulleted list.
  *
  * Built at deploy time like the rest of the site, so a new entry appears here
  * on the next landing deploy after it merges.
@@ -54,13 +57,13 @@ export default function ChangelogPage() {
                 {releaseNoteGroups(note).map((group) => (
                   <section key={group.place} className="mt-4">
                     {group.label ? (
-                      <h3 className="mb-2 text-caption font-medium text-foreground">
+                      <h3 className="mb-3 text-caption font-medium text-foreground">
                         {group.label}
                       </h3>
                     ) : null}
-                    <ul className="list-disc space-y-2 pl-5 text-body text-muted-foreground marker:text-border">
+                    <ul className="space-y-2">
                       {group.lines.map((change) => (
-                        <li key={change}>{change}</li>
+                        <ReleaseNoteChangeCard key={change} line={change} />
                       ))}
                     </ul>
                   </section>

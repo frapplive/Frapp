@@ -6,7 +6,7 @@ import { DOCUMENT_FOLDER_PATH_SEPARATOR as FOLDER_PATH_SEPARATOR } from "@repo/v
  * Folders don't nest in the data: a chapter's folders are one flat list, and
  * Google Drive sync names a subfolder by its path ("Chapter files / Rush /
  * 2024", `chapter-docs.md` § Google Drive folder). This reads that list as a
- * tree for the folder rail on web and the folder chips on the phone, so a
+ * tree for the folder rail on web and the phone's Folder filter, so a
  * synced Drive tree reads the way it does in Drive, without changing what is
  * stored, who can see what, or which files a folder holds.
  *
@@ -187,37 +187,6 @@ export function liftMarkedFolders<F extends { name: string }>(
   const byIndex = (a: FolderTreeNode<F>, b: FolderTreeNode<F>) =>
     a.index - b.index;
   return { pinned: pinned.sort(byIndex), starred: starred.sort(byIndex), rest };
-}
-
-/**
- * One level of the tree, for the phone's folder chips (#5337), which show a
- * level at a time and step in and out of folders, as the Files app and Google
- * Drive's phone app walk a tree, rather than indenting a sideways row.
- *
- * `forest` is what the chips draw at the top (pinned, starred, then the rest,
- * from {@link liftMarkedFolders}). With `selected` a folder that holds others,
- * the level is that folder; with a folder that holds none, the level is the
- * folder it sits in, so its siblings stay in reach. `level` is `null` at the
- * top. `up` is the folder one level out, the chip that steps back (`null`
- * for the top, where the step back is All).
- */
-export function folderLevel<F extends { name: string }>(
-  forest: readonly FolderTreeNode<F>[],
-  selected: string | null,
-): {
-  level: FolderTreeNode<F> | null;
-  up: FolderTreeNode<F> | null;
-  items: readonly FolderTreeNode<F>[];
-} {
-  const top = { level: null, up: null, items: forest };
-  if (selected === null) return top;
-  const path = pathTo(forest, selected);
-  if (!path) return top;
-  const node = path[path.length - 1]!;
-  const levelAt = node.children.length > 0 ? path.length - 1 : path.length - 2;
-  const level = path[levelAt];
-  if (!level) return top;
-  return { level, up: path[levelAt - 1] ?? null, items: level.children };
 }
 
 /**

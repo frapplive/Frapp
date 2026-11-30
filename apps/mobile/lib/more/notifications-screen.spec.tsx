@@ -122,6 +122,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 import { signetDarkTokens } from "@repo/theme/signet";
 import { InlineNote } from "@/components/inline-note";
+import { PlaceEmptyState } from "@/components/place-empty-state";
+import { EMPTY_STATE_HUE } from "@/lib/more/destination-hue";
+import { NOTIFICATIONS_EMPTY_COPY } from "@repo/hooks/notification-rows";
 import NotificationsScreen, {
   NotificationListRow,
 } from "@/app/(app)/notifications";
@@ -162,16 +165,16 @@ describe("Notifications clock (#2101)", () => {
   it("moves a row from TODAY to EARLIER at midnight while the screen is up", () => {
     const tree = render();
     expect(screenText(tree)).toContain("Dues reminder");
-    expect(screenText(tree)).toContain("TODAY");
-    expect(screenText(tree)).not.toContain("EARLIER");
+    expect(screenText(tree).split("\n")).toContain("Today");
+    expect(screenText(tree).split("\n")).not.toContain("Earlier");
 
     // Past midnight, on the clock's own tick: no remount, no refetch.
     act(() => {
       vi.advanceTimersByTime(90_000);
     });
 
-    expect(screenText(tree)).toContain("EARLIER");
-    expect(screenText(tree)).not.toContain("TODAY");
+    expect(screenText(tree).split("\n")).toContain("Earlier");
+    expect(screenText(tree).split("\n")).not.toContain("Today");
   });
 });
 
@@ -213,7 +216,7 @@ describe("Notifications row target", () => {
     data: { target: { screen: target } },
   });
 
-  it("pushes the screen each target names, the task board included (#4610)", () => {
+  it("opens the screen each target names, a task's on Activity (#5948)", () => {
     inbox.data = [read("n-tasks", "tasks"), read("n-dues", "billing")];
     const router = vi.mocked(useRouter)();
     vi.mocked(router.push).mockClear();
@@ -227,8 +230,8 @@ describe("Notifications row target", () => {
       );
 
     act(() => row("About tasks").props.onPress());
-    expect(router.push).toHaveBeenCalledWith("/tasks");
-    expect(router.dismissTo).not.toHaveBeenCalled();
+    // Activity is a tab: the inbox goes back down to it, never stacks it.
+    expect(router.dismissTo).toHaveBeenCalledWith("/activity");
 
     act(() => row("About billing").props.onPress());
     expect(router.push).toHaveBeenCalledWith("/dues");
@@ -305,13 +308,17 @@ describe("Notifications empty inbox", () => {
     inbox.data = null;
   });
 
-  it("says it in one line, with nothing under it", () => {
+  it("says what will show up there, with no action to take (#5574)", () => {
     inbox.data = [];
     const tree = render();
-    const empty = tree.root.findByType(InlineNote);
+    const empty = tree.root.findByType(PlaceEmptyState);
 
-    expect(empty.props.children).toBe("You're all caught up.");
+    expect(empty.props.title).toBe(NOTIFICATIONS_EMPTY_COPY.title);
+    expect(empty.props.body).toBe(NOTIFICATIONS_EMPTY_COPY.body);
+    expect(empty.props.hue).toBe(EMPTY_STATE_HUE.notifications);
     expect(empty.props.action).toBeUndefined();
+    // Not the done state's line: there is nothing to be caught up on.
+    expect(tree.root.findAllByType(InlineNote)).toHaveLength(0);
   });
 });
 
@@ -742,6 +749,41 @@ describe("Notifications: Unread / All (#3948)", () => {
       tree.root.findAll((node) => node.props.accessibilityRole === "tablist")
         .length,
     ).toBeGreaterThan(0);
+  });
+
+  it("says what will show up, with no views, once Unread's history empties (#5574)", () => {
+    inbox.data = [
+      {
+        id: "unread-1",
+        title: "Dues reminder",
+        body: null,
+        created_at: CREATED_AT.toISOString(),
+        read_at: null,
+        data: null,
+      },
+    ];
+    const tree = render();
+    const unread = tree.root.find(
+      (node) =>
+        node.props.accessibilityRole === "tab" &&
+        node.props.accessibilityLabel === "Unread" &&
+        typeof node.props.onPress === "function",
+    );
+    act(() => unread.props.onPress());
+    // Cleared on another device: the history itself is empty now.
+    inbox.data = [];
+    act(() =>
+      tree.update(
+        <FrappThemeProvider>
+          <NotificationsScreen />
+        </FrappThemeProvider>,
+      ),
+    );
+    expect(tree.root.findAllByType(PlaceEmptyState)).toHaveLength(1);
+    expect(screenText(tree)).not.toContain("You're all caught up.");
+    expect(
+      tree.root.findAll((node) => node.props.accessibilityRole === "tablist"),
+    ).toHaveLength(0);
   });
 
   it("draws a conversation as one row that says, and speaks, how many", () => {

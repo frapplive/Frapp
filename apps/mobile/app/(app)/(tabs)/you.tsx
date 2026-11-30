@@ -8,8 +8,8 @@ import {
   useEvents,
   useHiddenUnsetFeatures,
   useInvoices,
+  useLeaderboard,
   useListChapters,
-
   useMyPermissions,
   useMyProfileStats,
   useNowDate,
@@ -46,6 +46,8 @@ import {
 } from "@/components/profile/edit-profile-sheet";
 import { ErrorState } from "@/components/state-block";
 import { StandingCards } from "@/components/activity/standing-cards";
+import { PointsSummaryLine } from "@/components/tasks/points-summary-line";
+import { selectHouseRank } from "@/lib/tasks/points-card";
 import {
   PointsLabel,
   ProfileDetails,
@@ -60,7 +62,7 @@ import {
   destinationHue,
   type YouDestination,
 } from "@/lib/more/destination-hue";
-import { selectEventRows } from "@/lib/events/select";
+import { selectHostableEvent } from "@/lib/events/select";
 import { useRushEntry } from "@/lib/rush/rush-entry";
 import { selectViewerProfile } from "@/lib/more/profile";
 import {
@@ -68,9 +70,7 @@ import {
   selectInvoiceRows,
   selectNextDueInvoice,
 } from "@/lib/dues/invoices";
-import {
-
-} from "@/lib/study/format";
+import {} from "@/lib/study/format";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
@@ -223,8 +223,8 @@ function YouScreen() {
     !hiddenFeatures.has("documents") || !!moduleGate?.("meetings");
 
   // s22 takes an `eventId`, so the row resolves one rather than leading
-  // nowhere. `selectEventRows` already returns upcoming-plus-still-checkable-in,
-  // soonest first, so the head of that list is the event an officer would host.
+  // nowhere: the soonest upcoming or still checkable-in event that takes
+  // attendance (`selectHostableEvent`).
   const eventsQuery = useEvents();
   // `now` ticks rather than being read once inside the memo below: React
   // Query's structural sharing keeps `data` referentially stable across a
@@ -234,7 +234,7 @@ function YouScreen() {
 
   const nextEvent = useMemo(() => {
     if (!canHost) return null;
-    return selectEventRows(eventsQuery.data, now)[0] ?? null;
+    return selectHostableEvent(eventsQuery.data, now);
   }, [canHost, eventsQuery.data, now]);
 
   // The Dues row's trailing status reads the viewer's own invoices.
@@ -263,6 +263,20 @@ function YouScreen() {
     stats.visible &&
     (stats.pointsFailed || (stats.points !== null && stats.points !== 0));
 
+  // The house rank, "#3 of 42 in the house" (#5948): the Tasks screen's
+  // points line until it folded into Activity. Under the profile's head,
+  // over the standing it belongs with; the semester's points are already on
+  // This semester's gauge and the all-time balance at the top right, so the
+  // line says only the rank. Read only where the gauges are.
+  const semesterOn = pointsOn && stats.visible && stats.hasChapter;
+  const semesterBoard = useLeaderboard("semester", undefined, {
+    enabled: semesterOn,
+  });
+  const houseRank = useMemo(
+    () => selectHouseRank(semesterBoard.data, viewerUserId),
+    [semesterBoard.data, viewerUserId],
+  );
+
   const duesDue = useMemo(() => {
     if (!invoicesQuery.data || !viewerUserId) return null;
     const next = selectNextDueInvoice(
@@ -285,6 +299,10 @@ function YouScreen() {
       }
     >
       <YouHead you={you} />
+
+      {semesterOn ? (
+        <PointsSummaryLine summary={null} rank={houseRank} />
+      ) : null}
 
       {/* Last week and This semester (#5779): only with a chapter, whose
           reads they are. Each gauge is the door to what is behind its number

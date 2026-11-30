@@ -1,4 +1,5 @@
 import { Throttle } from '@nestjs/throttler';
+import { CHAT_HINT_HOURLY_MAX } from '@repo/validation';
 
 /**
  * Per-route rate-limit profiles for endpoints that cost real money or fan out
@@ -78,3 +79,12 @@ export const ThrottlePublicTokenRead = () =>
  */
 export const ThrottlePersonalNudge = () =>
   Throttle({ write: { limit: 3, ttl: 60 * MINUTE_MS } });
+
+/**
+ * A chat hint (#6296): at most 20 an hour per member, the same number the
+ * spec gives (`CHAT_HINT_HOURLY_MAX`). Clients ask only for a message the
+ * shared gate passed, so a member chatting about plans stays well under it;
+ * past it, a hint is simply not shown.
+ */
+export const ThrottleChatHint = () =>
+  Throttle({ write: { limit: CHAT_HINT_HOURLY_MAX, ttl: 60 * MINUTE_MS } });

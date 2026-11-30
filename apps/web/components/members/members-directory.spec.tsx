@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, it, expect, beforeEach, vi } from "vitest";
+import { setAddress } from "@/tests/address-search-params";
 import { networkMock } from "@/tests/network";
 
 /**
@@ -71,13 +72,90 @@ const MEMBERS = [
 ];
 
 /** Opens a toolbar chip by its accessible name and picks one of its rows. */
-async function pick(
-  user: ReturnType<typeof userEvent.setup>,
-  chip: string | RegExp,
-  option: string,
-) {
+type User = ReturnType<typeof userEvent.setup>;
+
+/** The toolbar's one Filter button (#5739). */
+const filterButton = () =>
+  screen.getByRole("button", { name: /^Filter members/ });
+
+/** A row of the open Filter menu: its label, then its current value. */
+const filterRow = (row: string) =>
+  screen.queryByRole("menuitem", { name: new RegExp(`^${row}`) });
+
+/**
+ * Ticks every member on the page: a row first, since the select-all lives in
+ * the selection bar that appears once a row is ticked (#5577), then it.
+ */
+async function selectWholePage(user: User) {
+  const [first] = screen.getAllByRole("checkbox", { name: /^Select (?!all)/ });
+  await user.click(first!);
+  const all = screen.getByRole("checkbox", {
+    name: /select all members on this page/i,
+  });
+  if (!(all as HTMLInputElement).checked) await user.click(all);
+}
+
+async function openFilterMenu(user: User) {
+  if (screen.queryAllByRole("menu").length === 0) {
+    await user.click(filterButton());
+  }
+}
+
+async function closeFilterMenu(user: User) {
+  for (let i = 0; i < 3 && screen.queryAllByRole("menu").length > 0; i++) {
+    await user.keyboard("{Escape}");
+  }
+}
+
+/** Opens a row's options in the Filter menu. */
+async function openFilterRow(user: User, row: string) {
+  await openFilterMenu(user);
+  const item = filterRow(row);
+  if (!item) throw new Error(`No "${row}" row in the Filter menu`);
+  // The keyboard path: a pointer that leaves the row for its side list can
+  // close the list first in jsdom.
+  item.focus();
+  await user.keyboard("{ArrowRight}");
+}
+
+/** Picks one of a Filter menu row's options; picking closes the menu. */
+async function pick(user: User, row: string, option: string) {
+  await openFilterRow(user, row);
+  await user.click(await screen.findByRole("menuitemradio", { name: option }));
+  await closeFilterMenu(user);
+}
+
+/** Picks from the bulk bar's Assign role chip. */
+async function pickChip(user: User, chip: string, option: string) {
   await user.click(screen.getByRole("button", { name: chip }));
   await user.click(await screen.findByRole("menuitem", { name: option }));
+}
+
+/** A row's options, in order; the menu closes again. */
+async function rowOptions(user: User, row: string): Promise<string[]> {
+  await openFilterRow(user, row);
+  const options = (await screen.findAllByRole("menuitemradio")).map(
+    (item) => item.textContent ?? "",
+  );
+  await closeFilterMenu(user);
+  return options;
+}
+
+/** Whether the Filter menu has this row; the menu closes again. */
+async function hasFilterRow(user: User, row: string): Promise<boolean> {
+  await openFilterMenu(user);
+  const has = filterRow(row) !== null;
+  await closeFilterMenu(user);
+  return has;
+}
+
+/** The value a row shows beside its label; the menu closes again. */
+async function rowValue(user: User, row: string): Promise<string> {
+  await openFilterMenu(user);
+  const item = filterRow(row);
+  const value = item?.querySelectorAll("span")[1]?.textContent ?? "";
+  await closeFilterMenu(user);
+  return value;
 }
 
 const membersRead = read(MEMBERS);
@@ -139,6 +217,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     // The List/Grid pick is kept per viewer (#4175).
     useViewerUserId: () => "viewer-1",
     useMembers: () => membersRead,
+    // A member= the roster lacks is looked for among the alumni (#6046).
+    useAlumni: () => ({ data: [], isFetching: false }),
     useMemberSearch: (q: string) => (q ? searchRead : membersRead),
     useRoles: () => rolesRead,
     useRoleTiers: () => tiersRead,
@@ -205,15 +285,15 @@ const standings = vi.hoisted(() => ({
   refetch: vi.fn(),
 }));
 const modules = vi.hoisted(() => ({ off: new Set<string>() }));
-const search = vi.hoisted(() => ({ value: "" }));
 vi.mock("@/lib/hooks/use-chapter-module-gate", () => ({
   useChapterModuleGateState: () => ({
     status: "ready",
     isModuleEnabled: (key: string) => !modules.off.has(key),
   }),
 }));
-vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(search.value),
+vi.mock("next/navigation", async () => ({
+  useSearchParams: (await import("@/tests/address-search-params"))
+    .useAddressSearchParams,
 }));
 
 const customLines = vi.hoisted(() => ({ value: {} as Record<string, string> }));
@@ -225,6 +305,13 @@ vi.mock("@/lib/providers/chapter-presence-provider", () => ({
   }),
 }));
 
+// jsdom measures every box at 0, so the page reads as wide unless a test
+// says the pane is narrow (`useIsNarrow`), as Recruitment's spec does.
+const narrowPane = vi.hoisted(() => ({ current: null as boolean | null }));
+vi.mock("@/lib/use-is-narrow", () => ({
+  useIsNarrow: () => [() => undefined, narrowPane.current],
+}));
+
 vi.mock("@/lib/hooks/use-toast", () => ({
   useToast: () => ({ toast: vi.fn() }),
 }));
@@ -232,8 +319,9 @@ vi.mock("@/lib/hooks/use-toast", () => ({
 /**
  * Stubbed because it fires six invite hooks this file's `@repo/hooks` mock has
  * no business knowing about. What matters here is only that the trigger sits in
- * the toolbar row, above the list *and* above every empty state — which is what
- * lets those states carry no CTA of their own.
+ * the header's actions, above the list *and* above every empty state — which is
+ * what lets those states carry no CTA of their own — and only for a viewer
+ * holding `members:invite` (#2170).
  */
 vi.mock("@/components/members/invite-member-dialog", () => ({
   InviteMemberDialog: ({ trigger }: { trigger: React.ReactNode }) => (
@@ -298,6 +386,7 @@ import { cardFilledContainers } from "@/tests/card-surfaces";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  narrowPane.current = null;
   mockOffline.value = false;
   Object.assign(membersRead, read(MEMBERS));
   Object.assign(searchRead, read([]));
@@ -311,7 +400,7 @@ beforeEach(() => {
   standings.isError = false;
   standings.refetch.mockClear();
   modules.off = new Set();
-  search.value = "";
+  setAddress("/members");
   phoneReachRead.value = null;
   tenant.council = false;
   permissionsRead.data = { permissions: [] };
@@ -344,10 +433,10 @@ describe("Directory on the greenfield shell", () => {
     ).toBeNull();
   });
 
-  it("keeps the row at 36px on a pointer and 44px on touch", () => {
+  it("keeps the row at the List row step on a pointer and 44px on touch", () => {
     const { container } = render(<MembersDirectory />);
     const row = container.querySelector("li");
-    expect(row?.className).toContain("min-h-9");
+    expect(row?.className).toContain("min-h-control-list-row");
     // §2's touch floor, via the carve-out `compactControlClassName` uses.
     expect(row?.className).toContain("pointer-coarse:min-h-11");
   });
@@ -371,11 +460,8 @@ describe("Directory on the greenfield shell", () => {
   it("filters by group, offering only groups with someone in them (2026-11-19)", async () => {
     const user = userEvent.setup();
     render(<MembersDirectory />);
-    await user.click(screen.getByRole("button", { name: /^Group/ }));
-    expect(
-      (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
-    ).toEqual(["Any group", "In house"]);
-    await user.click(screen.getByRole("menuitem", { name: "In house" }));
+    expect(await rowOptions(user, "Group")).toEqual(["Any group", "In house"]);
+    await pick(user, "Group", "In house");
     expect(
       screen.getByRole("button", { name: /^Ada Lovelace,/ }),
     ).toBeInTheDocument();
@@ -410,6 +496,38 @@ describe("Directory on the greenfield shell", () => {
       "data-user-id",
       "u-1",
     );
+  });
+
+  it("puts the open member in the address with View profile's push (#6046)", async () => {
+    const user = userEvent.setup();
+    render(<MembersDirectory />);
+    await user.click(screen.getByRole("button", { name: /^Ada Lovelace,/ }));
+    const push = vi.spyOn(window.history, "pushState");
+    await user.click(screen.getByRole("button", { name: "View profile" }));
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe("?member=u-1");
+    push.mockRestore();
+  });
+
+  it("opens the member a link names, and says one who isn't here is gone (#6046)", async () => {
+    setAddress("/members?member=u-1");
+    const { unmount } = render(<MembersDirectory />);
+    expect(screen.getByTestId("detail-sheet")).toHaveAttribute(
+      "data-user-id",
+      "u-1",
+    );
+    unmount();
+
+    membersRead.refetch = vi.fn(() => Promise.resolve());
+    setAddress("/members?member=nobody");
+    render(<MembersDirectory />);
+    expect(
+      await screen.findByText(/That member isn't in the directory/),
+    ).toBeInTheDocument();
+    // Read again once before it is called gone.
+    expect(membersRead.refetch).toHaveBeenCalledTimes(1);
+    // The id is replaced away in an effect after the note draws.
+    await waitFor(() => expect(window.location.search).toBe(""));
   });
 
   it("drops an absent field from the meta line instead of rendering an em dash", () => {
@@ -493,16 +611,23 @@ describe("Directory on the greenfield shell", () => {
     const user = userEvent.setup();
 
     Object.assign(membersRead, read([]));
+    permissionsRead.data = { permissions: ["members:invite"] };
     const { unmount } = render(<MembersDirectory />);
     expect(screen.getByText("No actives yet.")).toBeInTheDocument();
-    // The line carries no CTA because the toolbar row above it still does.
+    // The line carries no CTA because the header's actions above it still do:
+    // Invite, a compact glyph (#5577).
     expect(screen.getByTestId("invite-trigger")).toBeInTheDocument();
     expect(
-      within(
-        screen.getByRole("heading", { name: "Actives" }).closest("section")!,
-      ).queryByRole("button", { name: /invite/i }),
-    ).not.toBeNull();
+      screen.getByRole("button", { name: "Invite members" }),
+    ).toBeInTheDocument();
     unmount();
+    permissionsRead.data = { permissions: [] };
+
+    // A member who can't invite gets no Invite, and no invites read (#2170).
+    Object.assign(membersRead, read([]));
+    const { unmount: unmountMember } = render(<MembersDirectory />);
+    expect(screen.queryByTestId("invite-trigger")).toBeNull();
+    unmountMember();
 
     // A filter that matches nothing is not a claim about the roster.
     Object.assign(membersRead, read(MEMBERS));
@@ -516,12 +641,12 @@ describe("Directory on the greenfield shell", () => {
     // The line offers the way back, and the way back is every filter.
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(screen.queryByText(/No actives match/)).toBeNull();
-    // An unset chip is named by its label alone; a set one names its value.
-    expect(screen.getByRole("button", { name: "Status" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Role" })).toBeInTheDocument();
+    // No filter is on: no applied chips, and Filter counts nothing.
+    expect(screen.queryByRole("group", { name: "Filters on" })).toBeNull();
+    expect(filterButton()).toHaveAccessibleName("Filter members");
   });
 
-  it("offers the Phone app filter only when the server sends the whole chapter's reach", () => {
+  it("offers the Phone app filter only when the server sends the whole chapter's reach", async () => {
     phoneReachRead.value = {
       scope: "self",
       byUserId: new Map([
@@ -536,15 +661,14 @@ describe("Directory on the greenfield shell", () => {
         ],
       ]),
     };
+    const user = userEvent.setup();
     const { unmount } = render(<MembersDirectory />);
-    expect(screen.queryByRole("button", { name: "Phone app" })).toBeNull();
+    expect(await hasFilterRow(user, "Phone app")).toBe(false);
     unmount();
 
     phoneReachRead.value = { scope: "chapter", byUserId: new Map() };
     render(<MembersDirectory />);
-    expect(
-      screen.getByRole("button", { name: "Phone app" }),
-    ).toBeInTheDocument();
+    expect(await hasFilterRow(user, "Phone app")).toBe(true);
   });
 
   it("narrows to members notifications can't reach, says how many, and names each one's state", async () => {
@@ -586,29 +710,72 @@ describe("Directory on the greenfield shell", () => {
     ).toBeInTheDocument();
   });
 
+  // #5739: the rows stand in the order the chips did, and an "Any" row or a
+  // removed chip puts the whole list back.
+  it("lists its filter rows in the chips' order, and Any or a removed chip unsets one", async () => {
+    const user = userEvent.setup();
+    phoneReachRead.value = {
+      scope: "chapter",
+      byUserId: new Map([
+        [
+          "u-2",
+          {
+            user_id: "u-2",
+            state: "web_only",
+            platform: null,
+            last_opened_at: null,
+          },
+        ],
+      ]),
+    };
+    render(<MembersDirectory />);
+    await openFilterMenu(user);
+    const rows = screen
+      .getAllByRole("menuitem")
+      .map((item) => item.querySelector("span")?.textContent);
+    await closeFilterMenu(user);
+    expect(rows).toEqual([
+      "Role",
+      "Group",
+      "Graduation year",
+      "Status",
+      "Phone app",
+      "Sort",
+    ]);
+
+    await pick(user, "Phone app", "Not reachable");
+    expect(screen.queryByText("Ada Lovelace")).toBeNull();
+    await pick(user, "Phone app", "Any");
+    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+    expect(screen.getByText("Grace Hopper")).toBeInTheDocument();
+    expect(filterButton()).toHaveAccessibleName("Filter members");
+
+    await pick(user, "Status", "Pending");
+    await user.click(
+      screen.getByRole("button", { name: "Remove filter Status: Pending" }),
+    );
+    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+    expect(screen.getByText("Grace Hopper")).toBeInTheDocument();
+    expect(filterButton()).toHaveAccessibleName("Filter members");
+  });
+
   // #3941: the options are graduation years, so the chapter's `class` word
   // ("Line" here) must not label them; one pledge class spans several years.
   it("labels the graduation-year filter as graduation year, not the chapter's class word", async () => {
     const user = userEvent.setup();
     render(<MembersDirectory />);
-    expect(screen.queryByRole("button", { name: /^Line/ })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Graduation year" }));
-    expect(
-      await screen.findByRole("menuitem", { name: "Any year" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "2027" })).toBeInTheDocument();
+    expect(await hasFilterRow(user, "Line")).toBe(false);
+    const years = await rowOptions(user, "Graduation year");
+    expect(years[0]).toBe("Any year");
+    expect(years).toContain("2027");
   });
 
   // #3970: the toolbar's controls are the shared chips, not native selects.
-  it("draws its filters and sort as chips, with no native select left", async () => {
+  it("draws its filters and sort with no native select left", async () => {
     const user = userEvent.setup();
     const { container } = render(<MembersDirectory />);
     expect(container.querySelector("select")).toBeNull();
-    await user.click(
-      screen.getByRole("checkbox", {
-        name: /select all members on this page/i,
-      }),
-    );
+    await selectWholePage(user);
     expect(container.querySelector("select")).toBeNull();
   });
 
@@ -629,17 +796,23 @@ describe("Directory on the greenfield shell", () => {
     );
     render(<MembersDirectory />);
 
-    await user.click(screen.getByRole("button", { name: "Role" }));
-    // Every option is there before anything is typed.
-    expect(await screen.findAllByRole("option")).toHaveLength(32);
+    await openFilterRow(user, "Role");
+    // Every option is there before anything is typed: Any role, then 31.
+    expect(await screen.findAllByRole("menuitemradio")).toHaveLength(32);
 
-    await user.type(screen.getByRole("combobox"), "trea");
-    expect(screen.getAllByRole("option")).toHaveLength(1);
-    await user.keyboard("{Enter}");
+    await user.type(
+      screen.getByRole("textbox", { name: "Search role" }),
+      "trea",
+    );
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(1);
+    await user.click(screen.getByRole("menuitemradio", { name: "Treasurer" }));
+    await closeFilterMenu(user);
 
+    // The filter that is on shows under the toolbar, and Filter counts it.
     expect(
-      screen.getByRole("button", { name: "Role: Treasurer" }),
+      screen.getByRole("button", { name: "Remove filter Role: Treasurer" }),
     ).toBeInTheDocument();
+    expect(filterButton()).toHaveAccessibleName("Filter members, 1 on");
     expect(screen.getByText("1 member")).toBeInTheDocument();
   });
 
@@ -659,10 +832,7 @@ describe("Directory on the greenfield shell", () => {
       ]),
     );
     const { unmount } = render(<MembersDirectory />);
-    await user.click(screen.getByRole("button", { name: "Role" }));
-    expect(
-      screen.queryByRole("menuitem", { name: "No base role" }),
-    ).not.toBeInTheDocument();
+    expect(await rowOptions(user, "Role")).not.toContain("No base role");
     unmount();
 
     // A chapter with no base roles has nothing to be missing.
@@ -674,10 +844,7 @@ describe("Directory on the greenfield shell", () => {
       ]),
     );
     const second = render(<MembersDirectory />);
-    await user.click(screen.getByRole("button", { name: "Role" }));
-    expect(
-      screen.queryByRole("menuitem", { name: "No base role" }),
-    ).not.toBeInTheDocument();
+    expect(await rowOptions(user, "Role")).not.toContain("No base role");
     second.unmount();
 
     Object.assign(
@@ -709,7 +876,10 @@ describe("Directory on the greenfield shell", () => {
     const user = userEvent.setup();
     render(<MembersDirectory />);
 
-    await user.type(screen.getByLabelText("Search members"), "pigg");
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search actives and alumni" }),
+      "pigg",
+    );
 
     // The board's no-results state names what was asked for, rather than
     // reusing the empty state's claim about the roster.
@@ -719,7 +889,9 @@ describe("Directory on the greenfield shell", () => {
     expect(screen.queryByText("No actives yet.")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Clear search" }));
-    expect(screen.getByLabelText("Search members")).toHaveValue("");
+    expect(
+      screen.getByRole("searchbox", { name: "Search actives and alumni" }),
+    ).toHaveValue("");
   });
 
   it("lets an async state replace the sheet rather than strand it on a missing member", async () => {
@@ -759,9 +931,9 @@ describe("Directory on the greenfield shell", () => {
 
     // Grace has no role. A sentinel string inside the comparator would put her
     // last ascending and FIRST descending; the partition keeps her last in both.
-    await pick(user, /^Sort:/, "Role A to Z");
+    await pick(user, "Sort", "Role A to Z");
     expect(rows()).toEqual(["Ada Lovelace", "Grace Hopper"]);
-    await pick(user, /^Sort:/, "Role Z to A");
+    await pick(user, "Sort", "Role Z to A");
     expect(rows()).toEqual(["Ada Lovelace", "Grace Hopper"]);
   });
 
@@ -788,23 +960,16 @@ describe("Directory on the greenfield shell", () => {
     it("no longer sorts by when a member joined Frapp", async () => {
       const user = userEvent.setup();
       render(<MembersDirectory />);
-      await user.click(screen.getByRole("button", { name: /^Sort:/ }));
-      expect(
-        screen.queryByRole("menuitem", { name: "Newest first" }),
-      ).toBeNull();
-      expect(
-        screen.queryByRole("menuitem", { name: "Oldest first" }),
-      ).toBeNull();
+      const sorts = await rowOptions(user, "Sort");
+      expect(sorts).not.toContain("Newest first");
+      expect(sorts).not.toContain("Oldest first");
     });
 
     it("shows no pledge class or order control to a chapter that uses neither", async () => {
       const user = userEvent.setup();
       render(<MembersDirectory />);
-      expect(screen.queryByRole("button", { name: /^Line/ })).toBeNull();
-      await user.click(screen.getByRole("button", { name: /^Sort:/ }));
-      expect(
-        screen.queryByRole("menuitem", { name: "Roll number" }),
-      ).toBeNull();
+      expect(await hasFilterRow(user, "Line")).toBe(false);
+      expect(await rowOptions(user, "Sort")).not.toContain("Roll number");
     });
 
     it("sorts by the chapter's class order, then number, under the chapter's word", async () => {
@@ -817,7 +982,7 @@ describe("Directory on the greenfield shell", () => {
       const user = userEvent.setup();
       render(<MembersDirectory />);
       expect(names()).toEqual(["Ada Lovelace", "Grace Hopper"]);
-      await pick(user, /^Sort:/, "Roll number");
+      await pick(user, "Sort", "Roll number");
       expect(names()).toEqual(["Grace Hopper", "Ada Lovelace"]);
     });
 
@@ -829,8 +994,8 @@ describe("Directory on the greenfield shell", () => {
       const user = userEvent.setup();
       render(<MembersDirectory />);
       // No classes, so no class filter; the number alone earns the sort.
-      expect(screen.queryByRole("button", { name: /^Line/ })).toBeNull();
-      await pick(user, /^Sort:/, "Roll number");
+      expect(await hasFilterRow(user, "Line")).toBe(false);
+      await pick(user, "Sort", "Roll number");
       expect(names()).toEqual(["Grace Hopper", "Ada Lovelace"]);
     });
 
@@ -843,18 +1008,11 @@ describe("Directory on the greenfield shell", () => {
       const user = userEvent.setup();
       render(<MembersDirectory />);
       // The mocked chapter calls a class a "Line".
-      await user.click(screen.getByRole("button", { name: /^Line/ }));
-      expect(
-        (await screen.findAllByRole("menuitem")).map(
-          (item) => item.textContent,
-        ),
-      ).toEqual(["Any", "Beta", "Alpha"]);
-      await user.click(screen.getByRole("menuitem", { name: "Alpha" }));
+      expect(await rowOptions(user, "Line")).toEqual(["Any", "Beta", "Alpha"]);
+      await pick(user, "Line", "Alpha");
       expect(names()).toEqual(["Ada Lovelace"]);
       // Graduation year stays its own filter beside it.
-      expect(
-        screen.getByRole("button", { name: /Graduation year/ }),
-      ).toBeInTheDocument();
+      expect(await hasFilterRow(user, "Graduation year")).toBe(true);
     });
 
     it("clears the class filter with the others, and says a class with nobody in it matched nothing", async () => {
@@ -865,7 +1023,7 @@ describe("Directory on the greenfield shell", () => {
       );
       const user = userEvent.setup();
       render(<MembersDirectory />);
-      await pick(user, /^Line/, "Beta");
+      await pick(user, "Line", "Beta");
       // An empty class is a filter that matched nothing, not an empty roster.
       await user.click(screen.getByRole("button", { name: "Clear filters" }));
       expect(names()).toEqual(["Ada Lovelace", "Grace Hopper"]);
@@ -881,11 +1039,8 @@ describe("Directory on the greenfield shell", () => {
       );
       const user = userEvent.setup();
       render(<MembersDirectory />);
-      expect(screen.queryByRole("button", { name: /^Line/ })).toBeNull();
-      await user.click(screen.getByRole("button", { name: /^Sort:/ }));
-      expect(
-        screen.queryByRole("menuitem", { name: "Roll number" }),
-      ).toBeNull();
+      expect(await hasFilterRow(user, "Line")).toBe(false);
+      expect(await rowOptions(user, "Sort")).not.toContain("Roll number");
     });
 
     it("falls back to the default sort and no class filter when the chapter's last class goes", async () => {
@@ -896,17 +1051,15 @@ describe("Directory on the greenfield shell", () => {
       );
       const user = userEvent.setup();
       const view = render(<MembersDirectory />);
-      await pick(user, /^Sort:/, "Roll number");
-      await pick(user, /^Line/, "Alpha");
+      await pick(user, "Sort", "Roll number");
+      await pick(user, "Line", "Alpha");
       expect(names()).toEqual(["Ada Lovelace"]);
       // Another officer deletes every class; the members lose theirs.
       Object.assign(classesRead, read([]));
       Object.assign(membersRead, read(MEMBERS));
       view.rerender(<MembersDirectory />);
       expect(names()).toEqual(["Ada Lovelace", "Grace Hopper"]);
-      expect(
-        screen.getByRole("button", { name: "Sort: Name A to Z" }),
-      ).toBeInTheDocument();
+      expect(await rowValue(user, "Sort")).toBe("Name A to Z");
     });
 
     it("names a member's class on their row, and in the row's label", () => {
@@ -940,49 +1093,93 @@ describe("Directory on the greenfield shell", () => {
   it("replaces the four sortable column headers with one sort control", async () => {
     const user = userEvent.setup();
     render(<MembersDirectory />);
-    await user.click(screen.getByRole("button", { name: "Sort: Name A to Z" }));
+    expect(await rowValue(user, "Sort")).toBe("Name A to Z");
     // Name and role in both directions, then the standings (#5950): most and
     // fewest points, most service hours. The join-date pair went with
     // #3939; the fraternal-order sort joins only a chapter that keeps one.
-    expect(await screen.findAllByRole("menuitem")).toHaveLength(7);
-    await user.keyboard("{Escape}");
+    expect(await rowOptions(user, "Sort")).toHaveLength(7);
     expect(screen.queryByRole("button", { name: /sort by name/i })).toBeNull();
   });
 
-  it("keeps bulk selection reachable without a checkbox column", async () => {
+  it("shows the select-all and the bulk bar only once a row is ticked (#5577)", async () => {
     const user = userEvent.setup();
     render(<MembersDirectory />);
 
     const selectAll = () =>
-      screen.getByRole("checkbox", {
+      screen.queryByRole("checkbox", {
         name: /select all members on this page/i,
       });
 
-    // Select-all is rendered from zero, not conditioned on its own output. The
-    // bulk bar is what appears on selection; the control that drives it must
-    // not live inside the thing it can unmount.
-    expect(selectAll()).toBeInTheDocument();
+    // At rest nothing sits between the header and the first member.
+    expect(selectAll()).toBeNull();
     expect(screen.queryByText(/selected$/)).toBeNull();
 
-    await user.click(selectAll());
-    expect(screen.getByText("2 selected")).toBeInTheDocument();
+    const [first] = screen.getAllByRole("checkbox", {
+      name: /^Select (?!all)/,
+    });
+    await user.click(first!);
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Assign role" }),
     ).toBeInTheDocument();
 
-    // Unticking it empties the selection — and the control survives, so focus
-    // is not dropped to <body> mid-interaction.
-    await user.click(selectAll());
+    await user.click(selectAll()!);
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
+
+    // Unticking it empties the selection and takes the bar away; focus lands
+    // on the first row's checkbox rather than dropping to <body>.
+    await user.click(selectAll()!);
     expect(screen.queryByText(/selected$/)).toBeNull();
-    expect(selectAll()).toBeInTheDocument();
+    expect(selectAll()).toBeNull();
+    expect(first).toHaveFocus();
+  });
+
+  it("leaves focus where it is when the selection empties from elsewhere", async () => {
+    const user = userEvent.setup();
+    render(<MembersDirectory />);
+    const [first] = screen.getAllByRole("checkbox", {
+      name: /^Select (?!all)/,
+    });
+    await user.click(first!);
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+
+    // A search that drops the ticked member empties the visible selection
+    // while the member is typing: the caret stays in the field.
+    Object.assign(searchRead, read([MEMBERS[1]]));
+    const field = screen.getByRole("searchbox");
+    await user.type(field, "grace");
+    expect(await screen.findByText(/^1 matching/)).toBeInTheDocument();
+    expect(screen.queryByText(/selected$/)).toBeNull();
+    expect(field).toHaveFocus();
+  });
+
+  it("keeps the header's search mounted while a search loads", async () => {
+    const user = userEvent.setup();
+    render(<MembersDirectory />);
+    Object.assign(searchRead, { ...read(undefined), isLoading: true });
+    const field = screen.getByRole("searchbox");
+    await user.type(field, "gr");
+    // The rows draw as skeletons; the field, and the caret, stay.
+    expect(screen.getByRole("searchbox")).toBe(field);
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue("gr");
+  });
+
+  it("folds the header beside chat: no count, search as its glyph", () => {
+    narrowPane.current = true;
+    render(<MembersDirectory />);
+    expect(screen.queryByText(/^\d+ members?$/)).toBeNull();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Search members" }),
+    ).toBeInTheDocument();
+
+    narrowPane.current = false;
+    render(<MembersDirectory />);
+    expect(screen.getByText("2 members")).toBeInTheDocument();
   });
 });
 
-/**
- * #4175 — the Grid layout, picked in the Directory's tab row and kept per
- * viewer. #2146 deleted the old card grid for showing less than the row and
- * for stranding selection; a tile answers both.
- */
 describe("Directory in a council (#5933)", () => {
   afterEach(() => useChapterStore.setState({ activeChapterId: null }));
 
@@ -997,106 +1194,13 @@ describe("Directory in a council (#5933)", () => {
     expect(
       screen.getByRole("button", { name: /^Ada Lovelace,/ }),
     ).not.toHaveAccessibleName(/points/);
-    expect(screen.getByText("Members")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Sort: Name A to Z" }));
-    const sorts = (await screen.findAllByRole("menuitem")).map(
-      (item) => item.textContent,
-    );
-    expect(sorts.some((label) => /points/i.test(label ?? ""))).toBe(false);
+    expect(screen.getByRole("region", { name: "Members" })).toBeInTheDocument();
+    expect(await rowValue(user, "Sort")).toBe("Name A to Z");
+    const sorts = await rowOptions(user, "Sort");
+    expect(sorts.some((label) => /points/i.test(label))).toBe(false);
   });
 });
 
-describe("Directory as a grid (#4175)", () => {
-  beforeEach(() => {
-    window.localStorage.setItem("frapp.directory.layout.viewer-1", "grid");
-  });
-  afterEach(() => {
-    window.localStorage.clear();
-  });
-
-  it("lays the members out as tiles, not the divided list", () => {
-    const { container } = render(<MembersDirectory />);
-    const list = container.querySelector("ul");
-    expect(list?.className).toContain("grid");
-    expect(list?.className).not.toContain("divide-y");
-    expect(list?.querySelectorAll("li")).toHaveLength(MEMBERS.length);
-    // A hairline tile on the page surface, not the wrapper card #2146 removed.
-    expect(cardFilledContainers(container)).toHaveLength(0);
-  });
-
-  // #4647: as many tiles as fit at a capped width, not a fixed column count
-  // stretched across a wide page; two at the 375px floor.
-  it("caps a tile's width rather than stretching a fixed count of columns", () => {
-    const { container } = render(<MembersDirectory />);
-    const list = container.querySelector("ul");
-    expect(list?.className).toContain(
-      "@md:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]",
-    );
-    expect(list?.className).toContain("grid-cols-2");
-    expect(list?.className).not.toMatch(/@\dxl:grid-cols-\d/);
-  });
-
-  it("names a tile for everything the row shows, and opens the member", async () => {
-    const user = userEvent.setup();
-    render(<MembersDirectory />);
-
-    const tile = screen.getByRole("button", { name: /^Ada Lovelace,/ });
-    expect(tile.getAttribute("aria-label")).toContain("Treasurer");
-    expect(tile.getAttribute("aria-label")).toContain("42 points");
-    expect(tile.getAttribute("aria-label")).toContain("ada@example.test");
-
-    await user.click(tile);
-    expect(screen.getByTestId("member-card")).toHaveAttribute(
-      "data-user-id",
-      "u-1",
-    );
-    // A tile is narrow, so its card opens beside it (#5749).
-    expect(screen.getByTestId("member-card")).toHaveAttribute(
-      "data-side",
-      "right",
-    );
-    await user.click(screen.getByRole("button", { name: "View profile" }));
-    expect(screen.getByTestId("detail-sheet")).toHaveAttribute(
-      "data-user-id",
-      "u-1",
-    );
-  });
-
-  // #2146 deleted the old grid for showing less than the row: the tile must
-  // show the facts on screen, not only in its accessible name.
-  it("shows the row's facts on the tile itself", () => {
-    render(<MembersDirectory />);
-    const tile = screen.getByRole("button", { name: /^Ada Lovelace,/ });
-    expect(tile).toHaveTextContent("Ada Lovelace");
-    expect(tile).toHaveTextContent("Treasurer");
-    expect(tile).toHaveTextContent("ada@example.test");
-    expect(tile).toHaveTextContent("42 points");
-    expect(tile).toHaveTextContent(/joined/);
-  });
-
-  it("keeps every tile selectable, and select-all with it", async () => {
-    const user = userEvent.setup();
-    render(<MembersDirectory />);
-
-    await user.click(
-      screen.getByRole("checkbox", { name: "Select Ada Lovelace" }),
-    );
-    expect(screen.getByText("1 selected")).toBeInTheDocument();
-
-    await user.click(
-      screen.getByRole("checkbox", {
-        name: /select all members on this page/i,
-      }),
-    );
-    expect(screen.getByText("2 selected")).toBeInTheDocument();
-  });
-});
-
-/**
- * #2484 — a chapter with alumni. `GET /v1/members` and its search return the
- * whole chapter; alumni are the Alumni tab's, so the Actives list, its count
- * and its cohort filter leave them out.
- */
 describe("Actives on a chapter with alumni", () => {
   const ALUMNUS = {
     ...MEMBERS[0],
@@ -1136,10 +1240,14 @@ describe("Actives on a chapter with alumni", () => {
 
     await user.type(screen.getByRole("searchbox"), "a");
 
-    expect(await screen.findByText(/2 members matching/)).toBeInTheDocument();
+    expect(await screen.findByText(/^2 matching/)).toBeInTheDocument();
     expect(screen.getByText("Charles Whitmore III")).toBeInTheDocument();
+    // The field and the list name their reach: a search spans both views.
     expect(
-      screen.getByRole("heading", { name: "Actives and alumni" }),
+      screen.getByRole("searchbox", { name: "Search actives and alumni" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Actives and alumni" }),
     ).toBeInTheDocument();
   });
 
@@ -1161,18 +1269,11 @@ describe("Actives on a chapter with alumni", () => {
     );
     render(<MembersDirectory />);
 
-    await user.click(screen.getByRole("button", { name: "Role" }));
-    expect(
-      await screen.findByRole("menuitem", { name: "Treasurer" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Alumni" })).toBeNull();
-    await user.keyboard("{Escape}");
+    const roles = await rowOptions(user, "Role");
+    expect(roles).toContain("Treasurer");
+    expect(roles).not.toContain("Alumni");
 
-    await user.click(
-      screen.getByRole("checkbox", {
-        name: /select all members on this page/i,
-      }),
-    );
+    await selectWholePage(user);
     await user.click(screen.getByRole("button", { name: "Assign role" }));
     expect(
       await screen.findByRole("menuitem", { name: "Alumni" }),
@@ -1204,20 +1305,11 @@ describe("Actives on a chapter with alumni", () => {
     );
     render(<MembersDirectory />);
 
-    await user.click(screen.getByRole("button", { name: "Role" }));
-    expect(
-      await screen.findByRole("menuitem", { name: "President" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("menuitem", { name: "Old Admin" }),
-    ).toBeInTheDocument();
-    await user.keyboard("{Escape}");
+    const roles = await rowOptions(user, "Role");
+    expect(roles).toContain("President");
+    expect(roles).toContain("Old Admin");
 
-    await user.click(
-      screen.getByRole("checkbox", {
-        name: /select all members on this page/i,
-      }),
-    );
+    await selectWholePage(user);
     await user.click(screen.getByRole("button", { name: "Assign role" }));
     expect(
       await screen.findByRole("menuitem", { name: "Treasurer" }),
@@ -1259,11 +1351,7 @@ describe("Actives on a chapter with alumni", () => {
     );
     render(<MembersDirectory />);
 
-    await user.click(
-      screen.getByRole("checkbox", {
-        name: /select all members on this page/i,
-      }),
-    );
+    await selectWholePage(user);
     await user.click(screen.getByRole("button", { name: "Assign role" }));
     expect(
       await screen.findByRole("menuitem", { name: "Treasurer" }),
@@ -1277,20 +1365,16 @@ describe("Actives on a chapter with alumni", () => {
   it("reads a bulk role as unpicked once that role is deleted, and can un-pick one", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<MembersDirectory />);
-    await user.click(
-      screen.getByRole("checkbox", {
-        name: /select all members on this page/i,
-      }),
-    );
-    await pick(user, "Assign role", "Treasurer");
+    await selectWholePage(user);
+    await pickChip(user, "Assign role", "Treasurer");
     expect(screen.getByRole("button", { name: "Apply" })).toBeEnabled();
 
     // Un-picking keeps the selection, which Clear would not.
-    await pick(user, "Assign role: Treasurer", "No role");
+    await pickChip(user, "Assign role: Treasurer", "No role");
     expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
     expect(screen.getByText("2 selected")).toBeInTheDocument();
 
-    await pick(user, "Assign role", "Treasurer");
+    await pickChip(user, "Assign role", "Treasurer");
     Object.assign(rolesRead, read([]));
     rerender(<MembersDirectory />);
     expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
@@ -1308,13 +1392,9 @@ describe("Actives on a chapter with alumni", () => {
     );
     const { rerender } = render(<MembersDirectory />);
 
-    await user.click(
-      screen.getByRole("checkbox", {
-        name: /select all members on this page/i,
-      }),
-    );
+    await selectWholePage(user);
     expect(screen.getByText("2 selected")).toBeInTheDocument();
-    await pick(user, "Assign role", "Treasurer");
+    await pickChip(user, "Assign role", "Treasurer");
     await user.click(screen.getByRole("button", { name: "Apply" }));
 
     // Only Grace's assignment failed, so only Grace is left to retry.
@@ -1335,11 +1415,7 @@ describe("Actives on a chapter with alumni", () => {
     Object.assign(membersRead, read(CHAPTER));
     const { rerender } = render(<MembersDirectory />);
 
-    await user.click(
-      screen.getByRole("checkbox", {
-        name: /select all members on this page/i,
-      }),
-    );
+    await selectWholePage(user);
     expect(screen.getByText("2 selected")).toBeInTheDocument();
 
     // Ada is given Alumni some other way than the bulk bar (her own sheet,
@@ -1376,21 +1452,18 @@ describe("Actives on a chapter with alumni", () => {
     render(<MembersDirectory />);
 
     await user.type(screen.getByRole("searchbox"), "a");
-    await screen.findByText(/2 members matching/);
+    await screen.findByText(/^2 matching/);
 
     await pick(user, "Role", "Alumni");
-    expect(screen.getByText(/1 member matching/)).toBeInTheDocument();
+    expect(screen.getByText(/^1 matching/)).toBeInTheDocument();
     expect(screen.getByText("Charles Whitmore III")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Graduation year" }));
-    expect(
-      await screen.findByRole("menuitem", { name: "2019" }),
-    ).toBeInTheDocument();
-    await user.keyboard("{Escape}");
+    expect(await rowOptions(user, "Graduation year")).toContain("2019");
 
     // Clearing the search takes the Alumni option away; the filter falls back
     // to all rather than silently filtering on an option no longer shown.
     await user.clear(screen.getByRole("searchbox"));
-    expect(screen.getByRole("button", { name: "Role" })).toBeInTheDocument();
+    expect(await rowValue(user, "Role")).toBe("Any role");
+    expect(screen.queryByRole("group", { name: "Filters on" })).toBeNull();
     expect(screen.getByText("2 members")).toBeInTheDocument();
   });
 
@@ -1425,12 +1498,11 @@ describe("MembersDirectory standings (#5950)", () => {
     const user = userEvent.setup();
     standings.boards.points = { "u-2": 30, "u-1": 12 };
     render(<MembersDirectory />);
-    await pick(user, /^Sort:/, "Most points");
+    await pick(user, "Sort", "Most points");
 
     expect(standings.asked.at(-1)).toEqual(["points", "semester"]);
-    expect(
-      screen.getByRole("button", { name: "Sort: Most points · This semester" }),
-    ).toBeInTheDocument();
+    // The standing and its period stay in sight on a line under the header.
+    expect(screen.getByText("Most points · This semester")).toBeInTheDocument();
     const rows = screen.getAllByRole("button", { name: /^ranked / });
     expect(rows[0]).toHaveAccessibleName(/^ranked 1, Grace Hopper/);
     expect(rows[0]).toHaveTextContent("#1");
@@ -1442,42 +1514,44 @@ describe("MembersDirectory standings (#5950)", () => {
     const user = userEvent.setup();
     standings.boards.points = { "u-1": 5 };
     render(<MembersDirectory />);
-    await pick(user, /^Sort:/, "Most points");
-    await pick(user, /^Sort:/, "All time");
+    // No Period row until a standing is the sort.
+    expect(await hasFilterRow(user, "Period")).toBe(false);
+    await pick(user, "Sort", "Most points");
+    await pick(user, "Period", "All time");
     expect(standings.asked.at(-1)).toEqual(["points", "all"]);
+    // Sort and Period are orders, not filters: nothing is counted or chipped.
+    expect(filterButton()).toHaveAccessibleName("Filter members");
+    expect(screen.queryByRole("group", { name: "Filters on" })).toBeNull();
   });
 
   it("ranks by approved service hours too", async () => {
     const user = userEvent.setup();
     standings.boards.service = { "u-1": 150 };
     render(<MembersDirectory />);
-    await pick(user, /^Sort:/, "Most service hours");
+    await pick(user, "Sort", "Most service hours");
     const rows = screen.getAllByRole("button", { name: /^ranked / });
     expect(rows[0]).toHaveAccessibleName(/^ranked 1, Ada Lovelace/);
     expect(rows[0]).toHaveTextContent("2.5 hours");
   });
 
-  it("opens on the standing a link names", () => {
-    search.value = "sort=points";
+  it("opens on the standing a link names", async () => {
+    const user = userEvent.setup();
+    setAddress("/members?sort=points");
     render(<MembersDirectory />);
-    expect(
-      screen.getByRole("button", { name: "Sort: Most points · This semester" }),
-    ).toBeInTheDocument();
+    expect(await rowValue(user, "Sort")).toBe("Most points");
+    expect(await rowValue(user, "Period")).toBe("This semester");
   });
 
   it("offers no standing, and no points on rows, while its module is off", async () => {
     const user = userEvent.setup();
     modules.off = new Set(["points", "hours"]);
-    search.value = "sort=points";
+    setAddress("/members?sort=points");
     render(<MembersDirectory />);
     // A link to a standing whose module is off opens on the name instead.
-    await user.click(screen.getByRole("button", { name: "Sort: Name A to Z" }));
-    const items = (await screen.findAllByRole("menuitem")).map(
-      (item) => item.textContent,
-    );
+    expect(await rowValue(user, "Sort")).toBe("Name A to Z");
+    const items = await rowOptions(user, "Sort");
     expect(items).not.toContain("Most points");
     expect(items).not.toContain("Most service hours");
-    await user.keyboard("{Escape}");
     expect(screen.queryByText(/42 points/)).toBeNull();
   });
 
@@ -1485,7 +1559,7 @@ describe("MembersDirectory standings (#5950)", () => {
     const user = userEvent.setup();
     standings.boards.points = { "u-2": 30 };
     render(<MembersDirectory />);
-    await pick(user, /^Sort:/, "Most points");
+    await pick(user, "Sort", "Most points");
     expect(screen.getAllByRole("button", { name: /^ranked / })).toHaveLength(1);
     expect(
       screen.getByRole("button", { name: /^Ada Lovelace, you|^Ada Lovelace/ }),
@@ -1496,7 +1570,7 @@ describe("MembersDirectory standings (#5950)", () => {
     const user = userEvent.setup();
     standings.boards.points = { "u-2": 30 };
     render(<MembersDirectory />);
-    await pick(user, /^Sort:/, "Fewest points");
+    await pick(user, "Sort", "Fewest points");
     const rows = screen.getAllByRole("button", {
       name: /^(ranked \d+, )?(Ada Lovelace|Grace Hopper)/,
     });
@@ -1504,32 +1578,27 @@ describe("MembersDirectory standings (#5950)", () => {
     expect(rows[1]).toHaveAccessibleName(/^Ada Lovelace/);
   });
 
-  it("follows a later link's sort, since the page stays mounted", () => {
+  it("follows a later link's sort, since the page stays mounted", async () => {
+    const user = userEvent.setup();
     const { rerender } = render(<MembersDirectory />);
-    expect(
-      screen.getByRole("button", { name: "Sort: Name A to Z" }),
-    ).toBeInTheDocument();
-    search.value = "sort=points";
+    expect(await rowValue(user, "Sort")).toBe("Name A to Z");
+    setAddress("/members?sort=points");
     rerender(<MembersDirectory />);
-    expect(
-      screen.getByRole("button", { name: "Sort: Most points · This semester" }),
-    ).toBeInTheDocument();
+    expect(await rowValue(user, "Sort")).toBe("Most points");
     // The sidebar's plain Directory link drops the param, and the sort with it.
-    search.value = "";
+    setAddress("/members");
     rerender(<MembersDirectory />);
-    expect(
-      screen.getByRole("button", { name: "Sort: Name A to Z" }),
-    ).toBeInTheDocument();
+    expect(await rowValue(user, "Sort")).toBe("Name A to Z");
   });
 
   it("says the standings didn't load rather than ranking everyone at 0", async () => {
     const user = userEvent.setup();
     standings.isError = true;
     render(<MembersDirectory />);
-    await pick(user, /^Sort:/, "Most points");
-    expect(
-      screen.getByText("Couldn't load the standings"),
-    ).toBeInTheDocument();
-    expect(screen.queryAllByRole("button", { name: /^ranked / })).toHaveLength(0);
+    await pick(user, "Sort", "Most points");
+    expect(screen.getByText("Couldn't load the standings")).toBeInTheDocument();
+    expect(screen.queryAllByRole("button", { name: /^ranked / })).toHaveLength(
+      0,
+    );
   });
 });

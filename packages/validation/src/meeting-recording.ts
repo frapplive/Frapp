@@ -53,7 +53,8 @@ export const MEETING_RECORDING_ACCEPT = [
   ...MEETING_RECORDING_MIME_TYPES,
 ].join(",");
 
-export const MEETING_RECORDING_FORMATS_LABEL = "M4A, MP3, WAV, AAC, OGG or FLAC";
+export const MEETING_RECORDING_FORMATS_LABEL =
+  "M4A, MP3, WAV, AAC, OGG or FLAC";
 
 function extensionOf(fileName: string): string {
   const dot = fileName.lastIndexOf(".");
@@ -69,7 +70,9 @@ export function meetingRecordingMimeType(
   fileName: string,
   declaredType: string | null | undefined,
 ): string | null {
-  const declared = ((declaredType ?? "").split(";")[0] ?? "").trim().toLowerCase();
+  const declared = ((declaredType ?? "").split(";")[0] ?? "")
+    .trim()
+    .toLowerCase();
   if (MEETING_RECORDING_MIME_TYPES.includes(declared)) return declared;
   if (declared !== "" && declared !== "application/octet-stream") {
     // A video, a document: named, and not audio Frapp takes.
@@ -142,8 +145,7 @@ export const MEETING_RECORDING_FAILURE_COPY: Readonly<
 > = {
   chapter_off:
     "Meeting notes are turned off for your chapter. The president can turn them on in Chapter settings.",
-  consent_required:
-    "Turn on Frapp Intelligence to transcribe the recording.",
+  consent_required: "Turn on Frapp Intelligence to transcribe the recording.",
   spend_limit:
     "Your chapter has reached its AI limit for now. The recording was deleted. You can type your notes instead.",
   unavailable:
@@ -222,7 +224,8 @@ export function formatMeetingTranscript(
     const text = utterance.text.replace(/\s+/g, " ").trim();
     if (!text) continue;
     const speaker = utterance.speaker?.trim() || null;
-    if (speaker && !numbers.has(speaker)) numbers.set(speaker, numbers.size + 1);
+    if (speaker && !numbers.has(speaker))
+      numbers.set(speaker, numbers.size + 1);
     const last = lines.at(-1);
     if (last && last.speaker === speaker) last.text = `${last.text} ${text}`;
     else lines.push({ speaker, text });
@@ -276,7 +279,9 @@ export const MEETING_RECORDER_FILE_NAME = "Recorded in Frapp.aac";
 
 /** About how large a recording of this length is. */
 export function meetingRecorderBytes(seconds: number): number {
-  return Math.ceil((Math.max(0, seconds) * MEETING_RECORDER_FORMAT.bitRate) / 8);
+  return Math.ceil(
+    (Math.max(0, seconds) * MEETING_RECORDER_FORMAT.bitRate) / 8,
+  );
 }
 
 /**
@@ -332,6 +337,18 @@ export const MEETING_RECORDER_NOTICE = {
   standards:
     "Never record a Standards hearing. Those minutes are written by hand.",
   unconfirmed: "Tell the room first. If anyone objects, don't record.",
+  /**
+   * Where the recording can't be written out (#5289): it stays on the
+   * phone, so the script drops "and transcribed" and nobody is told of an
+   * upload that isn't happening.
+   */
+  onPhone: {
+    script:
+      "This meeting is being recorded by Frapp. Tell the secretary if you object.",
+    // Said whether the chapter can't write it out or the officer said No to
+    // the AI question, so it names neither.
+    whatHappens: `Frapp records until you tap Stop, with the screen locked or not. This recording won't be written out: the audio stays on this phone for ${MEETING_RECORDER_KEEP_DAYS} days, or until the minutes are posted, for you to listen back, and isn't sent anywhere. Nobody is notified unless you write it out later, which sends it to an AI provider and tells the members who were at the meeting.`,
+  },
   start: "Start recording",
   limit: (maxSeconds: number) =>
     `Up to ${meetingRecordingLengthLabel(maxSeconds).toLowerCase()}. Keep the phone on the table, near whoever is speaking.`,
@@ -395,6 +412,21 @@ export const MEETING_RECORDER_COPY = {
   transcriptRow: (seconds: number) => `Transcript, ${lengthInWords(seconds)}`,
   stopTitle: "Stop recording?",
   stopBody: "The recording is uploaded and written out as your notes.",
+  /**
+   * Recording where it can't be written out (#5289): the audio stays on
+   * this phone to listen back to.
+   */
+  offerOnPhone: `Writing out recordings isn't on for your chapter yet. The audio stays on this phone for ${MEETING_RECORDER_KEEP_DAYS} days so you can listen back; it isn't sent anywhere.`,
+  stopBodyOnPhone: `The recording stays on this phone for ${MEETING_RECORDER_KEEP_DAYS} days.`,
+  /** `until` in milliseconds: the day a kept recording leaves the phone. */
+  onPhoneUntil: (until: number) =>
+    `On this phone until ${new Date(until).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}.`,
+  writeOut: "Write it out",
+  /** Post on minutes whose recording is kept on this phone (#5289). */
+  postOnPhoneTitle: "Post the minutes?",
+  postOnPhoneBody:
+    "The recording kept on this phone is deleted when the minutes are posted.",
+  postOnPhoneConfirm: "Post",
   saving: "Saving the recording",
   uploading: (sentBytes: number, totalBytes: number) =>
     `Uploading the recording: ${totalBytes > 0 ? Math.floor((sentBytes / totalBytes) * 100) : 0}% of ${sizeLabel(totalBytes)}. Keep Frapp open until it finishes.`,
@@ -417,7 +449,8 @@ export const MEETING_RECORDER_COPY = {
     `Recording stopped at ${lengthInWords(maxSeconds)}, the longest Frapp takes.`,
   storageStopped:
     "This phone ran out of space, so recording stopped. What was recorded is kept.",
-  stoppedOutside: "Recording was stopped from outside Frapp. What was recorded is kept.",
+  stoppedOutside:
+    "Recording was stopped from outside Frapp. What was recorded is kept.",
   tooShort: `That recording is shorter than ${MIN_MEETING_RECORDING_SECONDS} seconds, so there is nothing to transcribe.`,
   microphoneDenied:
     "Frapp can't use the microphone. Allow it in Settings, then record.",
@@ -426,7 +459,8 @@ export const MEETING_RECORDER_COPY = {
   openSettings: "Open Settings",
   lowStorage: (neededBytes: number) =>
     `This phone needs about ${sizeLabel(neededBytes)} free to record a meeting. Free some space, then record.`,
-  startFailed: "The recording couldn't start. Close other apps using the microphone and try again.",
+  startFailed:
+    "The recording couldn't start. Close other apps using the microphone and try again.",
   lost: "The recording could no longer be found on this phone.",
   elsewhere: (eventName: string) =>
     `This phone holds a recording of ${eventName}. Finish that one first.`,
@@ -443,6 +477,7 @@ export const MEETING_RECORDER_COPY = {
   /** The play control's names, said by a screen reader. */
   playAudio: "Play the recording",
   pauseAudio: "Pause the recording",
+  scrubAudio: "Position in the recording",
   audioGone: "The recording can't be played right now.",
   /** The bar shown on every other screen while the phone records. */
   bar: (eventName: string) => `Recording ${eventName}`,
@@ -454,6 +489,10 @@ export const MEETING_RECORDER_COPY = {
   barKept: "Recording not uploaded",
   barKeptFull: (eventName: string) =>
     `The recording of ${eventName} is on this phone and hasn't been uploaded.`,
+  /** A recording kept on this phone on purpose (#5289). */
+  barOnPhone: "Recording on this phone",
+  barOnPhoneFull: (eventName: string) =>
+    `The recording of ${eventName} is kept on this phone. Delete it or post its minutes to record another meeting.`,
   barHint: "Opens the minutes this recording is for.",
 } as const;
 

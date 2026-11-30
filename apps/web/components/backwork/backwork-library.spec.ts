@@ -347,6 +347,29 @@ describe("course names and nicknames (#3848)", () => {
   });
 });
 
+describe("a number that repeats its department code (#5580)", () => {
+  it("joins the course its bare number names, and reads the code once", () => {
+    const math = { id: "d-math", code: "MATH", name: "Mathematics" };
+    const [row] = toLibraryRows(
+      [resource({ id: "r", department_id: "d-math", course_number: "MATH 1010" })],
+      [math],
+      [],
+      [
+        {
+          id: "c-calc1",
+          department_id: "d-math",
+          course_number: "1010",
+          course_key: "1010",
+          name: "Calculus I",
+          nicknames: [],
+        },
+      ],
+    );
+    expect(row!.course).toBe("MATH 1010");
+    expect(row!.courseEntry?.name).toBe("Calculus I");
+  });
+});
+
 describe("numbers in course names (#3848 review)", () => {
   const math = { id: "d-math", code: "MATH", name: "Mathematics" };
   const course = (id: string, number: string, name: string, nicknames: string[] = []) => ({

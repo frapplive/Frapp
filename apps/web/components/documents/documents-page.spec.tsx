@@ -13,6 +13,7 @@ import { chapterSubscription } from "@/tests/chapter-subscription";
 import { networkMock } from "@/tests/network";
 import { ConnectionPill } from "@/components/shared/connection-pill";
 import { folderOpenStorageKey } from "@/components/documents/use-folder-open";
+import { RENDER_WINDOW } from "@repo/hooks/use-render-window";
 
 const {
   mockCurrentChapter,
@@ -43,17 +44,24 @@ const {
   mockDeleteType,
   accessQuery,
   mockSetAccess,
+  mockUpdateDocument,
+  mockRequestVersion,
+  mockReplaceFile,
 } = vi.hoisted(() => ({
   // Who can see (#3642 piece 1): unread by default, so no field shows and
   // every write sends what it did before lists existed.
   accessQuery: {
     data: undefined as
-      | { options: unknown[]; always: string[] | null }
-      | undefined,
+      { options: unknown[]; always: string[] | null } | undefined,
     isSuccess: false,
     isError: false,
   },
   mockSetAccess: vi.fn().mockResolvedValue({}),
+  // Rename and Move to folder (#5563).
+  mockUpdateDocument: vi.fn().mockResolvedValue({}),
+  // Upload a new version (#6055).
+  mockRequestVersion: vi.fn(),
+  mockReplaceFile: vi.fn(),
   // The chapter's document types (#3642). Unread by default, so the panel
   // falls back to the common types plus the library's own, as before.
   typesQuery: { data: undefined as unknown[] | undefined, isSuccess: false },
@@ -86,7 +94,10 @@ const {
   canGate: { granted: true },
   // The chapter roster's names, which a test may change to drop someone.
   roster: {
-    names: { "u-1": "Marcus Ellison", "u-2": "Ryan Castellano" } as Record<string, string>,
+    names: { "u-1": "Marcus Ellison", "u-2": "Ryan Castellano" } as Record<
+      string,
+      string
+    >,
   },
   documentsQuery: {
     data: [] as unknown[],
@@ -118,7 +129,6 @@ const BYLAWS = {
   created_at: "2026-08-01T00:00:00Z",
 };
 
-
 // Drive's status (#5157), for the Upload menu's Drive item (#5576).
 const mockDriveStatus = vi.hoisted(() =>
   vi.fn<(options?: { enabled?: boolean }) => { data: unknown }>(() => ({
@@ -147,9 +157,18 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   },
   useDocumentFolders: () => foldersQuery,
   useDocumentTypes: () => typesQuery,
-  useCreateDocumentType: () => ({ mutateAsync: mockCreateType, isPending: false }),
-  useUpdateDocumentType: () => ({ mutateAsync: mockUpdateType, isPending: false }),
-  useDeleteDocumentType: () => ({ mutateAsync: mockDeleteType, isPending: false }),
+  useCreateDocumentType: () => ({
+    mutateAsync: mockCreateType,
+    isPending: false,
+  }),
+  useUpdateDocumentType: () => ({
+    mutateAsync: mockUpdateType,
+    isPending: false,
+  }),
+  useDeleteDocumentType: () => ({
+    mutateAsync: mockDeleteType,
+    isPending: false,
+  }),
   // The folder import's batch routes (#2242); its own spec covers them.
   useRequestDocumentUploadUrls: () => ({ mutateAsync: vi.fn() }),
   useConfirmDocumentUploads: () => ({ mutateAsync: vi.fn() }),
@@ -174,6 +193,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useRequestDocumentUploadUrl: () => ({ mutateAsync: mockRequestUpload }),
   useConfirmDocumentUpload: () => ({ mutateAsync: mockConfirmUpload }),
+  useRequestDocumentVersionUploadUrl: () => ({
+    mutateAsync: mockRequestVersion,
+  }),
+  useReplaceDocumentFile: () => ({ mutateAsync: mockReplaceFile }),
   useDeleteDocument: () => ({ mutateAsync: mockDeleteDoc }),
   useCreateDocumentFolder: () => ({ mutateAsync: mockCreateFolder }),
   useUpdateDocumentFolder: () => ({ mutateAsync: mockUpdateFolder }),
@@ -186,11 +209,29 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useSetDocumentStar: () => ({ mutateAsync: mockSetStar }),
   useSetDocumentPin: () => ({ mutateAsync: mockSetPin, isPending: false }),
   useDocumentAccessOptions: () => accessQuery,
-  useSetDocumentAccess: () => ({ mutateAsync: mockSetAccess, isPending: false }),
+  useSetDocumentAccess: () => ({
+    mutateAsync: mockSetAccess,
+    isPending: false,
+  }),
+  useUpdateDocument: () => ({
+    mutateAsync: mockUpdateDocument,
+    isPending: false,
+  }),
 }));
 
+/** Sets or clears one parameter of the address the page opens on. */
+function linkParam(name: string, value: string | null) {
+  const url = new URL(window.location.href);
+  if (value === null) url.searchParams.delete(name);
+  else url.searchParams.set(name, value);
+  window.history.replaceState(null, "", url);
+}
 // `/documents?document=<id>`: what a source cited by Ask links to.
-const linkedDocument = vi.hoisted(() => ({ current: null as string | null }));
+const linkedDocument = {
+  set current(value: string | null) {
+    linkParam("document", value);
+  },
+};
 // `meetings:record`, for New minutes in the add menu (#5949).
 const recordGate = vi.hoisted(() => ({ granted: false }));
 vi.mock("@/lib/hooks/use-chapter-module-gate", () => ({
@@ -203,16 +244,22 @@ vi.mock("@/components/meetings/start-minutes-panel", () => ({
 }));
 
 // `/documents?type=minutes`: where `/meetings` lands (#5949).
-const linkedType = vi.hoisted(() => ({ current: null as string | null }));
-vi.mock("next/navigation", () => ({
-  useSearchParams: () =>
-    new URLSearchParams({
-      ...(linkedDocument.current ? { document: linkedDocument.current } : {}),
-      ...(linkedType.current ? { type: linkedType.current } : {}),
-    }),
+const linkedType = {
+  set current(value: string | null) {
+    linkParam("type", value);
+  },
+};
+// The router's search params follow the History API, as Next's do, so the
+// page's address (folder, viewer, Who can see, Minutes) moves as it would.
+vi.mock("next/navigation", async () => ({
+  useSearchParams: (await import("@/tests/address-search-params"))
+    .useAddressSearchParams,
   useRouter: () => router,
   usePathname: () => "/documents",
 }));
+// Every test opens on the bare library; the address carries no state over.
+beforeEach(() => window.history.replaceState(null, "", "/documents"));
+
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 
 vi.mock("@/lib/stores/chapter-store", () => ({
@@ -231,7 +278,9 @@ vi.mock("@/components/shared/can", () => ({
 }));
 
 // The folder import (#2242) reads the auth account it began under.
-vi.mock("@/lib/auth/use-auth-user-id", () => ({ useAuthUserId: () => "auth-1" }));
+vi.mock("@/lib/auth/use-auth-user-id", () => ({
+  useAuthUserId: () => "auth-1",
+}));
 
 vi.mock("@/lib/hooks/use-toast", () => ({
   useToast: () => ({ toast: mockToast }),
@@ -273,18 +322,42 @@ const deleteButton = () =>
   screen.getByRole("button", { name: /delete chapter bylaws/i });
 const downloadButton = () => screen.getByRole("button", { name: /download/i });
 
-/**
- * A control in the Filters menu (#5576): opens the menu first when it is
- * closed (a click elsewhere on the page closes it), then finds the control.
- */
-async function filterButton(
-  user: ReturnType<typeof userEvent.setup>,
-  name: string,
-) {
-  if (!screen.queryByRole("button", { name })) {
-    await user.click(screen.getByRole("button", { name: /^Filters/ }));
-  }
-  return screen.findByRole("button", { name });
+type User = ReturnType<typeof userEvent.setup>;
+
+/** The Filter menu's button (#6272), named with how many filters are on. */
+const filterMenuButton = () =>
+  screen.getByRole("button", { name: /^Filter documents/ });
+
+/** Opens a row of the Filter menu (#6272): Uploaded by, Date added, Sort. */
+async function openFilterRow(user: User, label: string) {
+  if (!screen.queryByRole("menu")) await user.click(filterMenuButton());
+  // By keyboard, as the menu's own spec opens a row: a pointer click on the
+  // row doesn't open its options in jsdom.
+  (
+    await screen.findByRole("menuitem", { name: new RegExp(`^${label}`) })
+  ).focus();
+  await user.keyboard("{ArrowRight}");
+}
+
+/** Picks a filter's value in the Filter menu, as the menu's own spec does. */
+async function pickFilter(user: User, label: string, value: string | RegExp) {
+  await openFilterRow(user, label);
+  await user.click(await screen.findByRole("menuitemradio", { name: value }));
+}
+
+/** The chip under the toolbar for a filter that is on, if it is. */
+const appliedChip = (label: string, value: string) =>
+  screen.queryByRole("button", { name: `Remove filter ${label}: ${value}` });
+
+/** Documents in the tool column, where its panels dock. */
+function docked() {
+  return (
+    <div data-tool-column="">
+      <div data-tool-page="">
+        <DocumentsPage />
+      </div>
+    </div>
+  );
 }
 
 describe("DocumentsPage subscription gating", () => {
@@ -395,6 +468,55 @@ describe("DocumentsPage subscription gating", () => {
 
   // #3849: the row's name opens the document full screen, without a request
   // for the download link.
+  // #6042: the viewer is `?document=`, so Back closes it and Forward
+  // reopens it; closing what this tab opened goes Back.
+  it("puts the open file in the address, and its X goes Back", async () => {
+    const user = userEvent.setup();
+    chapter.active();
+    render(<DocumentsPage />);
+    const push = vi.spyOn(window.history, "pushState");
+    const go = vi.spyOn(window.history, "go");
+    try {
+      await user.click(screen.getByRole("button", { name: /^Chapter bylaws/ }));
+      await screen.findByRole("dialog", { name: "Chapter bylaws" });
+      expect(window.location.search).toBe("?document=doc-1");
+      expect(push).toHaveBeenCalledTimes(1);
+      await user.click(screen.getByRole("button", { name: "Close" }));
+      expect(go).toHaveBeenCalledWith(-1);
+    } finally {
+      push.mockRestore();
+      go.mockRestore();
+    }
+  });
+
+  it("reveals a file the address names again after it was shown and closed", async () => {
+    const user = userEvent.setup();
+    chapter.active();
+    render(<DocumentsPage />);
+    await user.click(screen.getByRole("button", { name: /^Chapter bylaws/ }));
+    await screen.findByRole("dialog", { name: "Chapter bylaws" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.change(screen.getByLabelText("Search documents"), {
+      target: { value: "zzz" },
+    });
+    act(() => window.history.pushState(null, "", "/documents?document=doc-1"));
+    expect(
+      await screen.findByRole("dialog", { name: "Chapter bylaws" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says a linked file isn't there, and takes it out of the address", async () => {
+    chapter.active();
+    linkedDocument.current = "doc-gone";
+    render(<DocumentsPage />);
+    expect(
+      await screen.findByText(/That file isn't available/),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("opens a document in the viewer when its row is clicked", async () => {
     const user = userEvent.setup();
     chapter.active();
@@ -402,8 +524,12 @@ describe("DocumentsPage subscription gating", () => {
 
     await user.click(screen.getByRole("button", { name: /^Chapter bylaws/ }));
 
-    const viewer = await screen.findByRole("dialog", { name: "Chapter bylaws" });
-    expect(within(viewer).getByRole("button", { name: "Download" })).toBeVisible();
+    const viewer = await screen.findByRole("dialog", {
+      name: "Chapter bylaws",
+    });
+    expect(
+      within(viewer).getByRole("button", { name: "Download" }),
+    ).toBeVisible();
     expect(mockSignedLinks).not.toHaveBeenCalled();
 
     await user.click(within(viewer).getByRole("button", { name: "Close" }));
@@ -412,21 +538,23 @@ describe("DocumentsPage subscription gating", () => {
     );
   });
 
-  // #451: a source cited by Ask opens its file, and the link is spent so
-  // closing the viewer does not reopen it.
-  it("opens the document a link names, and takes it out of the address", async () => {
+  // #451: a source cited by Ask opens its file. Closing a viewer that came
+  // from a link replaces the address with the library, so Back leaves the
+  // page as it would have and the viewer doesn't reopen (#6042).
+  it("opens the document a link names, and closing it replaces the address", async () => {
     chapter.active();
     linkedDocument.current = "doc-1";
-    const replaceState = vi.spyOn(window.history, "replaceState");
+    const user = userEvent.setup();
     try {
       render(<DocumentsPage />);
-      expect(
-        await screen.findByRole("dialog", { name: "Chapter bylaws" }),
-      ).toBeVisible();
-      expect(replaceState).toHaveBeenCalledWith(null, "", window.location.pathname);
+      const viewer = await screen.findByRole("dialog", {
+        name: "Chapter bylaws",
+      });
+      await user.click(within(viewer).getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(window.location.search).toBe(""));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     } finally {
       linkedDocument.current = null;
-      replaceState.mockRestore();
     }
   });
 
@@ -538,6 +666,61 @@ describe("DocumentsPage subscription gating", () => {
     await waitFor(() => expect(uploadTrigger()).toHaveFocus());
   });
 
+  it("addresses Upload as ?panel=upload: Back closes it and a reload reopens it empty (#6157)", async () => {
+    chapter.active();
+    const first = render(docked());
+    await userEvent.click(uploadTrigger());
+    expect(window.location.search).toBe("?panel=upload");
+    window.history.back();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("region", { name: "Upload document" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(window.location.search).toBe("");
+    first.unmount();
+
+    // A reload on the panel's address opens it.
+    window.history.replaceState(null, "", "/documents?panel=upload");
+    render(docked());
+    expect(
+      screen.getByRole("region", { name: "Upload document" }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens New's Upload and leaves ?panel=upload, not ?new=1, in the address (#6157)", async () => {
+    chapter.active();
+    window.history.replaceState(null, "", "/documents?new=1");
+    const push = vi.spyOn(window.history, "pushState");
+    render(docked());
+    expect(
+      await screen.findByRole("region", { name: "Upload document" }),
+    ).toBeInTheDocument();
+    expect(window.location.search).toBe("?panel=upload");
+    // In place of `?new=1`, so Back from it leaves for New (#6172 option A).
+    expect(push).not.toHaveBeenCalled();
+    push.mockRestore();
+  });
+
+  it("drops ?panel=upload for a member who can't upload (#6157)", async () => {
+    chapter.active();
+    canGate.granted = false;
+    try {
+      window.history.replaceState(null, "", "/documents?panel=upload");
+      render(docked());
+      await waitFor(() => expect(window.location.search).toBe(""));
+    } finally {
+      canGate.granted = true;
+    }
+  });
+
+  it("drops a ?panel= the member can't open (#6157)", async () => {
+    chapter.active();
+    window.history.replaceState(null, "", "/documents?panel=nonsense");
+    render(<DocumentsPage />);
+    await waitFor(() => expect(window.location.search).toBe(""));
+  });
+
   it("reopens Upload on its draft when the page was left mid-form (#4593)", async () => {
     chapter.active();
     const tree = () => (
@@ -600,6 +783,9 @@ describe("DocumentsPage subscription gating", () => {
     const first = render(tree());
     await userEvent.click(uploadTrigger());
     first.unmount();
+    // Back on Documents from its sidebar row: `?panel=upload` stays on the
+    // entry the page was left from (#6157).
+    window.history.pushState(null, "", "/documents");
     render(tree());
     expect(
       screen.queryByRole("region", { name: "Upload document" }),
@@ -800,8 +986,20 @@ describe("DocumentsPage upload metadata", () => {
 
   it("offers the chapter's own types once they load (#3642)", async () => {
     typesQuery.data = [
-      { id: "t-1", chapter_id: "chap-1", name: "By-Laws", sort_order: 1, created_at: "" },
-      { id: "t-2", chapter_id: "chap-1", name: "Contract", sort_order: 2, created_at: "" },
+      {
+        id: "t-1",
+        chapter_id: "chap-1",
+        name: "By-Laws",
+        sort_order: 1,
+        created_at: "",
+      },
+      {
+        id: "t-2",
+        chapter_id: "chap-1",
+        name: "Contract",
+        sort_order: 2,
+        created_at: "",
+      },
     ];
     typesQuery.isSuccess = true;
     render(<DocumentsPage />);
@@ -814,7 +1012,9 @@ describe("DocumentsPage upload metadata", () => {
     // defaults the chapter deleted are gone.
     expectType(dialog, "By-Laws");
     await userEvent.click(typeField(dialog));
-    expect(await screen.findByRole("option", { name: "Contract" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("option", { name: "Contract" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Minutes" })).toBeNull();
     // Editing the list is for document managers only.
     expect(screen.queryByRole("button", { name: "Edit Contract" })).toBeNull();
@@ -822,7 +1022,13 @@ describe("DocumentsPage upload metadata", () => {
 
   it("holds a type typed with Create and sends it with the upload", async () => {
     typesQuery.data = [
-      { id: "t-1", chapter_id: "chap-1", name: "Bylaws", sort_order: 1, created_at: "" },
+      {
+        id: "t-1",
+        chapter_id: "chap-1",
+        name: "Bylaws",
+        sort_order: 1,
+        created_at: "",
+      },
     ];
     typesQuery.isSuccess = true;
     render(<DocumentsPage />);
@@ -840,7 +1046,9 @@ describe("DocumentsPage upload metadata", () => {
     );
     expectType(dialog, "Accreditation");
 
-    await userEvent.click(within(dialog).getByRole("button", { name: /^upload$/i }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: /^upload$/i }),
+    );
     await waitFor(() => expect(mockConfirmUpload).toHaveBeenCalledTimes(1));
     expect(mockConfirmUpload).toHaveBeenCalledWith(
       expect.objectContaining({ document_type: "Accreditation" }),
@@ -849,7 +1057,13 @@ describe("DocumentsPage upload metadata", () => {
 
   it("makes a typed type at once for a document manager", async () => {
     typesQuery.data = [
-      { id: "t-1", chapter_id: "chap-1", name: "Bylaws", sort_order: 1, created_at: "" },
+      {
+        id: "t-1",
+        chapter_id: "chap-1",
+        name: "Bylaws",
+        sort_order: 1,
+        created_at: "",
+      },
     ];
     typesQuery.isSuccess = true;
     manageGate.granted = true;
@@ -872,7 +1086,13 @@ describe("DocumentsPage upload metadata", () => {
 
   it("deletes a type after a confirm in place and lets the upload go of it", async () => {
     typesQuery.data = [
-      { id: "t-1", chapter_id: "chap-1", name: "Bylaws", sort_order: 1, created_at: "" },
+      {
+        id: "t-1",
+        chapter_id: "chap-1",
+        name: "Bylaws",
+        sort_order: 1,
+        created_at: "",
+      },
     ];
     typesQuery.isSuccess = true;
     manageGate.granted = true;
@@ -883,19 +1103,29 @@ describe("DocumentsPage upload metadata", () => {
     expectType(dialog, "Bylaws");
 
     await userEvent.click(typeField(dialog));
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Bylaws" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Edit Bylaws" }),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Delete type" }));
     expect(
       screen.getByText("Its documents keep everything but the type."),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(mockDeleteType).toHaveBeenCalledWith("t-1"));
-    await waitFor(() => expect(typeField(dialog)).toHaveAccessibleName("Type: none"));
+    await waitFor(() =>
+      expect(typeField(dialog)).toHaveAccessibleName("Type: none"),
+    );
   });
 
   it("edits a type from its row in the Type menu, for a document manager", async () => {
     typesQuery.data = [
-      { id: "t-1", chapter_id: "chap-1", name: "Bylaws", sort_order: 1, created_at: "" },
+      {
+        id: "t-1",
+        chapter_id: "chap-1",
+        name: "Bylaws",
+        sort_order: 1,
+        created_at: "",
+      },
     ];
     typesQuery.isSuccess = true;
     manageGate.granted = true;
@@ -905,13 +1135,18 @@ describe("DocumentsPage upload metadata", () => {
     pickFile(dialog, "bylaws.pdf");
 
     await userEvent.click(typeField(dialog));
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Bylaws" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Edit Bylaws" }),
+    );
     const name = screen.getByLabelText("Name");
     await userEvent.clear(name);
     await userEvent.type(name, "  Constitution {Enter}");
 
     await waitFor(() =>
-      expect(mockUpdateType).toHaveBeenCalledWith({ id: "t-1", name: "Constitution" }),
+      expect(mockUpdateType).toHaveBeenCalledWith({
+        id: "t-1",
+        name: "Constitution",
+      }),
     );
     // The edit view's submit stays inside the menu (it's portalled, but React
     // bubbles it up to the upload form around the trigger).
@@ -922,8 +1157,20 @@ describe("DocumentsPage upload metadata", () => {
 
   it("lets go of a picked type that left the list rather than re-adding it", async () => {
     typesQuery.data = [
-      { id: "t-1", chapter_id: "chap-1", name: "Bylaws", sort_order: 1, created_at: "" },
-      { id: "t-2", chapter_id: "chap-1", name: "Minutes", sort_order: 2, created_at: "" },
+      {
+        id: "t-1",
+        chapter_id: "chap-1",
+        name: "Bylaws",
+        sort_order: 1,
+        created_at: "",
+      },
+      {
+        id: "t-2",
+        chapter_id: "chap-1",
+        name: "Minutes",
+        sort_order: 2,
+        created_at: "",
+      },
     ];
     typesQuery.isSuccess = true;
     const { rerender } = render(<DocumentsPage />);
@@ -934,8 +1181,20 @@ describe("DocumentsPage upload metadata", () => {
 
     // An officer renames Bylaws elsewhere; the list refetches.
     typesQuery.data = [
-      { id: "t-1", chapter_id: "chap-1", name: "Constitution", sort_order: 1, created_at: "" },
-      { id: "t-2", chapter_id: "chap-1", name: "Minutes", sort_order: 2, created_at: "" },
+      {
+        id: "t-1",
+        chapter_id: "chap-1",
+        name: "Constitution",
+        sort_order: 1,
+        created_at: "",
+      },
+      {
+        id: "t-2",
+        chapter_id: "chap-1",
+        name: "Minutes",
+        sort_order: 2,
+        created_at: "",
+      },
     ];
     rerender(<DocumentsPage />);
 
@@ -1079,7 +1338,9 @@ describe("DocumentsPage upload metadata", () => {
 
     const dialog = screen.getByRole("dialog");
     pickFile(dialog, "rush-schedule.pdf");
-    await userEvent.click(within(dialog).getByRole("button", { name: /^upload$/i }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: /^upload$/i }),
+    );
 
     await waitFor(() => expect(mockConfirmUpload).toHaveBeenCalledTimes(1));
     expect(mockConfirmUpload).toHaveBeenCalledWith(
@@ -1097,7 +1358,9 @@ describe("DocumentsPage upload metadata", () => {
 
     const dialog = screen.getByRole("dialog");
     pickFile(dialog, "fall-2026-bylaws.pdf");
-    await userEvent.click(within(dialog).getByRole("button", { name: /^upload$/i }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: /^upload$/i }),
+    );
 
     await waitFor(() => expect(mockConfirmUpload).toHaveBeenCalledTimes(1));
     expect(mockConfirmUpload).toHaveBeenCalledWith(
@@ -1116,7 +1379,9 @@ describe("DocumentsPage upload metadata", () => {
     const dialog = screen.getByRole("dialog");
     pickFile(dialog, "finance-committee-minutes.pdf");
     await pickType(dialog, "Budget");
-    await userEvent.click(within(dialog).getByRole("button", { name: /^upload$/i }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: /^upload$/i }),
+    );
 
     await waitFor(() => expect(mockConfirmUpload).toHaveBeenCalledTimes(1));
     expect(mockConfirmUpload).toHaveBeenCalledWith(
@@ -1137,8 +1402,23 @@ describe("DocumentsPage upload metadata", () => {
 
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("chapter-budget.pdf")).toBeInTheDocument();
-    expect(within(dialog).getByLabelText(/title/i)).toHaveValue("Chapter budget");
+    expect(within(dialog).getByLabelText(/title/i)).toHaveValue(
+      "Chapter budget",
+    );
     expectType(dialog, "Budget");
+  });
+
+  it("takes a file dropped beside the open panel as its file (#6157)", async () => {
+    render(<DocumentsPage />);
+    await userEvent.click(uploadTrigger());
+    const dialog = screen.getByRole("dialog");
+    const file = new File(["%PDF-1.4"], "chapter-budget.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.drop(window, { dataTransfer: { types: ["Files"], files: [file] } });
+    expect(
+      await within(dialog).findByText("chapter-budget.pdf"),
+    ).toBeInTheDocument();
   });
 
   const uploadPdf = async (name: string) => {
@@ -1183,6 +1463,159 @@ describe("DocumentsPage upload metadata", () => {
       ),
     );
     expect(mockConfirmUpload).not.toHaveBeenCalled();
+  });
+});
+
+// #6055: a downloaded file, changed, goes back onto the same row.
+describe("DocumentsPage upload a new version", () => {
+  const NEW_PATH = "chapters/chap-1/documents/v2/bylaws-v2.pdf";
+  const control = () =>
+    screen.queryByRole("button", {
+      name: "Upload a new version of Chapter bylaws",
+    });
+  const pick = (name: string, type: string) => {
+    const file = new File(["%PDF-1.4"], name, { type });
+    fireEvent.change(screen.getByTestId("new-version-input-doc-1"), {
+      target: { files: [file] },
+    });
+    return file;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockOffline.value = false;
+    chapter.active();
+    resolvedDocumentsQuery();
+    mockRequestVersion.mockResolvedValue({
+      upload_url: "https://storage.example/v2",
+      storage_path: NEW_PATH,
+    });
+    mockReplaceFile.mockResolvedValue({});
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true } as Response));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("puts the picked file on the same document for its uploader", async () => {
+    documentsQuery.data = [{ ...BYLAWS, uploaded_by: "viewer-1" }];
+    render(<DocumentsPage />);
+    expect(control()).toBeInTheDocument();
+
+    const file = pick("bylaws-v2.pdf", "application/pdf");
+
+    await waitFor(() => expect(mockReplaceFile).toHaveBeenCalledTimes(1));
+    expect(mockRequestVersion).toHaveBeenCalledWith({
+      id: "doc-1",
+      filename: "bylaws-v2.pdf",
+      content_type: "application/pdf",
+      size_bytes: file.size,
+    });
+    expect(fetch).toHaveBeenCalledWith("https://storage.example/v2", {
+      method: "PUT",
+      body: file,
+      headers: { "content-type": "application/pdf", "x-upsert": "true" },
+    });
+    // The same id: a new version, never a second document.
+    expect(mockReplaceFile).toHaveBeenCalledWith({
+      id: "doc-1",
+      storage_path: NEW_PATH,
+      content_type: "application/pdf",
+      byte_size: file.size,
+    });
+    expect(mockConfirmUpload).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "New version uploaded" }),
+    );
+  });
+
+  it("is not offered to a member who neither uploaded it nor manages documents", () => {
+    render(<DocumentsPage />);
+    expect(control()).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("new-version-input-doc-1"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("is offered to whoever manages documents, but never on a Drive file", () => {
+    manageGate.granted = true;
+    const { unmount } = render(<DocumentsPage />);
+    expect(control()).toBeInTheDocument();
+    unmount();
+
+    documentsQuery.data = [
+      {
+        ...BYLAWS,
+        drive_file_id: "drive-1",
+        drive_url: "https://drive.google.com/file/d/drive-1/view",
+      },
+    ];
+    render(<DocumentsPage />);
+    expect(control()).not.toBeInTheDocument();
+  });
+
+  it("is not offered to an uploader who has lost upload", () => {
+    canGate.granted = false;
+    documentsQuery.data = [{ ...BYLAWS, uploaded_by: "viewer-1" }];
+    try {
+      render(<DocumentsPage />);
+      expect(control()).not.toBeInTheDocument();
+    } finally {
+      canGate.granted = true;
+    }
+  });
+
+  it("is in the row's More and right-click menus for its uploader, and not on a Drive file", async () => {
+    const user = userEvent.setup();
+    const menuItems = async () =>
+      (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+    documentsQuery.data = [{ ...BYLAWS, uploaded_by: "viewer-1" }];
+    const { unmount } = render(<DocumentsPage />);
+    await user.click(
+      screen.getByRole("button", { name: "More for Chapter bylaws" }),
+    );
+    expect(await menuItems()).toContain("Upload a new version");
+    await user.keyboard("{Escape}");
+    fireEvent.contextMenu(
+      screen.getByRole("button", { name: /^Chapter bylaws/ }),
+    );
+    expect(await menuItems()).toContain("Upload a new version");
+    unmount();
+
+    documentsQuery.data = [
+      {
+        ...BYLAWS,
+        uploaded_by: "viewer-1",
+        drive_file_id: "drive-1",
+        drive_url: "https://drive.google.com/file/d/drive-1/view",
+      },
+    ];
+    render(<DocumentsPage />);
+    fireEvent.contextMenu(
+      screen.getByRole("button", { name: /^Chapter bylaws/ }),
+    );
+    const driveItems = await menuItems();
+    expect(driveItems).toContain("Download");
+    expect(driveItems).not.toContain("Upload a new version");
+  });
+
+  it("refuses a file type the library can't take before anything is sent", async () => {
+    documentsQuery.data = [{ ...BYLAWS, uploaded_by: "viewer-1" }];
+    render(<DocumentsPage />);
+
+    pick("logo.svg", "image/svg+xml");
+
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Couldn't upload a new version",
+          variant: "destructive",
+        }),
+      ),
+    );
+    expect(mockRequestVersion).not.toHaveBeenCalled();
+    expect(mockReplaceFile).not.toHaveBeenCalled();
   });
 });
 
@@ -1346,7 +1779,9 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
   const rowTitles = () =>
     screen
       .queryAllByRole("button", { name: /^Download / })
-      .map((button) => button.getAttribute("aria-label")!.replace(/^Download /, ""));
+      .map((button) =>
+        button.getAttribute("aria-label")!.replace(/^Download /, ""),
+      );
 
   it("searches in memory and never asks the server to", async () => {
     // Backwork's model: one list response, re-ranked locally per keystroke.
@@ -1375,13 +1810,19 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
     const user = userEvent.setup();
     render(<DocumentsPage />);
 
-    await user.click(await filterButton(user, "Uploaded by"));
-    await user.click(await screen.findByRole("menuitem", { name: "Marcus Ellison" }));
+    await openFilterRow(user, "Uploaded by");
+    expect(
+      (await screen.findAllByRole("menuitemradio")).map(
+        (item) => item.textContent,
+      ),
+    ).toEqual(["Anyone", "Marcus Ellison", "Ryan Castellano"]);
+    await user.click(
+      screen.getByRole("menuitemradio", { name: "Marcus Ellison" }),
+    );
 
     await waitFor(() => expect(rowTitles()).toEqual(["Chapter bylaws"]));
-    expect(
-      await filterButton(user, "Uploaded by: Marcus Ellison"),
-    ).toBeInTheDocument();
+    expect(appliedChip("Uploaded by", "Marcus Ellison")).toBeInTheDocument();
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents, 1 on");
   });
 
   it("filters by file type, and searches format words (#3938)", async () => {
@@ -1396,15 +1837,17 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
     const user = userEvent.setup();
     render(<DocumentsPage />);
 
-    await user.click(await filterButton(user, "File type"));
+    await openFilterRow(user, "File type");
     expect(
-      (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
+      (await screen.findAllByRole("menuitemradio")).map(
+        (item) => item.textContent,
+      ),
     ).toEqual(["Any type", "PDF", "Spreadsheet"]);
-    await user.click(screen.getByRole("menuitem", { name: "Spreadsheet" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Spreadsheet" }));
     await waitFor(() => expect(rowTitles()).toEqual(["Rush schedule"]));
 
-    await user.click(await filterButton(user, "File type: Spreadsheet"));
-    await user.click(await screen.findByRole("menuitem", { name: "Any type" }));
+    // The applied chip takes it off again.
+    await user.click(appliedChip("File type", "Spreadsheet")!);
     await user.type(screen.getByLabelText("Search documents"), "pdf");
     await waitFor(() => expect(rowTitles()).toEqual(["Chapter bylaws"]));
   });
@@ -1414,13 +1857,16 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
     render(<DocumentsPage />);
     expect(rowTitles()).toEqual(["Chapter bylaws", "Rush schedule"]);
 
-    await user.click(await filterButton(user, "Sort: Name A–Z"));
-    await user.click(await screen.findByRole("menuitem", { name: "Newest first" }));
+    await pickFilter(user, "Sort", "Newest first");
 
-    await waitFor(() => expect(rowTitles()).toEqual(["Rush schedule", "Chapter bylaws"]));
+    await waitFor(() =>
+      expect(rowTitles()).toEqual(["Rush schedule", "Chapter bylaws"]),
+    );
+    // An order is never a filter: no count, no chip.
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents");
   });
 
-  it("narrows by Date added, and a custom range with no dates narrows nothing", async () => {
+  it("narrows by Date added, and a custom range left without dates narrows nothing", async () => {
     // BYLAWS was added Aug 1 2026, after the Jul 31 rollover; an older file
     // falls before this semester.
     documentsQuery.data = [
@@ -1430,46 +1876,60 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
     const user = userEvent.setup();
     render(<DocumentsPage />);
 
-    await user.click(await filterButton(user, "Date added"));
-    await user.click(await screen.findByRole("radio", { name: "Custom range" }));
+    await pickFilter(user, "Date added", "Custom range…");
+    const dialog = await screen.findByRole("dialog", { name: "Custom range" });
+    // Apply waits for a date; cancelling sets nothing.
+    expect(
+      within(dialog).getByRole("button", { name: "Apply" }),
+    ).toBeDisabled();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(rowTitles()).toEqual(["Chapter bylaws", "Rush schedule"]);
-    // Untinted too: the chip doesn't claim a filter that narrows nothing.
-    expect(await filterButton(user, "Date added")).toBeInTheDocument();
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents");
     expect(screen.getByText("2 documents")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("radio", { name: "This semester" }));
+    await pickFilter(user, "Date added", "This semester");
     await waitFor(() => expect(rowTitles()).toEqual(["Chapter bylaws"]));
     expect(screen.getByText("1 of 2")).toBeInTheDocument();
+    expect(appliedChip("Date added", "This semester")).toBeInTheDocument();
   });
 
   it("keeps a picked uploader whose last file went, and says nothing matches", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<DocumentsPage />);
-    await user.click(await filterButton(user, "Uploaded by"));
-    await user.click(await screen.findByRole("menuitem", { name: "Ryan Castellano" }));
+    await pickFilter(user, "Uploaded by", "Ryan Castellano");
     await waitFor(() => expect(rowTitles()).toEqual(["Rush schedule"]));
 
     documentsQuery.data = [BYLAWS];
     rerender(<DocumentsPage />);
 
-    expect(await screen.findByText("No documents match these filters.")).toBeInTheDocument();
     expect(
-      await filterButton(user, "Uploaded by: Ryan Castellano"),
+      await screen.findByText("No documents match these filters."),
     ).toBeInTheDocument();
+    expect(appliedChip("Uploaded by", "Ryan Castellano")).toBeInTheDocument();
   });
 
   it("drops a picked uploader who has left the roster", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<DocumentsPage />);
-    await user.click(await filterButton(user, "Uploaded by"));
-    await user.click(await screen.findByRole("menuitem", { name: "Ryan Castellano" }));
+    await pickFilter(user, "Uploaded by", "Ryan Castellano");
     await waitFor(() => expect(rowTitles()).toEqual(["Rush schedule"]));
 
+    const names = roster.names;
     roster.names = { "u-1": "Marcus Ellison" };
     rerender(<DocumentsPage />);
 
     expect(rowTitles()).toEqual(["Chapter bylaws", "Rush schedule"]);
-    expect(await filterButton(user, "Uploaded by")).toBeInTheDocument();
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents");
+
+    // Another change while dropped writes it off for good: the name coming
+    // back doesn't switch the filter on again (#6272).
+    await pickFilter(user, "Pinned and starred", "Pinned");
+    await pickFilter(user, "Pinned and starred", "Any file");
+    roster.names = names;
+    rerender(<DocumentsPage />);
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents");
+    expect(rowTitles()).toEqual(["Chapter bylaws", "Rush schedule"]);
   });
 
   it("counts against the open folder, not the whole library", async () => {
@@ -1496,8 +1956,7 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
       documentsQuery.data = [{ ...RUSH, created_at: "2026-10-12T12:00:00Z" }];
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<DocumentsPage />);
-      await user.click(await filterButton(user, "Date added"));
-      await user.click(await screen.findByRole("radio", { name: "Last 30 days" }));
+      await pickFilter(user, "Date added", "Last 30 days");
       expect(rowTitles()).toEqual(["Rush schedule"]);
 
       act(() => {
@@ -1515,52 +1974,103 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
     documentsQuery.data = [
       BYLAWS,
       RUSH,
-      { ...RUSH, id: "doc-3", title: "Rush budget", description: null, created_at: "2026-09-01T00:00:00Z" },
+      {
+        ...RUSH,
+        id: "doc-3",
+        title: "Rush budget",
+        description: null,
+        created_at: "2026-09-01T00:00:00Z",
+      },
     ];
     const user = userEvent.setup();
     render(<DocumentsPage />);
-    await user.click(await filterButton(user, "Uploaded by"));
-    await user.click(await screen.findByRole("menuitem", { name: "Ryan Castellano" }));
-    await user.click(await filterButton(user, "Sort: Name A–Z"));
-    await user.click(await screen.findByRole("menuitem", { name: "Newest first" }));
-    await waitFor(() => expect(rowTitles()).toEqual(["Rush schedule", "Rush budget"]));
+    await pickFilter(user, "Uploaded by", "Ryan Castellano");
+    await pickFilter(user, "Sort", "Newest first");
+    await waitFor(() =>
+      expect(rowTitles()).toEqual(["Rush schedule", "Rush budget"]),
+    );
 
     await user.click(screen.getByRole("button", { name: /^Rush schedule/ }));
+    // Stepping replaces, so Back closes the viewer rather than walking back
+    // through the files seen (#6042).
+    const push = vi.spyOn(window.history, "pushState");
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("dialog", { name: "Rush budget" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: "Rush budget" }),
+    ).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    expect(window.location.search).toContain("document=doc-3");
+    push.mockRestore();
     // Wraps within Ryan's two files: Marcus's bylaws are filtered out.
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("dialog", { name: "Rush schedule" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: "Rush schedule" }),
+    ).toBeInTheDocument();
 
     // A search typed behind the viewer drops the open file: the viewer closes.
-    fireEvent.change(screen.getByLabelText("Search documents"), { target: { value: "budget" } });
+    fireEvent.change(screen.getByLabelText("Search documents"), {
+      target: { value: "budget" },
+    });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("names the uploader inside the row's open button", () => {
     render(<DocumentsPage />);
     expect(
-      screen.getByRole("button", { name: /^Rush schedule.*Uploaded .* by Ryan Castellano/ }),
+      screen.getByRole("button", {
+        name: /^Rush schedule.*Uploaded .* by Ryan Castellano/,
+      }),
     ).toBeInTheDocument();
   });
 
-  it("filters by a typed custom range, and Clear filters resets every filter", async () => {
-    documentsQuery.data = [BYLAWS, { ...RUSH, created_at: "2026-03-01T00:00:00Z" }];
+  it("filters by a custom range from its dialog, and Clear all resets every filter (#6272)", async () => {
+    documentsQuery.data = [
+      BYLAWS,
+      { ...RUSH, created_at: "2026-03-01T00:00:00Z" },
+    ];
     const user = userEvent.setup();
     render(<DocumentsPage />);
-    await user.click(await filterButton(user, "Date added"));
-    await user.click(await screen.findByRole("radio", { name: "Custom range" }));
-    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-07-01" } });
+    await pickFilter(user, "Uploaded by", "Marcus Ellison");
+    await pickFilter(user, "Date added", "Custom range…");
+    const dialog = await screen.findByRole("dialog", { name: "Custom range" });
+    await user.type(within(dialog).getByLabelText("From"), "7/1/2026");
+    await user.type(within(dialog).getByLabelText("To"), "6/1/2026");
+    // An end before the start says so, and can't be applied.
+    expect(
+      await within(dialog).findByText("Pick an end on or after the start."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Apply" }),
+    ).toBeDisabled();
+    // Text that isn't a date isn't dropped as no date: Apply says so.
+    await user.clear(within(dialog).getByLabelText("To"));
+    await user.type(within(dialog).getByLabelText("To"), "someday");
+    await user.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(
+      await within(dialog).findByText("Try a date like September 1 or 9/1."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Custom range" })).toBeVisible();
+    await user.clear(within(dialog).getByLabelText("To"));
+    await user.click(within(dialog).getByRole("button", { name: "Apply" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(rowTitles()).toEqual(["Chapter bylaws"]));
+    expect(appliedChip("Date added", "Since Jul 1, 2026")).toBeInTheDocument();
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents, 2 on");
 
-    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-07-15" } });
-    // Nothing matches, so the empty list offers one too; the menu's is used.
-    const clear = await screen.findAllByRole("button", { name: "Clear filters" });
-    expect(clear).toHaveLength(2);
-    await user.click(clear.at(-1)!);
+    // Picking it again starts from the range that's set.
+    await pickFilter(user, "Date added", "Custom range…");
+    const again = await screen.findByRole("dialog", { name: "Custom range" });
+    expect(within(again).getByLabelText("From")).not.toHaveValue("");
+    await user.click(within(again).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    await waitFor(() => expect(rowTitles()).toEqual(["Chapter bylaws", "Rush schedule"]));
-    expect(await filterButton(user, "Date added")).toBeInTheDocument();
+    // Clear all under the toolbar takes off both at once.
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    await waitFor(() =>
+      expect(rowTitles()).toEqual(["Chapter bylaws", "Rush schedule"]),
+    );
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents");
   });
 
   it("matches a punctuation-only search literally", async () => {
@@ -1581,16 +2091,16 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
       documentsQuery.data = [{ ...RUSH, created_at: "2026-10-10T13:00:00Z" }];
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<DocumentsPage />);
-      await user.click(await filterButton(user, "Date added"));
-      await user.click(await screen.findByRole("radio", { name: "Last 30 days" }));
-      await user.keyboard("{Escape}");
+      await pickFilter(user, "Date added", "Last 30 days");
       await user.click(screen.getByRole("button", { name: /^Rush schedule/ }));
 
       act(() => {
         vi.setSystemTime(new Date("2026-11-10T12:00:00Z"));
         vi.advanceTimersByTime(120_000);
       });
-      expect(screen.getByRole("dialog", { name: "Rush schedule" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("dialog", { name: "Rush schedule" }),
+      ).toBeInTheDocument();
 
       await user.keyboard("{Escape}");
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -1718,9 +2228,7 @@ describe("DocumentsPage folder management (#791)", () => {
 
     await editFolders(user);
 
-    await user.click(
-      screen.getByRole("button", { name: /edit governance/i }),
-    );
+    await user.click(screen.getByRole("button", { name: /edit governance/i }));
     const input = await screen.findByLabelText(/folder name/i);
     expect(input).toHaveValue("Governance");
 
@@ -1793,9 +2301,7 @@ describe("DocumentsPage folder management (#791)", () => {
 
     await user.click(folderRow("Governance"));
     await editFolders(user);
-    await user.click(
-      screen.getByRole("button", { name: /edit governance/i }),
-    );
+    await user.click(screen.getByRole("button", { name: /edit governance/i }));
     const input = await screen.findByLabelText(/folder name/i);
     await user.clear(input);
     await user.type(input, "Charter");
@@ -1805,9 +2311,13 @@ describe("DocumentsPage folder management (#791)", () => {
     // The heading, and the narrow page's Folder control, track the active
     // folder.
     await waitFor(() =>
-      expect(screen.getByRole("heading", { name: /^Charter/ })).toBeInTheDocument(),
+      expect(
+        screen.getByRole("heading", { name: /^Charter/ }),
+      ).toBeInTheDocument(),
     );
-    expect(screen.getByRole("button", { name: "Folder: Charter" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Folder: Charter" }),
+    ).toBeInTheDocument();
   });
 
   it("reorders by writing indices, so equal sort_order values still move", async () => {
@@ -1995,6 +2505,33 @@ describe("DocumentsPage folder tree (#5337)", () => {
     expect(screen.queryByText("Rush flyer")).toBeNull();
   });
 
+  // #6042: each folder opened is a step Back returns from.
+  it("puts the folder opened in the address, and Back walks the folders", async () => {
+    const user = userEvent.setup();
+    render(<DocumentsPage />);
+    await user.click(row("Rush"));
+    expect(window.location.search).toBe("?folder=Town+in+Fiji+%2F+Rush");
+    await user.click(screen.getByRole("button", { name: /^No folder$/ }));
+    expect(window.location.search).toBe("?folder=+");
+    window.history.back();
+    await waitFor(() =>
+      expect(window.location.search).toBe("?folder=Town+in+Fiji+%2F+Rush"),
+    );
+    window.history.back();
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(screen.getByText("Chapter bylaws")).toBeInTheDocument();
+  });
+
+  it("says a linked folder isn't there, and opens All files", async () => {
+    window.history.replaceState(null, "", "/documents?folder=Gone");
+    render(<DocumentsPage />);
+    expect(
+      await screen.findByText(/That folder isn't available/),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(screen.getByText("Chapter bylaws")).toBeInTheDocument();
+  });
+
   it("opens a closed folder when it is chosen, as Drive's sidebar does", async () => {
     const user = userEvent.setup();
     render(<DocumentsPage />);
@@ -2020,7 +2557,9 @@ describe("DocumentsPage folder tree (#5337)", () => {
   it("keeps each member's picks apart, and each chapter's", async () => {
     const user = userEvent.setup();
     render(<DocumentsPage />);
-    await user.click(screen.getByRole("button", { name: "Close Town in Fiji" }));
+    await user.click(
+      screen.getByRole("button", { name: "Close Town in Fiji" }),
+    );
     const keys = Object.keys(window.localStorage).filter((key) =>
       key.startsWith("frapp.documents.folders-open."),
     );
@@ -2046,7 +2585,9 @@ describe("DocumentsPage folder tree (#5337)", () => {
     const rail = screen.getByRole("navigation", { name: "Folders" });
     // 2024 is pinned, so it leads the rail; choosing it opens it to Flyers.
     await user.click(
-      within(rail).getByRole("button", { name: /^2024\s*Town in Fiji \/ Rush$/ }),
+      within(rail).getByRole("button", {
+        name: /^2024\s*Town in Fiji \/ Rush$/,
+      }),
     );
     await user.click(within(rail).getByRole("button", { name: /^Flyers$/ }));
     // Closing the folder above the one on screen chooses it instead.
@@ -2377,7 +2918,9 @@ describe("DocumentsPage offline write gating", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
-    expect(screen.getByRole("button", { name: /You're offline/ })).toHaveFocus();
+    expect(
+      screen.getByRole("button", { name: /You're offline/ }),
+    ).toHaveFocus();
     expect(document.body).not.toHaveFocus();
   });
 });
@@ -2411,17 +2954,26 @@ describe("DocumentsPage wiring across its split components (#3273)", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
-  it("keeps every filter in one Filters menu that counts what is on (#5576)", async () => {
+  it("keeps every filter in the one Filter menu, phone Documents' rows in its order (#6272)", async () => {
     const user = userEvent.setup();
     render(<DocumentsPage />);
+    await user.click(filterMenuButton());
+    // Folder is the rail's, not a row.
     expect(
-      screen.queryByRole("button", { name: "Uploaded by" }),
-    ).not.toBeInTheDocument();
+      (await screen.findAllByRole("menuitem")).map(
+        (item) => item.firstElementChild?.textContent,
+      ),
+    ).toEqual([
+      "Uploaded by",
+      "Date added",
+      "File type",
+      "Pinned and starred",
+      "Sort",
+    ]);
+    await user.keyboard("{Escape}");
 
-    await user.click(await filterButton(user, "Starred"));
-    expect(
-      screen.getByRole("button", { name: "Filters, 1 on" }),
-    ).toBeInTheDocument();
+    await pickFilter(user, "Pinned and starred", "Starred");
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents, 1 on");
   });
 
   it("picks a folder from the narrow page's Folder menu and closes it (#5576)", async () => {
@@ -2474,19 +3026,100 @@ describe("DocumentsPage wiring across its split components (#3273)", () => {
     }
   });
 
-  it("keeps a row's controls out of sight until hover or focus, and behind More on touch (#5576)", () => {
+  describe("a connected Google Drive folder (#5583)", () => {
+    const connectedDrive = {
+      data: {
+        available: true,
+        service_account_email: "drive@example.com",
+        picker: null,
+        connection: {
+          folder_id: "drive-gov",
+          folder_name: "Governance",
+          folder_url: "https://drive.google.com/drive/folders/drive-gov",
+          status: "active",
+          last_synced_at: null,
+          synced_count: 12,
+          skipped_count: 0,
+          folders_left_out: 0,
+          syncing: false,
+          who_can_see: null,
+        },
+      },
+    };
+    afterEach(() => {
+      mockDriveStatus.mockReturnValue({ data: undefined });
+    });
+
+    it("opens the connected folder from the Upload menu, with its line", async () => {
+      manageGate.granted = true;
+      mockDriveStatus.mockReturnValue(connectedDrive);
+      foldersQuery.data = [
+        {
+          id: "f-1",
+          name: "Governance",
+          sort_order: 0,
+          drive_folder_id: "drive-gov",
+        },
+        { id: "f-2", name: "Rush", sort_order: 1 },
+      ];
+      const user = userEvent.setup();
+      render(<DocumentsPage />);
+      expect(screen.queryByText(/^Google Drive · /)).toBeNull();
+      await user.click(
+        screen.getByRole("button", { name: "More ways to add documents" }),
+      );
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Google Drive" }),
+      );
+      expect(
+        await screen.findByText("Google Drive · Not synced yet · 12 files"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "More for Governance" }),
+      ).toBeInTheDocument();
+    });
+
+    it("keeps the line, and Disconnect, for an officer who can't open the folder", async () => {
+      manageGate.granted = true;
+      mockDriveStatus.mockReturnValue(connectedDrive);
+      foldersQuery.data = [{ id: "f-2", name: "Rush", sort_order: 1 }];
+      const user = userEvent.setup();
+      render(<DocumentsPage />);
+      expect(
+        screen.getByText("Google Drive · Not synced yet · 12 files"),
+      ).toBeInTheDocument();
+      await user.click(
+        screen.getByRole("button", { name: "More for Governance" }),
+      );
+      expect(
+        await screen.findByRole("menuitem", { name: /Disconnect/ }),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("keeps a row's controls out of sight until hover or focus, and ends them in More, alone on touch (#5576, #5563)", () => {
     render(<DocumentsPage />);
     const star = screen.getByRole("button", { name: "Star Chapter bylaws" });
-    const controls = star.closest("div")!;
+    // The icons go on touch; More stays, so it is the touch door.
+    const icons = star.closest("div")!;
+    expect(icons.className).toContain("pointer-coarse:hidden");
+    const controls = icons.parentElement!;
     // jsdom can't run the media queries, so the classes are the contract.
     expect(controls.className).toContain("pointer-fine:opacity-0");
-    expect(controls.className).toContain("pointer-fine:group-hover/row:opacity-100");
-    expect(controls.className).toContain("pointer-fine:group-focus-within/row:opacity-100");
-    expect(controls.className).toContain("pointer-coarse:hidden");
-    const more = screen.getByRole("button", { name: "More for Chapter bylaws" });
-    const slot = more.parentElement!;
-    expect(slot.className).toContain("pointer-coarse:inline-flex");
-    expect(slot.className).toMatch(/(^|\s)hidden(\s|$)/);
+    expect(controls.className).toContain(
+      "pointer-fine:group-hover/row:opacity-100",
+    );
+    expect(controls.className).toContain(
+      "pointer-fine:group-focus-within/row:opacity-100",
+    );
+    expect(controls.className).not.toContain("pointer-coarse:hidden");
+    // With a mouse, More ends the hover controls (Rename and Move to folder
+    // have no icon of their own, so they are never right-click only).
+    const more = screen.getByRole("button", {
+      name: "More for Chapter bylaws",
+    });
+    expect(controls.contains(more)).toBe(true);
+    expect(icons.contains(more)).toBe(false);
   });
 
   it("offers the row's actions from the touch More menu (#5576)", async () => {
@@ -2671,16 +3304,18 @@ describe("DocumentsPage pins and stars (#3934)", () => {
     await userEvent.click(
       within(rail()).getByRole("button", { name: "Star Governance" }),
     );
-    expect(mockSetStar).toHaveBeenCalledWith(
-      { target: { kind: "folder", id: "f-1" }, starred: true },
-    );
+    expect(mockSetStar).toHaveBeenCalledWith({
+      target: { kind: "folder", id: "f-1" },
+      starred: true,
+    });
 
     await userEvent.click(
       screen.getByRole("button", { name: "Star Chapter bylaws" }),
     );
-    expect(mockSetStar).toHaveBeenCalledWith(
-      { target: { kind: "document", id: "doc-1" }, starred: true },
-    );
+    expect(mockSetStar).toHaveBeenCalledWith({
+      target: { kind: "document", id: "doc-1" },
+      starred: true,
+    });
   });
 
   it("draws pinned and starred cards above All files, and a folder card opens the folder", async () => {
@@ -2772,30 +3407,34 @@ describe("DocumentsPage pins and stars (#3934)", () => {
         .queryAllByRole("listitem")
         .map((row) => row.querySelector("span.font-semibold")?.textContent);
 
-    const starredChip = await filterButton(user, "Starred");
-    expect(starredChip).toHaveAttribute("aria-pressed", "false");
-    await user.click(starredChip);
-    expect(starredChip).toHaveAttribute("aria-pressed", "true");
+    await pickFilter(user, "Pinned and starred", "Starred");
+    expect(appliedChip("Pinned and starred", "Starred")).toBeInTheDocument();
     // The cards give way to the list, as any filter does.
     await waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Starred" })).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole("region", { name: "Starred" }),
+      ).not.toBeInTheDocument(),
     );
     expect(shown()).toEqual(["Chapter agenda", "Chapter bylaws"]);
 
-    await user.click(await filterButton(user, "Pinned"));
+    await pickFilter(user, "Pinned and starred", "Pinned or starred");
     // Both on: either, pinned leading.
-    expect(shown()).toEqual(["Meeting minutes", "Chapter agenda", "Chapter bylaws"]);
+    expect(shown()).toEqual([
+      "Meeting minutes",
+      "Chapter agenda",
+      "Chapter bylaws",
+    ]);
 
-    await user.click(await filterButton(user, "Pinned"));
-    await user.click(await filterButton(user, "File type"));
-    await user.click(await screen.findByRole("menuitem", { name: "Spreadsheet" }));
+    await pickFilter(user, "Pinned and starred", /^Starred$/);
+    await pickFilter(user, "File type", "Spreadsheet");
     await waitFor(() => expect(shown()).toEqual(["Chapter agenda"]));
 
     await user.type(screen.getByLabelText("Search documents"), "bylaws");
-    await user.click(await screen.findByRole("button", { name: "Clear filters" }));
-    const starredAfter = await filterButton(user, "Starred");
+    await user.click(
+      await screen.findByRole("button", { name: "Clear filters" }),
+    );
     await waitFor(() =>
-      expect(starredAfter).toHaveAttribute("aria-pressed", "false"),
+      expect(filterMenuButton()).toHaveAccessibleName("Filter documents"),
     );
   });
 
@@ -2804,20 +3443,26 @@ describe("DocumentsPage pins and stars (#3934)", () => {
     stars.value = { folder_ids: [], document_ids: ["doc-1"] };
     const user = userEvent.setup();
     const { rerender } = render(<DocumentsPage />);
-    await user.click(await filterButton(user, "Starred"));
-    const unstar = screen.getByRole("button", { name: "Unstar Chapter bylaws" });
+    await pickFilter(user, "Pinned and starred", "Starred");
+    const unstar = screen.getByRole("button", {
+      name: "Unstar Chapter bylaws",
+    });
     await user.click(unstar);
     expect(mockSetStar).toHaveBeenCalled();
     // The server's answer: the star is gone.
     stars.value = { folder_ids: [], document_ids: [] };
     rerender(<DocumentsPage />);
 
-    const star = await screen.findByRole("button", { name: "Star Chapter bylaws" });
+    const star = await screen.findByRole("button", {
+      name: "Star Chapter bylaws",
+    });
     expect(star).toHaveFocus();
-    expect(screen.queryByRole("button", { name: /^Meeting minutes/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Meeting minutes/ }),
+    ).not.toBeInTheDocument();
 
-    await user.click(await filterButton(user, "Starred"));
-    await user.click(await filterButton(user, "Starred"));
+    await user.click(appliedChip("Pinned and starred", "Starred")!);
+    await pickFilter(user, "Pinned and starred", "Starred");
     await waitFor(() =>
       expect(
         screen.queryByRole("button", { name: "Star Chapter bylaws" }),
@@ -3149,7 +3794,12 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
 
   it("draws a lock on a limited folder and on the files filed in it", () => {
     foldersQuery.data = [
-      { id: "f-1", name: "Governance", sort_order: 0, who_can_see: ["tier:t-exec"] },
+      {
+        id: "f-1",
+        name: "Governance",
+        sort_order: 0,
+        who_can_see: ["tier:t-exec"],
+      },
       { id: "f-2", name: "Rush", sort_order: 1 },
     ];
     documentsQuery.data = [
@@ -3191,6 +3841,248 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("opens a Drive file in Drive from its row, and offers it on no upload (#6055)", () => {
+    documentsQuery.data = [
+      BYLAWS,
+      {
+        ...BYLAWS,
+        id: "doc-3",
+        title: "Synced minutes",
+        drive_file_id: "drive-1",
+        drive_url: "https://drive.google.com/file/d/drive-1/view",
+      },
+    ];
+    render(<DocumentsPage />);
+
+    expect(
+      screen.getByRole("link", { name: "Open Synced minutes in Google Drive" }),
+    ).toHaveAttribute("href", "https://drive.google.com/file/d/drive-1/view");
+    expect(
+      screen.queryByRole("link", {
+        name: "Open Chapter bylaws in Google Drive",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("marks a Drive file with Drive's mark, and offers it in the row's menu (#6055)", async () => {
+    documentsQuery.data = [
+      BYLAWS,
+      {
+        ...BYLAWS,
+        id: "doc-3",
+        title: "Synced minutes",
+        drive_file_id: "drive-1",
+        drive_url: "https://drive.google.com/file/d/drive-1/view",
+      },
+    ];
+    render(<DocumentsPage />);
+    const driveMark = (title: string) =>
+      screen
+        .getByRole("button", { name: new RegExp(`^${title}`) })
+        .querySelector('path[fill="#FFBA00"]');
+    expect(driveMark("Synced minutes")).not.toBeNull();
+    expect(driveMark("Chapter bylaws")).toBeNull();
+
+    fireEvent.contextMenu(
+      screen.getByRole("button", { name: /^Synced minutes/ }),
+    );
+    const item = (await screen.findAllByRole("menuitem")).find(
+      (entry) => entry.textContent === "Open in Google Drive",
+    );
+    expect(item?.closest("a") ?? item).toHaveAttribute(
+      "href",
+      "https://drive.google.com/file/d/drive-1/view",
+    );
+  });
+
+  it("treats Who can see for a file this member can't set as unavailable", async () => {
+    manageGate.granted = false;
+    window.history.replaceState(null, "", "/documents?access=doc-1");
+    render(<DocumentsPage />);
+    expect(
+      await screen.findByText(/That file isn't available/),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  describe("Rename and Move to folder (#5563)", () => {
+    const openMenu = async (title: string) => {
+      fireEvent.contextMenu(
+        screen.getByRole("button", { name: new RegExp(`^${title}`) }),
+      );
+      return screen.findAllByRole("menuitem");
+    };
+    const itemNamed = (items: HTMLElement[], label: string) =>
+      items.find((entry) => entry.textContent === label);
+
+    beforeEach(() => mockUpdateDocument.mockClear());
+
+    it("renames a file from its menu", async () => {
+      manageGate.granted = true;
+      const user = userEvent.setup();
+      render(<DocumentsPage />);
+      const rename = itemNamed(await openMenu("Chapter bylaws"), "Rename");
+      await user.click(rename!);
+      const dialog = await screen.findByRole("dialog");
+      const field = within(dialog).getByLabelText("Name");
+      expect(field).toHaveValue("Chapter bylaws");
+      // The commit waits for a name that differs.
+      expect(
+        within(dialog).getByRole("button", { name: "Rename" }),
+      ).toBeDisabled();
+      await user.clear(field);
+      await user.type(field, "Bylaws 2026");
+      await user.click(within(dialog).getByRole("button", { name: "Rename" }));
+      expect(mockUpdateDocument).toHaveBeenCalledWith({
+        id: "doc-1",
+        title: "Bylaws 2026",
+      });
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
+    });
+
+    it("keeps a refusal in the dialog, in the server's words", async () => {
+      manageGate.granted = true;
+      mockUpdateDocument.mockRejectedValueOnce({
+        statusCode: 409,
+        message: "This file keeps its name from Google Drive.",
+      });
+      const user = userEvent.setup();
+      render(<DocumentsPage />);
+      await user.click(itemNamed(await openMenu("Chapter bylaws"), "Rename")!);
+      const dialog = await screen.findByRole("dialog");
+      await user.type(within(dialog).getByLabelText("Name"), " v2");
+      await user.click(within(dialog).getByRole("button", { name: "Rename" }));
+      expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("moves a file to another folder from its menu", async () => {
+      manageGate.granted = true;
+      const user = userEvent.setup();
+      render(<DocumentsPage />);
+      await user.click(
+        itemNamed(await openMenu("Chapter bylaws"), "Move to folder")!,
+      );
+      const dialog = await screen.findByRole("dialog");
+      const move = within(dialog).getByRole("button", { name: "Move file" });
+      expect(move).toBeDisabled();
+      await user.click(within(dialog).getByRole("button", { name: "Folder" }));
+      await user.click(await screen.findByRole("option", { name: "Rush" }));
+      await user.click(move);
+      expect(mockUpdateDocument).toHaveBeenCalledWith({
+        id: "doc-1",
+        folder: "Rush",
+      });
+    });
+
+    it("says who will see it before a move into a limited folder", async () => {
+      manageGate.granted = true;
+      foldersQuery.data = [
+        { id: "f-1", name: "Governance", sort_order: 0 },
+        {
+          id: "f-2",
+          name: "Rush",
+          sort_order: 1,
+          who_can_see: ["tier:t-exec"],
+        },
+      ];
+      const user = userEvent.setup();
+      render(<DocumentsPage />);
+      await user.click(
+        itemNamed(await openMenu("Chapter bylaws"), "Move to folder")!,
+      );
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).queryByText(/will see it/)).not.toBeInTheDocument();
+      await user.click(within(dialog).getByRole("button", { name: "Folder" }));
+      await user.click(await screen.findByRole("option", { name: "Rush" }));
+      expect(
+        within(dialog).getByText("Only people who can see Rush will see it."),
+      ).toBeInTheDocument();
+    });
+
+    it("offers neither to a member who didn't upload the file", async () => {
+      manageGate.granted = false;
+      render(<DocumentsPage />);
+      const items = await openMenu("Chapter bylaws");
+      expect(itemNamed(items, "Rename")).toBeUndefined();
+      expect(itemNamed(items, "Move to folder")).toBeUndefined();
+    });
+
+    it("offers both to the file's uploader", async () => {
+      manageGate.granted = false;
+      documentsQuery.data = [{ ...BYLAWS, uploaded_by: "viewer-1" }];
+      render(<DocumentsPage />);
+      const items = await openMenu("Chapter bylaws");
+      expect(itemNamed(items, "Rename")).toBeDefined();
+      expect(itemNamed(items, "Move to folder")).toBeDefined();
+    });
+
+    it("moves a file added by its Drive link, renamed only in Drive", async () => {
+      manageGate.granted = true;
+      documentsQuery.data = [
+        {
+          ...BYLAWS,
+          drive_file_id: "drive-9",
+          drive_link_status: "active",
+          drive_url: "https://drive.google.com/file/d/drive-9/view",
+        },
+      ];
+      render(<DocumentsPage />);
+      const items = await openMenu("Chapter bylaws");
+      expect(itemNamed(items, "Rename")).toBeUndefined();
+      expect(itemNamed(items, "Rename in Google Drive")).toBeDefined();
+      expect(itemNamed(items, "Move to folder")).toBeDefined();
+    });
+
+    it("offers no Move out of a folder the uploader can no longer see", async () => {
+      manageGate.granted = false;
+      // Their own file still shows, but Exec isn't among their folders.
+      documentsQuery.data = [
+        { ...BYLAWS, folder: "Exec", uploaded_by: "viewer-1" },
+      ];
+      render(<DocumentsPage />);
+      const items = await openMenu("Chapter bylaws");
+      expect(itemNamed(items, "Rename")).toBeDefined();
+      expect(itemNamed(items, "Move to folder")).toBeUndefined();
+    });
+
+    it("says a Drive file is renamed in Drive, and moves no Drive folder copy", async () => {
+      manageGate.granted = true;
+      documentsQuery.data = [
+        {
+          ...BYLAWS,
+          id: "doc-3",
+          title: "Synced minutes",
+          drive_file_id: "drive-1",
+          drive_url: "https://drive.google.com/file/d/drive-1/view",
+        },
+      ];
+      render(<DocumentsPage />);
+      const items = await openMenu("Synced minutes");
+      expect(itemNamed(items, "Rename")).toBeUndefined();
+      expect(itemNamed(items, "Move to folder")).toBeUndefined();
+      const inDrive = itemNamed(items, "Rename in Google Drive");
+      expect(inDrive?.closest("a") ?? inDrive).toHaveAttribute(
+        "href",
+        "https://drive.google.com/file/d/drive-1/view",
+      );
+    });
+  });
+
+  it("puts Who can see in the address", async () => {
+    manageGate.granted = true;
+    const user = userEvent.setup();
+    render(<DocumentsPage />);
+    await user.click(
+      screen.getByRole("button", { name: "Who can see Chapter bylaws" }),
+    );
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(window.location.search).toBe("?access=doc-1");
+  });
+
   it("sets a file's own list and puts it back to Same as folder", async () => {
     manageGate.granted = true;
     documentsQuery.data = [{ ...BYLAWS, who_can_see: ["tier:t-exec"] }];
@@ -3203,7 +4095,9 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Executive board")).toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole("radio", { name: "Same as folder" }));
+    await user.click(
+      within(dialog).getByRole("radio", { name: "Same as folder" }),
+    );
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
@@ -3216,7 +4110,10 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
 
   it("keeps the setter's tiers on the list without a remove", async () => {
     manageGate.granted = true;
-    accessQuery.data = { options: [EXEC_TIER, TREASURER], always: ["tier:t-exec"] };
+    accessQuery.data = {
+      options: [EXEC_TIER, TREASURER],
+      always: ["tier:t-exec"],
+    };
     const user = userEvent.setup();
     render(<DocumentsPage />);
 
@@ -3224,7 +4121,9 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
       screen.getByRole("button", { name: "Who can see Chapter bylaws" }),
     );
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("radio", { name: "Chosen roles" }));
+    await user.click(
+      within(dialog).getByRole("radio", { name: "Chosen roles" }),
+    );
 
     expect(within(dialog).getByText("Executive board")).toBeInTheDocument();
     expect(
@@ -3248,12 +4147,16 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
     await user.click(screen.getByRole("button", { name: /^edit folders$/i }));
     await user.click(screen.getByRole("button", { name: /edit governance/i }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("radio", { name: "Chosen roles" }));
+    await user.click(
+      within(dialog).getByRole("radio", { name: "Chosen roles" }),
+    );
     await user.click(
       within(dialog).getByRole("button", { name: /add to who can see/i }),
     );
     await user.click(await screen.findByRole("option", { name: /treasurer/i }));
-    await user.click(within(dialog).getByRole("button", { name: /^save folder$/i }));
+    await user.click(
+      within(dialog).getByRole("button", { name: /^save folder$/i }),
+    );
 
     await waitFor(() =>
       expect(mockUpdateFolder).toHaveBeenCalledWith({
@@ -3311,7 +4214,10 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
 
   it("shows a stored list as it is and saves nothing when only looked at", async () => {
     manageGate.granted = true;
-    accessQuery.data = { options: [EXEC_TIER, TREASURER], always: ["tier:t-exec"] };
+    accessQuery.data = {
+      options: [EXEC_TIER, TREASURER],
+      always: ["tier:t-exec"],
+    };
     documentsQuery.data = [{ ...BYLAWS, who_can_see: ["role:r-treasurer"] }];
     const user = userEvent.setup();
     render(<DocumentsPage />);
@@ -3323,7 +4229,9 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
     // Someone above set it to the Treasurer alone; this member's tier joins
     // only when they change the list, as the API adds it on save.
     expect(within(dialog).getByText("Treasurer")).toBeInTheDocument();
-    expect(within(dialog).queryByText("Executive board")).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByText("Executive board"),
+    ).not.toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() =>
@@ -3341,7 +4249,9 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
       screen.getByRole("button", { name: "Who can see Chapter bylaws" }),
     );
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("radio", { name: "Chosen roles" }));
+    await user.click(
+      within(dialog).getByRole("radio", { name: "Chosen roles" }),
+    );
 
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
   });
@@ -3362,7 +4272,9 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
     ).not.toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
 
-    await user.click(within(dialog).getByRole("radio", { name: "Same as folder" }));
+    await user.click(
+      within(dialog).getByRole("radio", { name: "Same as folder" }),
+    );
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(mockSetAccess).toHaveBeenCalledWith({
@@ -3398,12 +4310,16 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
     await user.click(screen.getByRole("button", { name: /new folder/i }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText(/folder name/i), "Finance");
-    await user.click(within(dialog).getByRole("radio", { name: "Chosen roles" }));
+    await user.click(
+      within(dialog).getByRole("radio", { name: "Chosen roles" }),
+    );
     await user.click(
       within(dialog).getByRole("button", { name: /add to who can see/i }),
     );
     await user.click(await screen.findByRole("option", { name: /treasurer/i }));
-    await user.click(within(dialog).getByRole("button", { name: /^create folder$/i }));
+    await user.click(
+      within(dialog).getByRole("button", { name: /^create folder$/i }),
+    );
 
     await waitFor(() =>
       expect(mockCreateFolder).toHaveBeenCalledWith({
@@ -3509,6 +4425,19 @@ describe("DocumentsPage minutes rows (#5949)", () => {
     ).toBeInTheDocument();
   });
 
+  it("puts the Minutes view in the address, and leaving it closes through the address", async () => {
+    const user = userEvent.setup();
+    render(<DocumentsPage />);
+    await pickFilter(user, "File type", /^Minutes/);
+    await waitFor(() => expect(window.location.search).toBe("?type=minutes"));
+    expect(screen.queryByText("Chapter bylaws")).not.toBeInTheDocument();
+
+    // Another filter picked on the Minutes view keeps it (#6272).
+    await pickFilter(user, "Sort", "Newest first");
+    await pickFilter(user, "Date added", "Last 30 days");
+    expect(window.location.search).toBe("?type=minutes");
+  });
+
   it("opens on the Minutes filter from /documents?type=minutes, where /meetings lands", async () => {
     linkedType.current = "minutes";
     render(<DocumentsPage />);
@@ -3522,7 +4451,9 @@ describe("DocumentsPage minutes rows (#5949)", () => {
     documentsQuery.data = [BYLAWS];
     const { unmount } = render(<DocumentsPage />);
     expect(
-      await screen.findByText(/No minutes yet\. Posted minutes are filed here\./),
+      await screen.findByText(
+        /No minutes yet\. Posted minutes are filed here\./,
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/match these filters/)).not.toBeInTheDocument();
     expect(
@@ -3532,7 +4463,9 @@ describe("DocumentsPage minutes rows (#5949)", () => {
 
     recordGate.granted = true;
     render(<DocumentsPage />);
-    await user.click(await screen.findByRole("button", { name: "New minutes" }));
+    await user.click(
+      await screen.findByRole("button", { name: "New minutes" }),
+    );
     expect(
       screen.getByRole("dialog", { name: "New minutes" }),
     ).toBeInTheDocument();
@@ -3558,5 +4491,88 @@ describe("DocumentsPage minutes rows (#5949)", () => {
     expect(
       screen.getByRole("dialog", { name: "New minutes" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("DocumentsPage with a long library (#6088)", () => {
+  const observers: { callback: IntersectionObserverCallback }[] = [];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockOffline.value = false;
+    resolvedDocumentsQuery();
+    chapter.active();
+    observers.length = 0;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          observers.push({ callback });
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    documentsQuery.data = Array.from({ length: 400 }, (_, i) => ({
+      ...BYLAWS,
+      id: `doc-${i}`,
+      title: `Doc ${String(i).padStart(3, "0")}`,
+      storage_path: `chap-1/doc-${i}.pdf`,
+    }));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const drawnRows = () =>
+    screen.getAllByRole("button", { name: /^Download Doc \d{3}/ }).length;
+
+  it("draws one page of rows, not one per file, and the next as the end comes into view", () => {
+    render(<DocumentsPage />);
+    expect(drawnRows()).toBe(RENDER_WINDOW.first);
+
+    act(() => {
+      observers
+        .at(-1)!
+        .callback(
+          [{ isIntersecting: true } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
+    });
+    expect(drawnRows()).toBe(RENDER_WINDOW.first + RENDER_WINDOW.step);
+  });
+
+  it("watches afresh after each page, so a sentinel still in view keeps the list growing", () => {
+    render(<DocumentsPage />);
+    const reach = () =>
+      act(() => {
+        observers
+          .at(-1)!
+          .callback(
+            [{ isIntersecting: true } as IntersectionObserverEntry],
+            {} as IntersectionObserver,
+          );
+      });
+    reach();
+    const watched = observers.length;
+    reach();
+
+    expect(observers.length).toBeGreaterThan(watched);
+    expect(drawnRows()).toBe(RENDER_WINDOW.first + 2 * RENDER_WINDOW.step);
+  });
+
+  it("draws the viewer's document wherever it sits, so closing can hand focus back to its row", async () => {
+    linkedDocument.current = "doc-300";
+    try {
+      render(<DocumentsPage />);
+      await screen.findByRole("dialog", { name: "Doc 300" });
+
+      expect(
+        document.querySelector('[data-document-open="doc-300"]'),
+      ).not.toBeNull();
+    } finally {
+      linkedDocument.current = null;
+    }
   });
 });

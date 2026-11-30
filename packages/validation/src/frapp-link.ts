@@ -4,7 +4,7 @@ import {
   CHAT_LINK_MESSAGE_PARAM,
   CHAT_LINK_PATH,
 } from "./message-link";
-import { appLinkParams } from "./native-app";
+import { appLinkParams, isOnOneOfOrigins } from "./native-app";
 import {
   LINK_NOT_WORKING_CAPTION,
   normalizeProofLink,
@@ -408,16 +408,6 @@ export function frappLinkWebHref(link: FrappLink): string {
   }
 }
 
-function sameOrigin(url: URL, origins: readonly string[]): boolean {
-  return origins.some((origin) => {
-    try {
-      return new URL(origin).origin === url.origin;
-    } catch {
-      return false;
-    }
-  });
-}
-
 /**
  * The record a pasted Frapp address names, or `null` for any other address
  * (Paul 2026-11-22: "a pasted app.frapp.live link resolves to the record").
@@ -452,7 +442,7 @@ export function parseFrappAppLink(
   } catch {
     return null;
   }
-  if (!sameOrigin(url, all)) return null;
+  if (!isOnOneOfOrigins(url, all)) return null;
   const minutes = /^\/meetings\/([^/]+)\/?$/.exec(url.pathname);
   if (minutes?.[1]) {
     let meetingId: string;
@@ -520,13 +510,13 @@ export const FRAPP_LINK_COPY = {
   } satisfies Record<FrappRecordLinkKind, string>,
 } as const;
 
-/** "Nov 16" (or "Nov 16, 2025" in another year) for a row, in the reader's zone. */
-function shortDate(iso: string, now: Date): string {
+/** "November 16" (or "November 16, 2025" in another year) for a row, in the reader's zone. */
+function rowDate(iso: string, now: Date): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "";
   const sameYear = at.getFullYear() === now.getFullYear();
   return at.toLocaleDateString("en-US", {
-    month: "short",
+    month: "long",
     day: "numeric",
     ...(sameYear ? {} : { year: "numeric" }),
   });
@@ -596,7 +586,7 @@ export function frappLinkRow(
     };
   }
   const name = resolved.title ?? kindName;
-  const date = resolved.date ? shortDate(resolved.date, now) : "";
+  const date = resolved.date ? rowDate(resolved.date, now) : "";
   switch (link.kind) {
     case "document":
       return {
@@ -632,7 +622,7 @@ export function frappLinkRow(
 
 /**
  * The quiet line under a record the picker offers: "Chapter Files" for a
- * document, else its kind and date ("Minutes · Nov 16"), as its row will read
+ * document, else its kind and date ("Minutes · November 16"), as its row will read
  * once attached.
  */
 export function frappLinkCandidateDetail(
@@ -642,6 +632,6 @@ export function frappLinkCandidateDetail(
 ): string {
   if (kind === "document") return FRAPP_LINK_COPY.chapterFiles;
   const word = FRAPP_LINK_COPY.kindNames[kind];
-  const day = date ? shortDate(date, now) : "";
+  const day = date ? rowDate(date, now) : "";
   return day ? `${word} · ${day}` : word;
 }

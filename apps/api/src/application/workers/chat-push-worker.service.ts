@@ -18,13 +18,19 @@ import type { IMemberRepository } from '#domain/repositories/member.repository.i
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { NotificationService } from '../services/notification.service';
+import { ProfilePhotoUrlService } from '../services/profile-photo-url.service';
+import type { PushCommunication } from '#domain/adapters/notification.interface';
 import { BurstBundler } from './burst-bundler';
 import { CHAT_NOTIFICATION_PREFERENCE_REPOSITORY } from '#domain/repositories/chat-notification-preference.repository.interface';
 import type { IChatNotificationPreferenceRepository } from '#domain/repositories/chat-notification-preference.repository.interface';
 import { CHAT_PUSH_DISPATCH_REPOSITORY } from '#domain/repositories/chat-push-dispatch.repository.interface';
 import type { IChatPushDispatchRepository } from '#domain/repositories/chat-push-dispatch.repository.interface';
 import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
-import type { ChatThreadFollowRowState } from '#domain/entities/chat.entity';
+import type {
+  ChatMessage,
+  ChatThreadFollowRowState,
+} from '#domain/entities/chat.entity';
+import type { Member } from '#domain/entities/member.entity';
 import {
   CHAT_THREAD_REPOSITORY,
   type IChatThreadRepository,
@@ -42,9 +48,7 @@ import {
 } from '@repo/validation';
 import {
   canAccessChannel,
-  EMPTY_ACCESS_HOLDER,
   listsNameGroups,
-  needsAccessHolder,
   type ChannelAccessHolder,
 } from '#domain/utils/channel-access';
 import { RbacService } from '../services/rbac.service';
@@ -109,7 +113,36 @@ interface FanOutOutcome {
  * of the same INSERT to every other instance, which is seconds; a day leaves
  * room for an instance whose socket reconnected late.
  */
-const CHAT_PUSH_CLAIM_RETENTION_MS = 24 * 60 * 60 * 1000;
+export const CHAT_PUSH_CLAIM_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How far back the catch-up reads on each `SUBSCRIBED` (#6123). It covers a
+ * cold start (the message whose insert woke the API was written before this
+ * process could subscribe) and a subscription that dropped and rejoined. A
+ * message older than this is left unpushed: a push that late is noise, and the
+ * member sees the message, unread, when they open the app. Well inside
+ * {@link CHAT_PUSH_CLAIM_RETENTION_MS}, so a message claimed and fanned out
+ * already still has its claim when the catch-up reads it.
+ */
+export const CHAT_PUSH_CATCH_UP_WINDOW_MS = 15 * 60 * 1000;
+
+/** The most messages one catch-up read returns, oldest first. */
+export const CHAT_PUSH_CATCH_UP_LIMIT = 200;
+
+/**
+ * The most reads one catch-up makes. Each pushed message is claimed, so the
+ * next read starts after it; this bounds a backlog of
+ * {@link CHAT_PUSH_CATCH_UP_LIMIT} times this, and a page whose claims all
+ * failed (left unclaimed, so read again) from looping.
+ */
+export const CHAT_PUSH_CATCH_UP_MAX_PAGES = 10;
+
+/**
+ * How long a catch-up lets the presence channels it just opened sync before it
+ * fans out. A cold start has none open, and an unsynced roster reads empty,
+ * which would push every member already looking at the conversation.
+ */
+export const CHAT_PUSH_CATCH_UP_PRESENCE_SYNC_MS = 1_500;
 
 /**
  * The iOS stack a chat push joins (`PushPayload.threadId`): one per channel,
@@ -117,6 +150,25 @@ const CHAT_PUSH_CLAIM_RETENTION_MS = 24 * 60 * 60 * 1000;
  */
 function chatPushThreadId(channelId: string): string {
   return `chat:${channelId}`;
+}
+
+/**
+ * A stored message in the shape Realtime delivers it, for the catch-up
+ * (#6123). The table's `kind` is never null; the entity only types it loosely.
+ */
+function catchUpRow(message: ChatMessage): ChatMessageRow {
+  return {
+    id: message.id,
+    channel_id: message.channel_id,
+    sender_id: message.sender_id,
+    content: message.content,
+    kind: message.kind ?? 'text',
+    mentions: message.mentions ?? null,
+    metadata: message.metadata,
+    thread_root_id: message.thread_root_id ?? null,
+    forwarded_from: message.forwarded_from ?? null,
+    created_at: message.created_at,
+  };
 }
 
 /** The placeholder `ChatService.createGroupDm` names a group DM given no name. */
@@ -152,6 +204,50 @@ function readableChannelName(
     return {};
   }
   return channel.name ? { channelName: channel.name } : {};
+}
+
+/** Who a chat push is from, as the worker resolved them. */
+interface PushSender {
+  name: string;
+  /** A signed URL to their profile photo, or `null` when they have none. */
+  imageUrl: string | null;
+}
+
+/**
+ * The name a push gives the conversation it belongs to, or `null` for one it
+ * names by the sender alone: `#<name>` for a channel, announcements included,
+ * a group DM's own name, and nothing for a DM or an unnamed group DM. One home
+ * for the title's channel half and the conversation the phone draws (#6024),
+ * so the two can't name it differently.
+ */
+function conversationName(
+  channel: Pick<CachedChannelRow, 'type' | 'name'>,
+): string | null {
+  if (isDirectChannel(channel)) {
+    return readableChannelName(channel).channelName ?? null;
+  }
+  return `#${channel.name}`;
+}
+
+/**
+ * Who a chat push is from and what conversation it belongs to, for the phone
+ * to draw it as a message from that person (#6024, `PushPayload.communication`).
+ * A conversation with a name ({@link conversationName}) is a group; one
+ * without, a DM or an unnamed group DM, is drawn like a DM from the sender, as
+ * its title already reads.
+ */
+function pushCommunication(
+  channel: Pick<CachedChannelRow, 'type' | 'name'>,
+  senderId: string,
+  sender: PushSender,
+): PushCommunication {
+  const groupName = conversationName(channel);
+  return {
+    senderId,
+    senderName: sender.name,
+    ...(sender.imageUrl ? { senderImageUrl: sender.imageUrl } : {}),
+    ...(groupName ? { groupName } : {}),
+  };
 }
 
 /**
@@ -274,6 +370,10 @@ export class ChatPushWorkerService
     { timer: ReturnType<typeof setTimeout>; status: string }
   >();
   private readonly bundler = new BurstBundler();
+  /** A catch-up is running; another `SUBSCRIBED` meanwhile only asks for a rerun. */
+  private catchingUp = false;
+  private catchUpAgain = false;
+  private catchUpPresenceSyncMs = CHAT_PUSH_CATCH_UP_PRESENCE_SYNC_MS;
 
   constructor(
     @Inject(SUPABASE_CLIENT) private readonly supabase: FrappSupabaseClient,
@@ -308,6 +408,8 @@ export class ChatPushWorkerService
     /** The sender's display name, which every chat push now carries (#2771). */
     @Inject(USER_REPOSITORY)
     private readonly userRepo: IUserRepository,
+    /** The sender's photo, which a chat push carries for the phone to draw (#6024). */
+    private readonly profilePhotos: ProfilePhotoUrlService,
     /** Who follows or muted a thread, for a thread reply's audience (#3785). */
     @Inject(CHAT_THREAD_REPOSITORY)
     private readonly threads: IChatThreadRepository,
@@ -332,6 +434,12 @@ export class ChatPushWorkerService
             void this.handleMessage(payload.new);
           },
         ),
+      // Realtime never delivers an insert made while no subscription was
+      // open: before this process booted (the message that woke it, #6123),
+      // or while the subscription was down (#5938). Read those back.
+      onSubscribed: () => {
+        void this.catchUp(new Date());
+      },
     });
     this.messages.start();
   }
@@ -393,9 +501,104 @@ export class ChatPushWorkerService
   }
 
   /**
+   * Push the recent messages nothing has claimed (#6123).
+   *
+   * Runs on every `SUBSCRIBED`. Each message goes through
+   * {@link handleMessage}, so its claim is what keeps a message Realtime also
+   * delivered, or another instance already sent, from being pushed twice.
+   * Oldest first, one at a time, so a backlog fans out in the order it was
+   * written. A `SUBSCRIBED` while one runs asks for one more run after it,
+   * rather than a second read racing the first. A failed read is reported and
+   * costs this catch-up only; the subscription carries on. Exposed, with an
+   * injectable clock, for unit tests.
+   */
+  async catchUp(now: Date): Promise<void> {
+    if (this.catchingUp) {
+      this.catchUpAgain = true;
+      return;
+    }
+    this.catchingUp = true;
+    try {
+      let at = now;
+      for (;;) {
+        this.catchUpAgain = false;
+        await this.catchUpOnce(at);
+        if (!this.catchUpAgain) break;
+        at = new Date();
+      }
+    } finally {
+      this.catchingUp = false;
+    }
+  }
+
+  private async catchUpOnce(now: Date): Promise<void> {
+    const since = new Date(now.getTime() - CHAT_PUSH_CATCH_UP_WINDOW_MS);
+    const seen = new Set<string>();
+    let pushed = 0;
+    for (let page = 0; page < CHAT_PUSH_CATCH_UP_MAX_PAGES; page++) {
+      let missed: ChatMessage[];
+      try {
+        missed = await this.dispatches.unclaimedSince(
+          since,
+          CHAT_PUSH_CATCH_UP_LIMIT,
+        );
+      } catch (err) {
+        reportCaughtFailure(this.logger, {
+          level: 'warning',
+          site: 'chat-push-catch-up-read',
+          message:
+            'chat-push: catch-up read failed; messages sent while the subscription was down are not pushed',
+          error: err,
+        });
+        return;
+      }
+      // Rows a claim left unclaimed (a failed insert) come back on the next
+      // read; only new ones count, so such a page ends the catch-up.
+      const fresh = missed.filter((message) => !seen.has(message.id));
+      if (fresh.length === 0) break;
+      for (const message of fresh) seen.add(message.id);
+      if (page === 0) {
+        this.logger.log(
+          `chat-push: catching up on unclaimed messages from the last ${CHAT_PUSH_CATCH_UP_WINDOW_MS / 60_000} minutes`,
+        );
+      }
+      await this.letPresenceSync(fresh);
+      for (const message of fresh) {
+        await this.handleMessage(catchUpRow(message), { caughtUp: true });
+      }
+      pushed += fresh.length;
+      if (missed.length < CHAT_PUSH_CATCH_UP_LIMIT) break;
+    }
+    if (pushed > 0) {
+      this.logger.log(`chat-push: caught up on ${pushed} message(s)`);
+    }
+  }
+
+  /**
+   * Open the presence channel of every conversation in `messages`, and when
+   * any had to be opened, wait {@link CHAT_PUSH_CATCH_UP_PRESENCE_SYNC_MS} for
+   * them to sync. Without it every caught-up message on a cold start reads an
+   * empty roster and pushes members who are looking at the conversation.
+   */
+  private async letPresenceSync(messages: ChatMessage[]): Promise<void> {
+    let opened = false;
+    for (const channelId of new Set(messages.map((m) => m.channel_id))) {
+      if (!this.presenceChannels.has(channelId)) opened = true;
+      this.ensurePresenceChannel(channelId);
+    }
+    if (!opened || this.catchUpPresenceSyncMs <= 0) return;
+    await new Promise<void>((resolve) =>
+      backgroundTimer(resolve, this.catchUpPresenceSyncMs),
+    );
+  }
+
+  /**
    * Process a single inserted message. Exposed for unit tests.
    */
-  async handleMessage(row: ChatMessageRow): Promise<void> {
+  async handleMessage(
+    row: ChatMessageRow,
+    { caughtUp = false }: { caughtUp?: boolean } = {},
+  ): Promise<void> {
     if (!row?.id || !row.channel_id) return;
 
     // An imported archive message never notifies anyone. Importing a chapter's
@@ -436,7 +639,7 @@ export class ChatPushWorkerService
       const claim = await this.dispatches.claim(row.id);
       if (claim !== 'claimed') return;
 
-      await this.traceFanOut(row, () => this.fanOut(row));
+      await this.traceFanOut(row, caughtUp, () => this.fanOut(row));
     } catch (err) {
       // Past the claim this drops the message's remaining pushes: the claim
       // stops every other instance from sending them.
@@ -467,6 +670,7 @@ export class ChatPushWorkerService
    */
   private traceFanOut(
     row: ChatMessageRow,
+    caughtUp: boolean,
     fanOut: () => Promise<FanOutOutcome>,
   ): Promise<void> {
     return Sentry.startNewTrace(() =>
@@ -475,7 +679,12 @@ export class ChatPushWorkerService
           name: 'chat.push.fanout',
           op: 'chat.push',
           forceTransaction: true,
-          startTime: fanOutStartTime(row.created_at, Date.now()),
+          // A caught-up message (#6123) starts now: its wait was the API
+          // asleep or the subscription down, not fan-out work, and counting
+          // it would push ADR-09's p99 past its watermark for no load.
+          startTime: caughtUp
+            ? new Date()
+            : fanOutStartTime(row.created_at, Date.now()),
           attributes: {
             'chat.push.presence_channels': this.presenceChannels.size,
           },
@@ -519,7 +728,11 @@ export class ChatPushWorkerService
     // false because the worker read a `mentions` field that did not exist —
     // so resolving mentions for real is exactly what would have turned a
     // latent chapter-wide fan-out into a real one.
-    const readerIds = await this.filterCanReadChannel(channel, candidateIds);
+    const readerIds = await this.filterCanReadChannel(
+      channel,
+      candidateIds,
+      members,
+    );
     if (readerIds.length === 0) return outcome;
 
     // Then drop anyone who has blocked the sender (#2257,
@@ -600,7 +813,7 @@ export class ChatPushWorkerService
 
     // Read once, and only once a recipient is actually getting a push: most
     // messages in a `mentions` channel push nobody.
-    let senderName: Promise<string | null> | null = null;
+    let sender: Promise<PushSender | null> | null = null;
 
     for (const recipientId of recipientIds) {
       const prefs = prefsByUser.get(recipientId) ?? [];
@@ -632,7 +845,7 @@ export class ChatPushWorkerService
       const burst = this.bundler.record(bundleKey, mentioned);
       if (burst.action === 'skip') continue;
 
-      senderName ??= this.resolveSenderName(row.sender_id);
+      sender ??= this.resolveSender(row.sender_id);
       const payload = this.buildPayload(
         channel,
         row.sender_id,
@@ -640,7 +853,7 @@ export class ChatPushWorkerService
           ? senderPreview
           : withheldPreview,
         burst,
-        await senderName,
+        await sender,
         threadRootId,
         mentioned,
         row.id,
@@ -668,16 +881,18 @@ export class ChatPushWorkerService
    * Reduce candidates to those allowed to `read` the channel, via the shared
    * `canAccessChannel` predicate: the same one the chat and poll surfaces
    * authorize through, so the push audience cannot drift from the read
-   * audience.
+   * audience, `members:view` included (#5643): a member whose roles carry
+   * neither it nor `*` gets no push from any channel, DMs included.
    *
-   * What members hold is read only for a channel with a who-can-see list, and
-   * then once for the whole chapter (`getChapterMemberAccess`, three reads)
-   * rather than once per candidate. A channel everyone sees short-circuits,
-   * and DM / GROUP_DM / PRIVATE are decided by `member_ids` alone.
+   * What members hold is read once for the whole chapter
+   * (`getChapterMemberAccess`) rather than once per candidate, for every
+   * channel type, since `members:view` decides each of them. The roster
+   * `fanOut` already read is handed in, so the roles are the only added read.
    */
   private async filterCanReadChannel(
     channel: ChannelRow,
     candidateIds: string[],
+    roster: readonly Member[],
   ): Promise<string[]> {
     const shape = {
       id: channel.id,
@@ -687,23 +902,12 @@ export class ChatPushWorkerService
       who_can_post: channel.who_can_post ?? null,
     };
 
-    if (!needsAccessHolder(shape, 'read')) {
-      return candidateIds.filter((userId) =>
-        canAccessChannel({
-          channel: shape,
-          userId,
-          isChapterMember: true,
-          holder: EMPTY_ACCESS_HOLDER,
-          operation: 'read',
-        }),
-      );
-    }
-
     let holders: Map<string, ChannelAccessHolder>;
     try {
       const access = await this.rbac.getChapterMemberAccess(
         channel.chapter_id,
         listsNameGroups(shape),
+        () => Promise.resolve(roster),
       );
       holders = new Map(
         access.map((member) => [member.user_id, member.channel_access]),
@@ -973,13 +1177,16 @@ export class ChatPushWorkerService
   }
 
   /**
-   * The sender's display name, or `null` when there is nothing worth showing:
-   * no sender, a blank name, or a lookup that failed. A failed lookup costs the
-   * name, never the push, so it is logged and swallowed.
+   * The sender as a push shows them: their display name and, when they have
+   * one, a signed URL to their profile photo (#6024). `null` when there is no
+   * name worth showing: no sender, a blank name, or a lookup that failed. A
+   * failed lookup costs the name, never the push, so it is logged and
+   * swallowed; a photo that fails to sign costs only the photo
+   * (`ProfilePhotoUrlService` serves `null` then).
    */
-  private async resolveSenderName(
+  private async resolveSender(
     senderId: string | null,
-  ): Promise<string | null> {
+  ): Promise<PushSender | null> {
     // The system actor ("Frapp System") posts the audit bridge, poll-expiry
     // notices and invite-accept DMs. #2771 kept their handling as it was, so
     // they keep the titles they had rather than naming a sender nobody is.
@@ -989,12 +1196,17 @@ export class ChatPushWorkerService
         senderId,
       ]);
       const name = identity?.display_name?.trim();
-      return name ? name : null;
+      if (!name) return null;
+      const [signed] = await this.profilePhotos.signRows(
+        [{ avatar_url: identity.avatar_url }],
+        () => senderId,
+      );
+      return { name, imageUrl: signed?.avatar_url ?? null };
     } catch (err) {
       logThrowable(
         this.logger,
         'warn',
-        `chat-push: sender name lookup failed for ${senderId}; pushing without it`,
+        `chat-push: sender lookup failed for ${senderId}; pushing without it`,
         err,
       );
       return null;
@@ -1006,7 +1218,7 @@ export class ChatPushWorkerService
     senderId: string | null,
     preview: string,
     burst: ReturnType<BurstBundler['record']>,
-    senderName: string | null,
+    pushSender: PushSender | null,
     threadRootId: string | null = null,
     mentioned = false,
     messageId: string | null = null,
@@ -1021,6 +1233,7 @@ export class ChatPushWorkerService
     // reader may reply in its thread (#3785), so the channel alone would hand
     // every member an URGENT, quiet-hours-skipping push.
     const isAnnouncement = !threadRootId && this.isAnnouncementPush(channel);
+    const senderName = pushSender?.name ?? null;
     const shared = {
       title: this.titleFor(channel, isAnnouncement, senderName),
       category: isAnnouncement ? 'announcements' : 'chat',
@@ -1028,6 +1241,11 @@ export class ChatPushWorkerService
       // One iOS stack per conversation. A DM is its own channel, so this is
       // also one stack per person; the app clears a stack once it is read.
       threadId: chatPushThreadId(channel.id),
+      ...(senderId && pushSender
+        ? {
+            communication: pushCommunication(channel, senderId, pushSender),
+          }
+        : {}),
     };
     // The sender rides on every chat row, bundled or not, so the in-app list
     // can withhold a member's rows from someone who blocks them later (#2715).
@@ -1114,20 +1332,25 @@ export class ChatPushWorkerService
         ? `Announcement from ${senderName}`
         : 'New Announcement';
     }
+    const conversation = conversationName(channel);
     if (isDirectChannel(channel)) {
-      const groupName = readableChannelName(channel).channelName ?? null;
       if (senderName) {
-        return groupName ? `${senderName} in ${groupName}` : senderName;
+        return conversation ? `${senderName} in ${conversation}` : senderName;
       }
-      return groupName ?? 'New Message';
+      return conversation ?? 'New Message';
     }
     return senderName
-      ? `${senderName} in #${channel.name}`
-      : `New message in #${channel.name}`;
+      ? `${senderName} in ${conversation}`
+      : `New message in ${conversation}`;
   }
 
   // ── Internal test helpers ─────────────────────────────────────────────
   /** Cache a channel row in tests so `handleMessage` skips the DB lookup. */
+  /** How long a catch-up waits for presence to sync; tests set 0. */
+  __setCatchUpPresenceSyncMsForTest(ms: number): void {
+    this.catchUpPresenceSyncMs = ms;
+  }
+
   __setChannelForTest(channel: ChannelRow): void {
     this.channelCache.set(
       channel.id,

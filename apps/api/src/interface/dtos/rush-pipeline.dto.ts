@@ -132,11 +132,29 @@ export class RushPipelineCandidateDto implements RushPipelineCandidate {
   @ApiProperty({ enum: ['none', 'extended'] })
   bid_status: RushBidStatus;
 
-  @ApiProperty({ format: 'uuid' })
-  created_by: string;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      "Who added the candidate; null for one the PNM's own interest form created.",
+  })
+  created_by: string | null;
 
-  @ApiProperty({ description: 'Who added the candidate, by current name.' })
-  created_by_name: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Who added the candidate, by current name; null with `created_by`.',
+  })
+  created_by_name: string | null;
+
+  @ApiProperty({
+    enum: ['manual', 'pnm'],
+    description:
+      '`manual` when a member added them, `pnm` when their interest form did (#5977).',
+  })
+  origin: 'manual' | 'pnm';
 
   @ApiProperty({ format: 'date-time' })
   created_at: string;
@@ -476,17 +494,35 @@ export class RushSettingsDto implements RushSettings {
     type: String,
     format: 'uuid',
     nullable: true,
+    deprecated: true,
     description:
-      'The recruitment contacts Group, told about each interest-form submission.',
+      'Retired with manual groups (#6293): always null. Phone builds already in stores read it; use `contacts_role_id`.',
   })
-  contacts_group_id: string | null;
+  contacts_group_id: null;
+
+  @ApiProperty({
+    type: [RushSettingsSkippedMemberDto],
+    deprecated: true,
+    description:
+      'Retired with `contacts_group_id` (#6293): always empty. Use `contacts_role_skipped`.',
+  })
+  contacts_group_skipped: RushSettingsSkippedMemberDto[];
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The recruitment contacts role: its members who hold `rush:view` are told about each interest-form submission, with `rush:manage` holders.',
+  })
+  contacts_role_id: string | null;
 
   @ApiProperty({
     type: [RushSettingsSkippedMemberDto],
     description:
-      'Members of the contacts Group who lack `rush:view` and so are skipped.',
+      'Members holding the contacts role who lack `rush:view` and so are skipped.',
   })
-  contacts_group_skipped: RushSettingsSkippedMemberDto[];
+  contacts_role_skipped: RushSettingsSkippedMemberDto[];
 
   @ApiProperty({
     type: String,
@@ -531,10 +567,28 @@ export class SaveRushSettingsDto implements RushSettingsPatch {
   @IsUUID()
   new_member_role_id?: string | null;
 
-  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    deprecated: true,
+    description:
+      'Retired with manual groups (#6293). Null is accepted and changes nothing, for phone builds already in stores; a group is refused with 410.',
+  })
   @IsOptional()
   @IsUUID()
   contacts_group_id?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      "A role of this chapter whose members are told about each sign-up; null for none. A role holding everything (`*`) can't be picked.",
+  })
+  @IsOptional()
+  @IsUUID()
+  contacts_role_id?: string | null;
 
   @ApiPropertyOptional({
     type: String,

@@ -7,7 +7,9 @@ import {
   type MeetingSectionKey,
   type MinutesNoteLine,
 } from "./meetings";
+import { aiSuggestionRefusalLine } from "./ai-suggestion-copy";
 import { meetingSectionLabel } from "./meeting-copy";
+import { TASK_AUDIENCE_COPY, taskGroupLabel } from "./task-audience";
 
 /**
  * Minutes as both apps lay them out to read (#5562; Paul, 2026-11-19:
@@ -19,6 +21,29 @@ import { meetingSectionLabel } from "./meeting-copy";
  * layout, words and counts from here, so switching between them never
  * feels like two systems (Paul, 2026-11-19).
  */
+
+/**
+ * Why making an action item a task was refused (#6178), in words an officer
+ * can act on; null for a code this build has no words for. The route accepts
+ * a suggestion that turned up meanwhile in the item's place, so its refusals
+ * are worded as the card words them.
+ */
+export function actionItemTaskRefusalLine(
+  code: string | null | undefined,
+): string | null {
+  switch (code) {
+    case "meeting.action_item.already_task":
+      return "This action item is already a task.";
+    case "meeting.action_item.changed":
+      return "These minutes changed. Check the item and try again.";
+    case "meeting.action_item.not_posted":
+      return "Post the minutes first, then make their action items tasks.";
+    case "meeting.action_item.empty":
+      return "This action item has no words to make a task of.";
+    default:
+      return aiSuggestionRefusalLine(code);
+  }
+}
 
 /** The words of the read view and its ⋯ menu, the same on web and phone. */
 export const MINUTES_READ_COPY = {
@@ -34,7 +59,14 @@ export const MINUTES_READ_COPY = {
   done: (count: number) => `${count} done`,
   points: (count: number) => (count === 1 ? "1 point" : `${count} points`),
   nobodyNamed: "Nobody named yet",
+  /**
+   * An action item's way to the task it became (#6051); its Create task is
+   * the suggested-task card's own (`AI_SUGGESTION_COPY.accept`).
+   */
+  openTask: "Open task",
   due: (day: string) => `Due ${day}`,
+  /** An item whose task is past its due and not done (#6245). */
+  overdue: "Overdue",
   yours: "Yours",
   attendance: "Attendance",
   attendanceNone: "Not taken",
@@ -142,17 +174,24 @@ export function minutesAttendanceDetail(
 
 /**
  * An action item's line under it: who, when, and how far a task for a group
- * has got. The same words on the web and the phone.
+ * has got. The same words on the web and the phone, for every minutes
+ * reader. A task past its own due says "Overdue" in place of the day the
+ * minutes named, which the task may since have moved from (#6245).
  */
 export function minutesActionMeta(parts: {
   owner: string;
   dueLabel: string | null;
   group: { done: number; total: number } | null;
   done: boolean;
+  overdue?: boolean;
 }): string {
   return [
     parts.owner,
-    parts.dueLabel ? MINUTES_READ_COPY.due(parts.dueLabel) : null,
+    parts.overdue && !parts.done
+      ? MINUTES_READ_COPY.overdue
+      : parts.dueLabel
+        ? MINUTES_READ_COPY.due(parts.dueLabel)
+        : null,
     parts.group && !parts.done
       ? `${parts.group.done} of ${parts.group.total} done`
       : null,
@@ -165,8 +204,11 @@ export function minutesActionMeta(parts: {
 export function minutesActionStatePrefix(
   done: boolean,
   hasTask: boolean,
+  overdue = false,
 ): string {
-  return done ? "Done: " : hasTask ? "Not done yet: " : "";
+  if (done) return "Done: ";
+  if (!hasTask) return "";
+  return overdue ? "Overdue: " : "Not done yet: ";
 }
 
 /**
@@ -294,17 +336,30 @@ export interface MinutesActionRow {
 /**
  * Action items as the checklist lists them (#5562): the reader's own first,
  * then the ones with a due day, soonest first, then the rest as written.
- * Each keeps its stored place, which its task is keyed by.
+ * Each keeps its stored place, which its task is keyed by. An item made a
+ * task for named people is the reader's when they are one of them, as its
+ * line names them (#6245); otherwise it is whoever the minutes named.
  */
 export function minutesActionRows(
   items: readonly MeetingActionItem[],
   viewerId: string | null,
+  marks?: ReadonlyMap<
+    number,
+    { who?: { assignee_ids: readonly string[] } | null }
+  >,
 ): MinutesActionRow[] {
-  const rows = items.map((item, index) => ({
-    item,
-    index,
-    mine: !!viewerId && item.owner_user_id === viewerId,
-  }));
+  const rows = items.map((item, index) => {
+    const people = marks?.get(index)?.who?.assignee_ids ?? [];
+    return {
+      item,
+      index,
+      mine:
+        !!viewerId &&
+        (people.length > 0
+          ? people.includes(viewerId)
+          : item.owner_user_id === viewerId),
+    };
+  });
   const rank = (row: MinutesActionRow) =>
     row.mine ? 0 : row.item.due_date ? 1 : 2;
   // Undated last within a rank too: the reader's own with a due day first.
@@ -317,6 +372,112 @@ export function minutesActionRows(
   return rows.sort(
     (a, b) => rank(a) - rank(b) || byDue(a, b) || a.index - b.index,
   );
+}
+
+/**
+ * An action item's words as Frapp matches them, the way the server keys its
+ * suggestion (`actionItemKey` in `minutes-task-proposals.ts`, before the
+ * hash): case, spacing and punctuation don't count, so a tidied item is
+ * still the same item.
+ */
+export function minutesActionItemMatchKey(text: string): string {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/**
+ * Each action item's waiting suggested task, by the item's place in the
+ * list (#6051): the row's Create task decides that suggestion, so the task
+ * is the one the card would make and the card stops offering it. Two items
+ * that read the same were one suggestion, so only the first gets it. A
+ * suggestion carries the item's words as its quote.
+ */
+export function minutesActionSuggestions<
+  T extends { quote: string | null; task: { title: string } | null },
+>(
+  items: readonly MeetingActionItem[],
+  suggestions: readonly T[],
+): Map<number, T> {
+  const byKey = new Map<string, T>();
+  for (const suggestion of suggestions) {
+    if (!suggestion.task) continue;
+    const key = minutesActionItemMatchKey(
+      suggestion.quote ?? suggestion.task.title,
+    );
+    if (key && !byKey.has(key)) byKey.set(key, suggestion);
+  }
+  const result = new Map<number, T>();
+  const seen = new Set<string>();
+  items.forEach((item, index) => {
+    const key = minutesActionItemMatchKey(item.text);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    const suggestion = byKey.get(key);
+    if (suggestion) result.set(index, suggestion);
+  });
+  return result;
+}
+
+/**
+ * The action items an officer may make a task from the item itself (#6178),
+ * by their place in the list, once the minutes' marks are read: not one
+ * already a task (it has a mark), not a second item that reads the same as
+ * an earlier one (the server keys them as one item, so it is that item's
+ * task), and not one with no words to key. Before the marks are read
+ * (`marks` undefined) none is offered, since any item may already be a task.
+ */
+export function minutesActionMakeable(
+  items: readonly MeetingActionItem[],
+  marks: ReadonlyMap<number, unknown> | undefined,
+): ReadonlySet<number> {
+  const result = new Set<number>();
+  if (!marks) return result;
+  const seen = new Set<string>();
+  items.forEach((item, index) => {
+    const key = minutesActionItemMatchKey(item.text);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    if (!marks.has(index)) result.add(index);
+  });
+  return result;
+}
+
+/**
+ * Who an action item is for, for its line (#6051): once it is a task, who
+ * the task went to ("Jake", "Sam and Alex", "Everyone in Cabinet"), which
+ * every minutes reader is told (#6245); before that, whoever the minutes
+ * named, else "Nobody named yet". `nameOf` gives a member's name as the app
+ * writes it.
+ */
+export function minutesActionOwner(parts: {
+  ownerId: string | null;
+  task: {
+    who: {
+      audience: string | null;
+      audience_name: string | null;
+      assignee_ids: readonly string[];
+    };
+  } | null;
+  group: { total: number } | null;
+  nameOf: (userId: string) => string;
+}): string {
+  const who = parts.task?.who;
+  if (who?.audience && who.audience !== "people") {
+    return taskGroupLabel({
+      audience: who.audience,
+      target_name: who.audience_name,
+      total: parts.group?.total ?? 0,
+    });
+  }
+  if (who && who.assignee_ids.length > 0) {
+    return TASK_AUDIENCE_COPY.peopleNames(who.assignee_ids.map(parts.nameOf));
+  }
+  return parts.ownerId
+    ? parts.nameOf(parts.ownerId)
+    : MINUTES_READ_COPY.nobodyNamed;
 }
 
 /** Past this many characters, notes read as a pasted transcript. */

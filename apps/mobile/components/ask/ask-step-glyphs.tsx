@@ -2,7 +2,7 @@ import Svg, { Circle, Path, Rect } from "react-native-svg";
 import type { AskStepKind } from "@repo/validation";
 
 /**
- * The small mark for each kind of read in Ask's step list (#5427). Web draws
+ * The small mark for each kind of read in Ask's rows of what it read (#5427, #6287). Web draws
  * the same pictures from Lucide (`MessagesSquare`, `Hash`, `FileSearch`,
  * `FileText`, `NotebookText`, `CalendarDays`, `UserCheck`, `Users`,
  * `ListChecks`, `Star`, `Wallet`, `Clock`, `BookOpen`, `Dot`); these are those
@@ -132,40 +132,6 @@ export function AskStepGlyph({
         </>
       ) : null}
       {kind === "other" ? <Circle cx={12} cy={12} r={2.5} {...stroke} /> : null}
-    </Svg>
-  );
-}
-
-/** A step's end mark: a tick, a dash for nothing found, a cross for a failed read. */
-export function AskStepEndGlyph({
-  state,
-  color,
-  size = 15,
-}: {
-  state: "done" | "nothing" | "failed";
-  color: string;
-  size?: number;
-}) {
-  const stroke = {
-    stroke: color,
-    strokeWidth: 2,
-    fill: "none",
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
-  return (
-    <Svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      accessible={false}
-      importantForAccessibility="no-hide-descendants"
-    >
-      {state === "done" ? <Path d="M20 6 9 17l-5-5" {...stroke} /> : null}
-      {state === "nothing" ? <Path d="M5 12h14" {...stroke} /> : null}
-      {state === "failed" ? (
-        <Path d="M18 6 6 18M6 6l12 12" {...stroke} />
-      ) : null}
     </Svg>
   );
 }

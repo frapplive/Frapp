@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_MEETING_CONTENT, type MeetingContent } from "./meetings";
 import {
+  minutesActionItemMatchKey,
   minutesActionMeta,
+  minutesActionOwner,
   minutesActionRows,
+  minutesActionSuggestions,
   minutesActionStatePrefix,
   minutesAttendanceDetail,
   minutesPreviewCuts,
@@ -162,6 +165,21 @@ describe("minutesActionRows", () => {
     expect(rows[0]?.mine).toBe(true);
   });
 
+  it("follows the task's named people once an item is one, else the minutes' owner (#6245)", () => {
+    const marks = new Map([
+      // The minutes named YOU; the task went to ME.
+      [1, { who: { assignee_ids: [ME] } }],
+      // The minutes named ME; the task went to YOU.
+      [2, { who: { assignee_ids: [YOU] } }],
+      // A task for a role names nobody: the minutes' owner stands.
+      [3, { who: { assignee_ids: [] } }],
+    ]);
+    const mine = minutesActionRows(items, ME, marks)
+      .filter((row) => row.mine)
+      .map((row) => row.item.text);
+    expect(mine).toEqual(["Book venue"]);
+  });
+
   it("marks nothing as the reader's without a reader", () => {
     expect(minutesActionRows(items, null).some((row) => row.mine)).toBe(false);
   });
@@ -215,7 +233,28 @@ describe("the read helpers both apps share (#5562)", () => {
         done: true,
       }),
     ).toBe("Sam");
+    // Overdue says so, until it is done (#6245).
+    expect(
+      minutesActionMeta({
+        owner: "Sam",
+        dueLabel: "Fri, Nov 21",
+        group: null,
+        done: false,
+        overdue: true,
+      }),
+    ).toBe("Sam · Overdue");
+    expect(
+      minutesActionMeta({
+        owner: "Sam",
+        dueLabel: null,
+        group: null,
+        done: true,
+        overdue: true,
+      }),
+    ).toBe("Sam");
     expect(minutesActionStatePrefix(true, true)).toBe("Done: ");
+    expect(minutesActionStatePrefix(false, true, true)).toBe("Overdue: ");
+    expect(minutesActionStatePrefix(true, true, true)).toBe("Done: ");
     expect(minutesActionStatePrefix(false, true)).toBe("Not done yet: ");
     expect(minutesActionStatePrefix(false, false)).toBe("");
   });
@@ -236,5 +275,105 @@ describe("notesLookLikeTranscript", () => {
 
   it("counts words", () => {
     expect(notesWordCount("  one two\nthree ")).toBe(3);
+  });
+});
+
+describe("an action item's own Create task (#6051)", () => {
+  const item = (text: string) => ({
+    text,
+    owner_user_id: null,
+    due_date: null,
+  });
+  const suggestion = (
+    id: string,
+    quote: string | null,
+    title = quote ?? "",
+  ) => ({
+    id,
+    quote,
+    task: { title },
+  });
+
+  it("matches an item to its suggestion whatever its case, spacing or punctuation", () => {
+    expect(minutesActionItemMatchKey("  Book the BUS!  ")).toBe(
+      minutesActionItemMatchKey("book the bus"),
+    );
+    const map = minutesActionSuggestions(
+      [item("Order shirts"), item("Book the bus."), item("Call the DJ")],
+      [
+        suggestion("s-bus", "book the bus"),
+        suggestion("s-shirts", "Order shirts"),
+      ],
+    );
+    expect(map.get(0)?.id).toBe("s-shirts");
+    expect(map.get(1)?.id).toBe("s-bus");
+    // Nothing waiting for this one: already a task, dismissed, or none made.
+    expect(map.has(2)).toBe(false);
+  });
+
+  it("gives a suggestion only to the first of two items that read the same", () => {
+    const map = minutesActionSuggestions(
+      [item("Order shirts"), item("order shirts.")],
+      [suggestion("s-shirts", "Order shirts")],
+    );
+    expect([...map.keys()]).toEqual([0]);
+  });
+
+  it("falls back to the title for a suggestion with no quote, and skips one that isn't a task", () => {
+    const map = minutesActionSuggestions(
+      [item("Book the bus")],
+      [
+        { id: "event", quote: "Book the bus", task: null },
+        suggestion("s-bus", null, "Book the bus"),
+      ],
+    );
+    expect(map.get(0)?.id).toBe("s-bus");
+  });
+
+  const nameOf = (id: string) =>
+    ({ u1: "Jake", u2: "Sam", u3: "Alex" })[id] ?? id;
+
+  it("says who the task went to once it is one, else who the minutes named", () => {
+    expect(
+      minutesActionOwner({ ownerId: null, task: null, group: null, nameOf }),
+    ).toBe("Nobody named yet");
+    expect(
+      minutesActionOwner({ ownerId: "u1", task: null, group: null, nameOf }),
+    ).toBe("Jake");
+    const who = (patch: object) => ({
+      who: { audience: null, audience_name: null, assignee_ids: [], ...patch },
+    });
+    expect(
+      minutesActionOwner({
+        ownerId: null,
+        task: who({ assignee_ids: ["u2"] }),
+        group: null,
+        nameOf,
+      }),
+    ).toBe("Sam");
+    expect(
+      minutesActionOwner({
+        ownerId: "u1",
+        task: who({ audience: "people", assignee_ids: ["u2", "u3"] }),
+        group: { total: 2 },
+        nameOf,
+      }),
+    ).toBe("Sam and Alex");
+    expect(
+      minutesActionOwner({
+        ownerId: null,
+        task: who({ audience: "role", audience_name: "Cabinet" }),
+        group: { total: 6 },
+        nameOf,
+      }),
+    ).toBe("Everyone in Cabinet");
+    expect(
+      minutesActionOwner({
+        ownerId: null,
+        task: who({ audience: "everyone" }),
+        group: { total: 40 },
+        nameOf,
+      }),
+    ).toBe("Everyone");
   });
 });

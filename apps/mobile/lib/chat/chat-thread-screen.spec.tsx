@@ -376,7 +376,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
 let viewerQuery = { isError: false, isFetching: false, refetch: vi.fn() };
 
 /** What `useChannel` hands back: the channel, or no row yet. */
-let channelRow: "found" | "reading" | "missing" = "found";
+let channelRow: "found" | "reading" | "missing" | "gone" | "failed" = "found";
 /** The open channel's type, for the member list's 1:1 DM rule (#3536). */
 let channelType = "PUBLIC";
 /** The single-channel read's Always formal flag and when it was read (#3787). */
@@ -438,6 +438,8 @@ const setNotificationLevel = {
   variables: undefined,
 };
 const markRead = { mutate: vi.fn() };
+/** Which channel the important strip was asked to read (#5936). */
+const importantReadFor = vi.fn();
 const markUnread = {
   mutateAsync: vi.fn<(messageId: string) => Promise<unknown>>(async () => ({})),
 };
@@ -497,11 +499,22 @@ vi.mock("@/components/activity/activity-sheet", () => ({
 /** The unread counts' fetch, stood in for `GET /v1/channels/unread`. */
 const unreadCountsFetch = vi.hoisted(() => vi.fn(async () => [] as unknown[]));
 
+/** The viewer's own chat timeout as `GET /v1/chat/timeout` answers (#6006). */
+const chatTimeout: {
+  current: { until: string | null; reason: string | null };
+} = { current: { until: null, reason: null } };
+
 vi.mock("@repo/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@repo/hooks")>();
   const { useQuery } = await import("@tanstack/react-query");
   return {
     ...actual,
+    // Chat timeouts (#6006): the viewer's own, read through
+    // `chatTimeout`, and the sheet's reads and writes.
+    useMyChatTimeout: () => ({ data: chatTimeout.current }),
+    useMemberByUserId: () => ({ data: undefined }),
+    useTimeOutMember: () => ({ mutate: () => {}, isPending: false }),
+    useLiftChatTimeout: () => ({ mutate: () => {}, isPending: false }),
     // Dictation's cleanup needs the API client; nothing here dictates.
     useCleanDictation: () => async () => null,
     // The real hook's shape, minus the API client this spec doesn't provide:
@@ -559,9 +572,21 @@ vi.mock("@repo/hooks", async (importOriginal) => {
             dataUpdatedAt: channelReadAt,
             isFetching: false,
           }
-        : // No row and no cached list: a blank title while it is read, then the
-          // `Thread` fallback (`threadTitleFor`).
-          { data: undefined, isFetching: channelRow === "reading" },
+        : channelRow === "gone" || channelRow === "failed"
+          ? // The channel no longer exists (#5936), or the read failed some
+            // other way.
+            {
+              data: undefined,
+              error:
+                channelRow === "gone"
+                  ? { statusCode: 404, message: "Channel not found" }
+                  : { statusCode: 500, message: "Internal server error" },
+              isError: true,
+              isFetching: false,
+            }
+          : // No row and no cached list: a blank title while it is read, then the
+            // `Thread` fallback (`threadTitleFor`).
+            { data: undefined, isFetching: channelRow === "reading" },
     useCurrentUser: () => viewerQuery,
     useMemberDisplayNames: () => ROSTER,
     useChapterRoster: () => ({ data: MENTION_ROSTER }),
@@ -583,7 +608,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useRequestChatUploadUrl: () => requestUploadUrl,
     useChannelNotificationPreferences: () => ({ data: NOTIFICATION_PREFS }),
     useSetChannelNotificationLevel: () => setNotificationLevel,
-    useImportantMessages: () => importantState,
+    useImportantMessages: (channelId: string | null) => {
+      importantReadFor(channelId);
+      return importantState;
+    },
     useBlockedUserIds: () => BLOCK_LIST,
     // The viewer reads the message's images through the row's query.
     useMessageAttachments: () => ({ data: [IMAGE] }),
@@ -682,6 +710,13 @@ vi.mock("@/components/ask/ask-in-channel", async () => {
         : null,
   };
 });
+
+// Recently opened channels for Search (#6053): spied, so a direct message
+// can be shown not to land there.
+vi.mock("@/lib/chat/last-channel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat/last-channel")>()),
+  rememberRecentChannel: vi.fn(),
+}));
 
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: false, writeBlockedReason: null }),
@@ -868,6 +903,26 @@ describe("chat thread in the audit log", () => {
     act(() => tree.unmount());
   });
 
+  it("holds the composer, saying until when, while the viewer is timed out (#6006)", () => {
+    chatTimeout.current = {
+      until: new Date(Date.now() + 60 * 60_000).toISOString(),
+      reason: "spamming",
+    };
+    try {
+      const tree = render();
+      const composer = tree.root.findByType(ChatComposer);
+      expect(composer.props.canSend).toBe(false);
+      expect(composer.props.plusDisabled).toBe(true);
+      expect(composer.props.onSchedule).toBeUndefined();
+      expect(composer.props.disabledHint).toMatch(
+        /^You're timed out until .+ · Reason: spamming$/,
+      );
+      act(() => tree.unmount());
+    } finally {
+      chatTimeout.current = { until: null, reason: null };
+    }
+  });
+
   it("offers Schedule message from the composer, with its sheets mounted (#4956)", () => {
     const tree = render();
     const composer = tree.root.findByType(ChatComposer);
@@ -1022,6 +1077,74 @@ describe("chat thread whose channel can't be read any more (#5765)", () => {
     expect(skeletons(tree)).toHaveLength(0);
     expect(tree.root.findAllByType(ChatComposer)).toHaveLength(0);
     act(() => tree.unmount());
+  });
+});
+
+describe("chat thread on a channel that no longer exists (#5936)", () => {
+  afterEach(async () => {
+    channelRow = "found";
+    const { markChannelBack } =
+      await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+    markChannelBack(CHANNEL);
+  });
+
+  it("says it is gone, and sends no read stamp or important read, opening or leaving", async () => {
+    const { isChannelGone } =
+      await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+    channelRow = "gone";
+    channel = channelState({ messages: [] });
+    markRead.mutate.mockClear();
+    importantReadFor.mockClear();
+    const tree = render();
+
+    expect(screenText(tree)).toContain("This channel is no longer available");
+    expect(tree.root.findAllByType(ChatComposer)).toHaveLength(0);
+    expect(importantReadFor).not.toHaveBeenCalledWith(CHANNEL);
+    // Forgotten: chat home's list is read again without it, and no screen
+    // stamps it from now on.
+    expect(isChannelGone(CHANNEL)).toBe(true);
+    act(() => tree.unmount());
+    expect(markRead.mutate).not.toHaveBeenCalled();
+  });
+
+  it("sends no stamp on the way out once the channel went while it was open", async () => {
+    const { markChannelGone } =
+      await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+    channel = channelState({ messages: [] });
+    markRead.mutate.mockClear();
+    const tree = render();
+    expect(markRead.mutate).toHaveBeenCalledTimes(1);
+
+    // Its read now answers 404, which marks it gone as it lands.
+    markChannelGone(CHANNEL);
+    channelRow = "gone";
+    rerender(tree);
+    expect(screenText(tree)).toContain("This channel is no longer available");
+    act(() => tree.unmount());
+    expect(markRead.mutate).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the channel's own read before stamping it", () => {
+    channelRow = "reading";
+    channel = channelState({ messages: [] });
+    markRead.mutate.mockClear();
+    const tree = render();
+    expect(markRead.mutate).not.toHaveBeenCalled();
+
+    channelRow = "found";
+    rerender(tree);
+    expect(markRead.mutate).toHaveBeenCalledWith(CHANNEL);
+    act(() => tree.unmount());
+  });
+
+  it("still stamps when the channel's read fails some other way", () => {
+    channelRow = "failed";
+    channel = channelState({ messages: [] });
+    markRead.mutate.mockClear();
+    const tree = render();
+    expect(markRead.mutate).toHaveBeenCalledWith(CHANNEL);
+    act(() => tree.unmount());
+    expect(markRead.mutate).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -3356,8 +3479,9 @@ describe("chat thread Important strip (#4186)", () => {
   it("reports the rows on screen, never a tombstone, through one callback", () => {
     const tree = render();
     const [list] = lists(tree);
-    const report = list!.props.onViewableItemsChanged;
-    expect(list!.props.viewabilityConfig).toEqual({
+    const [screenPair] = list!.props.viewabilityConfigCallbackPairs;
+    const report = screenPair.onViewableItemsChanged;
+    expect(screenPair.viewabilityConfig).toEqual({
       itemVisiblePercentThreshold: 50,
     });
 
@@ -3374,7 +3498,9 @@ describe("chat thread Important strip (#4186)", () => {
 
     // FlatList throws when this changes after mount.
     rerender(tree);
-    expect(lists(tree)[0]!.props.onViewableItemsChanged).toBe(report);
+    expect(lists(tree)[0]!.props.viewabilityConfigCallbackPairs).toBe(
+      list!.props.viewabilityConfigCallbackPairs,
+    );
     act(() => tree.unmount());
   });
 
@@ -3889,6 +4015,289 @@ describe("The unread counts the screen observes (#4885)", () => {
     expect(noQueryFn).toEqual([]);
     // Observed, never asked for from here.
     expect(unreadCountsFetch).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+});
+
+describe("chat thread records a recently opened channel (#6053)", () => {
+  it("remembers a channel on focus, for Search", async () => {
+    const { rememberRecentChannel } = await import("@/lib/chat/last-channel");
+    render();
+    expect(rememberRecentChannel).toHaveBeenCalledWith(
+      VIEWER,
+      expect.anything(),
+      CHANNEL,
+    );
+  });
+
+  it("never remembers a direct message", async () => {
+    const { rememberRecentChannel } = await import("@/lib/chat/last-channel");
+    channelType = "DM";
+    render();
+    expect(rememberRecentChannel).not.toHaveBeenCalled();
+  });
+});
+
+describe("chat thread New messages divider and pill (#6052)", () => {
+  const at = (minute: number, second = 0) =>
+    new Date(2026, 8, 28, 17, minute, second).toISOString();
+  /** What Chat home held when the channel was opened. */
+  const arriveWith = (unread: number, lastReadAt: string | null) =>
+    queryClient.setQueryData(CHANNEL_UNREAD_COUNTS_KEY, [
+      {
+        channel_id: CHANNEL,
+        unread_count: unread,
+        mention_count: 0,
+        last_read_at: lastReadAt,
+      },
+    ]);
+  const withRows = () => {
+    channel = channelState({
+      messages: [
+        message("m1", { created_at: at(0) }),
+        message("m2", { created_at: at(1) }),
+        message("m3", { created_at: at(2) }),
+        message("m4", { created_at: at(3) }),
+      ],
+    });
+  };
+  const dividedRows = (tree: ReactTestRenderer) =>
+    rows(tree)
+      .filter((row) => row.props.newMessagesAbove)
+      .map((row) => (row.props.row as ThreadRow).message.id);
+  const pills = (tree: ReactTestRenderer) =>
+    tree.root.findAll(
+      (node) =>
+        node.type === ("Pressable" as never) &&
+        typeof node.props.accessibilityLabel === "string" &&
+        /new messages? (above|below)/.test(node.props.accessibilityLabel),
+    );
+  function renderList(scrollToIndex = vi.fn()) {
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(<Screen />, {
+        createNodeMock: (element) =>
+          element.type === "FlatList"
+            ? { scrollToOffset: vi.fn(), scrollToIndex }
+            : null,
+      });
+    });
+    return tree;
+  }
+  /** Reports the inverted list's rows `indices` (newest is 0) on screen. */
+  function showInverted(tree: ReactTestRenderer, indices: number[]) {
+    const data = lists(tree)[0]!.props.data as ThreadRow[];
+    act(() =>
+      lists(
+        tree,
+      )[0]!.props.viewabilityConfigCallbackPairs[0].onViewableItemsChanged({
+        viewableItems: indices.map((index) => ({ item: data[index], index })),
+      }),
+    );
+  }
+
+  it("draws the divider above the first message after the cursor, and opens on it", () => {
+    withRows();
+    arriveWith(2, at(1, 30));
+    const scrollToIndex = vi.fn();
+    const tree = renderList(scrollToIndex);
+
+    expect(dividedRows(tree)).toEqual(["m3"]);
+    // m3 is second newest: index 1 on the inverted list, at the screen's top.
+    expect(scrollToIndex).toHaveBeenCalledWith({
+      index: 1,
+      animated: true,
+      viewPosition: 1,
+    });
+    act(() => tree.unmount());
+  });
+
+  it("starts a run at the divider, so the first new message names its author", () => {
+    withRows();
+    arriveWith(2, at(1, 30));
+    const tree = renderList();
+    const m3 = rows(tree).find(
+      (row) => (row.props.row as ThreadRow).message.id === "m3",
+    );
+    const m4 = rows(tree).find(
+      (row) => (row.props.row as ThreadRow).message.id === "m4",
+    );
+    // One member wrote all four, a minute apart: one run, but for the line.
+    expect(m3!.props.startsRun).toBe(true);
+    expect(m4!.props.startsRun).toBe(false);
+    act(() => tree.unmount());
+  });
+
+  it("draws nothing in a channel never opened, or with nothing new", () => {
+    withRows();
+    arriveWith(4, null);
+    const tree = renderList();
+    expect(dividedRows(tree)).toEqual([]);
+    expect(pills(tree)).toHaveLength(0);
+    act(() => tree.unmount());
+  });
+
+  it("points up at the divider while it is above the screen, and goes back to it", () => {
+    withRows();
+    arriveWith(3, at(0, 30));
+    const scrollToIndex = vi.fn();
+    const tree = renderList(scrollToIndex);
+    scrollToIndex.mockClear();
+
+    // Only the newest message on screen; the divider is above m2.
+    showInverted(tree, [0]);
+    const [pill] = pills(tree);
+    expect(pill!.props.accessibilityLabel).toBe(
+      "3 new messages above. Jump to the first one",
+    );
+
+    act(() => pill!.props.onPress());
+    expect(scrollToIndex).toHaveBeenCalledWith({
+      index: 2,
+      animated: true,
+      viewPosition: 1,
+    });
+
+    // On screen: no pill.
+    showInverted(tree, [2]);
+    expect(pills(tree)).toHaveLength(0);
+    act(() => tree.unmount());
+  });
+
+  it("Mark as read takes the pill and the divider away", () => {
+    withRows();
+    arriveWith(3, at(0, 30));
+    const tree = renderList();
+    showInverted(tree, [0]);
+    expect(pills(tree)).toHaveLength(1);
+
+    act(() => byLabel(tree, "Mark as read").props.onPress());
+    expect(pills(tree)).toHaveLength(0);
+    expect(dividedRows(tree)).toEqual([]);
+    act(() => tree.unmount());
+  });
+
+  it("reads the screen again when an older page lands above it", () => {
+    // Everything loaded is new: the divider is in history not loaded yet.
+    channel = channelState({
+      messages: [
+        message("m3", { created_at: at(2) }),
+        message("m4", { created_at: at(3) }),
+      ],
+    });
+    arriveWith(3, at(0, 30));
+    const tree = renderList();
+    showInverted(tree, [0, 1]);
+    // An older page lands past the top: no row on screen moves, so the list
+    // reports nothing, but the divider (above m2) is now loaded and above.
+    channel = channelState({
+      messages: [
+        message("m1", { created_at: at(0) }),
+        message("m2", { created_at: at(1) }),
+        message("m3", { created_at: at(2) }),
+        message("m4", { created_at: at(3) }),
+      ],
+    });
+    rerender(tree);
+    expect(dividedRows(tree)).toEqual(["m2"]);
+    expect(pills(tree)[0]?.props.accessibilityLabel).toBe(
+      "3 new messages above. Jump to the first one",
+    );
+    act(() => tree.unmount());
+  });
+
+  it("keeps the divider where the open put it when the counts move on", () => {
+    withRows();
+    arriveWith(2, at(1, 30));
+    const tree = renderList();
+    // The open's read stamp re-reads the counts: nothing unread now.
+    act(() => arriveWith(0, at(5)));
+    rerender(tree);
+    expect(dividedRows(tree)).toEqual(["m3"]);
+    act(() => tree.unmount());
+  });
+});
+
+describe("chat thread floating day (#6325)", () => {
+  const withDays = () => {
+    channel = channelState({
+      messages: [
+        message("m1", {
+          created_at: new Date(2025, 2, 3, 18, 6).toISOString(),
+        }),
+        message("m2", {
+          created_at: new Date(2025, 2, 3, 18, 7).toISOString(),
+        }),
+        message("m3", { created_at: new Date(2025, 2, 4, 9, 0).toISOString() }),
+      ],
+    });
+  };
+  const chips = (tree: ReactTestRenderer) =>
+    tree.root.findAll(
+      (node) =>
+        node.props.testID === "floating-day" &&
+        (node.type as unknown) === "View",
+    );
+  /** Reports rows `any` (a pixel showing) and `whole` (wholly on screen). */
+  function show(tree: ReactTestRenderer, any: number[], whole: number[]) {
+    const list = lists(tree)[0]!;
+    const data = list.props.data as ThreadRow[];
+    const [, anyPair, wholePair] = list.props.viewabilityConfigCallbackPairs;
+    const tokens = (indices: number[]) => ({
+      viewableItems: indices.map((index) => ({ item: data[index], index })),
+    });
+    act(() => {
+      anyPair.onViewableItemsChanged(tokens(any));
+      wholePair.onViewableItemsChanged(tokens(whole));
+    });
+  }
+
+  it("floats the top row's day once its divider has scrolled away", () => {
+    withDays();
+    const tree = render();
+    expect(chips(tree)).toHaveLength(0);
+
+    // Inverted: m3 is index 0, m1 index 2. m2 is cut by the top edge.
+    show(tree, [0, 1], [0]);
+    const [chip] = chips(tree);
+    expect(chip!.findByType("Text" as never).props.children).toMatch(
+      /March 3, 2025/,
+    );
+    act(() => tree.unmount());
+  });
+
+  it("floats nothing while the top row's own divider is on screen", () => {
+    withDays();
+    const tree = render();
+    // m1 starts its day and is wholly on screen: its divider says it.
+    show(tree, [0, 1, 2], [0, 1, 2]);
+    expect(chips(tree)).toHaveLength(0);
+
+    // m1 cut by the top edge, its divider gone.
+    show(tree, [0, 1, 2], [0, 1]);
+    expect(chips(tree)).toHaveLength(1);
+    act(() => tree.unmount());
+  });
+
+  it("floats the day over a top row wholly on screen that doesn't start it", () => {
+    withDays();
+    const tree = render();
+    // m2 is the top row, whole, and joins m1's day: no divider over it.
+    show(tree, [0, 1], [0, 1]);
+    expect(chips(tree)).toHaveLength(1);
+    act(() => tree.unmount());
+  });
+
+  it("forgets the last channel's day when the thread switches channel", () => {
+    withDays();
+    const tree = render();
+    show(tree, [0, 1], [0]);
+    expect(chips(tree)).toHaveLength(1);
+
+    params = { channelId: OTHER_CHANNEL };
+    rerender(tree);
+
+    expect(chips(tree)).toHaveLength(0);
     act(() => tree.unmount());
   });
 });

@@ -22,7 +22,8 @@ describe("chapterSettingsAccess", () => {
       roles: true,
       logs: false,
       newChannel: false,
-      newRole: true,
+      pledgeClasses: false,
+      memberFields: false,
       any: true,
     });
     expect(chapterSettingsAccess(["chapter-config:view"])).toEqual({
@@ -30,7 +31,8 @@ describe("chapterSettingsAccess", () => {
       roles: true,
       logs: false,
       newChannel: false,
-      newRole: false,
+      pledgeClasses: false,
+      memberFields: true,
       any: true,
     });
     expect(
@@ -39,14 +41,31 @@ describe("chapterSettingsAccess", () => {
     expect(chapterSettingsAccess(["*"]).any).toBe(true);
   });
 
-  it("opens Roles and groups to a groups:manage holder alone", () => {
+  // #6029: each row shows to whoever web's tab shows to, with the reads it takes.
+  it("offers Pledge class to a roles manager and Member fields to a config viewer", () => {
+    expect(
+      chapterSettingsAccess(["roles:manage", "members:view"]).pledgeClasses,
+    ).toBe(true);
+    expect(chapterSettingsAccess(["members:view"]).pledgeClasses).toBe(false);
+    expect(chapterSettingsAccess(["chapter-config:view"]).memberFields).toBe(
+      true,
+    );
+    expect(chapterSettingsAccess(["*"])).toMatchObject({
+      pledgeClasses: true,
+      memberFields: true,
+    });
+  });
+
+  // #6290: Roles holds no groups now, so groups:manage alone opens nothing.
+  it("doesn't open Roles to a groups:manage holder alone", () => {
     expect(chapterSettingsAccess(["groups:manage"])).toEqual({
       chapter: false,
-      roles: true,
+      roles: false,
       logs: false,
       newChannel: false,
-      newRole: false,
-      any: true,
+      pledgeClasses: false,
+      memberFields: false,
+      any: false,
     });
   });
 
@@ -60,6 +79,5 @@ describe("chapterSettingsAccess", () => {
     // Enough to open Chapter settings on its own.
     expect(both.any).toBe(true);
     expect(chapterSettingsAccess(["*"]).newChannel).toBe(true);
-    expect(chapterSettingsAccess(["*"]).newRole).toBe(true);
   });
 });

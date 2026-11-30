@@ -3,8 +3,9 @@
  *
  * Decoded, not verified, and that is a deliberate ceiling on what these values
  * may be used for: they seed **presentation** — which chapter the shell renders
- * for, and which cached accent it is allowed to paint — never an authorisation
- * decision. The API re-reads the same claims from a verified token on every
+ * for, which cached accent it is allowed to paint, and whether the shell holds
+ * its first paint for an account with no chapter (#5077) — never an
+ * authorisation decision. The API re-reads the same claims from a verified token on every
  * request (`ChapterGuard`, spec/behavior/multi-tenancy.md).
  *
  * A forged token here buys nothing: the worst it can do is make this browser
@@ -20,7 +21,9 @@ interface AccessTokenClaims {
 }
 
 /** The claim payload, or `null` if this is not a readable JWT. */
-function decodeClaims(token: string | null | undefined): AccessTokenClaims | null {
+function decodeClaims(
+  token: string | null | undefined,
+): AccessTokenClaims | null {
   if (!token) return null;
   const segments = token.split(".");
   const payloadSegment = segments[1];
@@ -70,3 +73,18 @@ export function readAuthSubjectClaim(
   return readStringClaim(token, "sub");
 }
 
+/**
+ * A signed-in token that names no chapter: an account with none yet, or
+ * several and none picked. The dashboard layout holds the shell's first
+ * paint for it (`ChapterDecisionPending`, #5077) so an invited account is
+ * sent to `/join` before chat shows. An unreadable token is `false`, which
+ * is the shell painting at once, as before.
+ */
+export function tokenStartsWithoutChapter(
+  token: string | null | undefined,
+): boolean {
+  return (
+    readAuthSubjectClaim(token) !== null &&
+    readActiveChapterClaim(token) === null
+  );
+}

@@ -18,6 +18,8 @@ const holder = (
   entries: new Set(entries),
   wildcard,
   alumniEntries: new Set(),
+  // Documents read no `members:view` off it; chat does (#5643).
+  holdsMembersView: true,
 });
 
 describe('document-access (#3642 piece 1)', () => {

@@ -67,7 +67,8 @@ const ROUTES: Record<
 > = {
   chat: { pathname: "/chat-thread", param: "channelId" },
   events: { pathname: "/event-details", param: "eventId", as: "id" },
-  tasks: { pathname: "/tasks" },
+  // The Tasks screen folded into Activity (#5948).
+  tasks: { pathname: "/activity" },
   // "Points awarded" and "deducted" open the member's own points (#5950;
   // the task board until then, when the phone had no points screen).
   points: { pathname: "/points" },
@@ -79,6 +80,7 @@ const ROUTES: Record<
   // The weekly recap push (#4985): Activity, where the "Last week" card is.
   activity: { pathname: "/activity" },
   // A recruitment follow-up or stale alert (#5934): the prospect's screen.
+  // A new interest-form submission (#5977): that prospect's screen.
   rush: { pathname: "/rush-prospect", param: "candidateId" },
 };
 
@@ -93,17 +95,25 @@ const MINUTES: NotificationTarget = { pathname: "/minutes-details" };
  * Where a task push opens. "Submitted a task" (`view: "review"`) opens the
  * review: Activity (`/activity?review=`), which pushes the task's screen
  * with Confirm and Send back over it (#5513), since
- * the board under Tasks lists only the viewer's own tasks and an officer's
- * review was never on it. Every other task push opens the board
- * (`/tasks?task=`), which pushes the task's screen over it (#5492): the
- * reader's own (assigned, confirmed, sent back, overdue), or one they
- * assigned (Overdue also reaches the assigner). A task the reader can't read
- * opens nothing over the board.
+ * the Tasks screen listed only the viewer's own tasks. Every other task push
+ * pushes the task's own screen (#5492) over wherever the member is, so Back
+ * returns them there; it went through the Tasks screen (`/tasks?task=`) until
+ * that folded into Activity (#5948), and a tab would pop the member's place
+ * away. The reader's own (assigned, confirmed, sent back, overdue), or one
+ * they assigned (Overdue also reaches the assigner). A task the reader can't
+ * read says so on its screen. "Asks for more time" (`view: "extension"`,
+ * #6096) opens the request in Activity (`/activity?extension=`), where the
+ * officer approves or declines it.
  */
 function taskTarget(taskId: string, view: string | null): NotificationTarget {
-  return view === "review"
-    ? { pathname: "/activity", params: { review: taskId } }
-    : { pathname: "/tasks", params: { task: taskId } };
+  if (view === "review") {
+    return { pathname: "/activity", params: { review: taskId } };
+  }
+  // "Sam asks for more time" (#6096): the request, decided in Activity.
+  if (view === "extension") {
+    return { pathname: "/activity", params: { extension: taskId } };
+  }
+  return { pathname: "/task-details", params: { id: taskId } };
 }
 
 /**
@@ -218,12 +228,27 @@ export function resolveNotificationTarget(
       ? { ...resolved, params: { ...resolved.params, focusMessageId } }
       : resolved;
   }
+  return threadTarget(value, threadRootId, focusMessageId);
+}
+
+/**
+ * A message thread (#3785): the channel's route pushed again with the root,
+ * over the channel, never alone. The thread screen only listens on its
+ * channel's realtime topic and never attaches it, so with nothing under it
+ * it would get no live replies or typing, and its back would skip the
+ * channel (#4054). One rule for a push and a link (`lib/links`).
+ */
+export function threadTarget(
+  channelId: string,
+  threadRootId: string,
+  focusMessageId: string | null = null,
+): NotificationTarget {
   return {
-    pathname: route.pathname,
+    pathname: "/chat-thread",
     params: focusMessageId
-      ? { channelId: value, threadRootId, focusMessageId }
-      : { channelId: value, threadRootId },
-    under: resolved,
+      ? { channelId, threadRootId, focusMessageId }
+      : { channelId, threadRootId },
+    under: { pathname: "/chat-thread", params: { channelId } },
   };
 }
 

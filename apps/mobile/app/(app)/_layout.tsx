@@ -178,15 +178,54 @@ export default function AppLayout() {
         name="arrange-channels"
         options={{ title: SCREEN_TITLES["arrange-channels"] }}
       />
+      {/* One channel's settings (#6031), from a channel row's Edit channel. */}
+      <Stack.Screen
+        name="channel-settings"
+        options={{ title: SCREEN_TITLES["channel-settings"] }}
+      />
       {/* Chapter settings and its Roles screens (#4074), from Chat home's chapter menu. */}
       <Stack.Screen
         name="chapter-settings"
         options={{ title: SCREEN_TITLES["chapter-settings"] }}
       />
+      {/* The pages Chapter settings' Chapter rows push (#6027), as web's
+          Chapter tab opens them behind `?page=`. */}
+      <Stack.Screen
+        name="chapter-mark"
+        options={{ title: SCREEN_TITLES["chapter-mark"] }}
+      />
+      <Stack.Screen
+        name="chapter-identity"
+        options={{ title: SCREEN_TITLES["chapter-identity"] }}
+      />
+      <Stack.Screen
+        name="chapter-type"
+        options={{ title: SCREEN_TITLES["chapter-type"] }}
+      />
+      <Stack.Screen
+        name="chapter-vocabulary"
+        options={{ title: SCREEN_TITLES["chapter-vocabulary"] }}
+      />
+      {/* Chapter settings' Privacy and AI (#6028), each a pushed screen of
+          web's page; AI also opens from Settings' Chapter AI row. */}
+      <Stack.Screen
+        name="chapter-privacy"
+        options={{ title: SCREEN_TITLES["chapter-privacy"] }}
+      />
+      <Stack.Screen
+        name="chapter-ai"
+        options={{ title: SCREEN_TITLES["chapter-ai"] }}
+      />
       {/* The record of officer changes (Paul, 2026-11-21), from Chapter settings. */}
       <Stack.Screen
         name="chapter-logs"
         options={{ title: SCREEN_TITLES["chapter-logs"] }}
+      />
+      {/* A module's screen and its own screens (#6030), from Chapter
+          settings' Modules group, as web's module pages open behind `?page=`. */}
+      <Stack.Screen
+        name="module-settings"
+        options={{ title: SCREEN_TITLES["module-settings"] }}
       />
       <Stack.Screen
         name="chapter-roles"
@@ -197,12 +236,37 @@ export default function AppLayout() {
         options={{ title: SCREEN_TITLES["role-tier"] }}
       />
       <Stack.Screen name="role" options={{ title: SCREEN_TITLES.role }} />
+      {/* Chapter settings' Pledge class and Member fields (#6029), each a
+          list, and one class's or one field's page pushed from it. */}
+      <Stack.Screen
+        name="pledge-classes"
+        options={{ title: SCREEN_TITLES["pledge-classes"] }}
+      />
+      <Stack.Screen
+        name="pledge-class"
+        options={{ title: SCREEN_TITLES["pledge-class"] }}
+      />
+      <Stack.Screen
+        name="member-fields"
+        options={{ title: SCREEN_TITLES["member-fields"] }}
+      />
+      <Stack.Screen
+        name="member-field"
+        options={{ title: SCREEN_TITLES["member-field"] }}
+      />
       {/* The recruitment pipeline (#5924), from its row on You, and one
           prospect from a row of it. */}
       <Stack.Screen name="rush" options={{ title: SCREEN_TITLES.rush }} />
       <Stack.Screen
         name="rush-prospect"
         options={{ title: SCREEN_TITLES["rush-prospect"] }}
+      />
+      {/* Photos (#6263): the chapter's albums, and one album. Registered
+          ahead of their screens, which fill these files in. */}
+      <Stack.Screen name="photos" options={{ title: SCREEN_TITLES.photos }} />
+      <Stack.Screen
+        name="photo-album"
+        options={{ title: SCREEN_TITLES["photo-album"] }}
       />
     </Stack>
   );

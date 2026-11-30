@@ -1,6 +1,10 @@
 "use client";
 
-import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import {
+  isAuthRetryableFetchError,
+  type Session,
+  type SupabaseClient,
+} from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import {
@@ -32,7 +36,11 @@ import {
   clearProductQueryCache,
   noteRefreshedSignInToken,
 } from "./query-client";
-import { getSupabaseClient, isSupabaseConfigured } from "./supabase";
+import {
+  getSupabaseClient,
+  isSupabaseConfigured,
+  readPersistedSession,
+} from "./supabase";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -43,6 +51,12 @@ WebBrowser.maybeCompleteAuthSession();
  * because the mobile app must not import from the API workspace.
  */
 const ACTIVE_CHAPTER_CLAIM = "active_chapter_id";
+
+/**
+ * How long a launch waits on `getSession()` before the stored session stands
+ * in for its answer (#5935). Online, a refresh lands well inside it.
+ */
+export const STORED_SESSION_GRACE_MS = 800;
 
 /** The token's own chapter claim, read without verifying it. */
 function chapterClaimOf(token: string): unknown {
@@ -69,7 +83,7 @@ function chapterIdOf(token: string): string | null {
   return typeof claim === "string" && claim.length > 0 ? claim : null;
 }
 
-export type AuthMethod = "password" | "magic_link";
+export type AuthMethod = "password" | "email_code";
 
 type AuthStatus = "hydrating" | "authenticated" | "unauthenticated";
 
@@ -100,25 +114,36 @@ type AuthSessionContextValue = {
   isChapterResolving: boolean;
   /** False when `EXPO_PUBLIC_SUPABASE_*` are missing — sign-in cannot work. */
   isConfigured: boolean;
-  /** Why the last magic-link callback failed, if it did. Cleared on retry. */
+  /**
+   * Why the last email link or provider return failed, if it did. Cleared on
+   * retry. Email links are gone since #6134, bar the one production's
+   * transition-era template still prints beside the code.
+   */
   callbackError: string | null;
   signInWithPassword: (input: {
     email: string;
     password: string;
   }) => Promise<void>;
-  sendMagicLink: (input: { email: string }) => Promise<void>;
   /**
-   * Signs in with the six-digit code from the same email a magic link sends
-   * (#5625), so the invite card never has to leave the app. Needs the Auth
-   * email template to print `{{ .Token }}`; until it does, the link is the
-   * way in.
+   * Emails a 6-digit sign-in code (#6134). A new address gets the Confirm
+   * signup email instead, whose code makes the account.
    */
-  verifyEmailCode: (input: { email: string; code: string }) => Promise<void>;
+  sendEmailCode: (input: { email: string; screen?: string }) => Promise<void>;
   /**
-   * Sends the sign-up confirmation email again, for a password account that
-   * was never confirmed (`email_not_confirmed`, #3833). Its link opens the app
-   * through the same `frapp:///?` redirect as a magic link, so opening it on
-   * this phone signs the member in.
+   * Signs in with the six-digit code from any Auth email (#5625, #6134):
+   * GoTrue's `email` type checks a confirmation code and a sign-in code alike,
+   * so the same call confirms a new account and signs an old one in.
+   * `screen` names the route for the failure report.
+   */
+  verifyEmailCode: (input: {
+    email: string;
+    code: string;
+    screen?: string;
+  }) => Promise<void>;
+  /**
+   * Sends the sign-up confirmation code again, for a password account that
+   * was never confirmed (`email_not_confirmed`, #3833); the member types it
+   * on s01.
    */
   resendConfirmation: (input: { email: string }) => Promise<void>;
   /**
@@ -126,6 +151,18 @@ type AuthSessionContextValue = {
    * auth session opens the provider and the returned URL is exchanged here.
    */
   signInWithOAuthProvider: (provider: OAuthProvider) => Promise<void>;
+  /**
+   * Links Google or Apple to the account already signed in (Settings →
+   * Account, #2223): Supabase's manual identity linking, through the same
+   * system auth sheet as the browser sign-in. While it waits, the app's link
+   * listener leaves the return to it. Resolves `"linked"`, or `"cancelled"`
+   * when the member closed the sheet. Throws GoTrue's error (its `code` says
+   * why: `identity_already_exists`, `manual_linking_disabled`) or a
+   * `MemberFacingError`.
+   */
+  linkOAuthProvider: (
+    provider: OAuthProvider,
+  ) => Promise<"linked" | "cancelled">;
   signOut: () => Promise<void>;
 };
 
@@ -197,15 +234,51 @@ function readAuthParams(url: string): {
 }
 
 /**
- * Where an email link (magic link, the confirmation resend) or a provider
- * return sends the member back into the app. The hosted Magic Link template
- * appends `&token_hash=…&type=magiclink` onto `{{ .RedirectTo }}`. Web's
- * callback already has `?next=`; this URL must also carry `?` or the `&`
- * produces `frapp:///&token_hash=`.
+ * Where a provider return sends the member back into the app, and the link
+ * production's transition-era templates still print beside the code
+ * (#6134): those append `&token_hash=…&type=magiclink` onto
+ * `{{ .RedirectTo }}`, so this URL must carry `?` or the `&` produces
+ * `frapp:///&token_hash=`. Once production's templates are code-only, email
+ * sends need no redirect at all, and #6136, which deletes the link
+ * handling here, drops it from them.
  */
 function appRedirectTo(): string {
   const redirectTo = Linking.createURL("/");
   return redirectTo.includes("?") ? redirectTo : `${redirectTo}?`;
+}
+
+/** Settings → Account's own address, where a link returns (#2223). */
+const ACCOUNT_SETTINGS_RETURN_PATH = "preferences?page=account";
+
+/**
+ * Finishes a link's return (#2223). The phone's client runs Supabase's
+ * implicit flow, so a link GoTrue made comes back with the session's new
+ * tokens in the fragment, as a sign-in does (`createSessionFromUrl`); a `code`
+ * is taken too, should the client move to PKCE. A refusal comes back as
+ * `error_code` and is thrown as `{ code }` for the caller's words.
+ */
+async function finishLinkReturn(
+  supabase: SupabaseClient,
+  url: string,
+): Promise<void> {
+  const { accessToken, refreshToken, code, errorCode, error } =
+    readAuthParams(url);
+  if (errorCode || error) throw { code: errorCode ?? error };
+  if (accessToken && refreshToken) {
+    const { error: sessionError } = await supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
+    if (sessionError) throw sessionError;
+    return;
+  }
+  if (code) {
+    const { error: exchangeError } =
+      await supabase.auth.exchangeCodeForSession(code);
+    if (exchangeError) throw exchangeError;
+    return;
+  }
+  throw new MemberFacingError(FINISH_FAILED_COPY);
 }
 
 /**
@@ -319,6 +392,10 @@ export function AuthSessionProvider({
    * single-use `code` twice would set callbackError on the winner.
    */
   const lastHandledCallbackUrl = useRef<string | null>(null);
+  /** A Settings → Account link is waiting on its return (#2223). */
+  const linkInFlight = useRef(false);
+  /** A return the link listener saw while a link was in flight. */
+  const pendingLinkUrl = useRef<string | null>(null);
 
   const url = Linking.useURL();
   const accessToken = session?.access_token ?? null;
@@ -381,23 +458,71 @@ export function AuthSessionProvider({
       if (opts.clearCallbackError && nextSession) setCallbackError(null);
     };
 
+    // Hydration answers "who is signed in" once, here. A cold start offline
+    // with an expired access token can't refresh it: `getSession()` retries
+    // for about 25 seconds, then returns no session with a retryable fetch
+    // error, though the session is still in storage (#5935). That is "Auth
+    // can't be reached", not "signed out": keep the stored session and let
+    // auto-refresh emit `TOKEN_REFRESHED` once the network is back. Until
+    // then `lib/fresh-auth-token.ts` holds back any request that would carry
+    // the expired token. Only a definite answer (no stored session, or a
+    // refresh token Auth refused, which also removes it from storage) signs
+    // the member out.
+    //
+    // And the launch doesn't wait out those 25 seconds on the logo
+    // (`spec/ui/mobile/navigation.md` § The launch logo): if `getSession()`
+    // hasn't answered by `STORED_SESSION_GRACE_MS`, the stored session stands
+    // in until it does.
+    /** An auth event other than `INITIAL_SESSION` has arrived. */
+    let authEventSeen = false;
+    /** `getSession()` has answered. */
+    let settled = false;
+    const readStoredSession = async () => {
+      const stored = await readPersistedSession(supabase);
+      // A refresh or sign-in that landed during the read is newer.
+      return cancelled || authEventSeen ? undefined : stored;
+    };
+
+    const provisional = setTimeout(() => {
+      void readStoredSession().then((stored) => {
+        if (stored === undefined || settled || !stored) return;
+        applySession(stored, { clearCallbackError: false });
+      });
+    }, STORED_SESSION_GRACE_MS);
+
     supabase.auth
       .getSession()
-      .then(({ data }) => {
+      .then(async ({ data, error }) => {
+        settled = true;
+        clearTimeout(provisional);
         if (cancelled) return;
-        applySession(data.session ?? null, { clearCallbackError: false });
+        let hydrated = data.session ?? null;
+        if (!hydrated && error && isAuthRetryableFetchError(error)) {
+          const stored = await readStoredSession();
+          if (stored === undefined) return;
+          hydrated = stored;
+        }
+        applySession(hydrated, { clearCallbackError: false });
       })
       .catch(() => {
+        settled = true;
+        clearTimeout(provisional);
         if (!cancelled) setStatus("unauthenticated");
       });
 
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (cancelled) return;
+      // `INITIAL_SESSION` repeats the hydration read above, but auth-js turns
+      // any error in it into `null`, so offline it would sign the member out
+      // over the session hydration kept (#5935). Hydration owns it.
+      if (event === "INITIAL_SESSION") return;
+      authEventSeen = true;
       applySession(nextSession ?? null, { clearCallbackError: true });
     });
 
     return () => {
       cancelled = true;
+      clearTimeout(provisional);
       data.subscription.unsubscribe();
     };
   }, [supabase]);
@@ -455,6 +580,13 @@ export function AuthSessionProvider({
   useEffect(() => {
     if (!supabase || !url) return;
     if (lastHandledCallbackUrl.current === url) return;
+    // A Settings link (#2223) owns its return: handled here it would read as
+    // a sign-in, its error shown only on the sign-in screen. Kept for the
+    // link in case the auth sheet reports a dismiss while the URL came here.
+    if (linkInFlight.current) {
+      pendingLinkUrl.current = url;
+      return;
+    }
 
     let cancelled = false;
     lastHandledCallbackUrl.current = url;
@@ -486,8 +618,14 @@ export function AuthSessionProvider({
     [supabase],
   );
 
-  const sendMagicLink = useCallback(
-    async ({ email }: { email: string }) => {
+  const sendEmailCode = useCallback(
+    async ({
+      email,
+      screen = "/sign-in",
+    }: {
+      email: string;
+      screen?: string;
+    }) => {
       if (!supabase) throw new Error(NOT_CONFIGURED_MESSAGE);
       // A fresh request supersedes whatever the last dead link reported.
       setCallbackError(null);
@@ -496,9 +634,11 @@ export function AuthSessionProvider({
         options: { emailRedirectTo: appRedirectTo() },
       });
       if (error) {
+        // Named for the magic link this email carried until #6134, so one
+        // series spans the builds still installed.
         reportAuthFailure({
           flow: "magic_link_send",
-          screen: "/sign-in",
+          screen,
           error,
         });
         throw error;
@@ -508,7 +648,15 @@ export function AuthSessionProvider({
   );
 
   const verifyEmailCode = useCallback(
-    async ({ email, code }: { email: string; code: string }) => {
+    async ({
+      email,
+      code,
+      screen = "/join",
+    }: {
+      email: string;
+      code: string;
+      screen?: string;
+    }) => {
       if (!supabase) throw new Error(NOT_CONFIGURED_MESSAGE);
       setCallbackError(null);
       const { error } = await supabase.auth.verifyOtp({
@@ -521,7 +669,7 @@ export function AuthSessionProvider({
         if (!describeEmailCodeError(error).wrongCode) {
           reportAuthFailure({
             flow: "email_code_verify",
-            screen: "/join",
+            screen,
             error,
           });
         }
@@ -648,15 +796,72 @@ export function AuthSessionProvider({
     [supabase],
   );
 
-  const signOut = useCallback(async () => {
-    try {
-      if (supabase) {
-        await supabase.auth.signOut();
+  const linkOAuthProvider = useCallback(
+    async (provider: OAuthProvider) => {
+      if (!supabase) throw new Error(NOT_CONFIGURED_MESSAGE);
+      // The browser flow for both providers, never the native sheets: one path,
+      // and it doesn't match addresses, so a Hide My Email Apple ID links too.
+      // It comes back to Settings → Account, where it started, so a return
+      // Android hands the router lands on the page, not Chat home (#6032).
+      const redirectTo = Linking.createURL(ACCOUNT_SETTINGS_RETURN_PATH);
+      const { data, error } = await supabase.auth.linkIdentity({
+        provider,
+        options: {
+          redirectTo,
+          skipBrowserRedirect: true,
+          queryParams:
+            provider === "google" ? { prompt: "select_account" } : undefined,
+        },
+      });
+      if (error) throw error;
+      if (!data.url) throw new MemberFacingError(START_FAILED_COPY);
+
+      linkInFlight.current = true;
+      pendingLinkUrl.current = null;
+      let returned: string | null;
+      try {
+        const result = await WebBrowser.openAuthSessionAsync(
+          data.url,
+          redirectTo,
+        );
+        returned =
+          result.type === "success" ? result.url : pendingLinkUrl.current;
+      } finally {
+        linkInFlight.current = false;
+        pendingLinkUrl.current = null;
       }
-    } catch {
-      // Never propagate. Callers navigate away on return (`preferences.tsx`), so a
-      // thrown network error would strand the member on an authenticated screen
-      // while the local session below is already gone.
+      if (!returned) return "cancelled";
+      // Claimed before any await, so the listener never handles it after us.
+      lastHandledCallbackUrl.current = returned;
+      await finishLinkReturn(supabase, returned);
+      return "linked";
+    },
+    [supabase],
+  );
+
+  const signOut = useCallback(async () => {
+    if (supabase) {
+      let ended = false;
+      try {
+        const { error } = await supabase.auth.signOut();
+        ended = !error;
+      } catch {
+        // Never propagate. Callers navigate away on return (Settings →
+        // Account, `components/settings/personal/account-page.tsx`), so a
+        // thrown network error would strand the member on an authenticated
+        // screen while the local session below is already gone.
+      }
+      // A global sign-out that can't reach Auth (offline, or a refresh it
+      // couldn't make) leaves the session in supabase-js storage, refresh
+      // token and all, and the next launch would restore it (#5935). End it
+      // on this device anyway; only the server revoke is lost.
+      if (!ended) {
+        try {
+          await supabase.auth.signOut({ scope: "local" });
+        } catch {
+          // As above: sign-out never appears to fail.
+        }
+      }
     }
 
     // Always clear locally, even when the remote revoke failed — a token left
@@ -699,10 +904,11 @@ export function AuthSessionProvider({
       isConfigured: configured,
       callbackError,
       signInWithPassword,
-      sendMagicLink,
+      sendEmailCode,
       verifyEmailCode,
       resendConfirmation,
       signInWithOAuthProvider,
+      linkOAuthProvider,
       signOut,
     }),
     [
@@ -711,10 +917,11 @@ export function AuthSessionProvider({
       configured,
       isChapterResolving,
       resendConfirmation,
-      sendMagicLink,
+      sendEmailCode,
       session?.user?.email,
       signInWithPassword,
       signInWithOAuthProvider,
+      linkOAuthProvider,
       signOut,
       status,
       userId,

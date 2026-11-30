@@ -47,6 +47,8 @@ export * from "./beta-off-modules";
 // A member's birthday (#4959): its rules, its words, and where it falls.
 export * from "./birthday";
 export * from "./channel-access-lists";
+// A channel's settings on both apps (#6031).
+export * from "./channel-settings-copy";
 export * from "./chapter-branding";
 export * from "./chapter-config";
 export * from "./chapter-goals";
@@ -61,10 +63,12 @@ export * from "./chat-audit-log";
 export * from "./chat-backgrounds";
 // Catch me up (#3946): a channel's new messages or a thread, summarized.
 export * from "./chat-catch-up";
+export * from "./chat-hints";
 export * from "./chat-message";
 export * from "./chat-message-flags";
 export * from "./chat-notification-defaults";
 export * from "./chat-sidebar";
+export * from "./chat-timeout";
 // The check-in QR as a link the phone camera opens. See ./check-in-link.
 export * from "./check-in-link";
 export * from "./check-in-window";
@@ -82,6 +86,7 @@ export * from "./council";
 // Affiliations and PNM records (#5974): link states, offers, codes, copy.
 export * from "./council-chapters";
 // A member's own custom-field values (#581): the rule the API and both forms check.
+export * from "./custom-field-key";
 export * from "./custom-field-values";
 // Discord export (DCE) preamble parsing, shared between the import wizard
 // (apps/web) and the import worker (apps/api). See ./discord-export for why
@@ -111,6 +116,9 @@ export * from "./event-form-rows";
 // What is on right now, and the Now card's words (#5777).
 export * from "./event-now";
 export * from "./event-page";
+// All-day, multi-day and time-TBD events, tentative, and on the calendar only
+// (#6098): the shapes and the rules both apps and the API read.
+export * from "./event-timing";
 // The chapter's Everyone role, the floor every member holds, and the three
 // base roles an officer gives (Paul, 2026-11-21).
 export {
@@ -138,6 +146,9 @@ export {
 // `apps/api/src/domain/constants/field-limits.ts` (#3268).
 export * from "./field-limits";
 export * from "./frapp-link";
+// A chapter's public interest form (#5977): limits, the approved consent
+// text, refusal codes and the page's words.
+export * from "./interest-form";
 export * from "./invite-emails";
 // The invite card funnel (#5663): steps, closed property sets, shapes.
 export * from "./invite-funnel";
@@ -161,6 +172,8 @@ export * from "./meeting-recording";
 export * from "./meeting-start";
 // ── Meeting minutes (#4312) ──────────────────────────────────────────────────
 export * from "./meetings";
+// Both apps' Member fields rules: picker order, a new field's checks and body (#6029).
+export * from "./member-field-rules";
 // Member nudges (#4781): the one card on Activity the AI writes for a member.
 export * from "./member-nudge";
 // ── `@`-mention resolution (C1 of #937) ──────────────────────────────────────
@@ -182,6 +195,7 @@ export * from "./minutes-request-copy";
 export * from "./minutes-to-write";
 export * from "./module-enablement";
 export * from "./module-refusal";
+export * from "./module-settings-copy";
 export * from "./name-lock";
 // The native app's identifiers, store listings and invite hand-off (#4002),
 // shared so web's invite hand-off (`AppHandoff`), the API's update-screen
@@ -200,6 +214,8 @@ export * from "./notification-categories";
 // The inbox's first page, which the API bootstrap, the SDK batch and
 // `useNotifications` must agree on (#4962).
 export * from "./notification-inbox";
+// Discord import, Reports and Study zones in the settings-rows shape (#6031).
+export * from "./officer-tools-copy";
 // The "You" screen after joining, web and phone (#5627).
 export * from "./onboarding-about";
 export * from "./onboarding-you";
@@ -215,6 +231,8 @@ export * from "./ops-nudges";
 export * from "./order-number";
 // s02's "Already in a chapter?" line, shared by web `/join` and the phone.
 export * from "./other-account";
+// The People settings pages' words, web and the phone (#6029).
+export * from "./people-settings-copy";
 // What each system permission is called and which module it belongs to. The
 // API serves it at `GET /v1/roles/permissions-catalog`; web and mobile read
 // the same list from here (#4069).
@@ -222,8 +240,11 @@ export * from "./permission-registry";
 // Client-side RBAC gates, shared by apps/web and apps/mobile. Moved out of
 // `apps/web/lib/auth/can.ts` with #994 so the wildcard rule has one definition.
 export * from "./permissions";
+export * from "./personal-settings";
 export * from "./phone";
 export * from "./phone-reach";
+// Photos' album limits (#6263).
+export * from "./photo-albums";
 // What each points category is called, and the officer action's one name,
 // on web and phone (#5950).
 export * from "./point-category";
@@ -236,6 +257,9 @@ export * from "./push-action-categories";
 // describe a series with. One source so the generated series and what the
 // Repeat controls promise cannot describe different meetings (#4488, #3662).
 export * from "./recurrence";
+// What's new's cards: the area each change's glyph names, and the glance
+// the dialog and sheet show after an update (#5571).
+export * from "./release-note-areas";
 export {
   accountHasSeenNewest,
   decideWhatsNew,
@@ -247,11 +271,15 @@ export {
   nextReleaseNoteSnapshot,
   parseReleaseNoteSnapshot,
   parseReleaseNoteVersion,
+  RELEASE_NOTE_PLACES,
+  RELEASE_NOTE_TIME_ZONE,
   RELEASE_NOTE_VERSION_PATTERN,
   RELEASE_NOTES,
   type ReleaseNote,
+  releaseNoteDay,
   releaseNoteGroups,
   releaseNoteLineCount,
+  type ReleaseNotePlace,
   type ReleaseNoteSnapshot,
   releaseNoteStoreText,
   releaseNoteText,
@@ -277,6 +305,7 @@ export * from "./screen-copy";
 export * from "./sections";
 // Roles members pick themselves (#4958): the safety rule and its words.
 export * from "./self-assignable-roles";
+export * from "./semester-settings";
 export * from "./service-points";
 export * from "./service-receipt";
 // The sign-up hosts Activity gathers, shared by its kind label and the API's title read (#4215).
@@ -293,6 +322,8 @@ export * from "./subscription";
 // Tasks for everyone: one group task, a copy each (#4295 step 3).
 export * from "./task-audience";
 export * from "./task-due";
+// Asking for more time on a task (#6096).
+export * from "./task-extension";
 export * from "./task-follower";
 // A task's proof kind, its refusal codes and sign-off rules (#4565, #4635).
 export * from "./task-proof";
@@ -329,6 +360,7 @@ export {
   normalizeExtension,
   type UploadKind,
 } from "./upload-allowlists";
+export * from "./web-addresses";
 export * from "./week-start";
 export * from "./welcome-card";
 // Point-in-polygon, shared by the API's geofence check and the phone's s10 screen.

@@ -1,8 +1,11 @@
 import {
   formatDueDate,
+  formatEventDays,
   formatEventWhen,
   joinFacts,
   taskSubmittedCopy,
+  taskExtensionAskedCopy,
+  taskExtensionDecidedCopy,
 } from './push-copy';
 
 const NOW = new Date('2026-11-06T12:00:00Z');
@@ -12,19 +15,19 @@ describe('formatEventWhen', () => {
   it('writes a same-day event the way a calendar does', () => {
     expect(
       formatEventWhen('2026-11-10T01:00:00Z', '2026-11-10T02:00:00Z', NY),
-    ).toBe('Mon, Nov 9, 8–9 PM');
+    ).toBe('Monday, November 9, 8–9 PM');
   });
 
   it('keeps minutes only when there are some', () => {
     expect(
       formatEventWhen('2026-11-10T01:30:00Z', '2026-11-10T02:45:00Z', NY),
-    ).toBe('Mon, Nov 9, 8:30–9:45 PM');
+    ).toBe('Monday, November 9, 8:30–9:45 PM');
   });
 
   it('names both halves of the day when the span crosses noon', () => {
     expect(
       formatEventWhen('2026-11-09T16:00:00Z', '2026-11-09T18:00:00Z', NY),
-    ).toBe('Mon, Nov 9, 11 AM–1 PM');
+    ).toBe('Monday, November 9, 11 AM–1 PM');
   });
 
   it("renders in the reader's zone, so the day can change", () => {
@@ -36,22 +39,22 @@ describe('formatEventWhen', () => {
         timeZone: 'America/Los_Angeles',
         now: NOW,
       }),
-    ).toBe('Mon, Nov 9, 8:30–9:30 PM');
+    ).toBe('Monday, November 9, 8:30–9:30 PM');
     expect(
       formatEventWhen(start, end, { timeZone: 'Europe/London', now: NOW }),
-    ).toBe('Tue, Nov 10, 4:30–5:30 AM');
+    ).toBe('Tuesday, November 10, 4:30–5:30 AM');
   });
 
   it('writes both ends of an event that spans days', () => {
     expect(
       formatEventWhen('2026-11-07T23:00:00Z', '2026-11-09T17:00:00Z', NY),
-    ).toBe('Sat, Nov 7, 6 PM – Mon, Nov 9, 12 PM');
+    ).toBe('Saturday, November 7, 6 PM – Monday, November 9, 12 PM');
   });
 
   it('adds the year only when it is not this year', () => {
     expect(
       formatEventWhen('2027-01-15T23:00:00Z', '2027-01-16T00:00:00Z', NY),
-    ).toBe('Fri, Jan 15, 2027, 6–7 PM');
+    ).toBe('Friday, January 15, 2027, 6–7 PM');
   });
 
   it('labels the zone when it is a guess', () => {
@@ -60,20 +63,20 @@ describe('formatEventWhen', () => {
         ...NY,
         labelZone: true,
       }),
-    ).toBe('Mon, Nov 9, 8–9 PM EST');
+    ).toBe('Monday, November 9, 8–9 PM EST');
   });
 
   it('writes a series as its pattern', () => {
     const start = '2026-11-10T01:00:00Z';
     const end = '2026-11-10T02:00:00Z';
     expect(formatEventWhen(start, end, { ...NY, recurrence: 'WEEKLY' })).toBe(
-      'Every Mon, 8–9 PM, from Nov 9',
+      'Every Monday, 8–9 PM, from November 9',
     );
     expect(formatEventWhen(start, end, { ...NY, recurrence: 'BIWEEKLY' })).toBe(
-      'Every other Mon, 8–9 PM, from Nov 9',
+      'Every other Monday, 8–9 PM, from November 9',
     );
     expect(formatEventWhen(start, end, { ...NY, recurrence: 'MONTHLY' })).toBe(
-      'Monthly on the 9th, 8–9 PM, from Nov 9',
+      'Monthly on the 9th, 8–9 PM, from November 9',
     );
   });
 
@@ -86,14 +89,14 @@ describe('formatEventWhen', () => {
         recurrence:
           'FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH;COUNT=10;TZID=America/New_York',
       }),
-    ).toBe('Every Mon and Thu, 8–9 PM, from Nov 9');
+    ).toBe('Every Monday and Thursday, 8–9 PM, from November 9');
     expect(
       formatEventWhen(start, end, {
         ...NY,
         recurrence:
           'FREQ=MONTHLY;INTERVAL=1;BYDAY=2MO;COUNT=4;TZID=America/New_York',
       }),
-    ).toBe('Every month on the second Monday, 8–9 PM, from Nov 9');
+    ).toBe('Every month on the second Monday, 8–9 PM, from November 9');
   });
 
   it("names a structured rule's days as the recipient's calendar has them", () => {
@@ -104,7 +107,7 @@ describe('formatEventWhen', () => {
         recurrence:
           'FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH;COUNT=10;TZID=America/Los_Angeles',
       }),
-    ).toBe('Every Tue and Fri, 1–2 AM, from Nov 10');
+    ).toBe('Every Tuesday and Friday, 1–2 AM, from November 10');
   });
 
   it('keeps the pattern for a weekly event that runs past midnight', () => {
@@ -113,29 +116,29 @@ describe('formatEventWhen', () => {
         ...NY,
         recurrence: 'WEEKLY',
       }),
-    ).toBe('Every Fri, 10 PM–2 AM, from Nov 13');
+    ).toBe('Every Friday, 10 PM–2 AM, from November 13');
   });
 
   it('writes a start alone when the end is missing or not after it', () => {
     expect(formatEventWhen('2026-11-10T01:00:00Z', null, NY)).toBe(
-      'Mon, Nov 9, 8 PM',
+      'Monday, November 9, 8 PM',
     );
     expect(
       formatEventWhen('2026-11-10T01:00:00Z', '2026-11-10T01:00:00Z', NY),
-    ).toBe('Mon, Nov 9, 8 PM');
+    ).toBe('Monday, November 9, 8 PM');
   });
 
   it('writes midnight and noon as a clock does', () => {
     expect(
       formatEventWhen('2026-11-10T05:00:00Z', '2026-11-10T17:00:00Z', NY),
-    ).toBe('Tue, Nov 10, 12 AM–12 PM');
+    ).toBe('Tuesday, November 10, 12 AM–12 PM');
   });
 });
 
 describe('formatDueDate', () => {
   it('writes a calendar date as written, in no zone', () => {
-    expect(formatDueDate('2026-11-14', NOW)).toBe('Sat, Nov 14');
-    expect(formatDueDate('2027-03-01', NOW)).toBe('Mon, Mar 1, 2027');
+    expect(formatDueDate('2026-11-14', NOW)).toBe('Saturday, November 14');
+    expect(formatDueDate('2027-03-01', NOW)).toBe('Monday, March 1, 2027');
   });
 
   it('passes an unreadable value through', () => {
@@ -231,5 +234,113 @@ describe('taskSubmittedCopy (a task marked done, to its officer)', () => {
     );
     expect(body.startsWith(`"${'x'.repeat(58)}👍…"`)).toBe(true);
     expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(body)).toBe(false);
+  });
+});
+
+describe('formatEventWhen, dated events (#6098)', () => {
+  const NEW_YEAR = new Date('2027-01-01T12:00:00Z');
+  // A New York request's midnight bounds: never read as clock times.
+  const start = '2027-01-11T05:00:00Z';
+  const end = '2027-01-12T05:00:00Z';
+
+  it('writes a one-day all-day event as its day, in any zone', () => {
+    const dates = {
+      timing: 'all_day',
+      start_date: '2027-01-11',
+      end_date: '2027-01-11',
+    };
+    for (const timeZone of ['America/Los_Angeles', 'Asia/Tokyo']) {
+      expect(
+        formatEventWhen(start, end, {
+          timeZone,
+          labelZone: true,
+          now: NEW_YEAR,
+          dates,
+        }),
+      ).toBe('Monday, January 11 · All day');
+    }
+  });
+
+  it('writes a multi-day all-day event as its first and last days', () => {
+    expect(
+      formatEventDays(
+        { timing: 'all_day', start_date: '2027-01-22', end_date: '2027-02-12' },
+        NEW_YEAR,
+      ),
+    ).toBe('January 22 – February 12 · All day');
+    expect(
+      formatEventDays(
+        { timing: 'all_day', start_date: '2026-12-28', end_date: '2027-01-03' },
+        NEW_YEAR,
+      ),
+    ).toBe('December 28, 2026 – January 3, 2027 · All day');
+  });
+
+  it('writes a time-TBD event as its day and Time TBD', () => {
+    expect(
+      formatEventWhen(start, end, {
+        timeZone: 'America/New_York',
+        now: NEW_YEAR,
+        dates: {
+          timing: 'time_tbd',
+          start_date: '2027-01-14',
+          end_date: '2027-01-14',
+        },
+      }),
+    ).toBe('Thursday, January 14 · Time TBD');
+  });
+
+  it('leaves a timed event to its clock times', () => {
+    expect(formatEventDays({ timing: 'timed' })).toBeNull();
+    expect(
+      formatEventWhen('2026-11-10T01:00:00Z', '2026-11-10T02:00:00Z', {
+        ...NY,
+        dates: { timing: 'timed', start_date: null, end_date: null },
+      }),
+    ).toBe('Monday, November 9, 8–9 PM');
+  });
+});
+
+describe('task extension pushes (#6096)', () => {
+  it('names who asks, the task, the due asked for and the reason', () => {
+    expect(
+      taskExtensionAskedCopy(
+        'Sam Lee',
+        { title: 'Sweep the porch' },
+        { reason: 'Shift ran late' },
+        'Saturday, November 28',
+      ),
+    ).toEqual({
+      title: 'Sam Lee asks for more time: Sweep the porch',
+      body: 'To Saturday, November 28 · "Shift ran late"',
+    });
+  });
+
+  it('cuts a long reason by character', () => {
+    const { body } = taskExtensionAskedCopy(
+      'Sam',
+      { title: 'Sweep' },
+      { reason: `${'a'.repeat(70)} 🎉` },
+      'Saturday, November 28',
+    );
+    expect(body).toBe(`To Saturday, November 28 · "${'a'.repeat(59)}…"`);
+  });
+
+  it('tells the member the answer', () => {
+    expect(
+      taskExtensionDecidedCopy(
+        { title: 'Sweep the porch' },
+        { approved: true, due: 'Saturday, November 28' },
+      ),
+    ).toEqual({
+      title: 'Sweep the porch',
+      body: 'More time granted · now due Saturday, November 28',
+    });
+    expect(
+      taskExtensionDecidedCopy(
+        { title: 'Sweep the porch' },
+        { approved: false, reason: 'The event is Friday' },
+      ).body,
+    ).toBe('Not extended · "The event is Friday"');
   });
 });

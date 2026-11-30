@@ -5,6 +5,7 @@ import {
   DOCUMENT_VARIANTS,
   SEMESTERS,
   backworkCourseCode,
+  backworkCourseNumber,
   backworkFileTitle,
   backworkTerm,
   findDepartmentByCode,
@@ -87,8 +88,9 @@ interface Catalog {
   courses: Map<string, BackworkCourse>;
 }
 
-const courseKey = (departmentId: string, courseNumber: string) =>
-  `${departmentId}:${courseNumber.trim().toLowerCase()}`;
+/** As files join a course: the number as the API stores it (#5580). */
+const courseKey = (department: BackworkDepartment, courseNumber: string) =>
+  `${department.id}:${backworkCourseNumber(department.code, courseNumber).toLowerCase()}`;
 
 /** "CSCI 1200", "CSCI", "1200", or null. */
 function courseCode(resource: BackworkResource, catalog: Catalog) {
@@ -109,10 +111,8 @@ function fileSource(resource: BackworkResource, catalog: Catalog): AgentSource {
     ? catalog.departments.get(resource.department_id)
     : undefined;
   const course =
-    resource.department_id && resource.course_number?.trim()
-      ? catalog.courses.get(
-          courseKey(resource.department_id, resource.course_number),
-        )
+    department && resource.course_number?.trim()
+      ? catalog.courses.get(courseKey(department, resource.course_number))
       : undefined;
   const courseName = course?.name ?? department?.name ?? null;
   const professor = resource.professor_id
@@ -189,11 +189,17 @@ export class FindBackworkAgentTool implements AgentReadTool<Args> {
       this.backwork.getProfessors(chapterId),
       this.backwork.getCourses(chapterId),
     ]);
+    const departmentById = new Map(departments.map((d) => [d.id, d]));
     const catalog: Catalog = {
-      departments: new Map(departments.map((d) => [d.id, d])),
+      departments: departmentById,
       professors: new Map(professors.map((p) => [p.id, p])),
       courses: new Map(
-        courses.map((c) => [courseKey(c.department_id, c.course_number), c]),
+        courses.flatMap((c) => {
+          const department = departmentById.get(c.department_id);
+          return department
+            ? [[courseKey(department, c.course_number), c] as const]
+            : [];
+        }),
       ),
     };
 

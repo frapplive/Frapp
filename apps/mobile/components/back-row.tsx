@@ -59,9 +59,9 @@ export const BACK_TO_CHAPTER_SETTINGS: BackTarget = {
   label: "Chapter settings",
   href: "/chapter-settings",
 };
-/** A tier's or a role's page, opened from Roles and groups (#4074). */
+/** A tier's or a role's page, opened from Roles (#4074). */
 export const BACK_TO_ROLES: BackTarget = {
-  label: "Roles and groups",
+  label: "Roles",
   href: "/chapter-roles",
 };
 /** s07, opened from a Calendar row (and from Chat home's Up next). */
@@ -70,13 +70,14 @@ export const BACK_TO_EVENTS: BackTarget = {
   href: "/events",
 };
 
-/** The task board's way back when nothing is under it: the Activity tab (#4610). */
+/**
+ * The Activity tab (#4610): the way back from a task's screen, Suggested and
+ * a posting, since the Tasks screen folded into Activity (#5948).
+ */
 export const BACK_TO_ACTIVITY: BackTarget = {
   label: SECTION_NAMES.activity,
   href: "/activity",
 };
-/** A task's screen (#5492) and Suggested, opened from the task board. */
-export const BACK_TO_TASKS: BackTarget = { label: "Tasks", href: "/tasks" };
 /**
  * s14. The board draws `‹ More`, but the inbox's entry is the bell on Chat
  * home since #3362, so its way back is Chat.

@@ -696,17 +696,17 @@ SELECT b.id::uuid, 'c0ffee00-0000-4000-8000-000000000001', b.dept::uuid, b.cours
        encode(sha256(b.title::bytea), 'hex'),
        true, now() - (b.days * interval '1 day')
 FROM (VALUES
- ('c0ffee00-0000-4000-8000-900000000001','c0ffee00-0000-4000-8000-70000000d001','MATH 2010','c0ffee00-0000-4000-8000-70000000f001', 5,'Calculus II — Midterm 1',2025,'Fall','Midterm',1,'Student Copy',40),
- ('c0ffee00-0000-4000-8000-900000000002','c0ffee00-0000-4000-8000-70000000d001','MATH 2010','c0ffee00-0000-4000-8000-70000000f001', 5,'Calculus II — Midterm 2',2025,'Fall','Midterm',2,'Answer Key',36),
- ('c0ffee00-0000-4000-8000-900000000003','c0ffee00-0000-4000-8000-70000000d001','MATH 2010','c0ffee00-0000-4000-8000-70000000f001', 8,'Calculus II — Final',2025,'Fall','Final Exam',NULL,'Student Copy',30),
- ('c0ffee00-0000-4000-8000-900000000004','c0ffee00-0000-4000-8000-70000000d002','CHEM 1100','c0ffee00-0000-4000-8000-70000000f002', 6,'General Chemistry — Exam 1',2026,'Spring','Exam',1,'Student Copy',28),
- ('c0ffee00-0000-4000-8000-900000000005','c0ffee00-0000-4000-8000-70000000d002','CHEM 1100','c0ffee00-0000-4000-8000-70000000f002', 6,'General Chemistry — Lab Practical',2026,'Spring','Lab',3,'Blank Copy',24),
- ('c0ffee00-0000-4000-8000-900000000006','c0ffee00-0000-4000-8000-70000000d003','ECON 2020','c0ffee00-0000-4000-8000-70000000f003',11,'Macroeconomics — Study Guide',2026,'Spring','Study Guide',NULL,'Student Copy',20),
- ('c0ffee00-0000-4000-8000-900000000007','c0ffee00-0000-4000-8000-70000000d003','ECON 2020','c0ffee00-0000-4000-8000-70000000f003',11,'Macroeconomics — Midterm',2026,'Spring','Midterm',1,'Answer Key',19),
- ('c0ffee00-0000-4000-8000-900000000008','c0ffee00-0000-4000-8000-70000000d004','MGMT 3300','c0ffee00-0000-4000-8000-70000000f004',13,'Organizational Behavior — Case Notes',2026,'Spring','Notes',NULL,'Student Copy',14),
- ('c0ffee00-0000-4000-8000-900000000009','c0ffee00-0000-4000-8000-70000000d004','MGMT 3300','c0ffee00-0000-4000-8000-70000000f004', 2,'Organizational Behavior — Final',2025,'Fall','Final Exam',NULL,'Student Copy',12),
- ('c0ffee00-0000-4000-8000-900000000010','c0ffee00-0000-4000-8000-70000000d005','PHYS 1500','c0ffee00-0000-4000-8000-70000000f001', 9,'Physics I — Problem Sets 1–6',2025,'Fall','Homework',NULL,'Answer Key',9),
- ('c0ffee00-0000-4000-8000-900000000011','c0ffee00-0000-4000-8000-70000000d005','PHYS 1500','c0ffee00-0000-4000-8000-70000000f001', 9,'Physics I — Exam 2',2026,'Spring','Exam',2,'Student Copy',5)
+ ('c0ffee00-0000-4000-8000-900000000001','c0ffee00-0000-4000-8000-70000000d001','2010','c0ffee00-0000-4000-8000-70000000f001', 5,'Calculus II — Midterm 1',2025,'Fall','Midterm',1,'Student Copy',40),
+ ('c0ffee00-0000-4000-8000-900000000002','c0ffee00-0000-4000-8000-70000000d001','2010','c0ffee00-0000-4000-8000-70000000f001', 5,'Calculus II — Midterm 2',2025,'Fall','Midterm',2,'Answer Key',36),
+ ('c0ffee00-0000-4000-8000-900000000003','c0ffee00-0000-4000-8000-70000000d001','2010','c0ffee00-0000-4000-8000-70000000f001', 8,'Calculus II — Final',2025,'Fall','Final Exam',NULL,'Student Copy',30),
+ ('c0ffee00-0000-4000-8000-900000000004','c0ffee00-0000-4000-8000-70000000d002','1100','c0ffee00-0000-4000-8000-70000000f002', 6,'General Chemistry — Exam 1',2026,'Spring','Exam',1,'Student Copy',28),
+ ('c0ffee00-0000-4000-8000-900000000005','c0ffee00-0000-4000-8000-70000000d002','1100','c0ffee00-0000-4000-8000-70000000f002', 6,'General Chemistry — Lab Practical',2026,'Spring','Lab',3,'Blank Copy',24),
+ ('c0ffee00-0000-4000-8000-900000000006','c0ffee00-0000-4000-8000-70000000d003','2020','c0ffee00-0000-4000-8000-70000000f003',11,'Macroeconomics — Study Guide',2026,'Spring','Study Guide',NULL,'Student Copy',20),
+ ('c0ffee00-0000-4000-8000-900000000007','c0ffee00-0000-4000-8000-70000000d003','2020','c0ffee00-0000-4000-8000-70000000f003',11,'Macroeconomics — Midterm',2026,'Spring','Midterm',1,'Answer Key',19),
+ ('c0ffee00-0000-4000-8000-900000000008','c0ffee00-0000-4000-8000-70000000d004','3300','c0ffee00-0000-4000-8000-70000000f004',13,'Organizational Behavior — Case Notes',2026,'Spring','Notes',NULL,'Student Copy',14),
+ ('c0ffee00-0000-4000-8000-900000000009','c0ffee00-0000-4000-8000-70000000d004','3300','c0ffee00-0000-4000-8000-70000000f004', 2,'Organizational Behavior — Final',2025,'Fall','Final Exam',NULL,'Student Copy',12),
+ ('c0ffee00-0000-4000-8000-900000000010','c0ffee00-0000-4000-8000-70000000d005','1500','c0ffee00-0000-4000-8000-70000000f001', 9,'Physics I — Problem Sets 1–6',2025,'Fall','Homework',NULL,'Answer Key',9),
+ ('c0ffee00-0000-4000-8000-900000000011','c0ffee00-0000-4000-8000-70000000d005','1500','c0ffee00-0000-4000-8000-70000000f001', 9,'Physics I — Exam 2',2026,'Spring','Exam',2,'Student Copy',5)
 ) AS b(id, dept, course, prof, who, title, yr, sem, atype, anum, variant, days);
 
 -- ── Reviewer variant ─────────────────────────────────────────────────────────

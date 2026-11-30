@@ -1,9 +1,11 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { signetDarkTokens } from "@repo/theme/signet";
 import { useNavPermissions } from "@/lib/hooks/use-nav-permissions";
+import { useShellCached } from "@/lib/shell-cache/shell-cache-sync";
+import { isModuleEnabled as moduleIsOn } from "@repo/validation";
 import {
   Sheet,
   SheetContent,
@@ -21,7 +23,6 @@ import {
   isChatRoute,
   isFullWidthToolRoute,
   isMessagesRoute,
-  MESSAGES_ROUTE,
   PANE_FLOOR,
   SPLIT_QUERY,
   useMediaQueryState,
@@ -50,7 +51,10 @@ import { isNavItemVisible } from "@/components/layout/protected-nav-item";
 import { useChapterTheme } from "@/lib/hooks/use-chapter-theme";
 import { useChapterModuleGate } from "@/lib/hooks/use-chapter-module-gate";
 import { useTenantKind } from "@/lib/hooks/use-tenant-kind";
-import { ChapterWizardGate } from "@/components/onboarding/chapter-wizard-gate";
+import {
+  ChapterDecisionPending,
+  ChapterWizardGate,
+} from "@/components/onboarding/chapter-wizard-gate";
 import { NoAccessRedirect } from "@/components/layout/no-access-redirect";
 import { CouncilRouteGate } from "@/components/layout/council-route-gate";
 import { TermsPromptGate } from "@/components/auth/terms-prompt";
@@ -96,9 +100,10 @@ import { cn } from "@/lib/utils";
  *
  * What this shell deliberately no longer does:
  *
- * - **No ⌘K palette and no keydown listener for it.** Find is the
- *   replacement: the sidebar's Search row opens a centered dialog, as does
- *   Cmd/Ctrl+F, both owned by `find-bar.tsx`. The `cmdk` dependency stays:
+ * - **No ⌘K palette.** Find is the replacement: the sidebar's Search row
+ *   opens a centered dialog, as do Cmd/Ctrl+F and Cmd/Ctrl+K (the jump key
+ *   since #6053, which opens Find on the unread and recently opened
+ *   channels), all owned by `find-bar.tsx`. The `cmdk` dependency stays:
  *   `components/ui/command.tsx` still serves the chat slash palette and the
  *   chapter wizard.
  * - **No home view.** With nothing open the old shell drew the chapter's
@@ -136,7 +141,21 @@ type DashboardShellProps = {
 const PANEL_ENTER_MS = signetDarkTokens.motion.duration.context;
 const PANEL_EXIT_MS = signetDarkTokens.motion.duration.standard;
 
-export function DashboardShell(props: DashboardShellProps) {
+export function DashboardShell({
+  startsWithoutChapter = false,
+  ...props
+}: DashboardShellProps & {
+  /**
+   * The request's token names no chapter (`(dashboard)/layout.tsx`): the
+   * shell waits on `ChapterDecisionPending` instead of painting `/chat` for
+   * an account about to be sent to `/join` (#5077). Once the shell has
+   * rendered it never goes back to waiting.
+   */
+  startsWithoutChapter?: boolean;
+}) {
+  const [decided, setDecided] = useState(!startsWithoutChapter);
+  const settle = useCallback(() => setDecided(true), []);
+  if (!decided) return <ChapterDecisionPending onSettled={settle} />;
   return (
     // Find's dialog and the channel list's slot are the shell's, so the
     // sidebar, the drawer and the top bar all reach the same ones.
@@ -156,7 +175,6 @@ function Shell({
   defaultMembersHidden = false,
 }: DashboardShellProps) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const router = useRouter();
   // Chapter accent, shell-wide: maps the persisted engine roles onto the
   // semantic tokens signet.css defines. Mounted here (not in ChatProvider) so
@@ -247,18 +265,13 @@ function Shell({
     it no room (Chapter settings, or a window too narrow to split) the pick
     goes to `/chat`, because a pick that showed nothing would be a dead click.
   */
-  // A pick that is moving the address: the panel's own kind-following
-  // (`followConversationKind`) stands down until the address has moved, or
-  // its replace would overwrite the pick's push in the same click.
-  const pickNavigating = useRef(false);
-  useEffect(() => {
-    pickNavigating.current = false;
-  }, [pathname]);
   const showPickedConversation = useCallback(
     (kind: ChatView, channelId: string) => {
       if (kind === "direct") return;
-      if (onMessages || (hasTool && (fullWidthTool || desktop !== true))) {
-        pickNavigating.current = true;
+      // On `/chat` and `/messages` the panel moves the address itself
+      // (`ChatShell`'s address sync, #6041), including a channel picked on
+      // Messages, which goes to `/chat`.
+      if (hasTool && (fullWidthTool || desktop !== true)) {
         router.push(chatDeepLink({ channelId }));
         return;
       }
@@ -267,28 +280,8 @@ function Shell({
         setChatOpen(true);
       }
     },
-    [onMessages, hasTool, fullWidthTool, desktop, chatOpen, router],
+    [hasTool, fullWidthTool, desktop, chatOpen, router],
   );
-  /*
-    The open conversation is the other kind from the page it is on: a link, a
-    notification, a Find result or a bookmark into a DM landed on `/chat`, or
-    one into a channel landed on Messages. The address follows the
-    conversation, keeping its target, so a DM is always read on Messages with
-    its list beside it. Replaced, not pushed: the link the member followed is
-    the one entry. Beside a page there is no list to disagree with, so
-    nothing moves.
-  */
-  const followConversationKind = useCallback(
-    (kind: ChatView) => {
-      if (hasTool || pickNavigating.current) return;
-      if ((kind === "direct") === onMessages) return;
-      const query = searchParams?.toString() ?? "";
-      const base = kind === "direct" ? MESSAGES_ROUTE : "/chat";
-      router.replace(query ? `${base}?${query}` : base);
-    },
-    [hasTool, onMessages, searchParams, router],
-  );
-
   /*
     The side a divider drag will close if released now (dragged to that
     edge), so the side can fade first and the release is no surprise.
@@ -345,12 +338,26 @@ function Shell({
   const chatMounted = onChatRoute || desktop !== false;
   // `undefined` hides gated rows until the read answers; `null` means the
   // offline dashboard can't ask, and shows them (`useNavPermissions`, #3854).
-  const permissions = useNavPermissions();
+  // Drawn from the last answer while the read is out (#5049): nav rows and
+  // the page title only, never a decision.
+  const permissions = useNavPermissions({ fromShellCache: true });
   // Module gating: items tied to a disabled module hide once the chapter read
   // resolves. Undefined while loading means "do not gate", so nothing flashes
   // out during the initial load. Read from the member-readable current chapter,
   // never the officer-only config read (#1982; the hook says why).
-  const isModuleEnabled = useChapterModuleGate();
+  // While that read is out, the modules this browser last saw stand in, so
+  // a row drawn from kept permissions isn't one a switched-off module then
+  // takes back (#5049).
+  const liveModuleGate = useChapterModuleGate();
+  const keptModules = useShellCached<{ enabled_modules?: unknown }>(
+    "chapter",
+  )?.enabled_modules;
+  const keptModuleGate = useMemo(() => {
+    if (!keptModules || typeof keptModules !== "object") return undefined;
+    const modules = keptModules as Record<string, boolean>;
+    return (moduleKey: string) => moduleIsOn(modules, moduleKey);
+  }, [keptModules]);
+  const isModuleEnabled = liveModuleGate ?? keptModuleGate;
   // A council's rows and titles (#5933).
   const tenantKind = useTenantKind();
   // A title named in the chapter's own word (Recruitment's Rush / Intake).
@@ -646,7 +653,6 @@ function Shell({
                     defaultMembersHidden={defaultMembersHidden}
                     toolBeside={hasTool}
                     view={chatView}
-                    onViewChange={followConversationKind}
                     onPick={showPickedConversation}
                     shown={conversationShown}
                     onClose={

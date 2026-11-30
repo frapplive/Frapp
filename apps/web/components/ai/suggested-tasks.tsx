@@ -15,7 +15,6 @@ import {
   ChevronRight,
   Flag,
   ListPlus,
-  MoreHorizontal,
   Pencil,
   X,
 } from "lucide-react";
@@ -73,11 +72,9 @@ import { ToastAction } from "@/components/ui/toast";
 import { useChapterModuleGateState } from "@/lib/hooks/use-chapter-module-gate";
 import { ReportAiDialog } from "@/components/ai/report-ai";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  ActionMenuButton,
+  type RowMenuEntry,
+} from "@/components/shared/row-menu";
 import { tasksTaskLink } from "@/lib/tasks/task-links";
 import { cn, getErrorMessage } from "@/lib/utils";
 
@@ -124,37 +121,58 @@ import { cn, getErrorMessage } from "@/lib/utils";
 const DECIDE_MAX = 50;
 
 type SuggestedTask = NonNullable<AiSuggestion["task"]>;
-type WaitingSuggestion = AiSuggestion & { task: SuggestedTask };
+export type WaitingSuggestion = AiSuggestion & { task: SuggestedTask };
 
 /** What the officer changed on a row before deciding: who, and when. */
-interface RowEdits {
+export interface RowEdits {
   /** The Who picker's pick; null when cleared, absent when untouched. */
   who?: TaskWho | null;
   /** A due entry, as `DueDateField` holds it; `""` when cleared. */
   due?: string;
 }
 
-function isWaitingTask(item: AiSuggestion): item is WaitingSuggestion {
+export function isWaitingTask(item: AiSuggestion): item is WaitingSuggestion {
   return item.kind === "task" && item.task !== null;
 }
 
-function dueEntryOf(task: SuggestedTask): string {
+export function dueEntryOf(task: SuggestedTask): string {
   return task.due_date
     ? dueEntryFromTask({ due_date: task.due_date, due_at: task.due_at })
     : "";
 }
 
 /** What Frapp filled in where the minutes left who or when out. */
-interface RowGuess {
+export interface RowGuess {
   who: TaskWho | null;
   due: string | null;
+}
+
+/**
+ * Frapp's suggestion for who and when, where the minutes said neither
+ * (`spec/behavior/meetings.md` § Suggested tasks): the one member the item's
+ * words name, and a week after the meeting. Last year's tasks name nobody on
+ * purpose (#3930).
+ */
+export function suggestionGuess(
+  item: WaitingSuggestion,
+  members: Parameters<typeof suggestTaskOwner>[1],
+  meetingStart: string | null | undefined,
+): RowGuess {
+  return {
+    who: (() => {
+      if (taskWhoOf(item.task) || item.task.last_year_on) return null;
+      const userId = suggestTaskOwner(item.quote ?? item.task.title, members);
+      return userId ? { kind: "person" as const, userId } : null;
+    })(),
+    due: item.task.due_date ? null : suggestTaskDue(meetingStart),
+  };
 }
 
 /**
  * Who and when as the row stands: the officer's pick, else what the minutes
  * said, else Frapp's suggestion.
  */
-function rowValues(
+export function rowValues(
   item: WaitingSuggestion,
   edits: RowEdits | undefined,
   guess?: RowGuess,
@@ -169,14 +187,14 @@ function rowValues(
   };
 }
 
-interface RowValues {
+export interface RowValues {
   who: TaskWho | null;
   /** A due entry, as `DueDateField` holds it; `""` when none. */
   due: string;
 }
 
 /** Only what differs from the suggestion, as the accept route takes it. */
-function editsFor(
+export function editsFor(
   item: WaitingSuggestion,
   values: RowValues,
 ): TaskSuggestionEdits | undefined {
@@ -198,8 +216,25 @@ function editsFor(
  * grabs, since whoever claims it gets it by then. Any other task may have
  * none (#5761).
  */
-function needsDue(who: TaskWho | null): boolean {
+export function needsDue(who: TaskWho | null): boolean {
   return who?.kind === "someone";
+}
+
+/**
+ * Whether Create task must ask first: who is missing, a task up for grabs
+ * has no due day, or a newly picked time has already gone by (the
+ * suggestion's own is kept). The card and an action item's row both ask
+ * it (#6051).
+ */
+export function acceptBlocked(
+  item: WaitingSuggestion,
+  values: RowValues,
+): boolean {
+  return (
+    !values.who ||
+    (!values.due && needsDue(values.who)) ||
+    dueEntryPassed(values.due, new Date(), dueEntryOf(item.task))
+  );
 }
 
 /** Why an accept or dismiss was refused, in words an officer can act on. */
@@ -275,18 +310,7 @@ export function SuggestedTasks({
     return new Map<string, RowGuess>(
       items.map((item) => [
         item.id,
-        {
-          // Last year's tasks name nobody on purpose (#3930).
-          who: (() => {
-            if (taskWhoOf(item.task) || item.task.last_year_on) return null;
-            const userId = suggestTaskOwner(
-              item.quote ?? item.task.title,
-              members,
-            );
-            return userId ? { kind: "person" as const, userId } : null;
-          })(),
-          due: item.task.due_date ? null : suggestTaskDue(startOf(item)),
-        },
+        suggestionGuess(item, members, startOf(item)),
       ]),
     );
   }, [items, members, meetingsQuery.data, source, sourceStart]);
@@ -322,12 +346,7 @@ export function SuggestedTasks({
 
   async function acceptRow(item: WaitingSuggestion) {
     const values = valuesOf(item);
-    if (
-      !values.who ||
-      (!values.due && needsDue(values.who)) ||
-      // A newly picked time already gone by; the suggestion's own is kept.
-      dueEntryPassed(values.due, new Date(), dueEntryOf(item.task))
-    ) {
+    if (acceptBlocked(item, values)) {
       setFlagged((previous) => new Set(previous).add(item.id));
       return false;
     }
@@ -669,65 +688,15 @@ function SuggestedTaskRow({
   acceptWith: (task: TaskSuggestionEdits) => Promise<void>;
 }) {
   const { task } = item;
-  // The form's Who, opened on the card's and sent as the suggestion's own
-  // who-fields, so a role, a group or up for grabs survives the form.
-  // Absent until changed in the form, so it opens on the card's latest pick.
-  const [formWhoEdit, setFormWhoEdit] = useState<TaskWho | null>();
-  const formWho = formWhoEdit !== undefined ? formWhoEdit : values.who;
-  const missingWho = flagged && !values.who;
-  const missingDue = flagged && !values.due && needsDue(values.who);
-  const passedDue =
-    flagged && dueEntryPassed(values.due, new Date(), dueEntryOf(item.task));
-  const dueProblem = dueChipProblem({
-    value: values.due,
-    missing: missingDue,
-    passed: passedDue,
-  });
 
   if (formOpen) {
-    const initialDraft: TaskDraft = {
-      title: task.title,
-      // Shown by the Who picker from `formWho`; the form reads it only for a
-      // single member.
-      assigneeId: values.who?.kind === "person" ? values.who.userId : "",
-      dueDate: values.due,
-      points: "",
-      description: task.description ?? "",
-      subtasks: task.subtasks,
-      // A suggestion's form has no Repeat (#5119).
-      repeat: noTaskRepeatDraft(),
-      photoFiles: [],
-      keptPhotos: [],
-      proofKind: "none",
-      showMore: false,
-    };
     return (
-      <div className="rounded-[14px] border border-border p-3">
-        <TaskForm
-          suggestion
-          who={{ value: formWho, onChange: setFormWhoEdit }}
-          initialDraft={initialDraft}
-          onDiscard={onCloseForm}
-          onDone={onCloseForm}
-          onPost={async (input) => {
-            try {
-              // The whole form, as the officer left it: the task is made
-              // from exactly these fields, as the board's form would.
-              await acceptWith({
-                title: input.title,
-                description: input.description ?? null,
-                ...taskWhoSuggestionFields(formWho),
-                due_date: input.due_date,
-                due_at: input.due_at ?? null,
-                subtasks: input.subtasks ?? [],
-              });
-              return { ok: true };
-            } catch (error) {
-              return { ok: false, error: suggestionRefusalLine(error) };
-            }
-          }}
-        />
-      </div>
+      <SuggestionTaskForm
+        item={item}
+        values={values}
+        onClose={onCloseForm}
+        acceptWith={acceptWith}
+      />
     );
   }
 
@@ -791,6 +760,59 @@ function SuggestedTaskRow({
           />
         </div>
       </div>
+      <SuggestionChips
+        item={item}
+        values={values}
+        suggestedWho={suggestedWho}
+        suggestedDue={suggestedDue}
+        flagged={flagged}
+        disabled={disabled}
+        onEdit={onEdit}
+        idPrefix={item.id}
+      />
+    </div>
+  );
+}
+
+/**
+ * Who and when as chips, each opening its own picker in place, with what is
+ * still missing said under them once Create task was pressed. The card and
+ * an action item's quick create both draw these (#6051).
+ */
+export function SuggestionChips({
+  item,
+  values,
+  suggestedWho,
+  suggestedDue,
+  flagged,
+  disabled,
+  onEdit,
+  idPrefix,
+}: {
+  item: WaitingSuggestion;
+  values: RowValues;
+  /** Who, or when, is Frapp's suggestion rather than the minutes' word. */
+  suggestedWho: boolean;
+  suggestedDue: boolean;
+  /** Create task was pressed with something missing. */
+  flagged: boolean;
+  disabled: boolean;
+  onEdit: (patch: RowEdits) => void;
+  /** Unique on the page, for the alerts' ids. */
+  idPrefix: string;
+}) {
+  const { task } = item;
+  const missingWho = flagged && !values.who;
+  const missingDue = flagged && !values.due && needsDue(values.who);
+  const passedDue =
+    flagged && dueEntryPassed(values.due, new Date(), dueEntryOf(item.task));
+  const dueProblem = dueChipProblem({
+    value: values.due,
+    missing: missingDue,
+    passed: passedDue,
+  });
+  return (
+    <>
       <div className="flex flex-wrap items-center gap-1.5">
         <WhoPicker
           chip
@@ -806,7 +828,7 @@ function SuggestedTaskRow({
           onChange={(next) => onEdit({ who: next })}
           disabled={disabled}
           invalid={missingWho}
-          aria-describedby={missingWho ? `${item.id}-who` : undefined}
+          aria-describedby={missingWho ? `${idPrefix}-who` : undefined}
         />
         <DueChip
           label={`Due date for ${task.title}`}
@@ -819,12 +841,12 @@ function SuggestedTaskRow({
           value={values.due}
           onChange={(value) => onEdit({ due: value })}
           disabled={disabled}
-          aria-describedby={dueProblem ? `${item.id}-due` : undefined}
+          aria-describedby={dueProblem ? `${idPrefix}-due` : undefined}
         />
       </div>
       {missingWho ? (
         <p
-          id={`${item.id}-who`}
+          id={`${idPrefix}-who`}
           role="alert"
           className="text-caption text-destructive-text"
         >
@@ -834,14 +856,14 @@ function SuggestedTaskRow({
       {/* Said here too: the chip's own field is in its closed popover. */}
       {dueProblem ? (
         <p
-          id={`${item.id}-due`}
+          id={`${idPrefix}-due`}
           role="alert"
           className="text-caption text-destructive-text"
         >
           {dueProblem}
         </p>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -867,49 +889,50 @@ function SuggestionMenu({
   const [reported, setReported] = useState(false);
   const permissions = useMyPermissions().data?.permissions;
   const mayReport = !!permissions && can("ai:use", permissions);
+  const entries: RowMenuEntry[] = [];
+  if (onChange) {
+    entries.push({
+      type: "item",
+      key: "change",
+      label: AI_SUGGESTION_COPY.change,
+      icon: Pencil,
+      onSelect: onChange,
+    });
+  }
+  if (onToAgenda) {
+    entries.push({
+      type: "item",
+      key: "to-agenda",
+      label: AI_SUGGESTION_COPY.toAgenda,
+      icon: ListPlus,
+      onSelect: onToAgenda,
+    });
+  }
+  entries.push({
+    type: "item",
+    key: "dismiss",
+    label: AI_SUGGESTION_COPY.dismiss,
+    icon: X,
+    onSelect: onDismiss,
+  });
+  // Gone once sent, as on the phone, whose menu has no greyed rows: a report
+  // can't be taken back or sent twice.
+  if (mayReport && !reported) {
+    entries.push({
+      type: "item",
+      key: "report",
+      label: AI_REPORT_COPY.action,
+      icon: Flag,
+      onSelect: () => setReporting(true),
+    });
+  }
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label={`${AI_SUGGESTION_COPY.more}: ${item.task.title}`}
-            title={AI_SUGGESTION_COPY.more}
-            disabled={disabled}
-          >
-            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {onChange ? (
-            <DropdownMenuItem onSelect={onChange}>
-              <Pencil className="h-4 w-4" aria-hidden="true" />
-              {AI_SUGGESTION_COPY.change}
-            </DropdownMenuItem>
-          ) : null}
-          {onToAgenda ? (
-            <DropdownMenuItem onSelect={onToAgenda}>
-              <ListPlus className="h-4 w-4" aria-hidden="true" />
-              {AI_SUGGESTION_COPY.toAgenda}
-            </DropdownMenuItem>
-          ) : null}
-          <DropdownMenuItem onSelect={onDismiss}>
-            <X className="h-4 w-4" aria-hidden="true" />
-            {AI_SUGGESTION_COPY.dismiss}
-          </DropdownMenuItem>
-          {/*
-            Gone once sent, as on the phone, whose menu has no greyed rows:
-            a report can't be taken back or sent twice.
-          */}
-          {mayReport && !reported ? (
-            <DropdownMenuItem onSelect={() => setReporting(true)}>
-              <Flag className="h-4 w-4" aria-hidden="true" />
-              {AI_REPORT_COPY.action}
-            </DropdownMenuItem>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <ActionMenuButton
+        label={`${AI_SUGGESTION_COPY.more}: ${item.task.title}`}
+        disabled={disabled}
+        entries={entries}
+      />
       {reporting ? (
         <ReportAiDialog
           target={{ subject: "ai_suggestion", subjectId: item.id }}
@@ -925,7 +948,7 @@ function SuggestionMenu({
  * A suggestion beside the open task it reads like (#5562): the two titles
  * side by side, where the existing one stands, and the one question.
  */
-function SimilarTaskCard({
+export function SimilarTaskCard({
   item,
   existing,
   disabled,
@@ -994,6 +1017,74 @@ function SimilarTaskCard({
           {SIMILAR_TASK_COPY.same}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Change before creating: the board's own task form, opened on the
+ * suggestion as the card or the action item's row stands, which accepts the
+ * suggestion with exactly what the form holds.
+ */
+export function SuggestionTaskForm({
+  item,
+  values,
+  onClose,
+  acceptWith,
+}: {
+  item: WaitingSuggestion;
+  values: RowValues;
+  onClose: () => void;
+  acceptWith: (task: TaskSuggestionEdits) => Promise<void>;
+}) {
+  const { task } = item;
+  // The form's Who, opened on the card's and sent as the suggestion's own
+  // who-fields, so a role, a group or up for grabs survives the form.
+  // Absent until changed in the form, so it opens on the card's latest pick.
+  const [formWhoEdit, setFormWhoEdit] = useState<TaskWho | null>();
+  const formWho = formWhoEdit !== undefined ? formWhoEdit : values.who;
+  const initialDraft: TaskDraft = {
+    title: task.title,
+    // Shown by the Who picker from `formWho`; the form reads it only for a
+    // single member.
+    assigneeId: values.who?.kind === "person" ? values.who.userId : "",
+    dueDate: values.due,
+    points: "",
+    description: task.description ?? "",
+    subtasks: task.subtasks,
+    // A suggestion's form has no Repeat (#5119).
+    repeat: noTaskRepeatDraft(),
+    photoFiles: [],
+    keptPhotos: [],
+    proofKind: "none",
+    showMore: false,
+  };
+  return (
+    <div className="rounded-[14px] border border-border p-3">
+      <TaskForm
+        suggestion
+        who={{ value: formWho, onChange: setFormWhoEdit }}
+        initialDraft={initialDraft}
+        onDiscard={onClose}
+        onDone={onClose}
+        onPost={async (input) => {
+          try {
+            // The whole form, as the officer left it: the task is made
+            // from exactly these fields, as the board's form would.
+            await acceptWith({
+              title: input.title,
+              description: input.description ?? null,
+              ...taskWhoSuggestionFields(formWho),
+              due_date: input.due_date,
+              due_at: input.due_at ?? null,
+              subtasks: input.subtasks ?? [],
+            });
+            return { ok: true };
+          } catch (error) {
+            return { ok: false, error: suggestionRefusalLine(error) };
+          }
+        }}
+      />
     </div>
   );
 }

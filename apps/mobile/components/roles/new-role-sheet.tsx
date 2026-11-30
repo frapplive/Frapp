@@ -29,6 +29,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   useGuardedSheetRef,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { OptionSheet, type SheetOption } from "@/components/option-sheet";
 import { ForwardGlyph } from "@/components/control-glyphs";
@@ -80,7 +81,7 @@ const NEW_ROLE_COPY = {
  *   three: name, color, then the role's page. The tier choices are the API's
  *   for a new role (`newRolePlacements`): tiers ranked below the officer's
  *   whose permissions they hold, then outside the tiers.
- * - **Roles and groups → Non-chapter business → Add role** (#5736): one name
+ * - **Roles → Non-chapter business → Add role** (#5736): one name
  *   field, and the role is created outside the tiers, holding nothing, and
  *   already marked for members to pick (`self_assignable: true`), in
  *   `NEW_PICKABLE_ROLE_COPY`'s words, which web's twin shares.
@@ -95,6 +96,7 @@ export const NewRoleSheet = forwardRef<BottomSheetModal, NewRoleSheetProps>(
     const brand = useChapterBranding();
     const styles = createStyles(tokens, brand);
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const closeSheet = useSheetClose(ref);
     const { modalRef, onAnimate, markClosed, dismiss, visit, isSameVisit } =
       useGuardedSheetRef(ref);
@@ -205,6 +207,7 @@ export const NewRoleSheet = forwardRef<BottomSheetModal, NewRoleSheetProps>(
         <BottomSheetModal
           ref={modalRef}
           stackBehavior={SHEET_STACK_BEHAVIOR}
+          topInset={sheetTopInset}
           enableDynamicSizing
           keyboardBehavior="interactive"
           backgroundStyle={backgroundStyle}

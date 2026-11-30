@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Users } from "lucide-react";
 import { statusOf } from "@repo/api-sdk";
 import {
   taskDueLine,
@@ -13,14 +14,18 @@ import {
   type OpenTask,
   type UpdateOpenTaskBody,
 } from "@repo/hooks";
-import { personName } from "@repo/hooks/task-who-picker";
+import { personName, type WhoDirectory } from "@repo/hooks/task-who-picker";
 import {
   TASK_AUDIENCE_COPY,
   TASK_PROOF_KINDS,
   TASK_PROOF_KIND_HINTS,
   TASK_PROOF_KIND_LABELS,
   openTaskScopeLabel,
+  openTaskWhoEdit,
+  taskWhoOf,
   type TaskProofKind,
+  type TaskWho,
+  type TaskWhoOpenTaskFields,
 } from "@repo/validation";
 import {
   Panel,
@@ -48,14 +53,54 @@ import {
   PointsRow,
   StaticValue,
   TitleField,
+  valueButtonClass,
 } from "./task-panel";
 import { useWhoDirectory, WhoPicker } from "./who-picker";
+
+/** What a gated control spreads (`SubscriptionGate.controlProps`). */
+type GateControlProps = ReturnType<SubscriptionGate["controlProps"]>;
 
 /** "Due Saturday", as the posting's row and its claim toast say it. */
 function dueWords(
   posting: Pick<OpenTask, "due_date" | "due_at">,
 ): string | null {
   return taskDueLine(posting.due_at ?? posting.due_date, "TODO")?.text ?? null;
+}
+
+/**
+ * Hand a posting to one member (`POST /v1/open-tasks/:id/assign`): the Up
+ * for grabs row's Assign and the posting panel's Who row (#6302). Resolves
+ * true once it is theirs; a claim that got there first says so plainly.
+ */
+function useHandOver(directory: WhoDirectory) {
+  const { toast } = useToast();
+  const assign = useAssignOpenTask();
+  async function run(posting: OpenTask, assigneeId: string): Promise<boolean> {
+    try {
+      await assign.mutateAsync({ id: posting.id, assigneeId });
+      toast({
+        title: "Assigned",
+        description: `${posting.title} is ${personName(assigneeId, directory)}'s now.`,
+      });
+      return true;
+    } catch (error) {
+      if (statusOf(error) === 409) {
+        toast({
+          title: TASK_AUDIENCE_COPY.alreadyClaimed,
+          description: posting.title,
+          variant: "destructive",
+        });
+        return false;
+      }
+      toastFailure({
+        title: "Couldn't assign it",
+        error,
+        fallback: "Retry in a moment.",
+      });
+      return false;
+    }
+  }
+  return { run, isPending: assign.isPending };
 }
 
 /**
@@ -80,9 +125,9 @@ export function UpForGrabs({
   const { toast } = useToast();
   const query = useOpenTasks();
   const claim = useClaimOpenTask();
-  const assign = useAssignOpenTask();
   const release = useReleaseTask();
   const { directory } = useWhoDirectory({ enabled: canManage });
+  const handOver = useHandOver(directory);
   const postings = query.data ?? [];
 
   async function giveBack(taskId: string, title: string) {
@@ -129,30 +174,6 @@ export function UpForGrabs({
       }
       toastFailure({
         title: "Couldn't claim it",
-        error,
-        fallback: "Retry in a moment.",
-      });
-    }
-  }
-
-  async function assignIt(posting: OpenTask, assigneeId: string) {
-    try {
-      await assign.mutateAsync({ id: posting.id, assigneeId });
-      toast({
-        title: "Assigned",
-        description: `${posting.title} is ${personName(assigneeId, directory)}'s now.`,
-      });
-    } catch (error) {
-      if (statusOf(error) === 409) {
-        toast({
-          title: TASK_AUDIENCE_COPY.alreadyClaimed,
-          description: posting.title,
-          variant: "destructive",
-        });
-        return;
-      }
-      toastFailure({
-        title: "Couldn't assign it",
         error,
         fallback: "Retry in a moment.",
       });
@@ -234,7 +255,7 @@ export function UpForGrabs({
                   type="button"
                   size="toolbar"
                   variant="secondary"
-                  className="h-8"
+                  className="h-control-row"
                   aria-label={`${TASK_AUDIENCE_COPY.claim}: ${posting.title}`}
                   {...gate.controlProps(claim.isPending)}
                   onClick={() => void claimIt(posting)}
@@ -243,27 +264,10 @@ export function UpForGrabs({
                 </Button>
               ) : null}
               {canManage ? (
-                <WhoPicker
-                  allow="person"
-                  label={`Assign ${posting.title}`}
-                  value={null}
-                  onChange={(next) => {
-                    if (next?.kind === "person")
-                      void assignIt(posting, next.userId);
-                  }}
-                  align="end"
-                  trigger={
-                    <Button
-                      type="button"
-                      size="toolbar"
-                      variant="ghost"
-                      className="h-8"
-                      aria-label={`Assign ${posting.title}`}
-                      {...gate.controlProps(assign.isPending)}
-                    >
-                      Assign
-                    </Button>
-                  }
+                <AssignPostingButton
+                  posting={posting}
+                  control={gate.controlProps(handOver.isPending)}
+                  onAssign={(userId) => void handOver.run(posting, userId)}
                 />
               ) : null}
             </li>
@@ -292,7 +296,7 @@ export function OpenTaskPanel({
       open={posting !== null}
       onOpenChange={(open) => !open && onClose()}
       docked
-      backLabel="Back to tasks"
+      backLabel="Back to Activity"
     >
       {posting ? (
         <PanelContent aria-describedby={undefined}>
@@ -322,6 +326,7 @@ function OpenTaskPanelInner({
   const remove = useDeleteOpenTask();
   const { confirm, confirmDialog } = useConfirmDialog();
   const { directory } = useWhoDirectory();
+  const handOver = useHandOver(directory);
   const [saving, setSaving] = useState(false);
   const editable = !gate.controlProps().disabled;
   const names =
@@ -407,12 +412,26 @@ function OpenTaskPanelInner({
           />
           <p className="text-sm text-muted-foreground">
             {TASK_AUDIENCE_COPY.upForGrabs} ·{" "}
-            {openTaskScopeLabel(posting, names)} ·{" "}
             {posting.eligible_count === 1
               ? "1 member can claim it"
               : `${posting.eligible_count} members can claim it`}
           </p>
           <dl className="grid gap-1">
+            <FieldRow label={TASK_AUDIENCE_COPY.whoCanClaim}>
+              {editable ? (
+                <PostingWho
+                  posting={posting}
+                  label={openTaskScopeLabel(posting, names)}
+                  control={gate.controlProps(handOver.isPending || saving)}
+                  onAssign={async (userId) => {
+                    if (await handOver.run(posting, userId)) onClose();
+                  }}
+                  onScope={(claim_scope) => save({ claim_scope })}
+                />
+              ) : (
+                <StaticValue>{openTaskScopeLabel(posting, names)}</StaticValue>
+              )}
+            </FieldRow>
             <DueRow
               task={posting}
               editable={editable}
@@ -482,5 +501,128 @@ function OpenTaskPanelInner({
         </div>
       </PanelBody>
     </>
+  );
+}
+
+/**
+ * A posting's Who (#6302). Assign beside it hands the posting to one member,
+ * the way assigning an unassigned task in Asana or Trello is one pick, as
+ * the Up for grabs row's Assign does. The value itself is the Who picker on
+ * the posting's current answer: a role, group, tier, the chapter or several
+ * people under "Someone takes it" changes who may claim it in place, so it
+ * needn't be taken down and posted again (one person left there hands it to
+ * them too). The pick is saved whole once the picker closes, not tick by
+ * tick.
+ */
+function PostingWho({
+  posting,
+  label,
+  control,
+  onAssign,
+  onScope,
+}: {
+  posting: OpenTask;
+  label: string;
+  control: GateControlProps;
+  onAssign: (userId: string) => Promise<void>;
+  onScope: (claimScope: TaskWhoOpenTaskFields) => Promise<boolean>;
+}) {
+  const { toast } = useToast();
+  // The pick while the picker is open; undefined when closed, so each open
+  // starts from the posting as it reads now, after a save or another
+  // officer's edit, never from the answer before it.
+  const [draft, setDraft] = useState<TaskWho | null | undefined>(undefined);
+  // Read when the picker closes, which can be in the same event as a pick.
+  const draftRef = useRef<TaskWho | null | undefined>(undefined);
+  const pick = (next: TaskWho | null | undefined) => {
+    draftRef.current = next;
+    setDraft(next);
+  };
+
+  function closed() {
+    const picked = draftRef.current;
+    pick(undefined);
+    if (picked === undefined) return;
+    const edit = openTaskWhoEdit(posting, picked);
+    if (!edit) return;
+    if (edit.kind === "each") {
+      toast({
+        title: TASK_AUDIENCE_COPY.postingTakesOne,
+        variant: "destructive",
+      });
+      return;
+    }
+    if (edit.kind === "assign") void onAssign(edit.userId);
+    else void onScope(edit.claimScope);
+  }
+
+  return (
+    <span className="flex min-w-0 items-center justify-between gap-2">
+      <WhoPicker
+        label={TASK_AUDIENCE_COPY.whoCanClaim}
+        value={draft === undefined ? taskWhoOf(posting) : draft}
+        onChange={pick}
+        onClosed={closed}
+        disabled={control.disabled}
+        trigger={
+          <button
+            type="button"
+            {...control}
+            className={valueButtonClass}
+            aria-label={`${TASK_AUDIENCE_COPY.whoCanClaim}: ${label}`}
+          >
+            <Users
+              className="h-4 w-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <span className="truncate">{label}</span>
+          </button>
+        }
+      />
+      <AssignPostingButton
+        posting={posting}
+        control={control}
+        onAssign={(userId) => void onAssign(userId)}
+      />
+    </span>
+  );
+}
+
+/**
+ * Assign for a posting: the Who picker limited to one person, whose pick
+ * hands it to them. The Up for grabs row's and the posting panel's.
+ */
+function AssignPostingButton({
+  posting,
+  control,
+  onAssign,
+}: {
+  posting: OpenTask;
+  control: GateControlProps;
+  onAssign: (userId: string) => void;
+}) {
+  const label = `Assign ${posting.title}`;
+  return (
+    <WhoPicker
+      allow="person"
+      label={label}
+      value={null}
+      onChange={(next) => {
+        if (next?.kind === "person") onAssign(next.userId);
+      }}
+      align="end"
+      trigger={
+        <Button
+          type="button"
+          size="toolbar"
+          variant="ghost"
+          className="h-control-row shrink-0"
+          aria-label={label}
+          {...control}
+        >
+          Assign
+        </Button>
+      }
+    />
   );
 }

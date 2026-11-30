@@ -24,6 +24,7 @@ import {
   type ThreadRow,
 } from "@repo/chat-core/blocks";
 import { dayDividerLabel } from "@repo/chat-core/grouping";
+import { NEW_MESSAGES_DIVIDER_LABEL } from "@repo/hooks";
 import { StyleSheet, Text, View } from "react-native";
 import { SignetTokens } from "@repo/theme/signet";
 import { canOpenMessageActions } from "@repo/chat-core/message-actions";
@@ -83,12 +84,20 @@ export interface ThreadMessageRowProps {
   endsRun?: boolean;
   startsDay: boolean;
   /**
+   * The channel's first unread message as it opened (#6052): the "New
+   * messages" divider goes above it, carrying the date when it also starts a
+   * day.
+   */
+  newMessagesAbove?: boolean;
+  /**
    * Resolved before any row mounts (#2250): `chat-thread.tsx` withholds the
    * list while `/v1/users/me` is in flight, because a null viewer would paint
    * the member's own messages as incoming ones.
    */
   viewerId: string;
   nameFor: (userId: string) => string | null;
+  /** The first roster read is in flight; see `MessageItemProps` (#6127). */
+  rosterLoading?: boolean;
   /** `users.id` → role color for the author line (#3485); `null` keeps it plain. */
   roleColorFor?: (userId: string) => string | null;
   /** A row → its author's photo URL for the run's avatar; `null` draws initials. */
@@ -142,7 +151,15 @@ export function ThreadMessageRow(props: ThreadMessageRowProps) {
   // and the divider reads above the row.
   return (
     <View>
-      {props.startsDay ? (
+      {props.newMessagesAbove ? (
+        <NewMessagesDivider
+          dayLabel={
+            props.startsDay
+              ? dayDividerLabel(props.row.message.created_at)
+              : undefined
+          }
+        />
+      ) : props.startsDay ? (
         <DayDivider createdAt={props.row.message.created_at} />
       ) : null}
       <ThreadMessageRowBody {...props} />
@@ -156,6 +173,7 @@ function ThreadMessageRowBody({
   endsRun,
   viewerId,
   nameFor,
+  rosterLoading = false,
   roleColorFor,
   avatarFor,
   replyParent,
@@ -293,6 +311,7 @@ function ThreadMessageRowBody({
         replyParent={quotedParent}
         hiddenText={replyParentHidden}
         nameFor={nameFor}
+        rosterLoading={rosterLoading}
         viewerId={viewerId}
         onPress={onJumpToParent}
         onLongPress={openActions}
@@ -303,6 +322,7 @@ function ThreadMessageRowBody({
         message={message}
         viewerId={viewerId}
         nameFor={nameFor}
+        rosterLoading={rosterLoading}
         roleColorFor={roleColorFor}
         avatarFor={avatarFor}
         startsRun={startsRun}
@@ -319,6 +339,7 @@ function ThreadMessageRowBody({
           <ThreadChip
             summary={message.thread}
             nameFor={nameFor}
+            rosterLoading={rosterLoading}
             roleColorFor={roleColorFor}
             avatarFor={memberAvatarFor}
             // Under the viewer's own card on the right in Bubbles, as under
@@ -344,6 +365,7 @@ function ThreadMessageRowBody({
       message={message}
       viewerId={viewerId}
       nameFor={nameFor}
+      rosterLoading={rosterLoading}
       roleColorFor={roleColorFor}
       avatarFor={avatarFor}
       startsRun={startsRun}
@@ -462,8 +484,9 @@ function cardFor(
 /**
  * The day divider above the first row of each local calendar day
  * (`components.md` §11 § Grouping): a hairline either side of a centred
- * caption, 12.5 / 600. The only place a date appears in the thread; the label
- * is `dayDividerLabel`, the one web uses.
+ * caption, 12.5 / 600. The only date the rows print; its label is
+ * `dayDividerLabel`, the one web uses, which the floating day (#6325) repeats
+ * over the thread once the divider has scrolled away.
  */
 function DayDivider({ createdAt }: { createdAt: string }) {
   const { tokens } = useFrappTheme();
@@ -473,6 +496,42 @@ function DayDivider({ createdAt }: { createdAt: string }) {
       <View style={styles.rule} />
       <Text style={styles.dividerLabel}>{dayDividerLabel(createdAt)}</Text>
       <View style={styles.rule} />
+    </View>
+  );
+}
+
+/**
+ * The line above a channel's first unread message (#6052): a rule in
+ * `--foreground` with "New messages" at its end, where Discord and Slack put
+ * their "New" tag. Neutral, as unread is everywhere else (the channel row's
+ * pip is `--foreground` too), and brighter than the day divider's hairline so
+ * the two never read as one; the day divider's row, so they sit at the same
+ * height. When the first unread message also starts a day, the one line
+ * carries the date in the middle, as Discord's does, rather than stacking two
+ * rules. Web's is `NewMessagesDivider` in `components/chat/new-messages-pill.tsx`.
+ */
+function NewMessagesDivider({ dayLabel }: { dayLabel?: string }) {
+  const { tokens } = useFrappTheme();
+  const styles = useMemo(() => createStyles(tokens), [tokens]);
+  return (
+    <View
+      testID="new-messages-divider"
+      style={styles.divider}
+      accessible
+      accessibilityLabel={
+        dayLabel
+          ? `${NEW_MESSAGES_DIVIDER_LABEL}, ${dayLabel}`
+          : NEW_MESSAGES_DIVIDER_LABEL
+      }
+    >
+      <View style={styles.newRule} />
+      {dayLabel ? (
+        <>
+          <Text style={styles.dividerLabel}>{dayLabel}</Text>
+          <View style={styles.newRule} />
+        </>
+      ) : null}
+      <Text style={styles.newLabel}>{NEW_MESSAGES_DIVIDER_LABEL}</Text>
     </View>
   );
 }
@@ -498,6 +557,19 @@ function createStyles(tokens: SignetTokens) {
         weight: tokens.typography.weight.semibold,
       }),
       color: tokens.color.text.mutedForeground,
+    },
+    // A full point in `--foreground`, not the day divider's hairline.
+    newRule: {
+      flex: 1,
+      height: 1,
+      backgroundColor: tokens.color.text.foreground,
+    },
+    newLabel: {
+      ...typeRole({
+        ...tokens.typography.role.caption,
+        weight: tokens.typography.weight.semibold,
+      }),
+      color: tokens.color.text.foreground,
     },
   });
 }

@@ -18,6 +18,15 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  channelOwnQuery,
+  forgetGoneQueries,
+  isChannelGone,
+  isChannelGoneError,
+  markChannelBack,
+  markChannelGone,
+  type GoneQuery,
+} from "./gone-record";
 import { useChapterScope } from "./chapter-scope";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { putSignedUpload } from "./put-signed-upload";
@@ -41,6 +50,13 @@ export function useChannels(options?: { enabled?: boolean }) {
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/channels", { signal });
       if (error) throw error;
+      // A channel listed again (a role given back) takes read stamps again
+      // (#5936, `isChannelGone`).
+      if (Array.isArray(data)) {
+        for (const row of data as { id?: unknown }[]) {
+          if (typeof row?.id === "string") markChannelBack(row.id);
+        }
+      }
       return data;
     },
     staleTime: 60_000,
@@ -56,6 +72,13 @@ export interface ChannelUnreadCount {
   channel_id: string;
   unread_count: number;
   mention_count: number;
+  /**
+   * The read cursor the counts were taken from, null for a channel never
+   * opened (#6052). Only places a thread's "New messages" divider
+   * (`./new-messages`). Absent from an API before it, and from
+   * a row the phone lays over the counts before they answer.
+   */
+  last_read_at?: string | null;
 }
 
 /**
@@ -149,14 +172,47 @@ export function invalidateChannelSummaries(queryClient: QueryClient): void {
  * to cover this, so the channel-set mutations name it explicitly.
  * Message-level and read-receipt mutations deliberately do NOT.
  */
-export function invalidateChannelSet(queryClient: QueryClient): void {
-  void queryClient.invalidateQueries({ queryKey: ["channels"] });
+export function invalidateChannelSet(
+  queryClient: QueryClient,
+  options?: {
+    /** Reads to pass over, a deleted channel's own (`forgetChannel`). */
+    except?: GoneQuery;
+  },
+): void {
+  const except = options?.except;
+  void queryClient.invalidateQueries({
+    queryKey: ["channels"],
+    ...(except ? { predicate: (query) => !except(query) } : {}),
+  });
   void queryClient.invalidateQueries({
     queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
   });
 }
 
-export function useChannel(id: string) {
+/**
+ * A channel the server no longer has for this member (#5936): deleted here,
+ * refused by Realtime, or its own read answered 403 or 404. Its own reads stop
+ * (`forgetGoneQueries`), and the channel set is read again around them, so the
+ * rail drops it without one more request for the channel itself. Read stamps
+ * skip it from now on (`isChannelGone`).
+ */
+export function forgetChannel(queryClient: QueryClient, channelId: string) {
+  markChannelGone(channelId);
+  const own = channelOwnQuery(channelId);
+  forgetGoneQueries(queryClient, own);
+  invalidateChannelSet(queryClient, { except: own });
+}
+
+export function useChannel(
+  id: string,
+  options?: {
+    /**
+     * Off while a screen shows the channel is gone (#5936): read again on
+     * every return to the app, it would only answer 404 again.
+     */
+    refetchOnWindowFocus?: boolean;
+  },
+) {
   const client = useFrappClient();
   return useQuery({
     queryKey: ["channels", id],
@@ -165,11 +221,18 @@ export function useChannel(id: string) {
         signal,
         params: { path: { id } },
       });
-      if (error) throw error;
+      if (error) {
+        if (isChannelGoneError(error)) markChannelGone(id);
+        throw error;
+      }
+      markChannelBack(id);
       return data;
     },
     staleTime: 60_000,
     enabled: !!id,
+    ...(options?.refetchOnWindowFocus === false
+      ? { refetchOnWindowFocus: false }
+      : {}),
   });
 }
 
@@ -621,8 +684,11 @@ export function useDeleteChannel() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
-      invalidateChannelSet(queryClient);
+    // Not a plain `invalidateChannelSet`: the `["channels"]` prefix holds the
+    // deleted channel's own detail, pins and attachments, still mounted while
+    // its screen leaves, and re-reading them was a burst of 404s (#5936).
+    onSuccess: (_data, id) => {
+      forgetChannel(queryClient, id);
     },
   });
 }
@@ -671,6 +737,38 @@ export function useGetOrCreateDm({
         }),
       ]);
       return awaitRefetch ? refetched : undefined;
+    },
+  });
+}
+
+/**
+ * `POST /v1/channels/group-dm`: a new group DM with `member_ids`, the viewer
+ * added by the server (#6190). Not get-or-create: every call makes a new
+ * conversation in each member's list, which is why the API holds it to 10 a
+ * minute. The list refetch is started, not awaited, as the Messages screen
+ * that calls it already watches `["channels"]` (`useGetOrCreateDm`'s
+ * `awaitRefetch: false`).
+ */
+export function useCreateGroupDm() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ["channels", "create-group-dm"],
+    mutationFn: async (body: { member_ids: string[] }) => {
+      const { data, error } = await client.POST("/v1/channels/group-dm", {
+        body,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["channels"],
+        refetchType: "all",
+      });
+      void queryClient.invalidateQueries({
+        queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
+      });
     },
   });
 }
@@ -748,6 +846,9 @@ export function useMarkChannelRead() {
     // Ordered with Mark unread (#3723), which must land after it.
     scope: READ_CURSOR_SCOPE,
     mutationFn: async (id: string) => {
+      // A channel seen to go gets no stamp (#5936): every caller stamps on the
+      // way out, a delete's included, and it would only answer 404.
+      if (isChannelGone(id)) return undefined;
       const result = await client.POST("/v1/channels/{id}/read", {
         params: { path: { id } },
       });

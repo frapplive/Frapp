@@ -23,7 +23,7 @@ import type { ChatMessage } from '#domain/entities/chat.entity';
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import type { PollVote } from '#domain/entities/poll-vote.entity';
 import type { Member } from '#domain/entities/member.entity';
-import { EMPTY_ACCESS_HOLDER } from '#domain/utils/channel-access';
+import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import type { ChannelAccessHolder } from '#domain/utils/channel-access';
 
 jest.mock('@sentry/nestjs', () => ({
@@ -91,7 +91,7 @@ describe('PollService', () => {
   const SECRET_VIEWERS = `tier:${SECRET_TIER}`;
   const ALUMNI_ROLE = '00000000-0000-4000-8000-0000000a1a11';
   const holderOf = (...entries: string[]): ChannelAccessHolder => ({
-    ...EMPTY_ACCESS_HOLDER,
+    ...MEMBER_ACCESS_HOLDER,
     entries: new Set(entries),
   });
   const ALUMNUS: ChannelAccessHolder = {
@@ -124,7 +124,7 @@ describe('PollService', () => {
       findLatestPerChannel: jest.fn(),
       countPinnedByChannel: jest.fn(),
       findPollsByChapter: jest.fn(),
-      findCardsByChapter: jest.fn(),
+      readActivityCards: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       findByClientMessageId: jest.fn(),
@@ -167,6 +167,8 @@ describe('PollService', () => {
 
     mockMemberRepo = {
       completeOnboarding: jest.fn(),
+      clearChatTimeout: jest.fn(),
+      findEndedChatTimeouts: jest.fn(),
       findById: jest.fn(),
       findByUser: jest.fn(),
       findByUserAndChapter: jest.fn(),
@@ -185,7 +187,7 @@ describe('PollService', () => {
     mockRbac = {
       // Holds nothing on any list, and not Alumni, by default; alumni posting
       // is covered in channel-access.service.spec.ts.
-      getChannelAccessHolder: jest.fn().mockResolvedValue(EMPTY_ACCESS_HOLDER),
+      getChannelAccessHolder: jest.fn().mockResolvedValue(MEMBER_ACCESS_HOLDER),
     };
 
     // Nobody blocked by default; the block-list tests below set their own.

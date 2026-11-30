@@ -37,6 +37,7 @@ import {
   SHEET_STACK_BEHAVIOR,
   useSheetBackgroundStyle,
   useSheetClose,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { CheckGlyph } from "@/components/control-glyphs";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
@@ -101,6 +102,7 @@ export const RoleColorSheet = forwardRef<
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   const isCustom = (color: string | null) =>
     color !== null && !isRoleColorSwatch(color);
@@ -145,6 +147,7 @@ export const RoleColorSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing={false}
       snapPoints={SNAP_POINTS}
       // The square and the hue bar take drags; the grabber still moves the sheet.

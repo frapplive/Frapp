@@ -130,6 +130,12 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
+  'AttendanceController.rollCallCheckIn': {
+    'attendance-roll-call': [['a tick', {}, { ticked: true }]],
+  },
+  'AttendanceController.undoRollCallCheckIn': {
+    'attendance-roll-call': [['an untick', {}, { ticked: false }]],
+  },
   'EventExcuseController.decide': {
     'event-excuse-decided': [
       [
@@ -549,6 +555,21 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ['reset', { body: { has_completed_onboarding: false } }, null],
     ],
   },
+  'PhotoAlbumController.addPhotos': {
+    'album-photos-added': [
+      [
+        'two uploads and one chat photo',
+        {
+          body: {
+            uploads: [{ storage_path: 'a' }, { storage_path: 'b' }],
+            chat_attachment_ids: ['c'],
+          },
+        },
+        { upload_count: 2, chat_count: 1 },
+      ],
+      ['no body', {}, { upload_count: 0, chat_count: 0 }],
+    ],
+  },
   'PointsController.adjust': {
     'points-adjusted': [
       [
@@ -664,6 +685,34 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
         'a lapsed pause',
         { result: { status: 'PAUSED_EXPIRED', total_foreground_minutes: 42 } },
         { outcome: 'paused_expired', duration_minutes: 42 },
+      ],
+    ],
+  },
+  'TaskController.requestExtension': {
+    'task-extension-requested': [
+      [
+        'a day approved at once',
+        {
+          result: {
+            extension: { auto_approved: true, needs_officer: null },
+            now_blocked: false,
+          },
+        },
+        { auto_approved: true, needs_officer: 'none', now_blocked: false },
+      ],
+      [
+        'more than a day, to an officer',
+        {
+          result: {
+            extension: { auto_approved: false, needs_officer: 'over_a_day' },
+            now_blocked: false,
+          },
+        },
+        {
+          auto_approved: false,
+          needs_officer: 'over_a_day',
+          now_blocked: false,
+        },
       ],
     ],
   },

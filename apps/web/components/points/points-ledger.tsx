@@ -25,11 +25,8 @@ import {
 } from "@repo/validation";
 import { PointsAdjustmentDialog } from "@/components/points/points-adjustment-dialog";
 import { ExportMenu } from "@/components/shared/export-menu";
-import {
-  ActiveFilterChips,
-  FilterMenu,
-  type FilterMenuFilter,
-} from "@/components/shared/filter-menu";
+import { type FilterRow } from "@repo/hooks/filter-rows";
+import { ActiveFilterChips, FilterMenu } from "@/components/shared/filter-menu";
 import { NestedError, NestedLoading } from "@/components/shared/nested-states";
 import { SectionLabel } from "@/components/shared/section-label";
 import {
@@ -46,8 +43,8 @@ import { InlineNote, InlineNoteAction } from "@/components/shared/inline-note";
 
 type Category = PointCategory;
 
-/** The square refresh control at the toolbar height: 36, or 44 to a finger. */
-const TOOLBAR_ICON = `${dashboardToolbarHeightClassName} w-9 pointer-coarse:w-11`;
+/** The square refresh control at the toolbar height: the Small step, or 44 to a finger. */
+const TOOLBAR_ICON = `${dashboardToolbarHeightClassName} w-control-small pointer-coarse:w-11`;
 
 type TransactionRow = {
   id?: string;
@@ -193,7 +190,7 @@ export function PointsLedger({
       ? (nameFor(String(row.user_id)) ?? String(row.user_id))
       : "Unknown member";
 
-  const filters: FilterMenuFilter[] = [
+  const filters: FilterRow[] = [
     {
       key: "category",
       label: "Category",

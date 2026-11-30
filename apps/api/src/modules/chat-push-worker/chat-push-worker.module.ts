@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ChatPushWorkerService } from '../../application/workers/chat-push-worker.service';
+import { ApiWakeTargetService } from '../../application/workers/api-wake-target.service';
+import { SupabaseApiWakeRepository } from '../../infrastructure/supabase/repositories/supabase-api-wake.repository';
+import { API_WAKE_REPOSITORY } from '#domain/repositories/api-wake.repository.interface';
 import { SupabaseChatNotificationPreferenceRepository } from '../../infrastructure/supabase/repositories/supabase-chat-notification-preference.repository';
 import { SupabaseChatPushDispatchRepository } from '../../infrastructure/supabase/repositories/supabase-chat-push-dispatch.repository';
 import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/repositories/supabase-chat-channel.repository';
@@ -14,6 +17,7 @@ import { RbacModule } from '../rbac/rbac.module';
 import { ChannelCacheModule } from '../channel-cache/channel-cache.module';
 import { ChatBlockModule } from '../chat-block/chat-block.module';
 import { AuthModule } from '../auth/auth.module';
+import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
 
 /**
  * Push worker (ADR-09). Runs in-process on the API; the
@@ -36,8 +40,11 @@ import { AuthModule } from '../auth/auth.module';
   // surfaces that owe it.
   // `AuthModule` → `USER_REPOSITORY`, for the sender's display name that every
   // chat push title carries (#2771).
+  // `ProfilePhotoModule` → `ProfilePhotoUrlService`, for the sender's signed
+  // photo a chat push carries for the phone to draw (#6024).
   imports: [
     AuthModule,
+    ProfilePhotoModule,
     NotificationModule,
     ChapterModule,
     RbacModule,
@@ -46,6 +53,10 @@ import { AuthModule } from '../auth/auth.module';
   ],
   providers: [
     ChatPushWorkerService,
+    // Records this API's address so a message sent while it sleeps wakes it
+    // (#6123); the push worker then catches up on boot.
+    ApiWakeTargetService,
+    { provide: API_WAKE_REPOSITORY, useClass: SupabaseApiWakeRepository },
     {
       provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
       useClass: SupabaseChatNotificationPreferenceRepository,

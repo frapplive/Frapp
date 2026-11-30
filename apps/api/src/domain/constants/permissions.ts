@@ -25,6 +25,10 @@ export const SystemPermissions = {
   MEMBERS_INVITE: 'members:invite',
   MEMBERS_REMOVE: 'members:remove',
   MEMBERS_VIEW: 'members:view',
+  // Chat timeouts (#6006): stop a member ranked below you from posting or
+  // reacting in the chapter's channels for a while. `ChatTimeoutService`
+  // applies the rank rule; `ChannelAccessService` enforces it.
+  MEMBERS_TIMEOUT: 'members:timeout',
 
   POINTS_ADJUST: 'points:adjust',
   POINTS_VIEW_ALL: 'points:view_all',
@@ -34,12 +38,12 @@ export const SystemPermissions = {
   // and taking roles (Paul, 2026-11-20, #5725): `canAssignAt` in role-rank.ts.
   ROLES_ASSIGN_OWN_LEVEL: 'roles:assign_own_level',
 
-  // Groups (#4076): named sets of members with no permissions. Lighter than
-  // `roles:manage`, so a chair can keep a group current without granting.
-  GROUPS_MANAGE: 'groups:manage',
-
   CHANNELS_CREATE: 'channels:create',
   CHANNELS_MANAGE: 'channels:manage',
+
+  // Photos (#6263): rename, change the cover of, remove photos from and
+  // delete anyone's album. Its creator may without it (`PhotoAlbumService`).
+  ALBUMS_MANAGE: 'albums:manage',
 
   // Gated the read-only post check until #3722; a channel's who can post
   // decides that now, and a chapter's existing posters were carried into
@@ -201,9 +205,14 @@ const OFFICER_DEFAULT_PERMISSIONS = [
   SystemPermissions.TASKS_MANAGE,
   SystemPermissions.CHANNELS_CREATE,
   SystemPermissions.CHANNELS_MANAGE,
-  // Groups (#4076); migration `20261113040007_chapter_groups.sql` gives it
-  // to every existing tier and role that manages roles or channels.
-  SystemPermissions.GROUPS_MANAGE,
+  // Chat timeouts (#6006): the officers who can already delete anyone's
+  // message. Migration `20261125014212_chat_timeouts.sql` gives it to every
+  // existing tier and role that manages channels.
+  SystemPermissions.MEMBERS_TIMEOUT,
+  // Photos (#6263): the officers who moderate channels also keep the
+  // chapter's albums. Migration `20261129223009_photo_albums.sql` gives it
+  // to every existing tier and role that manages channels.
+  SystemPermissions.ALBUMS_MANAGE,
   // Reading recruitment notes (#5924). New chapters only: an existing
   // chapter opts in from its Recruitment settings page (#4068 decision 9).
   SystemPermissions.RUSH_READ_NOTES,

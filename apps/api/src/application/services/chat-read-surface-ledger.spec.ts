@@ -103,6 +103,8 @@ const CHAT_ATTACHMENT_SERVICE_SPEC =
 const CHAT_REACTION_SERVICE_SPEC =
   'application/services/chat-reaction.service.spec.ts';
 const POLL_SERVICE_SPEC = 'application/services/poll.service.spec.ts';
+const PHOTO_ALBUM_SERVICE_SPEC =
+  'application/services/photo-album.service.spec.ts';
 const CHAT_IMPORTANT_SERVICE_SPEC =
   'application/services/chat-important.service.spec.ts';
 
@@ -455,6 +457,52 @@ const HTTP_LEDGER: Record<string, Entry> = {
       test: 'leaves out the blocked member chat rows and the senderless chat rows, and keeps the rest',
     },
   },
+  // Photos (#6263): an album serves chat photos other members posted, pulled
+  // from channels the whole chapter can read. Every read passes the viewer's
+  // block list to the database functions, which leave out a blocked member's
+  // uploads and chat photos; the writes answer with the album the same way.
+  PhotoAlbumController_list_v1: {
+    status: 'masked',
+    proof: {
+      spec: PHOTO_ALBUM_SERVICE_SPEC,
+      test: "lists albums with a signed cover, hiding the reader's blocked members",
+    },
+  },
+  PhotoAlbumController_get_v1: {
+    status: 'masked',
+    proof: {
+      spec: PHOTO_ALBUM_SERVICE_SPEC,
+      test: "reads an album's photos without the reader's blocked members",
+    },
+  },
+  PhotoAlbumController_channelPhotos_v1: {
+    status: 'masked',
+    proof: {
+      spec: PHOTO_ALBUM_SERVICE_SPEC,
+      test: "lists an open channel's photos newest first, with a cursor on a full page",
+    },
+  },
+  PhotoAlbumController_update_v1: {
+    status: 'masked',
+    proof: {
+      spec: PHOTO_ALBUM_SERVICE_SPEC,
+      test: 'answers every edit with the album as the reader sees it, without their blocked members',
+    },
+  },
+  PhotoAlbumController_addPhotos_v1: {
+    status: 'masked',
+    proof: {
+      spec: PHOTO_ALBUM_SERVICE_SPEC,
+      test: 'answers every edit with the album as the reader sees it, without their blocked members',
+    },
+  },
+  PhotoAlbumController_removePhoto_v1: {
+    status: 'masked',
+    proof: {
+      spec: PHOTO_ALBUM_SERVICE_SPEC,
+      test: 'answers every edit with the album as the reader sees it, without their blocked members',
+    },
+  },
   NotificationController_markRead_v1: {
     // A client can hold the id of a chat row the list now withholds, read
     // before the block. Marking it read returns the row without its text.
@@ -654,6 +702,15 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
       },
     ],
   },
+  'application/services/interest-form.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'not-hidden',
+        why: 'A new interest-form submission, to rush:manage and the recruitment contacts (#5977). It names a prospect, never a member, so a block has nothing to hide.',
+      },
+    ],
+  },
   'application/services/invite.service.ts': {
     calls: 3,
     entries: [
@@ -683,6 +740,26 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   // Scheduled messages (#4956): tells the author their own message did not
   // post. It names the channel only when the failure isn't lost access, so
   // never one the author can no longer see; nothing another member wrote.
+  // Chat timeouts (#6006): tell a member an officer timed them out, lifted
+  // it, or that it ran out.
+  'application/services/chat-timeout.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: 'Tells a member about their own timeout: who set or lifted it, how long, and the reason the officer wrote for them. It quotes no chat message.',
+      },
+    ],
+  },
+  'application/workers/chat-timeout-sweep.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: 'Hands an ended timeout to `ChatTimeoutService.notifyEnded`, whose fixed sentence quotes nothing.',
+      },
+    ],
+  },
   'application/services/chat-scheduled-message.service.ts': {
     calls: 1,
     entries: [
@@ -755,9 +832,10 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   // Tasks up for grabs (2026-11-18): "Up for grabs" to everyone it is open
   // to, "<name> claimed" to whoever posted it, and an officer's hand-off
   // through TaskService's assignment push. Each names the task as an officer
-  // titled it, and the claimer's name.
+  // titled it, and the claimer's name. +1 for changing who may claim it
+  // (#6302): the same "Up for grabs" to whoever newly may.
   'application/services/open-task.service.ts': {
-    calls: 5,
+    calls: 6,
     entries: [MEMBER_TEXT],
   },
   'application/services/points.service.ts': {
@@ -766,6 +844,15 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   },
   'application/services/service-entry.service.ts': {
     calls: 2,
+    entries: [MEMBER_TEXT],
+  },
+  // Asking for more time (#6096): "<name> asks for more time" to the
+  // officers who can decide, and the answer to the member. Each names the
+  // task as an officer titled it and quotes the member's reason or the
+  // officer's, never chat. The count is the notify-named calls and helpers
+  // (`notifyApprovers`, `notifyRequester`, `notifyQuietly` twice).
+  'application/services/task-extension/task-extension.service.ts': {
+    calls: 6,
     entries: [MEMBER_TEXT],
   },
   // The one `notifyUser` behind TaskService's and OpenTaskService's pushes
@@ -837,6 +924,8 @@ const BUCKET_WRITERS = new Set([
   '20261112210000_meeting_recordings.sql',
   // Creates the private `tasks` bucket for task photos (#4565); never `chat`.
   '20261113040005_task_photos.sql',
+  // Creates the private `photos` bucket for album uploads (#6263); never `chat`.
+  '20261129223009_photo_albums.sql',
 ]);
 
 // ── Readers ──────────────────────────────────────────────────────────────

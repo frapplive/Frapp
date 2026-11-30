@@ -24,6 +24,10 @@ vi.mock("./supabase", () => ({
 }));
 vi.mock("./expo-go", () => ({ isExpoGo: () => false }));
 
+// The kept roster and events have their own spec (`launch/kept-shell.spec.tsx`).
+vi.mock("./launch/kept-shell-provider", () => ({
+  KeptShellProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("./auth-token", () => ({
   AUTH_TOKEN_STORAGE_KEY: "frapp.auth.token",
   readAuthToken: vi.fn(async () => null),

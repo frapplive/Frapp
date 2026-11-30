@@ -7,6 +7,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ChapterAuditLogService } from '../../application/services/chapter-audit-log.service';
+import { ChapterLogLabelService } from '../../application/services/chapter-log-labels.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -37,7 +38,10 @@ import type { Member } from '#domain/entities/member.entity';
 @TenantKinds('chapter', 'council')
 @Controller('audit-log')
 export class ChapterAuditLogController {
-  constructor(private readonly auditLogService: ChapterAuditLogService) {}
+  constructor(
+    private readonly auditLogService: ChapterAuditLogService,
+    private readonly labelService: ChapterLogLabelService,
+  ) {}
 
   @Get()
   @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
@@ -55,7 +59,7 @@ export class ChapterAuditLogController {
     // Only the seeded-role ids travel: exec-only visibility is decided by the
     // President role's identity, never by a permission a custom role could
     // carry (see ChapterAuditLogService.list).
-    return this.auditLogService.list(
+    const entries = await this.auditLogService.list(
       chapterId,
       { roleIds: member.role_ids },
       {
@@ -68,5 +72,7 @@ export class ChapterAuditLogController {
         limit: query.limit,
       },
     );
+    // Who or what each entry was about, by name (#5817).
+    return this.labelService.label(chapterId, entries);
   }
 }

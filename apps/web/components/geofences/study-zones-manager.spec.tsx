@@ -7,8 +7,8 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { cardFilledContainers } from "@/tests/card-surfaces";
 import { chapterSubscription } from "@/tests/chapter-subscription";
+import { setAddress } from "@/tests/address-search-params";
 import {
   expectClearingEntriesEmpty,
   expectRefusedEntriesKeep,
@@ -20,7 +20,10 @@ const {
   mockUpdateMutate,
   mockDeleteMutate,
   mockToast,
+  zoneList,
 } = vi.hoisted(() => ({
+  // The zones the list reads; `null` is the one ZONE below.
+  zoneList: { current: null as unknown[] | null },
   mockCurrentChapter: vi.fn(),
   mockCreateMutate: vi.fn().mockResolvedValue({}),
   mockUpdateMutate: vi.fn().mockResolvedValue({}),
@@ -48,21 +51,35 @@ const ZONE = {
   created_at: "2026-08-01T00:00:00Z",
 };
 
+const zonePermissions = vi.hoisted(() => ({ list: ["geofences:manage"] }));
+
+// The open editor is the address's `zone=` (#6049).
+vi.mock("next/navigation", async () => ({
+  useSearchParams: (await import("@/tests/address-search-params"))
+    .useAddressSearchParams,
+}));
+
+const { network } = vi.hoisted(() => ({ network: { isOffline: false } }));
+vi.mock("@/lib/providers/network-provider", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/providers/network-provider")>()),
+  useNetwork: () => network,
+}));
+
 vi.mock("@repo/hooks", () => ({
   useCurrentChapter: () => mockCurrentChapter(),
   // Drives the New study zone button. Read as a boolean rather than through
   // a second `<Can>`, so `can-fallback.spec.tsx`'s per-surface lookup still
   // finds this file's screen-level gate.
   useMyPermissions: () => ({
-    data: { permissions: ["geofences:manage"] },
+    data: { permissions: zonePermissions.list },
     isPending: false,
     isError: false,
   }),
   useGeofences: () => ({
-    data: [ZONE],
+    data: zoneList.current ?? [ZONE],
     isPending: false,
     isError: false,
-    refetch: vi.fn(),
+    refetch: vi.fn(() => Promise.resolve()),
   }),
   useCreateGeofence: () => ({
     mutateAsync: mockCreateMutate,
@@ -150,8 +167,29 @@ async function menuItem(name: RegExp) {
 const turnOffItem = () => menuItem(/turn off/i);
 const deleteItem = () => menuItem(/delete/i);
 
+// Each test starts on the zone list, with no editor in the address.
+beforeEach(() => {
+  setAddress("/settings?tab=geofences&page=study-zones");
+});
+
 describe("StudyZonesManager subscription gating", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    network.isOffline = false;
+  });
+
+  it("gives a zone row the gate's tooltip, as the create trigger has", () => {
+    // Offline has no notice to point at, so the reason is the controls'
+    // `title`; a row that dropped it would be disabled with no word why.
+    chapter.active();
+    network.isOffline = true;
+    render(<StudyZonesManager />);
+
+    const reason = createTrigger().getAttribute("title");
+    expect(reason).toBeTruthy();
+    expect(editButton()).toBeDisabled();
+    expect(editButton()).toHaveAttribute("title", reason);
+  });
 
   it("leaves every write alone on an active chapter", async () => {
     chapter.active();
@@ -160,9 +198,9 @@ describe("StudyZonesManager subscription gating", () => {
     expect(createTrigger()).toBeEnabled();
     expect(editButton()).toBeEnabled();
     expect(await turnOffItem()).not.toHaveAttribute("data-disabled");
-    expect(screen.getByRole("menuitem", { name: /delete/i })).not.toHaveAttribute(
-      "data-disabled",
-    );
+    expect(
+      screen.getByRole("menuitem", { name: /delete/i }),
+    ).not.toHaveAttribute("data-disabled");
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
@@ -286,6 +324,12 @@ describe("StudyZonesManager subscription gating", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
+    // The editor is closed by the address too (#6049): no zone= is left for
+    // Back to drop, and a renewal doesn't reopen it unasked.
+    await waitFor(() => expect(window.location.search).not.toContain("zone="));
+    chapter.active();
+    rerender(<StudyZonesManager />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("still opens the editor and toggles a zone on an active chapter", async () => {
@@ -307,19 +351,73 @@ describe("StudyZonesManager layout", () => {
     chapter.active();
   });
 
-  it("lists zones flush, with no --card panel", () => {
-    const { container } = render(<StudyZonesManager />);
+  it("lists zones as settings rows, each saying what it earns (#6031)", () => {
+    render(<StudyZonesManager />);
 
-    expect(cardFilledContainers(container)).toEqual([]);
     const rows = within(
       screen.getByRole("list", { name: "Study zones" }),
     ).getAllByRole("listitem");
     expect(rows).toHaveLength(1);
     expect(
-      within(rows[0]!).getByText("1 point every 30 min · 15 min minimum"),
+      within(rows[0]!).getByText(
+        "1 point every 30 minutes · 15 minute minimum",
+      ),
     ).toBeInTheDocument();
-    // Only the exception is marked: an active zone carries no badge.
+    // Only the exception is said: an active zone says nothing at its end.
+    expect(within(rows[0]!).queryByText("Off")).toBeNull();
     expect(within(rows[0]!).queryByText("Active")).toBeNull();
+  });
+
+  it("says Off at the end of a zone that is switched off, not in a badge", () => {
+    zoneList.current = [
+      {
+        ...ZONE,
+        is_active: false,
+        points_per_interval: 5,
+        minutes_per_point: 60,
+        min_session_minutes: 30,
+      },
+    ];
+    try {
+      render(<StudyZonesManager />);
+      const row = within(
+        screen.getByRole("list", { name: "Study zones" }),
+      ).getByRole("listitem");
+      expect(
+        within(row).getByText("5 points an hour · 30 minute minimum"),
+      ).toBeInTheDocument();
+      expect(within(row).getByText("Off")).toBeInTheDocument();
+      expect(within(row).queryByText("Disabled")).toBeNull();
+    } finally {
+      zoneList.current = null;
+    }
+  });
+
+  it("puts the editor's rates in an Earns group with one footnote", async () => {
+    render(<StudyZonesManager />);
+    await userEvent.click(editButton());
+
+    expect(screen.getByText("Earns")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Shorter sessions earn nothing. A session left in the background past its grace ends.",
+      ),
+    ).toBeInTheDocument();
+    for (const label of [
+      "Points",
+      "Every (minutes)",
+      "Shortest session (minutes)",
+      "Pause grace (minutes)",
+    ]) {
+      expect(screen.getByLabelText(label)).toBeInTheDocument();
+    }
+    // Each unit agrees with its box: the zone earns 1 point every 30 minutes.
+    expect(screen.getByText("point")).toBeInTheDocument();
+    expect(screen.queryByText("points")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Every (minutes)"), {
+      target: { value: "1" },
+    });
+    expect(screen.getAllByText("minute")).toHaveLength(1);
   });
 
   it("keeps coordinates off the row and out of the editor", async () => {
@@ -330,9 +428,10 @@ describe("StudyZonesManager layout", () => {
     // The shape is the map's, never a box of numbers (Paul, 2026-11-12).
     expect(screen.queryByLabelText(/vertices/i)).toBeNull();
     expect(screen.getByTestId("zone-map")).toBeInTheDocument();
-    expect(
-      screen.getByRole("radio", { name: "Outline" }),
-    ).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "Outline" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
   });
 
   it("puts New study zone beside the Zones heading, with no page h1", () => {
@@ -421,7 +520,9 @@ describe("StudyZonesManager map editor", () => {
     await userEvent.click(createTrigger());
     const search = screen.getByPlaceholderText("Find a building or address");
     await userEvent.type(search, "Folsom");
-    fireEvent.mouseDown(await screen.findByRole("option", { name: /folsom library/i }));
+    fireEvent.mouseDown(
+      await screen.findByRole("option", { name: /folsom library/i }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Create study zone" }));
 
     await waitFor(() => expect(mockCreateMutate).toHaveBeenCalledTimes(1));
@@ -689,5 +790,69 @@ describe("StudyZonesManager keeps the editor's draft (#4593)", () => {
 
     expect(nameField()).toHaveValue("Main library");
     expect(screen.queryByText("Draft restored")).toBeNull();
+  });
+});
+
+describe("StudyZonesManager: the editor's address (#6049)", () => {
+  const LIST = "/settings?tab=geofences&page=study-zones";
+  const here = () => `${window.location.pathname}${window.location.search}`;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
+    chapter.active();
+  });
+
+  it("opens a zone's editor with a push, and Cancel goes Back to the list", async () => {
+    const push = vi.spyOn(window.history, "pushState");
+    render(<StudyZonesManager />);
+    await userEvent.click(editButton());
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(here()).toBe(`${LIST}&zone=gf-1`);
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue("Main library");
+    const go = vi.spyOn(window.history, "go").mockImplementation(() => {});
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(go).toHaveBeenCalledWith(-1);
+  });
+
+  it("opens New study zone as zone=new", async () => {
+    render(<StudyZonesManager />);
+    await userEvent.click(createTrigger());
+    expect(here()).toBe(`${LIST}&zone=new`);
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue("");
+  });
+
+  it("opens the zone a link names, and closing it replaces the address with the list", async () => {
+    setAddress(`${LIST}&zone=gf-1`);
+    render(<StudyZonesManager />);
+    expect(await screen.findByLabelText(/^name$/i)).toHaveValue(
+      "Main library",
+    );
+    const go = vi.spyOn(window.history, "go");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(go).not.toHaveBeenCalled();
+    expect(here()).toBe(LIST);
+  });
+
+  it("drops a zone= the role can't manage, without calling the zone gone", () => {
+    zonePermissions.list = [];
+    try {
+      setAddress(`${LIST}&zone=gf-1`);
+      render(<StudyZonesManager />);
+      expect(here()).toBe(LIST);
+      expect(screen.queryByText(/isn.t here anymore/i)).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+      zonePermissions.list = ["geofences:manage"];
+    }
+  });
+
+  it("says a zone the list lacks is gone, after one more read, and drops it from the address", async () => {
+    setAddress(`${LIST}&zone=gf-gone`);
+    render(<StudyZonesManager />);
+    expect(
+      await screen.findByText(/that study zone isn.t here anymore/i),
+    ).toBeInTheDocument();
+    expect(here()).toBe(LIST);
+    expect(screen.queryByLabelText(/^name$/i)).toBeNull();
   });
 });

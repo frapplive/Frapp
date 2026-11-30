@@ -50,10 +50,14 @@ describe("meetingRecordingMimeType", () => {
   });
 
   it("refuses video, documents and files with no sign of being audio", () => {
-    expect(meetingRecordingMimeType("meeting.mov", "video/quicktime")).toBeNull();
+    expect(
+      meetingRecordingMimeType("meeting.mov", "video/quicktime"),
+    ).toBeNull();
     // Named as a video, whatever the extension says.
     expect(meetingRecordingMimeType("meeting.m4a", "video/mp4")).toBeNull();
-    expect(meetingRecordingMimeType("minutes.pdf", "application/pdf")).toBeNull();
+    expect(
+      meetingRecordingMimeType("minutes.pdf", "application/pdf"),
+    ).toBeNull();
     expect(meetingRecordingMimeType("recording", "")).toBeNull();
     expect(meetingRecordingMimeType("recording.amr", "audio/amr")).toBeNull();
   });
@@ -143,9 +147,9 @@ describe("the phone's recorder", () => {
         MEETING_RECORDER_FORMAT.mimeType,
       ),
     ).toBe("audio/aac");
-    expect(MEETING_RECORDER_FILE_NAME.endsWith(MEETING_RECORDER_FORMAT.extension)).toBe(
-      true,
-    );
+    expect(
+      MEETING_RECORDER_FILE_NAME.endsWith(MEETING_RECORDER_FORMAT.extension),
+    ).toBe(true);
     expect(MEETING_RECORDER_FORMAT.channels).toBe(1);
   });
 
@@ -163,7 +167,9 @@ describe("the phone's recorder", () => {
 
   it("asks for room for the whole meeting and some to spare, and stops well before the disk is full", () => {
     const needed = meetingRecorderSpaceNeeded(MAX_MEETING_RECORDING_SECONDS);
-    expect(needed).toBeGreaterThan(meetingRecorderBytes(MAX_MEETING_RECORDING_SECONDS));
+    expect(needed).toBeGreaterThan(
+      meetingRecorderBytes(MAX_MEETING_RECORDING_SECONDS),
+    );
     expect(needed).toBeLessThan(150 * 1024 * 1024);
     expect(MEETING_RECORDER_STOP_FREE_BYTES).toBeGreaterThan(
       meetingRecorderBytes(15 * 60),
@@ -181,11 +187,31 @@ describe("the phone's recorder", () => {
 
   it("says the upload step's rule and script before recording, in the present tense", () => {
     expect(MEETING_RECORDER_NOTICE.rule).toBe(MEETING_RECORDING_NOTICE.rule);
-    expect(MEETING_RECORDER_NOTICE.script).toBe(MEETING_RECORDING_NOTICE.script);
+    expect(MEETING_RECORDER_NOTICE.script).toBe(
+      MEETING_RECORDING_NOTICE.script,
+    );
     expect(MEETING_RECORDER_NOTICE.confirmLabel).toContain("has been told");
-    expect(MEETING_RECORDER_NOTICE.whatHappens).toContain("deleted from this phone");
+    expect(MEETING_RECORDER_NOTICE.whatHappens).toContain(
+      "deleted from this phone",
+    );
     expect(MEETING_RECORDER_NOTICE.standards).toContain("Standards");
     expect(MEETING_RECORDER_NOTICE.limit(7200)).toContain("Up to 2 hours");
+  });
+
+  it("says where it can't be written out that the audio stays on the phone, and nobody is told (#5289)", () => {
+    expect(MEETING_RECORDER_NOTICE.onPhone.script).not.toContain("transcribed");
+    expect(MEETING_RECORDER_NOTICE.onPhone.whatHappens).toContain(
+      "stays on this phone for 7 days",
+    );
+    expect(MEETING_RECORDER_NOTICE.onPhone.whatHappens).toContain(
+      "Nobody is notified unless you write it out later",
+    );
+    expect(MEETING_RECORDER_COPY.offerOnPhone).toBe(
+      "Writing out recordings isn't on for your chapter yet. The audio stays on this phone for 7 days so you can listen back; it isn't sent anywhere.",
+    );
+    expect(
+      MEETING_RECORDER_COPY.onPhoneUntil(new Date(2026, 11, 5, 19).getTime()),
+    ).toBe("On this phone until Saturday, December 5.");
   });
 
   it("says each state in whole words: no emoji, no abbreviations, no internals", () => {
@@ -203,17 +229,23 @@ describe("the phone's recorder", () => {
     );
     for (const line of lines) {
       expect(line).not.toMatch(/\p{Extended_Pictographic}/u);
-      expect(line).not.toMatch(/\b(mins?|secs?|hrs?|tmrw|ADTS|TUS|upload_id)\b/i);
+      expect(line).not.toMatch(
+        /\b(mins?|secs?|hrs?|tmrw|ADTS|TUS|upload_id)\b/i,
+      );
       expect(line).not.toContain("undefined");
     }
-    expect(MEETING_RECORDER_COPY.uploading(14 * 1_048_576, 28 * 1_048_576)).toBe(
+    expect(
+      MEETING_RECORDER_COPY.uploading(14 * 1_048_576, 28 * 1_048_576),
+    ).toBe(
       "Uploading the recording: 50% of 28 MB. Keep Frapp open until it finishes.",
     );
     expect(MEETING_RECORDER_COPY.uploading(0, 0)).toContain("0%");
     expect(MEETING_RECORDER_COPY.kept(4320)).toBe(
       "A recording of 1 hour 12 minutes is on this phone, not yet uploaded.",
     );
-    expect(MEETING_RECORDER_COPY.lowStorage(122 * 1_048_576)).toContain("122 MB");
+    expect(MEETING_RECORDER_COPY.lowStorage(122 * 1_048_576)).toContain(
+      "122 MB",
+    );
   });
 });
 

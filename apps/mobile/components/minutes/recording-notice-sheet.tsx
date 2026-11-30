@@ -13,6 +13,7 @@ import {
   SheetScrim,
   useSheetBackgroundStyle,
   useSheetClose,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { tint, typeRole, useFrappTheme } from "@/lib/theme";
@@ -43,12 +44,22 @@ export const RecordingNoticeSheet = forwardRef<
     onStart: () => void;
     /** The meeting being recorded, with a way to change it (the +'s). */
     subject?: ReactNode;
+    /**
+     * The recording can't be written out, so it stays on this phone
+     * (#5289): the script drops "and transcribed", and nobody is told of an
+     * upload unless the officer writes it out later.
+     */
+    onPhone?: boolean;
   }
->(function RecordingNoticeSheet({ maxSeconds, onStart, subject }, ref) {
+>(function RecordingNoticeSheet(
+  { maxSeconds, onStart, subject, onPhone = false },
+  ref,
+) {
   const { tokens } = useFrappTheme();
   const { accent, accentOnPrimary } = useChapterBranding();
   const styles = createStyles(tokens);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   const [told, setTold] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -66,6 +77,7 @@ export const RecordingNoticeSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}
@@ -92,12 +104,16 @@ export const RecordingNoticeSheet = forwardRef<
             {MEETING_RECORDER_NOTICE.scriptLabel}
           </Text>
           <Text style={styles.scriptText}>
-            {MEETING_RECORDER_NOTICE.script}
+            {onPhone
+              ? MEETING_RECORDER_NOTICE.onPhone.script
+              : MEETING_RECORDER_NOTICE.script}
           </Text>
         </View>
 
         <Text style={styles.caption}>
-          {MEETING_RECORDER_NOTICE.whatHappens}{" "}
+          {onPhone
+            ? MEETING_RECORDER_NOTICE.onPhone.whatHappens
+            : MEETING_RECORDER_NOTICE.whatHappens}{" "}
           {MEETING_RECORDER_NOTICE.standards}
         </Text>
         <Text style={styles.caption}>

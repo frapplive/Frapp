@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { isModuleEnabled } from '@repo/validation';
+import { WILDCARD } from '#domain/constants/permissions';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import type {
   AiSuggestion,
@@ -65,7 +66,6 @@ const LIST_MAX_PAGES = 5;
 /** An accept still `accepting` after this long died mid-way and is put back. */
 export const AI_SUGGESTION_STALE_ACCEPT_MS = 10 * 60 * 1000;
 
-const WILDCARD = '*';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface ProposeAiSuggestionsInput {
@@ -506,22 +506,48 @@ export class AiSuggestionService {
   }
 
   /**
+   * The proposal a member's own request source already holds under one key,
+   * whatever became of it, or null. A chat hint (#6296) reads it so a message
+   * is read once: asking again returns the first proposal, and one already
+   * decided means the hint is over.
+   */
+  async findRequestKeyed(
+    chapterId: string,
+    userId: string,
+    kind: AiSuggestionKind,
+    dedupeKey: string,
+  ): Promise<AiSuggestion | null> {
+    return this.repo.findKeyed(
+      chapterId,
+      { type: 'request', id: userId },
+      kind,
+      dedupeKey,
+    );
+  }
+
+  /**
    * Takes back every waiting suggestion drawn from one source. For a source
    * that holds one live proposal at a time: a member's request to the acting
    * agent (#718), where asking again replaces what they asked before. One
-   * being accepted at that moment is left alone. Returns how many went.
+   * being accepted at that moment is left alone, and so is a keyed one (a
+   * chat hint under its message). Returns how many went.
    */
   async withdrawSource(
     chapterId: string,
     source: { type: AiSuggestionSourceType; id: string },
   ): Promise<number> {
-    const rows = await this.repo.listPending(chapterId, {
-      permissions: null,
-      source,
-      now: this.now().toISOString(),
-      offset: 0,
-      limit: AI_SUGGESTION_LIST_LIMIT,
-    });
+    // A keyed proposal belongs to the thing it was made from, not to the
+    // member's one live request: a chat hint (#6298) stays under its message
+    // when the member asks Frapp for something else.
+    const rows = (
+      await this.repo.listPending(chapterId, {
+        permissions: null,
+        source,
+        now: this.now().toISOString(),
+        offset: 0,
+        limit: AI_SUGGESTION_LIST_LIMIT,
+      })
+    ).filter((row) => row.dedupe_key === null || row.dedupe_key === undefined);
     if (rows.length === 0) return 0;
     const withdrawn = await this.repo.deletePending(
       chapterId,

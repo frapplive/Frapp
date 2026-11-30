@@ -11,30 +11,34 @@ import {
 } from "lucide-react";
 import {
   ARCHETYPES,
-  DEFAULT_TIER_WORD,
-  VOCABULARY_DEFAULTS,
   getArchetype,
-  orgHidingGreekLettersIn,
   type ArchetypeKey,
 } from "@repo/org-archetypes";
 import {
   CHAPTER_ABOUT_FOOTNOTE,
   CHAPTER_LOOK_FOOTNOTE,
-  resolveChapterMark,
   CHAPTER_NAME_MAX_LENGTH,
   CHAPTER_UNIVERSITY_MAX_LENGTH,
   type PatchChapterConfig,
 } from "@repo/validation";
 import {
-  FOUNDED_YEAR_MIN,
-  latestFoundedYear,
-  parseFoundedYear,
-} from "@repo/hooks/chapter-identity";
-import { useFieldReveal } from "@repo/hooks/field-reveal";
+  CHAPTER_TAB_COPY,
+  CHAPTER_VOCABULARY_FIELDS,
+  chapterArchetypeSwitchPatch,
+  chapterIdentityDraftOf,
+  chapterIdentityFieldDiff,
+  chapterIdentityValue,
+  chapterLettersHidden,
+  chapterMarkValue,
+  chapterVocabularyDraftOf,
+  chapterVocabularyFieldPatch,
+  chapterVocabularyValue,
+  foundedYearProblem,
+  type ChapterIdentityDraft,
+  type ChapterTabBranding,
+} from "@repo/hooks/chapter-tab";
 import { Button } from "@/components/ui/button";
 import { ProfileSection } from "@/components/profile/profile-section";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -47,21 +51,13 @@ import { cn } from "@/lib/utils";
 import { FOCUS_RING } from "@/components/ui/focus";
 import type { ChapterLogoUpload } from "@repo/hooks";
 import { SettingsChapterMarkCard } from "@/components/settings/settings-chapter-mark-card";
+import { SettingsTextField } from "@/components/settings/settings-name-field";
 import { SettingsSubpage } from "@/components/settings/settings-subpage";
 import { SettingsGroup, SettingsRow } from "@/components/shared/settings-row";
 import {
   chapterSettingsHref,
   type ChapterSettingsPage,
 } from "@/components/settings/settings-paths";
-
-type Branding = {
-  greek_letters?: string;
-  short_name?: string;
-  show_greek_letters?: boolean;
-  designation?: string;
-  school_short?: string;
-  founded_at?: number;
-};
 
 /** Everything the Chapter mark card needs beyond the branding (#2876). */
 type ChapterMarkProps = {
@@ -77,7 +73,7 @@ type Props = {
   archetypeKey: string;
   /** Merged vocabulary (archetype defaults + chapter overrides). */
   vocabulary: Record<string, string>;
-  branding: Branding;
+  branding: ChapterTabBranding;
   profile: { name: string; university: string; donation_url: string };
   mark: ChapterMarkProps;
   /** Whether the caller holds `chapter-config:manage`. */
@@ -88,16 +84,25 @@ type Props = {
    * (#2575).
    */
   canEditProfile: boolean;
-  /** Persist the core chapter profile (name/university/donation). */
-  onSaveProfile: (profile: {
-    name: string;
-    university: string;
-    donation_url: string;
-  }) => Promise<void> | void;
-  /** Persist a config diff (branding / archetype / vocabulary) through PATCH. */
-  onPatchConfig: (diff: PatchChapterConfig) => Promise<void> | void;
-  savingProfile?: boolean;
-  savingConfig?: boolean;
+  /**
+   * Save one profile field (name, university or donation link), typed in
+   * place (#6033). Resolves whether it landed; a failure toasts.
+   */
+  onSaveProfileField: (
+    field: "name" | "university" | "donation_url",
+    next: string,
+  ) => Promise<boolean>;
+  /**
+   * Persist a config diff (branding / archetype / vocabulary) through PATCH.
+   * `successTitle` toasts once it lands; a field that saves on its own
+   * passes none and says "Saved" itself. Resolves whether it landed.
+   */
+  onPatchConfig: (
+    diff: PatchChapterConfig,
+    successTitle?: string,
+  ) => Promise<boolean>;
+  /** An organization type switch is on its way. */
+  switchingType?: boolean;
   /**
    * The chapter's accent, opened from the Accent color row. Accent was its own
    * rail row until #3827 folded it into the chapter's profile, beside the
@@ -115,14 +120,6 @@ type Props = {
   pageHref?: (page: ChapterSettingsPage | null) => string;
 };
 
-const VOCABULARY_KEYS = [
-  "recruitment",
-  "pledge",
-  "class",
-  "order",
-  "tier",
-] as const;
-
 export function SettingsOrgTab({
   archetypeKey,
   vocabulary,
@@ -131,216 +128,59 @@ export function SettingsOrgTab({
   mark,
   canManage,
   canEditProfile,
-  onSaveProfile,
+  onSaveProfileField,
   onPatchConfig,
-  savingProfile,
-  savingConfig,
+  switchingType,
   accentSection,
   page = null,
   pageHref = chapterSettingsHref,
 }: Props) {
   const current = getArchetype(archetypeKey);
 
-  const [profileDraft, setProfileDraft] = useState(profile);
-  const [greekLetters, setGreekLetters] = useState(
-    branding.greek_letters ?? "",
-  );
-  const [designation, setDesignation] = useState(branding.designation ?? "");
-  const [schoolShort, setSchoolShort] = useState(branding.school_short ?? "");
-  const [foundedYear, setFoundedYear] = useState(
-    branding.founded_at != null ? String(branding.founded_at) : "",
-  );
-  const [recruitment, setRecruitment] = useState(vocabulary.recruitment ?? "");
-  const [pledge, setPledge] = useState(vocabulary.pledge ?? "");
-  const [cohort, setCohort] = useState(vocabulary.class ?? "");
-  const [order, setOrder] = useState(vocabulary.order ?? "");
-  const [tier, setTier] = useState(vocabulary.tier ?? "");
   const [pendingArchetype, setPendingArchetype] = useState<ArchetypeKey | null>(
     null,
   );
 
-  // Re-sync drafts whenever the server config changes (e.g. after an archetype
-  // switch resets vocabulary, or another officer edits the chapter).
-  //
-  // Keyed on the stored values, never on the objects that carry them: the page
-  // rebuilds `profile`, `branding` and `vocabulary` on every render, so an
-  // object dependency re-ran these on any unrelated re-render (a logo upload
-  // starting, another card saving) and threw away whatever the officer had
-  // typed but not saved.
-  const {
-    name: storedName,
-    university: storedUniversity,
-    donation_url: storedDonation,
-  } = profile;
+  const { name: storedName } = profile;
   // FIJI's chapters never show their letters, also when the chapter's name
   // adds to the organization's ("Phi Gamma Delta Tau Nu").
-  const lettersHidden = orgHidingGreekLettersIn(storedName) !== undefined;
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- re-seed profile draft from the chapter config query
-    setProfileDraft({
-      name: storedName,
-      university: storedUniversity,
-      donation_url: storedDonation,
-    });
-  }, [storedName, storedUniversity, storedDonation]);
-  /* eslint-disable react-hooks/set-state-in-effect -- re-seed branding fields from the chapter config query */
-  useEffect(() => {
-    setGreekLetters(branding.greek_letters ?? "");
-    setDesignation(branding.designation ?? "");
-    setSchoolShort(branding.school_short ?? "");
-    setFoundedYear(
-      branding.founded_at != null ? String(branding.founded_at) : "",
-    );
-  }, [
-    branding.greek_letters,
-    branding.designation,
-    branding.school_short,
-    branding.founded_at,
-  ]);
-  /* eslint-enable react-hooks/set-state-in-effect */
-  /* eslint-disable react-hooks/set-state-in-effect -- re-seed vocabulary drafts from the chapter config query */
-  useEffect(() => {
-    setRecruitment(vocabulary.recruitment ?? "");
-    setPledge(vocabulary.pledge ?? "");
-    setCohort(vocabulary.class ?? "");
-    setOrder(vocabulary.order ?? "");
-    setTier(vocabulary.tier ?? "");
-  }, [
-    vocabulary.recruitment,
-    vocabulary.pledge,
-    vocabulary.class,
-    vocabulary.order,
-    vocabulary.tier,
-  ]);
-  /* eslint-enable react-hooks/set-state-in-effect */
+  const lettersHidden = chapterLettersHidden(storedName);
+  // Every field saves on its own (#6033), each read from what is stored, so
+  // there is no draft here to re-seed or lose.
+  const storedIdentity = chapterIdentityDraftOf(branding);
+  const storedWords = chapterVocabularyDraftOf(vocabulary);
 
-  const foundedTrimmed = foundedYear.trim();
-  // The same rule the chapter wizards apply, so a year either one stores never
-  // blocks this form's save.
-  const foundedNum = parseFoundedYear(foundedTrimmed);
-  // Empty is fine for a chapter with no year stored, but not as a way to
-  // remove one: the config PATCH deep-merges, so an omitted year keeps the
-  // stored value, and `null` would store something the branding schema
-  // refuses on read. Saying so beats a save that reports success and keeps
-  // the year.
-  const foundedCleared = foundedTrimmed === "" && branding.founded_at != null;
-  const foundedValid =
-    (foundedTrimmed === "" && !foundedCleared) || foundedNum !== undefined;
-  // "1" on its way to "1901" is not a mistake: the error waits for the member
-  // to leave the field or press Save (components.md § Text input, "When an
-  // error shows").
-  const reveal = useFieldReveal<"founded">();
-  const foundedError = !foundedValid && reveal.shows("founded");
-
-  function saveProfile(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void onSaveProfile({
-      name: profileDraft.name,
-      university: profileDraft.university,
-      donation_url: profileDraft.donation_url,
-    });
-  }
-
-  function saveIdentity(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!foundedValid) {
-      reveal.submit();
-      return;
-    }
-    const brandingDiff: Branding = {};
-    // The config PATCH deep-merges, so an omitted key keeps its stored value
-    // and a field an officer emptied would silently come back. Sending "" for
-    // a stored value is how a clear reaches the server; a field that was
-    // never set stays out of the diff.
-    const text = (draft: string, stored: string | undefined) => {
-      const trimmed = draft.trim();
-      return trimmed || stored ? trimmed : undefined;
-    };
-    const letters = text(greekLetters, branding.greek_letters);
-    if (letters !== undefined) brandingDiff.greek_letters = letters;
-    const designationValue = text(designation, branding.designation);
-    if (designationValue !== undefined)
-      brandingDiff.designation = designationValue;
-    const schoolShortValue = text(schoolShort, branding.school_short);
-    if (schoolShortValue !== undefined)
-      brandingDiff.school_short = schoolShortValue;
-    if (foundedTrimmed && foundedValid) brandingDiff.founded_at = foundedNum;
-    void onPatchConfig({ branding: brandingDiff });
-  }
-
-  function saveVocabulary(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    // The PATCH merges these into the stored vocabulary, so a key left out
-    // keeps its stored word. A cleared field is therefore sent as "", which
-    // `memberViewVocabulary` reads as "use the archetype's word". Leaving a
-    // cleared key out, as this did before #3939, saved nothing, and the old
-    // word came back on the next read.
-    const vocab: Record<string, string> = {
-      recruitment: recruitment.trim(),
-      pledge: pledge.trim(),
-      class: cohort.trim(),
-      order: order.trim(),
-      tier: tier.trim(),
-    };
-    void onPatchConfig({ vocabulary: vocab });
-  }
+  const saveIdentityField =
+    (field: keyof ChapterIdentityDraft) => (next: string) =>
+      onPatchConfig({
+        branding: chapterIdentityFieldDiff(branding, field, next),
+      });
 
   function confirmArchetypeSwitch() {
     if (!pendingArchetype) return;
-    const next = getArchetype(pendingArchetype);
-    // Reset modules + vocabulary to the new archetype's defaults. No role
-    // changes. Identity/branding are preserved.
-    void onPatchConfig({
-      org_archetype: next.key,
-      vocabulary: { ...VOCABULARY_DEFAULTS[next.key] },
-      enabled_modules: { ...next.modules },
-    });
+    // Modules and vocabulary reset to the new type's defaults; roles and
+    // identity stay.
+    void onPatchConfig(
+      chapterArchetypeSwitchPatch(pendingArchetype),
+      "Organization type switched",
+    );
     setPendingArchetype(null);
   }
 
   // Says what the role can't do, never which permission key it lacks.
   const readOnlyHint = (
-    <p className="text-xs text-muted-foreground">
-      Your role can&apos;t change chapter settings.
-    </p>
+    <p className="text-xs text-muted-foreground">{CHAPTER_TAB_COPY.readOnly}</p>
   );
   const manageHint = canManage ? null : readOnlyHint;
   const profileHint = canEditProfile ? null : readOnlyHint;
 
-  const profileChanged =
-    profileDraft.name !== storedName ||
-    profileDraft.university !== storedUniversity ||
-    profileDraft.donation_url !== storedDonation;
-  const vocabularyDefaults: Record<string, string | undefined> = {
-    ...VOCABULARY_DEFAULTS[current.key],
-  };
-  const vocabularyCustom = VOCABULARY_KEYS.some(
-    (key) => !!vocabulary[key] && vocabulary[key] !== vocabularyDefaults[key],
-  );
-  // The first of the page's facts the chapter has filled in.
-  const identityValue =
-    branding.designation?.trim() ||
-    (branding.founded_at != null
-      ? `Founded ${branding.founded_at}`
-      : undefined) ||
-    branding.school_short?.trim() ||
-    (lettersHidden ? undefined : branding.greek_letters?.trim()) ||
-    "Not set";
+  const identityValue = chapterIdentityValue(branding, storedName);
   // What the mark draws, read the way every surface reads it.
-  const shownMark = resolveChapterMark({
+  const markValue = chapterMarkValue({
     logoUrl: mark.logoUrl,
-    branding: {
-      ...branding,
-      show_greek_letters:
-        branding.show_greek_letters !== false && !lettersHidden,
-    },
+    branding,
     name: storedName,
   });
-  const markValue = shownMark.logoUrl
-    ? "Logo"
-    : shownMark.source === "initials"
-      ? "Initials"
-      : shownMark.text;
 
   const subpage = (title: string, children: ReactNode, shown = true) => (
     <SettingsSubpage
@@ -366,9 +206,9 @@ export function SettingsOrgTab({
   }, [page]);
 
   let content: ReactNode;
-  // The mark page stays mounted while hidden, so a short name typed there
-  // and left unsaved is still there on the way back, as the other pages' drafts
-  // are (they live in this component).
+  // The mark page stays mounted while hidden, so its preview keeps the short
+  // name being typed there if the officer steps back and returns before
+  // leaving the field (leaving it saves it).
   const markPage = (
     <div hidden={page !== "mark"}>
       {subpage(
@@ -383,7 +223,6 @@ export function SettingsOrgTab({
           onRemoveLogo={mark.onRemoveLogo}
           logoPending={mark.logoPending}
           onPatchConfig={onPatchConfig}
-          savingConfig={savingConfig}
           manageHint={manageHint}
           profileHint={profileHint}
         />,
@@ -395,7 +234,16 @@ export function SettingsOrgTab({
   if (page === "mark") {
     content = null;
   } else if (page === "accent") {
-    content = subpage("Accent color", accentSection);
+    // The accent writes through the profile route, so its line is the
+    // profile's: a viewer who can't change it is told why the swatches and
+    // fields are greyed, as on every other Chapter page.
+    content = subpage(
+      "Accent color",
+      <div className="space-y-3">
+        {accentSection}
+        {profileHint}
+      </div>,
+    );
   } else if (page === "identity") {
     content = subpage(
       "Identity & founding",
@@ -403,91 +251,66 @@ export function SettingsOrgTab({
         <ProfileSection
           id="settings-identity"
           title="Identity & founding"
-          hint={
-            lettersHidden
-              ? "Saving writes an entry to the chapter audit log."
-              : "Whether the letters show is set under Chapter mark. Saving writes an entry to the chapter audit log."
-          }
+          hint={CHAPTER_TAB_COPY.identityHint(lettersHidden)}
         >
-          <form onSubmit={saveIdentity}>
-            <div className="space-y-4">
-              <div className="grid gap-3 md:grid-cols-2">
-                {/*
+          <div className="space-y-4">
+            <div className="grid gap-3 md:grid-cols-2">
+              {/*
                 FIJI never displays its letters, so Settings doesn't draw
-                them either. They stay stored: the hidden field's draft is
-                the stored value, so a save writes them back unchanged.
+                them either. They stay stored, untouched: each field saves
+                only itself.
               */}
-                {lettersHidden ? null : (
-                  <div className="grid gap-1">
-                    <Label htmlFor="greek-letters">Greek letters</Label>
-                    <Input
-                      id="greek-letters"
-                      value={greekLetters}
-                      onChange={(event) => setGreekLetters(event.target.value)}
-                      maxLength={8}
-                      placeholder="e.g. ΣΦΕ"
-                      className="font-mono"
-                    />
-                  </div>
-                )}
-                <div className="grid gap-1">
-                  <Label htmlFor="designation">Chapter designation</Label>
-                  <Input
-                    id="designation"
-                    value={designation}
-                    onChange={(event) => setDesignation(event.target.value)}
-                    placeholder="e.g. California Eta"
-                  />
-                </div>
-                <div className="grid gap-1">
-                  <Label htmlFor="school-short">School (short)</Label>
-                  <Input
-                    id="school-short"
-                    value={schoolShort}
-                    onChange={(event) => setSchoolShort(event.target.value)}
-                    placeholder="e.g. UCLA"
-                  />
-                </div>
-                <div className="grid gap-1">
-                  <Label htmlFor="founded-year">Founded year</Label>
-                  <Input
-                    id="founded-year"
-                    type="number"
-                    inputMode="numeric"
-                    value={foundedYear}
-                    onChange={(event) => setFoundedYear(event.target.value)}
-                    placeholder="e.g. 1901"
-                    onBlur={() => reveal.blur("founded")}
-                    aria-invalid={foundedError}
-                    aria-describedby={
-                      foundedError ? "founded-year-error" : undefined
-                    }
-                  />
-                  {foundedError ? (
-                    <p
-                      id="founded-year-error"
-                      className="text-xs text-destructive"
-                    >
-                      {foundedCleared
-                        ? "A founded year can't be removed once saved. "
-                        : null}
-                      Enter a year between {FOUNDED_YEAR_MIN} and{" "}
-                      {latestFoundedYear()}.
-                    </p>
-                  ) : null}
-                </div>
-              </div>
+              {lettersHidden ? null : (
+                <SettingsTextField
+                  id="greek-letters"
+                  label="Greek letters"
+                  value={storedIdentity.greekLetters}
+                  maxLength={8}
+                  placeholder="e.g. ΣΦΕ"
+                  inputClassName="font-mono"
+                  allowBlank
+                  disabled={!canManage}
+                  onSave={saveIdentityField("greekLetters")}
+                />
+              )}
+              <SettingsTextField
+                id="designation"
+                label="Chapter designation"
+                value={storedIdentity.designation}
+                placeholder="e.g. California Eta"
+                allowBlank
+                disabled={!canManage}
+                onSave={saveIdentityField("designation")}
+              />
+              <SettingsTextField
+                id="school-short"
+                label="School (short)"
+                value={storedIdentity.schoolShort}
+                placeholder="e.g. UCLA"
+                allowBlank
+                disabled={!canManage}
+                onSave={saveIdentityField("schoolShort")}
+              />
+              {/*
+                The wizards' rule, and no clearing a stored year: what's
+                wrong shows under the field once the officer leaves it or
+                presses Enter, and nothing is sent until it's a year.
+              */}
+              <SettingsTextField
+                id="founded-year"
+                label="Founded year"
+                value={storedIdentity.foundedYear}
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="e.g. 1901"
+                allowBlank
+                validate={(next) => foundedYearProblem(next, branding.founded_at)}
+                disabled={!canManage}
+                onSave={saveIdentityField("foundedYear")}
+              />
             </div>
-            <div className="mt-4 flex items-center justify-between gap-3">
-              {manageHint ?? <span />}
-              <Button type="submit" disabled={!canManage || savingConfig}>
-                {savingConfig ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : null}
-                Save identity
-              </Button>
-            </div>
-          </form>
+            {manageHint}
+          </div>
         </ProfileSection>
       </>,
     );
@@ -505,9 +328,7 @@ export function SettingsOrgTab({
               </span>
             </>
           }
-          hint={
-            <>{current.description} Sets defaults for modules and vocabulary.</>
-          }
+          hint={CHAPTER_TAB_COPY.typeHint(current)}
         >
           <div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -579,70 +400,34 @@ export function SettingsOrgTab({
         <ProfileSection
           id="settings-vocabulary"
           title="Vocabulary"
-          hint={<>Defaults follow the {current.short} archetype.</>}
+          hint={CHAPTER_TAB_COPY.vocabularyHint(current)}
         >
-          <form onSubmit={saveVocabulary}>
+          <div className="space-y-4">
             <div className="grid gap-3 md:grid-cols-2">
-              <div className="grid gap-1">
-                <Label htmlFor="vocab-recruitment">Recruitment process</Label>
-                <Input
-                  id="vocab-recruitment"
-                  value={recruitment}
-                  onChange={(event) => setRecruitment(event.target.value)}
-                  placeholder={current.recruitmentLanguage}
-                />
-              </div>
-              <div className="grid gap-1">
-                <Label htmlFor="vocab-pledge">New member term</Label>
-                <Input
-                  id="vocab-pledge"
-                  value={pledge}
-                  onChange={(event) => setPledge(event.target.value)}
-                  placeholder={current.pledgeLanguage}
-                />
-              </div>
-              <div className="grid gap-1">
-                <Label htmlFor="vocab-class">Cohort label</Label>
-                <Input
-                  id="vocab-class"
-                  value={cohort}
-                  onChange={(event) => setCohort(event.target.value)}
-                  placeholder={current.classLanguage}
-                />
-              </div>
-              <div className="grid gap-1">
-                <Label htmlFor="vocab-order">Member order number</Label>
-                <Input
-                  id="vocab-order"
-                  value={order}
-                  onChange={(event) => setOrder(event.target.value)}
-                  placeholder={current.orderLanguage}
-                />
-              </div>
-              <div className="grid gap-1">
-                {/*
-                What the chapter calls a tier of roles (#4068 decision 5):
-                Roles reads it in its headings and buttons.
+              {/*
+                The tier word is what the chapter calls a tier of roles
+                (#4068 decision 5): Roles reads it in its headings and buttons.
+                A word cleared goes as "", and the type's word comes back.
               */}
-                <Label htmlFor="vocab-tier">Role tier</Label>
-                <Input
-                  id="vocab-tier"
-                  value={tier}
-                  onChange={(event) => setTier(event.target.value)}
-                  placeholder={DEFAULT_TIER_WORD}
+              {CHAPTER_VOCABULARY_FIELDS.map((field) => (
+                <SettingsTextField
+                  key={field.key}
+                  id={`vocab-${field.key}`}
+                  label={field.label}
+                  value={storedWords[field.key]}
+                  placeholder={field.placeholder(current)}
+                  allowBlank
+                  disabled={!canManage}
+                  onSave={(next) =>
+                    onPatchConfig(
+                      chapterVocabularyFieldPatch(field.key, next),
+                    )
+                  }
                 />
-              </div>
+              ))}
             </div>
-            <div className="mt-4 flex items-center justify-between gap-3">
-              {manageHint ?? <span />}
-              <Button type="submit" disabled={!canManage || savingConfig}>
-                {savingConfig ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : null}
-                Save vocabulary
-              </Button>
-            </div>
-          </form>
+            {manageHint}
+          </div>
         </ProfileSection>
       </>,
     );
@@ -650,69 +435,42 @@ export function SettingsOrgTab({
     content = (
       <div className="space-y-8">
         <section id="settings-chapter-profile" aria-label="Chapter profile">
-          <form onSubmit={saveProfile}>
-            <div className="space-y-4">
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="grid gap-1">
-                  <Label htmlFor="chapter-name">Chapter name</Label>
-                  <Input
-                    id="chapter-name"
-                    maxLength={CHAPTER_NAME_MAX_LENGTH}
-                    value={profileDraft.name}
-                    onChange={(event) =>
-                      setProfileDraft((prev) => ({
-                        ...prev,
-                        name: event.target.value,
-                      }))
-                    }
-                  />
-                </div>
-                <div className="grid gap-1">
-                  <Label htmlFor="chapter-university">University</Label>
-                  <Input
-                    id="chapter-university"
-                    maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
-                    value={profileDraft.university}
-                    onChange={(event) =>
-                      setProfileDraft((prev) => ({
-                        ...prev,
-                        university: event.target.value,
-                      }))
-                    }
-                  />
-                </div>
-              </div>
-              <div className="grid gap-1">
-                <Label htmlFor="chapter-donation">
-                  Donation link (optional)
-                </Label>
-                <Input
-                  id="chapter-donation"
-                  type="url"
-                  value={profileDraft.donation_url}
-                  onChange={(event) =>
-                    setProfileDraft((prev) => ({
-                      ...prev,
-                      donation_url: event.target.value,
-                    }))
-                  }
-                  placeholder="https://give.youruniversity.edu/..."
-                />
-              </div>
+          <div className="space-y-4">
+            <div className="grid gap-3 md:grid-cols-2">
+              <SettingsTextField
+                id="chapter-name"
+                label="Chapter name"
+                value={profile.name}
+                maxLength={CHAPTER_NAME_MAX_LENGTH}
+                disabled={!canEditProfile}
+                onSave={(next) => onSaveProfileField("name", next)}
+              />
+              <SettingsTextField
+                id="chapter-university"
+                label="University"
+                value={profile.university}
+                maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
+                disabled={!canEditProfile}
+                onSave={(next) => onSaveProfileField("university", next)}
+              />
             </div>
-            <div className="mt-4 flex items-center justify-between gap-3">
-              {profileHint ?? <span />}
-              <Button
-                type="submit"
-                disabled={!canEditProfile || savingProfile || !profileChanged}
-              >
-                {savingProfile ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : null}
-                Save profile
-              </Button>
-            </div>
-          </form>
+            {/*
+              A cleared link puts the saved one back: the API reads an empty
+              link as an invalid URL and has no way to clear one
+              (`chapterProfileSaveBody`).
+            */}
+            <SettingsTextField
+              id="chapter-donation"
+              label="Donation link (optional)"
+              type="url"
+              value={profile.donation_url}
+              placeholder="https://give.youruniversity.edu/..."
+              className="max-w-none"
+              disabled={!canEditProfile}
+              onSave={(next) => onSaveProfileField("donation_url", next)}
+            />
+            {profileHint}
+          </div>
         </section>
 
         <SettingsGroup heading="Look" footnote={CHAPTER_LOOK_FOOTNOTE}>
@@ -758,7 +516,7 @@ export function SettingsOrgTab({
           <SettingsRow
             icon={Type}
             label="Vocabulary"
-            value={vocabularyCustom ? "Custom" : "Defaults"}
+            value={chapterVocabularyValue(vocabulary, current.key)}
             id={`chapter-row-vocabulary`}
             href={pageHref("vocabulary")}
           />
@@ -781,14 +539,18 @@ export function SettingsOrgTab({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              Switch to{" "}
-              {pendingArchetype ? getArchetype(pendingArchetype).label : ""}?
+              {pendingArchetype
+                ? CHAPTER_TAB_COPY.typeConfirmTitle(
+                    getArchetype(pendingArchetype),
+                  )
+                : null}
             </DialogTitle>
             <DialogDescription>
-              This resets modules and vocabulary to{" "}
-              {pendingArchetype ? getArchetype(pendingArchetype).short : ""}{" "}
-              defaults. Your chapter identity, branding, and custom fields are
-              kept. An entry is written to the audit log.
+              {pendingArchetype
+                ? CHAPTER_TAB_COPY.typeConfirmBody(
+                    getArchetype(pendingArchetype),
+                  )
+                : null}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -798,11 +560,11 @@ export function SettingsOrgTab({
             >
               Cancel
             </Button>
-            <Button onClick={confirmArchetypeSwitch} disabled={savingConfig}>
-              {savingConfig ? (
+            <Button onClick={confirmArchetypeSwitch} disabled={switchingType}>
+              {switchingType ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : null}
-              Switch archetype
+              {CHAPTER_TAB_COPY.typeConfirmAction}
             </Button>
           </DialogFooter>
         </DialogContent>

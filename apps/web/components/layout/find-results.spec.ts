@@ -76,6 +76,20 @@ describe("buildFindResults", () => {
     });
   });
 
+  it("opens a member's own page in the Directory (#6046)", () => {
+    const results = buildFindResults({
+      query: "ada",
+      filter: "All",
+      channels: [],
+      payload: {
+        members: [{ user_id: "u-1", display_name: "Ada Lovelace" }],
+      },
+      now: NOW,
+    });
+    const member = results.find((result) => result.group === "Members");
+    expect(member?.href).toBe("/members?member=u-1");
+  });
+
   it("dates an event with its start", () => {
     const [hit] = buildFindResults({
       query: "cabinet",
@@ -94,6 +108,8 @@ describe("buildFindResults", () => {
     });
     expect(hit!.group).toBe("Events");
     expect(hit!.hint).toMatch(/^Monday, November 9 · 7:00\sPM$/);
+    // The row opens the event itself (#6043).
+    expect(hit!.href).toBe("/events?event=e1");
   });
 });
 
@@ -125,5 +141,11 @@ describe("backworkHint", () => {
       ),
     ).toBe("101");
     expect(backworkHint({}, codes, NOW)).toBeUndefined();
+  });
+
+  it("writes the department code once when the number repeats it (#5580)", () => {
+    expect(
+      backworkHint({ department_id: "d1", course_number: "COGS 101" }, codes, NOW),
+    ).toBe("COGS 101");
   });
 });

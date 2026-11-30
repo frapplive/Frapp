@@ -54,6 +54,7 @@ const claimMutate = vi.fn();
 let claimPending = false;
 const assignMutate = vi.fn();
 const deleteMutate = vi.fn();
+const updateMutate = vi.fn();
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -70,6 +71,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useClaimOpenTask: () => ({ mutate: claimMutate, isPending: claimPending }),
   useAssignOpenTask: () => ({ mutate: assignMutate, isPending: false }),
   useDeleteOpenTask: () => ({ mutate: deleteMutate, isPending: false }),
+  useUpdateOpenTask: () => ({ mutate: updateMutate, isPending: false }),
 }));
 vi.mock("@/lib/chapter-branding", () => ({
   useChapterBranding: () => ({ accent: "#DDB844" }),
@@ -81,6 +83,13 @@ vi.mock("@/components/tasks/open-task-picker", async () => {
   return {
     OpenTaskAssignPicker: (props: object) =>
       createElement("OpenTaskAssignPicker", props),
+  };
+});
+vi.mock("@/components/tasks/open-task-who-picker", async () => {
+  const { createElement } = await import("react");
+  return {
+    OpenTaskWhoPicker: (props: object) =>
+      createElement("OpenTaskWhoPicker", props),
   };
 });
 vi.mock("@/lib/haptics", () => ({ successHaptic: () => undefined }));
@@ -129,7 +138,7 @@ afterEach(() => {
 });
 
 describe("A task up for grabs, on its own screen (#5570)", () => {
-  it("draws the posting: title, chip, facts, who can claim, notes; back to Tasks", () => {
+  it("draws the posting: title, chip, facts, who can claim, notes; back to Activity", () => {
     const tree = render();
     const text = screenText(tree);
     expect(text).toContain("Drive the van");
@@ -138,7 +147,7 @@ describe("A task up for grabs, on its own screen (#5570)", () => {
     expect(text).toContain("2 steps");
     expect(text).toContain("Someone in Philanthropy");
     expect(text).toContain("Pick up at the house at 9.");
-    expectBackRow(tree, "Tasks", "/tasks");
+    expectBackRow(tree, "Activity", "/activity");
     act(() => tree.unmount());
   });
 
@@ -219,7 +228,7 @@ describe("A task up for grabs, on its own screen (#5570)", () => {
     expect(announce).toHaveBeenCalledWith("Assigned to Sam Rivera.");
     announce.mockRestore();
     expect(router.dismissTo).toHaveBeenCalledWith({
-      pathname: "/tasks",
+      pathname: "/activity",
       params: { assigned: "user-3" },
     });
 
@@ -233,8 +242,61 @@ describe("A task up for grabs, on its own screen (#5570)", () => {
     expect(deleteMutate).toHaveBeenCalledWith("open-1", expect.anything());
     vi.mocked(router.dismissTo).mockClear();
     act(() => (deleteMutate.mock.calls[0]![1] as MutateOptions).onSuccess?.());
-    expect(router.dismissTo).toHaveBeenCalledWith("/tasks");
+    expect(router.dismissTo).toHaveBeenCalledWith("/activity");
     alert.mockRestore();
+    act(() => tree.unmount());
+  });
+
+  it("lets an officer change who can claim it, or hand it over from there (#6302)", () => {
+    permissions = ["tasks:manage", "members:view"];
+    const tree = render();
+    const row = tree.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        typeof node.props.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.startsWith(
+          `${TASK_AUDIENCE_COPY.whoCanClaim}: `,
+        ) &&
+        typeof node.props.onPress === "function",
+    )[0]!;
+    act(() => row.props.onPress());
+    const whoPicker = () =>
+      tree.root.findByType(
+        "OpenTaskWhoPicker" as unknown as React.ComponentType,
+      );
+
+    act(() =>
+      whoPicker().props.onEdit({ kind: "scope", claimScope: { role_id: "r-1" } }),
+    );
+    expect(updateMutate).toHaveBeenCalledWith(
+      { id: "open-1", body: { claim_scope: { role_id: "r-1" } } },
+      expect.anything(),
+    );
+
+    act(() => whoPicker().props.onEdit({ kind: "each" }));
+    expect(screenText(tree)).toContain(TASK_AUDIENCE_COPY.postingTakesOne);
+
+    act(() => whoPicker().props.onEdit({ kind: "assign", userId: "user-3" }));
+    expect(assignMutate).toHaveBeenCalledWith(
+      { id: "open-1", assigneeId: "user-3" },
+      expect.anything(),
+    );
+    act(() => tree.unmount());
+  });
+
+  it("keeps Who can claim plain text for a member (#6302)", () => {
+    permissions = ["members:view"];
+    const tree = render();
+    expect(screenText(tree)).toContain(TASK_AUDIENCE_COPY.whoCanClaim);
+    expect(
+      tree.root.findAll(
+        (node) =>
+          typeof node.props.accessibilityLabel === "string" &&
+          node.props.accessibilityLabel.startsWith(
+            `${TASK_AUDIENCE_COPY.whoCanClaim}: `,
+          ),
+      ),
+    ).toHaveLength(0);
     act(() => tree.unmount());
   });
 

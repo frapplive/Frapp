@@ -6,6 +6,7 @@ import {
   toLibraryDocuments,
 } from "@repo/hooks/document-library";
 import {
+  documentActionsHint,
   documentMeta,
   documentOpenHint,
   selectDocumentFolders,
@@ -78,6 +79,8 @@ describe("selectDocuments", () => {
         storage_path: "chapters/c/documents/x/bylaws.pdf",
         pinned_at: "2026-11-11T00:00:00.000Z",
         drive_file_id: null,
+        drive_url: null,
+        drive_link_status: null,
         meeting_id: null,
         minutes: null,
       },
@@ -120,6 +123,37 @@ describe("selectDocuments", () => {
         { id: "d-2", title: "Fine" },
       ]),
     ).toHaveLength(1);
+  });
+
+  it("keeps a Drive file's page in Google Drive (#6055)", () => {
+    const [doc] = selectDocuments([
+      {
+        id: "d-1",
+        title: "Brother info",
+        drive_file_id: "g-1",
+        drive_url: "https://docs.google.com/spreadsheets/d/g-1/edit",
+      },
+    ]);
+    expect(doc!.drive_url).toBe(
+      "https://docs.google.com/spreadsheets/d/g-1/edit",
+    );
+  });
+
+  it("keeps the Drive folder a synced folder came from", () => {
+    expect(
+      selectDocumentFolders([
+        { id: "f-1", name: "Chapter files", drive_folder_id: "drive-1" },
+        { id: "f-2", name: "Bylaws", drive_folder_id: null },
+      ]),
+    ).toEqual([
+      { id: "f-2", name: "Bylaws", pinned_at: null },
+      {
+        id: "f-1",
+        name: "Chapter files",
+        pinned_at: null,
+        drive_folder_id: "drive-1",
+      },
+    ]);
   });
 
   it("returns an empty list for an absent payload", () => {
@@ -302,5 +336,28 @@ describe("selectDownloadUrl", () => {
     expect(selectDownloadUrl(undefined)).toBeNull();
     expect(selectDownloadUrl({ id: "d-1" })).toBeNull();
     expect(selectDownloadUrl({ downloadUrl: "" })).toBeNull();
+  });
+});
+
+describe("documentActionsHint (#5563)", () => {
+  const none = {
+    canPin: false,
+    canRename: false,
+    canMove: false,
+    canDelete: false,
+  };
+  it("says what the long-press sheet holds, in its order", () => {
+    expect(documentActionsHint(none)).toBe("Star or unstar");
+    expect(
+      documentActionsHint({ ...none, canRename: true, canMove: true }),
+    ).toBe("Star, rename or move");
+    expect(
+      documentActionsHint({
+        canPin: true,
+        canRename: true,
+        canMove: true,
+        canDelete: true,
+      }),
+    ).toBe("Star, pin, rename, move or delete");
   });
 });

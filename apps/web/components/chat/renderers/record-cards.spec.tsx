@@ -118,6 +118,19 @@ describe("SystemAuditCard", () => {
     expect(screen.queryByText(/officer/)).not.toBeInTheDocument();
   });
 
+  it("shows the full date and time when its time is hovered (#6325)", () => {
+    const msg = {
+      ...message("system_audit", AUDIT),
+      created_at: new Date(2026, 7, 16, 17, 9).toISOString(),
+    };
+    const { container } = render(
+      <SystemAuditCard message={msg} nameFor={nameFor} />,
+    );
+    const time = container.querySelector("time")!;
+    expect(time.title).toMatch(/\d{4}/);
+    expect(time.title).toContain(time.textContent!.trim());
+  });
+
   it("names the system Frapp and an unknown member by the fallback", () => {
     const { unmount } = render(
       <SystemAuditCard

@@ -79,6 +79,12 @@ function isBaseKey(filters: Filters) {
 /** The filters the component committed, newest last. */
 const committedFilters: Array<Filters> = [];
 
+vi.mock("next/navigation", async () => ({
+  useSearchParams: (await import("@/tests/address-search-params"))
+    .useAddressSearchParams,
+}));
+beforeEach(() => window.history.replaceState(null, "", "/members?tab=alumni"));
+
 vi.mock("@repo/hooks", () => ({
   useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
   // The List/Grid pick is kept per viewer (#4175).
@@ -132,6 +138,8 @@ function lastCommitted() {
 
 /** Type all three filters and commit them, moving the query onto a new key. */
 async function applyFilters(user: ReturnType<typeof userEvent.setup>) {
+  // The form waits behind the header's Filter button (#5577).
+  await user.click(screen.getByRole("button", { name: "Filter alumni" }));
   await user.type(screen.getByLabelText("Graduation year"), "2018");
   await user.type(screen.getByLabelText("City"), "Austin");
   await user.type(screen.getByLabelText("Company"), "Analytical Engines");

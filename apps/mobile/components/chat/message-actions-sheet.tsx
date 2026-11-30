@@ -6,6 +6,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { CHAT_TIMEOUT_COPY } from "@repo/chat-core/chat-timeout";
+import type { TimeoutSheetTarget } from "./timeout-member-sheet";
 import {
   AccessibilityInfo,
   Alert,
@@ -39,6 +41,7 @@ import {
   useSheetVisit,
   SHEET_STACK_BEHAVIOR,
   type GuardedSheetHandle,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import * as Clipboard from "expo-clipboard";
 import { useChapterBranding } from "@/lib/chapter-branding";
@@ -245,6 +248,11 @@ export interface MessageActionsTarget {
   canReport: boolean;
   /** `users.id` to block; `null` when the sender is not blockable. */
   blockUserId: string | null;
+  /**
+   * Time out (#6006): the sender, where the viewer holds `members:timeout`
+   * and this is a channel (`canTimeOutSender`). Absent draws no row.
+   */
+  timeOut?: TimeoutSheetTarget | null;
   /** Resolved display name, or `null` when the roster cannot name them. */
   senderName: string | null;
   /**
@@ -352,6 +360,8 @@ export interface MessageActionsSheetProps {
   onDelete?: (messageId: string) => void;
   /** Put `@Sender` in the composer's draft. */
   onMention?: (messageId: string) => void;
+  /** Opens the timeout sheet on the sender (#6006). */
+  onTimeOut?: (target: TimeoutSheetTarget) => void;
   /** Mark the channel unread from this message on (#3723). */
   onMarkUnread?: (messageId: string) => void;
   /**
@@ -390,6 +400,7 @@ export const MessageActionsSheet = forwardRef<
     onEdit,
     onDelete,
     onMention,
+    onTimeOut,
     onMarkUnread,
     onReact,
     onUnreact,
@@ -406,6 +417,7 @@ export const MessageActionsSheet = forwardRef<
   const danger = tokens.color.semantic.destructive;
   const dangerText = tokens.color.semantic.destructiveText;
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const { height: windowHeight } = useWindowDimensions();
   const menuSnapPoints = [height ?? messageMenuHeight(windowHeight, null)];
   const menuRef = useRef<BottomSheetModal>(null);
@@ -712,6 +724,7 @@ export const MessageActionsSheet = forwardRef<
       <BottomSheetModal
         ref={menuRef}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         // The keyboard's height and no taller (#5479): one detent, no
         // over-drag, and the rows scroll in the sheet-aware scroll view, its
         // direct child (`spec/ui/mobile/patterns.md` § Bottom sheets).
@@ -937,8 +950,21 @@ export const MessageActionsSheet = forwardRef<
               </View>
             </View>
           ) : null}
-          {target?.canReport || target?.canDelete ? (
+          {target?.canReport ||
+          target?.canDelete ||
+          (target?.timeOut && onTimeOut) ? (
             <ListSection>
+              {target.timeOut && onTimeOut ? (
+                <ListRow
+                  label={CHAT_TIMEOUT_COPY.action}
+                  action
+                  onPress={() => {
+                    const timeOut = target.timeOut;
+                    menuRef.current?.dismiss();
+                    if (timeOut) onTimeOut(timeOut);
+                  }}
+                />
+              ) : null}
               {target.canReport ? (
                 <ListRow
                   label={REPORT_FORM_TITLE}
@@ -963,6 +989,7 @@ export const MessageActionsSheet = forwardRef<
       <BottomSheetModal
         ref={reportRef}
         stackBehavior="replace"
+        topInset={sheetTopInset}
         enableDynamicSizing={false}
         snapPoints={REPORT_SNAP_POINTS}
         keyboardBehavior="interactive"

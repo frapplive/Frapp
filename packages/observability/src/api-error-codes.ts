@@ -38,6 +38,9 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   // these is a client sending what its own validation should have stopped,
   // or contract drift between a shipped build and the API.
   "request.validation_failed",
+  // The roll call (#6288) never offers an officer their own row's tick: the
+  // host checks themselves in from the check-in card.
+  "attendance.roll_call.self",
   // A chapter's role or tier write holding a `council:` key (#5933,
   // `school-layer.md` § 4.2 rule 3). A chapter's catalog never offers one,
   // so only a client sending a string it typed itself meets it.
@@ -72,6 +75,10 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   // A recording upload without the officer's "the room was told" (#712).
   // The upload step can't be submitted without it.
   "meeting.recording_notice_required",
+  // Make an action item a task (#6062) on minutes not posted, or on an item
+  // of only punctuation: the row never offers either.
+  "meeting.action_item.not_posted",
+  "meeting.action_item.empty",
 ] as const;
 
 export const MEMBER_CAUSED_ERROR_CODES = [
@@ -133,6 +140,9 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // refetches and shows the live link or the chapter.
   "invite.still_live",
   "invite.already_member",
+  // The join stopped to ask whether the person is already in the chapter
+  // under another account (#5775); the card shows "Already a member?".
+  "invite.possible_existing_member",
   // An officer named a role so it reads as @everyone (#4191) or @here.
   "role.everyone_name",
   // A tier reorder that would lift New members or Alumni above Everyone
@@ -157,6 +167,10 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "role.assign_out_of_reach",
   "role.assign_permission_not_held",
   "chat.since_not_found",
+  // A send, reaction or other channel write while an officer has the member
+  // timed out (#6006). A state the member is in, which the composer answers
+  // with its "You're timed out until …" banner.
+  "chat.timed_out",
   // An AI route while `AI_ENABLED` is off on the server (#4310, and
   // `AiEnabledGuard`, ADR-28). A state the deployment is in, and how a
   // client learns to hide its AI entry points.
@@ -187,6 +201,10 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "ai.suggestion.decided",
   "ai.suggestion.accepting",
   "ai.suggestion.incomplete",
+  // Make an action item a task (#6062): the minutes were edited since they
+  // were read, or another officer made it a task at the same moment.
+  "meeting.action_item.changed",
+  "meeting.action_item.already_task",
   // Add to next meeting's agenda (#5790) on a suggestion that isn't a task
   // from minutes (only an old or hand-made request), or from minutes whose
   // meeting was deleted since (the menu offers it; the refusal says why).
@@ -263,6 +281,23 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // of one already counted.
   "attendance.check_in.window_closed",
   "attendance.already_checked_in",
+  // The roll call (#6288): a tick before check-in opens (a clock that ran
+  // ahead), a member whose roles changed since the roster was read, and an
+  // untick after check-in closed or of a row another officer has changed.
+  "attendance.roll_call.not_open",
+  "attendance.roll_call.has_row",
+  "attendance.roll_call.not_invited",
+  "attendance.roll_call.closed",
+  "attendance.roll_call.not_undoable",
+  // A check-in, code screen or hand mark on an event that takes no
+  // attendance (#6098): one on the calendar only, or one whose time isn't
+  // set yet. The member did nothing wrong; the event says why.
+  "attendance.calendar_only",
+  "attendance.time_tbd",
+  // A picked Drive folder with files in it (#5583): Google lets a picker
+  // sign-in share only the folder, not what's inside, so the officer shares
+  // it with Frapp's address in Drive and the panel connects once they have.
+  "google_drive.share_by_hand",
 ] as const;
 
 export type ClientContractErrorCode =

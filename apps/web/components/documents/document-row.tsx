@@ -1,14 +1,26 @@
 "use client";
 
-import { Download, Loader2, Trash2, Users } from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  Download,
+  FileUp,
+  FolderInput,
+  Loader2,
+  Pencil,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { formatDay, formatWeekdayDay } from "@repo/formatting";
 import { memberAvatarTint, useMyPermissions } from "@repo/hooks";
 import { can } from "@repo/validation";
 import {
   effectiveLine,
+  driveLink,
   isDriveCopy,
   isMinutesDocument,
+  MOVE_DOCUMENT_TITLE,
   minutesDocumentFacts,
+  RENAME_IN_DRIVE_LABEL,
   uploadedLine,
 } from "@repo/hooks/document-library";
 import { IconButton } from "@/components/ui/icon-button";
@@ -17,6 +29,7 @@ import { Can } from "@/components/shared/can";
 import { RowMenu, type RowMenuEntry } from "@/components/shared/row-menu";
 import {
   DocumentsGlyph,
+  DriveGlyph,
   PinGlyph,
   StarGlyph,
 } from "@/components/documents/resources-glyphs";
@@ -25,6 +38,7 @@ import { OPEN_DOCUMENT_ATTRIBUTE } from "@/components/documents/document-viewer"
 import { KEEP_FOCUS_ATTRIBUTE } from "@/components/documents/use-keep-focus";
 import { LimitedMark } from "@/components/documents/document-access";
 import { useDocumentDownload } from "@/components/documents/use-document-download";
+import { useDocumentNewVersion } from "@/components/documents/use-document-new-version";
 import type { SubscriptionGate } from "@/components/shared/subscription-gate";
 import type { ChapterDocument } from "@/components/documents/document-types";
 import { cn } from "@/lib/utils";
@@ -121,20 +135,55 @@ function FolderHueTile({ hue, minutes }: { hue: string; minutes: boolean }) {
  * shows files rather than a strip of icons per file. Hidden by opacity, not
  * `invisible`, so Tab still reaches them and their focus brings them up;
  * `pointer-events-none` keeps a click at the end of a row from landing on a
- * control nobody can see. A touch screen has no hover, so there the same
- * actions sit behind one More button (`useRowActions` through `RowMenu`), as
- * Drive's and Dropbox's touch layouts put them. The same list opens on a
+ * control nobody can see. The row's More button (`useRowActions` through
+ * `RowMenu`) ends them, holding everything including what has no icon of its
+ * own (Rename, Move to folder, #5563), as Drive's row ends in its ⋮. A touch
+ * screen has no hover, so there the More button alone stays in sight, as
+ * Drive's and Dropbox's touch layouts put it. The same list opens on a
  * right-click or a long-press anywhere on the row.
  */
 const ROW_CONTROLS_CLASS = [
-  "shrink-0 pointer-coarse:hidden",
+  "shrink-0",
   "pointer-fine:absolute pointer-fine:inset-y-0 pointer-fine:right-0 pointer-fine:bg-card-hover pointer-fine:pl-2",
   "pointer-fine:pointer-events-none pointer-fine:opacity-0",
   "pointer-fine:group-hover/row:pointer-events-auto pointer-fine:group-hover/row:opacity-100",
   "pointer-fine:group-focus-within/row:pointer-events-auto pointer-fine:group-focus-within/row:opacity-100",
 ].join(" ");
 
-export function DocumentRow({
+type DocumentRowProps = Omit<
+  Parameters<typeof DocumentRowView>[0],
+  "newVersion"
+> & {
+  /**
+   * The member may upload a new version of this file (#6055), as the page
+   * decides once (`mayUploadNewVersion`): its uploader or a documents
+   * manager, while they hold upload or manage. Never a Drive file or
+   * minutes. Absent rather than offered and refused.
+   */
+  canUploadVersion?: boolean;
+};
+
+/**
+ * One file in the list. Only a row that offers Upload a new version mounts
+ * its picker and mutations, so a Drive file, minutes, or a member who may
+ * not carries none of it.
+ */
+export function DocumentRow({ canUploadVersion, ...props }: DocumentRowProps) {
+  return canUploadVersion ? (
+    <DocumentRowWithNewVersion {...props} />
+  ) : (
+    <DocumentRowView {...props} />
+  );
+}
+
+function DocumentRowWithNewVersion(
+  props: Omit<DocumentRowProps, "canUploadVersion">,
+) {
+  const newVersion = useDocumentNewVersion(props.doc);
+  return <DocumentRowView {...props} newVersion={newVersion} />;
+}
+
+function DocumentRowView({
   doc,
   uploader,
   hue,
@@ -148,6 +197,9 @@ export function DocumentRow({
   onTogglePin,
   limited = false,
   onSetAccess,
+  newVersion,
+  onRename,
+  onMove,
 }: {
   doc: ChapterDocument;
   /** Who uploaded it, when the roster can name them (#3852). */
@@ -169,6 +221,12 @@ export function DocumentRow({
   limited?: boolean;
   /** Opens Who can see; absent for a member who may not set it. */
   onSetAccess?: (doc: ChapterDocument) => void;
+  /** Upload a new version (#6055), with its hidden picker; absent when not offered. */
+  newVersion?: ReturnType<typeof useDocumentNewVersion>;
+  /** Opens Rename (#5563); absent for a member who may not rename it here. */
+  onRename?: (doc: ChapterDocument) => void;
+  /** Opens Move to folder (#5563); absent for a member who may not move it. */
+  onMove?: (doc: ChapterDocument) => void;
 }) {
   const facts = documentFacts(doc, uploader);
   const pinned = !!doc.pinned_at;
@@ -182,6 +240,9 @@ export function DocumentRow({
     onToggleStar,
     onTogglePin,
     onSetAccess,
+    newVersion,
+    onRename,
+    onMove,
   });
   return (
     /*
@@ -197,7 +258,7 @@ export function DocumentRow({
     */
     <RowMenu entries={entries} label={`More for ${doc.title}`}>
       {(menuButton) => (
-        <li className="group/row relative flex min-h-11 items-center gap-2 py-1 transition-colors hover:bg-card-hover focus-within:bg-card-hover">
+        <li className="group group/row relative flex min-h-11 items-center gap-2 py-1 transition-colors hover:bg-card-hover focus-within:bg-card-hover">
           {/*
         The tile and both lines are one button that opens the document
         (#3849), so the whole name is the target, not a word in it.
@@ -216,6 +277,14 @@ export function DocumentRow({
               <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
                 <span className="truncate">{doc.title}</span>
                 {limited ? <LimitedMark className="text-muted" /> : null}
+                {/*
+              Drive's mark on a synced file (#6055): its working copy is in
+              Drive, so that is where it is edited. The facts line says
+              "From Google Drive" for a screen reader.
+            */}
+                {isDriveCopy(doc) ? (
+                  <DriveGlyph className="h-3.5 w-3.5 shrink-0" />
+                ) : null}
                 {/*
               A star or pin stays in sight while the controls are away, as
               Drive's starred mark does: a mark is the file's state, not an
@@ -258,15 +327,11 @@ export function DocumentRow({
             onToggleStar={onToggleStar}
             onTogglePin={onTogglePin}
             onSetAccess={onSetAccess}
+            newVersion={newVersion}
+            menuButton={menuButton}
             className={ROW_CONTROLS_CLASS}
           />
-          {/*
-        Touch only: with a mouse the hover controls above are the visible
-        door, and the right-click menu holds the same list.
-      */}
-          <span className="hidden shrink-0 pointer-coarse:inline-flex">
-            {menuButton}
-          </span>
+          {newVersion?.input}
         </li>
       )}
     </RowMenu>
@@ -278,10 +343,11 @@ const StarOnIcon = () => <StarGlyph className="h-4 w-4" active />;
 const StarOffIcon = () => <StarGlyph className="h-4 w-4" active={false} />;
 const PinOnIcon = () => <PinGlyph className="h-4 w-4" active />;
 const PinOffIcon = () => <PinGlyph className="h-4 w-4" active={false} />;
+const DriveMenuIcon = () => <DriveGlyph className="h-4 w-4" />;
 
 /**
- * The row's actions as one menu (#5576): Star, Pin, Who can see, Download
- * and Delete, under the same names and gates as the hover controls. Opened
+ * The row's actions as one menu (#5576): Star, Pin, Who can see, Open in Google Drive, Download,
+ * Upload a new version and Delete, under the same names and gates as the hover controls. Opened
  * from the touch More button, or a right-click or long-press on the row.
  */
 function useRowActions({
@@ -294,7 +360,13 @@ function useRowActions({
   onToggleStar,
   onTogglePin,
   onSetAccess,
-}: Omit<Parameters<typeof DocumentControls>[0], "className">): RowMenuEntry[] {
+  newVersion,
+  onRename,
+  onMove,
+}: Omit<Parameters<typeof DocumentControls>[0], "className" | "menuButton"> & {
+  onRename?: (doc: ChapterDocument) => void;
+  onMove?: (doc: ChapterDocument) => void;
+}): RowMenuEntry[] {
   const { download, fetchingId } = useDocumentDownload();
   const permissions = useMyPermissions().data?.permissions;
   const canManage = !!permissions && can("chapter_docs:manage", permissions);
@@ -337,9 +409,57 @@ function useRowActions({
       onSelect: () => onSetAccess(doc),
     });
   }
+  // Rename and Move to folder (#5563), as Drive's menu has them, for its
+  // uploader or whoever manages documents (`useDocumentRefile`). A Drive
+  // file takes its name from Drive, so its menu says where it is renamed and
+  // opens it there, as a synced folder's edit says it.
+  const drive = driveLink(doc);
+  if (onRename) {
+    entries.push({
+      type: "item",
+      key: "rename",
+      label: "Rename",
+      icon: Pencil,
+      disabled: !gate.allowed,
+      describedBy,
+      title,
+      onSelect: () => onRename(doc),
+    });
+  } else if (drive) {
+    entries.push({
+      type: "item",
+      key: "rename-in-drive",
+      label: RENAME_IN_DRIVE_LABEL,
+      icon: Pencil,
+      href: drive,
+      external: true,
+    });
+  }
+  if (onMove) {
+    entries.push({
+      type: "item",
+      key: "move",
+      label: MOVE_DOCUMENT_TITLE,
+      icon: FolderInput,
+      disabled: !gate.allowed,
+      describedBy,
+      title,
+      onSelect: () => onMove(doc),
+    });
+  }
   // A meeting's minutes (#5949) have no file to save, and are deleted as
   // minutes, from their own page.
   if (isMinutesDocument(doc)) return entries;
+  if (drive) {
+    entries.push({
+      type: "item",
+      key: "drive",
+      label: "Open in Google Drive",
+      icon: DriveMenuIcon,
+      href: drive,
+      external: true,
+    });
+  }
   entries.push({
     type: "item",
     key: "download",
@@ -348,6 +468,19 @@ function useRowActions({
     disabled: fetchingId === doc.id,
     onSelect: () => void download(doc.id),
   });
+  // Opens the system file picker at once, as Drive's and Dropbox's do.
+  if (newVersion) {
+    entries.push({
+      type: "item",
+      key: "new-version",
+      label: "Upload a new version",
+      icon: FileUp,
+      disabled: !gate.allowed || newVersion.busy,
+      describedBy,
+      title,
+      onSelect: newVersion.choose,
+    });
+  }
   // A copy of a Drive file has no Delete (see `DocumentControls`).
   if (canManage && !isDriveCopy(doc)) {
     entries.push({
@@ -366,7 +499,7 @@ function useRowActions({
 }
 
 /**
- * A file's own controls: Star, Pin, Who can see, Download and Delete.
+ * A file's own controls: Star, Pin, Who can see, Open in Google Drive, Download, Upload a new version and Delete.
  */
 function DocumentControls({
   doc,
@@ -378,6 +511,8 @@ function DocumentControls({
   onToggleStar,
   onTogglePin,
   onSetAccess,
+  newVersion,
+  menuButton,
   className,
 }: {
   doc: ChapterDocument;
@@ -389,98 +524,136 @@ function DocumentControls({
   onToggleStar: (doc: ChapterDocument) => void;
   onTogglePin: (doc: ChapterDocument) => void;
   onSetAccess?: (doc: ChapterDocument) => void;
+  /** Upload a new version (#6055); absent for a member who may not. */
+  newVersion?: { choose: () => void; busy: boolean };
+  /** The row's More button, last; the only control a touch screen shows. */
+  menuButton: ReactNode;
   className?: string;
 }) {
   const pinned = !!doc.pinned_at;
+  const drive = driveLink(doc);
   return (
     <div className={cn("flex items-center gap-1", className)}>
-      {/*
+      <div className="flex items-center gap-1 pointer-coarse:hidden">
+        {/*
         Star for everyone, Pin for whoever manages documents (#3934). Each
         stays lit while on, so a pinned or starred row says so in its
         controls rather than in another badge on the meta line. A member
         without `chapter_docs:manage` sees a pinned row's pin as a mark
         only, since they can't change it.
       */}
-      <IconButton
-        label={starred ? `Unstar ${doc.title}` : `Star ${doc.title}`}
-        aria-pressed={starred}
-        className={starred ? "text-accent-text" : undefined}
-        {...{ [KEEP_FOCUS_ATTRIBUTE]: `star:${doc.id}` }}
-        onClick={() => onToggleStar(doc)}
-        {...gate.controlProps()}
-      >
-        <StarGlyph active={starred} />
-      </IconButton>
-      <Can
-        permission="chapter_docs:manage"
-        deniedFallback={
-          pinned ? (
-            <span
-              className="inline-flex h-9 w-9 items-center justify-center text-accent-text"
-              title="Pinned for the chapter"
-            >
-              <PinGlyph className="h-4 w-4" active />
-              <span className="sr-only">Pinned for the chapter</span>
-            </span>
-          ) : null
-        }
-      >
         <IconButton
-          label={
-            pinned
-              ? `Unpin ${doc.title} for the chapter`
-              : `Pin ${doc.title} for the chapter`
-          }
-          aria-pressed={pinned}
-          className={pinned ? "text-accent-text" : undefined}
-          {...{ [KEEP_FOCUS_ATTRIBUTE]: `pin:${doc.id}` }}
-          onClick={() => onTogglePin(doc)}
-          {...gate.controlProps(pinBusy)}
+          label={starred ? `Unstar ${doc.title}` : `Star ${doc.title}`}
+          aria-pressed={starred}
+          className={starred ? "text-accent-text" : undefined}
+          {...{ [KEEP_FOCUS_ATTRIBUTE]: `star:${doc.id}` }}
+          onClick={() => onToggleStar(doc)}
+          {...gate.controlProps()}
         >
-          <PinGlyph active={pinned} />
+          <StarGlyph active={starred} />
         </IconButton>
-      </Can>
-      {/*
+        <Can
+          permission="chapter_docs:manage"
+          deniedFallback={
+            pinned ? (
+              <span
+                className="inline-flex h-9 w-9 items-center justify-center text-accent-text"
+                title="Pinned for the chapter"
+              >
+                <PinGlyph className="h-4 w-4" active />
+                <span className="sr-only">Pinned for the chapter</span>
+              </span>
+            ) : null
+          }
+        >
+          <IconButton
+            label={
+              pinned
+                ? `Unpin ${doc.title} for the chapter`
+                : `Pin ${doc.title} for the chapter`
+            }
+            aria-pressed={pinned}
+            className={pinned ? "text-accent-text" : undefined}
+            {...{ [KEEP_FOCUS_ATTRIBUTE]: `pin:${doc.id}` }}
+            onClick={() => onTogglePin(doc)}
+            {...gate.controlProps(pinBusy)}
+          >
+            <PinGlyph active={pinned} />
+          </IconButton>
+        </Can>
+        {/*
         Who can see (#3642 piece 1), for its uploader and whoever manages
         documents, as Drive puts Share on each file's own row. The page
         decides who gets it, so it is absent rather than refused.
       */}
-      {onSetAccess ? (
-        <IconButton
-          label={`Who can see ${doc.title}`}
-          onClick={() => onSetAccess(doc)}
-          {...gate.controlProps()}
-        >
-          <Users />
-        </IconButton>
-      ) : null}
-      {isMinutesDocument(doc) ? null : (
-        <DownloadButton id={doc.id} title={doc.title} />
-      )}
-      {/*
+        {onSetAccess ? (
+          <IconButton
+            label={`Who can see ${doc.title}`}
+            onClick={() => onSetAccess(doc)}
+            {...gate.controlProps()}
+          >
+            <Users />
+          </IconButton>
+        ) : null}
+        {/*
+        A Drive file opens in Drive (#6055), where its working copy is:
+        an edit there syncs back, and a downloaded copy would not.
+      */}
+        {drive ? (
+          <IconButton label={`Open ${doc.title} in Google Drive`} asChild>
+            <a href={drive} target="_blank" rel="noopener noreferrer">
+              <DriveGlyph />
+            </a>
+          </IconButton>
+        ) : null}
+        {isMinutesDocument(doc) ? null : (
+          <DownloadButton id={doc.id} title={doc.title} />
+        )}
+        {/*
+        Upload a new version (#6055), beside Download: the way back for a
+        file downloaded and changed. The picker opens at once and the file
+        lands on this same row, as Drive's and Dropbox's do.
+      */}
+        {newVersion ? (
+          <IconButton
+            label={`Upload a new version of ${doc.title}`}
+            onClick={newVersion.choose}
+            aria-busy={newVersion.busy}
+            {...gate.controlProps(newVersion.busy)}
+          >
+            {newVersion.busy ? (
+              <Loader2 className="animate-spin" />
+            ) : (
+              <FileUp />
+            )}
+          </IconButton>
+        ) : null}
+        {/*
         A copy of a Drive file (#5157) has no Delete: Drive owns it, the API
         refuses, and the next sync would bring it back. Nor do a meeting's
         minutes (#5949): they are deleted as minutes, from their own page.
       */}
-      <Can permission="chapter_docs:manage">
-        {isDriveCopy(doc) || isMinutesDocument(doc) ? null : (
-          <>
-            {/*
+        <Can permission="chapter_docs:manage">
+          {isDriveCopy(doc) || isMinutesDocument(doc) ? null : (
+            <>
+              {/*
         `DELETE /v1/documents/:id` sits behind the same guard
         as upload, so gating only the upload trigger would
         have the page claim writes are blocked while still
         offering one per row.
       */}
-            <IconButton
-              label={`Delete ${doc.title}`}
-              onClick={() => onDelete(doc)}
-              {...gate.controlProps(deleting)}
-            >
-              <Trash2 />
-            </IconButton>
-          </>
-        )}
-      </Can>
+              <IconButton
+                label={`Delete ${doc.title}`}
+                onClick={() => onDelete(doc)}
+                {...gate.controlProps(deleting)}
+              >
+                <Trash2 />
+              </IconButton>
+            </>
+          )}
+        </Can>
+      </div>
+      {menuButton}
     </div>
   );
 }

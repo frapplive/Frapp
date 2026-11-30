@@ -12,8 +12,10 @@ import { codeOf, statusOf } from "@repo/api-sdk";
 import {
   askForNewLinkCopy,
   deadInviteCopy,
+  EXISTING_MEMBER_COPY,
   joinErrorCopy,
   joinRedeemBody,
+  possibleExistingMemberLine,
   redeemChapterId,
   UNKNOWN_INVITE_COPY,
   useAskForNewLink,
@@ -43,7 +45,9 @@ import {
   ONBOARDING_COLUMN_WIDTH,
   OnboardingPrimaryButton,
 } from "@/components/onboarding/onboarding-primary-button";
+import { OnboardingSecondaryButton } from "@/components/onboarding/onboarding-secondary-button";
 import { TermsLine } from "@/components/onboarding/terms-line";
+import { useOnboardingSignOut } from "@/components/onboarding/signed-in-as";
 import { ErrorState } from "@/components/state-block";
 import { useAuthSession } from "@/lib/auth-session";
 import { useConnection } from "@/lib/connection/use-connection";
@@ -74,6 +78,12 @@ import { tint, typeRole, useFrappTheme } from "@/lib/theme";
  *   leaving the app.
  * - **Signed in.** The card and one Join, pinned in thumb reach. Someone
  *   already in the chapter is told so and offered it instead.
+ * - **Already a member under another account** (#5775). When the join finds
+ *   someone in the chapter with this person's full name or verified address,
+ *   it stops before joining: "Already a member? Sign in with your other
+ *   account", the member's name, **Sign in another way** (signs out and back
+ *   to this card's ways in, the invite kept) and **Join as a new member** for
+ *   a true namesake.
  * - **Dead link** (expired, used, turned off). The card still names the
  *   chapter and its sender, and "Ask Paul for a new link" notifies them by
  *   name. Asking needs an account, so the sender knows who; signed out, the
@@ -148,14 +158,21 @@ export function JoinWithInvite({
   // join, so Join never shows before it presses itself.
   const [busy, setBusy] = useState(() => initialThen === "join");
   const [joinError, setJoinError] = useState<string | null>(null);
+  // "Kamryn Gavin is already a member of Sigma Chi.": the join stopped to ask
+  // whether this is a second account (#5775).
+  const [existingLine, setExistingLine] = useState<string | null>(null);
+  const otherAccount = useOnboardingSignOut();
   const [askOpen, setAskOpen] = useState(false);
   const [asked, setAsked] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
   const acted = useRef(false);
 
+  // "Sign in another way" holds the host too (#5775), so its Back, Sign out
+  // and Delete account can't drop the invite the sign-out keeps.
+  const holding = busy || otherAccount.signingOut;
   useEffect(() => {
-    onBusyChange?.(busy);
-  }, [busy, onBusyChange]);
+    onBusyChange?.(holding);
+  }, [holding, onBusyChange]);
 
   const openChapter = useCallback(
     async (chapterId: string) => {
@@ -170,13 +187,15 @@ export function JoinWithInvite({
   // A second tap can land before the button disables.
   const joining = useRef(false);
   const join = useCallback(
-    async (card: InviteDetails) => {
+    async (card: InviteDetails, { asNew = false } = {}) => {
       if (joining.current) return;
       joining.current = true;
       setBusy(true);
       setJoinError(null);
       try {
-        const result = await redeem.mutateAsync(joinRedeemBody(token));
+        const result = await redeem.mutateAsync(
+          joinRedeemBody(token, { checkExistingMember: !asNew }),
+        );
         record({ step: "joined" });
         consumeRememberedInviteToken();
         // The member is in: the one tap a chapter going live gives, so joining
@@ -185,6 +204,15 @@ export function JoinWithInvite({
         await selectChapter(redeemChapterId(result) ?? card.chapter_id);
         router.replace("/welcome");
       } catch (error) {
+        // Someone in the chapter may be this person under another account:
+        // ask before joining. Nothing failed, so the funnel records nothing.
+        const existing = possibleExistingMemberLine(error);
+        if (existing) {
+          joining.current = false;
+          setExistingLine(existing);
+          setBusy(false);
+          return;
+        }
         // Already in, from an earlier visit or the web: open it.
         if (statusOf(error) === 409) {
           await openChapter(card.chapter_id);
@@ -395,6 +423,46 @@ export function JoinWithInvite({
         </View>
       </>
     );
+  } else if (existingLine) {
+    // ── A live link, signed in, maybe already in under another account ────
+    const held = busy || otherAccount.signingOut;
+    body = (
+      <>
+        <InviteHero details={invite} />
+        <View style={styles.existing}>
+          <Text accessibilityRole="header" style={styles.existingTitle}>
+            {EXISTING_MEMBER_COPY.title}
+          </Text>
+          <Text style={styles.body}>{existingLine}</Text>
+        </View>
+      </>
+    );
+    footer = (
+      <>
+        {joinError ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {joinError}
+          </Text>
+        ) : null}
+        <OnboardingPrimaryButton
+          label={EXISTING_MEMBER_COPY.signInOther}
+          busy={otherAccount.signingOut}
+          disabled={held}
+          onPress={() => void otherAccount.signOut({ keepInvite: token })}
+        />
+        <OnboardingSecondaryButton
+          label={
+            busy
+              ? `Joining ${invite.chapter_name}…`
+              : EXISTING_MEMBER_COPY.joinAsNew
+          }
+          busy={busy}
+          disabled={held}
+          onPress={() => void join(invite, { asNew: true })}
+        />
+        <TermsLine action="joining" />
+      </>
+    );
   } else {
     // ── A live link, signed in: one Join ───────────────────────────────────
     body = <InviteHero details={invite} />;
@@ -484,6 +552,13 @@ function createStyles(tokens: SignetTokens) {
     signInBlock: {
       marginTop: tokens.spacing.md,
       gap: tokens.spacing.md,
+    },
+    existing: {
+      gap: tokens.spacing.xs,
+    },
+    existingTitle: {
+      ...typeRole(tokens.typography.role.label),
+      color: tokens.color.text.foreground,
     },
     askPrompt: {
       ...typeRole(tokens.typography.role.label),

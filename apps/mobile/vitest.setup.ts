@@ -479,6 +479,7 @@ vi.mock("react-native-reanimated", () => {
     cancelAnimation: vi.fn(),
     useReducedMotion: vi.fn(() => false),
     Easing: {
+      linear: (t: number) => t,
       ease: (t: number) => t,
       sin: (t: number) => t,
       cubic: (t: number) => t,
@@ -522,6 +523,8 @@ vi.mock("@gorhom/bottom-sheet", () => ({
   // The Ask sheet (s17, C7) is the first sheet in the app to draw the scrim the
   // reference has always shown, so this stand-in arrives with it.
   BottomSheetBackdrop: "BottomSheetBackdrop",
+  // The Who picker's footer (Add people, New message) draws inside it.
+  BottomSheetFooter: "BottomSheetFooter",
   // Like `FlatList` (`test/react-native-stub.ts`), a string stand-in that
   // renders its props but never invokes `renderItem` — a spec needing a row
   // should render that row's component directly.
@@ -706,4 +709,11 @@ vi.mock("react-native-svg", () => ({
   Pattern: "Pattern",
   Text: "SvgText",
   Stop: "Stop",
+}));
+
+// The Holiday season's flair (#6149) reads the chapter's season switch; off in
+// every spec unless one turns it on (`holiday-flair.spec.tsx` does).
+vi.mock("@/components/chat/holiday-flair", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/chat/holiday-flair")>()),
+  useHolidayFlairOn: vi.fn(() => false),
 }));

@@ -48,6 +48,11 @@ export const FEATURE_EVENTS = {
     feature: 'events',
     properties: ['status', 'count'],
   },
+  // The roll call (#6288): a tick, or an untick.
+  'attendance-roll-call': {
+    feature: 'events',
+    properties: ['ticked'],
+  },
   // Absence excuses (#3735): never the reason a member wrote.
   'event-excuse-sent': {
     feature: 'events',
@@ -82,6 +87,12 @@ export const FEATURE_EVENTS = {
   // queued (#712). No property: nothing about the file, and the provider
   // call is counted by the gateway's own event.
   'meeting-recording-uploaded': {
+    feature: 'meetings',
+    properties: [],
+  },
+  // A minutes file was uploaded beside Frapp's minutes (#6313). No
+  // property: nothing about the file.
+  'meeting-minutes-file-uploaded': {
     feature: 'meetings',
     properties: [],
   },
@@ -121,6 +132,14 @@ export const FEATURE_EVENTS = {
     feature: 'tasks',
     properties: ['asked_for_photo'],
   },
+  // Asking for more time (#6096): asked, then approved or declined by an
+  // officer (an automatic approval is `auto_approved` on the ask).
+  'task-extension-requested': {
+    feature: 'tasks',
+    properties: ['auto_approved', 'needs_officer', 'now_blocked'],
+  },
+  'task-extension-approved': { feature: 'tasks', properties: [] },
+  'task-extension-declined': { feature: 'tasks', properties: [] },
   // Tasks up for grabs (2026-11-18): posted, then claimed or handed out.
   'open-task-created': {
     feature: 'tasks',
@@ -199,6 +218,8 @@ export const FEATURE_EVENTS = {
     properties: ['has_document_type', 'has_folder'],
   },
   'document-viewed': { feature: 'documents', properties: [] },
+  // A new version of an uploaded file (#6055): the same row, a new file.
+  'document-version-uploaded': { feature: 'documents', properties: [] },
   // One per batch a folder import files (#2242): counts only, since types
   // and folders are chapter-chosen names.
   'documents-imported': {
@@ -210,6 +231,12 @@ export const FEATURE_EVENTS = {
     properties: ['assignment_type', 'is_redacted', 'tag_count'],
   },
   'backwork-viewed': { feature: 'backwork', properties: [] },
+  // Photos (#6263): counts only, never a title or a file.
+  'album-created': { feature: 'chat', properties: [] },
+  'album-photos-added': {
+    feature: 'chat',
+    properties: ['upload_count', 'chat_count'],
+  },
   // One per publish call from the drafts table (#5208): counts only.
   'backwork-drafts-published': {
     feature: 'backwork',

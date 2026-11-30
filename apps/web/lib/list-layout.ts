@@ -7,9 +7,10 @@ import { useViewerUserId } from "@repo/hooks";
  * user's id, not on the server, so a laptop and a phone each keep their own,
  * as the Events colour key keeps its kinds (`lib/events/events-view.ts`).
  *
- * Per screen, not one switch for the whole app: a member who wants the
- * Directory as faces may still want Tasks as rows, and Finder and Google
- * Drive's own per-place layouts work the same way.
+ * Per screen, not one switch for the whole app: a member who wants
+ * Recruitment as a board may still want Tasks as rows, and Finder and Google
+ * Drive's own per-place layouts work the same way. The Directory had one
+ * until #5577 took its List | Grid out.
  *
  * Best-effort: a private window, blocked site data or a full quota throws or
  * reads empty. The page then opens in its default layout
@@ -19,7 +20,7 @@ import { useViewerUserId } from "@repo/hooks";
 export type ListLayout = "list" | "grid";
 
 /** The screens that offer the toggle. A new one joins here. */
-export type ListLayoutScreen = "directory" | "tasks" | "rush";
+export type ListLayoutScreen = "tasks" | "rush";
 
 /**
  * The layout a screen opens in before this person picks one: List
@@ -30,7 +31,6 @@ export type ListLayoutScreen = "directory" | "tasks" | "rush";
  * is what the page is for, as a Pipedrive or HubSpot deal board opens.
  */
 const DEFAULT_LIST_LAYOUT: Record<ListLayoutScreen, ListLayout> = {
-  directory: "list",
   tasks: "list",
   rush: "grid",
 };
@@ -111,7 +111,7 @@ function subscribe(listener: () => void): () => void {
 
 /**
  * The screen's layout and its setter. Every caller on one screen reads the
- * same stored value, so a toggle in a page's tab row and the lists under it
+ * same stored value, so a pick in a page's header and the list under it
  * stay in step. The server render, and a viewer not yet resolved, draw the
  * screen's default layout.
  */

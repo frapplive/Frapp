@@ -665,13 +665,13 @@ export const ASK_COPY = {
   question_less: "Show less",
   close: "Close Frapp Intelligence",
   placeholder: "What do you need?",
-  /** A step that ended without finding anything (`ask-steps.ts`, #5427). */
-  step_nothing: "Nothing found",
-  /** A read that failed. Says no more: why is the server's to log. */
+  /** A kind whose every read failed (`askReadRows`). Says no more: why is the server's to log. */
   step_failed: "Couldn't read this",
-  /** The folded steps row's spoken action, open and closed. */
-  steps_show: "Show steps",
-  steps_hide: "Hide steps",
+  /** The line above a working answer, before it is timed (`askThinkingLine`). */
+  thinking: "Thinking",
+  /** The thinking line's caret, spoken, open and closed (`askReadRows`). */
+  steps_show: "Show what it read",
+  steps_hide: "Hide what it read",
   steps: {
     searching: "Searching your chapter's sources",
     reading: "Reading what it found",
@@ -856,8 +856,11 @@ export function askSourceKindLabel(kind: string): string | null {
  */
 export const ASK_DIAGNOSTICS_COPY = {
   label: "Save questions for the Frapp team",
-  description:
-    "For 14 days, questions members ask in Frapp Intelligence and the answers they get are saved, encrypted, so the Frapp team can fix wrong answers during the beta. Answers that used channel messages are never saved. It turns itself off on the end date and everything saved is deleted.",
+  /** The group's heading on Chapter settings → AI (#6028). */
+  heading: "Diagnostics",
+  /** Under the group: what every saved question shares. */
+  footnote:
+    "For 14 days, encrypted, then deleted. Answers that used channel messages are never saved.",
   start: "Start saving",
   stop: "Stop and delete",
   on: (endsOn: string) => `Saving until ${endsOn}.`,

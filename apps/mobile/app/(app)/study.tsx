@@ -181,7 +181,7 @@ export default function StudyScreen() {
   );
   const zonesQuery = useGeofences();
   const sessionsQuery = useStudySessions();
-  // The week's goal (#1062): THIS WEEK draws "of 6.0 hrs" and a meter when
+  // The week's goal (#1062): This week draws "of 6.0 hrs" and a meter when
   // the chapter sets the member one. The minutes stay this screen's own, so a
   // failed read only drops the goal.
   const myGoals = useMyGoals();
@@ -1180,7 +1180,7 @@ export default function StudyScreen() {
 
         {history.length > 0 ? (
           <>
-            <SectionHeader>RECENT SESSIONS</SectionHeader>
+            <SectionHeader>Recent sessions</SectionHeader>
             <View style={styles.rows}>
               {history.slice(0, 10).map((row, index, all) => (
                 <SessionRow
@@ -1197,7 +1197,7 @@ export default function StudyScreen() {
         ) : (
           // Rules 1 and 7: the section keeps its place and says it's empty.
           <>
-            <SectionHeader>RECENT SESSIONS</SectionHeader>
+            <SectionHeader>Recent sessions</SectionHeader>
             <InlineNote>No sessions yet.</InlineNote>
           </>
         )}

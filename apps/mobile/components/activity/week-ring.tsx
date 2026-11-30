@@ -18,6 +18,7 @@ import {
   SheetScrim,
   useSheetBackgroundStyle,
   useSheetClose,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { SkeletonBlock } from "@/components/state-block";
 import { useChapterBranding } from "@/lib/chapter-branding";
@@ -114,11 +115,13 @@ function WeekSheet({
   const styles = createStyles(tokens);
   const insets = useSafeAreaInsets();
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   return (
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}
@@ -234,7 +237,8 @@ function createStyles(tokens: SignetTokens) {
   const surfaces = pageSurfaces(tokens);
   const meter = meterStyles(tokens, surfaces.card);
   return StyleSheet.create({
-    // The header round's fill, in a worded capsule, as Task board's.
+    // The header round's fill, in a worded capsule (Task board's, until
+    // #5948).
     pill: {
       flexDirection: "row",
       alignItems: "center",

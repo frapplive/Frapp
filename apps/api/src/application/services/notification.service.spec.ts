@@ -98,6 +98,8 @@ describe('NotificationService', () => {
     };
     mockMemberRepo = {
       completeOnboarding: jest.fn(),
+      clearChatTimeout: jest.fn(),
+      findEndedChatTimeouts: jest.fn(),
       findById: jest.fn(),
       findByUserAndChapter: jest.fn(),
       findByChapter: jest.fn(),
@@ -554,6 +556,31 @@ describe('NotificationService', () => {
       expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
         [basePushToken.token],
         expect.objectContaining({ threadId: 'chat:channel-1' }),
+      );
+    });
+
+    it('forwards who a chat push is from and keeps it off the in-app row (#6024)', async () => {
+      mockPreferenceRepo.findByUserChapterCategory.mockResolvedValue(null);
+      mockSettingsRepo.findByUser.mockResolvedValue(null);
+      mockNotificationRepo.create.mockResolvedValue(baseNotification);
+      mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
+      const communication = { senderId: 'u-sam', senderName: 'Sam Rivera' };
+
+      await service.notifyUser('u-1', 'ch-1', {
+        title: 'Sam Rivera',
+        body: 'hi',
+        category: 'chat',
+        communication,
+      });
+
+      const [row] = mockNotificationRepo.create.mock.calls[0] as [
+        Record<string, unknown>,
+      ];
+      expect(row).not.toHaveProperty('communication');
+      expect(row.data).not.toHaveProperty('communication');
+      expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
+        [basePushToken.token],
+        expect.objectContaining({ communication }),
       );
     });
 
@@ -2127,6 +2154,8 @@ describe('NotificationService', () => {
       custom_status_expires_at: null,
       // Read receipts are on until the member turns them off (#5519).
       read_receipts: true,
+      // GIFs play until the member turns Play GIFs automatically off.
+      autoplay_gifs: true,
     } as const;
 
     // `toStrictEqual`, not `toEqual`: the response is the editable
@@ -2511,6 +2540,37 @@ describe('NotificationService', () => {
         expect(mockSettingsRepo.upsert.mock.calls[0][0]).not.toHaveProperty(
           'read_receipts',
         );
+      });
+
+      it('writes the Play GIFs automatically switch only when it is sent', async () => {
+        mockSettingsRepo.upsert.mockResolvedValue({
+          ...baseSettings,
+          autoplay_gifs: false,
+        });
+
+        const result = await service.updateSettings('u-1', {
+          autoplay_gifs: false,
+        });
+
+        expect(mockSettingsRepo.upsert).toHaveBeenCalledWith({
+          user_id: 'u-1',
+          autoplay_gifs: false,
+        });
+        expect(result.autoplay_gifs).toBe(false);
+
+        mockSettingsRepo.upsert.mockClear();
+        await service.updateSettings('u-1', { theme: 'dark' });
+        expect(mockSettingsRepo.upsert.mock.calls[0][0]).not.toHaveProperty(
+          'autoplay_gifs',
+        );
+      });
+
+      it('treats autoplay_gifs: null as not supplied, since the column is NOT NULL', async () => {
+        await service.updateSettings('u-1', { autoplay_gifs: null as never });
+
+        expect(mockSettingsRepo.upsert).toHaveBeenCalledWith({
+          user_id: 'u-1',
+        });
       });
 
       it('treats read_receipts: null as not supplied, since the column is NOT NULL', async () => {

@@ -3,7 +3,6 @@ import {
   buildFolderTree,
   folderCardText,
   folderAncestors,
-  folderLevel,
   folderPlace,
   folderStartsOpen,
   liftMarkedFolders,
@@ -227,50 +226,6 @@ describe("folderPlace", () => {
       label: "Rush / Recruitment",
       parentName: null,
     });
-  });
-});
-
-describe("folderLevel", () => {
-  const forest = buildFolderTree(FIJI);
-  const names = (level: ReturnType<typeof folderLevel<F>>) => ({
-    level: level.level?.label ?? null,
-    up: level.up?.label ?? null,
-    items: level.items.map((node) => node.label),
-  });
-
-  it("is the top with nothing chosen, or a folder that isn't there", () => {
-    expect(names(folderLevel(forest, null))).toEqual({
-      level: null,
-      up: null,
-      items: ["Town in Fiji", "Bylaws"],
-    });
-    expect(names(folderLevel(forest, "Gone"))).toEqual(
-      names(folderLevel(forest, null)),
-    );
-  });
-
-  it("steps into a folder that holds others", () => {
-    expect(names(folderLevel(forest, "Town in Fiji / Rush"))).toEqual({
-      level: "Rush",
-      up: "Town in Fiji",
-      items: ["2024", "2025"],
-    });
-    expect(names(folderLevel(forest, "Town in Fiji"))).toEqual({
-      level: "Town in Fiji",
-      up: null,
-      items: ["Rush", "Formal"],
-    });
-  });
-
-  it("keeps a folder that holds none among its siblings", () => {
-    expect(names(folderLevel(forest, "Town in Fiji / Rush / 2025"))).toEqual({
-      level: "Rush",
-      up: "Town in Fiji",
-      items: ["2024", "2025"],
-    });
-    expect(names(folderLevel(forest, "Bylaws"))).toEqual(
-      names(folderLevel(forest, null)),
-    );
   });
 });
 

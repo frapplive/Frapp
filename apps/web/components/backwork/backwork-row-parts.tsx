@@ -1,33 +1,20 @@
 import { File, FileCheck, KeyRound, Lock, type LucideIcon } from "lucide-react";
-import { roleColor, type RoleColorKey } from "@repo/validation";
+import {
+  BACKWORK_TYPE_COLOR,
+  roleColor,
+  type AssignmentType,
+} from "@repo/validation";
 import { highlightRuns } from "@repo/hooks/fuzzy-match";
 
 /*
  * What tells one backwork row from the next at a glance (Paul, 2026-11-05:
  * "rows should be differentiable"): a colored tag for the kind of assignment,
- * and an icon for which copy it is.
- *
- * The tag colors come from the role palette, the one set of hues already
- * checked for AA text contrast on every surface a row sits on, hovered row
- * included (`role-colors.ts`). That palette leaves out red and gold on
- * purpose, so exams read rose, not error red.
+ * one hue per type (`BACKWORK_TYPE_COLOR`, #5580), and an icon for which copy
+ * it is.
  */
-const TYPE_COLOR: Record<string, RoleColorKey> = {
-  Exam: "rose",
-  Midterm: "rose",
-  "Final Exam": "rose",
-  Quiz: "orange",
-  Homework: "periwinkle",
-  Lab: "teal",
-  Project: "violet",
-  "Study Guide": "green",
-  Notes: "lime",
-  Other: "slate",
-};
-
 export function TypeTag({ type }: { type: string | null }) {
   if (!type) return null;
-  const hex = roleColor(TYPE_COLOR[type] ?? "slate");
+  const hex = roleColor(BACKWORK_TYPE_COLOR[type as AssignmentType] ?? "slate");
   return (
     <span
       className="inline-flex max-w-full items-center gap-1.5 truncate rounded-xs px-2 py-0.5 text-caption font-semibold"

@@ -32,7 +32,10 @@
  * you'd tell a friend. No feature codes, issue numbers, version strings,
  * screen ids, emojis, or em dashes ({@link releaseNoteLineProblem} checks
  * what a machine can). A bit vague is fine; wrong is not, so only list what
- * is merged. One sentence a line. An entry written by hand takes five to
+ * is merged. One short sentence a line, about 100 characters or fewer, naming
+ * the part of the app it touches early: each line is its own card in What's
+ * new, led by that area's glyph (`release-note-areas.ts`; the release-notes
+ * README lists the words, #5571). An entry written by hand takes five to
  * eight lines and a title naming the batch; one the fold starts holds
  * whatever was waiting, under a plain title anyone may reword.
  *
@@ -119,6 +122,153 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 }
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
+  {
+    date: "2026-11-30",
+    title: "New in this update",
+    changes: [
+      "Frapp Intelligence shows one quiet line while it works, then how long it thought, and a tap on it shows what it read.",
+      "The Directory opens straight on your members, with Actives and Alumni beside its title and select all showing up once you tick someone.",
+      "Officers can take roll call on an event: tick off each person who's there and it counts as their check-in, points included, with the check-in code still a tap away.",
+      "Chat GIFs play on sight, even with reduced motion on; turn off Play GIFs automatically in Settings to still them.",
+      "Groups are gone from Roles: a role with no permissions does the same job, and profiles show class and major under About.",
+      "Tasks up for grabs: an officer can change who may claim one in place, without reposting.",
+      "Recruitment contacts are a role now: pick one in Recruitment settings to be told about each sign-up.",
+    ],
+    phone: [
+      "The event editor's Save and Discard now sit below the status bar, where you can tap them.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    title: "New in this update",
+    changes: [
+      "Activity's Tasks you assigned now counts every task you handed out, not just the first 25.",
+      "Everyone who can read posted minutes now sees who has each action item's task and whether it's overdue.",
+      "Logs in Chapter settings now name who or what each change was about, like the member whose profile was edited or the role someone joined.",
+      "Joining a chapter with a second account now asks whether you are already a member, so you can sign in with your other account instead of showing up twice.",
+      "What's new now shows each change as its own card, led by the icon of the part of the app it touches.",
+      "Notifications and repeating schedules now write dates out in full too, such as \"Monday, November 9\" and \"Every Monday and Thursday\".",
+    ],
+    web: [
+      "Signing in with an email you were invited on takes you straight to your invite, without chat showing first.",
+      "Backwork shows each course code once, and every kind of file wears its own tag colour.",
+      "Backwork filters by course, professor, term, type and copy from one Filter button, and what's on shows as chips you can remove.",
+      "Times for a task, a scheduled message and a message reminder take a typed time like 7pm or a pick from a short list, like the rest of the app's time fields.",
+    ],
+    phone: [
+      "You can now record a meeting even where Frapp can't write recordings out: the audio stays on your phone for a week so you can listen back, and you can have it written out later once that's turned on.",
+      "Opening the app with no connection after a while away no longer signs you out; it picks your session back up once you're online.",
+      "Opening a chat that was deleted now says it's no longer available instead of trying to load it.",
+      "Check-in now shows the event's name above a scan frame, with the check-in zone as a small tag, instead of a paragraph of instructions.",
+      "Opening the app names everyone in chat straight away, and the Calendar shows your month while it refreshes.",
+      "Resources has one Filters button beside the search, holding the folder, filters and order together, so your files start right under it.",
+      "An empty Messages, Notifications or Search screen now says what will show up there, and Messages offers New message, instead of one grey line.",
+    ],
+  },
+  {
+    date: "2026-11-28",
+    title: "New in this update",
+    changes: [
+      "There's a new Holiday chat background, deep green with a soft red glow and gentle falling snow.",
+      "Chapter settings' name, identity, vocabulary, mark and accent now save as you go, with no Save button to press.",
+      "Rename a file or move it to another folder from its menu, without uploading it again.",
+      "In Chapter settings, Privacy and AI are now short lists of switches with one line each, and on your phone each opens its own screen from Chapter settings, with Chapter AI in Settings going straight to it.",
+    ],
+    web: [
+      "Discord import, Reports and Study zones in Chapter settings now use the same tidy rows as the rest of settings, with Discord import's progress showing right on the Chat page.",
+      "In Resources, Back now closes the Upload, Import a folder and clean-up panels, and a reload opens the same panel again.",
+      "Chapter settings' Semester page now shows when the current semester started and when the next can begin, and starting a new one opens its own page with the dates filled in.",
+    ],
+    phone: [
+      "The Directory's filters, sort and standings period are now in one Filters sheet, and the filters you turn on show as chips under the search, each one tap to remove.",
+    ],
+  },
+  {
+    date: "2026-11-27",
+    title: "New in this update",
+    changes: [
+      "A channel's settings now open as one page of rows, with its access, defaults, pinned messages and reports each a tap away, and each change saves as you make it.",
+      "Files from your chapter's Google Drive now show the Drive mark and open in Google Drive, so you can edit the real copy there.",
+      "In chat, the name above a message no longer shows a stand-in like \"Member d902ff\" for a moment while names load; a short grey bar holds its place until the real name arrives.",
+      "You can now upload a new version of a file in Documents, and it takes the old one's place, keeping its folder, pins, stars and links.",
+      "The Calendar shows the chapter's events and birthdays; your tasks live in Activity, and the Calendar's Tasks key puts them back on the calendar if you want them there.",
+      "You can link Google or Apple to the account you already have in Settings, so either one signs you in, and unlink one you no longer use.",
+      "In Chapter settings, pledge classes and member fields are now lists where each one opens its own page, and a member field can now be renamed, reordered and have its options changed.",
+      "Chat notifications for messages sent in a quiet hour no longer go missing: they now arrive, a few seconds late at most.",
+      "Officers can now make any action item in posted minutes a task and assign it to people, even after the suggested tasks were gone through or dismissed.",
+    ],
+    web: [
+      "In Documents, Back now returns to the folder or file you had open, and a reload or a shared link lands on the same folder and file.",
+      "In Activity, Back now returns to Everyone's tasks, the Archive or the task or item you had open, and a reload or a shared link lands on the same place.",
+      "In Recruitment, Back now returns to the view or prospect you had open, and a shared link to a prospect opens them.",
+      "In the Directory, Back now returns to the tab or member profile you had open, and a shared link to a member's profile opens it.",
+      "On your profile, closing Points, Service hours or Study now goes Back, so Forward reopens it.",
+      "In the Calendar, Back now closes the event or the hour grid you opened, and a reload or a shared link lands on the same day and event.",
+      "In Chat and Messages, Back now returns to the conversation or thread you were reading, and a reload or a copied address opens the same conversation and thread.",
+      "When you come back to the dashboard, your name, your chapter, the sidebar, members' names and the calendar show right away while they refresh.",
+      "In Chapter settings, Back now returns to the row or page you were on, and a reload or a copied address opens the same page, including a study zone's editor.",
+      "The Directory's filters and sort live in one Filter button beside the search, and the filters you've turned on show as chips you can remove.",
+    ],
+    phone: [
+      "In Chapter settings, the Announcements page's channel row now opens that channel's settings.",
+      "The + is now New: Frapp Intelligence sits at the top of it, above your shortcuts, and the bar that sat above the tabs is gone.",
+      "Tasks are part of Activity now: your own sit in Mine with what's up for grabs, officers see the chapter's tasks under Everyone's, and your house rank is on You.",
+      "A link to an event, task, member, prospect or conversation on the web, tapped in a message, now opens that screen in the app.",
+      "Chapter settings now has Pledge class and Member fields, so you can add a class, move members into it and set up the chapter's own questions without a computer.",
+      "The pencil at the top of Messages now opens New message, where you pick one person to message or several to start a group.",
+    ],
+  },
+  {
+    date: "2026-11-26",
+    title: "New in this update",
+    changes: [
+      "Signing in or confirming a new account by email now gives you a 6-digit code to type right where you asked for it.",
+      "You can ask for more time on a task with a reason, and up to a day with a good reason is granted right away; officers can mark a task's deadline as fixed.",
+      "Section titles such as Pinned and Committees are smaller and quieter, in plain sentence case instead of capital letters.",
+      "Events can now be all day or span several days, have a time to be decided, be marked tentative, or sit on the calendar only for information, with no check-in or points.",
+      "Roles and groups settings read as simple lists now, the same in the app and on the web, and officers can add, rename, reorder and delete roles and tiers, and make, fill and delete groups, from either.",
+    ],
+    web: [
+      "Tasks are part of Activity now: your own sit in Mine with what's up for grabs, and officers see the chapter's board under Everyone's.",
+      "Buttons, fields and rows are more compact, so the sidebar shows more of your channels and lists fit more on screen.",
+    ],
+    phone: [
+      "Officers can now turn each module on or off, set its rules and goals, change who can do what, and edit recruitment's stages, tags and interest form from Chapter settings, as on the web.",
+    ],
+  },
+  {
+    date: "2026-11-25",
+    title: "New in this update",
+    changes: [
+      "Posted minutes are now filed in Documents, in a Minutes folder that only the people the meeting invited can see.",
+      "Recruitment has an interest form: open it from the Recruitment settings page, share its link or a QR code, and each person who fills it in lands in your pipeline's first stage.",
+      "When an unread channel is scrolled out of sight in your channel list, a New unreads pill at the top or bottom takes you to it, in red when someone mentioned you.",
+      "Frapp Intelligence gives shorter answers, says plainly when something isn't yours to see, and can tell whoever approves service hours which entries are waiting on them.",
+      "Folding a channel category no longer hides what's new: channels with unread messages stay in view under it until you read them, and a category's menu folds or unfolds them all at once.",
+      "A connected Google Drive folder now says how it's syncing right in Documents, with how many files and folders it left out and why, and officers can sync or disconnect it from there.",
+      "Officers can time out a member who's spamming, so they can't post or react in chapter channels for a few minutes up to a week, and they're told until when.",
+      "Officers can make a task straight from an action item in posted minutes and pick who it's for right there, without paging through the suggestions.",
+      "After you join, About you has a See more section for the details your chapter keeps, like an emergency contact or T-shirt size, and says who can read each one.",
+      "Documents opens faster in a chapter with a lot of files: the first files show right away and the rest load as you scroll.",
+      "Frapp Intelligence now knows who uploaded a document and who posted minutes, finds replies in threads, and asks which event you mean when two different ones share a word.",
+      "Opening a channel or direct message with unread messages now takes you to the first one, under a \"New messages\" line, and a button at the top shows how many are new and takes you back to them, with Mark as read beside it.",
+      "Search opens on your unread channels and the ones you opened lately, and finds a channel from its first letter.",
+      "Settings is now a short list that opens a page for each part, with all your notification choices together on one page.",
+    ],
+    web: [
+      "Documents, minutes and Backwork are one Resources row in the sidebar, in place of Meetings, Documents and Backwork.",
+      "Rush fits beside chat: stages with nobody in them fold to their names so the full ones keep their room, and the views, search and New fold into icons when the page is narrow.",
+      "School and council shows your school by its name, without the made-up initials badge beside it.",
+      "Each module's page in Chapter settings shows who can do what and its goals at a glance, and opens each one, like the ledger or a permission, on a page of its own.",
+      "Plan and billing now shows your plan as one row, with what it includes and your member invoices each on a page of their own.",
+      "Cmd+K, or Ctrl+K, opens Find from anywhere, even while you're typing a message.",
+      "The dashboard opens faster when you come back to it, and while the sidebar loads it shows placeholder shapes instead of empty gaps or a stand-in name.",
+    ],
+    phone: [
+      "On iPhone, chat notifications now show the sender's profile photo, the way your other messaging apps do.",
+      "Officers can now change the chapter's name, logo, short name, identity, organization type, words and birthday posts from Chapter settings, as on the web.",
+    ],
+  },
   {
     date: "2026-11-24",
     title: "New in this update",
@@ -500,7 +650,6 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "An officer can pick a channel where Frapp wishes members a happy birthday on the day, for members who share their birthday.",
       "Snooze what's waiting on you on Activity until later today, tomorrow, the weekend or next week: from a row's ⋯ menu on the web, or a long press on your phone. It comes back when you picked.",
       "Activity starts each week with a short recap of the last one: the events you went to, the tasks you finished, your points, and your service and study hours.",
-      "Birthdays members share now show on the events calendar, with a Birthdays switch to hide them.",
       "Opening the app is faster, and it no longer slows to a crawl when lots of people open it at once.",
       "A GIF now shows as \"GIF\" in your conversation list and saved messages, you can send GIFs in message threads, and GIFs stay still until you play them if your device is set to reduce motion.",
       "You can ask Frapp to remind you about a chat message later, and the reminder shows up on your Activity page until you mark it done.",
@@ -1097,6 +1246,29 @@ const MONTHS = [
   "November",
   "December",
 ] as const;
+
+/**
+ * The zone an update's `date` is a day in: the team's, where members are. The
+ * fold bot runs on CI's UTC clock, which dated a US evening's update tomorrow
+ * (#6054), so it reads the day here instead, as does anything comparing a
+ * moment with an entry's date.
+ */
+export const RELEASE_NOTE_TIME_ZONE = "America/New_York";
+
+/** `at`'s calendar day in {@link RELEASE_NOTE_TIME_ZONE}, as `YYYY-MM-DD`. */
+export function releaseNoteDay(at: Date): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: RELEASE_NOTE_TIME_ZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    })
+      .formatToParts(at)
+      .map(({ type, value }) => [type, value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
 
 /**
  * `"2026-11-07"` → `"November 7, 2026"`. Written out per the product's date

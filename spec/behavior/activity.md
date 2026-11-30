@@ -35,6 +35,15 @@ officer queues need their own permission, as below.
 - **Task confirmations:** completed tasks waiting for a confirm, longest waiting first. Only for a
   `tasks:manage` holder, and never their own completion, which the confirm route refuses
   ([`tasks.md`](tasks.md)).
+- **Requests for more time** (`task_extensions`, #6096): a member asking for more time on a task,
+  oldest first, for every `tasks:manage` holder but the member who asked, as confirmations are (the
+  push goes only to the task's creator and the officers in the group it is from). A request its task
+  has moved past (done, handed over, re-dated, given a fixed deadline) is left out. Each row says who
+  asks, the task, the due asked for and why it waits on an officer, and opens to the reason with
+  Approve and Decline ([`tasks.md` § Asking for more time](tasks.md#asking-for-more-time)). Not
+  snoozable and never unread: a request waits until someone answers it. Counted in
+  `needs_you_count`. Served only to a client that asks with `extensions=true`, so a phone build from
+  before them gets none and its badge never counts rows it can't show.
 - **Hours approvals:** pending service entries, oldest first. Only for a `service:approve` holder,
   and never their own entry, which the approve route refuses
   ([`service-hours.md`](service-hours.md)). There is no assigned approver: every approver sees
@@ -81,7 +90,8 @@ member's own answer, not the event's default:
   [#5127](https://github.com/frapplive/Frapp/issues/5127) by shawnatomklein-eng, 2026-11-15; until
   then the page kept them behind "Archived polls", which phone builds from before the Archive
   still draw from this list, so it is still served).
-- **Tasks** (`task_items`): what the caller assigned that isn't finished, newest first, at most 25,
+- **Tasks** (`task_items`): what the caller assigned to others that isn't finished (a task they
+  gave themselves is in To do, not here, #6253), newest first, at most 25,
   a task for everyone counted once however many copies it has
   ([#5492](https://github.com/frapplive/Frapp/issues/5492), Paul, 2026-11-18: one task sent to
   everyone filled all 25 rows and hid every other task he'd assigned). Each item is
@@ -99,7 +109,8 @@ member's own answer, not the event's default:
   [`screens.md` § Inventory](../ui/mobile/screens.md#inventory), Activity; its long press:
   [`tasks.md` § Long press on the phone](tasks.md#long-press-on-the-phone)). Web lists them too
   ([#5538](https://github.com/frapplive/Frapp/issues/5538), 2026-11-18): a task for everyone is one
-  row that opens the group on the Tasks board, not Activity's panel, which draws one task (the row
+  row that opens the group in the task panel (`?group=`, which since #5948 opens on Activity
+  itself), not Activity's panel, which draws one task (the row
   and where it goes: [`web-dashboard/README.md`](../ui/web-dashboard/README.md), Activity). Until
   then web listed `tasks`, a row per copy.
   `tasks` is still served unchanged: each copy its own row, the newest 25 the caller assigned,
@@ -152,10 +163,18 @@ page on both clients. See [Week](#week).
   chapter has it off ([`../product/modules.md`](../product/modules.md)). Links, sign-ups and forms
   come from chat, which has no switch, so they are always read.
 - **Each list carries at most 25 rows**, except Made by you's polls (25 open and 25 closed) and
-  Reminders (50 due and 50 waiting).
-- **One section failing does not fail the page.** The sections are read independently. One that
-  fails is served empty and named in `unavailable`, so a client can say that part couldn't load
-  rather than show it as empty.
+  Reminders (50 due and 50 waiting). Tasks you assigned also says how many there are in all
+  (`task_items_total`), and clients show that as its count, so 30 assigned tasks read 30, not 25
+  ([#6253](https://github.com/frapplive/Frapp/issues/6253), Paul, 2026-11-29).
+- **One section failing does not fail the page.** One that fails is served empty and named in
+  `unavailable`, so a client can say that part couldn't load rather than show it as empty. The
+  sections are read independently, with three shared reads (#6061): polls and sign-ups and forms
+  share one, so they fail together; Reminders shares one with the member's snoozes and unread
+  start, so when it fails Reminders is named, nothing is served as snoozed and every row reads as
+  read; and Coming up, Events you made, the week's events and Minutes' To write share one (their
+  events, the chapter's Alumni role and the member's attendance on those events), so they fail
+  together, and because To write is read with the rest of Minutes, Minutes is named whole (its
+  drafts and notes too).
 - **Names are never invented.** A task's or entry's member who can no longer be resolved has an
   empty name, the same convention as the roster.
 
@@ -263,6 +282,40 @@ place that owns it:
 - **A hidden Frapp card isn't asked for**, so its read waits for the arrangement to load: it can cost a model call
   ([`ai.md` § The card and its tray](ai.md#the-card-and-its-tray)). Hiding it hides only the card;
   Preferences' "Nudges on Activity" still owns whether the server makes one at all.
+
+## Mine and Everyone's
+
+(#5948, step 4 of #5943; Paul's pick of 2026-11-24, "two homes": **Activity is yours, the
+Calendar is the chapter's**. Paul: "we need to rethink the entire framework and use cases around
+Activity/Events/Tasks because currently they all overlap and it's not really clear what each one
+brings to the table.")
+
+The Tasks page folded into Activity: on web with #5948's first slice, and the phone's task board
+into its Activity tab with the third (2026-11-27). On the phone, Everyone's groups by status only,
+as a list or a grid, until By person and the Filters chip arrive
+([#6198](https://github.com/frapplive/Frapp/issues/6198)); its view is never stored (the tab opens
+on Mine), New task stays the tab bar's quick action, and the board's points line moved to You.
+
+- **Mine** is the page this spec describes: Now, the member's cards (To do, Running), Snoozed and
+  the Archive. It also holds what only the Tasks page used to have for the member: **New task** in
+  the header beside Edit Activity, for a `tasks:manage` holder, with its add line where the first
+  item goes; and **Up for grabs** ([`tasks.md` § Up for grabs](tasks.md#up-for-grabs)) under Now,
+  drawn only while something is open. The member's own tasks are To do's rows. There is no second
+  list of them.
+- **Everyone's** is the chapter's task board, in place of Mine. It groups by status or by person,
+  shows as a list or a grid, and keeps its filters in the one Filter button, with New task beside
+  them and the officers' suggestions from minutes above it ([`tasks.md` § Views](tasks.md#views)).
+- **Who sees the views.** They are plain words beside the title
+  ([`components.md` § View labels](../ui/design-system/components.md)), offered to a `tasks:manage`
+  holder and to a member who follows someone else's task (whose Everyone's is what their read
+  holds), while the chapter has Tasks on. Anyone else sees no labels. Mine is the bare address;
+  Everyone's is `?view=everyone`, pushed when picked, so Back returns to Mine and a reload or a
+  link lands on it (a suggested-task notification with no minutes behind it uses this; on web,
+  [`web-dashboard/README.md` § Addresses](../ui/web-dashboard/README.md#addresses), #6044).
+- **Task links.** `?task=<id>` and `?group=<id>` open that task or group in the task panel on
+  whichever view is showing ([`tasks.md` § Tasks for everyone](tasks.md#tasks-for-everyone)).
+  `/tasks` redirects here with either kept, so an old link, bookmark or notification still opens
+  its task. A task notification opens its task; a review still opens `?review=`.
 
 ## Week
 
@@ -619,7 +672,7 @@ reminders beside what they saved. Since #5779 they are rows in To do on the day 
 
 - **What is listed.** The reminders the member set in this chapter, until they mark one Done: up
   to 50 whose time came (`due`), newest first, then up to 50 still waiting, soonest first. The two
-  are read apart, so old due reminders the member never cleared can't push a newer one off the
+  are capped apart (in one read with the member's snoozes and unread start, #6061), so old due reminders the member never cleared can't push a newer one off the
   list. A due one carries a Due badge and counts in `needs_you_count`.
 - **What a row says.** The message as a push quotes it, who wrote it and where, and when the
   reminder is for. Channel access and the member's block list are applied on every read, as for

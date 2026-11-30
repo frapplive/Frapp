@@ -18,6 +18,8 @@ import {
 } from "@/lib/chat/members-panel";
 import { ChapterAccentStyle } from "@/lib/theme/chapter-accent-style";
 import { readCachedAccentPaint } from "@/lib/theme/server-accent";
+import { tokenStartsWithoutChapter } from "@/lib/auth/active-chapter-claim";
+import { readAccessTokenFromCookies } from "@/lib/auth/access-token-cookie";
 
 export default async function DashboardLayout({
   children,
@@ -50,6 +52,16 @@ export default async function DashboardLayout({
   // the jar a second time in there costs nothing.
   const accentPaint = await readCachedAccentPaint();
 
+  // A signed-in token that names no chapter: an account with none yet (or
+  // several and none picked). The shell holds `/chat` back until it knows
+  // whether this account goes to `/join` instead, so an invited member never
+  // sees chat flash first (#5077). Nearly every member's token names their
+  // chapter and never waits. Decoded, not verified: it only picks what paints
+  // first, and the API decides everything else.
+  const startsWithoutChapter = tokenStartsWithoutChapter(
+    readAccessTokenFromCookies(cookieStore.getAll()),
+  );
+
   // Presence is published for as long as the app is open on any dashboard
   // route, not only while the Directory is mounted — otherwise the dot would
   // mean "has the Directory open" and everyone in Chat would render Offline.
@@ -74,6 +86,7 @@ export default async function DashboardLayout({
           defaultChatOpen={chatOpen}
           defaultChatWidth={chatWidth}
           defaultMembersHidden={membersHidden}
+          startsWithoutChapter={startsWithoutChapter}
         >
           {children}
         </DashboardShell>

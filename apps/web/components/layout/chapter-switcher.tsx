@@ -6,6 +6,7 @@ import { useAccessibleChapters, useCurrentChapter } from "@repo/hooks";
 import type { ChapterMembershipSummary } from "@repo/hooks";
 import type { ChapterMark } from "@repo/validation";
 import { chapterMarkFor, CrestTile } from "@/components/layout/crest-tile";
+import { SantaHat, useHolidayFlairOn } from "@/components/chat/holiday-flair";
 import { useToast } from "@/lib/hooks/use-toast";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { useChapterStore } from "@/lib/stores/chapter-store";
@@ -14,6 +15,7 @@ import { FOCUS_RING_SHELL } from "@/components/ui/focus";
 import { Skeleton } from "@/components/shared/async-states";
 import { useConfirmDropBulkUploads } from "@/components/backwork/bulk/use-confirm-drop-bulk-uploads";
 import { councilTypeLabel } from "@/lib/hooks/use-tenant-kind";
+import { useShellCached } from "@/lib/shell-cache/shell-cache-sync";
 
 /**
  * The line under a tenant in the switch list: a chapter's school, a council's
@@ -71,10 +73,21 @@ export type ChapterSwitcher = {
 
 export function useChapterSwitcher(): ChapterSwitcher {
   const activeChapterId = useChapterStore((s) => s.activeChapterId);
-  const { data: chapterData, isError: failed } = useCurrentChapter({
+  const {
+    data: chapterData,
+    isError: failed,
+    isLoading: chapterLoading,
+  } = useCurrentChapter({
     chapterId: activeChapterId,
     enabled: !!activeChapterId,
   });
+  // The chapter's name and mark as this browser last saw them, drawn while
+  // the read is out (#5049); the live answer replaces them.
+  const keptChapter = useShellCached<{
+    name?: unknown;
+    logo_url?: string | null;
+    branding?: Parameters<typeof chapterMarkFor>[0]["branding"];
+  }>("chapter");
   const { data: membershipData, isSuccess } = useAccessibleChapters();
   const selectChapter = useSelectChapter();
   const { toast } = useToast();
@@ -99,9 +112,19 @@ export function useChapterSwitcher(): ChapterSwitcher {
 
   // The crest is the chapter mark (`chapterMarkFor`, `crest-tile.tsx`).
   const identity = useMemo(() => {
-    if (!chapterData) return null;
-    return { mark: chapterMarkFor(chapterData), name: chapterData.name };
-  }, [chapterData]);
+    if (chapterData) {
+      return { mark: chapterMarkFor(chapterData), name: chapterData.name };
+    }
+    if (chapterLoading && typeof keptChapter?.name === "string") {
+      const kept = {
+        name: keptChapter.name,
+        logo_url: keptChapter.logo_url ?? null,
+        branding: keptChapter.branding ?? undefined,
+      };
+      return { mark: chapterMarkFor(kept), name: kept.name };
+    }
+    return null;
+  }, [chapterData, chapterLoading, keptChapter]);
 
   const { confirmDrop, confirmDropDialog } = useConfirmDropBulkUploads();
 
@@ -185,6 +208,7 @@ export function ChapterLabel({
   collapsed: boolean;
 }) {
   const { identity, failed, switchingTo, stranded, memberships } = switcher;
+  const holidayFlair = useHolidayFlairOn();
 
   if (switchingTo) {
     return (
@@ -282,7 +306,13 @@ export function ChapterLabel({
       {loading ? (
         <Skeleton className="h-7 w-7 shrink-0 rounded-[8px]" />
       ) : (
-        <CrestTile mark={mark} />
+        // The Holiday season tips a Santa hat onto the crest (#6149).
+        <span className="relative shrink-0">
+          <CrestTile mark={mark} />
+          {holidayFlair ? (
+            <SantaHat className="-right-[9px] -top-[11px] h-[18px] w-[22px]" />
+          ) : null}
+        </span>
       )}
       {collapsed ? (
         name ? (

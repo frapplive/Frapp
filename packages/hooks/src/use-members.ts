@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import {
   useQuery,
   useMutation,
@@ -15,12 +22,17 @@ import {
 } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { invalidatePointReads } from "./use-points";
+import { forgetGoneQueries, memberOwnQuery } from "./gone-record";
 import {
   memberFallbackLabel,
   resolveDisplayName,
   type DisplayNameMap,
 } from "./display-names";
-import { PROFILE_QUERY_FILTERS, useViewerUserId } from "./use-user";
+import {
+  myPermissionsQueryKey,
+  PROFILE_QUERY_FILTERS,
+  useViewerUserId,
+} from "./use-user";
 import {
   memberAvatarHue,
   memberAvatarTint,
@@ -70,6 +82,28 @@ export function useMembers(options?: { enabled?: boolean }) {
 }
 
 /**
+ * The key {@link useChapterRoster} reads; web's shell cache and the phone's
+ * kept shell rows keep its answer.
+ */
+export function rosterQueryKey(chapterId: string | null | undefined) {
+  return ["members", chapterId, "roster"] as const;
+}
+
+/**
+ * The roster this device last saw for the signed-in member's chapter, offered
+ * by a client that keeps one (web's shell cache, #5049; the phone's kept shell
+ * rows, #6061), or null. Names and
+ * photos only, for drawing while the live roster is out; never written into
+ * the query cache.
+ */
+type RosterRow = components["schemas"]["MemberRosterEntryDto"];
+
+const CachedRosterContext = createContext<readonly RosterRow[] | null>(null);
+
+/** Offers a kept roster to {@link useMemberDisplayNames}. */
+export const CachedRosterProvider = CachedRosterContext.Provider;
+
+/**
  * The chapter roster projected to display fields only — `GET /v1/members/roster`.
  *
  * Prefer this over {@link useMembers} whenever the surface only needs a name or
@@ -85,7 +119,7 @@ export function useChapterRoster() {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: ["members", chapterId, "roster"],
+    queryKey: rosterQueryKey(chapterId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/members/roster", {
         signal,
@@ -214,6 +248,18 @@ export interface MemberDisplayNames {
    * visitor; prefer degrading to {@link memberFallbackLabel} over waiting.
    */
   isPending: boolean;
+  /**
+   * No roster has landed yet and the first read is still under way: fetching,
+   * or paused offline with nothing cached (`spec/ui/design-system/README.md`
+   * gates a loading state on `isLoading` or a paused fetch). Unlike
+   * {@link isPending} it goes false, and stays false through later retries,
+   * once the read has failed, and it is never true for a disabled read (no
+   * active chapter). So a row that draws a name placeholder on it falls back
+   * to {@link memberFallbackLabel} then, rather than holding a skeleton
+   * forever or flashing one on each retry (#6127). Pass it to
+   * `authorAwaitsRoster`.
+   */
+  rosterLoading: boolean;
   isError: boolean;
   /**
    * Whether a roster read has ever landed. TanStack keeps the last good data
@@ -239,15 +285,31 @@ export interface MemberDisplayNames {
  */
 export function useMemberDisplayNames(): MemberDisplayNames {
   const query = useChapterRoster();
+  // No roster has landed and the first read is under way: fetching, or
+  // paused offline (the phone's `offlineFirst` reads pause a retry while
+  // offline, which `isLoading` misses). `errorUpdateCount`, not `isError`: a
+  // refetch of a read with no data puts it back to `pending`, so `isError`
+  // drops for every retry.
+  const rosterLoading =
+    query.data === undefined &&
+    query.errorUpdateCount === 0 &&
+    (query.isFetching || query.fetchStatus === "paused");
+  // While the live roster is out, the names this device last saw (#5049,
+  // #6061): a revisit or a cold launch names people at once instead of
+  // "Member 2f4a1c", offline included. A failed or finished read never falls
+  // back to it.
+  const kept = useContext(CachedRosterContext);
+  const rows: readonly RosterRow[] | undefined =
+    query.data ?? (rosterLoading && kept ? kept : undefined);
 
   // No `unknown`-parsing here, unlike the channel selectors: this route ships a
   // response DTO, so the SDK gives the rows a real type.
   const byId = useMemo<DisplayNameMap>(
     () =>
       Object.fromEntries(
-        (query.data ?? []).map((row) => [row.user_id, row.display_name]),
+        (rows ?? []).map((row) => [row.user_id, row.display_name]),
       ),
-    [query.data],
+    [rows],
   );
 
   const nameFor = useCallback(
@@ -268,10 +330,8 @@ export function useMemberDisplayNames(): MemberDisplayNames {
 
   const avatarById = useMemo(
     () =>
-      new Map(
-        (query.data ?? []).map((row) => [row.user_id, row.avatar_url ?? null]),
-      ),
-    [query.data],
+      new Map((rows ?? []).map((row) => [row.user_id, row.avatar_url ?? null])),
+    [rows],
   );
   const avatarFor = useCallback(
     (userId: string) => avatarById.get(userId) ?? null,
@@ -281,12 +341,12 @@ export function useMemberDisplayNames(): MemberDisplayNames {
   const roleColorById = useMemo(
     () =>
       new Map(
-        (query.data ?? []).map((row) => [
+        (rows ?? []).map((row) => [
           row.user_id,
           roleColorOrNull(row.role_color),
         ]),
       ),
-    [query.data],
+    [rows],
   );
   const roleColorFor = useCallback(
     (userId: string) => roleColorById.get(userId) ?? null,
@@ -316,6 +376,7 @@ export function useMemberDisplayNames(): MemberDisplayNames {
     roleColorFor,
     avatarTintFor,
     isPending: query.isPending,
+    rosterLoading,
     isError: query.isError,
     hasData: query.data !== undefined,
     isFetching: query.isFetching,
@@ -428,7 +489,7 @@ export function useUpdateMemberRoles() {
       // An officer editing their own roles can change what they may do, so
       // their permission list is re-read rather than kept for its stale time.
       queryClient.invalidateQueries({
-        queryKey: ["user", "me", "permissions", chapterId],
+        queryKey: myPermissionsQueryKey(chapterId),
       });
     },
     onError: (error) => {
@@ -497,8 +558,15 @@ export function useRemoveMember() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["members", chapterId] });
+    onSuccess: (_data, id) => {
+      // The removed member's own profile read is still mounted while its
+      // sheet or screen closes; re-reading it was a 404 (#5936).
+      const own = memberOwnQuery(id);
+      forgetGoneQueries(queryClient, own);
+      queryClient.invalidateQueries({
+        queryKey: ["members", chapterId],
+        predicate: (query) => !own(query),
+      });
       // A removed alumnus is gone from the Alumni tab too.
       queryClient.invalidateQueries({ queryKey: ["alumni", chapterId] });
       // The removed member drops off the leaderboard.

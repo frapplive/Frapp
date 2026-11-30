@@ -8,7 +8,11 @@ import {
 import {
   AUDIT_LOG_READ_ONLY_REFUSAL,
   auditLogAllowsChange,
+  CHAT_TIMED_OUT_CODE,
+  CHAT_TIMED_OUT_REFUSAL,
+  chatTimeoutApplies,
   EVERYONE_MEMBER_LIST_HEADING,
+  isChatTimeoutActive,
   type ChatMessageChange,
 } from '@repo/validation';
 import {
@@ -32,7 +36,6 @@ import {
   canAccessChannel,
   EMPTY_ACCESS_HOLDER,
   listsNameGroups,
-  needsAccessHolder,
 } from '#domain/utils/channel-access';
 import type { ChannelOperation } from '#domain/utils/channel-access';
 import { RbacService, type ChapterMemberAccess } from './rbac.service';
@@ -51,7 +54,42 @@ export const AUDIT_LOG_READ_ONLY_MESSAGE = AUDIT_LOG_READ_ONLY_REFUSAL;
  * accepted, so every change says which it is.
  */
 export type MessageOperation =
-  Exclude<ChannelOperation, 'modify'> | ChatMessageChange;
+  Exclude<ChannelOperation, 'modify'> | ChatMessageChange | 'react';
+
+/**
+ * What a channel is authorized for here: a {@link ChannelOperation}, or
+ * `react`, an emoji reaction. A reaction is a `read` to the channel predicate
+ * (any reader may react, even in a read-only channel), but a timeout refuses
+ * it as it refuses a post (#6006).
+ */
+export type ChannelAccessOperation = ChannelOperation | 'react';
+
+/**
+ * The operations a chat timeout refuses (#6006, `spec/behavior/chat/README.md`
+ * § Timeouts): anything that puts the member's words or reactions in a
+ * channel. A send, an edit, an upload, a card or poll posted in a channel
+ * and a scheduled send are `post`; a thread reply is `thread`. Votes, a
+ * form's answers and sign-ups (`vote`, `answer`), closing one's own poll
+ * (`close`) and deleting one's own message (`modify`) stay open: they add
+ * nothing anyone can be spammed with.
+ */
+const TIMEOUT_REFUSES: ReadonlySet<ChannelAccessOperation> = new Set([
+  'post',
+  'thread',
+  'react',
+]);
+
+/**
+ * The coded 403 for a write a timeout refuses (#6006). The message is the
+ * member-facing sentence; the clients key on the code and read until when
+ * from `GET /v1/chat/timeout`.
+ */
+export function chatTimedOutRefusal(): ForbiddenException {
+  return new ForbiddenException({
+    code: CHAT_TIMED_OUT_CODE,
+    message: CHAT_TIMED_OUT_REFUSAL,
+  });
+}
 
 const MESSAGE_CHANGES: ReadonlySet<string> = new Set<ChatMessageChange>([
   'delete',
@@ -68,7 +106,9 @@ function isMessageChange(
 }
 
 /** The channel operation a message operation authorizes as. */
-function channelOperationOf(operation: MessageOperation): ChannelOperation {
+function channelOperationOf(
+  operation: MessageOperation,
+): ChannelAccessOperation {
   return isMessageChange(operation) ? 'modify' : operation;
 }
 
@@ -297,8 +337,9 @@ export class ChannelAccessService {
     channelId: string,
     chapterId: string,
     userId: string,
-    operation: ChannelOperation = 'read',
+    access: ChannelAccessOperation = 'read',
   ): Promise<ChatChannel> {
+    const operation: ChannelOperation = access === 'react' ? 'read' : access;
     const channel = await this.channelRepo.findById(channelId, chapterId);
     if (!channel) {
       throw new NotFoundException('Channel not found');
@@ -310,19 +351,17 @@ export class ChannelAccessService {
     );
     const isChapterMember = Boolean(member);
 
-    // What the caller holds (roles, tiers, `*`, Alumni) is read only when a
-    // list or the Alumni rule can decide: a read of a channel everyone sees,
-    // and anything in a DM, skip it, so the chat hot path adds no query there.
-    // Reuses the member row already fetched above.
+    // What the caller holds (roles, tiers, `*`, Alumni, `members:view`):
+    // every channel needs it, since `members:view` decides every read
+    // (#5643). Reuses the member row already fetched above.
     const predicateChannel = toPredicateChannel(channel);
-    const holder =
-      isChapterMember && needsAccessHolder(predicateChannel, operation)
-        ? await this.rbac.getChannelAccessHolder(
-            chapterId,
-            member,
-            listsNameGroups(predicateChannel),
-          )
-        : EMPTY_ACCESS_HOLDER;
+    const holder = isChapterMember
+      ? await this.rbac.getChannelAccessHolder(
+          chapterId,
+          member,
+          listsNameGroups(predicateChannel),
+        )
+      : EMPTY_ACCESS_HOLDER;
 
     const allowed = canAccessChannel({
       channel: predicateChannel,
@@ -351,6 +390,18 @@ export class ChannelAccessService {
       throw new ForbiddenException('You do not have access to this channel');
     }
 
+    // A timeout (#6006) refuses what the channel would otherwise take: after
+    // the predicate, so a member who can't see a channel still reads as
+    // having no access to it. Off the member row read above, so the hot path
+    // pays nothing for it.
+    if (
+      TIMEOUT_REFUSES.has(access) &&
+      chatTimeoutApplies(channel) &&
+      isChatTimeoutActive(member?.chat_timeout_until)
+    ) {
+      throw chatTimedOutRefusal();
+    }
+
     return channel;
   }
 
@@ -367,9 +418,9 @@ export class ChannelAccessService {
    * never one role lookup per member: a listed channel in a chapter of 150
    * would otherwise cost ~300 queries per open.
    *
-   * Each member's holder is passed for every type, which only matters for a
-   * channel with a who-can-see list: the predicate decides PRIVATE / DM /
-   * GROUP_DM on `member_ids`, ignoring it.
+   * Each member's holder is passed for every type and decides every one:
+   * `members:view` admits a reader of any channel (#5643), and a who-can-see
+   * list reads it again. Passing an empty holder would list nobody.
    */
   async listChannelMembers(
     channelId: string,
@@ -578,8 +629,9 @@ export class ChannelAccessService {
    * content of private, DM, or role-gated channels the caller is not in.
    *
    * Loads membership, then the requested channel rows (not the chapter's
-   * full channel list), and the caller's roles at most once each; roles are
-   * only read when a candidate has a who-can-see list. Membership resolves *before* the channel load so a caller from
+   * full channel list), and the caller's roles at most once each; the roles
+   * are read for any candidate, since `members:view` decides every channel
+   * (#5643). Membership resolves *before* the channel load so a caller from
    * outside the chapter never queries `chat_channels`.
    */
   async filterAccessibleChannelIds(
@@ -699,21 +751,12 @@ export class ChannelAccessService {
   ): Promise<ChatChannelView[]> {
     if (channels.length === 0) return [];
 
-    // Same short-circuit `assertChannelAccess` uses: one role read, and only
-    // when some channel's answer can depend on it (a list, or the Alumni rule
-    // outside DMs), so a list of DMs carries no extra query.
-    const needsHolder = channels.some((channel) =>
-      needsAccessHolder(toPredicateChannel(channel), 'post'),
+    // One role read for the whole list, as `assertChannelAccess` makes.
+    const holder = await this.holderFor(
+      chapterId,
+      userId,
+      channels.some((channel) => listsNameGroups(toPredicateChannel(channel))),
     );
-    const holder = needsHolder
-      ? await this.holderFor(
-          chapterId,
-          userId,
-          channels.some((channel) =>
-            listsNameGroups(toPredicateChannel(channel)),
-          ),
-        )
-      : EMPTY_ACCESS_HOLDER;
 
     return channels.map((channel) => ({
       ...channel,
@@ -729,8 +772,8 @@ export class ChannelAccessService {
 
   /**
    * Shared predicate loop for both batch entry points. The caller has already
-   * proven chapter membership, so `isChapterMember` holds by construction, and
-   * the holder is resolved only when a candidate has a who-can-see list.
+   * proven chapter membership, so `isChapterMember` holds by construction;
+   * the holder is one role read for every candidate.
    */
   private async applyReadPredicate(
     chapterId: string,
@@ -738,18 +781,14 @@ export class ChannelAccessService {
     roleIds: string[] | null | undefined,
     candidates: ChatChannel[],
   ): Promise<ChatChannel[]> {
-    const needsHolder = candidates.some((channel) =>
-      needsAccessHolder(toPredicateChannel(channel), 'read'),
+    if (candidates.length === 0) return [];
+    const holder = await this.rbac.getChannelAccessHolder(
+      chapterId,
+      { user_id: userId, role_ids: roleIds ?? [] },
+      candidates.some((channel) =>
+        listsNameGroups(toPredicateChannel(channel)),
+      ),
     );
-    const holder = needsHolder
-      ? await this.rbac.getChannelAccessHolder(
-          chapterId,
-          { user_id: userId, role_ids: roleIds ?? [] },
-          candidates.some((channel) =>
-            listsNameGroups(toPredicateChannel(channel)),
-          ),
-        )
-      : EMPTY_ACCESS_HOLDER;
 
     return candidates.filter((channel) =>
       canAccessChannel({

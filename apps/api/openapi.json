@@ -8007,6 +8007,53 @@
         ]
       }
     },
+    "/v1/chat-backgrounds/default/holiday-season": {
+      "put": {
+        "operationId": "ChatBackgroundController_setHolidaySeason_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetChatBackgroundHolidaySeasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterChatBackgroundResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Turn the Holiday season (a Plain default shows Holiday, Dec 1 to 26) on or off for the chapter",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/chat-backgrounds/default/photo-url": {
       "post": {
         "operationId": "ChatBackgroundController_defaultPhotoUrl_v1",
@@ -9624,7 +9671,7 @@
     },
     "/v1/events/{eventId}/attendance/by-hand": {
       "post": {
-        "description": "Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark.",
+        "description": "Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark but the roll call's tick.",
         "operationId": "AttendanceController_markByHand_v1",
         "parameters": [
           {
@@ -9674,6 +9721,107 @@
           }
         ],
         "summary": "Mark members who were there, after the fact",
+        "tags": [
+          "Attendance"
+        ]
+      }
+    },
+    "/v1/events/{eventId}/attendance/roll-call/{userId}": {
+      "post": {
+        "description": "Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.",
+        "operationId": "AttendanceController_rollCallCheckIn_v1",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventAttendanceDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tick a member off in the roll call",
+        "tags": [
+          "Attendance"
+        ]
+      },
+      "delete": {
+        "description": "Undoes a roll-call tick while check-in is open: the row goes and its points are offset in the ledger. 409 for any row a tick didn't make, one an officer has changed since, or once check-in has closed.",
+        "operationId": "AttendanceController_undoRollCallCheckIn_v1",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Untick a member in the roll call",
         "tags": [
           "Attendance"
         ]
@@ -11944,7 +12092,7 @@
             }
           },
           "400": {
-            "description": "A field is invalid; the chapter requires proof and none was sent (code `service_entry.receipt_required`); or `proof_path` is outside the chapter's service-proof folder, names no uploaded file, or is already on another member's entry. A client holding a refused `proof_path` drops it and uploads the file again."
+            "description": "A field is invalid; the chapter requires proof and none was sent (code `service_entry.receipt_required`); or `proof_path` is outside the caller's own folder of the chapter's service-proof folder, names no uploaded file, or is already on another member's entry. A client holding a refused `proof_path` drops it and uploads the file again."
           },
           "default": {
             "description": "Error",
@@ -12394,6 +12542,88 @@
         ]
       }
     },
+    "/v1/tasks/extension-requests/blocked": {
+      "get": {
+        "description": "Each was granted 3 extensions in 30 days. An officer restores one with `POST /v1/tasks/extension-requests/restore`.",
+        "operationId": "TaskController_listBlockedFromExtensions_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BlockedFromExtensionsDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Members who can't ask for more time (#6096)",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/v1/tasks/extension-requests/restore": {
+      "post": {
+        "description": "Clears the block 3 extensions in 30 days put on them; extensions granted before now stop counting. 404 when they could already ask.",
+        "operationId": "TaskController_restoreExtensions_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreTaskExtensionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Let a member ask for more time again (#6096)",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/v1/tasks/{id}": {
       "get": {
         "operationId": "TaskController_getOne_v1",
@@ -12827,6 +13057,183 @@
         ]
       }
     },
+    "/v1/tasks/{id}/extension-requests": {
+      "post": {
+        "description": "The task's assignee only (403 otherwise), on an open task with a due date and no fixed deadline (400 `task.extension_fixed_deadline`), while they may ask (403 `task.extension_blocked` after 3 extensions in 30 days). One waiting request per task (409 `task.extension_waiting`). A due later than the task's and still to come: a time on a task due at a time, a day on one due by a day. Up to a day with a reason AI judges valid is approved at once and moves the due; anything else waits on an officer, who is told.",
+        "operationId": "TaskController_requestExtension_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestTaskExtensionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestTaskExtensionResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ask for more time on a task (#6096)",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/v1/tasks/{id}/extension-requests/{requestId}/approve": {
+      "post": {
+        "description": "Moves the task's due through the officer's edit, so the reminders re-arm, and tells the member. Not your own request (403). 409 when someone answered first, or when the task changed since they asked (done, handed over, re-dated or fixed: `task.extension_stale`, and the request is closed).",
+        "operationId": "TaskController_approveExtension_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecideTaskExtensionResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Approve a request for more time (#6096)",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/v1/tasks/{id}/extension-requests/{requestId}/decline": {
+      "post": {
+        "description": "The due stays and the member is told why. The same refusals as approving.",
+        "operationId": "TaskController_declineExtension_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineTaskExtensionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecideTaskExtensionResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Decline a request for more time, with a reason (#6096)",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/v1/tasks/{id}/release": {
       "post": {
         "description": "Its assignee only (403 otherwise), before it is finished: marked done, paid or carrying proof is a 409. The task is deleted and its posting is open again; answers the posting. 404 for a task not taken from Up for grabs.",
@@ -13240,6 +13647,7 @@
     },
     "/v1/open-tasks/{id}": {
       "patch": {
+        "description": "Its task fields, and who may claim it (`claim_scope`, #6302). Members who may claim it now and couldn’t before, the editor aside, get the \"Up for grabs\" push.",
         "operationId": "OpenTaskController_update_v1",
         "parameters": [
           {
@@ -13418,6 +13826,192 @@
         "summary": "Hand a task up for grabs to one member",
         "tags": [
           "Tasks"
+        ]
+      }
+    },
+    "/v1/ai/consent": {
+      "get": {
+        "description": "The current sheet (every provider and every kind of data sent) and the caller’s answer on it. `answer: null` means not answered, which counts as No: show the sheet.",
+        "operationId": "AiConsentController_getConsent_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConsentStateDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AI is off on this server (`ai.not_available`)."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get what Meet Frapp Intelligence shows and the caller’s answer",
+        "tags": [
+          "AI"
+        ]
+      },
+      "put": {
+        "description": "Records Yes or No on the sheet version the caller was shown, from the sheet or later from Settings. One answer covers every chapter the caller is in, and needs no chapter: someone who has left every chapter can still say No.",
+        "operationId": "AiConsentController_answerConsent_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerAiConsentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConsentStateDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AI is off on this server (`ai.not_available`)."
+          },
+          "409": {
+            "description": "The sheet changed since it was shown (`ai.consent.stale_sheet`): read it again."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Answer Meet Frapp Intelligence (turn Frapp Intelligence on or off)",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/v1/ai/settings": {
+      "get": {
+        "description": "Which AI features are on for the chapter: Ask, meeting notes, chat as a source, and nudges. All on until the president turns one off; `updated_at` is null until then. `can_change` says whether the caller is the president, who alone may change them.",
+        "operationId": "AiChapterSettingsController_getSettings_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiChapterSettingsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AI is off on this server (`ai.not_available`)."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the chapter’s AI switches",
+        "tags": [
+          "AI"
+        ]
+      },
+      "patch": {
+        "description": "President only. Each change is recorded in the audit log and mirrored to #chapter-audit; a switch turned off stops that feature’s next call.",
+        "operationId": "AiChapterSettingsController_updateSettings_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAiChapterSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiChapterSettingsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not the chapter’s president (`ai.settings.president_only`)."
+          },
+          "404": {
+            "description": "AI is off on this server (`ai.not_available`)."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Turn the chapter’s AI features on or off",
+        "tags": [
+          "AI"
         ]
       }
     },
@@ -13821,7 +14415,74 @@
             "bearer": []
           }
         ],
-        "summary": "Which action items of posted minutes became tasks, and whether each is done. Empty for a draft",
+        "summary": "Which action items of posted minutes became tasks, who has each and whether it is to do, overdue or done, for anyone who may read the minutes (#6245). Empty for a draft. A caller with `tasks:manage` also gets each task’s id (#6051)",
+        "tags": [
+          "Meetings"
+        ]
+      }
+    },
+    "/v1/meetings/{id}/action-items/{index}/task": {
+      "post": {
+        "operationId": "MeetingActionItemTasksController_makeTask_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "index",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MakeActionItemTaskDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingActionItemTaskDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The minutes changed since they were read, or the item is a task already (another officer made it at the same moment, or it was accepted up for grabs)"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Make an action item of posted minutes a task for these members, when no suggestion is waiting for it (#6062). An item already a task keeps it; one with a suggestion waiting accepts that suggestion. The service also checks Meetings is on",
         "tags": [
           "Meetings"
         ]
@@ -13873,192 +14534,6 @@
         "summary": "The action items still open across one repeating meeting’s posted minutes, newest first: open until the task each became is done (#5482)",
         "tags": [
           "Meetings"
-        ]
-      }
-    },
-    "/v1/ai/consent": {
-      "get": {
-        "description": "The current sheet (every provider and every kind of data sent) and the caller’s answer on it. `answer: null` means not answered, which counts as No: show the sheet.",
-        "operationId": "AiConsentController_getConsent_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiConsentStateDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "AI is off on this server (`ai.not_available`)."
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get what Meet Frapp Intelligence shows and the caller’s answer",
-        "tags": [
-          "AI"
-        ]
-      },
-      "put": {
-        "description": "Records Yes or No on the sheet version the caller was shown, from the sheet or later from Settings. One answer covers every chapter the caller is in, and needs no chapter: someone who has left every chapter can still say No.",
-        "operationId": "AiConsentController_answerConsent_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AnswerAiConsentDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiConsentStateDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "AI is off on this server (`ai.not_available`)."
-          },
-          "409": {
-            "description": "The sheet changed since it was shown (`ai.consent.stale_sheet`): read it again."
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Answer Meet Frapp Intelligence (turn Frapp Intelligence on or off)",
-        "tags": [
-          "AI"
-        ]
-      }
-    },
-    "/v1/ai/settings": {
-      "get": {
-        "description": "Which AI features are on for the chapter: Ask, meeting notes, chat as a source, and nudges. All on until the president turns one off; `updated_at` is null until then. `can_change` says whether the caller is the president, who alone may change them.",
-        "operationId": "AiChapterSettingsController_getSettings_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiChapterSettingsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "AI is off on this server (`ai.not_available`)."
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get the chapter’s AI switches",
-        "tags": [
-          "AI"
-        ]
-      },
-      "patch": {
-        "description": "President only. Each change is recorded in the audit log and mirrored to #chapter-audit; a switch turned off stops that feature’s next call.",
-        "operationId": "AiChapterSettingsController_updateSettings_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateAiChapterSettingsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiChapterSettingsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is not the chapter’s president (`ai.settings.president_only`)."
-          },
-          "404": {
-            "description": "AI is off on this server (`ai.not_available`)."
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Turn the chapter’s AI features on or off",
-        "tags": [
-          "AI"
         ]
       }
     },
@@ -14492,7 +14967,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the chapter's groups with their members: manual ones, then pledge classes, class years and majors that have members",
+        "summary": "List the chapter's pledge classes, class years and majors that have members, with their members",
         "tags": [
           "Groups"
         ]
@@ -14521,6 +14996,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -14537,7 +15015,7 @@
             "bearer": []
           }
         ],
-        "summary": "Make a group and, optionally, pick its members",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -14577,6 +15055,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -14593,7 +15074,7 @@
             "bearer": []
           }
         ],
-        "summary": "Rename a group, recolor it, or switch whether anyone can ping it. An automatic group's name can't change.",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -14612,7 +15093,10 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Never sent since #6293."
+          },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
           },
           "default": {
             "description": "Error",
@@ -14630,7 +15114,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete a manual group; channel lists that named it lose the entry",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -14670,6 +15154,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -14686,7 +15173,7 @@
             "bearer": []
           }
         ],
-        "summary": "Set a manual group's whole member list",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -14724,6 +15211,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -14740,7 +15230,7 @@
             "bearer": []
           }
         ],
-        "summary": "Put one member in a manual group",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -14776,6 +15266,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -14792,9 +15285,620 @@
             "bearer": []
           }
         ],
-        "summary": "Take one member out of a manual group",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
+        ]
+      }
+    },
+    "/v1/albums": {
+      "get": {
+        "operationId": "PhotoAlbumController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PhotoAlbumSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the chapter's albums, newest first, each with its cover and how many photos it has",
+        "tags": [
+          "Photos"
+        ]
+      },
+      "post": {
+        "operationId": "PhotoAlbumController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePhotoAlbumDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoAlbumDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Make an album; any member can",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/v1/albums/upload-urls": {
+      "post": {
+        "operationId": "PhotoAlbumController_uploadUrls_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestAlbumUploadUrlsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumUploadTicketsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Signed upload URLs for photos to add to an album, each with one for its smaller copy when asked",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/v1/albums/channels": {
+      "get": {
+        "operationId": "PhotoAlbumController_channels_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlbumSourceChannelDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The channels photos can be pulled from: those the whole chapter can read",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/v1/albums/channels/{channelId}/photos": {
+      "get": {
+        "operationId": "PhotoAlbumController_channelPhotos_v1",
+        "parameters": [
+          {
+            "name": "channelId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `next_before`, for the page after it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelPhotosPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A page of a channel's photos, newest first. Refused for a channel not open to the whole chapter",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/v1/albums/{id}": {
+      "get": {
+        "operationId": "PhotoAlbumController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoAlbumDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One album with its photos",
+        "tags": [
+          "Photos"
+        ]
+      },
+      "patch": {
+        "operationId": "PhotoAlbumController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePhotoAlbumDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoAlbumDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rename an album or change its cover: its creator, or `albums:manage`",
+        "tags": [
+          "Photos"
+        ]
+      },
+      "delete": {
+        "operationId": "PhotoAlbumController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an album and the photos uploaded into it; chat's photos stay in chat. Its creator, or `albums:manage`",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/v1/albums/{id}/photos": {
+      "post": {
+        "operationId": "PhotoAlbumController_addPhotos_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddAlbumPhotosDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoAlbumDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add uploaded photos and photos from an open channel to the end of an album; any member can",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/v1/albums/{id}/photos/{photoId}": {
+      "delete": {
+        "operationId": "PhotoAlbumController_removePhoto_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "photoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoAlbumDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a photo from an album: its creator, or `albums:manage`. An uploaded photo's file is deleted; a chat photo stays in chat",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/v1/chat/timeout": {
+      "get": {
+        "operationId": "ChatTimeoutController_mine_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatTimeoutStateDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller's own chat timeout in this chapter: until when they can't post or react in channels, or nulls",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/members/{id}/chat-timeout": {
+      "put": {
+        "operationId": "ChatTimeoutController_timeOut_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetChatTimeoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChatTimeoutDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Time a member out of the chapter's channels for 5 minutes, 1 hour, 1 day or 1 week, replacing any timeout they have. Only a member ranked below you, never the President.",
+        "tags": [
+          "Chat"
+        ]
+      },
+      "delete": {
+        "operationId": "ChatTimeoutController_lift_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChatTimeoutDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lift a member's chat timeout early. Under the same rank rule as setting one.",
+        "tags": [
+          "Chat"
         ]
       }
     },
@@ -16366,6 +17470,550 @@
         ]
       }
     },
+    "/v1/rush/interest-form": {
+      "get": {
+        "description": "Written closed on the first read, as the form exists once Rush is on. `offered: false` for an NPHC chapter, which never gets one.",
+        "operationId": "InterestFormController_get_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterestFormSettingsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The chapter's interest form, its QR codes and who it tells",
+        "tags": [
+          "Rush"
+        ]
+      },
+      "patch": {
+        "operationId": "InterestFormController_update_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInterestFormDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterestFormSettingsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Open or close the form, or change its blurb, questions or contacts",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/interest-form/labels": {
+      "post": {
+        "operationId": "InterestFormController_addLabel_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddInterestFormLabelDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterestFormSettingsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a QR source label",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/interest-form/labels/{labelId}": {
+      "delete": {
+        "operationId": "InterestFormController_removeLabel_v1",
+        "parameters": [
+          {
+            "name": "labelId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterestFormSettingsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a QR source label",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/interest-form/replace": {
+      "post": {
+        "operationId": "InterestFormController_replace_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterestFormSettingsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace the form: a new link, the old link and QR codes stop working",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/candidates/{id}/form": {
+      "get": {
+        "operationId": "InterestFormController_candidateForm_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateFormDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A candidate's newest interest-form submission: contact details and answers",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/interest-forms/withdrawal/preview": {
+      "post": {
+        "description": "The token rides the body, never a URL a log keeps. 400 `interest_form.withdraw.invalid` for an unknown, spent or expired token.",
+        "operationId": "PublicInterestFormController_previewWithdrawal_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterestFormWithdrawTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterestFormWithdrawalPreviewDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What the \"Withdraw or delete my info\" link is for: the chapter, with no account needed",
+        "tags": [
+          "Interest form"
+        ]
+      }
+    },
+    "/v1/interest-forms/withdrawal": {
+      "post": {
+        "description": "Spends the token. 400 `interest_form.withdraw.invalid` for an unknown, spent or expired token.",
+        "operationId": "PublicInterestFormController_withdraw_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterestFormWithdrawDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Withdraw from the chapter, or delete the recruitment information everywhere",
+        "tags": [
+          "Interest form"
+        ]
+      }
+    },
+    "/v1/interest-forms/{slug}": {
+      "get": {
+        "operationId": "PublicInterestFormController_get_v1",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "src",
+            "required": false,
+            "in": "query",
+            "description": "The QR code's source label.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicInterestFormDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "An interest form's public fields, with no account needed",
+        "tags": [
+          "Interest form"
+        ]
+      }
+    },
+    "/v1/interest-forms/{slug}/code": {
+      "post": {
+        "description": "409 `interest_form.closed`; 400 `interest_form.email.invalid` or `interest_form.email.wrong_domain` (an address off the chapter's school domains); 409 `interest_form.verification_unavailable`; 429 `interest_form.code.cooldown` or `interest_form.code.rate_limited`; 503 `interest_form.code.send_failed`.",
+        "operationId": "PublicInterestFormController_startCode_v1",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartInterestFormCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterestFormCodeSentDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Send a one-time code to the address, before the form shows",
+        "tags": [
+          "Interest form"
+        ]
+      }
+    },
+    "/v1/interest-forms/{slug}/verify": {
+      "post": {
+        "description": "400 `interest_form.code.missing`, `interest_form.code.expired` or `interest_form.code.wrong`; 429 `interest_form.code.too_many_attempts`.",
+        "operationId": "PublicInterestFormController_verify_v1",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmInterestFormCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterestFormVerifiedDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check the code; answers the proof the submission spends",
+        "tags": [
+          "Interest form"
+        ]
+      }
+    },
+    "/v1/interest-forms/{slug}/submissions": {
+      "post": {
+        "description": "400 `interest_form.proof.invalid` (expired or spent: verify again), `interest_form.consent.required` or `interest_form.answers.invalid`; 409 `interest_form.closed`.",
+        "operationId": "PublicInterestFormController_submit_v1",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitInterestFormDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterestFormSubmittedDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Submit the form: the PNM joins the chapter's pipeline, and the council's master list once the link is accepted",
+        "tags": [
+          "Interest form"
+        ]
+      }
+    },
     "/v1/geofences": {
       "get": {
         "operationId": "StudyGeofenceController_list_v1",
@@ -17852,6 +19500,118 @@
         ]
       }
     },
+    "/v1/documents/{id}/version-upload-url": {
+      "post": {
+        "operationId": "ChapterDocumentController_requestVersionUploadUrl_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestDocumentUploadUrlDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentVersionUploadUrlResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a signed upload URL for a new version of an uploaded document (not a Google Drive file or minutes); confirm it with PUT /v1/documents/{id}/file",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/file": {
+      "put": {
+        "operationId": "ChapterDocumentController_replaceFile_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceDocumentFileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterDocumentDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace a document’s file with a new version, keeping its id, folder, who can see it, pin and stars (the earlier file is deleted)",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
     "/v1/documents/{id}/pin": {
       "put": {
         "operationId": "ChapterDocumentController_pinDocument_v1",
@@ -18062,6 +19822,47 @@
         "summary": "What each record names for the caller: its live name when they may open it, `hidden` (no name) when they may not, `removed` when it's gone",
         "tags": [
           "Frapp links"
+        ]
+      }
+    },
+    "/v1/desktop/updates/{file}": {
+      "get": {
+        "operationId": "DesktopUpdateController_file_v1",
+        "parameters": [
+          {
+            "name": "file",
+            "required": true,
+            "in": "path",
+            "description": "A feed (`latest.yml`, `latest-mac.yml`, `beta.yml`, `beta-mac.yml`) or a file a feed names",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "The download link, in `Location`"
+          },
+          "404": {
+            "description": "Not a file a release publishes"
+          },
+          "503": {
+            "description": "This API cannot reach the releases bucket"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A desktop release file or update feed: redirects to a time-limited download link",
+        "tags": [
+          "Desktop updates"
         ]
       }
     },
@@ -19293,6 +21094,18 @@
             "required": false,
             "in": "query",
             "description": "`true` asks for the Minutes run (`minutes`) and counts it in `needs_you_count`. Omitted, `minutes` is served empty and not counted, for builds from before it (#5949).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
+            "name": "extensions",
+            "required": false,
+            "in": "query",
+            "description": "`true` asks for the requests for more time (`needs_you.task_extensions`) and counts them in `needs_you_count`. Omitted, they are served empty and not counted, for builds from before them (#6096).",
             "schema": {
               "type": "string",
               "enum": [
@@ -22348,6 +24161,60 @@
         ]
       }
     },
+    "/v1/ai/chat-hints": {
+      "post": {
+        "description": "Reads the caller’s own message, sent in the last few minutes, for an event it names, and checks the calendar. Answers `proposed` with a card only the caller can open, `on_calendar` with the event already there, or `none`. Nothing is made, and nothing is posted into chat. A message is read once: asking again returns the same card. A member who has not said yes to Frapp Intelligence, or whose chapter has Ask off, gets `none`.",
+        "operationId": "ChatHintController_hint_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatHintRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatHintResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold `ai:use` and `members:view`."
+          },
+          "404": {
+            "description": "AI is off on this server (`ai.not_available`), or the message is not one the caller can read in this chapter."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A hint for a message the caller just sent",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
     "/v1/ai/catch-up": {
       "post": {
         "description": "Runs only when a member asks, for that member, and is not stored. Reads only messages whose authors agreed to AI reading their messages while the chapter has channel messages turned on as a source; `left_out_messages` counts the rest. Every point names the message it rests on with a quote the server found in it. Never reads a direct message or a group DM.",
@@ -23888,7 +25755,7 @@
             "bearer": []
           }
         ],
-        "summary": "Connect the folder the officer picked in Google's picker: Frapp shares it with itself using their Google sign-in, once, then copies its files into Documents and keeps them in sync. Picking the connected folder again after it was unshared shares it again.",
+        "summary": "Connect the folder the officer picked in Google's picker: Frapp shares it with itself using their Google sign-in, then copies its files into Documents and keeps them in sync. Google allows that share only for an empty folder: for any other the answer is 409 `google_drive.share_by_hand`, and once the officer has shared it in Drive the same request connects it.",
         "tags": [
           "Documents"
         ]
@@ -24332,6 +26199,201 @@
           }
         ],
         "summary": "Whether this server can write a recording out, why the caller can’t send one yet, and its limits, before any minutes exist",
+        "tags": [
+          "Meetings"
+        ]
+      }
+    },
+    "/v1/meetings/{id}/minutes-file": {
+      "get": {
+        "operationId": "MeetingMinutesFileController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinutesFileStateDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The uploaded minutes file, with links to open and save it, and whether the reader may change it. 404 when the reader may not read these minutes",
+        "tags": [
+          "Meetings"
+        ]
+      },
+      "delete": {
+        "operationId": "MeetingMinutesFileController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove the uploaded minutes file. For whoever may edit the minutes, or the member who uploaded it",
+        "tags": [
+          "Meetings"
+        ]
+      }
+    },
+    "/v1/meetings/{id}/minutes-file/upload-url": {
+      "post": {
+        "operationId": "MeetingMinutesFileController_uploadUrl_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MinutesFileUploadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinutesFileUploadUrlDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sign an upload of a minutes file (a Documents type, up to 25 MB). Nothing is stored until `uploaded`. 403 or 404 unless the caller may edit the minutes",
+        "tags": [
+          "Meetings"
+        ]
+      }
+    },
+    "/v1/meetings/{id}/minutes-file/uploaded": {
+      "post": {
+        "operationId": "MeetingMinutesFileController_uploaded_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmMinutesFileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinutesFileStateDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The file is in storage: make it the minutes’ uploaded file, replacing an earlier one. 400 when the upload is missing",
         "tags": [
           "Meetings"
         ]
@@ -27193,6 +29255,11 @@
           "member_visible": {
             "type": "boolean"
           },
+          "target_label": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of the member or role the entry is about, resolved when read (#5817). A member: the display name of the member the row records by `user_id` (named even after they leave, as every `member_removed` row is), else of the member its `chapter_members` id resolves to. A role: the name the row recorded, else the role's current name. `null` when the row is about neither, is about its own actor, or records only the id of a member who has since left."
+          },
           "created_at": {
             "type": "string"
           }
@@ -27207,6 +29274,7 @@
           "scope",
           "diff",
           "member_visible",
+          "target_label",
           "created_at"
         ]
       },
@@ -27805,6 +29873,21 @@
           "viewer_can_edit_profile": {
             "type": "boolean",
             "description": "Whether the requesting viewer may fix this member's name and graduation year (PATCH /v1/members/{id}/profile): they hold roles:manage, it is not their own profile, the member ranks below them or at their own rank, and the member is in no other chapter. Present only on single-member reads."
+          },
+          "viewer_can_timeout": {
+            "type": "boolean",
+            "description": "Whether the requesting viewer may time this member out of chat or lift their timeout (PUT/DELETE /v1/members/{id}/chat-timeout): they hold members:timeout, it is not their own profile, the member is not the President, and the member ranks below them. Present only on single-member reads."
+          },
+          "chat_timeout_until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the member can't post or react in the chapter's channels. Set only for the member themselves and for a viewer who can time out; null otherwise and when there is no timeout."
+          },
+          "chat_timeout_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "The reason the officer gave, under the same rule."
           }
         },
         "required": [
@@ -28364,6 +30447,10 @@
           "accept_terms_privacy": {
             "type": "boolean",
             "description": "True when the user agreed to the current Terms of Service and Privacy Policy: the join screens send it on every join, under their one-line Terms notice. Needed only if they have not accepted the current version."
+          },
+          "check_existing_member": {
+            "type": "boolean",
+            "description": "True to refuse the join (409 `invite.possible_existing_member`, the token left unused) when a member of the chapter has the caller's full name or verified address, so the join screen can ask whether they are already in under another account."
           }
         },
         "required": [
@@ -28775,6 +30862,10 @@
           "read_receipts": {
             "type": "boolean",
             "description": "Read receipts on direct messages (#5519). `true` until the member turns them off."
+          },
+          "autoplay_gifs": {
+            "type": "boolean",
+            "description": "Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped."
           }
         },
         "required": [
@@ -28786,7 +30877,8 @@
           "status_expires_at",
           "custom_status",
           "custom_status_expires_at",
-          "read_receipts"
+          "read_receipts",
+          "autoplay_gifs"
         ]
       },
       "UpdateUserSettingsDto": {
@@ -28849,6 +30941,10 @@
           "read_receipts": {
             "type": "boolean",
             "description": "Read receipts on direct messages (#5519). Off is two-way: the member's reads are not reported to anyone, and they are told about no one's. Null or absent leaves it as it is."
+          },
+          "autoplay_gifs": {
+            "type": "boolean",
+            "description": "Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is."
           }
         }
       },
@@ -29044,6 +31140,35 @@
             "type": "string",
             "format": "date-time"
           },
+          "timing": {
+            "type": "string",
+            "enum": [
+              "timed",
+              "all_day",
+              "time_tbd"
+            ],
+            "description": "`timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed."
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event."
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event."
+          },
+          "is_tentative": {
+            "type": "boolean",
+            "description": "The event might not happen. Shown as a status and sent to calendars as tentative."
+          },
+          "calendar_only": {
+            "type": "boolean",
+            "description": "On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role."
+          },
           "point_value": {
             "type": "number"
           },
@@ -29156,6 +31281,11 @@
           "location",
           "start_time",
           "end_time",
+          "timing",
+          "start_date",
+          "end_date",
+          "is_tentative",
+          "calendar_only",
           "point_value",
           "is_mandatory",
           "recurrence_rule",
@@ -29205,6 +31335,35 @@
           "end_time": {
             "type": "string",
             "format": "date-time"
+          },
+          "timing": {
+            "type": "string",
+            "enum": [
+              "timed",
+              "all_day",
+              "time_tbd"
+            ],
+            "description": "`timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed."
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event."
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event."
+          },
+          "is_tentative": {
+            "type": "boolean",
+            "description": "The event might not happen. Shown as a status and sent to calendars as tentative."
+          },
+          "calendar_only": {
+            "type": "boolean",
+            "description": "On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role."
           },
           "point_value": {
             "type": "number"
@@ -29322,6 +31481,11 @@
           "location",
           "start_time",
           "end_time",
+          "timing",
+          "start_date",
+          "end_date",
+          "is_tentative",
+          "calendar_only",
           "point_value",
           "is_mandatory",
           "recurrence_rule",
@@ -29359,10 +31523,41 @@
             "maxLength": 500
           },
           "start_time": {
-            "type": "string"
+            "type": "string",
+            "description": "When a timed event starts. Required unless `timing` is `all_day` or `time_tbd`, whose bounds the server writes from `start_date`/`end_date`."
           },
           "end_time": {
-            "type": "string"
+            "type": "string",
+            "description": "When a timed event ends. Required unless `timing` is `all_day` or `time_tbd`."
+          },
+          "timing": {
+            "type": "string",
+            "enum": [
+              "timed",
+              "all_day",
+              "time_tbd"
+            ],
+            "description": "`timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed. Omitted: timed."
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event."
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event."
+          },
+          "is_tentative": {
+            "type": "boolean",
+            "description": "The event might not happen. Shown as a status and sent to calendars as tentative. Omitted: false."
+          },
+          "calendar_only": {
+            "type": "boolean",
+            "description": "On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role. Omitted: false."
           },
           "point_value": {
             "type": "number",
@@ -29458,9 +31653,7 @@
           }
         },
         "required": [
-          "name",
-          "start_time",
-          "end_time"
+          "name"
         ]
       },
       "CreateEventResponseDto": {
@@ -29492,6 +31685,35 @@
           "end_time": {
             "type": "string",
             "format": "date-time"
+          },
+          "timing": {
+            "type": "string",
+            "enum": [
+              "timed",
+              "all_day",
+              "time_tbd"
+            ],
+            "description": "`timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed."
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event."
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event."
+          },
+          "is_tentative": {
+            "type": "boolean",
+            "description": "The event might not happen. Shown as a status and sent to calendars as tentative."
+          },
+          "calendar_only": {
+            "type": "boolean",
+            "description": "On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role."
           },
           "point_value": {
             "type": "number"
@@ -29609,6 +31831,11 @@
           "location",
           "start_time",
           "end_time",
+          "timing",
+          "start_date",
+          "end_date",
+          "is_tentative",
+          "calendar_only",
           "point_value",
           "is_mandatory",
           "recurrence_rule",
@@ -29649,6 +31876,33 @@
           },
           "end_time": {
             "type": "string"
+          },
+          "timing": {
+            "type": "string",
+            "enum": [
+              "timed",
+              "all_day",
+              "time_tbd"
+            ],
+            "description": "`timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed. Omitted leaves it, except that times sent without it make the event timed (a build from before all-day events only ever edits a time)."
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event."
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event."
+          },
+          "is_tentative": {
+            "type": "boolean",
+            "description": "The event might not happen. Shown as a status and sent to calendars as tentative."
+          },
+          "calendar_only": {
+            "type": "boolean",
+            "description": "On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role."
           },
           "point_value": {
             "type": "number"
@@ -29846,12 +32100,19 @@
           "mention_count": {
             "type": "number",
             "description": "Subset of unread_count that mentions the caller. Mentions are resolved server-side at send time."
+          },
+          "last_read_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The caller’s read cursor the counts were taken from; null for a channel they never opened. Places the thread’s “New messages” divider; never re-count from it."
           }
         },
         "required": [
           "channel_id",
           "unread_count",
-          "mention_count"
+          "mention_count",
+          "last_read_at"
         ]
       },
       "ForwardedGifDto": {
@@ -32232,6 +34493,7 @@
               "midnight",
               "game-day",
               "letters",
+              "holiday",
               "photo"
             ],
             "description": "What to draw behind the messages column."
@@ -32249,12 +34511,17 @@
             "type": "string",
             "nullable": true,
             "description": "A signed URL for the photo when `background` is `photo`; null otherwise, or when signing failed (draw plain)."
+          },
+          "holiday_season": {
+            "type": "boolean",
+            "description": "Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 by the viewer's local date; the API never swaps the key."
           }
         },
         "required": [
           "background",
           "source",
-          "photo_url"
+          "photo_url",
+          "holiday_season"
         ]
       },
       "SetChannelBackgroundDto": {
@@ -32268,6 +34535,7 @@
               "midnight",
               "game-day",
               "letters",
+              "holiday",
               "photo"
             ],
             "nullable": true,
@@ -32327,17 +34595,23 @@
               "midnight",
               "game-day",
               "letters",
+              "holiday",
               "photo"
             ]
           },
           "photo_url": {
             "type": "string",
             "nullable": true
+          },
+          "holiday_season": {
+            "type": "boolean",
+            "description": "Whether the chapter shows Holiday in place of a Plain default from Dec 1 to 26 (#6149). The clients apply the season by the viewer's local date; the API never swaps the key."
           }
         },
         "required": [
           "background",
-          "photo_url"
+          "photo_url",
+          "holiday_season"
         ]
       },
       "SetChapterChatBackgroundDto": {
@@ -32351,6 +34625,7 @@
               "midnight",
               "game-day",
               "letters",
+              "holiday",
               "photo"
             ],
             "description": "A built-in key, or `photo` (with `storage_path`)."
@@ -32362,6 +34637,18 @@
         },
         "required": [
           "background"
+        ]
+      },
+      "SetChatBackgroundHolidaySeasonDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "On: a Plain default shows Holiday from Dec 1 to 26. Off: it stays Plain."
+          }
+        },
+        "required": [
+          "enabled"
         ]
       },
       "ReorderChannelsDto": {
@@ -32719,7 +35006,7 @@
               "send_failed"
             ],
             "nullable": true,
-            "description": "Why a failed message did not post: `no_access` the author can no longer post there; `chapter_locked` the chapter is read-only for billing; `not_sendable` the channel refused the message; `send_failed` it kept failing."
+            "description": "Why a failed message did not post: `no_access` the author can no longer post there; `chapter_locked` the chapter is read-only for billing; `not_sendable` the channel refused the message, or the author was timed out when it came due; `send_failed` it kept failing."
           },
           "created_at": {
             "type": "string",
@@ -33643,6 +35930,12 @@
             "format": "uuid",
             "nullable": true
           },
+          "checked_in_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The officer whose roll-call tick made this row, or null for a member's own check-in and every other mark. Only such a row can be unticked."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -33656,6 +35949,7 @@
           "check_in_time",
           "excuse_reason",
           "marked_by",
+          "checked_in_by",
           "created_at"
         ]
       },
@@ -35023,6 +37317,36 @@
           "confirmed"
         ]
       },
+      "BlockedFromExtensionsDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "blocked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "user_id",
+          "blocked_at"
+        ]
+      },
+      "RestoreTaskExtensionsDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The member to restore."
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
       "RequestTaskPhotoUploadUrlDto": {
         "type": "object",
         "properties": {
@@ -35228,6 +37552,10 @@
             ],
             "description": "What Mark done needs (#4635): `none` (default), `photo` (one or more proof photos) or `link`."
           },
+          "fixed_deadline": {
+            "type": "boolean",
+            "description": "A fixed deadline (#6096): its assignee can never ask for more time, and the apps show it more urgent to them. Default false. A group's copies and a series' copies all carry it."
+          },
           "recurrence_rule": {
             "type": "string",
             "description": "Repeat on a schedule (#5119): the event rule format (`packages/validation/src/recurrence.ts`), `FREQ` DAILY, WEEKLY or MONTHLY, `INTERVAL` 1 to 30, `BYDAY` or `BYMONTHDAY`, a required `TZID` (the officer's zone), and `COUNT` (2 to 120), `UNTIL` (YYYYMMDD) or no end. Example: `FREQ=WEEKLY;INTERVAL=1;BYDAY=MO;TZID=America/New_York`. The task is the first copy; the next is made once it is due, on the same time of day in that zone.",
@@ -35432,6 +37760,10 @@
               "$ref": "#/components/schemas/FrappLinkDto"
             }
           },
+          "fixed_deadline": {
+            "type": "boolean",
+            "description": "A fixed deadline (#6096): never eligible for an extension, and shown more urgent to its assignee."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -35482,6 +37814,7 @@
           "meeting_id",
           "followed_by",
           "attachments",
+          "fixed_deadline",
           "created_at",
           "photos"
         ]
@@ -35564,6 +37897,10 @@
             ],
             "description": "What Mark done needs (#4635). Changing it doesn't touch a completion already waiting on an officer."
           },
+          "fixed_deadline": {
+            "type": "boolean",
+            "description": "A fixed deadline (#6096): no extensions. Turning it on closes a request for more time still waiting on the task. With `scope: group` every copy not yet confirmed; with `scope: series` the copies still to come too."
+          },
           "followed_by": {
             "type": "string",
             "nullable": true,
@@ -35643,6 +37980,271 @@
             "description": "\"Ask for a photo next time\": raises the task's `proof_kind` to `photo`, so the next Mark done needs one."
           }
         }
+      },
+      "RequestTaskExtensionDto": {
+        "type": "object",
+        "properties": {
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "description": "The day asked for (`YYYY-MM-DD`), later than the task's. For a task due at a time, the day of `due_at` as the member sees it."
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The moment asked for: required on a task due at a time, refused on one due by a day."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Why the member needs more time, in one short line."
+          }
+        },
+        "required": [
+          "due_date",
+          "reason"
+        ]
+      },
+      "TaskExtensionSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "declined",
+              "withdrawn"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "from_due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "from_due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "to_due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "to_due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "needs_officer": {
+            "type": "string",
+            "enum": [
+              "over_a_day",
+              "second_request",
+              "back_to_back",
+              "reason_invalid",
+              "ai_unavailable"
+            ],
+            "nullable": true,
+            "description": "Why it waits on an officer; null when it was approved automatically."
+          },
+          "auto_approved": {
+            "type": "boolean"
+          },
+          "decline_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "reason",
+          "from_due_date",
+          "from_due_at",
+          "to_due_date",
+          "to_due_at",
+          "needs_officer",
+          "auto_approved",
+          "decline_reason",
+          "decided_at",
+          "created_at"
+        ]
+      },
+      "RequestTaskExtensionResponseDto": {
+        "type": "object",
+        "properties": {
+          "extension": {
+            "$ref": "#/components/schemas/TaskExtensionSummaryDto"
+          },
+          "now_blocked": {
+            "type": "boolean",
+            "description": "True when this extension made 3 in 30 days: the member can't ask again until an officer restores it."
+          }
+        },
+        "required": [
+          "extension",
+          "now_blocked"
+        ]
+      },
+      "TaskExtensionRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "declined",
+              "withdrawn"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "from_due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "from_due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "to_due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "to_due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "needs_officer": {
+            "type": "string",
+            "enum": [
+              "over_a_day",
+              "second_request",
+              "back_to_back",
+              "reason_invalid",
+              "ai_unavailable"
+            ],
+            "nullable": true,
+            "description": "Why it waits on an officer; null when it was approved automatically."
+          },
+          "auto_approved": {
+            "type": "boolean"
+          },
+          "decline_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requester_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ai_verdict": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "invalid"
+            ],
+            "nullable": true,
+            "description": "What AI made of the reason; null when it wasn't asked (over a day, a second request, back to back) or couldn't answer."
+          },
+          "ai_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "decided_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "reason",
+          "from_due_date",
+          "from_due_at",
+          "to_due_date",
+          "to_due_at",
+          "needs_officer",
+          "auto_approved",
+          "decline_reason",
+          "decided_at",
+          "created_at",
+          "chapter_id",
+          "task_id",
+          "requester_id",
+          "ai_verdict",
+          "ai_note",
+          "decided_by"
+        ]
+      },
+      "DecideTaskExtensionResponseDto": {
+        "type": "object",
+        "properties": {
+          "extension": {
+            "$ref": "#/components/schemas/TaskExtensionRequestDto"
+          }
+        },
+        "required": [
+          "extension"
+        ]
+      },
+      "DeclineTaskExtensionDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Why not, shown to the member."
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "OpenTaskDto": {
         "type": "object",
@@ -35942,6 +38544,30 @@
       "CreateOpenTaskDto": {
         "type": "object",
         "properties": {
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 (\"Nobody holds that role yet\")."
+          },
+          "group_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only this chapter group’s active members (manual, pledge class, class year or major) may claim it. An empty group is a 400."
+          },
+          "tier_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only the active members holding a role in this tier may claim it (#5473). A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400."
+          },
+          "user_ids": {
+            "minItems": 1,
+            "maxItems": 500,
+            "description": "Only these people may claim it. Each must be an active member of the chapter (alumni refused).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "title": {
             "type": "string",
             "maxLength": 255
@@ -35980,7 +38606,16 @@
             "items": {
               "type": "string"
             }
-          },
+          }
+        },
+        "required": [
+          "title",
+          "due_date"
+        ]
+      },
+      "OpenTaskClaimScopeDto": {
+        "type": "object",
+        "properties": {
           "role_id": {
             "type": "string",
             "format": "uuid",
@@ -36005,11 +38640,7 @@
               "type": "string"
             }
           }
-        },
-        "required": [
-          "title",
-          "due_date"
-        ]
+        }
       },
       "UpdateOpenTaskDto": {
         "type": "object",
@@ -36053,6 +38684,14 @@
             "items": {
               "type": "string"
             }
+          },
+          "claim_scope": {
+            "description": "Who may claim it from now on (#6302), checked as a new posting’s is; `{}` is anyone in the chapter. Members who may claim it now and couldn’t before, the editor aside, get the \"Up for grabs\" push.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenTaskClaimScopeDto"
+              }
+            ]
           }
         }
       },
@@ -36068,6 +38707,190 @@
         "required": [
           "assignee_id"
         ]
+      },
+      "AiConsentSheetProviderDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "anthropic",
+              "google",
+              "assemblyai"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "The company's own name, shown as is.",
+            "example": "Anthropic"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ]
+      },
+      "AiConsentSheetDataKindDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "questions",
+              "chapter_records",
+              "roster",
+              "channel_messages",
+              "meetings"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "description": "What is sent, in words a client shows as is.",
+            "example": "Questions you ask"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ]
+      },
+      "AiConsentSheetDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "description": "The sheet version. Send it back with the answer; a new version asks everyone again.",
+            "example": 1
+          },
+          "providers": {
+            "description": "Every provider member data is sent to.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiConsentSheetProviderDto"
+            }
+          },
+          "data": {
+            "description": "Every kind of data that is sent.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiConsentSheetDataKindDto"
+            }
+          }
+        },
+        "required": [
+          "version",
+          "providers",
+          "data"
+        ]
+      },
+      "AiConsentStateDto": {
+        "type": "object",
+        "properties": {
+          "sheet": {
+            "$ref": "#/components/schemas/AiConsentSheetDto"
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no"
+            ],
+            "nullable": true,
+            "description": "The answer on the current version. Null when not answered, which counts as No."
+          },
+          "answered_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "sheet_changed": {
+            "type": "boolean",
+            "description": "True when the caller answered an earlier version but not this one, so the sheet changed since."
+          }
+        },
+        "required": [
+          "sheet",
+          "answer",
+          "answered_at",
+          "sheet_changed"
+        ]
+      },
+      "AnswerAiConsentDto": {
+        "type": "object",
+        "properties": {
+          "sheet_version": {
+            "type": "number",
+            "description": "The version of the sheet the member was shown. 409 `ai.consent.stale_sheet` when it is no longer current.",
+            "example": 1
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no"
+            ]
+          }
+        },
+        "required": [
+          "sheet_version",
+          "answer"
+        ]
+      },
+      "AiChapterSettingsDto": {
+        "type": "object",
+        "properties": {
+          "ask": {
+            "type": "boolean",
+            "description": "The Questions and requests switch: members can ask Frapp Intelligence."
+          },
+          "meeting_notes": {
+            "type": "boolean",
+            "description": "Drafting minutes, and tasks suggested from them, is on."
+          },
+          "chat_source": {
+            "type": "boolean",
+            "description": "Messages in chapter channels, from members who said yes, are a source."
+          },
+          "nudges": {
+            "type": "boolean",
+            "description": "Nudge cards on members' Activity. On unless the president turned them off; a member still gets one only after their own yes."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When a switch last changed. Null when none ever has."
+          },
+          "can_change": {
+            "type": "boolean",
+            "description": "Whether the caller may change the switches: they hold the chapter's President role. A hint for drawing the page; PATCH checks again."
+          }
+        },
+        "required": [
+          "ask",
+          "meeting_notes",
+          "chat_source",
+          "nudges",
+          "updated_at",
+          "can_change"
+        ]
+      },
+      "UpdateAiChapterSettingsDto": {
+        "type": "object",
+        "properties": {
+          "ask": {
+            "type": "boolean"
+          },
+          "meeting_notes": {
+            "type": "boolean"
+          },
+          "chat_source": {
+            "type": "boolean"
+          },
+          "nudges": {
+            "type": "boolean"
+          }
+        }
       },
       "ResolvedTenantDto": {
         "type": "object",
@@ -36238,6 +39061,11 @@
             "nullable": true,
             "format": "date-time",
             "description": "When the source event started, last year."
+          },
+          "last_year_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Last year's all-day or time-TBD event's first day, with no time zone: read it instead of `last_year_at`, which for such an event is only the saver's local midnight. Absent for a timed event, and on suggestions stored before it was added, so its absence doesn't mean the event was timed."
           },
           "times": {
             "type": "number",
@@ -37024,6 +39852,56 @@
           "total"
         ]
       },
+      "ActionItemTaskWhoDto": {
+        "type": "object",
+        "properties": {
+          "audience": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "people",
+              "role",
+              "group",
+              "tier"
+            ],
+            "nullable": true,
+            "description": "A task for everyone’s audience; null for a task for one member."
+          },
+          "audience_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The role’s, group’s or tier’s name, when it went to one."
+          },
+          "assignee_ids": {
+            "description": "The member, or the named people of a task for several. Empty for a role, group, tier or everyone.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "audience",
+          "audience_name",
+          "assignee_ids"
+        ]
+      },
+      "ActionItemTaskRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "who": {
+            "$ref": "#/components/schemas/ActionItemTaskWhoDto"
+          }
+        },
+        "required": [
+          "id",
+          "who"
+        ]
+      },
       "MeetingActionItemTaskDto": {
         "type": "object",
         "properties": {
@@ -37045,12 +39923,76 @@
                 "$ref": "#/components/schemas/ActionItemTaskGroupDto"
               }
             ]
+          },
+          "who": {
+            "description": "Who the task went to, told to every minutes reader (#6245).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActionItemTaskWhoDto"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "overdue",
+              "done"
+            ],
+            "description": "`done` as `done` says; `overdue` when not done and past its due; else `todo`."
+          },
+          "task": {
+            "nullable": true,
+            "description": "The task, for a caller with `tasks:manage`; null for everyone else.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActionItemTaskRefDto"
+              }
+            ]
           }
         },
         "required": [
           "index",
           "done",
-          "group"
+          "group",
+          "who",
+          "status",
+          "task"
+        ]
+      },
+      "MakeActionItemTaskDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The item’s text as the officer saw it, so an edit to the minutes meanwhile is caught.",
+            "maxLength": 1000
+          },
+          "assignee_ids": {
+            "minItems": 1,
+            "maxItems": 500,
+            "description": "One member gets the task; several each get their own copy.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Defaults to the item’s text."
+          },
+          "due_date": {
+            "type": "string",
+            "nullable": true,
+            "description": "`YYYY-MM-DD`, or null for none. Defaults to the day the minutes named."
+          }
+        },
+        "required": [
+          "text",
+          "assignee_ids"
         ]
       },
       "OpenActionItemDto": {
@@ -37116,190 +40058,6 @@
           "event_start_time",
           "items"
         ]
-      },
-      "AiConsentSheetProviderDto": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string",
-            "enum": [
-              "anthropic",
-              "google",
-              "assemblyai"
-            ]
-          },
-          "name": {
-            "type": "string",
-            "description": "The company's own name, shown as is.",
-            "example": "Anthropic"
-          }
-        },
-        "required": [
-          "key",
-          "name"
-        ]
-      },
-      "AiConsentSheetDataKindDto": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string",
-            "enum": [
-              "questions",
-              "chapter_records",
-              "roster",
-              "channel_messages",
-              "meetings"
-            ]
-          },
-          "label": {
-            "type": "string",
-            "description": "What is sent, in words a client shows as is.",
-            "example": "Questions you ask"
-          }
-        },
-        "required": [
-          "key",
-          "label"
-        ]
-      },
-      "AiConsentSheetDto": {
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "number",
-            "description": "The sheet version. Send it back with the answer; a new version asks everyone again.",
-            "example": 1
-          },
-          "providers": {
-            "description": "Every provider member data is sent to.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AiConsentSheetProviderDto"
-            }
-          },
-          "data": {
-            "description": "Every kind of data that is sent.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AiConsentSheetDataKindDto"
-            }
-          }
-        },
-        "required": [
-          "version",
-          "providers",
-          "data"
-        ]
-      },
-      "AiConsentStateDto": {
-        "type": "object",
-        "properties": {
-          "sheet": {
-            "$ref": "#/components/schemas/AiConsentSheetDto"
-          },
-          "answer": {
-            "type": "string",
-            "enum": [
-              "yes",
-              "no"
-            ],
-            "nullable": true,
-            "description": "The answer on the current version. Null when not answered, which counts as No."
-          },
-          "answered_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "sheet_changed": {
-            "type": "boolean",
-            "description": "True when the caller answered an earlier version but not this one, so the sheet changed since."
-          }
-        },
-        "required": [
-          "sheet",
-          "answer",
-          "answered_at",
-          "sheet_changed"
-        ]
-      },
-      "AnswerAiConsentDto": {
-        "type": "object",
-        "properties": {
-          "sheet_version": {
-            "type": "number",
-            "description": "The version of the sheet the member was shown. 409 `ai.consent.stale_sheet` when it is no longer current.",
-            "example": 1
-          },
-          "answer": {
-            "type": "string",
-            "enum": [
-              "yes",
-              "no"
-            ]
-          }
-        },
-        "required": [
-          "sheet_version",
-          "answer"
-        ]
-      },
-      "AiChapterSettingsDto": {
-        "type": "object",
-        "properties": {
-          "ask": {
-            "type": "boolean",
-            "description": "The Questions and requests switch: members can ask Frapp Intelligence."
-          },
-          "meeting_notes": {
-            "type": "boolean",
-            "description": "Drafting minutes, and tasks suggested from them, is on."
-          },
-          "chat_source": {
-            "type": "boolean",
-            "description": "Messages in chapter channels, from members who said yes, are a source."
-          },
-          "nudges": {
-            "type": "boolean",
-            "description": "Nudge cards on members' Activity. On unless the president turned them off; a member still gets one only after their own yes."
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "When a switch last changed. Null when none ever has."
-          },
-          "can_change": {
-            "type": "boolean",
-            "description": "Whether the caller may change the switches: they hold the chapter's President role. A hint for drawing the page; PATCH checks again."
-          }
-        },
-        "required": [
-          "ask",
-          "meeting_notes",
-          "chat_source",
-          "nudges",
-          "updated_at",
-          "can_change"
-        ]
-      },
-      "UpdateAiChapterSettingsDto": {
-        "type": "object",
-        "properties": {
-          "ask": {
-            "type": "boolean"
-          },
-          "meeting_notes": {
-            "type": "boolean"
-          },
-          "chat_source": {
-            "type": "boolean"
-          },
-          "nudges": {
-            "type": "boolean"
-          }
-        }
       },
       "AiRunDto": {
         "type": "object",
@@ -37676,6 +40434,539 @@
           "member_ids"
         ]
       },
+      "AlbumPhotoImageDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Short-lived signed URL for the full photo. It forces a download when opened directly; draw it in an image element."
+          },
+          "preview_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Short-lived signed URL for a smaller copy, for grids. Null when the photo has none; draw `url` then."
+          },
+          "width": {
+            "type": "number",
+            "nullable": true
+          },
+          "height": {
+            "type": "number",
+            "nullable": true
+          },
+          "thumbhash": {
+            "type": "string",
+            "nullable": true,
+            "description": "A ThumbHash (base64) to draw while the photo loads."
+          }
+        },
+        "required": [
+          "url",
+          "preview_url",
+          "width",
+          "height",
+          "thumbhash"
+        ]
+      },
+      "PhotoAlbumSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "photo_count": {
+            "type": "number",
+            "description": "Photos the caller sees in it. A photo pulled from a channel that has since closed to part of the chapter, or by someone the caller blocked, is not counted."
+          },
+          "cover": {
+            "nullable": true,
+            "description": "The cover: the photo chosen as cover while it shows, else the first one added. Null for an album with nothing to show.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlbumPhotoImageDto"
+              }
+            ]
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "can_edit": {
+            "type": "boolean",
+            "description": "Whether the caller may rename it, change its cover, remove its photos and delete it: its creator, or a holder of `albums:manage`."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "photo_count",
+          "cover",
+          "created_by",
+          "can_edit",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "CreatePhotoAlbumDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "AlbumPhotoDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Short-lived signed URL for the full photo. It forces a download when opened directly; draw it in an image element."
+          },
+          "preview_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Short-lived signed URL for a smaller copy, for grids. Null when the photo has none; draw `url` then."
+          },
+          "width": {
+            "type": "number",
+            "nullable": true
+          },
+          "height": {
+            "type": "number",
+            "nullable": true
+          },
+          "thumbhash": {
+            "type": "string",
+            "nullable": true,
+            "description": "A ThumbHash (base64) to draw while the photo loads."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "upload",
+              "chat"
+            ],
+            "description": "`upload`: uploaded into the album. `chat`: pulled from a channel; it leaves the album when its message is deleted."
+          },
+          "added_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who added it to the album."
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "For a `chat` photo, the channel it was posted in."
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "For a `chat` photo, the message it was posted with."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was added."
+          }
+        },
+        "required": [
+          "url",
+          "preview_url",
+          "width",
+          "height",
+          "thumbhash",
+          "id",
+          "source",
+          "added_by",
+          "channel_id",
+          "message_id",
+          "created_at"
+        ]
+      },
+      "PhotoAlbumDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "cover_photo_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The photo the album shows as its cover: the chosen one while it shows, else the first. Null when it has no photos."
+          },
+          "cover_chosen": {
+            "type": "boolean",
+            "description": "Whether a photo was chosen as cover, rather than the first."
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "can_edit": {
+            "type": "boolean",
+            "description": "Whether the caller may rename it, change its cover, remove its photos and delete it."
+          },
+          "photos": {
+            "description": "Its photos in the order they were added.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumPhotoDto"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "cover_photo_id",
+          "cover_chosen",
+          "created_by",
+          "can_edit",
+          "photos",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "AlbumUploadFileDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "description": "Original filename"
+          },
+          "content_type": {
+            "type": "string",
+            "description": "MIME type: a JPEG, PNG, GIF or WebP image"
+          },
+          "size_bytes": {
+            "type": "number",
+            "description": "File size in bytes, if known. Refused against the upload size ceiling when present."
+          },
+          "with_preview": {
+            "type": "boolean",
+            "description": "Also mint an upload URL for a smaller JPEG copy, drawn in grids. The client makes the copy."
+          }
+        },
+        "required": [
+          "filename",
+          "content_type"
+        ]
+      },
+      "RequestAlbumUploadUrlsDto": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumUploadFileDto"
+            }
+          }
+        },
+        "required": [
+          "files"
+        ]
+      },
+      "AlbumUploadTicketDto": {
+        "type": "object",
+        "properties": {
+          "upload_url": {
+            "type": "string",
+            "description": "Short-lived signed URL; PUT the photo to it."
+          },
+          "storage_path": {
+            "type": "string",
+            "description": "Send back as `storage_path` when adding."
+          },
+          "preview_upload_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Signed URL for the smaller JPEG copy, when asked for and minted."
+          },
+          "preview_storage_path": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send back as `preview_storage_path` once the copy is uploaded."
+          }
+        },
+        "required": [
+          "upload_url",
+          "storage_path",
+          "preview_upload_url",
+          "preview_storage_path"
+        ]
+      },
+      "AlbumUploadTicketsDto": {
+        "type": "object",
+        "properties": {
+          "tickets": {
+            "description": "One per file, in the order asked.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumUploadTicketDto"
+            }
+          }
+        },
+        "required": [
+          "tickets"
+        ]
+      },
+      "AlbumSourceChannelDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ChannelPhotoDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Short-lived signed URL for the full photo. It forces a download when opened directly; draw it in an image element."
+          },
+          "preview_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Short-lived signed URL for a smaller copy, for grids. Null when the photo has none; draw `url` then."
+          },
+          "width": {
+            "type": "number",
+            "nullable": true
+          },
+          "height": {
+            "type": "number",
+            "nullable": true
+          },
+          "thumbhash": {
+            "type": "string",
+            "nullable": true,
+            "description": "A ThumbHash (base64) to draw while the photo loads."
+          },
+          "attachment_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The attachment, to send as `chat_attachment_ids`."
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was posted."
+          }
+        },
+        "required": [
+          "url",
+          "preview_url",
+          "width",
+          "height",
+          "thumbhash",
+          "attachment_id",
+          "message_id",
+          "created_at"
+        ]
+      },
+      "ChannelPhotosPageDto": {
+        "type": "object",
+        "properties": {
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelPhotoDto"
+            }
+          },
+          "next_before": {
+            "type": "string",
+            "nullable": true,
+            "description": "A cursor: pass it as `before` for the next page; null when this is the last."
+          }
+        },
+        "required": [
+          "photos",
+          "next_before"
+        ]
+      },
+      "UpdatePhotoAlbumDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "cover_photo_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "A photo in the album to show as its cover, or null to go back to the first photo."
+          }
+        }
+      },
+      "AlbumUploadedPhotoDto": {
+        "type": "object",
+        "properties": {
+          "storage_path": {
+            "type": "string",
+            "description": "The `storage_path` its ticket gave."
+          },
+          "preview_storage_path": {
+            "type": "string",
+            "nullable": true,
+            "description": "The `preview_storage_path` its ticket gave, once the copy is uploaded. Any other path is ignored."
+          },
+          "width": {
+            "type": "number",
+            "nullable": true
+          },
+          "height": {
+            "type": "number",
+            "nullable": true
+          },
+          "thumbhash": {
+            "type": "string",
+            "nullable": true,
+            "description": "A ThumbHash of the photo, base64. A malformed one is dropped."
+          }
+        },
+        "required": [
+          "storage_path"
+        ]
+      },
+      "AddAlbumPhotosDto": {
+        "type": "object",
+        "properties": {
+          "uploads": {
+            "description": "Photos uploaded through `POST /v1/albums/upload-urls`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumUploadedPhotoDto"
+            }
+          },
+          "chat_attachment_ids": {
+            "description": "Photos posted in a channel the whole chapter can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ChatTimeoutStateDto": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the caller can't post or react in the chapter's channels; null when they can."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "until",
+          "reason"
+        ]
+      },
+      "SetChatTimeoutDto": {
+        "type": "object",
+        "properties": {
+          "duration": {
+            "type": "string",
+            "enum": [
+              "5m",
+              "1h",
+              "1d",
+              "1w"
+            ],
+            "description": "5 minutes, 1 hour, 1 day or 1 week."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "Shown to the member and to officers who can time out. Optional."
+          }
+        },
+        "required": [
+          "duration"
+        ]
+      },
+      "MemberChatTimeoutDto": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the caller can't post or react in the chapter's channels; null when they can."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "member_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "until",
+          "reason",
+          "member_id"
+        ]
+      },
       "RushCandidateViewDto": {
         "type": "object",
         "properties": {
@@ -37737,7 +41028,9 @@
           },
           "created_by": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who added the candidate; null for one the PNM's own interest form created (#5977)."
           },
           "created_at": {
             "type": "string",
@@ -37883,7 +41176,9 @@
           },
           "created_by": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who added the candidate; null for one the PNM's own interest form created (#5977)."
           },
           "created_at": {
             "type": "string",
@@ -38032,11 +41327,22 @@
           },
           "created_by": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who added the candidate; null for one the PNM's own interest form created."
           },
           "created_by_name": {
             "type": "string",
-            "description": "Who added the candidate, by current name."
+            "nullable": true,
+            "description": "Who added the candidate, by current name; null with `created_by`."
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "pnm"
+            ],
+            "description": "`manual` when a member added them, `pnm` when their interest form did (#5977)."
           },
           "created_at": {
             "type": "string",
@@ -38192,6 +41498,7 @@
           "bid_status",
           "created_by",
           "created_by_name",
+          "origin",
           "created_at",
           "tag_ids",
           "viewer_rating",
@@ -38511,10 +41818,25 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "The recruitment contacts Group, told about each interest-form submission."
+            "deprecated": true,
+            "description": "Retired with manual groups (#6293): always null. Phone builds already in stores read it; use `contacts_role_id`."
           },
           "contacts_group_skipped": {
-            "description": "Members of the contacts Group who lack `rush:view` and so are skipped.",
+            "deprecated": true,
+            "description": "Retired with `contacts_group_id` (#6293): always empty. Use `contacts_role_skipped`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushSettingsSkippedMemberDto"
+            }
+          },
+          "contacts_role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The recruitment contacts role: its members who hold `rush:view` are told about each interest-form submission, with `rush:manage` holders."
+          },
+          "contacts_role_skipped": {
+            "description": "Members holding the contacts role who lack `rush:view` and so are skipped.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RushSettingsSkippedMemberDto"
@@ -38534,6 +41856,8 @@
           "default_new_member_role_id",
           "contacts_group_id",
           "contacts_group_skipped",
+          "contacts_role_id",
+          "contacts_role_skipped",
           "card_channel_id"
         ]
       },
@@ -38559,7 +41883,15 @@
           "contacts_group_id": {
             "type": "string",
             "format": "uuid",
-            "nullable": true
+            "nullable": true,
+            "deprecated": true,
+            "description": "Retired with manual groups (#6293). Null is accepted and changes nothing, for phone builds already in stores; a group is refused with 410."
+          },
+          "contacts_role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "A role of this chapter whose members are told about each sign-up; null for none. A role holding everything (`*`) can't be picked."
           },
           "card_channel_id": {
             "type": "string",
@@ -38914,6 +42246,694 @@
           "recorded_by_name",
           "expires_at",
           "status"
+        ]
+      },
+      "InterestFormOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      },
+      "InterestFormQuestionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "short_answer",
+              "paragraph",
+              "multiple_choice",
+              "checkboxes",
+              "dropdown",
+              "yes_no"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InterestFormOptionDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "required"
+        ]
+      },
+      "InterestFormDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string",
+            "description": "The public page is `/f/<slug>`."
+          },
+          "path": {
+            "type": "string",
+            "example": "/f/k3mz8qpt2a"
+          },
+          "is_open": {
+            "type": "boolean"
+          },
+          "blurb": {
+            "type": "string",
+            "nullable": true
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InterestFormQuestionDto"
+            }
+          },
+          "ask_referrer": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "path",
+          "is_open",
+          "blurb",
+          "questions",
+          "ask_referrer",
+          "updated_at"
+        ]
+      },
+      "InterestFormLabelDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "example": "tabling-quad"
+          },
+          "path": {
+            "type": "string",
+            "example": "/f/k3mz8qpt2a?src=tabling-quad",
+            "description": "The path the label's QR code opens."
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "path"
+        ]
+      },
+      "InterestFormSettingsDto": {
+        "type": "object",
+        "properties": {
+          "offered": {
+            "type": "boolean",
+            "description": "False for an NPHC chapter, which never gets an interest form."
+          },
+          "form": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InterestFormDto"
+              }
+            ]
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InterestFormLabelDto"
+            }
+          }
+        },
+        "required": [
+          "offered",
+          "form",
+          "labels"
+        ]
+      },
+      "UpdateInterestFormDto": {
+        "type": "object",
+        "properties": {
+          "is_open": {
+            "type": "boolean",
+            "description": "Open or close the public page."
+          },
+          "blurb": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "A few lines at the top of the form; empty or null clears it."
+          },
+          "questions": {
+            "maxItems": 10,
+            "description": "The chapter's own questions, replacing the list: the chat form card's question shape (`id`, `type`, `title`, `required`, `options`). A question on a topic Frapp never collects is refused with 400 `interest_form.question.sensitive`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InterestFormQuestionDto"
+            }
+          },
+          "ask_referrer": {
+            "type": "boolean",
+            "description": "Ask \"Who referred you?\"."
+          }
+        }
+      },
+      "AddInterestFormLabelDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "A QR source label, such as `tabling-quad`. Spaces and capitals are folded to dashes and lowercase.",
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "CandidateFormReferrerDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name"
+        ]
+      },
+      "CandidateFormAnswerDto": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ]
+      },
+      "CandidateFormSubmissionDto": {
+        "type": "object",
+        "properties": {
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "preferred_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "class_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "source_label": {
+            "type": "string",
+            "nullable": true
+          },
+          "referrer_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "referrer_suggestion": {
+            "nullable": true,
+            "description": "The member the referrer text names, when exactly one does.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CandidateFormReferrerDto"
+              }
+            ]
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CandidateFormAnswerDto"
+            }
+          }
+        },
+        "required": [
+          "submitted_at",
+          "email",
+          "first_name",
+          "last_name",
+          "preferred_name",
+          "class_year",
+          "phone",
+          "source_label",
+          "referrer_text",
+          "referrer_suggestion",
+          "answers"
+        ]
+      },
+      "CandidateFormDto": {
+        "type": "object",
+        "properties": {
+          "submission": {
+            "nullable": true,
+            "description": "The candidate's newest form submission; null for none.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CandidateFormSubmissionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "submission"
+        ]
+      },
+      "InterestFormWithdrawTokenDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token from the \"Withdraw or delete my info\" link in the confirmation email.",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "InterestFormWithdrawalPreviewDto": {
+        "type": "object",
+        "properties": {
+          "chapter_name": {
+            "type": "string"
+          },
+          "at_school": {
+            "type": "boolean",
+            "description": "Whether the address has a school-wide recruitment record that `everywhere` deletes."
+          }
+        },
+        "required": [
+          "chapter_name",
+          "at_school"
+        ]
+      },
+      "InterestFormWithdrawDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token from the \"Withdraw or delete my info\" link in the confirmation email.",
+            "maxLength": 64
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "chapter",
+              "everywhere"
+            ],
+            "description": "`chapter` withdraws from the form's chapter; `everywhere` deletes the recruitment information."
+          }
+        },
+        "required": [
+          "token",
+          "scope"
+        ]
+      },
+      "PublicInterestFormChapterDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "university": {
+            "type": "string"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "accent_color": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "university",
+          "mark_text",
+          "accent_color"
+        ]
+      },
+      "PublicInterestFormVerifyDto": {
+        "type": "object",
+        "properties": {
+          "school_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The school whose address gets the code; null takes any address."
+          },
+          "domains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "school_name",
+          "domains"
+        ]
+      },
+      "ConsentRunDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "strong": {
+            "type": "boolean",
+            "description": "A name shown in bold."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "PublicInterestFormConsentDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Stored with each submission."
+          },
+          "runs": {
+            "description": "The approved consent text (`ifc-recruitment.md` § Consent and privacy text), shown above the submit button.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentRunDto"
+            }
+          },
+          "agree_label": {
+            "type": "string",
+            "example": "I agree, and I'm 18 or older"
+          }
+        },
+        "required": [
+          "version",
+          "runs",
+          "agree_label"
+        ]
+      },
+      "PublicInterestFormDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "is_open": {
+            "type": "boolean",
+            "description": "False shows \"Recruitment isn't open\"."
+          },
+          "chapter": {
+            "$ref": "#/components/schemas/PublicInterestFormChapterDto"
+          },
+          "blurb": {
+            "type": "string",
+            "nullable": true
+          },
+          "questions": {
+            "description": "Empty while the form is closed.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InterestFormQuestionDto"
+            }
+          },
+          "ask_referrer": {
+            "type": "boolean"
+          },
+          "source_label": {
+            "type": "string",
+            "nullable": true,
+            "description": "The `src` label, when it's one of the form's QR codes."
+          },
+          "verify": {
+            "$ref": "#/components/schemas/PublicInterestFormVerifyDto"
+          },
+          "consent": {
+            "$ref": "#/components/schemas/PublicInterestFormConsentDto"
+          }
+        },
+        "required": [
+          "slug",
+          "is_open",
+          "chapter",
+          "blurb",
+          "questions",
+          "ask_referrer",
+          "source_label",
+          "verify",
+          "consent"
+        ]
+      },
+      "StartInterestFormCodeDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The PNM's address. At a chapter with a school, only an address on one of the school's verified domains is sent a code.",
+            "example": "student@rpi.edu",
+            "maxLength": 254
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "InterestFormCodeSentDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resend_after_seconds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "email",
+          "expires_at",
+          "resend_after_seconds"
+        ]
+      },
+      "ConfirmInterestFormCodeDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "code": {
+            "type": "string",
+            "description": "The six-digit code from the email.",
+            "minLength": 6,
+            "maxLength": 6
+          }
+        },
+        "required": [
+          "email",
+          "code"
+        ]
+      },
+      "InterestFormPrefillDto": {
+        "type": "object",
+        "properties": {
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "preferred_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "class_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "first_name",
+          "last_name",
+          "preferred_name",
+          "class_year",
+          "phone"
+        ]
+      },
+      "InterestFormVerifiedDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "proof": {
+            "type": "string",
+            "description": "Send with the submission. Good for 30 minutes and spent once."
+          },
+          "prefill": {
+            "nullable": true,
+            "description": "The details this address last gave, filled in only after the code matched.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InterestFormPrefillDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "proof",
+          "prefill"
+        ]
+      },
+      "SubmitInterestFormDto": {
+        "type": "object",
+        "properties": {
+          "proof": {
+            "type": "string",
+            "description": "The proof a matched code answered (`POST …/verify`). Spent by this submission.",
+            "maxLength": 100
+          },
+          "first_name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "last_name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "preferred_name": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "class_year": {
+            "type": "number",
+            "nullable": true,
+            "example": 2030
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 7,
+            "maxLength": 32
+          },
+          "answers": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "description": "Answers to the chapter's questions keyed by question id, as a chat form card's answers are."
+          },
+          "referrer": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "\"Who referred you?\", free text."
+          },
+          "source_label": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60,
+            "description": "The QR code's source label; one the form doesn't have is recorded as none."
+          },
+          "agree": {
+            "type": "boolean",
+            "description": "\"I agree, and I'm 18 or older\": must be true."
+          }
+        },
+        "required": [
+          "proof",
+          "first_name",
+          "last_name",
+          "agree"
+        ]
+      },
+      "InterestFormSubmittedDto": {
+        "type": "object",
+        "properties": {
+          "chapter_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "chapter_name"
         ]
       },
       "GeofenceCircleDto": {
@@ -39736,6 +43756,49 @@
           }
         }
       },
+      "DocumentVersionUploadUrlResponseDto": {
+        "type": "object",
+        "properties": {
+          "upload_url": {
+            "type": "string",
+            "description": "Short-lived signed URL; PUT the new version’s bytes to it."
+          },
+          "storage_path": {
+            "type": "string",
+            "description": "Storage path to send as storage_path on PUT /v1/documents/{id}/file, once the bytes are uploaded."
+          },
+          "document_id": {
+            "type": "string",
+            "description": "The upload id embedded in storage_path. Not the versioned document’s id: the document keeps its own id, and no new document is made."
+          }
+        },
+        "required": [
+          "upload_url",
+          "storage_path",
+          "document_id"
+        ]
+      },
+      "ReplaceDocumentFileDto": {
+        "type": "object",
+        "properties": {
+          "storage_path": {
+            "type": "string",
+            "description": "Storage path returned from version-upload-url, after the bytes were PUT to its upload_url"
+          },
+          "content_type": {
+            "type": "string",
+            "description": "MIME content type of the new version, as declared for its upload; it may differ from the earlier file’s"
+          },
+          "byte_size": {
+            "type": "number",
+            "description": "Size of the new version in bytes"
+          }
+        },
+        "required": [
+          "storage_path",
+          "content_type"
+        ]
+      },
       "FrappLinkTargetDto": {
         "type": "object",
         "properties": {
@@ -40541,6 +44604,10 @@
               }
             ]
           },
+          "fixed_deadline": {
+            "type": "boolean",
+            "description": "A fixed deadline (#6096): no extensions, and its assignee’s row reads more urgent."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -40573,6 +44640,7 @@
           "sent_back_at",
           "proof_kind",
           "group",
+          "fixed_deadline",
           "created_at",
           "unread",
           "snoozed_until"
@@ -40730,6 +44798,87 @@
         "required": [
           "kind",
           "group"
+        ]
+      },
+      "ActivityTaskExtensionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The request’s id."
+          },
+          "task": {
+            "$ref": "#/components/schemas/ActivityTaskDto"
+          },
+          "requester_name": {
+            "type": "string",
+            "description": "Empty when the member cannot be resolved (they have left)."
+          },
+          "reason": {
+            "type": "string"
+          },
+          "from_due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "from_due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "to_due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "to_due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "needs_officer": {
+            "type": "string",
+            "enum": [
+              "over_a_day",
+              "second_request",
+              "back_to_back",
+              "reason_invalid",
+              "ai_unavailable"
+            ],
+            "nullable": true,
+            "description": "Why it waits on an officer: more than a day, a second request on the task, a repeating task extended on its previous copy too, a reason AI judged invalid, or AI off or failing."
+          },
+          "ai_verdict": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "invalid"
+            ],
+            "nullable": true,
+            "description": "What AI made of the reason, when it was asked."
+          },
+          "ai_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "task",
+          "requester_name",
+          "reason",
+          "from_due_date",
+          "from_due_at",
+          "to_due_date",
+          "to_due_at",
+          "needs_officer",
+          "ai_verdict",
+          "ai_note",
+          "created_at"
         ]
       },
       "ActivityHoursEntryDto": {
@@ -41009,6 +45158,13 @@
               "$ref": "#/components/schemas/ActivityTaskDto"
             }
           },
+          "task_extensions": {
+            "description": "Requests for more time the caller can decide (#6096: `tasks:manage`, never their own), oldest first. Counted in `needs_you_count`; not snoozable.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityTaskExtensionDto"
+            }
+          },
           "hours_approvals": {
             "description": "Pending service entries the caller can approve (`service:approve`, never their own), oldest first.",
             "type": "array",
@@ -41034,6 +45190,7 @@
         "required": [
           "tasks",
           "task_confirmations",
+          "task_extensions",
           "hours_approvals",
           "polls",
           "cards"
@@ -41060,6 +45217,35 @@
           "end_time": {
             "type": "string",
             "format": "date-time"
+          },
+          "timing": {
+            "type": "string",
+            "enum": [
+              "timed",
+              "all_day",
+              "time_tbd"
+            ],
+            "description": "The event’s shape: `timed`, `all_day` or `time_tbd`. A dated event is drawn by `start_date` and `end_date`, never by the midnights in `start_time` and `end_time`."
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "A dated event’s first day, `YYYY-MM-DD`, with no zone. Null for a timed event."
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "A dated event’s last day, inclusive, `YYYY-MM-DD`. Null for a timed event."
+          },
+          "is_tentative": {
+            "type": "boolean",
+            "description": "Whether the event might not happen."
+          },
+          "calendar_only": {
+            "type": "boolean",
+            "description": "Whether the event is on the calendar only: nobody checks in, earns points or is marked absent."
           },
           "attendance": {
             "type": "string",
@@ -41135,6 +45321,11 @@
           "location",
           "start_time",
           "end_time",
+          "timing",
+          "start_date",
+          "end_date",
+          "is_tentative",
+          "calendar_only",
           "attendance",
           "point_value",
           "check_in_opens_minutes",
@@ -41514,7 +45705,11 @@
                 }
               }
             },
-            "description": "What the caller assigned that isn’t finished, newest first, at most 25, a task for everyone counted once (#5492): `kind: task`, a one-person task not yet confirmed; `kind: group`, a task for everyone with a copy not yet confirmed, as one row. A confirmed one is in `GET /v1/activity/archive`. Empty unless the caller still holds `tasks:manage`."
+            "description": "What the caller assigned that isn’t finished, newest first, at most 25, a task for everyone counted once (#5492): `kind: task`, a one-person task for someone else not yet confirmed (one the caller gave themselves is in `needs_you.tasks`, #6253); `kind: group`, a task for everyone with a copy not yet confirmed, as one row. A confirmed one is in `GET /v1/activity/archive`. Empty unless the caller still holds `tasks:manage`."
+          },
+          "task_items_total": {
+            "type": "number",
+            "description": "How many things `task_items` would hold without its cap of 25. A client shows this as the count rather than counting rows (#6253). 0 unless the caller still holds `tasks:manage`."
           },
           "events": {
             "description": "Events the caller made that invite them and whose check-in has not closed, soonest first; a recurring series is one row, its next meeting. Events made before creators were recorded (#3897) are never here.",
@@ -41528,6 +45723,7 @@
           "polls",
           "tasks",
           "task_items",
+          "task_items_total",
           "events"
         ]
       },
@@ -44056,6 +48252,79 @@
           "amount"
         ]
       },
+      "ChatHintRequestDto": {
+        "type": "object",
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A message the caller sent in the last few minutes, as the send answered it."
+          }
+        },
+        "required": [
+          "message_id"
+        ]
+      },
+      "ChatHintEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "start_time",
+          "end_time"
+        ]
+      },
+      "ChatHintResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "`proposed` (an event card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know."
+          },
+          "suggestion": {
+            "nullable": true,
+            "description": "The proposal, when `proposed`. Only the caller can open it. Confirm it with `POST /v1/ai/suggestions/{id}/accept`, or drop it with `.../dismiss`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiSuggestionDto"
+              }
+            ]
+          },
+          "event": {
+            "nullable": true,
+            "description": "The event already on the calendar, when `on_calendar`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatHintEventDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "suggestion",
+          "event"
+        ]
+      },
       "ChatCatchUpUnreadDto": {
         "type": "object",
         "properties": {
@@ -45278,7 +49547,7 @@
               "linked_apps",
               "calendar"
             ],
-            "description": "For `web`: the screen the sign-in started on and comes back to. Events (the default), or Settings → Linked apps or Settings → Calendar."
+            "description": "For `web`: the screen the sign-in started on and comes back to. Events (the default), or Settings → Linked apps. `calendar` is the retired Settings → Calendar address, which now opens Linked apps."
           }
         },
         "required": [
@@ -45374,7 +49643,7 @@
           },
           "folders_left_out": {
             "type": "number",
-            "description": "The top-most folders the last sync did not read, because they sit more than nine levels below the connected folder or past its first 300 folders. They and any folders inside them, and their files, are not in Documents; folders inside them are not counted."
+            "description": "The top-most folders the last sync did not read, because they sit more than nine levels below the connected folder or past its first 1,000 folders. They and any folders inside them, and their files, are not in Documents; folders inside them are not counted."
           },
           "syncing": {
             "type": "boolean",
@@ -45416,7 +49685,7 @@
           },
           "picker": {
             "nullable": true,
-            "description": "Google's folder picker, when this server offers it: the officer signs in with Google and picks the folder, and Frapp shares it with itself. Null, the folder is connected by its link.",
+            "description": "Google's folder picker, when this server offers it: the officer signs in with Google and picks the folder, and Frapp shares it with itself, or (Google allows that only for an empty folder) the officer shares it by hand. Null, the folder is connected by its link.",
             "type": "object",
             "allOf": [
               {
@@ -45473,7 +49742,7 @@
           },
           "access_token": {
             "type": "string",
-            "description": "The access token the officer's Google sign-in gave the picker (drive.file). Used once to share the folder with Frapp, never stored."
+            "description": "The access token the officer's Google sign-in gave the picker (drive.file). Used to share the folder with Frapp, or to connect it once the officer has shared it by hand; never stored."
           },
           "who_can_see": {
             "nullable": true,
@@ -45764,6 +50033,151 @@
           "blocked",
           "max_bytes",
           "max_seconds"
+        ]
+      },
+      "MinutesFileDto": {
+        "type": "object",
+        "properties": {
+          "file_name": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "number"
+          },
+          "uploaded_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who uploaded it. A deleted account keeps its id, named Deleted User in `uploaded_by_name`."
+          },
+          "uploaded_by_name": {
+            "type": "string"
+          },
+          "uploaded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string",
+            "description": "Serves the file as stored, for an hour. For a viewer that draws it (pdf.js, an image), never for loading it as a page."
+          },
+          "download_url": {
+            "type": "string",
+            "description": "The same file saved under its name, for an hour."
+          }
+        },
+        "required": [
+          "file_name",
+          "content_type",
+          "size_bytes",
+          "uploaded_by",
+          "uploaded_by_name",
+          "uploaded_at",
+          "url",
+          "download_url"
+        ]
+      },
+      "MinutesFileStateDto": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MinutesFileDto"
+              }
+            ]
+          },
+          "can_manage": {
+            "type": "boolean",
+            "description": "Whether the reader may upload, replace or remove it: whoever may edit the minutes."
+          },
+          "can_remove": {
+            "type": "boolean",
+            "description": "Whether the reader may remove it: whoever may edit the minutes, or the member who uploaded it."
+          }
+        },
+        "required": [
+          "file",
+          "can_manage",
+          "can_remove"
+        ]
+      },
+      "MinutesFileUploadDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The file’s own name. Its extension must be one Documents takes."
+          },
+          "content_type": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The file’s type, one Documents takes."
+          },
+          "size_bytes": {
+            "type": "number",
+            "maximum": 26214400,
+            "description": "The file’s size in bytes."
+          }
+        },
+        "required": [
+          "filename",
+          "content_type",
+          "size_bytes"
+        ]
+      },
+      "MinutesFileUploadUrlDto": {
+        "type": "object",
+        "properties": {
+          "upload_url": {
+            "type": "string",
+            "description": "PUT the file’s bytes here, with its content type."
+          },
+          "storage_path": {
+            "type": "string",
+            "description": "Send it back once the upload finishes."
+          }
+        },
+        "required": [
+          "upload_url",
+          "storage_path"
+        ]
+      },
+      "ConfirmMinutesFileDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The file’s own name. Its extension must be one Documents takes."
+          },
+          "content_type": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The file’s type, one Documents takes."
+          },
+          "size_bytes": {
+            "type": "number",
+            "maximum": 26214400,
+            "description": "The file’s size in bytes."
+          },
+          "storage_path": {
+            "type": "string",
+            "maxLength": 400,
+            "description": "The `storage_path` the upload URL came with."
+          }
+        },
+        "required": [
+          "filename",
+          "content_type",
+          "size_bytes",
+          "storage_path"
         ]
       },
       "MinutesRequestStateDto": {
@@ -46676,6 +51090,7 @@
             "description": "True while the season isn't closed: interests are counts only."
           },
           "chapter_totals": {
+            "description": "Interest per accepted chapter. Empty until the season is closed: beside each PNM's count, totals could tell where a PNM signed up.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ChapterTotalDto"

@@ -18,6 +18,7 @@ export {
   /** @public See `formatLocaleDate`. */
   formatBareDate,
   formatBareDateMedium,
+  formatBareDateShort,
   parseBareDateLocalMidnight,
   parseBareDateLocalNoon,
   parseInstantOrBareLocalNoon,
@@ -30,6 +31,7 @@ export { localClock, localIsoDate } from "./local-date";
 export {
   formatDay,
   formatDayHeading,
+  formatDayWords,
   formatDayRange,
   formatDayTime,
   formatDayTimeRange,
@@ -51,6 +53,18 @@ export {
   isDueOverdue,
 } from "./display";
 export {
+  ALL_DAY_CHECK_IN_OPEN,
+  allDayCheckInWords,
+  type EventWhenFields,
+  eventChipWords,
+  eventDatedWord,
+  formatEventDayTime,
+  formatEventRelativeWhen,
+  formatEventRowTime,
+  formatEventWhen,
+  formatEventWhenOr,
+} from "./event-when";
+export {
   type DateLean,
   dueEntryFields,
   dueEntryFromTask,
@@ -63,8 +77,9 @@ export {
 } from "./date-entry";
 export { nextUpLine } from "./next-up";
 export {
+  datedDaysThisYear,
   lastYearBareDay,
-  lastYearDay,
+  lastYearEventDay,
   nameForThisYear,
   sameWeekdayThisYear,
 } from "./last-year";

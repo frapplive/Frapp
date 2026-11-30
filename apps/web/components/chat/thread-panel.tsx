@@ -1,5 +1,6 @@
 "use client";
 
+import { ChatTimeoutNotice } from "./chat-timeout-notice";
 import {
   useCallback,
   useEffect,
@@ -109,6 +110,7 @@ export interface ThreadRowWrites {
 export interface ThreadPanelProps extends Pick<
   MessageTimelineProps,
   | "nameFor"
+  | "rosterLoading"
   | "avatarFor"
   | "roleColorFor"
   | "onUnblock"
@@ -120,6 +122,7 @@ export interface ThreadPanelProps extends Pick<
   | "canManageChannel"
   | "onReport"
   | "onBlock"
+  | "onTimeOut"
   | "onForward"
   | "onOpenProfile"
   | "isMember"
@@ -146,6 +149,11 @@ export interface ThreadPanelProps extends Pick<
    * follows `canReply` (`ChatService.editMessage`).
    */
   canPost: boolean;
+  /**
+   * The member's chat timeout here (#6006, `chatTimeoutNotice`): while set,
+   * the banner stands where the reply box would.
+   */
+  timeoutNotice?: { title: string; detail: string | null } | null;
   onClose: () => void;
   /**
    * Closes the whole chat panel (#4223): the channel header's X, which the
@@ -235,6 +243,7 @@ export function ThreadPanel({
   rootId,
   viewerId,
   nameFor,
+  rosterLoading,
   typistLabelFor,
   avatarFor,
   roleColorFor,
@@ -250,10 +259,12 @@ export function ThreadPanel({
   canManageChannel,
   onReport,
   onBlock,
+  onTimeOut,
   onForward,
   onOpenProfile,
   isMember,
   canReply,
+  timeoutNotice = null,
   canPost,
   onClose,
   onClosePanel,
@@ -563,6 +574,7 @@ export function ThreadPanel({
                 blockState={blockState}
                 showHeader
                 nameFor={nameFor}
+                rosterLoading={rosterLoading}
                 avatarUrl={
                   resolveAuthorAvatar(root, avatarFor, undefined) ?? undefined
                 }
@@ -582,6 +594,7 @@ export function ThreadPanel({
                 canManageChannel={canManageChannel}
                 onReport={onReport}
                 onBlock={onBlock}
+                onTimeOut={onTimeOut}
                 onForward={onForward}
                 onOpenProfile={onOpenProfile}
                 isMember={isMember}
@@ -700,6 +713,7 @@ export function ThreadPanel({
           maskedRefresh={maskedRefresh}
           viewerId={viewerId}
           nameFor={nameFor}
+          rosterLoading={rosterLoading}
           avatarFor={avatarFor}
           roleColorFor={roleColorFor}
           isLoading={thread.isLoading || !root}
@@ -712,6 +726,7 @@ export function ThreadPanel({
           // The parent heads the list from the first frame, whatever is
           // left to page in above the loaded replies.
           header={rootStart}
+          headerCreatedAt={root?.created_at ?? null}
           tapRevealed={rootReveal}
           onReact={onReact}
           onUnreact={onUnreact}
@@ -728,6 +743,7 @@ export function ThreadPanel({
           canManageChannel={canManageChannel}
           onReport={onReport}
           onBlock={onBlock}
+          onTimeOut={onTimeOut}
           onForward={onForward}
           onOpenProfile={onOpenProfile}
           isMember={isMember}
@@ -740,7 +756,9 @@ export function ThreadPanel({
           read: one that failed for lost posting is the one to delete. */}
       <ScheduledMessagesBar channelId={channelId} threadRootId={rootId} />
       <div className="shrink-0 border-t border-border p-3">
-        {canReply ? (
+        {timeoutNotice ? (
+          <ChatTimeoutNotice notice={timeoutNotice} className="" />
+        ) : canReply ? (
           <>
             <Textarea
               aria-label="Reply in thread"
@@ -765,7 +783,7 @@ export function ThreadPanel({
                 <Button
                   type="button"
                   size="icon"
-                  className="h-8 w-8 shrink-0 rounded-full pointer-coarse:h-11 pointer-coarse:w-11"
+                  className="h-control-row w-control-row shrink-0 rounded-full pointer-coarse:h-11 pointer-coarse:w-11"
                   onClick={() => void submit()}
                   aria-label="Send reply"
                   title="Send (Enter)"

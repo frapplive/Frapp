@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
-import { fetchAllPages } from '../supabase.utils';
+import { fetchAllPages, fetchCountedPages } from '../supabase.utils';
 import type {
   FrappSupabaseClient,
   TablesInsert,
@@ -13,6 +13,11 @@ import type {
 } from '#domain/entities/chat.entity';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { hasSharedRead, readOnceShared } from '../request-reads';
+
+/** `findByChapter`'s shared-read key (#5755). */
+const channelsByChapterKey = (chapterId: string) =>
+  `chat_channels:chapter:${chapterId}`;
 
 /**
  * A DM's member ids as Postgres returns a `uuid[]`: lowercase, sorted. The
@@ -43,14 +48,41 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     return data;
   }
 
-  async findByChapter(chapterId: string): Promise<ChatChannel[]> {
-    const { data, error } = await this.supabase
-      .from('chat_channels')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .order('created_at', { ascending: true });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+  /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
+  findByChapter(chapterId: string): Promise<ChatChannel[]> {
+    return readOnceShared(channelsByChapterKey(chapterId), () =>
+      this.findByChapterQuery(chapterId),
+    );
+  }
+
+  /**
+   * Paged (#6269): PostgREST caps a response at 1000 rows with no error, and
+   * DMs and group DMs are channels too, so a chapter with many members passes
+   * that sooner than its channel list suggests; an unpaged read dropped the
+   * newest channels from the list and bootstrap. `id` breaks a `created_at`
+   * tie, so the order is total and tied rows don't repeat or skip at a page
+   * boundary.
+   *
+   * Counted, so a chapter under one page stays one request on this hot path
+   * (bootstrap, `GET /v1/channels`) with no empty page after. A read of
+   * several pages is offset paging, so a channel deleted ahead of the window
+   * between two pages shifts it and one live channel is missed until the next
+   * load. That needs more than 1000 channels and a delete inside the gap, and
+   * `fetchAllById`, which avoids it, costs every chapter an empty page.
+   */
+  private async findByChapterQuery(chapterId: string): Promise<ChatChannel[]> {
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('chat_channels')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .eq('chapter_id', chapterId)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
+    return rows;
   }
 
   async findRoleGates(
@@ -78,6 +110,32 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
 
   async findByIds(chapterId: string, ids: string[]): Promise<ChatChannel[]> {
     if (!ids.length) return [];
+    // Inside a bootstrap that is already reading the chapter's whole list (its
+    // `channels` section), pick these rows out of it: a read saved for each
+    // section that resolves ids (unread counts, pins, bookmarks; #5755). That
+    // list can fail, and a channel created after it was read is missing from
+    // it: any id it didn't answer is read here as before, so this answer
+    // never depends on either.
+    if (hasSharedRead(channelsByChapterKey(chapterId))) {
+      const listed = await this.findByChapter(chapterId).catch(() => null);
+      if (listed) {
+        const wanted = new Set(ids);
+        const found = listed.filter((channel) => wanted.has(channel.id));
+        for (const channel of found) wanted.delete(channel.id);
+        if (wanted.size === 0) return found;
+        return [
+          ...found,
+          ...(await this.findByIdsQuery(chapterId, [...wanted])),
+        ];
+      }
+    }
+    return this.findByIdsQuery(chapterId, ids);
+  }
+
+  private async findByIdsQuery(
+    chapterId: string,
+    ids: string[],
+  ): Promise<ChatChannel[]> {
     // `chapter_id` is load-bearing, not defensive: `filterAccessibleChannelIds`
     // asserts `isChapterMember` from membership on this chapter alone. An
     // unscoped `.in('id', ids)` would return foreign PUBLIC channels as accessible.

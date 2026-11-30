@@ -28,8 +28,12 @@ export interface IChatNotificationPreferenceRepository {
     userIds: string[],
     chapterId: string,
   ): Promise<Map<string, ChatNotificationPreferenceRow[]>>;
-  /** Channel-scoped rows for the caller's mute UI. Throws on a query error. */
-  findChannelPreferencesForUser(
+  /**
+   * Every row the caller holds in the chapter, all three scopes (channel,
+   * kind, chapter-wide), for the mute UI's `resolveLevel` (#5755: one read,
+   * not one per scope). Throws on a query error.
+   */
+  findPreferencesForUser(
     userId: string,
     chapterId: string,
   ): Promise<ChatNotificationPreferenceRow[]>;
@@ -40,7 +44,7 @@ export interface IChatNotificationPreferenceRepository {
   ): Promise<ChatNotificationPreferenceRow[]>;
   /**
    * The caller's chapter-wide chat level row (#3840), as a zero- or one-row
-   * list so it can join the others for `resolveLevel`. Throws on a query error.
+   * list, for the chapter level setting. Throws on a query error.
    */
   findChapterPreferencesForUser(
     userId: string,

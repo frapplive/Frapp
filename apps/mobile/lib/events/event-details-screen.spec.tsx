@@ -114,6 +114,11 @@ const roster = vi.hoisted(() => ({
   value: [] as { user_id: string; status: string; check_in_time?: string }[],
 }));
 const markRow = vi.hoisted(() => vi.fn(async () => undefined));
+const tickRow = vi.hoisted(() =>
+  vi.fn(async (...args: [{ userId: string }, boolean]) => {
+    void args;
+  }),
+);
 const autoAbsent = vi.hoisted(() => vi.fn(async () => undefined));
 // The glass menu a roster row opens, caught so a test can pick an answer.
 const menus = vi.hoisted(() => ({
@@ -153,6 +158,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: vi.fn(async () => ({})),
   }),
   useMarkEventRosterRow: () => markRow,
+  useTickEventRosterRow: () => tickRow,
   useAutoAbsent: () => ({ mutateAsync: autoAbsent, isPending: false }),
   usePermissionList: () => permissions,
   useRoles: () => ({ data: [], isPending: false, isError: false }),
@@ -429,7 +435,7 @@ describe("Event details layout", () => {
 
   it("leads with check-in while it's open, as web's sheet lifts its row (Paul 2026-11-22)", () => {
     const text = screenText(render());
-    const details = text.indexOf("DETAILS");
+    const details = text.indexOf("Details");
     const checkIn = text.indexOf("Scan code");
     expect(details).toBeGreaterThan(-1);
     expect(checkIn).toBeGreaterThan(-1);
@@ -446,16 +452,16 @@ describe("Event details layout", () => {
     };
     const text = screenText(render());
     expect(text.indexOf("Check-in opens")).toBeGreaterThan(
-      text.indexOf("DETAILS"),
+      text.indexOf("Details"),
     );
   });
 
   it("lists who's coming, and keeps a member off the roster (Paul 2026-11-22)", () => {
     const text = screenText(render());
     expect(text).toContain("2 people");
-    expect(text).toContain("WHO'S COMING · 2 PEOPLE");
+    expect(text).toContain("Who's coming · 2 people");
     expect(text).toContain("Ava Brooks");
-    expect(text).not.toContain("ATTENDANCE ·");
+    expect(text).not.toContain("Attendance ·");
   });
 
   it("gives an officer the roster once check-in opens, one status a person", () => {
@@ -464,10 +470,10 @@ describe("Event details layout", () => {
       { user_id: "u-1", status: "PRESENT", check_in_time: START.toISOString() },
     ];
     const text = screenText(render());
-    expect(text).toContain("ATTENDANCE · 1 OF 2 CHECKED IN");
+    expect(text).toContain("Attendance · 1 of 2 checked in");
     expect(text).toContain("1 present · 1 not here yet");
     expect(text).toContain("Not here");
-    expect(text).not.toContain("WHO'S COMING");
+    expect(text).not.toContain("Who's coming ·");
     roster.value = [];
   });
 
@@ -497,6 +503,62 @@ describe("Event details layout", () => {
     );
   });
 
+  it("ticks someone off in the roll call, from the tick at the row's start (#6288)", async () => {
+    permissions = ["members:view", "events:update"];
+    roster.value = [
+      { user_id: "u-1", status: "PRESENT", check_in_time: START.toISOString() },
+    ];
+    tickRow.mockClear();
+    const tree = render();
+    const tickOf = (name: string) =>
+      tree.root.find(
+        (node) =>
+          node.props.accessibilityRole === "checkbox" &&
+          node.props.accessibilityLabel === `${name} is here` &&
+          typeof node.props.onPress === "function",
+      );
+
+    // Ava checked herself in: ticked, and left to her row's menu.
+    expect(tickOf("Ava Brooks").props.accessibilityState).toEqual({
+      checked: true,
+      disabled: true,
+    });
+    expect(tickOf("Marcus Lee").props.accessibilityState).toEqual({
+      checked: false,
+      disabled: false,
+    });
+    await act(async () => {
+      tickOf("Marcus Lee").props.onPress();
+    });
+    expect(tickRow).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "u-2" }),
+      true,
+    );
+    roster.value = [];
+  });
+
+  it("shows everyone on Take roll call, nobody left behind Show all (#6288)", () => {
+    permissions = ["members:view", "events:update"];
+    const before = invitees.value;
+    invitees.value = Array.from({ length: 10 }, (_, index) => ({
+      user_id: `m-${index}`,
+      display_name: `Member ${String.fromCharCode(65 + index)}`,
+      avatar_url: null,
+    }));
+    const tree = render();
+    expect(screenText(tree)).toContain("Show all 10");
+    const [take] = tree.root.findAll(
+      (node) =>
+        typeof node.props.onPress === "function" &&
+        node.findAll((text) => text.props.children === "Take roll call")
+          .length > 0,
+    );
+    act(() => take!.props.onPress());
+    expect(screenText(tree)).toContain("Member J");
+    expect(screenText(tree)).not.toContain("Show all 10");
+    invitees.value = before;
+  });
+
   it("reads who came after the event, and offers to mark the no-shows", async () => {
     permissions = ["members:view", "events:update"];
     event = {
@@ -512,7 +574,7 @@ describe("Event details layout", () => {
     autoAbsent.mockClear();
     const tree = render();
     const text = screenText(tree);
-    expect(text).toContain("ATTENDANCE · 1 OF 2 CAME");
+    expect(text).toContain("Attendance · 1 of 2 came");
     // Who didn't come reads first.
     expect(text.indexOf("Marcus Lee")).toBeLessThan(text.indexOf("Ava Brooks"));
     const [button] = tree.root.findAll(
@@ -539,8 +601,8 @@ describe("Event details layout", () => {
       ).toISOString(),
     };
     const text = screenText(render());
-    expect(text).not.toContain("ATTENDANCE ·");
-    expect(text).toContain("WHO'S COMING · 2 PEOPLE");
+    expect(text).not.toContain("Attendance ·");
+    expect(text).toContain("Who's coming · 2 people");
   });
 
   it("carries the Now pill while the event is on, then Ended for the rest of the day (#5777)", () => {
@@ -737,23 +799,45 @@ describe("Event details layout", () => {
     expect(screenText(render())).not.toContain("Great Room zone");
   });
 
-  it("gives a host Host check-in in place of the scanner (#3703)", () => {
+  // #6288: once check-in opens, the officer's main action is the roll call;
+  // the code screen is one quiet link under it.
+  it("gives a host Take roll call, with the code a link under it (#3703, #6288)", () => {
     permissions = ["events:update"];
     const tree = render();
 
-    expect(textNode(tree, "Host check-in")).toBeDefined();
+    expect(textNode(tree, "Take roll call")).toBeDefined();
+    expect(textNode(tree, "Host check-in")).toBeUndefined();
     expect(textNode(tree, "Scan code")).toBeUndefined();
-    const [host] = tree.root.findAll(
+    const [code] = tree.root.findAll(
       (node) =>
         typeof node.props.onPress === "function" &&
-        node.findAll((text) => text.props.children === "Host check-in").length >
-          0,
+        node.findAll((text) => text.props.children === "Show check-in code")
+          .length > 0,
     );
-    act(() => host.props.onPress());
+    act(() => code!.props.onPress());
     expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith({
       pathname: "/host-check-in",
       params: { eventId: "evt-1" },
     });
+  });
+
+  it("still offers the roll call once check-in has closed, without the code (#6288)", () => {
+    permissions = ["members:view", "events:update"];
+    vi.setSystemTime(new Date(START.getTime() + 3 * 86_400_000));
+    const tree = render();
+
+    expect(textNode(tree, "Take roll call")).toBeDefined();
+    expect(textNode(tree, "Show check-in code")).toBeUndefined();
+    expect(textNode(tree, "Host check-in")).toBeUndefined();
+  });
+
+  it("keeps Host check-in before check-in opens, when there is no roll call yet", () => {
+    permissions = ["events:update"];
+    vi.setSystemTime(new Date(START.getTime() - 30 * 60_000));
+    const tree = render();
+
+    expect(textNode(tree, "Host check-in")).toBeDefined();
+    expect(textNode(tree, "Take roll call")).toBeUndefined();
   });
 
   it("lets a host who attends check themselves in, under the host button", () => {
@@ -827,6 +911,49 @@ describe("Event details layout", () => {
     expect(screenText(tree)).toContain("Check-in is closed");
     expect(screenText(tree)).not.toContain("window has ended");
     expect(textNode(tree, "Scan code")).toBeUndefined();
+  });
+
+  describe("on an all-day event (#6144)", () => {
+    // Stored around the saver's midnights; the card says the day instead.
+    const ALL_DAY = {
+      ...EVENT,
+      timing: "all_day",
+      start_date: "2026-09-25",
+      end_date: "2026-09-25",
+      start_time: new Date(2026, 8, 25).toISOString(),
+      end_time: new Date(2026, 8, 26).toISOString(),
+    };
+
+    it("says check-in is open all day, with no midnight closing clock", () => {
+      vi.setSystemTime(new Date(2026, 8, 25, 15));
+      event = ALL_DAY;
+      const tree = render();
+
+      expect(textNode(tree, "Check-in is open all day")).toBeDefined();
+      expect(screenText(tree)).not.toMatch(/closes /);
+    });
+
+    it("keeps the closing time for a viewer whose day outlasts the window", () => {
+      // Saved six hours east: the window closes this evening here.
+      vi.setSystemTime(new Date(2026, 8, 25, 15));
+      event = {
+        ...ALL_DAY,
+        start_time: new Date(2026, 8, 24, 18).toISOString(),
+        end_time: new Date(2026, 8, 25, 18).toISOString(),
+      };
+      const tree = render();
+
+      expect(textNode(tree, "Check-in is open")).toBeDefined();
+      expect(screenText(tree)).toMatch(/closes /);
+    });
+
+    it("says the day check-in opens, never 11:50 PM the night before", () => {
+      vi.setSystemTime(new Date(2026, 8, 24, 12));
+      event = ALL_DAY;
+      const tree = render();
+
+      expect(textNode(tree, "Check-in opens tomorrow")).toBeDefined();
+    });
   });
 });
 
@@ -1265,10 +1392,10 @@ describe("Event details agenda and attachments (#4934)", () => {
     event = WITH_LISTS;
     const tree = render();
     const text = screenText(tree);
-    expect(text).toContain("AGENDA");
+    expect(text).toContain("Agenda");
     expect(text).toContain("Treasurer's report");
     expect(text).toContain("Formal date");
-    expect(text).toContain("ATTACHMENTS");
+    expect(text).toContain("Attachments");
     expect(text).toContain("Budget");
     expect(text).toContain("example.com");
     expect(text).toContain("Bylaws");
@@ -1284,22 +1411,22 @@ describe("Event details agenda and attachments (#4934)", () => {
 
   it("leaves both sections out for a member when the event has none", () => {
     const text = screenText(render());
-    expect(text).not.toContain("AGENDA");
-    expect(text).not.toContain("ATTACHMENTS");
+    expect(text).not.toContain("Agenda");
+    expect(text).not.toContain("Attachments");
   });
 
-  it("labels the notes NOTES, never internal, while minutes are their own record", () => {
+  it("labels the notes Notes, never Internal, while minutes are their own record", () => {
     event = WITH_LISTS;
     const text = screenText(render());
-    expect(text).toContain("NOTES");
-    expect(text).not.toContain("INTERNAL");
+    expect(text).toContain("Notes");
+    expect(text).not.toContain("Internal");
     expect(text).toContain("Bring dues");
   });
 
-  it("labels the notes MEETING MINUTES with the meetings module off", () => {
+  it("labels the notes Meeting minutes with the meetings module off", () => {
     event = WITH_LISTS;
     enabledModules = { meetings: false };
-    expect(screenText(render())).toContain("MEETING MINUTES");
+    expect(screenText(render())).toContain("Meeting minutes");
   });
 
   it("shows where a tabled agenda item came from, to a member (#5534)", () => {
@@ -1346,11 +1473,11 @@ describe("Event details agenda and attachments (#4934)", () => {
       start_time: "2099-01-01T18:00:00.000Z",
       end_time: "2099-01-01T19:00:00.000Z",
     };
-    expect(screenText(render())).not.toContain("SUGGESTED");
+    expect(screenText(render())).not.toContain("Suggested");
     // An editor, on a meeting that has ended.
     permissions = ["members:view", "events:update"];
     event = WITH_LISTS;
-    expect(screenText(render())).not.toContain("SUGGESTED");
+    expect(screenText(render())).not.toContain("Suggested");
     agendaSuggestions = [];
   });
 
@@ -1373,7 +1500,7 @@ describe("Event details agenda and attachments (#4934)", () => {
       },
     ];
     const tree = render();
-    expect(screenText(tree)).not.toContain("SUGGESTED");
+    expect(screenText(tree)).not.toContain("Suggested");
     agendaSuggestions = [];
   });
 
@@ -1396,7 +1523,7 @@ describe("Event details agenda and attachments (#4934)", () => {
     ];
     const tree = render();
     const text = screenText(tree);
-    expect(text).toContain("SUGGESTED");
+    expect(text).toContain("Suggested");
     expect(text).toContain("Venue check-in");
     expect(text).toContain("Still open from last week");
     const dismiss = tree.root.find(
@@ -1445,7 +1572,7 @@ describe("Event details agenda and attachments (#4934)", () => {
     permissions = ["members:view", "events:update"];
     const tree = render();
     // An editor sees the empty agenda, to start it.
-    expect(screenText(tree)).toContain("AGENDA");
+    expect(screenText(tree)).toContain("Agenda");
     const field = tree.root.find(
       (node) =>
         node.props.accessibilityLabel === "Add an agenda item" &&
@@ -1661,8 +1788,8 @@ describe("Event details agenda and attachments (#4934)", () => {
     enabledModules = null;
     const text = screenText(render());
     expect(text).toMatch(/\bAttach\b/);
-    expect(text).toContain("NOTES");
-    expect(text).not.toContain("MEETING MINUTES");
+    expect(text).toContain("Notes");
+    expect(text).not.toContain("Meeting minutes");
   });
 
   function attachmentRow(tree: ReactTestRenderer, prefix: string) {

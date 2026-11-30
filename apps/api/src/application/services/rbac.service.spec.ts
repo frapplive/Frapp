@@ -83,6 +83,8 @@ describe('RbacService', () => {
 
     mockMemberRepo = {
       completeOnboarding: jest.fn(),
+      clearChatTimeout: jest.fn(),
+      findEndedChatTimeouts: jest.fn(),
       findById: jest.fn(),
       findByUserAndChapter: jest.fn(),
       findByChapter: jest.fn(),
@@ -438,6 +440,7 @@ describe('RbacService', () => {
       diff: {
         name: { from: 'Custom', to: 'Custom Updated' },
         permissions: { added: ['members:invite'], removed: [] },
+        role_name: 'Custom Updated',
       },
     });
   });
@@ -473,6 +476,8 @@ describe('RbacService', () => {
             color: { from: '#112233', to: '#445566' },
             display_order: { from: 4, to: 2 },
             permissions: { added: [], removed: ['events:create'] },
+            // The role is named even when its name didn't change (#5817).
+            role_name: 'Treasurer',
           },
         }),
       );
@@ -844,7 +849,11 @@ describe('RbacService', () => {
         action: 'presidency_transferred',
         targetType: 'chapter',
         targetId: 'ch-1',
-        diff: { president_member_id: { from: 'member-1', to: 'member-2' } },
+        diff: {
+          president_member_id: { from: 'member-1', to: 'member-2' },
+          // The incoming President's user id, so Logs names them (#5817).
+          user_id: 'user-2',
+        },
       });
     });
 
@@ -2478,6 +2487,7 @@ describe('RbacService', () => {
             entries: new Set(['role:role-member', 'role:role-officer']),
             wildcard: false,
             alumniEntries: null,
+            holdsMembersView: false,
           },
         },
         {
@@ -2623,7 +2633,7 @@ describe('RbacService', () => {
           chapter_id: 'ch-1',
           group_id: 'g-floor',
           user_id: 'user-1',
-          kind: 'manual',
+          kind: 'pledge_class',
         },
         {
           chapter_id: 'ch-1',
@@ -2726,6 +2736,7 @@ describe('RbacService', () => {
             entries: new Set(['role:role-a', 'role:role-b']),
             wildcard: false,
             alumniEntries: null,
+            holdsMembersView: true,
           },
         },
       ]);

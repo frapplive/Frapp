@@ -17,7 +17,10 @@ import type { IUserSettingsRepository } from '#domain/repositories/notification.
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { NOTIFICATION_PROVIDER } from '#domain/adapters/notification.interface';
-import type { INotificationProvider } from '#domain/adapters/notification.interface';
+import type {
+  INotificationProvider,
+  PushCommunication,
+} from '#domain/adapters/notification.interface';
 import type {
   Notification,
   PushToken,
@@ -53,6 +56,7 @@ const USER_SETTINGS_DEFAULTS: UserSettingsValues = {
   custom_status: null,
   custom_status_expires_at: null,
   read_receipts: true,
+  autoplay_gifs: true,
 };
 
 /** True when `expiresAt` is set and is not later than `now`. */
@@ -85,6 +89,7 @@ function toUserSettingsValues(
       ? null
       : (row.custom_status_expires_at ?? null),
     read_receipts: row.read_receipts ?? true,
+    autoplay_gifs: row.autoplay_gifs ?? true,
   };
 }
 
@@ -159,6 +164,8 @@ export type NotifyPayload = {
   threadId?: string;
   /** The push's action buttons (`PushPayload.categoryId`). Not stored on the in-app row. */
   categoryId?: string;
+  /** Who a chat push is from (`PushPayload.communication`). Not stored on the in-app row. */
+  communication?: PushCommunication;
   /**
    * The one chat message this notification quotes (#4418): stored as the
    * row's `chat_message_id`, so deleting the message deletes the row and an
@@ -707,6 +714,7 @@ export class NotificationService {
         category,
         threadId: payload.threadId,
         categoryId: payload.categoryId,
+        communication: payload.communication,
       },
     );
 
@@ -1206,6 +1214,7 @@ export class NotificationService {
         | 'custom_status'
         | 'custom_status_expires_at'
         | 'read_receipts'
+        | 'autoplay_gifs'
       >
     >,
   ): Promise<UserSettingsValues> {
@@ -1232,6 +1241,7 @@ export class NotificationService {
     if (data.theme != null) write.theme = data.theme;
     // The same for the read-receipts switch: NOT NULL, so null is not a clear.
     if (data.read_receipts != null) write.read_receipts = data.read_receipts;
+    if (data.autoplay_gifs != null) write.autoplay_gifs = data.autoplay_gifs;
 
     // A status and its end time are one choice: picking a status replaces the
     // old end time, so switching from "DND for 1 hour" to Invisible does not

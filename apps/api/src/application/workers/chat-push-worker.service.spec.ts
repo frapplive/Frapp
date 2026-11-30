@@ -10,7 +10,18 @@ const threadRepoStub = {
   findFollowStates: jest.fn().mockResolvedValue(new Map()),
 };
 import { NotificationService } from '../services/notification.service';
-import { ChatPushWorkerService } from './chat-push-worker.service';
+import {
+  CHAT_PUSH_CATCH_UP_LIMIT,
+  CHAT_PUSH_CATCH_UP_MAX_PAGES,
+  CHAT_PUSH_CATCH_UP_WINDOW_MS,
+  CHAT_PUSH_CLAIM_RETENTION_MS,
+  ChatPushWorkerService,
+} from './chat-push-worker.service';
+import type { ChatMessage } from '#domain/entities/chat.entity';
+import {
+  profilePhotoProviders,
+  signedPhotoUrl,
+} from '#test/helpers/profile-photo-url.stub';
 import { chatPushPreview } from '../services/chat-push-preview';
 import {
   CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
@@ -19,7 +30,10 @@ import {
 import { CHAT_PUSH_DISPATCH_REPOSITORY } from '#domain/repositories/chat-push-dispatch.repository.interface';
 import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
 import { RbacService } from '../services/rbac.service';
-import { EMPTY_ACCESS_HOLDER } from '#domain/utils/channel-access';
+import {
+  EMPTY_ACCESS_HOLDER,
+  MEMBER_ACCESS_HOLDER,
+} from '#domain/utils/channel-access';
 import { ChatBlockService } from '../services/chat-block.service';
 import {
   ChannelCacheService,
@@ -89,7 +103,17 @@ describe('ChatPushWorkerService', () => {
     // `__setChannelForTest`, so the read never runs for them.
     findPushRouting = jest.fn().mockResolvedValue(null);
     getEffectivePermissions = jest.fn().mockResolvedValue([]);
-    getChapterMemberAccess = jest.fn().mockResolvedValue([]);
+    getChapterMemberAccess = jest.fn(async () => {
+      // Default: the roster the case seeded through `findByChapter`, each an
+      // ordinary member holding `members:view` (#5643). Read off the mock's
+      // implementation, so the roster's own call count stays the worker's.
+      const roster: { user_id: string }[] =
+        (await findByChapter.getMockImplementation()?.()) ?? [];
+      return roster.map(({ user_id }) => ({
+        user_id,
+        channel_access: MEMBER_ACCESS_HOLDER,
+      }));
+    });
     // Default: nobody has blocked the sender. Answered from the recipients
     // actually passed in rather than a fixed array, for the reason `setPrefs`
     // gives below — a static answer would stay green if the worker started
@@ -115,6 +139,7 @@ describe('ChatPushWorkerService', () => {
     dispatches: {
       claim: (messageId: string) => Promise<string>;
       purgeBefore?: jest.Mock;
+      unclaimedSince?: jest.Mock;
     },
     openChannel: jest.Mock = jest.fn(() => ({
       subscribe: jest.fn(),
@@ -124,6 +149,7 @@ describe('ChatPushWorkerService', () => {
     const mod = await Test.createTestingModule({
       providers: [
         ChatPushWorkerService,
+        ...profilePhotoProviders(),
         { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
         { provide: USER_REPOSITORY, useValue: { findDisplayIdentitiesByIds } },
         ChannelCacheService,
@@ -162,7 +188,11 @@ describe('ChatPushWorkerService', () => {
       ],
     }).compile();
 
-    return mod.get(ChatPushWorkerService);
+    const worker = mod.get(ChatPushWorkerService);
+    // A catch-up waits for presence to sync before it fans out; the cases
+    // that test that wait set it back.
+    worker.__setCatchUpPresenceSyncMsForTest(0);
+    return worker;
   }
 
   function setMembers(userIds: string[]) {
@@ -992,13 +1022,13 @@ describe('ChatPushWorkerService', () => {
     });
     setMembers(['sender', 'officer', 'pledge']);
     const exec = {
-      ...EMPTY_ACCESS_HOLDER,
+      ...MEMBER_ACCESS_HOLDER,
       entries: new Set(['tier:00000000-0000-4000-8000-0000000000e1']),
     };
     getChapterMemberAccess.mockResolvedValue([
       { user_id: 'sender', channel_access: exec },
       { user_id: 'officer', channel_access: exec },
-      { user_id: 'pledge', channel_access: EMPTY_ACCESS_HOLDER },
+      { user_id: 'pledge', channel_access: MEMBER_ACCESS_HOLDER },
     ]);
 
     await service.handleMessage({
@@ -1013,6 +1043,53 @@ describe('ChatPushWorkerService', () => {
 
     expect(notifyUser.mock.calls.map((c) => c[0])).toEqual(['officer']);
   });
+
+  // #5643: the chat routes and `can_read_chat_channel` refuse a member whose
+  // roles carry no `members:view`, so the push audience does too, for every
+  // channel type and even for a mention.
+  it.each([
+    ['a channel everyone sees', { type: 'PUBLIC', member_ids: null }],
+    ['a DM they are in', { type: 'DM', member_ids: ['sender', 'pledge'] }],
+  ] satisfies [string, Pick<CachedChannelRow, 'type' | 'member_ids'>][])(
+    'pushes nothing from %s to a member without members:view',
+    async (_label, shape) => {
+      service.__setChannelForTest({ ...CHANNEL, ...shape });
+      setMembers(['sender', 'officer', 'pledge']);
+      getChapterMemberAccess.mockResolvedValue([
+        { user_id: 'sender', channel_access: MEMBER_ACCESS_HOLDER },
+        { user_id: 'officer', channel_access: MEMBER_ACCESS_HOLDER },
+        { user_id: 'pledge', channel_access: EMPTY_ACCESS_HOLDER },
+      ]);
+
+      await service.handleMessage({
+        id: 'm1',
+        channel_id: CHANNEL.id,
+        sender_id: 'sender',
+        content: 'heads up @pledge @officer',
+        kind: 'text',
+        created_at: '',
+        mentions: ['pledge', 'officer'],
+      });
+
+      // One roster read: the worker hands the roster it already read to the
+      // chapter-wide resolve, which adds only the roles.
+      expect(findByChapter).toHaveBeenCalledTimes(1);
+      expect(getChapterMemberAccess).toHaveBeenCalledTimes(1);
+      const [, , roster] = getChapterMemberAccess.mock.calls[0] as [
+        string,
+        boolean,
+        () => Promise<{ user_id: string }[]>,
+      ];
+      expect((await roster()).map((m) => m.user_id)).toEqual([
+        'sender',
+        'officer',
+        'pledge',
+      ]);
+      expect(notifyUser.mock.calls.map((c) => c[0])).toEqual(
+        shape.type === 'DM' ? [] : ['officer'],
+      );
+    },
+  );
 
   it('exits on an imported message before loading the chapter roster', async () => {
     // The early exit is deliberately upstream of `decidePush`, unlike the
@@ -1276,6 +1353,273 @@ describe('ChatPushWorkerService', () => {
         level: 'warning',
         tags: { caught_at: 'chat-push-dispatch-claim-purge' },
       });
+    });
+  });
+
+  describe('catch-up after a sleep or a dropped subscription (#6123)', () => {
+    const NOW = new Date('2026-11-27T03:00:00.000Z');
+
+    /** A stored row as `chat_push_unclaimed_messages` returns it. */
+    function stored(
+      id: string,
+      overrides: Partial<ChatMessage> = {},
+    ): ChatMessage {
+      return {
+        id,
+        channel_id: ANNOUNCEMENT_CHANNEL.id,
+        sender_id: 'sender',
+        content: `message ${id}`,
+        type: 'TEXT',
+        kind: 'text',
+        reply_to_id: null,
+        metadata: {},
+        is_pinned: false,
+        pinned_at: null,
+        mentions: [],
+        created_at: '2026-11-27T02:58:00.000Z',
+        ...overrides,
+      } as ChatMessage;
+    }
+
+    it('reads the last 15 minutes and pushes each unclaimed message through the claim', async () => {
+      const unclaimedSince = jest
+        .fn()
+        .mockResolvedValue([stored('m-1'), stored('m-2')]);
+      const worker = await compileWorker({ claim, unclaimedSince });
+      worker.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
+      setMembers(['sender', 'a']);
+
+      await worker.catchUp(NOW);
+
+      expect(unclaimedSince).toHaveBeenCalledWith(
+        new Date(NOW.getTime() - CHAT_PUSH_CATCH_UP_WINDOW_MS),
+        CHAT_PUSH_CATCH_UP_LIMIT,
+      );
+      expect(claim.mock.calls.map((c) => c[0])).toEqual(['m-1', 'm-2']);
+      expect(notifyUser).toHaveBeenCalledTimes(2);
+      expect(notifyUser.mock.calls.every((c) => c[0] === 'a')).toBe(true);
+    });
+
+    it('a message Realtime also delivered is pushed once', async () => {
+      // The subscription joins, Realtime delivers the insert, and the
+      // catch-up reads the same row before its claim lands: the claim decides.
+      const store = (() => {
+        const claimed = new Set<string>();
+        return jest.fn(async (messageId: string) => {
+          if (claimed.has(messageId)) return 'taken';
+          claimed.add(messageId);
+          return 'claimed';
+        });
+      })();
+      const row = stored('m-both');
+      const unclaimedSince = jest.fn().mockResolvedValue([row]);
+      const worker = await compileWorker({ claim: store, unclaimedSince });
+      worker.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
+      setMembers(['sender', 'a']);
+
+      await Promise.all([
+        worker.handleMessage({
+          id: row.id,
+          channel_id: row.channel_id,
+          sender_id: row.sender_id,
+          content: row.content,
+          kind: 'text',
+          mentions: [],
+          created_at: row.created_at,
+        }),
+        worker.catchUp(NOW),
+      ]);
+
+      expect(notifyUser).toHaveBeenCalledTimes(1);
+    });
+
+    it('a failed read is reported and pushes nothing', async () => {
+      const unclaimedSince = jest.fn().mockRejectedValue(new Error('pg down'));
+      const worker = await compileWorker({ claim, unclaimedSince });
+
+      await expect(worker.catchUp(NOW)).resolves.toBeUndefined();
+
+      expect(claim).not.toHaveBeenCalled();
+      expect(
+        jest.mocked(Sentry.captureException).mock.calls.at(-1)?.[1],
+      ).toMatchObject({
+        level: 'warning',
+        tags: { caught_at: 'chat-push-catch-up-read' },
+      });
+    });
+
+    it('a second SUBSCRIBED while one runs reads once more after it, not alongside it', async () => {
+      let release!: (rows: ChatMessage[]) => void;
+      const unclaimedSince = jest
+        .fn()
+        .mockImplementationOnce(
+          () => new Promise<ChatMessage[]>((resolve) => (release = resolve)),
+        )
+        .mockResolvedValue([]);
+      const worker = await compileWorker({ claim, unclaimedSince });
+
+      const first = worker.catchUp(NOW);
+      await worker.catchUp(NOW);
+      expect(unclaimedSince).toHaveBeenCalledTimes(1);
+
+      release([]);
+      await first;
+      expect(unclaimedSince).toHaveBeenCalledTimes(2);
+    });
+
+    it('subscribing runs the catch-up', async () => {
+      const unclaimedSince = jest.fn().mockResolvedValue([]);
+      let onStatus: ((status: string) => void) | undefined;
+      interface FakeChannel {
+        on: jest.Mock;
+        subscribe: jest.Mock;
+        presenceState: () => Record<string, never>;
+      }
+      const openChannel = jest.fn(() => {
+        const ch: FakeChannel = {
+          on: jest.fn((): FakeChannel => ch),
+          subscribe: jest.fn((cb: (status: string) => void): FakeChannel => {
+            onStatus = cb;
+            return ch;
+          }),
+          presenceState: () => ({}),
+        };
+        return ch;
+      });
+      const worker = await compileWorker(
+        { claim, unclaimedSince },
+        openChannel,
+      );
+
+      worker.onApplicationBootstrap();
+      expect(unclaimedSince).not.toHaveBeenCalled();
+      onStatus?.('SUBSCRIBED');
+      await Promise.resolve();
+
+      expect(unclaimedSince).toHaveBeenCalledTimes(1);
+      await worker.onApplicationShutdown();
+    });
+
+    it('a dropped subscription that rejoins pushes each row inserted in the gap exactly once (#5938)', async () => {
+      // The gap's row is unclaimed when the rejoin reads; once pushed, its
+      // claim keeps the next read (and any late Realtime delivery) off it.
+      const store = (() => {
+        const claimed = new Set<string>();
+        return jest.fn(async (messageId: string) => {
+          if (claimed.has(messageId)) return 'taken';
+          claimed.add(messageId);
+          return 'claimed';
+        });
+      })();
+      // Nothing is waiting at the first join; the drop's gap holds two rows,
+      // which only a read on the rejoin can find.
+      const unclaimedSince = jest
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([stored('m-gap-1'), stored('m-gap-2')])
+        .mockResolvedValue([]);
+      let onStatus: ((status: string) => void) | undefined;
+      const openChannel = jest.fn(() => {
+        const ch: {
+          on: jest.Mock;
+          subscribe: jest.Mock;
+          presenceState: () => object;
+        } = {
+          on: jest.fn(() => ch),
+          subscribe: jest.fn((cb: (status: string) => void) => {
+            onStatus = cb;
+            return ch;
+          }),
+          presenceState: () => ({}),
+        };
+        return ch;
+      });
+      const worker = await compileWorker(
+        { claim: store, unclaimedSince },
+        openChannel,
+      );
+      worker.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
+      setMembers(['sender', 'a']);
+
+      worker.onApplicationBootstrap();
+      onStatus?.('SUBSCRIBED');
+      for (let i = 0; i < 20; i++) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      expect(notifyUser).not.toHaveBeenCalled();
+
+      onStatus?.('CHANNEL_ERROR');
+      onStatus?.('SUBSCRIBED');
+      for (let i = 0; i < 50 && notifyUser.mock.calls.length < 2; i++) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+
+      expect(unclaimedSince).toHaveBeenCalledTimes(2);
+      expect(store.mock.calls.map((c) => c[0])).toEqual(['m-gap-1', 'm-gap-2']);
+      expect(notifyUser).toHaveBeenCalledTimes(2);
+      await worker.onApplicationShutdown();
+    });
+
+    it('pages through a backlog bigger than one read', async () => {
+      const first = Array.from({ length: CHAT_PUSH_CATCH_UP_LIMIT }, (_, n) =>
+        stored(`m-${n}`),
+      );
+      const unclaimedSince = jest
+        .fn()
+        .mockResolvedValueOnce(first)
+        .mockResolvedValueOnce([stored('m-last')])
+        .mockResolvedValue([]);
+      const worker = await compileWorker({ claim, unclaimedSince });
+      worker.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
+      setMembers(['sender', 'a']);
+
+      await worker.catchUp(NOW);
+
+      expect(unclaimedSince).toHaveBeenCalledTimes(2);
+      expect(claim).toHaveBeenCalledTimes(CHAT_PUSH_CATCH_UP_LIMIT + 1);
+      expect(claim).toHaveBeenLastCalledWith('m-last');
+    });
+
+    it('stops when a full read brings back only rows it already tried', async () => {
+      // A claim that failed leaves its row unclaimed, so the next read returns
+      // it again: that must end the catch-up, not loop on it.
+      const page = Array.from({ length: CHAT_PUSH_CATCH_UP_LIMIT }, (_, n) =>
+        stored(`m-${n}`),
+      );
+      const unclaimedSince = jest.fn().mockResolvedValue(page);
+      const failing = jest.fn().mockResolvedValue('failed');
+      const worker = await compileWorker({ claim: failing, unclaimedSince });
+
+      await worker.catchUp(NOW);
+
+      expect(unclaimedSince).toHaveBeenCalledTimes(2);
+      expect(failing).toHaveBeenCalledTimes(CHAT_PUSH_CATCH_UP_LIMIT);
+      expect(unclaimedSince.mock.calls.length).toBeLessThanOrEqual(
+        CHAT_PUSH_CATCH_UP_MAX_PAGES,
+      );
+    });
+
+    it('waits for a just-opened presence channel to sync before fanning out', async () => {
+      const unclaimedSince = jest.fn().mockResolvedValue([stored('m-1')]);
+      const worker = await compileWorker({ claim, unclaimedSince });
+      worker.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
+      worker.__setCatchUpPresenceSyncMsForTest(40);
+      setMembers(['sender', 'a']);
+
+      const startedAt = Date.now();
+      await worker.catchUp(NOW);
+
+      expect(claim).toHaveBeenCalledWith('m-1');
+      expect(Date.now() - startedAt).toBeGreaterThanOrEqual(35);
+    });
+
+    it('reads 15 minutes back, well inside how long a claim is kept', () => {
+      // A window past the claim purge would find day-old messages whose claims
+      // were purged and push them again.
+      expect(CHAT_PUSH_CATCH_UP_WINDOW_MS).toBe(15 * 60 * 1000);
+      expect(CHAT_PUSH_CATCH_UP_WINDOW_MS).toBeLessThan(
+        CHAT_PUSH_CLAIM_RETENTION_MS,
+      );
     });
   });
 
@@ -1659,6 +2003,131 @@ describe('ChatPushWorkerService', () => {
       expect(findDisplayIdentitiesByIds).not.toHaveBeenCalled();
     });
 
+    describe('who the push is from, for the phone to draw (#6024)', () => {
+      const SENDER_PHOTO = 'chapters/chap-1/profiles/sender/photo.jpg';
+      const communicationFor = (recipient: string) =>
+        notifyUser.mock.calls
+          .filter((c) => c[0] === recipient)
+          .map((c) => (c[2] as { communication?: unknown }).communication);
+      const withPhoto = (avatar_url: string | null) =>
+        findDisplayIdentitiesByIds.mockImplementation(async (ids: string[]) =>
+          ids
+            .filter((id) => NAMES[id])
+            .map((id) => ({
+              id,
+              display_name: NAMES[id],
+              avatar_url: id === 'sender' ? avatar_url : null,
+            })),
+        );
+
+      it("sends a DM as one-to-one, with the sender's signed photo", async () => {
+        withPhoto(SENDER_PHOTO);
+        service.__setChannelForTest(DM);
+        setMembers(['sender', 'alice']);
+        await send(DM.id);
+        expect(communicationFor('alice')).toEqual([
+          {
+            senderId: 'sender',
+            senderName: 'Sam Rivera',
+            senderImageUrl: signedPhotoUrl(SENDER_PHOTO),
+          },
+        ]);
+      });
+
+      it('names a channel the way its title does, announcements included', async () => {
+        withPhoto(SENDER_PHOTO);
+        service.__setChannelForTest({
+          ...CHANNEL,
+          id: 'ch-gen',
+          name: 'general',
+        });
+        service.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
+        setMembers(['sender', 'a']);
+        await send('ch-gen');
+        await send(ANNOUNCEMENT_CHANNEL.id, { id: 'm2' });
+        expect(communicationFor('a')).toEqual([
+          expect.objectContaining({ groupName: '#general' }),
+          expect.objectContaining({ groupName: '#announcements' }),
+        ]);
+      });
+
+      it('names a group DM by its own name, and an unnamed one by none', async () => {
+        service.__setChannelForTest({
+          ...DM,
+          id: 'gdm-named',
+          name: 'Rush chairs',
+          type: 'GROUP_DM',
+          member_ids: ['sender', 'alice', 'bob'],
+        });
+        service.__setChannelForTest({
+          ...DM,
+          id: 'gdm-unnamed',
+          name: 'group-dm-1732500000000',
+          type: 'GROUP_DM',
+          member_ids: ['sender', 'alice', 'bob'],
+        });
+        setMembers(['sender', 'alice', 'bob']);
+        await send('gdm-named');
+        await send('gdm-unnamed', { id: 'm2' });
+        const [named, unnamed] = communicationFor('alice') as Array<
+          Record<string, unknown>
+        >;
+        expect(named).toMatchObject({ groupName: 'Rush chairs' });
+        expect(unnamed).not.toHaveProperty('groupName');
+      });
+
+      it('leaves the photo off for a sender with none, or one outside their own folder', async () => {
+        withPhoto(null);
+        service.__setChannelForTest(DM);
+        setMembers(['sender', 'alice']);
+        await send(DM.id);
+        withPhoto('chapters/chap-1/profiles/alice/photo.jpg');
+        await send(DM.id, { id: 'm2' });
+        for (const communication of communicationFor('alice')) {
+          expect(communication).toEqual({
+            senderId: 'sender',
+            senderName: 'Sam Rivera',
+          });
+        }
+      });
+
+      it('carries it on a bundled burst too', async () => {
+        withPhoto(SENDER_PHOTO);
+        service.__setChannelForTest(DM);
+        setMembers(['sender', 'alice']);
+        for (let i = 0; i < 4; i++) await send(DM.id, { id: `m${i}` });
+        const bundled = notifyUser.mock.calls
+          .map(
+            (c) =>
+              c[2] as { data: { bundled?: boolean }; communication?: unknown },
+          )
+          .filter((p) => p.data.bundled);
+        expect(bundled.length).toBeGreaterThan(0);
+        for (const payload of bundled) {
+          expect(payload.communication).toMatchObject({ senderId: 'sender' });
+        }
+      });
+
+      it('sends none for the system actor or a sender with no name', async () => {
+        service.__setChannelForTest(DM);
+        setMembers(['sender', 'alice', 'nameless']);
+        await send(DM.id, { sender_id: SYSTEM_SENDER_ID });
+        await send(DM.id, { id: 'm2', sender_id: 'nameless' });
+        expect(communicationFor('alice')).toEqual([undefined, undefined]);
+      });
+
+      it('never stores it on the in-app row', async () => {
+        withPhoto(SENDER_PHOTO);
+        service.__setChannelForTest(DM);
+        setMembers(['sender', 'alice']);
+        await send(DM.id);
+        const [payload] = notifyUser.mock.calls.map(
+          (c) => c[2] as { data: Record<string, unknown> },
+        );
+        expect(payload.data).not.toHaveProperty('communication');
+      });
+    });
+
     describe('what the in-app list draws a row by (#4346)', () => {
       const dataFor = (recipient: string) =>
         notifyUser.mock.calls
@@ -1955,6 +2424,7 @@ describe('ChatPushWorkerService', () => {
       const mod = await Test.createTestingModule({
         providers: [
           ChatPushWorkerService,
+          ...profilePhotoProviders(),
           { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
           {
             provide: USER_REPOSITORY,

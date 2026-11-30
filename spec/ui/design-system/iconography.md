@@ -90,6 +90,13 @@ Rules:
    colors. Size is 20px (§2 action-button size). They sit beside the
    "Continue with …" label and are decorative (`aria-hidden` /
    `accessible={false}`).
+   Google Drive's mark on Documents (#6055, 2026-11-25) is a trademark too: it
+   never takes the duotone recipe or the chapter accent, and is decorative
+   beside a name or an "Open in Google Drive" label. It is drawn at 14 to 18px
+   as Drive's three pieces in Drive's yellow, green and blue
+   (`DRIVE_MARK_PIECES`, `@repo/theme/nav-glyphs`), a simplification of
+   Google's artwork rather than the artwork itself, which has more tones;
+   swapping in Google's own artwork is open.
 
 ---
 
@@ -199,7 +206,7 @@ second, filled variant to swap to.
 | Activity tab | `activity`, `tray` | Tab 2 since #4610 (2026-11-12); the glyph web's Activity row draws. |
 | Messages tab | `direct`, `paper-plane-tilt` | Tab 3 since #5310, where the Calendar tab (`events`, `calendar-dots`; named Events until #4610) was. |
 | You tab | — | The member's own avatar, not a glyph (#3839, `components/you-tab-avatar.tsx`): their photo, else their initials in their member tint, never the accent; active, a 1.5pt accent ring with a gap ([`navigation.md` § Tab bar](../mobile/navigation.md#tab-bar--4-tabs-locked)). The More tab drew `more` (`squares-four`, a 2×2 grid) until then; nothing else drew it, so it left the nav set. |
-| Task board (pushed, and the task card) | `tasks`, `seal-check` | A tab until #4610; the glyph stays on the task card, Up next and the + panel. |
+| Task card (and the task board, until #5948) | `tasks`, `seal-check` | A tab until #4610, then a pushed screen until it folded into Activity (#5948); the glyph stays on the task card, Up next and the + panel. |
 
 Retired with the 4-tab collapse: the Home, Points, and Profile tabs. Home and
 Points no longer exist as screens; Profile moved into the More hub, which became the You tab (#3839).
@@ -319,7 +326,7 @@ the chapter accent in a back-row slot (2026-11-05).
 | Invite link | `LinkGlyph` (two joined links) | chapter setup's invite step: its link card, in `gold.askText` on the ask tile, and each shared row (16px); Invite members (`(app)/invite.tsx`) draws the same card in the chapter accent on its subtle tile | Lucide `Link` |
 | Opens something (a row's end mark, not a control) | `ForwardGlyph` (a right chevron, `BackGlyph` mirrored at the same stroke), at 16 in `text.mutedForeground`, the tone of web's row `ChevronRight` (`text.muted` until 2026-11-13, #4138) | every `ListRow` that opens a screen or a sheet, the Activity rows, Up next, the event and channel forms' option rows (which drew `DisclosureGlyph` at the lighter stroke), and at 20 the sign-in `ChoiceRow` and the study zone picker (2026-11-12, #3628; each of the others was a typed `›`) | Lucide `ChevronRight` |
 | Back | `BackGlyph` (a left chevron, stroke 2.2, heavier than the recipe), in the chapter accent or the house gold | the chat thread header at 20 (2026-11-06; it was a typed `‹`), every back-row capsule at 18 | Lucide `ChevronLeft` |
-| Show as grid / Show as list | `GridGlyph` (four squares), `ListGlyph` (three lines with dots), the layout a tap switches to, in the chapter accent | the List / Grid round on Documents, Directory and Tasks (2026-11-17) | None: web keeps a worded List / Grid segmented control |
+| Show as grid / Show as list | `GridGlyph` (four squares), `ListGlyph` (three lines with dots), the layout a tap switches to, in the chapter accent | the List / Grid round on Tasks (2026-11-17; the Directory's came out in #5568, Documents' in #5569) | None: web has no List / Grid control since #5577 (Tasks picks its layout in the Filter menu, Recruitment's board and list are view words) |
 | Important (a status mark, not a control) | `AlertGlyph` (a circled !) | an Important message's flag caption in chat, at 14 in `destructiveText` ([components.md § A flagged row](components.md#a-flagged-row)) | Lucide `CircleAlert` |
 
 ### 6.2 Web Dashboard shell (Signet duotone)
@@ -327,7 +334,7 @@ the chapter accent in a back-row slot (2026-11-05).
 Since the #920 shell slice the dashboard's shell chrome draws Signet glyphs,
 not Lucide. The glyphs live in `apps/web/components/layout/nav-glyphs.tsx`
 and `apps/web/components/layout/nav-config.ts` consumes them. The sidebar
-rows and the in-screen `RolesGlyph`, `StudyZonesGlyph` and
+rows and the in-screen `RolesGlyph` and
 `ReportsGlyph` draw the shared nav set (§1.1); the top-bar controls keep the
 §1 stroke recipe.
 Sidebar items render them at 18px ([components.md](components.md) §7);
@@ -355,7 +362,6 @@ This table is the intent → glyph map; it MUST change in the same PR as
 | Billing | `BillingGlyph` | `billing`, `credit-card` |
 | Settings | `SettingsGlyph` | `settings`, `gear-six` |
 | Roles (in-screen) | `RolesGlyph` | `roles`, `shield-check` |
-| Study zones (in-screen) | `StudyZonesGlyph` | `studyZones`, `map-pin-area` |
 | Reports (in-screen) | `ReportsGlyph` | `reports`, `chart-line-up` |
 | Search (top bar) | `SearchGlyph` | §1 stroke recipe |
 | Notifications (top bar) | `NotificationsGlyph` | §1 stroke recipe |
@@ -364,10 +370,13 @@ This table is the intent → glyph map; it MUST change in the same PR as
 Service hours and Reports are distinct glyphs (hand-heart vs. rising chart),
 so the legacy nav's `FileText` double-duty stays resolved. The nav's Admin group
 (Roles, Study Zones, Discord Import, Chat Admin, Reports) folded into the
-Settings row in #2946, so those intents left this table. `RolesGlyph`,
-`StudyZonesGlyph` and `ReportsGlyph` survive in `nav-glyphs.tsx` because
-in-screen surfaces import them. `ImportGlyph` and `ChannelsGlyph` had no other
-consumer and were deleted. Utility glyphs inside the
+Settings row in #2946, so those intents left this table. `RolesGlyph` and
+`ReportsGlyph` survive in `nav-glyphs.tsx` because in-screen surfaces import
+them. `ImportGlyph` and `ChannelsGlyph` had no other consumer and were deleted.
+`StudyZonesGlyph` (`map-pin-area`) followed in #6031 (2026-11-27): the zone
+list became a settings group, whose rows lead with a Lucide glyph as every
+settings row does (`SettingsRow`'s `icon`), so a zone row draws Lucide
+`MapPin` and nothing else drew the glyph. Utility glyphs inside the
 shell chrome (`ChevronRight` breadcrumb separator, `ChevronsUpDown`, `Check`,
 `Loader2`, `LogOut`, `User`, the notification drawer's internals) remain
 Lucide: control furniture, not nav intents.
@@ -415,6 +424,7 @@ composer controls, 16px in card eyebrows and inline metadata (§2).
 | Poll, in the composer's **+** menu | `PollsGlyph` (shared with the nav intent) |
 | Send a message: an up arrow, stroke only at 2.4 on the accent-filled round button, the web face of mobile's `↑` (2026-11-06) | `SendArrowGlyph` |
 | Jump to latest, on the round control over the thread's bottom-right corner: a down arrow, `SendArrowGlyph` turned over, the web face of mobile's `↓` (2026-11-12) | `JumpToLatestGlyph` |
+| New unreads, on the channel list's pill over its top or bottom edge: the same up and down arrows, pointing to where the unread channels are, the web face of mobile's `↑` and `↓` (#6045, 2026-11-25) | `SendArrowGlyph`, `JumpToLatestGlyph` |
 | Announcement | `AnnouncementGlyph` |
 | `#chapter-audit` / audit row (channel removed 2026-11-21) | `AuditGlyph` |
 | Private / role-gated channel | `LockGlyph` |
@@ -528,9 +538,10 @@ four and is corrected here rather than left drifting):
 Since the #920 Chapter Ops slice these families draw Signet glyphs, all from
 the nav set (§1.1) except the stroke-recipe search glyph. The glyphs live in
 [`apps/web/components/events/chapter-ops-glyphs.tsx`](../../../apps/web/components/events/chapter-ops-glyphs.tsx),
-one file for the events, study hours and study zones screens rather than one
-each, because they share their intents rather than partitioning them — the map
-pin marks an event's location, a running session's zone and a zone row alike.
+one file for the events and study hours screens rather than one each, because
+they share their intents rather than partitioning them. Study zones drew from
+it too until #6031 (2026-11-27), when its rows became settings rows with
+Lucide `MapPin`, as every settings row leads with a Lucide glyph.
 Tasks and service hours were in the family too; their only glyphs were the ones
 before their dialog titles, which went in 2026-11-05 (§ Chrome weight in
 [`components.md`](components.md#chrome-weight)), so they draw none from it now.
@@ -539,13 +550,12 @@ before their dialog titles, which went in 2026-11-05 (§ Chrome weight in
 |---|---|
 | An event (its panel titles carry none, [`components.md` § Surface size](components.md#surface-size)) | `EventsGlyph` (re-export) |
 | An event's schedule row | `ScheduleGlyph` |
-| A location, a study zone, a session's zone | `StudyZonesGlyph` (re-export) |
 | Role targeting on an event | `RolesGlyph` (re-export) |
 | The attendance roster | `DirectoryGlyph` (re-export) |
 | An event's point value | `PointsGlyph` (re-export) |
 | Search, in the events toolbar | `SearchGlyph` (re-export) |
 
-Six of the seven are re-exports from
+Five of the six are re-exports from
 [`apps/web/components/layout/nav-glyphs.tsx`](../../../apps/web/components/layout/nav-glyphs.tsx),
 which is the rule §1 rule 1 already sets and the Directory family already
 follows: a second copy of the same path data is the drift the rule exists to
@@ -569,7 +579,7 @@ points — and the events table drew its role-targeting and recurrence markers a
 ### 6.2.5 Resources & Reporting (Signet duotone)
 
 Since the #920 Resources & Reporting slice these families draw Signet
-glyphs (`/polls` was one until #3871 retired it), from the nav set (§1.1) except the stroke-recipe search glyph, `PinGlyph` (chat's, re-exported) and the drawn `StarGlyph` (both #3934, solid while on since #4289). The
+glyphs (`/polls` was one until #3871 retired it), from the nav set (§1.1) except Google Drive's trademark `DriveGlyph` (§1 rule 4, #6055), the stroke-recipe search glyph, `PinGlyph` (chat's, re-exported) and the drawn `StarGlyph` (both #3934, solid while on since #4289). The
 glyphs live in
 [`apps/web/components/documents/resources-glyphs.tsx`](../../../apps/web/components/documents/resources-glyphs.tsx),
 one file for three screens rather than three files, for the reason §6.2.4 gives:
@@ -585,10 +595,11 @@ button, and the PDF a report exports to.
 | Search, in the `/documents` and `/backwork` toolbars | `SearchGlyph` (re-export) |
 | A folder or file pinned for the whole chapter, and the Pin control (#3934), solid while pinned (#4289, §1 rule 1's exception) | `PinGlyph` (chat's pin shape, §6.2.2) |
 | A folder or file the member starred for themselves, and the Star control (#3934), solid while starred (#4289) | `StarGlyph` |
+| A file from the chapter's Google Drive (a folder copy or a file added by link), and Open in Google Drive (#6055), in Drive's colours, not a token: a trademark under §1 rule 4, not a Signet glyph (`DRIVE_MARK_PIECES`, `@repo/theme/nav-glyphs`; mobile's `DriveGlyph` in `document-glyphs.tsx` draws the same pieces) | `DriveGlyph` |
 
 **Backwork's copy markers are Lucide, on purpose (2026-11-05).** A backwork row marks which copy a file is with one icon per copy type, from one set and in the row's muted text tone (Paul: "with the copy, keep the icons consistent"): `FileCheck` a student copy, `File` a blank copy, `KeyRound` an answer key, and `Lock` beside any of them for a redacted file (`apps/web/components/backwork/backwork-row-parts.tsx`). They are small inline markers beside a text label, not domain glyphs that stand for a screen, so they stay in the control-furniture set rather than the duotone family; a later pass that draws them in the Signet set changes this paragraph and that file together.
 
-Three of the six are re-exports from
+Three of the seven are re-exports from
 [`apps/web/components/layout/nav-glyphs.tsx`](../../../apps/web/components/layout/nav-glyphs.tsx),
 which is §1 rule 1's rule and the two preceding families' practice, and a
 fourth, `PinGlyph`, re-exports chat's (#4292).

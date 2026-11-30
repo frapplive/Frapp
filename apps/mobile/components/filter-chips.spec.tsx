@@ -2,7 +2,6 @@
 import React from "react";
 import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
-import { Text } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 import { signetDarkTokens } from "@repo/theme/signet";
 import { FrappThemeProvider } from "@/lib/theme";
@@ -111,42 +110,6 @@ describe("Quiet chips", () => {
 });
 
 describe("FilterChips", () => {
-  it("offers a chip's long press as a named screen-reader action (#3934)", () => {
-    const onLongPress = vi.fn();
-    const tree = render(
-      <FilterChips
-        chips={[
-          { value: null, label: "All" },
-          {
-            value: "Rush",
-            label: "Rush",
-            mark: <Text>pin</Text>,
-            onLongPress,
-            longPressLabel: "Star or pin",
-          },
-        ]}
-        selected={null}
-        onSelect={vi.fn()}
-      />,
-    );
-    const rush = tree.root.find(
-      (node) =>
-        (node.type as unknown) === "Pressable" &&
-        Array.isArray(node.props.accessibilityActions),
-    );
-    expect(rush.props.accessibilityActions).toEqual([
-      { name: "longpress", label: "Star or pin" },
-    ]);
-    act(() =>
-      rush.props.onAccessibilityAction({
-        nativeEvent: { actionName: "longpress" },
-      }),
-    );
-    expect(onLongPress).toHaveBeenCalledTimes(1);
-    act(() => rush.props.onLongPress());
-    expect(onLongPress).toHaveBeenCalledTimes(2);
-  });
-
   it("scrolls one row sideways when asked, bleeding to the screen's edge", () => {
     const tree = render(
       <FilterChips chips={FOLDERS} selected={null} onSelect={vi.fn()} scroll />,
@@ -332,34 +295,6 @@ describe("FilterChips", () => {
 
     act(() => minutes!.props.onPress());
     expect(onSelect).toHaveBeenCalledWith("Minutes");
-  });
-
-  it("draws a trailing control after the tab list, outside it", () => {
-    const tree = render(
-      <FilterChips
-        chips={FOLDERS}
-        selected={null}
-        onSelect={vi.fn()}
-        accessibilityLabel="Filter by folder"
-        trailing={<Text>Filters</Text>}
-      />,
-    );
-    const tablist = tree.root.find(
-      (node) => node.props.accessibilityRole === "tablist",
-    );
-    const filters = tree.root.find(
-      (node) =>
-        (node.type as unknown) === "Text" && node.props.children === "Filters",
-    );
-
-    expect(
-      tablist.findAll(
-        (node) =>
-          (node.type as unknown) === "Pressable" &&
-          node.props.accessibilityRole === "tab",
-      ),
-    ).toHaveLength(3);
-    expect(tablist.findAll((node) => node === filters)).toHaveLength(0);
   });
 });
 

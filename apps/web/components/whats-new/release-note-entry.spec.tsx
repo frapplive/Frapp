@@ -3,11 +3,13 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ReleaseNoteEntry } from "@/components/whats-new/release-note-entry";
 
+// Each change is a card: its area's name over its line (#5571).
+const lineOf = (card: Element) => card.querySelector("p:last-child")?.textContent;
+
 describe("ReleaseNoteEntry", () => {
-  it("lists the lines for both first, then Web and Mobile under subheadings", () => {
+  it("lists the cards for both first, then Web and Mobile under subheadings", () => {
     const { container } = render(
       <ReleaseNoteEntry
-        idPrefix="t"
         note={{
           date: "2026-11-12",
           title: "A title",
@@ -21,14 +23,32 @@ describe("ReleaseNoteEntry", () => {
       screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent),
     ).toEqual(["Web", "Mobile"]);
     expect(
-      [...container.querySelectorAll("h4, li")].map((el) => el.textContent),
+      [...container.querySelectorAll("h4, li")].map((el) =>
+        el.tagName === "LI" ? lineOf(el) : el.textContent,
+      ),
     ).toEqual(["Both.", "Web", "Web one.", "Web two.", "Mobile", "Phone."]);
+    expect(container.querySelector("ul.list-disc")).toBeNull();
+  });
+
+  it("leads each card with the area its line names", () => {
+    render(
+      <ReleaseNoteEntry
+        note={{
+          date: "2026-11-07",
+          title: "Old",
+          changes: ["Tasks can repeat.", "The app opens faster."],
+        }}
+      />,
+    );
+    const [tasks, plain] = screen.getAllByRole("listitem");
+    expect(tasks?.textContent).toBe("TasksTasks can repeat.");
+    expect(tasks?.querySelector("svg")).not.toBeNull();
+    expect(plain?.textContent).toBe("FrappThe app opens faster.");
   });
 
   it("shows an entry from before the split as one list with no subheadings", () => {
     render(
       <ReleaseNoteEntry
-        idPrefix="t"
         note={{ date: "2026-11-07", title: "Old", changes: ["A.", "B."] }}
       />,
     );
@@ -36,10 +56,9 @@ describe("ReleaseNoteEntry", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
-  it("bolds the lines the latest deploy brought, under a caption saying so", () => {
+  it("bolds the cards the latest deploy brought, under a caption saying so", () => {
     render(
       <ReleaseNoteEntry
-        idPrefix="t"
         fresh={["Web two."]}
         note={{
           date: "2026-11-16",
@@ -56,13 +75,12 @@ describe("ReleaseNoteEntry", () => {
       false,
       true,
     ]);
-    expect(items[2]?.textContent).toBe("New: Web two.");
+    expect(lineOf(items[2]!)).toBe("New: Web two.");
   });
 
   it("marks nothing when every line of the entry is new", () => {
     render(
       <ReleaseNoteEntry
-        idPrefix="t"
         fresh={["A.", "B."]}
         note={{ date: "2026-11-16", title: "New", changes: ["A.", "B."] }}
       />,

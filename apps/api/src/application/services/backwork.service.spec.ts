@@ -472,6 +472,15 @@ describe('BackworkService', () => {
         expect(mockCourseRepo.write).toHaveBeenCalledWith('ch-1', fillOnly);
       });
 
+      it('stores the number without its department code typed in again (#5580)', async () => {
+        await service.confirmUpload({ ...upload, course_number: 'cs 101' });
+
+        expect(mockResourceRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({ course_number: '101' }),
+        );
+        expect(mockCourseRepo.write).toHaveBeenCalledWith('ch-1', fillOnly);
+      });
+
       it('ignores a name without a department or number', async () => {
         await service.confirmUpload({ ...upload, course_number: undefined });
 
@@ -856,6 +865,56 @@ describe('BackworkService', () => {
         baseResource.storage_path,
       );
       expect(mockResourceRepo.delete).toHaveBeenCalledWith('res-1', 'ch-1');
+      // The file is checked for other users only after the row is gone.
+      expect(mockResourceRepo.delete.mock.invocationCallOrder[0]).toBeLessThan(
+        mockResourceRepo.countByStoragePath.mock.invocationCallOrder[0],
+      );
+      expect(mockResourceRepo.countByStoragePath).toHaveBeenCalledWith(
+        'ch-1',
+        baseResource.storage_path,
+      );
+    });
+
+    // #4550: a junk row a member confirmed with a real resource's path (from
+    // before confirm refused a path in use) must not take that resource's
+    // file with it when an admin deletes the junk row.
+    it("keeps the file when another row still names it, so that resource's download survives", async () => {
+      mockResourceRepo.findById.mockResolvedValue({
+        ...baseResource,
+        id: 'junk-1',
+        file_hash: 'made-up',
+      });
+      mockResourceRepo.delete.mockResolvedValue();
+      mockResourceRepo.countByStoragePath.mockResolvedValue(1);
+
+      await service.delete('junk-1', 'ch-1');
+
+      expect(mockResourceRepo.delete).toHaveBeenCalledWith('junk-1', 'ch-1');
+      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+    });
+
+    // A row saved before confirm checked the prefix could name another
+    // chapter's file, which this chapter's row count can't see.
+    it("never deletes a file outside the chapter's backwork folder", async () => {
+      mockResourceRepo.findById.mockResolvedValue({
+        ...baseResource,
+        storage_path: 'chapters/ch-2/backwork/res-7/final.pdf',
+      });
+      mockResourceRepo.delete.mockResolvedValue();
+
+      await service.delete('res-1', 'ch-1');
+
+      expect(mockResourceRepo.delete).toHaveBeenCalledWith('res-1', 'ch-1');
+      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+    });
+
+    it('still deletes the row when storage refuses the file delete', async () => {
+      mockResourceRepo.findById.mockResolvedValue(baseResource);
+      mockResourceRepo.delete.mockResolvedValue();
+      mockStorageProvider.deleteFile.mockRejectedValue(new Error('down'));
+
+      await expect(service.delete('res-1', 'ch-1')).resolves.toBeUndefined();
+      expect(mockResourceRepo.delete).toHaveBeenCalledWith('res-1', 'ch-1');
     });
 
     it('should throw NotFoundException when resource not found', async () => {
@@ -864,6 +923,8 @@ describe('BackworkService', () => {
       await expect(service.delete('res-x', 'ch-1')).rejects.toThrow(
         NotFoundException,
       );
+      expect(mockResourceRepo.delete).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
     });
   });
 
@@ -1223,6 +1284,24 @@ describe('BackworkService', () => {
       expect(mockCourseRepo.write).toHaveBeenCalledWith(
         'ch-1',
         write({ setName: true, name: 'Intro to CS', add: ['CS1'] }),
+      );
+    });
+
+    it('names the course a file filed under, its code typed in again or not (#5580)', async () => {
+      await service.upsertCourse(
+        'ch-1',
+        { ...input, course_number: 'CS-101', name: 'Intro' },
+        false,
+      );
+
+      expect(mockCourseRepo.findByCourse).toHaveBeenCalledWith(
+        'ch-1',
+        'dept-1',
+        '101',
+      );
+      expect(mockCourseRepo.write).toHaveBeenCalledWith(
+        'ch-1',
+        write({ setName: true, name: 'Intro' }),
       );
     });
 

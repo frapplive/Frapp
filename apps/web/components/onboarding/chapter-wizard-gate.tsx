@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SegmentError } from "@/components/shared/segment-error";
+import { pausedRead, SkeletonText } from "@/components/shared/async-states";
 import { asArray } from "@/lib/utils";
 
 /**
@@ -199,6 +200,82 @@ const ChapterWizardBoundary = catchError<{ onDismiss: () => void }>(
 );
 
 /**
+ * Where an account with no chapter goes, decided the same way before the
+ * shell paints (`ChapterDecisionPending`) and inside it (`ChapterWizardGate`),
+ * so the two can't disagree (#5077 review).
+ *
+ * Zero memberships, only on a settled read (#5078). The join page leaves
+ * `["chapters"]` cached as `[]`, and its redeem invalidates it, but the shell
+ * mounts on `/chat` while that refetch is still in flight. Latching on the
+ * cached `[]` opened the wizard over the chapter the member had just joined.
+ *
+ * An account with an invite waiting goes to `/join`, not chapter setup
+ * (#5077). Zero memberships used to mean "starting a chapter", so a member
+ * invited by email who signed in got "Set up your chapter" and had to find
+ * **I have an invite** for themselves. This reads `GET /v1/invites/mine` (the
+ * invites emailed to the address Auth verified for the account,
+ * `spec/behavior/onboarding.md`) and, when one is waiting, sends the member
+ * to `/join`, which offers it as a one-tap Join. `invitesSettled` says the
+ * read answered there is none, or failed (the wizard's own **I have an
+ * invite** is still the way out then). `/join`'s **Create a chapter** comes
+ * back marked (`choseCreate`), and that visit skips the read: the member
+ * chose to start a chapter, and sending them back to `/join` would loop.
+ * `stopChecking` stops the read too. It decides only from an invite read
+ * that isn't being refreshed, because the cache can still hold an invite
+ * the member just redeemed on `/join` while its refetch is in flight.
+ */
+function useChapterEntryDecision({
+  choseCreate,
+  stopChecking,
+}: {
+  choseCreate: boolean;
+  stopChecking: boolean;
+}) {
+  const chaptersQuery = useAccessibleChapters();
+  const authUserId = useAuthUserId();
+  const router = useRouter();
+  const memberships = asArray<unknown>(chaptersQuery.data);
+  const chaptersRead = chaptersQuery.isSuccess && !chaptersQuery.isFetching;
+  const hasChapter = chaptersRead && memberships.length > 0;
+  const hasNoChapters = chaptersRead && memberships.length === 0;
+
+  const checkInvites = hasNoChapters && !choseCreate && !stopChecking;
+  const pendingInvites = usePendingInvites(checkInvites ? authUserId : null);
+  const invitesFresh = !pendingInvites.isFetching;
+  const inviteWaiting =
+    checkInvites &&
+    invitesFresh &&
+    asArray<unknown>(pendingInvites.data).length > 0;
+  const invitesSettled =
+    !checkInvites ||
+    (invitesFresh && (pendingInvites.isSuccess || pendingInvites.isError));
+
+  useEffect(() => {
+    if (inviteWaiting) router.replace("/join");
+  }, [inviteWaiting, router]);
+
+  return {
+    hasChapter,
+    hasNoChapters,
+    checkInvites,
+    inviteWaiting,
+    invitesSettled,
+    /**
+     * The chapters read can't answer soon: it failed once (the retry policy
+     * holds `isError` back through its backoff), or it is paused offline.
+     */
+    chaptersStalled:
+      chaptersQuery.isError ||
+      chaptersQuery.failureCount > 0 ||
+      pausedRead(chaptersQuery),
+    invitesStalled:
+      pendingInvites.isError ||
+      pendingInvites.failureCount > 0 ||
+      pausedRead(pendingInvites),
+  };
+}
+
+/**
  * First-officer onboarding wizard (Chunk 03). Fires when a signed-in user has
  * no chapters. Turns "I just signed up" into "my chapter is set up and I can
  * use it": directory autofill → archetype → identity → display → invite, then
@@ -210,9 +287,7 @@ const ChapterWizardBoundary = catchError<{ onDismiss: () => void }>(
  * onboarding endpoint — never the chat Edge Functions.
  */
 export function ChapterWizardGate() {
-  const chaptersQuery = useAccessibleChapters();
   const authUserId = useAuthUserId();
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   // From the router, not `window.location`: on the client-side navigation
@@ -241,52 +316,17 @@ export function ChapterWizardGate() {
     }
   }
 
-  const memberships = asArray<unknown>(chaptersQuery.data);
-  // Trigger: the user has zero chapter memberships. Once opened, the wizard
-  // owns its own lifecycle (the membership count flips to 1 mid-flow after the
-  // chapter is created), so we never auto-close it from here.
+  // Trigger: the user has zero chapter memberships, and no invite is waiting
+  // (`useChapterEntryDecision`, which owns the rule and the hop to `/join`).
+  // Once opened, the wizard owns its own lifecycle (the membership count
+  // flips to 1 mid-flow after the chapter is created), so we never
+  // auto-close it from here.
   //
-  // Only on a settled read (#5078). The join page leaves `["chapters"]`
-  // cached as `[]`, and its redeem invalidates it, but the shell mounts on
-  // `/chat` while that refetch is still in flight. Latching on the cached
-  // `[]` opened the wizard over the chapter the member had just joined, and
-  // the latch kept it there until a reload.
-  const hasNoChapters =
-    chaptersQuery.isSuccess &&
-    !chaptersQuery.isFetching &&
-    memberships.length === 0;
-  // An account with an invite waiting goes to `/join`, not here (#5077).
-  // Zero memberships used to mean "starting a chapter", so a member invited
-  // by email who signed in got "Set up your chapter" and had to find **I have
-  // an invite** for themselves. Before opening, the gate reads
-  // `GET /v1/invites/mine` (the invites emailed to the address Auth verified
-  // for the account, `spec/behavior/onboarding.md`) and, when one is waiting,
-  // sends the member to `/join`, which offers it as a one-tap Join. The wizard
-  // opens only once that read says there is none, or fails (the wizard's own
-  // **I have an invite** is still the way out then). `/join`'s **Create a
-  // chapter** comes back marked (`isCreateChapterVisit`), and that visit skips
-  // the read: the member chose to start a chapter, and sending them back to
-  // `/join` would loop.
-  //
-  // The read stops once the wizard is open: a later refetch (focus, reconnect)
-  // that turned up an invite would otherwise navigate away mid-setup and lose
-  // everything typed so far. And it decides only from a read that isn't being
-  // refreshed, because the cache can still hold an invite the member just
-  // redeemed on `/join` while its refetch is in flight.
-  const checkInvites = hasNoChapters && !choseCreate && !open;
-  const pendingInvites = usePendingInvites(checkInvites ? authUserId : null);
-  const invitesFresh = !pendingInvites.isFetching;
-  const inviteWaiting =
-    checkInvites &&
-    invitesFresh &&
-    asArray<unknown>(pendingInvites.data).length > 0;
-  const invitesSettled =
-    !checkInvites ||
-    (invitesFresh && (pendingInvites.isSuccess || pendingInvites.isError));
-
-  useEffect(() => {
-    if (inviteWaiting) router.replace("/join");
-  }, [inviteWaiting, router]);
+  // The invite read stops once the wizard is open: a later refetch (focus,
+  // reconnect) that turned up an invite would otherwise navigate away
+  // mid-setup and lose everything typed so far.
+  const { hasNoChapters, invitesSettled, inviteWaiting } =
+    useChapterEntryDecision({ choseCreate, stopChecking: open });
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- latch the wizard open; auto-close on membership flip would unmount an in-progress create
@@ -307,5 +347,83 @@ export function ChapterWizardGate() {
     <ChapterWizardBoundary onDismiss={() => setDismissed(true)}>
       <ChapterWizard onComplete={() => setOpen(false)} />
     </ChapterWizardBoundary>
+  );
+}
+
+/**
+ * How long the pending screen may hold before the shell renders anyway. The
+ * two reads behind the decision normally answer in well under a second; this
+ * bounds what a slow API costs an account that waits here (#5077 review).
+ */
+export const CHAPTER_DECISION_MAX_WAIT_MS = 3_000;
+
+/**
+ * What a signed-in account whose token names no chapter sees before the
+ * shell (#5077): a blank page with a loading line, instead of `/chat`.
+ *
+ * An account with no chapter used to get `/chat` painted for half a second
+ * while `GET /v1/chapters` and then `GET /v1/invites/mine` were in flight,
+ * and only then did {@link ChapterWizardGate} send it to `/join` or open the
+ * wizard over it. The server layout knows from the token, before anything
+ * paints, that this account has no chapter picked
+ * (`(dashboard)/layout.tsx`), so the shell starts here instead, on the same
+ * decision ({@link useChapterEntryDecision}):
+ * - an invite waiting goes straight to `/join`, and this screen stays until
+ *   the shell unmounts, so chat never shows;
+ * - otherwise it calls `onSettled` and the shell renders, where the gate
+ *   opens the wizard as before: on a chapter after all (a member with
+ *   several and none picked costs one read), no invite, a Create a chapter
+ *   visit, a read that failed once or is paused offline, or
+ *   {@link CHAPTER_DECISION_MAX_WAIT_MS}. A slow or failing read never locks
+ *   anyone out.
+ */
+export function ChapterDecisionPending({
+  onSettled,
+}: {
+  onSettled: () => void;
+}) {
+  const searchParams = useSearchParams();
+  const choseCreate = isCreateChapterVisit(searchParams.toString());
+  const {
+    hasChapter,
+    hasNoChapters,
+    checkInvites,
+    inviteWaiting,
+    invitesSettled,
+    chaptersStalled,
+    invitesStalled,
+  } = useChapterEntryDecision({ choseCreate, stopChecking: false });
+
+  // Never while an invite is waiting: the hop to `/join` is under way, and
+  // handing over would paint the shell under it.
+  const settled =
+    !inviteWaiting &&
+    (hasChapter ||
+      chaptersStalled ||
+      (hasNoChapters && !checkInvites) ||
+      (checkInvites && (invitesSettled || invitesStalled)));
+
+  useEffect(() => {
+    if (settled) onSettled();
+  }, [settled, onSettled]);
+
+  useEffect(() => {
+    if (inviteWaiting) return;
+    const timer = window.setTimeout(onSettled, CHAPTER_DECISION_MAX_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [inviteWaiting, onSettled]);
+
+  return (
+    <div className="flex min-h-dvh bg-background px-6 pt-24">
+      <div
+        role="status"
+        aria-busy="true"
+        aria-live="polite"
+        className="mx-auto w-full max-w-[400px]"
+      >
+        <span className="sr-only">Loading your chapter…</span>
+        <SkeletonText lines={3} />
+      </div>
+    </div>
   );
 }

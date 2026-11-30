@@ -13,6 +13,7 @@ import { JoinWithInvite } from "@/components/onboarding/join-with-invite";
 import {
   consumeRememberedInviteToken,
   inviteFromParams,
+  inviteKeptThroughSignOut,
   rememberInviteToken,
   type InviteParams,
 } from "@/lib/onboarding/invite-token";
@@ -65,10 +66,11 @@ export default function JoinAnotherChapter() {
   }, [busy, fromParams]);
 
   // However the card closes (Back, iOS's edge swipe, a join), the invite is
-  // done with: nothing reopens it now or on the next launch.
+  // done with: nothing reopens it now or on the next launch. Except "Sign in
+  // another way" (#5775), which signs out to come back to this same invite.
   useEffect(
     () => () => {
-      consumeRememberedInviteToken();
+      if (!inviteKeptThroughSignOut()) consumeRememberedInviteToken();
     },
     [],
   );

@@ -53,6 +53,8 @@ export interface MemberDetail {
   birthday: string | null;
   /** Their graduation year, the value the officer's editor opens on. */
   graduationYear: number | null;
+  /** Their major as they wrote it, or `null`; the About row shows it. */
+  major: string | null;
   bio: string | null;
   /**
    * e.g. `"Economics · Acme Inc. · Chicago · '27"`, or `null` when nothing is
@@ -80,6 +82,17 @@ export interface MemberDetail {
    * this member's name and graduation year. `false` when the read doesn't say.
    */
   canEditProfile: boolean;
+  /**
+   * The API's `viewer_can_timeout` (#6006): whether this viewer may time
+   * this member out of chat, or lift it. `false` when the read doesn't say.
+   */
+  canTimeOut: boolean;
+  /**
+   * The member's chat timeout as the read serves it (to the member and to
+   * whoever can time out): until when and the reason, or nulls.
+   */
+  chatTimeoutUntil: string | null;
+  chatTimeoutReason: string | null;
 }
 
 export function selectMemberDetail(data: unknown): MemberDetail | null {
@@ -104,6 +117,7 @@ export function selectMemberDetail(data: unknown): MemberDetail | null {
       num(data, "birthday_day"),
     ),
     graduationYear: num(data, "graduation_year"),
+    major: str(data, "major"),
     bio: str(data, "bio"),
     meta: metaLine([
       str(data, "major"),
@@ -118,6 +132,9 @@ export function selectMemberDetail(data: unknown): MemberDetail | null {
     orderNumber: num(data, "order_number"),
     canRemove: data.viewer_can_remove === true,
     canEditProfile: data.viewer_can_edit_profile === true,
+    canTimeOut: data.viewer_can_timeout === true,
+    chatTimeoutUntil: str(data, "chat_timeout_until"),
+    chatTimeoutReason: str(data, "chat_timeout_reason"),
   };
 }
 

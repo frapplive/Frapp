@@ -11,13 +11,23 @@ import {
   SHEET_STACK_BEHAVIOR,
   useSheetBackgroundStyle,
   useSheetClose,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
-import { PinGlyph, StarGlyph } from "./document-glyphs";
+import { PencilGlyph, UploadGlyph } from "@/components/control-glyphs";
+import { FolderGlyph } from "@/components/settings-glyphs";
+import {
+  MOVE_DOCUMENT_TITLE,
+  RENAME_IN_DRIVE_LABEL,
+} from "@repo/hooks/document-library";
+import { DriveGlyph, PinGlyph, StarGlyph } from "./document-glyphs";
 
 /** The rows' leading glyph, at the composer + sheet's size. */
 const GLYPH_SIZE = 20;
 
-/** What a long press on s12 acts on: a folder chip or a file row (#3934). */
+/**
+ * What s12's actions sheet acts on (#3934): a file row's or a card's long
+ * press, or the ⋯ on an open folder's heading (#5569).
+ */
 export interface DocumentActionsTarget {
   kind: "folder" | "document";
   id: string;
@@ -27,12 +37,30 @@ export interface DocumentActionsTarget {
   starred: boolean;
   /** A copy of a file in the chapter's Google Drive folder (#5157): no Delete. */
   fromDrive?: boolean;
+  /** The file's page in Google Drive (#6055): offers Open in Google Drive. */
+  driveUrl?: string | null;
   /**
    * A meeting's posted minutes, filed as a document (#5949): no Delete. They
    * are deleted as minutes, from their own screen, and the API refuses a
    * delete here.
    */
   minutes?: boolean;
+  /**
+   * The member may upload a new version of this file (#6055,
+   * `mayUploadNewVersion`): its uploader or whoever manages documents, never
+   * on a Drive file or minutes.
+   */
+  canUploadVersion?: boolean;
+  /**
+   * The member may rename this file here (#5563, `mayRenameDocument`): its
+   * uploader or whoever manages documents, never a file that takes its name
+   * from Drive or its meeting.
+   */
+  canRename?: boolean;
+  /** The member may move it to another folder (#5563, `mayRefileDocument`). */
+  canMove?: boolean;
+  /** The folder it's filed in, `null` for none: Move to folder's current pick. */
+  folder?: string | null;
 }
 
 export interface DocumentActionsSheetProps {
@@ -44,6 +72,14 @@ export interface DocumentActionsSheetProps {
   onTogglePin: (target: DocumentActionsTarget) => void;
   /** A file's delete, which confirms first; folders are managed on web. */
   onDelete: (target: DocumentActionsTarget) => void;
+  /** Opens a Drive file's page, in the Drive app when it's installed. */
+  onOpenInDrive: (url: string) => void;
+  /** Opens the system picker for a new version of the file (#6055). */
+  onUploadVersion?: (target: DocumentActionsTarget) => void;
+  /** Opens Rename for the file (#5563). */
+  onRename?: (target: DocumentActionsTarget) => void;
+  /** Opens Move to folder for the file (#5563). */
+  onMove?: (target: DocumentActionsTarget) => void;
 }
 
 /**
@@ -59,13 +95,24 @@ export const DocumentActionsSheet = forwardRef<
   BottomSheetModal,
   DocumentActionsSheetProps
 >(function DocumentActionsSheet(
-  { target, canManage, onToggleStar, onTogglePin, onDelete },
+  {
+    target,
+    canManage,
+    onToggleStar,
+    onTogglePin,
+    onDelete,
+    onOpenInDrive,
+    onUploadVersion,
+    onRename,
+    onMove,
+  },
   ref,
 ) {
   const { tokens } = useFrappTheme();
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   const chosen = useRef<(() => void) | null>(null);
 
@@ -88,6 +135,7 @@ export const DocumentActionsSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}
@@ -133,6 +181,62 @@ export const DocumentActionsSheet = forwardRef<
                   />
                 }
                 onPress={() => choose(() => onTogglePin(target))}
+                styles={styles}
+              />
+            ) : null}
+            {/* Rename and Move to folder (#5563), as Drive's menu has them.
+                A Drive file takes its name from Drive, so in Rename's place
+                its sheet says where it is renamed and opens it there. */}
+            {target.kind === "document" && target.canRename && onRename ? (
+              <ActionRow
+                label="Rename"
+                glyph={<PencilGlyph color={muted} size={GLYPH_SIZE} />}
+                onPress={() => choose(() => onRename(target))}
+                styles={styles}
+              />
+            ) : target.kind === "document" && target.driveUrl ? (
+              <ActionRow
+                label={RENAME_IN_DRIVE_LABEL}
+                glyph={<PencilGlyph color={muted} size={GLYPH_SIZE} />}
+                onPress={() => {
+                  const url = target.driveUrl;
+                  if (url) choose(() => onOpenInDrive(url));
+                }}
+                styles={styles}
+              />
+            ) : null}
+            {target.kind === "document" && target.canMove && onMove ? (
+              <ActionRow
+                label={MOVE_DOCUMENT_TITLE}
+                glyph={<FolderGlyph color={muted} size={GLYPH_SIZE} />}
+                onPress={() => choose(() => onMove(target))}
+                styles={styles}
+              />
+            ) : null}
+            {/* Where a Drive file's working copy is (#6055): an edit in
+                Drive syncs back, a downloaded copy would not. */}
+            {target.kind === "document" && target.driveUrl ? (
+              <ActionRow
+                label="Open in Google Drive"
+                glyph={<DriveGlyph size={GLYPH_SIZE} />}
+                onPress={() => {
+                  const url = target.driveUrl;
+                  if (url) choose(() => onOpenInDrive(url));
+                }}
+                styles={styles}
+              />
+            ) : null}
+            {/* The way back for a file shared out and changed (#6055): the
+                system picker opens once the sheet has closed, and the file
+                lands on this same document, as Drive's and Dropbox's
+                "Upload new version" do. */}
+            {target.kind === "document" &&
+            target.canUploadVersion &&
+            onUploadVersion ? (
+              <ActionRow
+                label="Upload a new version"
+                glyph={<UploadGlyph color={muted} size={GLYPH_SIZE} />}
+                onPress={() => choose(() => onUploadVersion(target))}
                 styles={styles}
               />
             ) : null}

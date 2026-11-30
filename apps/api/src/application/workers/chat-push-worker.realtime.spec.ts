@@ -12,6 +12,7 @@ const threadRepoStub = {
 };
 import { NotificationService } from '../services/notification.service';
 import { ChatPushWorkerService } from './chat-push-worker.service';
+import { profilePhotoProviders } from '#test/helpers/profile-photo-url.stub';
 import {
   CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
   type ChatNotificationPreferenceRow,
@@ -20,7 +21,7 @@ import { CHAT_PUSH_DISPATCH_REPOSITORY } from '#domain/repositories/chat-push-di
 import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
 import { RbacService } from '../services/rbac.service';
 import {
-  EMPTY_ACCESS_HOLDER,
+  MEMBER_ACCESS_HOLDER,
   type ChannelAccessHolder,
 } from '#domain/utils/channel-access';
 import { ChatBlockService } from '../services/chat-block.service';
@@ -181,7 +182,7 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
     );
   }
   const TREASURER: ChannelAccessHolder = {
-    ...EMPTY_ACCESS_HOLDER,
+    ...MEMBER_ACCESS_HOLDER,
     entries: new Set([`role:${TREASURY_ROLE}`]),
   };
 
@@ -234,7 +235,17 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
     findByChapter = jest.fn().mockResolvedValue([]);
     findForUsers = jest.fn().mockResolvedValue(new Map());
     getEffectivePermissions = jest.fn().mockResolvedValue([]);
-    getChapterMemberAccess = jest.fn().mockResolvedValue([]);
+    getChapterMemberAccess = jest.fn(async () => {
+      // Default: the roster the case seeded through `findByChapter`, each an
+      // ordinary member holding `members:view` (#5643). Read off the mock's
+      // implementation, so the roster's own call count stays the worker's.
+      const roster: { user_id: string }[] =
+        (await findByChapter.getMockImplementation()?.()) ?? [];
+      return roster.map(({ user_id }) => ({
+        user_id,
+        channel_access: MEMBER_ACCESS_HOLDER,
+      }));
+    });
 
     removeChannel = jest.fn().mockResolvedValue('ok');
 
@@ -289,6 +300,7 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
     const mod = await Test.createTestingModule({
       providers: [
         ChatPushWorkerService,
+        ...profilePhotoProviders(),
         { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
         { provide: USER_REPOSITORY, useValue: { findDisplayIdentitiesByIds } },
         ChannelCacheService,
@@ -502,7 +514,7 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
       setAccess({
         sender: TREASURER,
         holder: TREASURER,
-        nonholder: EMPTY_ACCESS_HOLDER,
+        nonholder: MEMBER_ACCESS_HOLDER,
       });
 
       await emitRow({
@@ -522,7 +534,7 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
       setMembers(['sender', 'admin']);
       setAccess({
         sender: TREASURER,
-        admin: { ...EMPTY_ACCESS_HOLDER, wildcard: true },
+        admin: { ...MEMBER_ACCESS_HOLDER, wildcard: true },
       });
 
       await emitRow({

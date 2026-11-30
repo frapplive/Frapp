@@ -64,6 +64,14 @@ describe('SupabaseUserSettingsRepository.upsert', () => {
     expect(written()).toMatchObject({ user_id: 'u-1', read_receipts: false });
   });
 
+  it('writes the Play GIFs automatically switch it is given, false included', async () => {
+    const { repo, written } = harness();
+
+    await repo.upsert({ user_id: 'u-1', autoplay_gifs: false });
+
+    expect(written()).toMatchObject({ user_id: 'u-1', autoplay_gifs: false });
+  });
+
   it('leaves out every column it is not given', async () => {
     const { repo, written } = harness();
 
@@ -80,6 +88,7 @@ describe('SupabaseUserSettingsRepository.upsert', () => {
       'custom_status',
       'custom_status_expires_at',
       'read_receipts',
+      'autoplay_gifs',
     ]) {
       expect(row).not.toHaveProperty(key);
     }

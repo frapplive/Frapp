@@ -160,4 +160,36 @@ describe("RecordingPlayer", () => {
       vi.useRealTimers();
     }
   });
+
+  it("scrubs: a drag before the first play is where it starts, after it moves the audio", () => {
+    native.player.seekTo.mockResolvedValue(undefined);
+    const tree = render("file:///documents/ExpoAudio/recording-1.aac");
+    const track = tree.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === MEETING_RECORDER_COPY.scrubAudio,
+    )[0];
+    act(() =>
+      track.props.onLayout({ nativeEvent: { layout: { width: 200 } } }),
+    );
+    // Halfway along a 42-minute recording, before anything has loaded.
+    act(() =>
+      track.props.onResponderGrant({ nativeEvent: { locationX: 100 } }),
+    );
+    expect(native.create).not.toHaveBeenCalled();
+    expect(screenText(tree)).toContain("21:00 / 42:00");
+
+    act(() => control(tree, MEETING_RECORDER_COPY.playAudio).props.onPress());
+    expect(native.create).toHaveBeenCalledWith({
+      uri: "file:///documents/ExpoAudio/recording-1.aac",
+    });
+    expect(native.player.seekTo).toHaveBeenLastCalledWith(1260);
+
+    act(() =>
+      track.props.onAccessibilityAction({
+        nativeEvent: { actionName: "decrement" },
+      }),
+    );
+    expect(native.player.seekTo).toHaveBeenLastCalledWith(1245);
+  });
 });

@@ -63,7 +63,7 @@ vi.mock("@/lib/auth-session", () => ({
     userId: "user-1",
     signOut,
     signInWithOAuthProvider,
-    sendMagicLink: vi.fn().mockResolvedValue(undefined),
+    sendEmailCode: vi.fn().mockResolvedValue(undefined),
     verifyEmailCode: vi.fn().mockResolvedValue(undefined),
   }),
 }));
@@ -544,6 +544,7 @@ describe("join screen — the Terms line (#5625)", () => {
     expect(redeemMutateAsync).toHaveBeenCalledWith({
       token: "invite-token-1",
       accept_terms_privacy: true,
+      check_existing_member: true,
     });    // The invite card funnel's last step (#5663).
     expect(recordInviteStep).toHaveBeenCalledWith({ step: "joined" });
   });
@@ -643,6 +644,7 @@ describe("join screen — the question (#3350)", () => {
     expect(redeemMutateAsync).toHaveBeenCalledWith({
       token,
       accept_terms_privacy: true,
+      check_existing_member: true,
     });
     expect(vi.mocked(useRouter)().replace).toHaveBeenCalledWith("/welcome");
   });
@@ -1097,6 +1099,66 @@ describe("join screen — the invite card (#3352, #5625)", () => {
     expect(vi.mocked(useRouter)().replace).toHaveBeenCalledWith("/");
   });
 
+  it("asks whether it's a second account before joining, and signs out back to the card (#5775)", async () => {
+    redeemMutateAsync.mockRejectedValueOnce({
+      statusCode: 409,
+      code: "invite.possible_existing_member",
+      message: "Kamryn Gavin is already a member of Chapter invite-token-25.",
+    });
+    params.mockReturnValue({ token: "invite-token-25" });
+    const tree = render();
+    await settle();
+    await pressJoin(tree.root);
+    await settle();
+
+    expect(redeemMutateAsync).toHaveBeenCalledWith({
+      token: "invite-token-25",
+      accept_terms_privacy: true,
+      check_existing_member: true,
+    });
+    expect(allText(tree.root)).toContain(
+      "Already a member? Sign in with your other account",
+    );
+    expect(allText(tree.root)).toContain(
+      "Kamryn Gavin is already a member of Chapter invite-token-25.",
+    );
+    expect(selectChapter).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await control(tree.root, "Sign in another way")?.props.onPress();
+    });
+    expect(signOut).toHaveBeenCalled();
+    // Kept, unmarked: sign-in sends the visitor back to its ways in, and
+    // nothing joins until they pick one.
+    expect(peekRememberedInviteToken()).toBe("invite-token-25");
+    expect(peekRememberedInviteThen()).toBeNull();
+    expect(vi.mocked(useRouter)().replace).toHaveBeenCalledWith(
+      "/(auth)/sign-in",
+    );
+  });
+
+  it("joins a true namesake as a new member without asking again (#5775)", async () => {
+    redeemMutateAsync.mockRejectedValueOnce({
+      statusCode: 409,
+      code: "invite.possible_existing_member",
+      message: "Kamryn Gavin is already a member of Chapter invite-token-26.",
+    });
+    params.mockReturnValue({ token: "invite-token-26" });
+    const tree = render();
+    await settle();
+    await pressJoin(tree.root);
+    await settle();
+    await act(async () => {
+      await control(tree.root, "Join as a new member")?.props.onPress();
+    });
+
+    expect(redeemMutateAsync).toHaveBeenLastCalledWith({
+      token: "invite-token-26",
+      accept_terms_privacy: true,
+    });
+    expect(vi.mocked(useRouter)().replace).toHaveBeenCalledWith("/welcome");
+  });
+
   it("joins the link just opened, not the invite the card already held", async () => {
     const tree = render();
     await pasteInvite(tree.root, inviteId(24));
@@ -1404,6 +1466,7 @@ describe("join screen — signed out with an invite (#5625)", () => {
     expect(redeemMutateAsync).toHaveBeenCalledWith({
       token: "invite-token-52",
       accept_terms_privacy: true,
+      check_existing_member: true,
     });
     expect(vi.mocked(useRouter)().replace).toHaveBeenCalledWith("/welcome");
     // Joined: nothing is left to remember.
@@ -1422,6 +1485,7 @@ describe("join screen — signed out with an invite (#5625)", () => {
     expect(redeemMutateAsync).toHaveBeenCalledWith({
       token: "invite-token-54",
       accept_terms_privacy: true,
+      check_existing_member: true,
     });
   });
 
@@ -1570,6 +1634,7 @@ describe("join screen — invites for this account (#3782)", () => {
     expect(redeemMutateAsync).toHaveBeenCalledWith({
       token: FIJI_OFFER.token,
       accept_terms_privacy: true,
+      check_existing_member: true,
     });
     expect(vi.mocked(useRouter)().replace).toHaveBeenCalledWith("/welcome");
   });
