@@ -623,6 +623,23 @@ describe("s13 Directory on a chapter with alumni (#2484)", () => {
     ]);
   });
 
+  it("leaves the Alumni Filters chip out while no alumnus has a year, city or company", () => {
+    const bare = ALUMNI.map((alum) => ({
+      ...alum,
+      graduation_year: null,
+      current_city: null,
+      current_company: null,
+    }));
+    ALUMNI.splice(0, ALUMNI.length, ...bare);
+    try {
+      const tree = render();
+      act(() => chips(tree).onSelect("alumni"));
+      expect(chips(tree).trailing).toBeFalsy();
+    } finally {
+      ALUMNI.splice(0, ALUMNI.length, CHARLES, DANIEL);
+    }
+  });
+
   it("says an empty list or a filter miss in one line, with Clear filters (rule 7)", () => {
     const tree = render();
     const body = () =>

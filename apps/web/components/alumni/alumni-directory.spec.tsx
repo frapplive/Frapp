@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { networkMock } from "@/tests/network";
@@ -84,6 +84,7 @@ vi.mock("@/components/members/member-detail-sheet", () => ({
 }));
 
 import { AlumniDirectory } from "./alumni-directory";
+import { pushAddress } from "@/lib/address/address";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -238,6 +239,21 @@ describe("AlumniDirectory's filters (#6265)", () => {
     expect(screen.queryByText("Eli Park")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(screen.getByText("Eli Park")).toBeInTheDocument();
+  });
+
+  it("opens an alumnus the filters hide, rather than calling them gone", async () => {
+    const user = userEvent.setup();
+    render(<AlumniDirectory />);
+    await pick(user, "City", "Boston");
+    expect(screen.queryByText("Eli Park")).toBeNull();
+
+    act(() => pushAddress({ member: "u-3" }));
+
+    expect(screen.queryByText(/isn.t in the directory/)).toBeNull();
+    expect(screen.getByTestId("detail-sheet")).toHaveAttribute(
+      "data-user-id",
+      "u-3",
+    );
   });
 
   it("leaves the Filter button out while no alumnus has a year, city or company", () => {
