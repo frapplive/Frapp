@@ -59,7 +59,7 @@ export interface MentionRoleView extends MentionRole {
    * A group's kind (`pledge_class`, `class_year` or `major`), which the
    * picker names it by (#6317); absent on a role or tier.
    */
-  group_kind?: Exclude<ChapterGroup['kind'], 'manual'>;
+  group_kind?: ChapterGroup['kind'];
 }
 
 /**
@@ -683,7 +683,7 @@ function mentionGroupViews(
         const view = {
           role_id: group.id,
           kind: 'group' as const,
-          group_kind: group.kind === 'manual' ? undefined : group.kind,
+          group_kind: group.kind,
           name: group.name,
           color: group.color,
           member_ids: group.member_ids,

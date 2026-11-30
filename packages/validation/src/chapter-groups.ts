@@ -20,13 +20,11 @@ export type ChapterGroupKind = (typeof CHAPTER_GROUP_KINDS)[number];
  * "Group", since manual groups are gone (#6290) and what is left is a pledge
  * class, a class year or a major, each named for what it is, as Greek-life
  * rosters (OmegaFi, GreekTrack) and campus directories (Handshake, LinkedIn's
- * alumni search) label the same facts. `manual` keeps a word only for an
- * older API's row.
+ * alumni search) label the same facts.
  */
 export const CHAPTER_GROUP_KIND_LABELS: Readonly<
   Record<ChapterGroupKind, string>
 > = {
-  manual: "Class or major",
   pledge_class: "Pledge class",
   class_year: "Class year",
   major: "Major",
@@ -38,8 +36,7 @@ export const CHAPTER_GROUP_KIND_LABELS: Readonly<
  */
 export function chapterGroupKindLabel(kind: string | null | undefined): string {
   return (
-    CHAPTER_GROUP_KIND_LABELS[kind as ChapterGroupKind] ??
-    CHAPTER_GROUP_KIND_LABELS.manual
+    CHAPTER_GROUP_KIND_LABELS[kind as ChapterGroupKind] ?? "Class or major"
   );
 }
 
