@@ -121,6 +121,7 @@ import { WelcomeCard } from "@/components/onboarding/welcome-card";
 import { CatchUpStrip, useCatchUp } from "@/components/chat/catch-up";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { NewMessagesPill } from "@/components/chat/new-messages-pill";
+import { FloatingDay, ThreadTopFloat } from "@/components/chat/floating-day";
 import { ChatComposer } from "@/components/chat/chat-composer";
 import { useComposerPlus } from "@/components/chat/use-composer-plus";
 import { useScheduleSend } from "@/components/chat/use-schedule-send";
@@ -167,6 +168,7 @@ import { useChannelLinkSheet } from "@/components/chat/use-channel-link-sheet";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { ThreadSkeleton } from "@/components/chat/thread-skeleton";
 import { threadLayout } from "@/lib/chat/thread-layout";
+import { floatingDayLabel, useFloatingDayView } from "@/lib/chat/floating-day";
 import { ErrorState } from "@/components/state-block";
 import { BackGlyph, CloseGlyph } from "@/components/control-glyphs";
 import { IconButton } from "@/components/icon-button";
@@ -1084,6 +1086,15 @@ function ChannelThreadScreen() {
       reportViewable();
     },
   }));
+
+  // The day of the rows at the top once their divider has scrolled away
+  // (#6325), heard through pairs of its own beside the screen's.
+  const floatingDayView = useFloatingDayView();
+  const floatingDay = floatingDayLabel(floatingDayView.view, layout);
+  const [viewabilityPairs] = useState(() => [
+    viewability,
+    ...floatingDayView.pairs,
+  ]);
 
   // The way back to the newest message after reading back through history,
   // and the notice that something new landed there, judged on the rows in
@@ -2290,10 +2301,7 @@ function ChannelThreadScreen() {
                         key={channelId ?? undefined}
                         ref={listRef}
                         onScrollToIndexFailed={handleScrollToIndexFailed}
-                        viewabilityConfig={viewability.viewabilityConfig}
-                        onViewableItemsChanged={
-                          viewability.onViewableItemsChanged
-                        }
+                        viewabilityConfigCallbackPairs={viewabilityPairs}
                         data={inverted}
                         renderItem={renderItem}
                         // `client_message_id` is always present and is stable across
@@ -2335,13 +2343,20 @@ function ChannelThreadScreen() {
                         contentContainerStyle={styles.listContent}
                         style={styles.flex}
                       />
-                      {unread.direction ? (
-                        <NewMessagesPill
-                          count={unread.count}
-                          direction={unread.direction}
-                          onJump={unread.jump}
-                          onMarkRead={unread.markRead}
-                        />
+                      {floatingDay || unread.direction ? (
+                        <ThreadTopFloat>
+                          {floatingDay ? (
+                            <FloatingDay label={floatingDay} />
+                          ) : null}
+                          {unread.direction ? (
+                            <NewMessagesPill
+                              count={unread.count}
+                              direction={unread.direction}
+                              onJump={unread.jump}
+                              onMarkRead={unread.markRead}
+                            />
+                          ) : null}
+                        </ThreadTopFloat>
                       ) : null}
                       {latest.showsJump ? (
                         <JumpToLatestButton

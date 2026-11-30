@@ -116,6 +116,8 @@ import { confirmDeleteMessage } from "@/lib/chat/confirm-delete-message";
 import { useMaskedRefresh } from "@/lib/chat/masked-refresh";
 import { threadHeaderLines } from "@/lib/chat/thread-header";
 import { threadLayout } from "@/lib/chat/thread-layout";
+import { floatingDayLabel, useFloatingDayView } from "@/lib/chat/floating-day";
+import { FloatingDay, ThreadTopFloat } from "./floating-day";
 import { useComposerStaging } from "@/lib/chat/use-composer-staging";
 import { scheduleRefusal } from "@/lib/chat/schedule-send";
 import { useScheduleSend } from "@/components/chat/use-schedule-send";
@@ -298,6 +300,10 @@ export function MessageThreadScreen({
   );
   // Newest at the bottom: the list is inverted, as s05's is.
   const layout = useMemo(() => threadLayout(rows), [rows]);
+  // The day of the replies at the top once their divider has scrolled away
+  // (#6325), as over the channel.
+  const floatingDayView = useFloatingDayView();
+  const floatingDay = floatingDayLabel(floatingDayView.view, layout);
 
   const typing = typingLabel(
     visibleTypingUsers(thread.typingUsers, blockState, viewerId),
@@ -918,6 +924,10 @@ export function MessageThreadScreen({
     </View>
   ) : null;
 
+  // The replies' list is up, rather than its error or skeleton.
+  const listShown =
+    !(thread.metaError || thread.repliesError) &&
+    !(thread.isLoading || !rootRow || !viewerId);
   const body =
     thread.metaError || thread.repliesError ? (
       <View style={styles.state}>
@@ -933,6 +943,7 @@ export function MessageThreadScreen({
       <FlatList
         ref={listRef}
         onScrollToIndexFailed={onScrollToIndexFailed}
+        viewabilityConfigCallbackPairs={floatingDayView.pairs}
         data={inverted}
         inverted
         keyExtractor={(row) => row.message.client_message_id}
@@ -1041,6 +1052,11 @@ export function MessageThreadScreen({
               {/* The channel's chat background (#3973), as behind its list. */}
               <ChatBackground channelId={channelId} />
               {body}
+              {floatingDay && listShown ? (
+                <ThreadTopFloat>
+                  <FloatingDay label={floatingDay} />
+                </ThreadTopFloat>
+              ) : null}
             </View>
           </MessageMenuFocusProvider>
 

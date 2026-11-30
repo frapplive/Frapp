@@ -104,10 +104,7 @@ export function useFloatingDay(rows: readonly FloatingDayRow[]): {
 
   useEffect(() => {
     rowsRef.current = rows;
-    if (!scroller) {
-      setLabel(null);
-      return;
-    }
+    if (!scroller) return;
     const measure = () => {
       if (frame.current !== null) return;
       frame.current = requestAnimationFrame(() => {
@@ -126,5 +123,5 @@ export function useFloatingDay(rows: readonly FloatingDayRow[]): {
     };
   }, [rows, scroller]);
 
-  return { label, scrollerRef };
+  return { label: scroller ? label : null, scrollerRef };
 }
