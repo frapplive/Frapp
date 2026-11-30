@@ -138,17 +138,18 @@ function setup() {
     sendInterestFormReceiptEmail: jest.fn().mockResolvedValue(true),
     sendInterestFormPushedUpEmail: jest.fn().mockResolvedValue(true),
   };
-  const holders: Record<string, string[]> = {
-    'rush:manage': ['manager'],
-    'rush:view': ['manager', 'viewer'],
-  };
+  const member = (
+    user_id: string,
+    permissions: string[],
+    role_ids: string[] = [],
+  ) => ({ user_id, permissions: new Set(permissions), role_ids });
   const rbac = {
-    getChapterMemberAccess: jest.fn().mockResolvedValue([]),
-    findUserIdsWithPermissions: jest
+    getChapterMemberAccess: jest
       .fn()
-      .mockImplementation((_chapter: string, keys: string[]) =>
-        Promise.resolve(holders[keys[0]] ?? []),
-      ),
+      .mockResolvedValue([
+        member('manager', ['rush:manage', 'rush:view']),
+        member('viewer', ['rush:view']),
+      ]),
   };
   const notifications = {
     notifyMembers: jest.fn().mockResolvedValue(undefined),
@@ -163,7 +164,16 @@ function setup() {
     notifications as unknown as NotificationService,
     config as unknown as ConfigService,
   );
-  return { service, forms, chapters, rbac, users, email, notifications };
+  return {
+    service,
+    forms,
+    chapters,
+    rbac,
+    member,
+    users,
+    email,
+    notifications,
+  };
 }
 
 const SUBMISSION = {
@@ -506,14 +516,17 @@ describe('InterestFormService — a submission', () => {
   });
 
   it("tells rush:manage and the Recruitment settings' contacts who can see recruitment, then emails a receipt", async () => {
-    const { service, forms, rbac, notifications, email } = setup();
+    const { service, forms, rbac, member, notifications, email } = setup();
     // The contacts role lives in the Recruitment settings (#6293; a Group
-    // until then, #5973). Its holders who can see recruitment are told.
+    // until then, #5973). Its holders who can see recruitment are told; a
+    // holder who can't, and a viewer outside the role, are not.
     forms.findContactsRoleId.mockResolvedValue('role-contacts');
     rbac.getChapterMemberAccess.mockResolvedValue([
-      { user_id: 'viewer', role_ids: ['role-contacts'] },
-      { user_id: 'pledge', role_ids: ['role-contacts'] },
-      { user_id: 'other', role_ids: ['role-else'] },
+      member('manager', ['rush:manage', 'rush:view']),
+      member('viewer', ['rush:view'], ['role-contacts']),
+      member('pledge', ['members:view'], ['role-contacts']),
+      member('other', ['rush:view'], ['role-else']),
+      member('president', ['*']),
     ]);
     const done = await service.submit(SLUG, SUBMISSION);
 
@@ -522,7 +535,7 @@ describe('InterestFormService — a submission', () => {
     expect(done).toEqual({ chapter_name: 'Phi Gamma Delta' });
     expect(notifications.notifyMembers).toHaveBeenCalledWith(
       CHAPTER,
-      ['manager', 'viewer'],
+      ['manager', 'viewer', 'president'],
       expect.objectContaining({
         title: 'New interest form',
         body: 'Alex Smith filled in your interest form.',

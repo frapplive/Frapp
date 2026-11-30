@@ -38,7 +38,7 @@ describe('ChapterGroupService (#4076)', () => {
   });
 
   describe('list', () => {
-    it('serves pledge classes, class years and majors with members, and never a manual group (#6293)', async () => {
+    it('serves pledge classes, class years and majors with members, leaving out one nobody is in', async () => {
       repo.findByChapter.mockResolvedValue([
         group('y', 'Class of 2027', { kind: 'class_year', class_year: 2027 }),
         group('p', 'Alpha', { kind: 'pledge_class', pledge_class_id: 'pc' }),
@@ -46,8 +46,6 @@ describe('ChapterGroupService (#4076)', () => {
           kind: 'pledge_class',
           pledge_class_id: 'q',
         }),
-        // Left by a database 20261130024358 hasn't reached yet.
-        group('m', 'Third floor'),
       ]);
       repo.findMemberships.mockResolvedValue([
         {
@@ -61,12 +59,6 @@ describe('ChapterGroupService (#4076)', () => {
           group_id: 'p',
           user_id: 'u1',
           kind: 'pledge_class',
-        },
-        {
-          chapter_id: CHAPTER,
-          group_id: 'm',
-          user_id: 'u1',
-          kind: 'manual',
         },
       ]);
 

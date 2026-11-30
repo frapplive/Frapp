@@ -10,7 +10,8 @@ import {
 
 describe("groupKindOpensChannels", () => {
   it("opens channels for groups an officer controls, not ones members set", () => {
-    expect(groupKindOpensChannels("manual")).toBe(true);
+    // Manual groups are gone (#6290): one left behind opens nothing.
+    expect(groupKindOpensChannels("manual")).toBe(false);
     expect(groupKindOpensChannels("pledge_class")).toBe(true);
     expect(groupKindOpensChannels("class_year")).toBe(false);
     expect(groupKindOpensChannels("major")).toBe(false);

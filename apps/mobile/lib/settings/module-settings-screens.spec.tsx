@@ -52,6 +52,7 @@ const h = vi.hoisted(() => ({
   setTemplate: vi.fn<(sections: unknown) => Promise<unknown>>(),
   saveStages: vi.fn(),
   removeTag: vi.fn(),
+  saveRushSettings: vi.fn(),
   sheets: new Map<
     string,
     {
@@ -114,7 +115,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     return ok(options?.enabled === false ? undefined : h.rushSettings);
   },
   useSaveRushSettings: () => ({
-    mutate: vi.fn(),
+    mutate: h.saveRushSettings,
     mutateAsync: vi.fn().mockResolvedValue({}),
     isPending: false,
   }),
@@ -612,6 +613,34 @@ describe("Recruitment (#6030)", () => {
       "Who can",
     ].map((needle) => at(text, needle));
     expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it("picks Recruitment contacts from the roles, without the President's, and saves the role (#6293)", () => {
+    h.config = { ...h.config, enabled_modules: { rush: true } };
+    h.pipeline = { stale_days: 7, stages: [], tags: [] };
+    h.rushSettings = {
+      bid_expiry_days: 3,
+      new_member_role_id: null,
+      default_new_member_role_id: "r-member",
+      contacts_group_id: null,
+      contacts_group_skipped: [],
+      contacts_role_id: null,
+      contacts_role_skipped: [],
+      card_channel_id: null,
+    };
+    h.saveRushSettings.mockReset();
+    screen("rush");
+    const sheet = h.sheets.get("Recruitment contacts");
+    expect(sheet?.options.map((option) => option.label)).toEqual([
+      "No role",
+      "Social chair",
+      "Member",
+    ]);
+    act(() => sheet?.onSelect("r-social"));
+    expect(h.saveRushSettings).toHaveBeenCalledWith(
+      { contacts_role_id: "r-social" },
+      expect.anything(),
+    );
   });
 
   it("saves a renamed stage as the whole list", () => {

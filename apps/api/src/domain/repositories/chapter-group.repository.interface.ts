@@ -7,10 +7,11 @@ export const CHAPTER_GROUP_REPOSITORY = 'CHAPTER_GROUP_REPOSITORY';
 
 /**
  * The groups Frapp keeps from member details (#4076, #5778), read only:
- * the database writes them. Manual groups are gone (#6290).
+ * the database writes them. Manual groups are gone (#6290), and every read
+ * here leaves one out.
  */
 export interface IChapterGroupRepository {
-  /** Every group of the chapter, any kind, empty ones included. */
+  /** Every group of the chapter but a manual one, empty ones included. */
   findByChapter(chapterId: string): Promise<ChapterGroup[]>;
   findById(id: string, chapterId: string): Promise<ChapterGroup | null>;
   /**

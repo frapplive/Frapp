@@ -311,7 +311,14 @@ function RushRecruitmentPicks({
       <ListSection footnote={COPY.signUps.footnote}>
         <ListRow
           label={COPY.signUps.contacts}
-          value={contactsRole?.name ?? COPY.signUps.noContacts}
+          // "No role" only when none is set: a saved role this list can't
+          // show (still loading, or now holding everything) is still told,
+          // so it reads as a pick to make, as on web.
+          value={
+            settings.contacts_role_id === null
+              ? COPY.signUps.noContacts
+              : (contactsRole?.name ?? COPY.signUps.pickContacts)
+          }
           description={line(
             "contacts",
             skipped.length > 0

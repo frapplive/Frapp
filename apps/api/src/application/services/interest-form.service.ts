@@ -790,7 +790,7 @@ export class InterestFormService {
 
   /**
    * A push and an inbox item to `rush:manage` holders and the recruitment
-   * contacts Group; a member of the Group without `rush:view` is skipped
+   * contacts role; a holder of the role without `rush:view` is skipped
    * (§ What a submission does, 5). Best-effort: the submission stands.
    */
   private async tellChapter(
@@ -829,27 +829,26 @@ export class InterestFormService {
    * contacts role (#6293; a Group until then, #5973) who hold `rush:view`.
    */
   private async receivers(chapterId: string): Promise<string[]> {
-    const roleId = await this.forms.findContactsRoleId(chapterId);
-    const [managers, viewers, contacts] = await Promise.all([
-      this.rbac.findUserIdsWithPermissions(chapterId, [
-        SystemPermissions.RUSH_MANAGE,
-      ]),
-      this.rbac.findUserIdsWithPermissions(chapterId, [
-        SystemPermissions.RUSH_VIEW,
-      ]),
-      roleId
-        ? this.rbac
-            .getChapterMemberAccess(chapterId)
-            .then((access) =>
-              access
-                .filter((member) => member.role_ids.includes(roleId))
-                .map((member) => member.user_id),
-            )
-        : Promise.resolve([] as string[]),
+    // One chapter-wide resolve answers all three: who manages recruitment,
+    // who can view it, and who holds the contacts role.
+    const [roleId, access] = await Promise.all([
+      this.forms.findContactsRoleId(chapterId),
+      this.rbac.getChapterMemberAccess(chapterId),
     ]);
-    const canView = new Set(viewers);
+    const holds = (granted: ReadonlySet<string>, permission: string) =>
+      granted.has('*') || granted.has(permission);
     return [
-      ...new Set([...managers, ...contacts.filter((id) => canView.has(id))]),
+      ...new Set(
+        access
+          .filter(
+            ({ permissions, role_ids }) =>
+              holds(permissions, SystemPermissions.RUSH_MANAGE) ||
+              (roleId !== null &&
+                role_ids.includes(roleId) &&
+                holds(permissions, SystemPermissions.RUSH_VIEW)),
+          )
+          .map(({ user_id }) => user_id),
+      ),
     ];
   }
 

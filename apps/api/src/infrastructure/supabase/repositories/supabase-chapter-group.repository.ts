@@ -25,7 +25,12 @@ const membershipsByChapterKey = (chapterId: string) =>
 /** Rows per membership page; the server's own cap may be lower. */
 const MEMBERSHIP_PAGE = 1000;
 
-/** `chapter_groups` and who is in each (#4076). */
+/**
+ * `chapter_groups` and who is in each (#4076): pledge classes, class years
+ * and majors. Every read leaves manual groups out (#6290): migration
+ * `20261130024358_remove_manual_groups.sql` deletes them, and one an older
+ * API makes before this API ships is never served, resolved or granted.
+ */
 @Injectable()
 export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
   constructor(
@@ -38,6 +43,7 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
       .from('chapter_groups')
       .select('*')
       .eq('chapter_id', chapterId)
+      .neq('kind', 'manual')
       .order('created_at', { ascending: true });
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
@@ -49,6 +55,7 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
       .select('*')
       .eq('id', id)
       .eq('chapter_id', chapterId)
+      .neq('kind', 'manual')
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
     return data;
@@ -74,6 +81,7 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
           .from('chapter_group_memberships')
           .select('chapter_id, group_id, user_id, kind')
           .eq('chapter_id', chapterId)
+          .neq('kind', 'manual')
           .order('group_id', { ascending: true })
           .order('user_id', { ascending: true })
           .range(from, to),
@@ -89,6 +97,7 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
           .select('user_id')
           .eq('chapter_id', chapterId)
           .eq('group_id', groupId)
+          .neq('kind', 'manual')
           .order('user_id', { ascending: true })
           .range(from, to),
       { pageSize: MEMBERSHIP_PAGE },

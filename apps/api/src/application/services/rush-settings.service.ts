@@ -135,7 +135,7 @@ export class RushSettingsService {
         );
         if (!role) throw new NotFoundException('Role not found');
         // Everyone holding `*` is told anyway, as a `rush:manage` holder.
-        if (role.permissions.includes('*')) {
+        if (holdsEverything(role)) {
           throw new BadRequestException(
             'Pick a role other than the President’s: they’re told already.',
           );

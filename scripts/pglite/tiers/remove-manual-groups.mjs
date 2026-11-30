@@ -7,18 +7,21 @@ import { db, miss } from "../harness.mjs";
 //
 // Replay runs the migration against empty tables, so replay alone proves
 // nothing about what it deletes. This tier seeds a chapter with a manual
-// group, a pledge class's group, lists naming both, a task from the manual
-// group, a Recruitment contacts pick and `groups:manage` on a tier and a
-// role, runs the migration again, and checks:
+// group, a pledge class's group, lists naming both (channels, a folder, a
+// Drive connection), tasks from each, a Recruitment contacts pick of the
+// pledge class's group and `groups:manage` on a tier and a role, runs the
+// migration again, and checks:
 //
 //   - the manual group and its members are gone; the pledge class's stays;
 //   - no list opens to everyone (`null`): a channel list that named only the
 //     manual group falls back to the top tier (20261120051720), a folder's
 //     is `{}` (the President only); one naming more keeps the rest; one
 //     naming the pledge class is untouched;
-//   - a Drive connection's list and a task's `followed_by` lose the entry;
-//   - the contacts pick clears and `contacts_role_id` exists;
-//   - everything removed is in the backup table first;
+//   - a Drive connection's list loses the entry (by the folder trigger);
+//   - a task from the manual group follows nothing, one from the pledge
+//     class's group keeps it;
+//   - the contacts pick clears whatever group it named, and
+//     `contacts_role_id` exists;
 //   - `groups:manage` leaves the tier, the role's overrides and so the
 //     role's own `permissions`.
 //
@@ -37,6 +40,9 @@ console.log("\n=== Functional: manual groups removed (20261130024358) ===");
   const MIXED = ID(9);
   const CLASS_CH = ID(10);
   const FOLDER = ID(11);
+  const DRIVE = ID(12);
+  const TASK_MANUAL = ID(13);
+  const TASK_CLASS = ID(14);
   const sql = readFileSync(
     join(
       process.cwd(),
@@ -98,8 +104,27 @@ console.log("\n=== Functional: manual groups removed (20261130024358) ===");
       [FOLDER, CH, [`group:${MANUAL}`]],
     );
     await db.query(
+      `insert into chapter_drive_connections (id, chapter_id, folder_id, folder_name, connected_by, who_can_see)
+       values ($1, $2, 'drive-folder', 'Floor', $3, $4)`,
+      [DRIVE, CH, U, [`role:${ROLE}`, `group:${MANUAL}`]],
+    );
+    await db.query(
+      `insert into tasks (id, chapter_id, title, assignee_id, created_by, due_date, followed_by) values
+         ($1, $3, 'From the floor', $4, $4, '2091-03-04', $5),
+         ($2, $3, 'From Alpha', $4, $4, '2091-03-04', $6)`,
+      [
+        TASK_MANUAL,
+        TASK_CLASS,
+        CH,
+        U,
+        `group:${MANUAL}`,
+        `group:${pledgeGroup}`,
+      ],
+    );
+    // A pledge class's group could be picked as the contacts too.
+    await db.query(
       `insert into rush_settings (chapter_id, contacts_group_id) values ($1, $2)`,
-      [CH, MANUAL],
+      [CH, pledgeGroup],
     );
 
     await db.exec(sql);
@@ -151,27 +176,26 @@ console.log("\n=== Functional: manual groups removed (20261130024358) ===");
       )
     )[0];
     check(
-      "the Recruitment contacts pick clears, and a role can be picked instead",
+      "the Recruitment contacts pick clears even when it named a pledge class, and a role can be picked instead",
       rush?.contacts_group_id === null && rush?.contacts_role_id === null,
       rush,
     );
-    const backup = await rows(
-      `select kind, row->>'table' as tbl from removed_manual_groups_20261130
-        where chapter_id = $1 order by kind, tbl`,
-      [CH],
+    check(
+      "a Drive connection's list loses the entry and keeps the rest",
+      same(await list("chapter_drive_connections", DRIVE), [`role:${ROLE}`]),
+      await list("chapter_drive_connections", DRIVE),
+    );
+    const followed = await rows(
+      `select id, followed_by from tasks where id = any ($1) order by id`,
+      [[TASK_MANUAL, TASK_CLASS]],
     );
     check(
-      "the group, its member and every list entry are kept for the rollback",
-      same(backup, [
-        { kind: "entry", tbl: "chapter_document_folders" },
-        { kind: "entry", tbl: "chat_channels" },
-        { kind: "entry", tbl: "chat_channels" },
-        { kind: "entry", tbl: "chat_channels" },
-        { kind: "entry", tbl: "rush_settings" },
-        { kind: "group", tbl: null },
-        { kind: "member", tbl: null },
+      "a task from the manual group follows nothing; one from the pledge class keeps it",
+      same(followed, [
+        { id: TASK_MANUAL, followed_by: null },
+        { id: TASK_CLASS, followed_by: `group:${pledgeGroup}` },
       ]),
-      backup,
+      followed,
     );
     const tier = await list("role_tiers", TIER, "permissions");
     const role = await list("roles", ROLE, "permissions");

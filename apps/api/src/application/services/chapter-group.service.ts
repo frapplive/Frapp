@@ -47,8 +47,7 @@ export type ChapterGroupView = ChapterGroup & { member_ids: string[] };
  *
  * Manual groups are gone (Paul, 2026-11-30, #6290): a role with no
  * permissions does the same job. `20261130024358_remove_manual_groups.sql`
- * deletes them; until it has run everywhere, one still stored is never
- * served.
+ * deletes them, and the repository never reads one.
  */
 @Injectable()
 export class ChapterGroupService {
@@ -67,10 +66,9 @@ export class ChapterGroupService {
       this.groupRepo.findByChapter(chapterId),
       this.groupRepo.findMemberships(chapterId),
     ]);
-    return withMembers(
-      groups.filter((group) => group.kind !== 'manual'),
-      memberships,
-    ).filter((group) => group.member_ids.length > 0);
+    return withMembers(groups, memberships).filter(
+      (group) => group.member_ids.length > 0,
+    );
   }
 }
 
