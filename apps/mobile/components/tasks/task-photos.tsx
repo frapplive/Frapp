@@ -1,15 +1,4 @@
-import { useState } from "react";
-import {
-  FlatList,
-  Image,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTaskPhotoUrl, type LiveTaskPhoto } from "@repo/hooks";
 import {
   LINK_NOT_WORKING_CAPTION,
@@ -21,6 +10,7 @@ import {
 import { SignetTokens } from "@repo/theme/signet";
 import { CloseGlyph, LinkGlyph } from "@/components/control-glyphs";
 import { IconButton } from "@/components/icon-button";
+import { PhotoPager, usePhotoPager } from "@/components/photo-pager";
 import { CameraGlyph } from "@/components/service-hours/camera-glyph";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { openMessageLink } from "@/lib/chat/open-link";
@@ -30,9 +20,9 @@ import { tint, typeRole, useFrappTheme } from "@/lib/theme";
  * Task photos and proof on the phone (#4565, #4635; `spec/behavior/tasks.md`
  * § Photos): web's `apps/web/components/tasks/task-photo.tsx` in native
  * parts, with its words. A stored photo is read through a short-lived signed
- * link (`useTaskPhotoUrl`), a row of them opens a swipeable full-screen
- * viewer, the way Google Photos and an Asana attachment preview page through
- * a set, and a proof link is a chip showing its domain.
+ * link (`useTaskPhotoUrl`), a row of them opens the shared full-screen
+ * `PhotoPager`, the way Google Photos and an Asana attachment preview page
+ * through a set, and a proof link is a chip showing its domain.
  */
 
 /** One stored photo, or a quiet box while its link loads. */
@@ -50,9 +40,14 @@ function StoredTaskPhoto({
   const url = useTaskPhotoUrl(taskId, photoId);
   const { tokens } = useFrappTheme();
   if (!url.data) {
+    // Full size in the pager, the pager's black ground is the quiet box.
     return (
       <View
-        style={[style, { backgroundColor: tokens.color.surface.surface1 }]}
+        style={
+          contain
+            ? style
+            : [style, { backgroundColor: tokens.color.surface.surface1 }]
+        }
       />
     );
   }
@@ -63,99 +58,6 @@ function StoredTaskPhoto({
       resizeMode={contain ? "contain" : "cover"}
       accessibilityIgnoresInvertColors
     />
-  );
-}
-
-/**
- * The full-screen viewer over a set of photos: a horizontal paging list, one
- * photo per screen width, swiped between, with "Photo 2 of 4" and a close.
- */
-function TaskPhotoViewer({
-  taskId,
-  photos,
-  index,
-  label,
-  onClose,
-}: {
-  taskId: string;
-  photos: readonly LiveTaskPhoto[];
-  /** The photo it opens on, or `null` while it is closed. */
-  index: number | null;
-  /** What the photos are ("Photos", "Proof"). */
-  label: string;
-  onClose: () => void;
-}) {
-  const { tokens } = useFrappTheme();
-  const styles = createStyles(tokens);
-  const { width } = useWindowDimensions();
-  const [at, setAt] = useState(index ?? 0);
-  // The pager's own height, measured: a page's photo can't size itself off a
-  // horizontal list's content, which has no height until something gives it
-  // one (`height: "100%"` there drew every photo 0 tall).
-  const [pageHeight, setPageHeight] = useState(0);
-  const [openedOn, setOpenedOn] = useState(index);
-  // A new open starts on the photo it was opened on.
-  if (index !== openedOn) {
-    setOpenedOn(index);
-    if (index !== null) setAt(index);
-  }
-  const open = index !== null && photos.length > 0;
-  return (
-    <Modal
-      visible={open}
-      animationType="fade"
-      onRequestClose={onClose}
-      supportedOrientations={["portrait", "landscape"]}
-    >
-      <SafeAreaView style={styles.viewer}>
-        <View style={styles.viewerHead}>
-          <Text style={styles.viewerTitle} accessibilityRole="header">
-            {photos.length > 1
-              ? `${label} · Photo ${at + 1} of ${photos.length}`
-              : label}
-          </Text>
-          <IconButton label="Close" onPress={onClose}>
-            <CloseGlyph color={tokens.color.text.foreground} />
-          </IconButton>
-        </View>
-        {open ? (
-          <FlatList
-            data={photos as LiveTaskPhoto[]}
-            keyExtractor={(photo: LiveTaskPhoto) => photo.id}
-            style={styles.pager}
-            onLayout={(event: {
-              nativeEvent: { layout: { height: number } };
-            }) => setPageHeight(event.nativeEvent.layout.height)}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            initialScrollIndex={Math.min(index ?? 0, photos.length - 1)}
-            getItemLayout={(_data: unknown, i: number) => ({
-              length: width,
-              offset: width * i,
-              index: i,
-            })}
-            onMomentumScrollEnd={(event: {
-              nativeEvent: { contentOffset: { x: number } };
-            }) =>
-              setAt(
-                Math.round(event.nativeEvent.contentOffset.x / (width || 1)),
-              )
-            }
-            renderItem={({ item }: { item: LiveTaskPhoto }) => (
-              <View style={[styles.page, { width, height: pageHeight }]}>
-                <StoredTaskPhoto
-                  taskId={taskId}
-                  photoId={item.id}
-                  style={styles.full}
-                  contain
-                />
-              </View>
-            )}
-          />
-        ) : null}
-      </SafeAreaView>
-    </Modal>
   );
 }
 
@@ -174,7 +76,7 @@ function TaskPhotoStrip({
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
-  const [open, setOpen] = useState<number | null>(null);
+  const pager = usePhotoPager(photos.length);
   if (photos.length === 0) return null;
   return (
     <View style={styles.strip}>
@@ -185,7 +87,7 @@ function TaskPhotoStrip({
             key={photo.id}
             accessibilityRole="imagebutton"
             accessibilityLabel={`${label}, photo ${i + 1} of ${photos.length}, opens full size`}
-            onPress={() => setOpen(i)}
+            onPress={() => pager.open(i)}
             style={({ pressed }) => (pressed ? styles.pressed : null)}
           >
             <StoredTaskPhoto
@@ -196,12 +98,18 @@ function TaskPhotoStrip({
           </Pressable>
         ))}
       </View>
-      <TaskPhotoViewer
-        taskId={taskId}
+      <PhotoPager
         photos={photos}
-        index={open}
+        pager={pager}
         label={label}
-        onClose={() => setOpen(null)}
+        renderPhoto={(photo) => (
+          <StoredTaskPhoto
+            taskId={taskId}
+            photoId={photo.id}
+            style={styles.full}
+            contain
+          />
+        )}
       />
     </View>
   );
@@ -519,29 +427,6 @@ function createStyles(tokens: SignetTokens) {
     addLabel: {
       ...typeRole(tokens.typography.role.label),
       color: tokens.color.text.foreground,
-    },
-    viewer: {
-      flex: 1,
-      backgroundColor: tokens.color.surface.background,
-    },
-    viewerHead: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingHorizontal: tokens.spacing.lg,
-      paddingVertical: tokens.spacing.sm,
-    },
-    viewerTitle: {
-      ...typeRole(tokens.typography.role.label),
-      color: tokens.color.text.foreground,
-      flex: 1,
-    },
-    pager: {
-      flex: 1,
-    },
-    page: {
-      justifyContent: "center",
-      alignItems: "center",
     },
     full: {
       width: "100%",

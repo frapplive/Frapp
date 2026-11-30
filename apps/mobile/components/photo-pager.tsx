@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   FlatList,
   Keyboard,
@@ -9,7 +9,6 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { AlbumPhoto } from "@repo/hooks";
 import type { SignetTokens } from "@repo/theme/signet";
 import { CloseGlyph } from "@/components/control-glyphs";
 import {
@@ -18,7 +17,6 @@ import {
   VIEWER_GLYPH_SIZE,
 } from "@/components/chat/viewer-glyphs";
 import { InOverlayLayer } from "@/components/overlay-layer";
-import { AlbumImage } from "@/components/photos/album-image";
 import { useHoldSwipeBack } from "@/lib/back-target";
 import {
   useBackToClose,
@@ -27,8 +25,18 @@ import {
 } from "@/lib/overlay";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
-/** Which photo the viewer shows, or none while it is closed. */
-export interface AlbumViewerState {
+/**
+ * The phone's full-screen photo pager (#6330): a set of photos one a page,
+ * swiped sideways between, as Google Photos and Apple Photos page through an
+ * album, with "2 of 14" and a close. An album's photos
+ * (`app/(app)/photo-album.tsx`, `spec/behavior/photos.md` § Screens) and a
+ * task's photos and proof (`components/tasks/task-photos.tsx`,
+ * `spec/behavior/tasks.md` § Photos) both open in it. Chat's viewer
+ * (`components/chat/image-viewer.tsx`) is its own: one image that zooms.
+ */
+
+/** Which photo the pager shows, or none while it is closed. */
+export interface PhotoPagerState {
   index: number | null;
   open: (index: number) => void;
   close: () => void;
@@ -36,19 +44,20 @@ export interface AlbumViewerState {
 }
 
 /**
- * The album viewer's state, for the screen that hosts it. While it is up,
- * Android's back closes it rather than leaving the album, and the iOS edge
- * swipe holds, so a swipe to the next photo can't pop the screen under it,
- * as chat's viewer holds it (`components/chat/image-viewer.tsx`).
+ * The pager's state, for whatever hosts it. While it is up, Android's back
+ * closes it rather than leaving the screen, and the iOS edge swipe holds, so
+ * a swipe to the next photo can't pop the screen under it, as chat's viewer
+ * holds it. Both live here, in the host, because the pager itself draws in
+ * the overlay layer, outside the screen's navigator.
  *
- * `count` is the album's photos now. A photo removed while it showed
- * (another officer's edit) leaves the viewer on the one now in its place, and
- * removing the last closes it. That lives here, not in the viewer's body:
- * with no photos the viewer draws nothing, so an effect inside it would never
+ * `count` is how many photos there are now. A photo removed while it showed
+ * (another officer's edit) leaves the pager on the one now in its place, and
+ * removing the last closes it. That lives here, not in the pager's body:
+ * with no photos the pager draws nothing, so an effect inside it would never
  * run, and the index left set would hold the screen hidden from a screen
  * reader, Android's back and the iOS swipe.
  */
-export function useAlbumViewer(count: number): AlbumViewerState {
+export function usePhotoPager(count: number): PhotoPagerState {
   const [index, setIndex] = useState<number | null>(null);
   const open = useCallback((at: number) => {
     Keyboard.dismiss();
@@ -60,7 +69,7 @@ export function useAlbumViewer(count: number): AlbumViewerState {
     [],
   );
   // Adjusted in render, React's pattern for state that follows a prop: the
-  // last photo gone closes the viewer for good (a photo added later doesn't
+  // last photo gone closes the pager for good (a photo added later doesn't
   // reopen it), and one past the end shows the last.
   if (index !== null && count === 0) setIndex(null);
   const at = index === null || count === 0 ? null : Math.min(index, count - 1);
@@ -70,59 +79,76 @@ export function useAlbumViewer(count: number): AlbumViewerState {
 }
 
 /**
- * An album's photos full screen (#6263, `spec/behavior/photos.md` § Screens:
- * "a photo opens full screen and swipes to the next"): one photo a page,
- * swiped sideways between, as Google Photos and Apple Photos page through an
- * album, with "2 of 14" and a close. Bare and full size, on chat's black
- * backdrop with chat's white controls (rulebook § 2: "the image viewer is
- * bare and full size"), no title or filename.
+ * The pager itself, drawn while `pager.index` is set. Bare and full size on
+ * an opaque black ground, with chat's white controls (rulebook § 2: "the
+ * image viewer is bare and full size"), no title or filename: what the photos
+ * are (`label`, "Proof") is read to a screen reader on each page.
  *
- * Drawn in the app's overlay layer (`InOverlayLayer`), not a `Modal`, as
- * every overlay is (`spec/ui/mobile/patterns.md` § Overlays): it has to cover
- * the whole window, and from the album screen's own tree the floating "+"
- * (lifted by `zIndex`) and the pinned back row drew over it. Its ground is
- * opaque black, not chat's 92% scrim, so no title, grid or back label reads
- * through around a letterboxed photo. It draws the original over the smaller
- * copy the grid already holds, so it opens on the photo, not a blank.
+ * Drawn in the app's overlay layer (`InOverlayLayer`), never a `Modal`, as
+ * every overlay is (`spec/ui/mobile/patterns.md` § Overlays): it covers the
+ * whole window, tab bar, floating "+" and open sheets included, and stays
+ * under the update gate. Its ground is opaque, not chat's 92% scrim, so no
+ * title, grid or back label reads through around a letterboxed photo.
+ *
+ * What the layer draws sits under the app-wide providers only, so
+ * `renderPhoto` may use data hooks (`@repo/hooks`) but not a screen's own
+ * context.
  */
-export function AlbumPhotoViewer({
+export function PhotoPager<T extends { id: string }>({
   photos,
-  viewer,
+  pager,
+  renderPhoto,
+  label,
 }: {
-  photos: readonly AlbumPhoto[];
-  viewer: AlbumViewerState;
+  photos: readonly T[];
+  pager: PhotoPagerState;
+  /** One photo, filling its page, letterboxed (`contain`). */
+  renderPhoto: (photo: T) => ReactNode;
+  /** What the photos are, read before each page's "photo 2 of 4". */
+  label?: string;
 }) {
-  if (viewer.index === null || photos.length === 0) return null;
+  if (pager.index === null || photos.length === 0) return null;
   return (
-    <InOverlayLayer onError={viewer.close}>
-      <ViewerBody photos={photos} viewer={viewer} start={viewer.index} />
+    <InOverlayLayer onError={pager.close}>
+      <PagerBody
+        photos={photos}
+        pager={pager}
+        start={pager.index}
+        renderPhoto={renderPhoto}
+        label={label}
+      />
     </InOverlayLayer>
   );
 }
 
-function ViewerBody({
+function PagerBody<T extends { id: string }>({
   photos,
-  viewer,
+  pager,
   start,
+  renderPhoto,
+  label,
 }: {
-  photos: readonly AlbumPhoto[];
-  viewer: AlbumViewerState;
+  photos: readonly T[];
+  pager: PhotoPagerState;
   start: number;
+  renderPhoto: (photo: T) => ReactNode;
+  label?: string;
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const { width } = useWindowDimensions();
-  // The pager's own height, measured: a horizontal list's page can't size
-  // itself off its content (`TaskPhotoViewer`, `task-photos.tsx`).
+  // The pager's own height, measured: a page's photo can't size itself off a
+  // horizontal list's content, which has no height until something gives it
+  // one (`height: "100%"` there drew every photo 0 tall).
   const [pageHeight, setPageHeight] = useState(0);
   const total = photos.length;
-  const at = Math.min(viewer.index ?? start, total - 1);
+  const at = Math.min(pager.index ?? start, total - 1);
   // Opening hides the photo that had a screen reader's focus, which clears
   // that focus rather than moving it, so put it on the close.
   const closeRef = useRef<FocusTarget>(null);
   useFocusOnOpen(closeRef, true);
 
-  const { close, show } = viewer;
+  const { close, show } = pager;
 
   return (
     <View accessibilityViewIsModal style={styles.fill}>
@@ -149,8 +175,8 @@ function ViewerBody({
           </Pressable>
         </View>
         <FlatList
-          data={photos as AlbumPhoto[]}
-          keyExtractor={(photo: AlbumPhoto) => photo.id}
+          data={photos as T[]}
+          keyExtractor={(photo: T) => photo.id}
           style={styles.pager}
           onLayout={(event: { nativeEvent: { layout: { height: number } } }) =>
             setPageHeight(event.nativeEvent.layout.height)
@@ -169,26 +195,18 @@ function ViewerBody({
           }) =>
             show(Math.round(event.nativeEvent.contentOffset.x / (width || 1)))
           }
-          renderItem={({
-            item,
-            index,
-          }: {
-            item: AlbumPhoto;
-            index: number;
-          }) => (
+          renderItem={({ item, index }: { item: T; index: number }) => (
             <View
               accessible
               accessibilityRole="image"
-              accessibilityLabel={`Photo ${index + 1} of ${total}`}
+              accessibilityLabel={
+                label
+                  ? `${label}, photo ${index + 1} of ${total}`
+                  : `Photo ${index + 1} of ${total}`
+              }
               style={{ width, height: pageHeight }}
             >
-              <AlbumImage
-                image={item}
-                cacheKey={item.id}
-                contentFit="contain"
-                full
-                style={styles.photo}
-              />
+              {renderPhoto(item)}
             </View>
           )}
         />
@@ -197,8 +215,8 @@ function ViewerBody({
   );
 }
 
-/** The viewer's ground: black in both themes, as chat's viewer is. */
-const VIEWER_GROUND = "#000000";
+/** The pager's ground: black in both themes, as chat's viewer is. */
+const PAGER_GROUND = "#000000";
 
 function createStyles(tokens: SignetTokens) {
   return StyleSheet.create({
@@ -208,9 +226,9 @@ function createStyles(tokens: SignetTokens) {
       right: 0,
       bottom: 0,
       left: 0,
-      // Opaque, unlike chat's `VIEWER_BACKDROP`: the album behind is a grid
-      // of photos and a title, which a 92% scrim lets read through.
-      backgroundColor: VIEWER_GROUND,
+      // Opaque, unlike chat's `VIEWER_BACKDROP`: what's behind is a grid of
+      // photos or a task's record, which a 92% scrim lets read through.
+      backgroundColor: PAGER_GROUND,
     },
     safe: { flex: 1 },
     head: {
@@ -234,7 +252,5 @@ function createStyles(tokens: SignetTokens) {
     },
     pressed: { opacity: 0.6 },
     pager: { flex: 1 },
-    // The photo's own ground is the backdrop: no card step behind a letterbox.
-    photo: { width: "100%", height: "100%", backgroundColor: "transparent" },
   });
 }

@@ -102,9 +102,9 @@ export const reactNativeStub = {
   // below.
   FlatList: "FlatList",
   ActivityIndicator: "ActivityIndicator",
-  // A task's photo viewer (`components/tasks/task-photos.tsx`) opens in one,
-  // a known exception to patterns.md § Overlays tracked in #5545; the glass
-  // menu's spec checks that it never does (#5517).
+  // Nothing in the app opens one (patterns.md § Overlays; lint refuses the
+  // import). Kept so the overlay specs can check that nothing renders one
+  // (the glass menu's, #5517; the photo pager's, #6330).
   Modal: "Modal",
   KeyboardAvoidingView: "KeyboardAvoidingView",
   // Settings search lights the row it lands on with a fading wash
