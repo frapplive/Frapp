@@ -349,6 +349,19 @@ describe("a screen-level gate states a failed check instead of a denial (#4225)"
     expect(screen.queryByText(/couldn't check/i)).toBeNull();
   });
 
+  it("hands `errorFallback` the read's error, so the copy can name its cause", () => {
+    const failure = new Error("boom");
+    renderGate(
+      { ...FAILED_ONLINE, error: failure },
+      {
+        errorFallback: (_retry: () => void, error: unknown) => (
+          <p>{error === failure ? "the read's own error" : "something else"}</p>
+        ),
+      },
+    );
+    expect(screen.getByText("the read's own error")).toBeInTheDocument();
+  });
+
   it("keeps the offline state ahead of it when the failure was offline", () => {
     network.isOffline = true;
     renderGate(FAILED_ONLINE, {
@@ -357,6 +370,25 @@ describe("a screen-level gate states a failed check instead of a denial (#4225)"
     });
     expect(screen.getByText(/reconnect to check/i)).toBeInTheDocument();
     expect(screen.queryByText(/couldn't check/i)).toBeNull();
+  });
+});
+
+describe("before a chapter is known (#4225)", () => {
+  it("draws `noChapterFallback`, not the denial, when the caller passes one", () => {
+    activeChapter.value = null;
+    renderGate(IDLE, {
+      deniedFallback: <p>Your role can&apos;t do this</p>,
+      noChapterFallback: <p>Pick a chapter</p>,
+    });
+    expect(screen.getByText("Pick a chapter")).toBeInTheDocument();
+    expect(screen.queryByText(/your role can't/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /create poll/i })).toBeNull();
+  });
+
+  it("still denies without one, so a control stays hidden", () => {
+    activeChapter.value = null;
+    renderGate(IDLE, { deniedFallback: <p>Your role can&apos;t do this</p> });
+    expect(screen.getByText(/your role can't/i)).toBeInTheDocument();
   });
 });
 
@@ -514,7 +546,7 @@ const SURFACE_GATES: readonly { file: string; match: string }[] = [
   },
   {
     file: "components/backwork/backwork-page.tsx",
-    match: 'anyOf={["backwork:upload", "backwork:admin"]}\n        fallback',
+    match: 'anyOf={["backwork:upload", "backwork:admin"]}\n        noChapterFallback',
   },
 ];
 

@@ -154,19 +154,23 @@ vi.mock("@/lib/stores/chapter-store", () => ({
   ) => selector({ activeChapterId: mockChapterId.value }),
 }));
 
-// Honours backwork `permission` / `anyOf` against `mockPermissions`, with no
-// loading or offline branch: the real gate's states are `can-fallback.spec.tsx`'s
-// job. Any other permission (the notice's `billing:manage` link) passes.
+// Honours backwork `permission` / `anyOf` against `mockPermissions`, and the
+// no-chapter branch (`noChapterFallback`, else nothing), with no loading or
+// offline branch: the real gate's states are `can-fallback.spec.tsx`'s job.
+// Any other permission (the notice's `billing:manage` link) passes.
 vi.mock("@/components/shared/can", () => ({
   Can: ({
     children,
     permission,
     anyOf,
+    noChapterFallback,
   }: {
     children: React.ReactNode;
     permission?: string;
     anyOf?: readonly string[];
+    noChapterFallback?: React.ReactNode;
   }) => {
+    if (mockChapterId.value === null) return <>{noChapterFallback ?? null}</>;
     const wanted = permission ? [permission] : (anyOf ?? []);
     const allowed = wanted.some(
       (p) => !p.startsWith("backwork:") || mockPermissions.value.includes(p),
@@ -2109,7 +2113,8 @@ describe("BackworkPage hand-off to bulk upload", () => {
   });
 
   it("shows no drop strip to a member who can't upload", () => {
-    mockPermissions.value = [];
+    // Admin-only: the library opens, so this reaches the strip's own gate.
+    mockPermissions.value = ["backwork:admin"];
     render(<BackworkPage />);
     expect(screen.queryByTestId("bulk-drop-zone")).toBeNull();
   });
@@ -2327,7 +2332,8 @@ describe("BackworkPage drafts note (#5208)", () => {
 
   it("says nothing to a member who can't upload", () => {
     mockDrafts.value = [waitingDraft];
-    mockPermissions.value = [];
+    // Admin-only: the library opens, so this reaches the note's own gate.
+    mockPermissions.value = ["backwork:admin"];
     render(<BackworkPage />);
     expect(screen.queryByRole("link", { name: "Review and publish" })).not.toBeInTheDocument();
   });

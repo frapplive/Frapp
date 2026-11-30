@@ -65,9 +65,24 @@ type BaseProps = {
    * role can't…" about a permission nobody read (`design-system/README.md`
    * §5, an unresolved permission is not a held one; #3065 for the controls).
    * Pass a function to receive the gate's own `retry`, as `offlineFallback`
-   * does.
+   * does, and the read's `error`, so the copy can name the cause it can see
+   * (`describeLoadFailure`, `writing.md` § copy rules).
    */
-  errorFallback?: ReactNode | ((retry: () => void) => ReactNode);
+  errorFallback?:
+    ReactNode | ((retry: () => void, error: unknown) => ReactNode);
+  /**
+   * Rendered while **no chapter is active**: during the server render and the
+   * hydration pass (the persisted chapter store reads its initial, empty state
+   * there), before the claim sync on a fresh browser, and for a member of
+   * several chapters who hasn't picked one. Defaults to `deniedFallback`,
+   * which keeps a control hidden.
+   *
+   * A screen-level gate passes its body instead (#4225): no permission has
+   * been read in that window, so "Your role can't…" would be untrue, and the
+   * body already draws its own skeleton or "Pick a chapter…" state with its
+   * reads disabled.
+   */
+  noChapterFallback?: ReactNode;
 };
 
 type CanProps = BaseProps &
@@ -122,8 +137,9 @@ type CanProps = BaseProps &
  *   takes the same branch (#2267): offline, a query only pauses if TanStack
  *   saw the `offline` event (see `anyReadUncached`). Two gaps remain. A
  *   failure while the connection is fine is still a denial, below (#3065),
- *   and so is one in the DEGRADED window before `useNetwork()` reaches
- *   OFFLINE (#3064).
+ *   unless the gate passes `errorFallback`, as a screen-level one should
+ *   (#4225); and so is one in the DEGRADED window before `useNetwork()`
+ *   reaches OFFLINE (#3064).
  * - **Idle, nothing cached** → `fallback`, and the gate still **fails closed**.
  *   Swapping `isPending` for `isLoading` here would render gated content to a
  *   viewer whose permissions were never fetched; §4 names that trap by name.
@@ -144,14 +160,16 @@ export function Can({
   offlineFallback,
   deniedFallback = null,
   errorFallback,
+  noChapterFallback,
   permission,
   anyOf,
   allOf,
 }: CanProps) {
   const activeChapterId = useChapterStore((s) => s.activeChapterId);
-  const { data, isPending, isError, fetchStatus, refetch } = useMyPermissions({
-    enabled: Boolean(activeChapterId),
-  });
+  const { data, error, isPending, isError, fetchStatus, refetch } =
+    useMyPermissions({
+      enabled: Boolean(activeChapterId),
+    });
   const { isOffline } = useNetwork();
 
   useRefetchAfterOutage({
@@ -164,8 +182,13 @@ export function Can({
 
   if (!activeChapterId) {
     // No chapter picked yet — there is no permission context to evaluate
-    // against. Treat this as "denied" so children aren't rendered.
-    return <>{deniedFallback}</>;
+    // against. Treat this as "denied" so children aren't rendered, unless
+    // the caller says what this window draws (`noChapterFallback`).
+    return (
+      <>
+        {noChapterFallback !== undefined ? noChapterFallback : deniedFallback}
+      </>
+    );
   }
 
   const retry = () => {
@@ -212,9 +235,10 @@ export function Can({
   }
 
   if (isError && !data) {
-    // A failed permissions fetch with nothing cached, while the connection is
-    // not OFFLINE, is fail-safe closed: gated controls just disappear until
-    // the fetch recovers. Nothing else on the page says why (#3065).
+    // By default, a failed permissions fetch with nothing cached, while the
+    // connection is not OFFLINE, is fail-safe closed: gated controls just
+    // disappear until the fetch recovers. Nothing else on the page says why
+    // (#3065).
     //
     // `&& !data` because v5 keeps `data` through a *background* refetch
     // failure and only resets `status` to `pending` when there is none
@@ -231,7 +255,7 @@ export function Can({
       return (
         <>
           {typeof errorFallback === "function"
-            ? errorFallback(retry)
+            ? errorFallback(retry, error)
             : errorFallback}
         </>
       );

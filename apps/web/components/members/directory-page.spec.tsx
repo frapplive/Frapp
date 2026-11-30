@@ -37,10 +37,11 @@ const perms = vi.hoisted(() => ({
 vi.mock("@repo/hooks", () => ({
   useMyPermissions: () => ({ refetch: perms.refetch, ...perms.value }),
 }));
+const chapter = vi.hoisted(() => ({ id: "chapter-1" as string | null }));
 vi.mock("@/lib/stores/chapter-store", () => ({
   useChapterStore: (
     selector: (s: { activeChapterId: string | null }) => unknown,
-  ) => selector({ activeChapterId: "chapter-1" }),
+  ) => selector({ activeChapterId: chapter.id }),
 }));
 const network = vi.hoisted(() => ({ isOffline: false }));
 vi.mock("@/lib/providers/network-provider", () => ({
@@ -68,6 +69,7 @@ const GRANTED = {
 
 afterEach(() => {
   perms.value = GRANTED;
+  chapter.id = "chapter-1";
   perms.refetch.mockClear();
   network.isOffline = false;
   tenant.council = false;
@@ -162,6 +164,22 @@ describe("DirectoryPage for a role without members:view (#4225)", () => {
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(perms.refetch).toHaveBeenCalled();
     expectNoLists();
+  });
+
+  it("draws the page, never the denied line, before a chapter is known", () => {
+    // The server render, hydration and a member of several chapters with
+    // none picked: nothing has been read, and the lists hold their reads
+    // and draw their own no-chapter state.
+    chapter.id = null;
+    perms.value = {
+      data: undefined,
+      isPending: true,
+      isError: false,
+      fetchStatus: "idle",
+    };
+    render(<DirectoryPage />);
+    expect(screen.queryByText(/your role can't/i)).toBeNull();
+    expect(screen.getByTestId("actives-list")).toBeInTheDocument();
   });
 
   it("shows the offline state when the read can't run offline", () => {

@@ -180,6 +180,10 @@ function courseHits(row: LibraryRow, hits: readonly string[]): readonly string[]
 }
 
 export function BackworkPage() {
+  // Also drawn before a chapter is known: the body has its own "Pick a
+  // chapter" state and its reads wait for one, and no permission has been
+  // read yet, so the denied line would be untrue (`Can` `noChapterFallback`).
+  const body = <BackworkPageBody />;
   return (
     // `useSearchParams` (the docked panels' `?panel=`) needs a boundary.
     <Suspense fallback={<BackworkRowsSkeleton />}>
@@ -191,6 +195,7 @@ export function BackworkPage() {
       */}
       <Can
         anyOf={["backwork:upload", "backwork:admin"]}
+        noChapterFallback={body}
         fallback={<BackworkRowsSkeleton />}
         deniedFallback={
           <p className="text-sm text-muted-foreground">
@@ -204,16 +209,16 @@ export function BackworkPage() {
             onRetry={retry}
           />
         )}
-        errorFallback={(retry) => (
+        errorFallback={(retry, error) => (
           <NestedError
             sole
             title="Couldn't check your access"
-            description="Retry to check whether you can browse backwork."
+            description={describeLoadFailure(error)}
             onRetry={retry}
           />
         )}
       >
-        <BackworkPageBody />
+        {body}
       </Can>
     </Suspense>
   );
