@@ -76,6 +76,36 @@ const shape = (result: ReturnType<typeof agenda>) =>
   );
 
 describe("buildAgenda (#5560)", () => {
+  it("carries an event still on from an earlier day onto the anchor, first, marked continuing (#5879)", () => {
+    const rows = [
+      { id: "overnight", start_time: at(-1, 23) },
+      { id: "later", start_time: at(0, 9) },
+    ];
+    const result = agenda(rows, [], {
+      carryToAnchor: (event) => event.id === "overnight",
+    });
+    expect(shape(result)).toEqual([`${key(0)}:events,events`]);
+    const today = result.blocks[0]!;
+    if (today.type !== "day") throw new Error("Today is not a day");
+    expect(
+      today.day.rows.map((row) =>
+        row.kind === "events" ? [row.entry.event.id, row.continuing] : null,
+      ),
+    ).toEqual([
+      ["overnight", true],
+      ["later", undefined],
+    ]);
+    expect(result.counts.events).toBe(2);
+  });
+
+  it("carries nothing back under Past", () => {
+    const result = agenda([{ id: "overnight", start_time: at(-1, 23) }], [], {
+      direction: -1,
+      carryToAnchor: () => true,
+    });
+    expect(shape(result)).toEqual([`${key(0)}:`, `${key(-1)}:events`]);
+  });
+
   it("always shows the anchor day, then the days that hold anything", () => {
     const result = agenda([{ id: "a", start_time: at(2) }], [birthday(2)]);
     expect(shape(result)).toEqual([`${key(0)}:`, `${key(2)}:events,birthdays`]);

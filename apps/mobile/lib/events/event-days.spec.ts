@@ -51,3 +51,44 @@ describe("which days an event sits on (#6098)", () => {
     expect(byDay.has("2026-11-23")).toBe(false);
   });
 });
+
+describe("an event running past midnight (#5879)", () => {
+  // 12:02 AM on Sunday, November 22, 2026; the event began at 11:57 PM.
+  const justAfterMidnight = new Date(2026, 10, 22, 0, 2);
+  const overnight = {
+    id: "overnight",
+    timing: "timed",
+    start_time: new Date(2026, 10, 21, 23, 57).toISOString(),
+    end_time: new Date(2026, 10, 22, 0, 57).toISOString(),
+  };
+  const later = {
+    ...timed("later", 22, 9),
+    end_time: new Date(2026, 10, 22, 10).toISOString(),
+  };
+
+  it("is filed under today while it lasts, after the dated ones and before later ones", () => {
+    const byDay = eventsByDay([overnight, formal, later], justAfterMidnight);
+    expect(byDay.get("2026-11-22")?.map((event) => event.id)).toEqual([
+      "formal",
+      "overnight",
+      "later",
+    ]);
+    expect(byDay.get("2026-11-21")?.map((event) => event.id)).toEqual([
+      "formal",
+    ]);
+  });
+
+  it("stays on the day it started once it is over, or with no clock", () => {
+    const over = new Date(2026, 10, 22, 1, 0);
+    expect(
+      eventsByDay([overnight], over)
+        .get("2026-11-21")
+        ?.map((e) => e.id),
+    ).toEqual(["overnight"]);
+    expect(
+      eventsByDay([overnight])
+        .get("2026-11-21")
+        ?.map((e) => e.id),
+    ).toEqual(["overnight"]);
+  });
+});

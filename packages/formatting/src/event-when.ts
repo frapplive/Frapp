@@ -9,6 +9,8 @@ import {
 } from "@repo/validation";
 import { parseBareDateLocalNoon } from "./bare-date";
 import { dayDelta } from "./calendar-days";
+import { parseInstant } from "./instant";
+import { formatTimeOfDay } from "./locale";
 import {
   formatDay,
   formatDayTimeRange,
@@ -185,6 +187,50 @@ export function formatEventRowTime(
     return `${EVENT_ALL_DAY_LABEL} · ${daySpan(first, last, now)}`;
   }
   return eventDatedWord(event);
+}
+
+/**
+ * Whether a timed event began before `now`'s local midnight and is still on
+ * at `now` (#5879): a late meeting or an overnight event past midnight. The
+ * day lists carry it onto today, where its check-in is, rather than leave it
+ * on the day it started. Google Calendar and Apple Calendar list an event
+ * that runs past midnight on the day it runs into too. Never an all-day or
+ * time-TBD event, which sits on its own days, nor one with no readable end.
+ */
+export function eventRunsIntoToday(event: EventWhenFields, now: Date): boolean {
+  if (eventTiming(event) !== "timed") return false;
+  const start = parseInstant(event.start_time);
+  const end = parseInstant(event.end_time);
+  if (!start || !end) return false;
+  return dayDelta(now, start) < 0 && end.getTime() > now.getTime();
+}
+
+const RELATIVE_WORDS = new Set(["Today", "Tomorrow", "Yesterday"]);
+
+/** "yesterday" and "tomorrow" mid-line; a weekday or date as it is. */
+function midLineDay(at: Date, now: Date): string {
+  const word = relativeDay(at, now);
+  return RELATIVE_WORDS.has(word) ? word.toLowerCase() : word;
+}
+
+/**
+ * The row's time for an event {@link eventRunsIntoToday} carried onto today:
+ * when it began and when it lets out, "Started yesterday · until 1:00 AM"
+ * ("until tomorrow at 1:00 AM" past today). Null for any other event, which
+ * reads {@link formatEventRowTime}.
+ */
+export function formatContinuingRowTime(
+  event: EventWhenFields,
+  now: Date,
+): string | null {
+  if (!eventRunsIntoToday(event, now)) return null;
+  const start = parseInstant(event.start_time)!;
+  const end = parseInstant(event.end_time)!;
+  const until =
+    dayDelta(now, end) === 0
+      ? formatTimeOfDay(end)
+      : `${midLineDay(end, now)} at ${formatTimeOfDay(end)}`;
+  return `Started ${midLineDay(start, now)} · until ${until}`;
 }
 
 /**

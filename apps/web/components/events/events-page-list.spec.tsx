@@ -601,7 +601,14 @@ describe("EventsPage list", () => {
   });
 
   it("says check-in is open on a row while it lasts, as the phone's row does (2026-11-19)", () => {
-    const now = Date.now();
+    // Midday, so the live event started today whatever hour the suite runs.
+    const noon = new Date();
+    noon.setHours(12, 0, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now: noon });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const now = noon.getTime();
     eventsQuery.data = [
       {
         ...EVENTS[1],
@@ -616,6 +623,41 @@ describe("EventsPage list", () => {
 
     expect(row(/pickup game/i).textContent).toContain("Check-in is open");
     expect(row(/chapter meeting/i).textContent).not.toContain("Check-in");
+  });
+
+  it("keeps an event running past midnight under Today while its check-in is open (#5879)", () => {
+    // 12:02 AM: the event started at 11:57 PM yesterday and runs to 12:57.
+    const justAfterMidnight = new Date();
+    justAfterMidnight.setHours(0, 2, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now: justAfterMidnight });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const now = justAfterMidnight.getTime();
+    eventsQuery.data = [
+      {
+        ...EVENTS[1],
+        id: "evt-now",
+        name: "Pickup Game",
+        start_time: new Date(now - 5 * 60 * 1000).toISOString(),
+        end_time: new Date(now + 55 * 60 * 1000).toISOString(),
+      },
+      EVENTS[0],
+    ];
+    render(<EventsPage />);
+
+    const live = row(/pickup game/i);
+    expect(live.textContent).toContain("Check-in is open");
+    expect(live.textContent).toContain("Started yesterday · until 12:57 AM");
+    // Under Today, ahead of what comes later.
+    const today = screen.getByRole("heading", { name: /^Today/ });
+    expect(
+      today.compareDocumentPosition(live) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      live.compareDocumentPosition(row(/chapter meeting/i)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("opens the details from the row itself", async () => {
@@ -640,6 +682,7 @@ describe("EventsPage list", () => {
     eventsQuery.data = weeklySeries("Chapter", 4).map((event, i) => ({
       ...event,
       start_time: daysOut(-6 + i * 7, 18),
+      end_time: daysOut(-6 + i * 7, 19),
     }));
     render(<EventsPage />);
 

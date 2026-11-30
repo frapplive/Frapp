@@ -2,6 +2,7 @@ import { type ReactNode, useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import {
+  eventRunsIntoToday,
   formatDayHeading,
   localIsoDate,
   monthGrid,
@@ -114,9 +115,10 @@ export function EventsCalendar({
   const requiredOf = useRequiredOfViewer();
   const styles = createStyles(tokens);
 
-  // A timed event on its start's day; an all-day or time-TBD event on each
-  // of its own days (#6098), ahead of the day's timed ones.
-  const byDay = useMemo(() => eventsByDay(events), [events]);
+  // A timed event on its start's day, or today's while it runs on from an
+  // earlier one (#5879); an all-day or time-TBD event on each of its own
+  // days (#6098), ahead of the day's timed ones.
+  const byDay = useMemo(() => eventsByDay(events, now), [events, now]);
 
   const month = startOfMonth(monthAnchor);
   const days = monthGrid(month);
@@ -336,6 +338,9 @@ export function EventsCalendar({
                 event={event}
                 cadence={seriesCadenceOf(events, event)}
                 now={now}
+                continuing={
+                  selectedKey === todayKey && eventRunsIntoToday(event, now)
+                }
                 isFirst={index === 0}
                 onPress={() => onOpen(event.id)}
                 menu={eventMenuFor?.(event) ?? null}

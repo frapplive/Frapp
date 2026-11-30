@@ -58,6 +58,8 @@ export {
   type EventWhenFields,
   eventChipWords,
   eventDatedWord,
+  eventRunsIntoToday,
+  formatContinuingRowTime,
   formatEventDayTime,
   formatEventRelativeWhen,
   formatEventRowTime,
