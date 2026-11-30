@@ -8,10 +8,13 @@ import { InOverlayLayer } from "@/components/overlay-layer";
 import { FrappThemeProvider } from "@/lib/theme";
 import { screenText } from "@/test/screen-text";
 import { stackScreen } from "@/test/stack-screen";
+import { PHOTO_LOAD_FAILED } from "@repo/validation";
 import {
   PAGER_GROUND,
   PhotoPager,
+  PhotoPagerStatus,
   usePhotoPager,
+  type PhotoPage,
   type PhotoPagerState,
 } from "./photo-pager";
 
@@ -248,5 +251,107 @@ describe("PhotoPager (#6330)", () => {
     render(<Host photos={shots(2)} />);
     act(() => pager.show(1));
     expect(pager.index).toBeNull();
+  });
+
+  it("draws a host's controls beside the close and its note under the photos, about the photo showing", () => {
+    function WithSlots() {
+      const state = usePhotoPager(3);
+      keep(state);
+      return (
+        <PhotoPager
+          photos={shots(3)}
+          pager={state}
+          renderPhoto={(shot) => <Text>{`shot ${shot.id}`}</Text>}
+          actions={(shot) => <Text>{`share ${shot.id}`}</Text>}
+          note={(shot) => <Text>{`note ${shot.id}`}</Text>}
+        />
+      );
+    }
+    const tree = render(<WithSlots />);
+    act(() => pager.open(1));
+    const close = tree.root.find(
+      (node) => node.props.accessibilityLabel === "Close photo",
+    );
+    const corner = close
+      .parent!.findAllByType(Text)
+      .map((n) => n.props.children);
+    expect(corner).toContain("share s2");
+    expect(screenText(tree)).toContain("note s2");
+
+    const { onMomentumScrollEnd } = list(tree).props;
+    act(() =>
+      onMomentumScrollEnd({ nativeEvent: { contentOffset: { x: 402 * 2 } } }),
+    );
+    expect(screenText(tree)).toContain("share s3");
+    expect(screenText(tree)).toContain("note s3");
+  });
+
+  it("holds the swipe while a page says its photo is zoomed", () => {
+    let page!: PhotoPage;
+    const keepPage = (given: PhotoPage) => {
+      page = given;
+    };
+    function Zooming() {
+      const state = usePhotoPager(2);
+      keep(state);
+      return (
+        <PhotoPager
+          photos={shots(2)}
+          pager={state}
+          renderPhoto={(shot, given) => {
+            keepPage(given);
+            return <Text>{`shot ${shot.id}`}</Text>;
+          }}
+        />
+      );
+    }
+    const tree = render(<Zooming />);
+    act(() => pager.open(0));
+    const renderItem = list(tree).props.renderItem as RenderItem;
+    renderItem({ item: { id: "s1" }, index: 0 });
+    expect(list(tree).props.scrollEnabled).toBe(true);
+
+    act(() => page.setZoomed(true));
+    expect(list(tree).props.scrollEnabled).toBe(false);
+    act(() => page.setZoomed(false));
+    expect(list(tree).props.scrollEnabled).toBe(true);
+  });
+
+  it("reads a page's hint after its name", () => {
+    function Hinted() {
+      const state = usePhotoPager(1);
+      keep(state);
+      return (
+        <PhotoPager
+          photos={shots(1)}
+          pager={state}
+          hint="Pinch to zoom"
+          renderPhoto={(shot) => <Text>{`shot ${shot.id}`}</Text>}
+        />
+      );
+    }
+    const tree = render(<Hinted />);
+    act(() => pager.open(0));
+    const renderItem = list(tree).props.renderItem as RenderItem;
+    const drawn = renderItem({ item: { id: "s1" }, index: 0 });
+    expect(
+      (drawn.props as { accessibilityHint?: string }).accessibilityHint,
+    ).toBe("Pinch to zoom");
+  });
+});
+
+describe("PhotoPagerStatus", () => {
+  it("spins while a photo loads, and says so in the shared words once it can't", () => {
+    const loading = render(<PhotoPagerStatus failed={false} />);
+    expect(
+      loading.root.findAll(
+        (node) => (node.type as unknown) === "ActivityIndicator",
+      ),
+    ).toHaveLength(1);
+    expect(screenText(loading)).not.toContain(PHOTO_LOAD_FAILED);
+
+    const failed = render(<PhotoPagerStatus failed />);
+    expect(screenText(failed)).toContain(PHOTO_LOAD_FAILED);
+    expect(PHOTO_LOAD_FAILED).toBe("Couldn't load this photo.");
   });
 });

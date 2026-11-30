@@ -247,6 +247,8 @@ export * from "./phone";
 export * from "./phone-reach";
 // Photos' album limits (#6263).
 export * from "./photo-albums";
+// The phone's photo viewers' shared words.
+export * from "./photo-viewer";
 // What each points category is called, and the officer action's one name,
 // on web and phone (#5950).
 export * from "./point-category";

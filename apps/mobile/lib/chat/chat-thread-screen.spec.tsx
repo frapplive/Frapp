@@ -805,7 +805,7 @@ const viewerOpen = (tree: ReactTestRenderer) =>
   tree.root.findAll(
     (node) =>
       node.type === ("Pressable" as never) &&
-      node.props.accessibilityLabel === "Close image",
+      node.props.accessibilityLabel === "Close photo",
   ).length > 0;
 
 function openImageViewer(tree: ReactTestRenderer, messageId = "m1") {
@@ -820,12 +820,12 @@ function openImageViewer(tree: ReactTestRenderer, messageId = "m1") {
     }),
   );
   expect(viewerOpen(tree)).toBe(true);
-  // The filename is the shown image's accessible name, never drawn text.
+  // The photo pager's page, named as every pager's page is.
   expect(
     tree.root.findAll(
       (node) =>
         node.props.accessibilityRole === "image" &&
-        node.props.accessibilityLabel === IMAGE.filename,
+        node.props.accessibilityLabel === "Photo 1 of 1",
     ).length,
   ).toBeGreaterThan(0);
 }

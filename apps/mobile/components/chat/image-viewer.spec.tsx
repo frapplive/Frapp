@@ -2,10 +2,18 @@
 import React, { useEffect } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { act } from "react";
-import { AccessibilityInfo, BackHandler, Keyboard, Text } from "react-native";
+import { BackHandler, Keyboard, Text } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PHOTO_LOAD_FAILED } from "@repo/validation";
 import { FrappThemeProvider } from "@/lib/theme";
 import { stackScreen } from "@/test/stack-screen";
+
+// The pager's pages, drawn: the viewer's photos live inside its list.
+vi.mock("react-native", async () => {
+  const { reactNativeStub, RenderingFlatList } =
+    await import("@/test/react-native-stub");
+  return { ...reactNativeStub, FlatList: RenderingFlatList };
+});
 
 const share = vi.hoisted(() => ({ result: true }));
 const attachments = vi.hoisted(() => ({
@@ -28,6 +36,7 @@ vi.mock("@/lib/chat/share-attachment", () => ({
   shareAttachment: vi.fn(async () => share.result),
 }));
 
+import { InOverlayLayer } from "@/components/overlay-layer";
 import { shareAttachment } from "@/lib/chat/share-attachment";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import {
@@ -38,12 +47,15 @@ import {
 } from "./image-viewer";
 
 /**
- * The chat thread's image viewer on mobile (#2874). A real pinch needs a
- * device; `lib/chat/image-zoom.spec.ts` pins the zoom arithmetic, and this pins
- * the rest: it opens on the tapped image, steps through the message's others,
- * closes (Android's back button included), shares the image it is showing,
- * and feeds its gestures to that arithmetic the right way round. The gesture
- * mock in `vitest.setup.ts` records each callback so a test can run it.
+ * The chat thread's image viewer on mobile (#2874), on the shared photo pager
+ * (`components/photo-pager.tsx`, whose own spec pins the pager). A real pinch
+ * or swipe needs a device; `lib/chat/image-zoom.spec.ts` pins the zoom
+ * arithmetic, and this pins the rest: it opens the message's images in the
+ * pager on the tapped one, pages through them, closes (Android's back button
+ * included), shares the image it is showing, holds the swipe while a photo is
+ * zoomed, and feeds its gestures to that arithmetic the right way round. The
+ * gesture mock in `vitest.setup.ts` records each callback so a test can run
+ * it.
  */
 function image(n: number): ViewerImage {
   return {
@@ -102,19 +114,10 @@ function screen() {
   );
 }
 
-/**
- * `nodes` resolves host refs to a stand-in that remembers its element, so a
- * spec can tell which node the viewer moved focus to. Off by default: the
- * stand-in's element points back at its own ref, which `textOf` can't
- * serialise.
- */
-function render({ nodes = false }: { nodes?: boolean } = {}) {
+function render() {
   let tree!: ReactTestRenderer;
   act(() => {
-    tree = create(
-      screen(),
-      nodes ? { createNodeMock: (element) => ({ element }) } : undefined,
-    );
+    tree = create(screen());
   });
   return tree;
 }
@@ -130,17 +133,24 @@ function button(tree: ReactTestRenderer, label: string) {
     .find((node) => node.props.accessibilityLabel === label)!;
 }
 
-/** The photo itself: `expo-image`, drawn from disk when it has it. */
-function shownImage(tree: ReactTestRenderer) {
-  return tree.root.findByType("ExpoImage" as unknown as React.ElementType);
+/** The pager's list of pages. */
+function list(tree: ReactTestRenderer) {
+  return tree.root.find((node) => (node.type as unknown) === "FlatList");
 }
 
-/** The view the gestures zoom and pan, which is also the a11y element. */
-function zoomed(tree: ReactTestRenderer) {
-  return tree.root.find(
-    (node) =>
-      node.props.accessibilityHint === "Pinch or double-tap to zoom" &&
-      typeof node.type === "string",
+/** Every page's photo, in order: `expo-image`, drawn from disk when it has it. */
+function photos(tree: ReactTestRenderer) {
+  return tree.root.findAllByType("ExpoImage" as unknown as React.ElementType);
+}
+
+/** Swipes the pager onto page `index`, as a fling coming to rest does. */
+function swipeTo(tree: ReactTestRenderer, index: number) {
+  const pages = list(tree);
+  const { offset } = pages.props.getItemLayout(null, index);
+  act(() =>
+    pages.props.onMomentumScrollEnd({
+      nativeEvent: { contentOffset: { x: offset } },
+    }),
   );
 }
 
@@ -160,13 +170,18 @@ describe("opening and closing", () => {
     expect(render().toJSON()).toBeNull();
   });
 
-  it("opens on the tapped image, drawn from its signed URL", () => {
+  it("opens the message's images in the shared pager, on the tapped one", () => {
     const tree = render();
     openOn([image(1), image(2), image(3)], 1);
 
-    expect(shownImage(tree).props.source).toMatchObject({ uri: image(2).url });
-    expect(textOf(tree)).toContain("photo-2.png");
-    expect(textOf(tree)).toContain('["2"," of ","3"]');
+    expect(tree.root.findAllByType(InOverlayLayer)).toHaveLength(1);
+    expect(list(tree).props.initialScrollIndex).toBe(1);
+    expect(textOf(tree)).toContain("2 of 3");
+    expect(photos(tree).map((photo) => photo.props.source.uri)).toEqual([
+      image(1).url,
+      image(2).url,
+      image(3).url,
+    ]);
   });
 
   it("keys the photo by file, not URL, and shows the thread's preview while the original loads", () => {
@@ -185,11 +200,12 @@ describe("opening and closing", () => {
       }),
     );
 
-    expect(shownImage(tree).props.source).toEqual({
+    const [photo] = photos(tree);
+    expect(photo!.props.source).toEqual({
       uri: image(1).url,
       cacheKey: chatPhotoCacheKey("att-1", "original"),
     });
-    expect(shownImage(tree).props.placeholder).toEqual({
+    expect(photo!.props.placeholder).toEqual({
       uri: "https://example.test/signed/preview-1.jpg",
       cacheKey: chatPhotoCacheKey("att-1", "preview"),
     });
@@ -201,17 +217,17 @@ describe("opening and closing", () => {
     expect(Keyboard.dismiss).toHaveBeenCalled();
   });
 
-  it("closes from its close button", () => {
+  it("closes from the pager's close", () => {
     const tree = render();
     openOn([image(1)], 0);
-    act(() => button(tree, "Close image").props.onPress());
+    act(() => button(tree, "Close photo").props.onPress());
 
     expect(tree.toJSON()).toBeNull();
+    expect(viewer.target).toBeNull();
   });
 
   // What a back press does, and when focus is sent, are `lib/overlay.spec.tsx`'s
-  // to pin. These pin that the viewer hands the hooks the right node and the
-  // right open state.
+  // to pin. These pin that the viewer hands the hooks the right open state.
 
   it("closes on Android's back button instead of leaving the thread", () => {
     const tree = render();
@@ -231,8 +247,9 @@ describe("opening and closing", () => {
   });
 
   it("holds the iOS edge swipe only while an image is open", () => {
-    // A pan on a zoomed photo that started near the edge must not pop the
-    // thread (`spec/ui/mobile/navigation.md` § Going back).
+    // A swipe to the next image, or a pan on a zoomed one, that started near
+    // the edge must not pop the thread (`spec/ui/mobile/navigation.md`
+    // § Going back).
     const { navigation } = stackScreen([{ name: "(tabs)" }], null);
     const onStack = () =>
       stackScreen([{ name: "(tabs)" }], screen(), "stack", navigation).element;
@@ -247,7 +264,7 @@ describe("opening and closing", () => {
       gestureEnabled: false,
     });
 
-    act(() => button(tree, "Close image").props.onPress());
+    act(() => button(tree, "Close photo").props.onPress());
     expect(navigation.setOptions).toHaveBeenLastCalledWith({
       gestureEnabled: true,
     });
@@ -265,38 +282,13 @@ describe("opening and closing", () => {
       remove: ReturnType<typeof vi.fn>;
     };
 
-    act(() => button(tree, "Close image").props.onPress());
+    act(() => button(tree, "Close photo").props.onPress());
     expect(subscription.remove).toHaveBeenCalledTimes(1);
   });
 
-  it("moves a screen reader's focus onto the image, named after the file", () => {
-    // Opening hides the image that had focus, which clears it rather than
-    // moving it.
-    vi.useFakeTimers();
-    try {
-      render({ nodes: true });
-      openOn([image(1), image(2)], 1);
-
-      act(() => {
-        vi.runAllTimers();
-      });
-
-      const calls = vi.mocked(AccessibilityInfo.sendAccessibilityEvent).mock
-        .calls as unknown as [
-        { element: { props: { accessibilityLabel?: unknown } } },
-        string,
-      ][];
-      expect(calls).toHaveLength(1);
-      expect(calls[0]![1]).toBe("focus");
-      expect(calls[0]![0].element.props.accessibilityLabel).toBe("photo-2.png");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it("draws no filename and no words on its controls", () => {
-    // A filename is whatever the sender's phone called the file; it is the
-    // image's accessible name, never a caption. The controls are icons.
+    // A filename is whatever the sender's phone called the file. The
+    // controls are icons.
     const tree = render();
     openOn([image(1), image(2)], 0);
 
@@ -304,102 +296,93 @@ describe("opening and closing", () => {
       .findAllByType(Text)
       .map((node) => JSON.stringify(node.props.children));
     expect(drawn.join(" ")).not.toContain("photo-1.png");
-    for (const label of [
-      "Close image",
-      "Share image",
-      "Previous image",
-      "Next image",
-    ]) {
+    for (const label of ["Close photo", "Share photo"]) {
       expect(button(tree, label).findAllByType(Text)).toHaveLength(0);
     }
   });
 
-  it("sits on a near-black backdrop, not the page color", () => {
+  it("names each page as the pager does, and says how to zoom", () => {
     const tree = render();
-    openOn([image(1)], 0);
-    const root = tree.root.findAll(
-      (node) => node.props.accessibilityViewIsModal === true,
-    )[0]!;
+    openOn([image(1), image(2)], 0);
+    const pages = tree.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "image",
+    );
 
-    expect(JSON.stringify(root.props.style)).toContain(
-      '"backgroundColor":"rgba(0,0,0,0.92)"',
+    expect(pages.map((page) => page.props.accessibilityLabel)).toEqual([
+      "Photo 1 of 2",
+      "Photo 2 of 2",
+    ]);
+    expect(pages[0]!.props.accessibilityHint).toBe(
+      "Pinch or double-tap to zoom",
     );
   });
 
-  it("makes the image an accessibility element, so focus can land on it", () => {
+  it("puts Share beside the close, in the pager's corner", () => {
     const tree = render();
     openOn([image(1)], 0);
-    expect(zoomed(tree).props.accessible).toBe(true);
-    expect(zoomed(tree).props.accessibilityLabel).toBe("photo-1.png");
-  });
+    const close = button(tree, "Close photo");
+    const corner = close.parent!;
 
-  it("covers the container it is drawn in, and is modal to VoiceOver", () => {
-    const tree = render();
-    openOn([image(1)], 0);
-    const root = tree.root.findAll(
-      (node) => node.props.accessibilityViewIsModal === true,
-    )[0]!;
-
-    expect(JSON.stringify(root.props.style)).toContain('"position":"absolute"');
-  });
-
-  it("keeps its controls out from under the status bar", () => {
-    // The backdrop is absolute, so it ignores the thread's own top inset,
-    // and since #2485 the thread starts at the top of the window. Without an
-    // inset of its own, Close and Share would sit under the clock and notch.
-    const tree = render();
-    openOn([image(1)], 0);
-    const root = tree.root.findAll(
-      (node) => node.props.accessibilityViewIsModal === true,
-    )[0]!;
-    const safe = root.findByType(
-      "SafeAreaView" as unknown as React.ElementType,
-    );
-
-    expect(safe.props.edges).toContain("top");
     expect(
-      safe.findAllByProps({ accessibilityLabel: "Close image" }).length,
-    ).toBeGreaterThan(0);
-    expect(
-      safe.findAllByProps({ accessibilityLabel: "Share image" }).length,
+      corner.findAll(
+        (node) =>
+          node.props.accessibilityRole === "button" &&
+          node.props.accessibilityLabel === "Share photo",
+      ).length,
     ).toBeGreaterThan(0);
   });
 });
 
-describe("stepping through a message's images", () => {
-  it("steps forward and back, wrapping at each end", () => {
+describe("paging through a message's images", () => {
+  it("follows a swipe, so the counter and the share are about the photo showing", () => {
     const tree = render();
     openOn([image(1), image(2), image(3)], 0);
 
-    act(() => button(tree, "Next image").props.onPress());
-    expect(shownImage(tree).props.source).toMatchObject({ uri: image(2).url });
+    swipeTo(tree, 2);
 
-    // No control is ever disabled: disabling the one a screen reader is on
-    // would drop its focus.
-    expect(button(tree, "Previous image").props.disabled).toBeUndefined();
-
-    act(() => button(tree, "Previous image").props.onPress());
-    act(() => button(tree, "Previous image").props.onPress());
-    expect(shownImage(tree).props.source).toMatchObject({ uri: image(3).url });
-
-    act(() => button(tree, "Next image").props.onPress());
-    expect(shownImage(tree).props.source).toMatchObject({ uri: image(1).url });
+    expect(viewer.target?.imageId).toBe("att-3");
+    expect(textOf(tree)).toContain("3 of 3");
   });
 
-  it("has no step controls for a single image", () => {
+  it("has no counter for a single image", () => {
     const tree = render();
     openOn([image(1)], 0);
+    const counter = tree.root
+      .findAllByType(Text)
+      .find((node) => node.props.accessibilityLiveRegion === "polite")!;
+    expect(counter.props.children).toBe("");
+  });
+
+  it("has no chevrons of its own: the pager pages by swipe", () => {
+    const tree = render();
+    openOn([image(1), image(2)], 0);
     expect(button(tree, "Next image")).toBeUndefined();
+    expect(button(tree, "Previous image")).toBeUndefined();
+  });
+});
+
+describe("a photo that can't load", () => {
+  it("says so in the words every viewer uses", () => {
+    const tree = render();
+    openOn([image(1)], 0);
+
+    act(() => photos(tree)[0]!.props.onError());
+
+    expect(textOf(tree)).toContain(PHOTO_LOAD_FAILED);
+    expect(photos(tree)).toHaveLength(0);
   });
 });
 
 describe("saving or sharing", () => {
   it("shares the image it is showing", async () => {
     const tree = render();
-    openOn([image(1), image(2)], 1);
+    openOn([image(1), image(2)], 0);
+    swipeTo(tree, 1);
 
     await act(async () => {
-      button(tree, "Share image").props.onPress();
+      button(tree, "Share photo").props.onPress();
     });
 
     expect(shareAttachment).toHaveBeenCalledWith(
@@ -415,11 +398,11 @@ describe("saving or sharing", () => {
     openOn([image(1), image(2)], 0);
 
     await act(async () => {
-      button(tree, "Share image").props.onPress();
+      button(tree, "Share photo").props.onPress();
     });
-    expect(textOf(tree)).toContain("Couldn");
+    expect(textOf(tree)).toContain("Couldn't share that photo.");
 
-    act(() => button(tree, "Next image").props.onPress());
+    swipeTo(tree, 1);
     expect(textOf(tree)).not.toContain("Couldn");
   });
 });
@@ -451,7 +434,7 @@ describe("fresh signed URLs", () => {
     ]);
     rerender(tree);
 
-    expect(shownImage(tree).props.source).toEqual({
+    expect(photos(tree)[0]!.props.source).toEqual({
       uri: "https://example.test/signed/fresh.png",
       cacheKey: chatPhotoCacheKey("att-1", "original"),
     });
@@ -467,6 +450,17 @@ describe("fresh signed URLs", () => {
     expect(tree.toJSON()).toBeNull();
     expect(viewer.target).toBeNull();
   });
+
+  it("stays on the same photo when a refetch drops another", () => {
+    const tree = render();
+    openOn([image(1), image(2), image(3)], 2);
+
+    attachments.data = rows([image(1), image(3)]);
+    rerender(tree);
+
+    expect(viewer.target?.imageId).toBe("att-3");
+    expect(textOf(tree)).toContain("2 of 2");
+  });
 });
 
 describe("state that belongs to one open", () => {
@@ -475,11 +469,11 @@ describe("state that belongs to one open", () => {
     const tree = render();
     openOn([image(1)], 0);
     await act(async () => {
-      button(tree, "Share image").props.onPress();
+      button(tree, "Share photo").props.onPress();
     });
     expect(textOf(tree)).toContain("Couldn");
 
-    act(() => button(tree, "Close image").props.onPress());
+    act(() => button(tree, "Close photo").props.onPress());
     openOn([image(1)], 0);
 
     expect(textOf(tree)).not.toContain("Couldn");
@@ -494,27 +488,27 @@ describe("state that belongs to one open", () => {
     );
     const tree = render();
     openOn([image(1)], 0);
-    act(() => button(tree, "Share image").props.onPress());
+    act(() => button(tree, "Share photo").props.onPress());
     const shouldPresent = vi.mocked(shareAttachment).mock.calls[0]![1]!;
     expect(shouldPresent()).toBe(true);
 
-    act(() => button(tree, "Close image").props.onPress());
+    act(() => button(tree, "Close photo").props.onPress());
     expect(shouldPresent()).toBe(false);
 
     await act(async () => finish(true));
     expect(tree.toJSON()).toBeNull();
   });
 
-  it("presents no share sheet for an image the member has stepped away from", () => {
+  it("presents no share sheet for an image the member has swiped away from", () => {
     vi.mocked(shareAttachment).mockImplementationOnce(
       () => new Promise<boolean>(() => {}),
     );
     const tree = render();
     openOn([image(1), image(2)], 0);
-    act(() => button(tree, "Share image").props.onPress());
+    act(() => button(tree, "Share photo").props.onPress());
     const shouldPresent = vi.mocked(shareAttachment).mock.calls[0]![1]!;
 
-    act(() => button(tree, "Next image").props.onPress());
+    swipeTo(tree, 1);
 
     expect(shouldPresent()).toBe(false);
   });
@@ -525,6 +519,13 @@ describe("the zoom gestures", () => {
   type Built = { kind: string; handlers?: Handlers; gestures?: Built[] };
 
   const STAGE = { width: 400, height: 800 };
+
+  /** The view the gestures zoom and pan. */
+  function zoomed(tree: ReactTestRenderer) {
+    return tree.root.find(
+      (node) => (node.type as unknown) === "Animated.View",
+    );
+  }
 
   /** The viewer's gestures, found by kind in the composed tree. */
   function gestures(tree: ReactTestRenderer) {
@@ -564,7 +565,7 @@ describe("the zoom gestures", () => {
       }),
     );
     if (natural) {
-      act(() => shownImage(tree).props.onLoad({ source: natural }));
+      act(() => photos(tree)[0]!.props.onLoad({ source: natural }));
     }
     return tree;
   }
@@ -617,20 +618,68 @@ describe("the zoom gestures", () => {
     });
     found.pan!.onChange!({ changeX: 0, changeY: 900 });
 
-    found.pan!.onEnd!();
+    act(() => found.pan!.onEnd!());
 
     // 4x300 = 1200 tall on an 800 stage: 200 of travel either way.
     expect(transform(tree).translateY).toBe(200);
+  });
+
+  it("holds the pager's swipe while the photo is zoomed, and lets it go once it fits", () => {
+    const tree = openZoomable();
+    const found = gestures(tree);
+    expect(list(tree).props.scrollEnabled).toBe(true);
+
+    // Two fingers down: zooming, not paging.
+    act(() => found.pinch!.onStart!());
+    expect(list(tree).props.scrollEnabled).toBe(false);
+
+    // Pinched back under fit: it settles fitted, and the swipe is back.
+    found.pinch!.onChange!({
+      scaleChange: 0.5,
+      focalX: STAGE.width / 2,
+      focalY: STAGE.height / 2,
+    });
+    act(() => found.pinch!.onEnd!());
+    expect(list(tree).props.scrollEnabled).toBe(true);
+
+    act(() =>
+      found.tap!.onEnd!({ x: STAGE.width / 2, y: STAGE.height / 2 }, true),
+    );
+    expect(list(tree).props.scrollEnabled).toBe(false);
+    act(() =>
+      found.tap!.onEnd!({ x: STAGE.width / 2, y: STAGE.height / 2 }, true),
+    );
+    expect(list(tree).props.scrollEnabled).toBe(true);
+  });
+
+  it("starts a one-finger pan only on a zoomed photo, so a fitted one swipes", () => {
+    const tree = openZoomable();
+    const found = gestures(tree);
+    const manager = () => ({ activate: vi.fn(), fail: vi.fn() });
+
+    const fitted = manager();
+    found.pan!.onTouchesMove!({}, fitted);
+    expect(fitted.fail).toHaveBeenCalled();
+    expect(fitted.activate).not.toHaveBeenCalled();
+
+    found.pinch!.onChange!({
+      scaleChange: 2,
+      focalX: STAGE.width / 2,
+      focalY: STAGE.height / 2,
+    });
+    const zoomedIn = manager();
+    found.pan!.onTouchesMove!({}, zoomedIn);
+    expect(zoomedIn.activate).toHaveBeenCalled();
   });
 
   it("double-tap zooms in, and again fits", () => {
     const tree = openZoomable();
     const tap = gestures(tree).tap!;
 
-    tap.onEnd!({ x: STAGE.width / 2, y: STAGE.height / 2 }, true);
+    act(() => tap.onEnd!({ x: STAGE.width / 2, y: STAGE.height / 2 }, true));
     expect(transform(tree).scale).toBe(2.5);
 
-    tap.onEnd!({ x: STAGE.width / 2, y: STAGE.height / 2 }, true);
+    act(() => tap.onEnd!({ x: STAGE.width / 2, y: STAGE.height / 2 }, true));
     expect(transform(tree)).toEqual({ translateX: 0, translateY: 0, scale: 1 });
   });
 });

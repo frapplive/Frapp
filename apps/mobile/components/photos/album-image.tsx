@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import type { AlbumPhotoImage } from "@repo/hooks";
 import type { SignetTokens } from "@repo/theme/signet";
 import { PhotosGlyph } from "@/components/more/more-glyphs";
 import { PhotoImage } from "@/components/photo-image";
+import { PhotoPagerStatus } from "@/components/photo-pager";
 import { useFrappTheme } from "@/lib/theme";
 
 /**
@@ -14,6 +16,9 @@ import { useFrappTheme } from "@/lib/theme";
  * The URLs are signed and re-minted on every read, so the disk cache is keyed
  * by `cacheKey` (the photo's id), and a re-read draws from disk rather than
  * downloading the same photo again.
+ *
+ * `full`, in the pager, a photo that can't load says so in the pager's words
+ * (`PhotoPagerStatus`) rather than leaving the page black.
  *
  * `image` null draws the empty album's tile: the Photos glyph on the card
  * step, so an album with nothing in it still holds its square.
@@ -34,6 +39,7 @@ export function AlbumImage({
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
+  const [failed, setFailed] = useState(false);
   if (!image) {
     return (
       <View style={[style, styles.empty]}>
@@ -45,6 +51,7 @@ export function AlbumImage({
     ? { uri: image.preview_url, cacheKey: `album-photo:${cacheKey}:preview` }
     : null;
   const original = { uri: image.url, cacheKey: `album-photo:${cacheKey}` };
+  if (full && failed) return <PhotoPagerStatus failed style={style} />;
   // The viewer draws the original over the smaller copy the grid already
   // holds; a grid draws the copy, falling back to the original.
   return (
@@ -56,6 +63,7 @@ export function AlbumImage({
       placeholderContentFit={contentFit}
       contentFit={contentFit}
       recyclingKey={cacheKey}
+      onFailed={full ? () => setFailed(true) : undefined}
       style={[styles.ground, style]}
     />
   );

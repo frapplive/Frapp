@@ -45,6 +45,7 @@ export function PhotoImage({
   placeholderContentFit = contentFit === "cover" ? "cover" : "fill",
   style,
   onNaturalSize,
+  onFailed,
 }: {
   source: PhotoSource;
   /** Tried when `source` fails: a local file the OS cleaned up, or a preview copy that did not upload. */
@@ -59,6 +60,8 @@ export function PhotoImage({
   style: PhotoStyle;
   /** Told the image's own pixel size once it loads. */
   onNaturalSize?: (width: number, height: number) => void;
+  /** Told when the photo can't be drawn: its source failed, and its fallback too. */
+  onFailed?: () => void;
 }) {
   const [failedFirst, setFailedFirst] = useState(false);
   const drawn = failedFirst && fallback ? fallback : source;
@@ -79,7 +82,8 @@ export function PhotoImage({
         if (onNaturalSize && size) onNaturalSize(size.width, size.height);
       }}
       onError={() => {
-        if (fallback) setFailedFirst(true);
+        if (fallback && !failedFirst) setFailedFirst(true);
+        else onFailed?.();
       }}
       style={style as ImageStyle}
     />

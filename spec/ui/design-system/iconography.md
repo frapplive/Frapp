@@ -291,9 +291,10 @@ The poll card has no glyph: its eyebrow is muted text on both surfaces.
 
 ### 6.1.4 Mobile image viewer controls (stroke recipe, shipped)
 
-The chat image viewer's controls (`apps/mobile/components/chat/image-viewer.tsx`)
-are icons with no words, drawn at 24px in white at 80% on the viewer's black
-backdrop, never the accent (2026-11-05). They are control furniture, so they
+The phone's photo viewer controls (the photo pager, `apps/mobile/components/photo-pager.tsx`,
+which chat's image viewer, albums and tasks open in) are icons with no words,
+drawn at 24px in white at 80% on its black ground, never the accent
+(2026-11-05). They are control furniture, so they
 draw the §1 recipe's detail strokes only, with no silhouette fill. Web's
 viewer draws the same intents in Lucide (`Download`, `X`, `ChevronLeft`,
 `ChevronRight`), as §6.2.2's furniture rule says.
@@ -301,8 +302,12 @@ viewer draws the same intents in Lucide (`Download`, `X`, `ChevronLeft`,
 | Semantic intent | Glyph | Lives in |
 |---|---|---|
 | Close the viewer | `CloseGlyph` (an ×), at 24 | `components/control-glyphs.tsx` (§6.1.5) |
-| Share the image | `ShareGlyph`, at 24 | `components/control-glyphs.tsx` (§6.1.5) |
-| Previous / next image | `ChevronGlyph` | `components/chat/viewer-glyphs.tsx` |
+| Share the image (chat's, beside the close) | `ShareGlyph`, at 24 | `components/control-glyphs.tsx` (§6.1.5) |
+
+The pager steps by a sideways swipe, so it draws no chevrons; chat's viewer
+drew `ChevronGlyph` (`components/chat/viewer-glyphs.tsx`) at the bottom until
+it moved onto the pager (Changed in #PRNUM by gampheadband, 2026-11-30). The
+chevron now draws in menus and the events calendar.
 
 ### 6.1.5 Mobile control glyphs (stroke recipe, shipped)
 
