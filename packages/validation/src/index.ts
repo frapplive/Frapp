@@ -256,6 +256,9 @@ export * from "./push-action-categories";
 // describe a series with. One source so the generated series and what the
 // Repeat controls promise cannot describe different meetings (#4488, #3662).
 export * from "./recurrence";
+// What's new's cards: the area each change's glyph names, and the glance
+// the dialog and sheet show after an update (#5571).
+export * from "./release-note-areas";
 export {
   accountHasSeenNewest,
   decideWhatsNew,
@@ -267,12 +270,15 @@ export {
   nextReleaseNoteSnapshot,
   parseReleaseNoteSnapshot,
   parseReleaseNoteVersion,
+  RELEASE_NOTE_PLACES,
   RELEASE_NOTE_TIME_ZONE,
   RELEASE_NOTE_VERSION_PATTERN,
   RELEASE_NOTES,
   type ReleaseNote,
   releaseNoteDay,
   releaseNoteGroups,
+  releaseNoteLineCount,
+  type ReleaseNotePlace,
   type ReleaseNoteSnapshot,
   releaseNoteStoreText,
   releaseNoteText,

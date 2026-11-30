@@ -1,4 +1,10 @@
 import type { MeetingSummary } from "@repo/hooks";
+import {
+  dayDelta,
+  formatDay,
+  formatRelativeDayTime,
+  formatTimeOfDay,
+} from "@repo/formatting";
 import { localWeekStart } from "@repo/validation";
 
 /**
@@ -24,26 +30,25 @@ export function seriesRows(
 }
 
 /**
- * The time on a row's right: the weekday and time for a meeting this
- * calendar week, else the date, with the year only when it isn't this one.
+ * The time on a row's right, written out (`writing.md` § 5a): `Today`,
+ * `Yesterday` or the weekday with the time for a meeting this calendar week
+ * (`"Monday · 7:00 PM"`), else the date (`"November 6"`), with the year only
+ * when it isn't this one.
  */
 export function minutesRowTime(start: string, now: number): string {
   const at = new Date(start);
   if (Number.isNaN(at.getTime())) return "";
+  const today = new Date(now);
   // A weekday names one day only inside this calendar week.
-  const week = localWeekStart(new Date(now)).getTime();
+  const week = localWeekStart(today).getTime();
   if (at.getTime() >= week && at.getTime() < week + 7 * DAY_MS) {
-    return at.toLocaleString("en-US", {
-      weekday: "short",
-      hour: "numeric",
-      minute: "2-digit",
-    });
+    // Today, yesterday and later this week read as every list row does;
+    // an earlier day this week keeps its weekday rather than a date.
+    if (dayDelta(today, at) >= -1) {
+      return formatRelativeDayTime(at, today) ?? "";
+    }
+    const weekday = at.toLocaleDateString(undefined, { weekday: "long" });
+    return `${weekday} · ${formatTimeOfDay(at)}`;
   }
-  const sameYear = at.getFullYear() === new Date(now).getFullYear();
-  return at.toLocaleDateString(
-    "en-US",
-    sameYear
-      ? { month: "short", day: "numeric" }
-      : { month: "short", day: "numeric", year: "numeric" },
-  );
+  return formatDay(at, today) ?? "";
 }

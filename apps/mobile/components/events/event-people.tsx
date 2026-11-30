@@ -97,7 +97,7 @@ function EventPeople({ audience }: { audience: EventAttendanceFields }) {
   return (
     <View style={styles.section} accessibilityLabel="Who's coming">
       <Text style={styles.label}>
-        {`WHO'S COMING · ${EVENT_PAGE_COPY.people(invitees.length).toUpperCase()}`}
+        {`Who's coming · ${EVENT_PAGE_COPY.people(invitees.length)}`}
       </Text>
       <ListPanel>
         {shown.map((member, index) => {
@@ -173,7 +173,7 @@ function EventRoster({
     if (!attendanceQuery.isError) return null;
     return (
       <View style={styles.section} accessibilityLabel="Attendance">
-        <Text style={styles.label}>ATTENDANCE</Text>
+        <Text style={styles.label}>Attendance</Text>
         <Text style={styles.tally}>{"Couldn't load attendance."}</Text>
         <TextAction
           label="Try again"
@@ -256,10 +256,9 @@ function EventRoster({
       onLayout={(layout) => onRosterLayout?.(layout.nativeEvent.layout.y)}
     >
       <Text style={styles.label}>
-        {(phase === "past"
-          ? `ATTENDANCE · ${EVENT_PAGE_COPY.came(here, rows.length)}`
-          : `ATTENDANCE · ${EVENT_PAGE_COPY.checkedIn(here, rows.length)}`
-        ).toUpperCase()}
+        {phase === "past"
+          ? `Attendance · ${EVENT_PAGE_COPY.came(here, rows.length)}`
+          : `Attendance · ${EVENT_PAGE_COPY.checkedIn(here, rows.length)}`}
       </Text>
       {tally ? <Text style={styles.tally}>{tally}</Text> : null}
       <ListPanel>

@@ -37,6 +37,7 @@ import {
   notificationEntryCount,
   notificationLook,
   notificationPreview,
+  NOTIFICATIONS_EMPTY_COPY,
   notificationTitle,
   notificationWhen,
   titleAroundName,
@@ -477,8 +478,7 @@ export function NotificationsPopover({
             </div>
           ) : notifications.length === 0 ? (
             <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-              No notifications yet. Chapter activity, billing alerts, and point
-              changes will appear here.
+              {`${NOTIFICATIONS_EMPTY_COPY.title}. ${NOTIFICATIONS_EMPTY_COPY.body}`}
             </div>
           ) : groups.length === 0 ? (
             <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">

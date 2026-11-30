@@ -78,6 +78,9 @@ export const SCREEN_TITLES = {
   // Tasks and, since #3930, events: `AI_SUGGESTION_COPY.listHeading`.
   "suggested-tasks": "Suggested",
   "arrange-channels": "Arrange channels",
+  // The chapter's photo albums, and one album (#6263).
+  photos: "Photos",
+  "photo-album": "Album",
   // One channel's settings (#6031), titled by the channel's name, which a
   // capsule has no room for.
   "channel-settings": "Channel settings",

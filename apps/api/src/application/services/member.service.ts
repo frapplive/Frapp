@@ -931,7 +931,9 @@ export class MemberService {
         action: 'member_profile_corrected',
         targetType: 'member',
         targetId: member.id,
-        diff,
+        // Whose profile, as `member_removed` records it, so Logs can name
+        // them (#5817).
+        diff: { ...diff, user_id: member.user_id },
       });
     }
     return this.buildProfile(member, chapterId, actorUserId);

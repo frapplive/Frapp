@@ -24,7 +24,7 @@ describe("recurrenceLabel", () => {
       recurrenceLabel(
         "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH;COUNT=20;TZID=America/New_York",
       ),
-    ).toBe("Every Mon and Thu");
+    ).toBe("Every Monday and Thursday");
   });
 
   it("never prints a raw token it does not know", () => {
@@ -37,7 +37,7 @@ describe("recurrenceLabel", () => {
         "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH;COUNT=20;TZID=America/New_York",
         "2026-11-09T23:00:00Z",
       ),
-    ).toBe("Every Mon and Thu");
+    ).toBe("Every Monday and Thursday");
     expect(
       recurrenceLabel(
         "FREQ=MONTHLY;INTERVAL=1;BYDAY=2TU;COUNT=6;TZID=America/New_York",

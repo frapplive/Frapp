@@ -2,6 +2,7 @@ import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { ChapterAuditLogController } from './chapter-audit-log.controller';
 import { ChapterAuditLogService } from '../../application/services/chapter-audit-log.service';
+import { ChapterLogLabelService } from '../../application/services/chapter-log-labels.service';
 
 const MEMBER = {
   id: 'member-1',
@@ -17,15 +18,24 @@ const MEMBER = {
 describe('ChapterAuditLogController', () => {
   let controller: ChapterAuditLogController;
   let service: jest.Mocked<ChapterAuditLogService>;
+  let labels: jest.Mocked<ChapterLogLabelService>;
 
   beforeEach(async () => {
     service = {
       list: jest.fn(),
     } as never;
+    labels = {
+      label: jest.fn(async (_chapterId: string, entries: unknown[]) =>
+        entries.map((e) => ({ ...(e as object), target_label: null })),
+      ),
+    } as never;
 
     const module: TestingModule = await createUnguardedTestingModule({
       controllers: [ChapterAuditLogController],
-      providers: [{ provide: ChapterAuditLogService, useValue: service }],
+      providers: [
+        { provide: ChapterAuditLogService, useValue: service },
+        { provide: ChapterLogLabelService, useValue: labels },
+      ],
     }).compile();
 
     controller = module.get<ChapterAuditLogController>(
@@ -59,7 +69,9 @@ describe('ChapterAuditLogController', () => {
           limit: 25,
         },
       );
-      expect(result).toBe(expected);
+      // Each entry leaves named by the label service (#5817).
+      expect(labels.label).toHaveBeenCalledWith('chapter-1', expected);
+      expect(result).toEqual([{ id: 'entry-1', target_label: null }]);
     });
 
     // The wire names are snake_case and the service's are camelCase, so this

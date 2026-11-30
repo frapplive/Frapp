@@ -7,7 +7,7 @@ import { useChapterBranding } from "@/lib/chapter-branding";
 import { formatHoursValue } from "@/lib/study/format";
 
 /**
- * The THIS WEEK line — `canvas-screens.dc.html`, `id="s10"`.
+ * The This week line — `canvas-screens.dc.html`, `id="s10"`.
  *
  * The board draws `5.4 of 6.0 hrs` over a meter. The `6.0` is the member's
  * weekly study goal, which officers set in Chapter settings → Service hours

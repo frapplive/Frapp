@@ -12,8 +12,8 @@ import { useFrappTheme } from "@/lib/theme";
 
 /**
  * Loading for a screen that is one action card over a captioned list: s10
- * Study hours (start card, THIS WEEK line, RECENT SESSIONS) and s11 Dues
- * (balance card, HISTORY).
+ * Study hours (start card, This week line, Recent sessions) and s11 Dues
+ * (balance card, History).
  *
  * `SkeletonLines` (`components/state-block.tsx`) is one card of bars, which
  * fits a screen that is one card. Here it stood in for a card *and* a list, so

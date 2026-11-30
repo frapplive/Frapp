@@ -1441,14 +1441,14 @@ describe("dispatchRush — vote and bid", () => {
                 display_name: "Jake Smith",
                 stage: "new",
                 stage_label: "New",
-                created_at: "2026-11-02T12:00:00Z",
+                created_at: `${new Date().getFullYear()}-11-02T12:00:00Z`,
               },
               {
                 id: second,
                 display_name: "Jake Smith",
                 stage: "met",
                 stage_label: "Met",
-                created_at: "2026-11-20T12:00:00Z",
+                created_at: `${new Date().getFullYear()}-11-20T12:00:00Z`,
               },
             ],
             error: null,
@@ -1480,12 +1480,12 @@ describe("dispatchRush — vote and bid", () => {
       options: [
         {
           label: "Jake Smith",
-          detail: "New · added Nov 2",
+          detail: "New · added November 2",
           args: `vote ${first}`,
         },
         {
           label: "Jake Smith",
-          detail: "Met · added Nov 20",
+          detail: "Met · added November 20",
           args: `vote ${second}`,
         },
       ],

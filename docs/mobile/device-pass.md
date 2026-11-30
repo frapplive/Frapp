@@ -73,7 +73,7 @@ the smoke account set up first), so row 18 still walks the You rows by hand.
 | # | Phone | Do | Expect | From |
 |---|---|---|---|---|
 | 15 | iPhone | The "Calendar" link in Activity's To do header, then pull down. Tap a day, then its heading, then go back twice | The month opens with `‹ Activity` and the pull refreshes. The heading opens that day's hour grid, and back lands on the month, then on Activity | #5310, #3516 |
-| 16 | Both | Documents: upload a camera photo, then switch List and Grid, then delete it | The sheet closes at once and the "Uploading…" row turns into the document within a few seconds, not 30 | #3674, #4519, #3962 |
+| 16 | Both | Documents: upload a camera photo, then pick its folder in Filters, then delete it | The sheet closes at once and the "Uploading…" row turns into the document within a few seconds, not 30 | #3674, #4519, #3962 |
 | 17 | iPhone | Directory: switch to Grid, filter by a role | The grid holds faces and names. The filter narrows it | #4509, #4130 |
 | 18 | iPhone | You: open each row, and leave each by its back row | Every row opens its page, and nothing on the page is a dead end (a control that looks tappable does something) | smoke checklist §§ 2-3 |
 | 19 | iPhone | A channel's ⋯, Edit channel, Who can see. Then Chapter settings, any module, Who can | Each sheet opens over the one before and closes back to it. On the iPhone, swipe back from Chapter settings works | #4526, #4502 |

@@ -1,4 +1,5 @@
-import type { components } from "@repo/api-sdk";
+import { codeOf, serverMessageOf, type components } from "@repo/api-sdk";
+import { POSSIBLE_EXISTING_MEMBER_CODE } from "@repo/validation";
 
 /**
  * The invite card's words, shared by web `/join` and the phone's join screen
@@ -131,3 +132,29 @@ export const UNKNOWN_INVITE_COPY = {
   title: "This invite link doesn't work",
   body: "Check that you copied the whole link, or ask the officer who sent it for a new one.",
 } as const;
+
+/**
+ * "Already a member?" (#5775): what both join screens show when the redeem
+ * finds someone in the chapter who looks like this person under another
+ * account (409 `invite.possible_existing_member`). Most often it's the same
+ * person, signed in another way (Apple's Hide My Email beside Google), so
+ * signing in the other way comes first; a true namesake joins anyway.
+ */
+export const EXISTING_MEMBER_COPY = {
+  title: "Already a member? Sign in with your other account",
+  signInOther: "Sign in another way",
+  joinAsNew: "Join as a new member",
+} as const;
+
+/**
+ * The line under "Already a member?", naming who is already in ("Kamryn
+ * Gavin is already a member of Sigma Chi."), when a join was refused for that
+ * reason; otherwise null, and the refusal is an ordinary one.
+ */
+export function possibleExistingMemberLine(error: unknown): string | null {
+  if (codeOf(error) !== POSSIBLE_EXISTING_MEMBER_CODE) return null;
+  return (
+    serverMessageOf(error) ??
+    "Someone with your name is already a member of this chapter."
+  );
+}

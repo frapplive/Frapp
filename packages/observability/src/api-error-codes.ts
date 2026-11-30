@@ -140,6 +140,9 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // refetches and shows the live link or the chapter.
   "invite.still_live",
   "invite.already_member",
+  // The join stopped to ask whether the person is already in the chapter
+  // under another account (#5775); the card shows "Already a member?".
+  "invite.possible_existing_member",
   // An officer named a role so it reads as @everyone (#4191) or @here.
   "role.everyone_name",
   // A tier reorder that would lift New members or Alumni above Everyone

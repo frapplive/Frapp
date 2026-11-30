@@ -23,6 +23,7 @@
     },
     "./analytics": null,
     "./everyone-role": null,
+    "./release-note-areas": null,
     "./release-notes": null,
     "./upload-allowlists": null
   },

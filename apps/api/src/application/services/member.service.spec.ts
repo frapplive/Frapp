@@ -1983,6 +1983,8 @@ describe('MemberService', () => {
         diff: {
           display_name: { from: 'Jonh Smith', to: 'John Smith' },
           graduation_year: { from: 2026, to: 2027 },
+          // Whose profile, so Logs names them (#5817).
+          user_id: row.user_id,
         },
       });
     });
@@ -1997,7 +1999,10 @@ describe('MemberService', () => {
       });
       expect(mockAuditLogService.record).toHaveBeenCalledWith(
         expect.objectContaining({
-          diff: { graduation_year: { from: 2026, to: null } },
+          diff: {
+            graduation_year: { from: 2026, to: null },
+            user_id: memberRow(TIERED_MEMBER.brother).user_id,
+          },
         }),
       );
     });

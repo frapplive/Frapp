@@ -28,6 +28,7 @@ import {
   DM_SEARCH_CHECKING_BLOCK_LIST,
   DM_SEARCH_MEMBERS_HEADING,
   DM_SEARCH_PLACEHOLDER,
+  MESSAGES_EMPTY_COPY,
   DM_SEARCH_ROSTER_FAILED,
   dmChannelIdOf,
   dmSearchNoMatches,
@@ -56,6 +57,10 @@ import {
 import { gutterBleed, PressableRow } from "@/components/list-section";
 import { ErrorState } from "@/components/state-block";
 import { InlineNote } from "@/components/inline-note";
+import { LEAD_TILE_GLYPH } from "@/components/lead-tile";
+import { NavGlyph } from "@/components/nav-glyph";
+import { PlaceEmptyState } from "@/components/place-empty-state";
+import { EMPTY_STATE_HUE } from "@/lib/more/destination-hue";
 import { HeaderButton } from "@/components/header-button";
 import { PencilGlyph } from "@/components/control-glyphs";
 import { SearchField } from "@/components/filter-chips";
@@ -77,6 +82,7 @@ import { channelsErrorCopy } from "@/lib/chat/channels-error";
 import { useShownUnreadCounts } from "@/lib/chat/unread-first-paint";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { SECTION_NAMES } from "@repo/validation";
+import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 
 /** Under the search while the roster is still being read. */
 const MEMBERS_LOADING = "Loading your chapter's members…";
@@ -401,8 +407,8 @@ export default function MessagesScreen() {
       // opens a "To:" list of people, and so does this one (#6190).
       headerAction={
         <HeaderButton
-          label="New message"
-          hint="Pick one or more people to message."
+          label={MESSAGES_EMPTY_COPY.action}
+          hint={MESSAGES_EMPTY_COPY.actionHint}
           onPress={openNewMessage}
         >
           <PencilGlyph color={tokens.color.text.foreground} />
@@ -478,9 +484,23 @@ export default function MessagesScreen() {
               ) : null}
             </>
           ) : listed.length === 0 && hidden.length === 0 ? (
-            <InlineNote>
-              No messages yet. Search for someone above to start one.
-            </InlineNote>
+            <PlaceEmptyState
+              hue={EMPTY_STATE_HUE.messages}
+              glyph={(color) => (
+                <NavGlyph
+                  paths={NAV_GLYPHS.direct}
+                  color={color}
+                  size={LEAD_TILE_GLYPH}
+                />
+              )}
+              title={MESSAGES_EMPTY_COPY.title}
+              body={MESSAGES_EMPTY_COPY.body}
+              action={{
+                label: MESSAGES_EMPTY_COPY.action,
+                hint: MESSAGES_EMPTY_COPY.actionHint,
+                onPress: openNewMessage,
+              }}
+            />
           ) : (
             <>
               <View style={styles.rows}>

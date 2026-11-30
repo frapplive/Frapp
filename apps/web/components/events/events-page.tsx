@@ -1179,7 +1179,7 @@ function AddressedEventsPage() {
     // Start to end, "7:00 – 9:00 PM", as the phone's row says it: a member
     // deciding whether to go wants to know when it lets out (2026-11-19).
     // An all-day or time-TBD event says so in place of a time, and a span
-    // its days ("All day · Dec 1 – Dec 4"), never its midnights (#6098).
+    // its days ("All day · December 1 – December 4"), never its midnights (#6098).
     const shape = eventTimingFieldsOf(event);
     const takesAttendance = eventTakesAttendance(shape);
     const time = formatEventRowTime(event, nowDate);

@@ -14,9 +14,9 @@ import {
  *
  * **Not drawn.** Canvas draws one open bill, which the balance card carries
  * whole. With two or more open, the card can only say "3 invoices open" and
- * name the one Pay settles, and HISTORY holds settled rows only, so without
+ * name the one Pay settles, and History holds settled rows only, so without
  * this list the others (what each is for, what it costs, when it's due)
- * appeared nowhere. Drawn by the shared `HistoryRow`, HISTORY's own row, so the
+ * appeared nowhere. Drawn by the shared `HistoryRow`, History's own row, so the
  * two lists read as one family.
  */
 export interface OpenInvoiceRowProps {

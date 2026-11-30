@@ -261,6 +261,7 @@ export function useRedeemInvite() {
     mutationFn: async (body: {
       token: string;
       accept_terms_privacy?: true;
+      check_existing_member?: true;
     }) => {
       const { data, error } = await client.POST("/v1/invites/redeem", {
         body,

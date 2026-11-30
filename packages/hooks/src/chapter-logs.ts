@@ -119,14 +119,17 @@ export function chapterLogRow(
   nameFor: NameResolver,
 ): ChapterLogRow {
   const diff = entry.diff ?? {};
+  // The API's name for who or what the entry was about (#5817) covers rows
+  // that record only an id; the roster and the diff cover the rest.
   const targetUser = chapterLogTargetUserId({ ...entry, diff });
   const subject =
+    entry.target_label ??
     (targetUser ? actorLabel(targetUser, nameFor) : null) ??
     chapterLogSubject(diff);
   return {
     id: entry.id,
     actor: actorLabel(entry.actor_user_id, nameFor),
-    phrase: chapterLogPhrase(entry.action),
+    phrase: chapterLogPhrase(entry.action, { beforeAName: subject !== null }),
     subject,
     changes: chapterLogChanges(diff).map(chapterLogChangeText),
     time: formatTimeOfDay(entry.created_at),

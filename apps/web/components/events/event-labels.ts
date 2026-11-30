@@ -19,8 +19,8 @@ import {
 
 /**
  * The cadence badge: a legacy token through its catalog (`WEEKLY` →
- * `"Weekly"`); a structured rule (#4488) as its pattern ("Every Mon and
- * Thu"), its days as this browser's calendar has them, where the editors
+ * `"Weekly"`); a structured rule (#4488) as its pattern ("Every Monday and
+ * Thursday"), its days as this browser's calendar has them, where the editors
  * read them in the rule's own zone. `start`, a meeting of the series, names a
  * by-date monthly rule's day when the rule doesn't. `null` for an event that
  * does not repeat: the row and the sheet print no cadence for a one-time

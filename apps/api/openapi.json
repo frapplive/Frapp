@@ -28987,6 +28987,11 @@
           "member_visible": {
             "type": "boolean"
           },
+          "target_label": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of the member or role the entry is about, resolved when read (#5817). A member: the display name of the member the row records by `user_id` (named even after they leave, as every `member_removed` row is), else of the member its `chapter_members` id resolves to. A role: the name the row recorded, else the role's current name. `null` when the row is about neither, is about its own actor, or records only the id of a member who has since left."
+          },
           "created_at": {
             "type": "string"
           }
@@ -29001,6 +29006,7 @@
           "scope",
           "diff",
           "member_visible",
+          "target_label",
           "created_at"
         ]
       },
@@ -30173,6 +30179,10 @@
           "accept_terms_privacy": {
             "type": "boolean",
             "description": "True when the user agreed to the current Terms of Service and Privacy Policy: the join screens send it on every join, under their one-line Terms notice. Needed only if they have not accepted the current version."
+          },
+          "check_existing_member": {
+            "type": "boolean",
+            "description": "True to refuse the join (409 `invite.possible_existing_member`, the token left unused) when a member of the chapter has the caller's full name or verified address, so the join screen can ask whether they are already in under another account."
           }
         },
         "required": [

@@ -16,6 +16,9 @@ import { EmailModule } from '../email/email.module';
 import { RbacModule } from '../rbac/rbac.module';
 // AnalyticsModule → AnalyticsService: the invite card funnel (#5663).
 import { AnalyticsModule } from '../analytics/analytics.module';
+// SchoolModule → SCHOOL_REPOSITORY: a member's verified school address counts
+// toward the join's "Already a member?" match (#5775).
+import { SchoolModule } from '../school/school.module';
 
 @Module({
   imports: [
@@ -26,6 +29,7 @@ import { AnalyticsModule } from '../analytics/analytics.module';
     EmailModule,
     RbacModule,
     AnalyticsModule,
+    SchoolModule,
   ],
   controllers: [InviteController, InviteDetailsController],
   providers: [

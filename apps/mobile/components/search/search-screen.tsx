@@ -9,6 +9,7 @@ import {
   settingEntryById,
   useActiveChapterId,
   useCurrentChapter,
+  jumpListsEmpty,
   jumpModeOf,
   SEARCH_MIN_QUERY_LENGTH,
   useChannelJump,
@@ -23,6 +24,9 @@ import { SETTINGS_SEARCH_COPY } from "@repo/hooks/settings-search";
 import { ASK_COPY, isModuleEnabled, SECTION_NAMES } from "@repo/validation";
 import { FilterChips, SearchField } from "@/components/filter-chips";
 import { PressableRow } from "@/components/list-section";
+import { SearchGlyph } from "@/components/control-glyphs";
+import { PlaceEmptyState } from "@/components/place-empty-state";
+import { EMPTY_STATE_HUE } from "@/lib/more/destination-hue";
 import { FrappCrest } from "@/components/frapp-crest";
 import { AskSheet } from "@/components/ask/ask-sheet";
 import { useAiSurfaces } from "@/lib/ai/availability";
@@ -92,6 +96,12 @@ export const SEARCH_COPY = {
     `Stopped looking in ${groups.join(", ")}. Results may be incomplete.`,
   partialUnnamed: "Some sources timed out. Results may be incomplete.",
   askAbout: (query: string) => `${ASK_COPY.name}: “${query}”`,
+  /**
+   * Nothing typed, nothing searched on this phone and no channel unread or
+   * opened lately (#5574): what will show up here, in place of one line.
+   */
+  emptyTitle: "Your recent searches show up here",
+  emptyBody: "Find channels, members, messages and events.",
 } as const;
 
 const DEBOUNCE_MS = 200;
@@ -130,11 +140,16 @@ export function SearchScreen() {
   const viewerId = useViewerUserId();
   const chapterId = useActiveChapterId() ?? null;
   const [recent, setRecent] = useState<readonly string[]>([]);
+  // Whether the stored searches have been read: until then an empty list is
+  // unknown, not empty, so the first-visit state waits for it.
+  const [recentRead, setRecentRead] = useState(false);
   useEffect(() => {
     if (!viewerId) return;
     let live = true;
     void readRecentSearches(viewerId, chapterId).then((stored) => {
-      if (live) setRecent(stored);
+      if (!live) return;
+      setRecent(stored);
+      setRecentRead(true);
     });
     return () => {
       live = false;
@@ -164,6 +179,7 @@ export function SearchScreen() {
   const [recentChannelIds, setRecentChannelIds] = useState<readonly string[]>(
     [],
   );
+  const [recentChannelsRead, setRecentChannelsRead] = useState(false);
   // Read each time Search comes into view: it stays mounted under the
   // thread it opens, and that channel is a recently opened one on return.
   useFocusEffect(
@@ -171,7 +187,9 @@ export function SearchScreen() {
       if (!viewerId) return;
       let live = true;
       void readRecentChannels(viewerId, chapterId).then((stored) => {
-        if (live) setRecentChannelIds(stored);
+        if (!live) return;
+        setRecentChannelIds(stored);
+        setRecentChannelsRead(true);
       });
       return () => {
         live = false;
@@ -186,6 +204,16 @@ export function SearchScreen() {
 
   // ---- The search -----------------------------------------------------
   const typed = query.trim();
+  // Nothing to list before a word is typed: no recent search, and no channel
+  // unread or opened lately (`jumpListsEmpty`). Each is read first, since an
+  // unread list is unknown, not empty. The screen says what will be here and
+  // lists the chapter's channels as quick links instead (#5574).
+  const firstVisit =
+    typed === "" &&
+    recentRead &&
+    recent.length === 0 &&
+    recentChannelsRead &&
+    jumpListsEmpty(jump);
   const debounced = useDebouncedValue(typed, DEBOUNCE_MS);
   // A lone # or `#ab` is still Jump to a channel (#6053), not a search.
   const runnable = isSearchRunnable(typed) && jumpMode === null;
@@ -343,8 +371,18 @@ export function SearchScreen() {
         searchGlyph
       />
 
+      {firstVisit ? (
+        <PlaceEmptyState
+          testID="search-empty"
+          hue={EMPTY_STATE_HUE.search}
+          glyph={(color) => <SearchGlyph color={color} />}
+          title={SEARCH_COPY.emptyTitle}
+          body={SEARCH_COPY.emptyBody}
+        />
+      ) : null}
       {jumpMode !== null ? (
         <ChannelJumpList
+          quickLinks={firstVisit}
           letters={jumpMode === "letters" ? jumpLetters : ""}
           jump={jump}
           onOpen={(channel) => openJumpChannel(channel.id)}

@@ -270,17 +270,22 @@ What's new opens by itself once after an update, as on the phone (2026-11-09, [#
 The rule is the phone's, one function both surfaces call (`decideWhatsNew` in `packages/validation/src/release-notes.ts`), and [`mobile/screens.md` s16](../mobile/screens.md) describes it: which entries show, what counts as newer, and why a new member is shown nothing.
 This section holds only what is the web's own.
 
+- **One card per change, never bullets** (Paul, 2026-11-19, #5571; Linear's changelog and Arc's release notes).
+  Each change is a bordered card: a tile with the glyph of the area it touches, the area's name, and the line ([`release-note-change-card.tsx`](../../../apps/web/components/whats-new/release-note-change-card.tsx); the phone draws the same card).
+  The area is the first one the line names (`releaseNoteArea` in `@repo/validation`), and its glyph is that place's from the shared nav set; a line that names none takes the chapter mark, labelled Frapp.
+  Cards are grouped by date, under the entry's title.
 - **Lines for both first, then Web and Mobile.**
   An entry lists the changes members get everywhere, then the web-only ones under a Web subheading and the phone-only ones under Mobile, the same on the phone, the public changelog and the pasted text (`releaseNoteGroups`; Paul, 2026-11-12: "just 2 subheadings").
   Entries from before 2026-11-12 are one list.
-- **The latest deploy's lines stand out**, in the dialog and on the page, as on the phone ([`mobile/screens.md` s16](../mobile/screens.md) states the rule; Paul, 2026-11-16).
+- **The latest deploy's lines stand out** on the page, and the dialog leads with them, as on the phone ([`mobile/screens.md` s16](../mobile/screens.md) states the rule; Paul, 2026-11-16).
   The browser keeps its own memory of the last deploy's newest entry ([`lib/whats-new-fresh.ts`](../../../apps/web/lib/whats-new-fresh.ts)), worked out on every page load by the host so a deploy counts even when the notes aren't opened on it.
 - **A dialog, not a sheet**, mounted in the dashboard shell ([`whats-new-host.tsx`](../../../apps/web/components/whats-new/whats-new-host.tsx)).
-  It holds the entries this browser hasn't shown, drawn as the What's new page draws them, and scrolls inside itself when they run long.
+  It glances at what this browser hasn't shown: the first three changes as cards under their dates (`whatsNewPreview`: the latest deploy's lines first, then changes for both and for the web before phone-only ones), each card naming Web or Mobile when the change is only there, then See all updates.
+  The page is the one full list (#5571: "the page, or a one-time dialog that links to it, not both with full content"); until #5571 the dialog held every unseen entry in full.
   Esc, the X and a click outside close it.
   It has no Got it button, which would be a second close ([`components.md` § Chrome weight](../design-system/components.md#chrome-weight)); its one action is See all updates, to `/whats-new`.
 - **"Seen" is kept per browser** (`localStorage`, [`lib/whats-new.ts`](../../../apps/web/lib/whats-new.ts)), as the phone keeps it per phone, **and on the account** (#4043).
-  The first device a member opens after an update shows the notes in full; a browser whose account has already seen the entry it would open doesn't open it, and marks the account menu's row instead until What's new is opened there.
+  The first device a member opens after an update shows the glance; a browser whose account has already seen the entry it would open doesn't open it, and marks the account menu's row instead until What's new is opened there.
   [`mobile/screens.md` s16](../mobile/screens.md) states the rule for both.
   Before #4043 nothing on the account recorded it, so an entry read on the phone showed once more on the web, and once more in each new browser.
   - Changed in #4043 by shawnatomklein-eng, 2026-11-11: once per account, with a quiet mark on the other devices, where #3943 kept it once per browser.
@@ -815,7 +820,7 @@ What the read returns, and who sees which row, is [`../../behavior/activity.md`]
 - **A meeting's posted minutes are a row in Documents** ([`chapter-docs.md` § Minutes](../../behavior/chapter-docs.md#minutes)), in the Minutes folder (or its series' folder under it), shown only to who the meeting invited. The row wears the minutes glyph and reads the meeting's day, its folder, what the minutes hold in the Minutes list's words ("Recorded · 3 decisions · 5 action items") and the TL;DR's first line. It opens the minutes page, never the file viewer, and has no Download or Delete; Star, Pin and Move work as on a file. The File type filter's first group is **Minutes**, and `/documents?type=minutes` opens on it, which is where `/meetings` and a minutes page's way back go.
 - **The Meetings page is gone.** Its jobs moved: posted minutes to Documents, Next up to Calendar, Write minutes for a past meeting, No minutes, the member's own drafts and Taking notes to Activity's To do, and **New minutes** to the Documents add menu beside Import a folder and Google Drive (for `meetings:record` while the module is on), as well as the event's page and New. Changed in #5949 by pdcarlson, 2026-11-24.
 - **Each page keeps its own search field.**
-  Both search the library they already loaded, typos forgiven, with filters beside the field: Backwork's chips, and Documents' one Filters menu (chips since #3852, one menu since #5576; [`chapter-docs.md` § Search](../../behavior/chapter-docs.md#search)) ([`backwork.md` § Browsing and Search](../../behavior/backwork.md#browsing-and-search)).
+  Both search the library they already loaded, typos forgiven, with filters beside the field: Backwork's one Filter menu (`FilterMenu` with applied chips under the toolbar, since #5739; five chips until then), and Documents' one Filters menu (chips since #3852, one menu since #5576; [`chapter-docs.md` § Search](../../behavior/chapter-docs.md#search)) ([`backwork.md` § Browsing and Search](../../behavior/backwork.md#browsing-and-search)).
   The find bar navigates rather than narrowing a route, so deleting either would move a capability.
 - Backwork's one actionable instruction (unknown departments and professors are created on upload) is field help beside those two fields, not a dialog description.
 - **Folder management is a mode.**
