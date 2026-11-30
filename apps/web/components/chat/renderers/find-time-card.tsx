@@ -194,6 +194,9 @@ export function FindTimeCard({
                       size="sm"
                       variant={chosen ? "default" : "secondary"}
                       disabled={!canAnswer}
+                      // A closed card keeps the viewer's own answer legible,
+                      // as a sign-up keeps a held slot; the rest dim.
+                      className={chosen ? "disabled:opacity-100" : undefined}
                       aria-pressed={chosen}
                       aria-label={findTimeAnswerSpoken(value, label, chosen)}
                       onClick={() => answer(option.id, value)}

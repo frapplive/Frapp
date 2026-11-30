@@ -296,9 +296,7 @@ export function FindTimeCard(props: FindTimeCardProps) {
                   </Pressable>
                 ) : null}
               </View>
-              <View
-                style={[styles.answers, canAnswer ? null : styles.answersOff]}
-              >
+              <View style={styles.answers}>
                 {FIND_TIME_ANSWERS.map((value) => {
                   const held = mine === value;
                   return (
@@ -322,6 +320,9 @@ export function FindTimeCard(props: FindTimeCardProps) {
                       style={({ pressed }) => [
                         styles.answer,
                         held ? { backgroundColor: brand.accentPrimary } : null,
+                        // A closed card keeps the viewer's own answer
+                        // legible, as a sign-up keeps a held slot.
+                        !canAnswer && !held ? styles.answersOff : null,
                         pressed && canAnswer ? styles.pressed : null,
                       ]}
                     >
