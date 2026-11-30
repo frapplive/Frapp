@@ -15,8 +15,6 @@ export const CHAT_HINT_MAX_LENGTH = 1_000;
 export const CHAT_HINT_MAX_AGE_MINUTES = 10;
 /** The most hints one member is read for in an hour. */
 export const CHAT_HINT_HOURLY_MAX = 20;
-/** A hint's proposal waits this long, like any card the member asked for. */
-export const CHAT_HINT_EXPIRY_DAYS = 1;
 
 // Whole weekday names, and the short forms that are not also words ("sat",
 // "sun" and "wed" are).
@@ -40,7 +38,7 @@ const DAY_PATTERNS: readonly RegExp[] = [
 const TIME_PATTERNS: readonly RegExp[] = [
   /\b(?:[01]?\d|2[0-3]):[0-5]\d\s*(?:a\.?m\.?|p\.?m\.?)?(?![\d:])/i,
   /\b(?:0?[1-9]|1[0-2])\s*(?:a\.?m\.?|p\.?m\.?)(?![a-z])/i,
-  /\b(?:at|@)\s*(?:0?[1-9]|1[0-2])\b(?!\s*(?:%|people|members|points|pts|times|of\b))/i,
+  /(?:\bat|@)\s*(?:0?[1-9]|1[0-2])\b(?!\s*(?:%|people|members|points|pts|times|of\b))/i,
   /\b(?:noon|midnight)\b/i,
 ];
 

@@ -9,8 +9,10 @@
  * chapter's recent events, so "we meet tomorrow" can be read as the meeting
  * the chapter already calls "Cabinet Meeting". Those names are labelled as
  * data. The only thing an answer can become is a proposal the member sees
- * under their own message and confirms, so a planted event name can at most
- * suggest a wrong name to the person who reads it.
+ * under their own message and confirms, and the service keeps only its name
+ * and time (and a place or repeat the message itself says), so a planted
+ * event name can at most suggest a wrong name or day to the person who
+ * reads it.
  */
 
 /** The answer for "this message names no event". */
@@ -56,4 +58,16 @@ export function chatHintMessage(
           .slice(0, CHAT_HINT_EVENT_NAMES_MAX)
           .map((name) => `- ${name}`)),
   ].join('\n');
+}
+
+/** What in the source a hint was made from: the message (`dedupe_key`). */
+const CHAT_HINT_KEY_PREFIX = 'chat-hint:';
+
+export function chatHintKey(messageId: string): string {
+  return `${CHAT_HINT_KEY_PREFIX}${messageId}`;
+}
+
+/** Whether a suggestion's key says a chat hint made it. */
+export function isChatHintKey(key: string | null | undefined): boolean {
+  return typeof key === 'string' && key.startsWith(CHAT_HINT_KEY_PREFIX);
 }

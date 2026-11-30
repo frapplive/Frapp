@@ -13,6 +13,8 @@ describe("chatHintGate", () => {
     "lets meet at 7:30",
     "practice 6 PM",
     "lunch at noon",
+    "dinner @ 6",
+    "meet @7",
     "next week works",
   ])("passes %s", (text) => {
     expect(chatHintGate(text)).toBe(true);

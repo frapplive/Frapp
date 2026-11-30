@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ForbiddenException, Inject, Injectable, Logger } from '@nestjs/common';
 import { LanguageModelError } from '#domain/adapters/language-model.interface';
-import {
-  ACT_PROPOSAL_EXPIRY_DAYS,
-  CHAT_HINT_EXPIRY_DAYS,
-} from '@repo/validation';
+import { ACT_PROPOSAL_EXPIRY_DAYS } from '@repo/validation';
 import { aiCatalogEntry } from '#domain/constants/ai-model-catalog';
 import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
 import { localDateIn } from '#domain/utils/zoned-time';
@@ -310,7 +307,6 @@ export class ActService {
   ): Promise<ActOutcome> {
     return this.settle(tool, draft, { ...member, drewOnChat: true }, true, {
       dedupeKey,
-      expiresWithinDays: CHAT_HINT_EXPIRY_DAYS,
     });
   }
 
@@ -319,7 +315,7 @@ export class ActService {
     draft: ActDraft,
     member: ActMember,
     keepEarlier: boolean,
-    keyed: { dedupeKey: string; expiresWithinDays: number } | null = null,
+    keyed: { dedupeKey: string } | null = null,
   ): Promise<ActOutcome> {
     if (draft.status === 'unclear') {
       return { status: 'unclear', action: tool.name, missing: draft.missing };
@@ -361,20 +357,23 @@ export class ActService {
       ],
       // The member is looking at it; a push would tell them what they know.
       notify: [],
-      expiresWithinDays: keyed?.expiresWithinDays ?? ACT_PROPOSAL_EXPIRY_DAYS,
+      expiresWithinDays: ACT_PROPOSAL_EXPIRY_DAYS,
     });
     const suggestion = created[0];
     if (!suggestion) {
       // The kind's own check turned the draft down.
       return { status: 'unclear', action: tool.name, missing: 'request' };
     }
-    // Which action, never what was asked or proposed.
-    this.analytics
-      .track('ai-act-proposed', member.userId, {
-        chapterId: member.chapterId,
-        properties: { action: tool.name, open_notes: draft.notes.length },
-      })
-      .catch(() => undefined);
+    // Which action, never what was asked or proposed. A chat hint is not an
+    // officer's typed request (`ai-act-proposed` in observability.md), so it
+    // is not counted as one.
+    if (!keyed)
+      this.analytics
+        .track('ai-act-proposed', member.userId, {
+          chapterId: member.chapterId,
+          properties: { action: tool.name, open_notes: draft.notes.length },
+        })
+        .catch(() => undefined);
     return {
       status: 'proposed',
       action: tool.name,

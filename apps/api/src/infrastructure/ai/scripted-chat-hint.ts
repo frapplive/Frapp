@@ -27,11 +27,12 @@ export function scriptedChatHint(request: LanguageModelRequest): ScriptedReply {
   const date = dayIn(said, today);
   const start = timeIn(said);
   const known = roles
-    .map((role) =>
-      names.find((name) =>
-        name.toLowerCase().includes(role.toLowerCase().split(' ')[0]),
-      ),
-    )
+    .map((role) => {
+      const word = role.toLowerCase().split(' ')[0];
+      return names.find((name) =>
+        name.toLowerCase().split(/\s+/).includes(word),
+      );
+    })
     .find((name) => name !== undefined);
   const title = known ?? (roles[0] ? `${roles[0]} meeting` : null);
   const isEvent = date !== null && start !== null && title !== null;

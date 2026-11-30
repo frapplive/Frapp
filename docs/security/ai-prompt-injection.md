@@ -429,7 +429,9 @@ which reads a member's own message, just sent, for an event to propose to them a
   sending, so the words were typed by the person the hint is for. Someone else's message is never read.
 - **Chapter text does reach this call,** unlike the acting planner: the names of the chapter's recent
   events the member can see, and the role names the message mentioned, each labelled as data (C1). A
-  hostile event name can at most steer the reading toward a wrong name or day.
+  hostile event name can at most steer the reading toward a wrong name or day: before the draft,
+  `fromTheMessage` drops points, "required" and a description from the answer, and keeps a place or a
+  repeat only when the member's message says one, so nothing else the reading writes reaches the card.
 - **What an answer can become is fixed.** Only `create_event` is offered, drafted by Ask's tool with
   the member's own permissions; any other answer is nothing. The result is a card only the sender can
   open, which they confirm, and confirm re-checks `events:create` (C3, C5). Nothing is posted.

@@ -13,15 +13,17 @@ import { localDateIn } from '#domain/utils/zoned-time';
 import { AiGatewayService } from '../ai/ai-gateway.service';
 import { AiSuggestionService } from '../ai-suggestion.service';
 import { longDate } from '../ask/ask.service';
+import { plainName } from '../ask/agent/tools-chapter/chapter-tool-kit';
 import { ChannelAccessService } from '../channel-access.service';
 import { EventService } from '../event.service';
 import { ActAudienceResolver, type AudienceOptions } from './act-audience';
-import { ActPlanSchema } from './act-prompt';
+import { ActPlanSchema, type ActPlan } from './act-prompt';
 import { ActService, type ActMember } from './act.service';
 import {
   CHAT_HINT_EVENT_NAMES_MAX,
   CHAT_HINT_NO_EVENT,
   CHAT_HINT_PROMPT_VERSION,
+  chatHintKey,
   chatHintMessage,
   chatHintSystem,
 } from './chat-hint-prompt';
@@ -128,40 +130,39 @@ export class ChatHintService {
     });
     const mentioned = mentionedAudience(message.content, options);
     const eventNames = await this.recentEventNames(member, now);
-    const plan = await this.read(
+    const read = await this.read(
       member,
       message.content,
       mentioned,
       eventNames,
       now,
     );
-    if (!plan || plan.action !== 'create_event') return NONE;
+    if (!read || read.action !== 'create_event') return NONE;
+    const plan = fromTheMessage(read, message.content);
 
-    // Who the meeting is for, when the message named a role and nothing
-    // the chapter did before says otherwise: the first draft copies the
-    // latest event of the same name; with none to copy, the mention invites.
-    let draft = await this.act.draftChatHint(member, offer, plan, now);
-    if (
-      draft.status === 'draft' &&
-      mentioned.length > 0 &&
-      readAttendanceFrom(draft.payload) === null
-    ) {
-      const invited = await this.act.draftChatHint(
-        member,
-        offer,
-        {
-          ...plan,
-          invite: {
-            required: mentioned.map((entry) => entry.name),
-            optional: [],
-            not_invited: [],
-            everyone_else: 'not_invited',
-          },
-        },
-        now,
-      );
-      if (invited.status === 'draft') draft = invited;
-    }
+    // Who the meeting is for. An event the chapter already holds under this
+    // name is copied by the draft (its points, and whom it invited). A new
+    // one, from a message that mentioned a role, invites that role, required
+    // (optional for a member who may not make events required), and nobody
+    // else.
+    const known = new Set(eventNames.map(plainName));
+    const isNew = !known.has(plainName(plan.title ?? ''));
+    const draft = await this.act.draftChatHint(
+      member,
+      offer,
+      isNew && mentioned.length > 0
+        ? {
+            ...plan,
+            invite: {
+              required: mentioned.map((entry) => entry.name),
+              optional: [],
+              not_invited: [],
+              everyone_else: 'not_invited',
+            },
+          }
+        : plan,
+      now,
+    );
     if (draft.status !== 'draft') return NONE;
 
     const start = readStart(draft.payload);
@@ -245,7 +246,7 @@ export class ChatHintService {
     for (const event of [...events].sort(
       (a, b) => Date.parse(b.start_time) - Date.parse(a.start_time),
     )) {
-      const key = sameName(event.name);
+      const key = plainName(event.name);
       if (!key || seen.has(key)) continue;
       seen.add(key);
       names.push(event.name);
@@ -327,9 +328,9 @@ export class ChatHintService {
     );
     const roleIds = new Set(mentioned.flatMap((entry) => entry.roleIds));
     const roleNames = mentioned
-      .map((entry) => sameName(entry.name))
+      .map((entry) => plainName(entry.name))
       .filter(Boolean);
-    const wanted = name ? sameName(name) : '';
+    const wanted = name ? plainName(name) : '';
     const matches = nearby.filter((event) => {
       if (
         Math.abs(Date.parse(event.start_time) - start.getTime()) >
@@ -337,9 +338,9 @@ export class ChatHintService {
       ) {
         return false;
       }
-      const theirs = sameName(event.name);
+      const theirs = plainName(event.name);
       if (wanted && theirs && namesOverlap(wanted, theirs)) return true;
-      if (roleNames.some((role) => theirs.includes(role))) return true;
+      if (roleNames.some((role) => holdsWords(theirs, role))) return true;
       return [
         ...(event.required_role_ids ?? []),
         ...(event.optional_role_ids ?? []),
@@ -353,11 +354,6 @@ export class ChatHintService {
       )[0] ?? null
     );
   }
-}
-
-/** What in the source a hint was made from: the message. */
-export function chatHintKey(messageId: string): string {
-  return `chat-hint:${messageId}`;
 }
 
 /** A role or tier the message mentioned, with the role ids it stands for. */
@@ -399,19 +395,46 @@ export function mentionedAudience(
   return found;
 }
 
-/** A name as compared: lower case, letters and digits, single spaces. */
-function sameName(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
+/**
+ * The plan with only what the member's own words can say. The reading is
+ * shown chapter text (event and role names), so every field that could
+ * change what the card does beyond its name and time is taken from the
+ * message or left out: no points, no "required", no description, a place
+ * only when the message says it, and a repeat only when it says one.
+ */
+export function fromTheMessage(plan: ActPlan, message: string): ActPlan {
+  const said = plainName(message);
+  const location =
+    plan.location && said.includes(plainName(plan.location))
+      ? plan.location
+      : null;
+  return {
+    ...plan,
+    people: [],
+    everyone_who_attended: false,
+    event_name: null,
+    amount: null,
+    required: null,
+    details: null,
+    location,
+    repeats: REPEAT_SAID.test(message) ? plan.repeats : null,
+  };
 }
+
+/** Words that say a gathering happens again. */
+const REPEAT_SAID =
+  /\b(?:every|weekly|biweekly|monthly|each (?:week|month)|(?:mon|tues|wednes|thurs|fri|satur|sun)days)\b/i;
 
 /** "cabinet meeting" and "cabinet" are the same gathering; "chapter" and "cabinet" are not. */
 function namesOverlap(a: string, b: string): boolean {
   if (a === b) return true;
   const [short, long] = a.length <= b.length ? [a, b] : [b, a];
-  return short.length >= 4 && ` ${long} `.includes(` ${short} `);
+  return short.length >= 4 && holdsWords(long, short);
+}
+
+/** `name` holds `words` as whole words: "pr" is not in "professional". */
+function holdsWords(name: string, words: string): boolean {
+  return words.length > 0 && ` ${name} `.includes(` ${words} `);
 }
 
 function readStart(payload: unknown): Date | null {
@@ -424,10 +447,4 @@ function readStart(payload: unknown): Date | null {
 function readName(payload: unknown): string | null {
   const value = (payload as { name?: unknown } | null)?.name;
   return typeof value === 'string' ? value : null;
-}
-
-function readAttendanceFrom(payload: unknown): unknown {
-  return (
-    (payload as { attendance_from?: unknown } | null)?.attendance_from ?? null
-  );
 }

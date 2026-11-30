@@ -33054,7 +33054,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChatHintResponseDto"];
                 };
             };
-            /** @description The caller does not hold `ai:use`. */
+            /** @description The caller does not hold `ai:use` and `members:view`. */
             403: {
                 headers: {
                     [name: string]: unknown;

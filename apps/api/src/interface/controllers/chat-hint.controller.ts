@@ -55,7 +55,7 @@ export class ChatHintController {
   })
   @ApiOkResponse({ type: ChatHintResponseDto })
   @ApiForbiddenResponse({
-    description: 'The caller does not hold `ai:use`.',
+    description: 'The caller does not hold `ai:use` and `members:view`.',
   })
   @ApiNotFoundResponse({
     description:
