@@ -69,6 +69,7 @@ import {
 import {
   assertUploadedPathUnder,
   assertUploadRequestAllowed,
+  memberUploadPrefix,
   mintChapterUpload,
 } from './chapter-upload';
 import { NotificationService } from './notification.service';
@@ -493,13 +494,16 @@ export class TaskService {
   }
 
   /**
-   * A signed upload URL for a task photo (#4565), under the chapter's
-   * `tasks/` prefix: the service-hours proof flow, photos only. The same URL
-   * serves a reference photo and a proof photo; the write that attaches it
-   * decides which, and checks the path again there.
+   * A signed upload URL for a task photo (#4565), in the uploader's own
+   * folder of the chapter's `tasks/` prefix (#6337): the service-hours proof
+   * flow, photos only. The same URL serves a reference photo and a proof
+   * photo; the write that attaches it decides which, and checks the path
+   * again there.
    */
   async requestPhotoUploadUrl(input: {
     chapterId: string;
+    /** The uploader; the path is minted in their own folder. */
+    userId: string;
     filename: string;
     contentType: string;
     sizeBytes?: number;
@@ -508,26 +512,34 @@ export class TaskService {
     const ticket = await mintChapterUpload(
       this.storageProvider,
       TASKS_BUCKET,
-      taskPhotoPrefix(input.chapterId),
+      memberUploadPrefix(taskPhotoPrefix(input.chapterId), input.userId),
       input,
     );
     return { signedUrl: ticket.signedUrl, storagePath: ticket.storagePath };
   }
 
-  /** A client-sent photo path, checked like service proof before it is kept. */
+  /**
+   * A client-sent photo path, checked like service proof before it is kept:
+   * in the caller's own folder (#6337), so a member who learns another
+   * member's uploaded but unsaved path can't attach it to a task they can
+   * write, then read it or delete it with that task. Photos saved before
+   * paths had a member folder are held paths, which `checkedPhotoPaths`
+   * keeps without this check.
+   */
   private async assertPhotoPath(
     chapterId: string,
+    userId: string,
     path: string,
     field: string,
   ): Promise<void> {
     await assertUploadedPathUnder(
       this.storageProvider,
       TASKS_BUCKET,
-      taskPhotoPrefix(chapterId),
+      memberUploadPrefix(taskPhotoPrefix(chapterId), userId),
       path,
       {
         field,
-        outsidePrefix: `${field} must be a storage path within the chapter's task photos`,
+        outsidePrefix: `${field} must be a photo you uploaded in this chapter`,
         missing: `${field} does not reference an uploaded photo`,
       },
     );
@@ -540,12 +552,14 @@ export class TaskService {
 
   /**
    * Client-sent photo paths for one kind (#4635): trimmed, duplicates
-   * dropped, at most `TASK_PHOTOS_MAX`, and each checked like service proof.
-   * `held` are paths this task already holds for the kind, which stay without
-   * a second check.
+   * dropped, at most `TASK_PHOTOS_MAX`, and each new one checked like service
+   * proof, as `userId`'s own upload. `held` are paths this task already holds
+   * for the kind, which stay without a second check: they were checked when
+   * saved, may be another officer's upload, and may predate member folders.
    */
   private async checkedPhotoPaths(
     chapterId: string,
+    userId: string,
     paths: string[],
     field: string,
     held: ReadonlySet<string> = new Set(),
@@ -561,7 +575,7 @@ export class TaskService {
     await Promise.all(
       unique
         .filter((path) => !held.has(path))
-        .map((path) => this.assertPhotoPath(chapterId, path, field)),
+        .map((path) => this.assertPhotoPath(chapterId, userId, path, field)),
     );
     return unique;
   }
@@ -1435,6 +1449,7 @@ export class TaskService {
     const subtaskTitles = checkedSubtaskTitles(input.subtasks ?? []);
     const referencePhotos = await this.checkedPhotoPaths(
       input.chapter_id,
+      input.created_by,
       input.reference_photo_paths ?? [],
       'reference_photo_paths',
     );
@@ -2128,6 +2143,7 @@ export class TaskService {
       const heldPaths = new Set(heldReference.map((p) => p.storage_path));
       const wanted = await this.checkedPhotoPaths(
         chapterId,
+        actorId,
         input.reference_photo_paths,
         'reference_photo_paths',
         heldPaths,
@@ -2460,6 +2476,7 @@ export class TaskService {
   ): Promise<TaskView> {
     const proofPhotos = await this.checkedPhotoPaths(
       chapterId,
+      userId,
       completion.proof_photo_paths ?? [],
       'proof_photo_paths',
     );
