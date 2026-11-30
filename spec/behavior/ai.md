@@ -324,7 +324,7 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
   Text appears as it is written, under the folded list of what Frapp did (next bullet).
   The server decides what stands after the model stops, and the checked answer replaces the preview.
   The preview is paced on both apps (`useSmoothText` in `@repo/hooks`, 2026-11-22, Paul: "not smooth"): what arrives is revealed a few words at a time, ending on a whole word, and catches up within about a third of a second, so a reply reads as a steady flow rather than in bursts, as ChatGPT and Claude draw theirs. With Reduce Motion on it is drawn as it arrives.
-- **A working turn shows what the server is really doing** (changed in #4701 by pdcarlson, 2026-11-13: until then it was one of three fixed lines, "Searching your chapter's sources", "Reading what it found" and "Writing", whatever was read, and a turn that ended in a card said "Searching" until the card arrived; changed again in #5427 by pdcarlson, 2026-11-17, Paul's pick of direction A: one line became a list of steps, below).
+- **A working turn shows what the server is really doing** (changed in #4701 by pdcarlson, 2026-11-13: until then it was one of three fixed lines, "Searching your chapter's sources", "Reading what it found" and "Writing", whatever was read, and a turn that ended in a card said "Searching" until the card arrived; changed again in #5427 by pdcarlson, 2026-11-17, Paul's pick of direction A: one line became a list of steps; changed again in #6287 by pdcarlson, 2026-11-30: the list became one line, "Thought for 12 seconds", below).
   Each step is sent when that work starts, and none is shown for work that did not happen. Until #5427 each was one line that replaced the last, in these words:
   - "Searching your chapter's sources" from the moment the question is sent: the index is searched and the question is read for which live records it needs.
     While the member is still answering the AI question ([Consent](#consent)) the turn says nothing, because nothing has been sent.
@@ -338,20 +338,15 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
   - A turn answered through the tool loop (`ASK_AGENT=on`) reads in several steps, and each read sends its own line, a fixed phrase per tool such as "Searching messages" or "Looking at your channels".
     The clients show that line whole in place of "Reading …" (drawn since #4904, 2026-11-13).
 
-  Since #5427 (Paul, 2026-11-17: "we write instead of show") these are not one line but a short list, one row per step, shown as each happens:
-  - **Each read is its own row**, with an icon for what it reads (the kinds are `ASK_STEP_KINDS`; their icons are [`components.md`](../ui/design-system/components.md) §11's), its words, and its state: working, done, nothing found, or could not read.
-    Under a row that ended goes what it found: how many messages and in which channel ("3 messages in #exec-board"), or up to three things it found by name as chips ("Budget 2026"), with a count when it found more.
-    The one-shot path's search is one row ("Searched your chapter's sources", with how many sources), and each live read it picked another; a card being worked out is one row too.
-  - **The server says how each read ended.** A tool-loop read is numbered when it starts (`status` with `call`, and the kind of thing it reads), and a `step` event with the same number says, as soon as that read is back, whether it found anything, how many things and up to three of their names.
+  Since #6287 (Paul, 2026-11-29: "just make it a carrot above and say, thought for X seconds"; it replaced #5427's list of one row per step, his 11-17 pick, once a dozen reads per question made it a wall) the turn shows one small line above where the answer goes ([`components.md`](../ui/design-system/components.md) §11 draws it):
+  - **"Thinking" while it works**, then **how long it thought** ("Thought for 12 seconds"), timed on the client from the question being sent to the answer's first word or its card. If Frapp writes and then reads again, those words were thinking too, and the line says "Thinking" until the answer starts.
+  - **A caret opens what it read**, one row per kind of thing (Minutes, 4 meetings; Conversations, #chapter-agenda; Events, 12 events), the counts of a kind's reads added up. A lookup that only finds where to look (`list_meetings`, `list_channels`) has no row, nor a kind that found nothing, nor a card being worked out; a kind whose every read failed says "Couldn't read this".
+  - **The server says how each read ended**, as it has since #5427. A tool-loop read is numbered when it starts (`status` with `call`, the tool's name and the kind of thing it reads), and a `step` event with the same number says, as soon as that read is back, whether it found anything, how many things and up to three of their names.
     Only what the answer's own source chips would show is named: the title of something the read returned as the asker, so something they can open.
     Chat is named by its channel, after the consent filter, never by its author or its words; a read's arguments (what the model searched for) and the text of what it read are never sent.
     Nothing in a step goes back to the model.
-  - **From the answer's first word the list folds** into one row, "Worked through 6 steps" with the icons of the kinds it read, or a single step's own words ("Read the events calendar"); a tap opens it again.
-    The folded row stays above the finished answer and replaces the past-tense "Read …" line that sat under it from #4702.
-    A turn that read nothing (a greeting answered in Frapp's own words) draws no list.
-  - **Nothing moves under the reader:** the list only grows at its bottom, the end of the thread, and folds before any answer text is under it. If Frapp writes and then reads again, the row stays folded and its count goes up.
-    The rules are one set of functions in `@repo/validation` (`ask-steps.ts`), read by web and the phone.
-    A build from before #5427 skips the `step` event and the new keys and shows its one line as before; a build that does not know a kind draws the plain mark.
+  - A turn that failed, or that no answer was attempted for, shows no line. The rules are one set of functions in `@repo/validation` (`ask-steps.ts`), read by web and the phone.
+    A build from before #5427 skips the `step` event and shows its one line as before; a build from before #6287 still draws the list of steps.
     A turn the member walked away from (the panel closed, or a new question sent) stops at its next wait: nothing more is read, written or kept for it.
 
 - **The answer reads as markdown** (#5429; Paul, 2026-11-17: "We should process the raw markdown? Packages exist for this.").
@@ -382,7 +377,7 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
 > The loop is built, and on everywhere but production since 2026-11-15 (staging is where it is tested). Production answers through it only with `ASK_AGENT=on`, and "How an answer is made" above describes what members get until the one-shot path is deleted.
 > Through the loop, the model is offered the reads this member may use (since 2026-11-13: seven that find and read channels, documents and minutes, #4900, and fifteen that read people, tasks, events, attendance, points, hours and dues, #4901), calls them with arguments, and may read again on what it found: at most six model calls and ten reads a turn, or ten and sixteen, with longer to read and the model working harder, when the member asks Frapp to think harder (`effort: more`, read since 2026-11-13;
 > the button is #4904's).
-> The working turn shows each read as it starts and what it found when it ends (#5427).
+> The working turn says "Thinking", then how long it thought, and opens onto what it read (#5427, #6287).
 > Through the loop a card can also come from what Frapp read (built 2026-11-13, [Asking Frapp to do something](#asking-frapp-to-do-something)).
 > Everything else on this page holds: reads run as the asker, chat only from members who said yes, who is asking is context and never a source, and no answer without a checked source.
 > The rules that changed to allow it are in [`ai-prompt-injection.md` § The tool loop](../../docs/security/ai-prompt-injection.md#the-tool-loop-added-2026-11-13-epic-4898).

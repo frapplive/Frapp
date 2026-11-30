@@ -2,11 +2,13 @@ import { joinNames } from "./ai-copy";
 import { ASK_COPY, type AskStreamEvent } from "./ask";
 
 /**
- * Ask's working state as a short list of steps (#5427, Paul 2026-11-17: "we
- * write instead of show"; `spec/behavior/ai.md` § Frapp Intelligence). Each read Frapp
- * makes is one step with an icon for its kind, a state, and what it found;
- * once the answer starts the list folds into one row. Web and the phone both
- * draw from these functions, so the words and the rules cannot drift.
+ * Ask's working state (`spec/behavior/ai.md` § Frapp Intelligence). The hook
+ * keeps every read Frapp makes as a step (#5427); since #6287 (Paul,
+ * 2026-11-29: "just make it a carrot above and say, thought for X seconds")
+ * they are drawn as one small line above the answer, "Thinking" and then
+ * "Thought for 12 seconds", whose caret opens one short row per kind of
+ * thing read. Web and the phone both draw from these functions, so the words
+ * and the rules cannot drift.
  */
 
 /**
@@ -103,33 +105,11 @@ export interface AskWorkStep {
   found: number | null;
   /** Up to `ASK_STEP_NAMES_MAX` things it found, by name. */
   names: readonly string[];
-}
-
-const PAST: readonly [string, string][] = [
-  ["Searching ", "Searched "],
-  ["Reading ", "Read "],
-  ["Looking at ", "Looked at "],
-  ["Looking up ", "Looked up "],
-  ["Looking through ", "Looked through "],
-  ["Adding up ", "Added up "],
-  ["Opening ", "Opened "],
-  ["Working out ", "Worked out "],
-];
-
-/**
- * A step's words once it is over: "Searching messages" becomes "Searched
- * messages". Words this build has no past tense for stay as they are.
- */
-export function askStepPast(label: string): string {
-  for (const [now, then] of PAST) {
-    if (label.startsWith(now)) return then + label.slice(now.length);
-  }
-  return label;
-}
-
-/** A step's words as it is drawn: present while working, past after. */
-export function askStepLabel(step: AskWorkStep): string {
-  return step.state === "working" ? step.label : askStepPast(step.label);
+  /**
+   * The tool-loop read's name (`list_meetings`), when the server sent it:
+   * what tells a lookup, which gets no row, from a read.
+   */
+  tool?: string;
 }
 
 const SEARCH_KEY = "search";
@@ -201,6 +181,7 @@ export function askStepsOn(
           state: "working",
           found: null,
           names: [],
+          ...(event.tool ? { tool: event.tool } : {}),
         },
       ];
     }
@@ -302,72 +283,141 @@ function plural(n: number, one: string, many: string): string {
 }
 
 /**
- * The line under a step that ended: what it found, in words. Null while it
- * works, and for a step whose names say it all.
- *
- * - A read that failed: "Couldn't read this".
- * - Nothing: "Nothing found".
- * - Chat: how many messages and where ("3 messages in #exec-board").
- * - The search before the one-shot answer: how many sources.
- * - Anything else: how many, when it found more than its chips name.
+ * Reads that only find where to look (which meetings have minutes, which
+ * channels exist). The row for what was then read says it; these get none.
  */
-export function askStepFoundLine(step: AskWorkStep): string | null {
-  if (step.state === "working") return null;
-  if (step.state === "failed") return ASK_COPY.step_failed;
-  if (step.state === "nothing") return ASK_COPY.step_nothing;
-  // Over, but never counted: its words and its tick say it all.
-  if (step.found === null || step.found === 0) return null;
-  if (step.kind === "chat") {
-    const count = plural(step.found, "message", "messages");
-    if (step.names.length === 0) return count;
-    return step.names.length <= 2
-      ? `${count} in ${joinNames(step.names)}`
-      : `${count} in ${step.names.length} channels`;
-  }
-  if (step.key === SEARCH_KEY) return plural(step.found, "source", "sources");
-  if (step.names.length === 0 || step.found > step.names.length) {
-    return `${step.found} found`;
-  }
-  return null;
-}
+const LOOKUPS: ReadonlySet<string> = new Set([
+  "list_meetings",
+  "list_channels",
+]);
 
-/** The names a step shows as chips. Chat says where in its line instead. */
-export function askStepChips(step: AskWorkStep): readonly string[] {
-  if (step.state !== "done" || step.kind === "chat") return [];
-  return step.names;
+/** A kind's name in its row, and what it counts, one and many. */
+const KIND_ROWS: Readonly<
+  Record<AskStepKind, { title: string; one: string; many: string }>
+> = {
+  chat: { title: "Conversations", one: "message", many: "messages" },
+  channels: { title: "Channels", one: "channel", many: "channels" },
+  records: { title: "Search", one: "result", many: "results" },
+  document: { title: "Documents", one: "document", many: "documents" },
+  minutes: { title: "Minutes", one: "meeting", many: "meetings" },
+  events: { title: "Events", one: "event", many: "events" },
+  attendance: { title: "Attendance", one: "event", many: "events" },
+  people: { title: "Members", one: "member", many: "members" },
+  tasks: { title: "Tasks", one: "task", many: "tasks" },
+  points: { title: "Points", one: "entry", many: "entries" },
+  dues: { title: "Dues", one: "entry", many: "entries" },
+  hours: { title: "Service hours", one: "entry", many: "entries" },
+  backwork: { title: "Backwork", one: "file", many: "files" },
+  other: { title: "Other", one: "result", many: "results" },
+};
+
+/** One row under the caret: a kind of thing Frapp read, and how much of it. */
+export interface AskReadRow {
+  kind: AskStepKind;
+  /** "Minutes". */
+  title: string;
+  /**
+   * "4 meetings", "#exec-board", or "Couldn't read this" when every read of
+   * the kind failed. Null while it is still reading, or when the server never
+   * counted (the one-shot path's live reads).
+   */
+  detail: string | null;
+  /** Every read of this kind failed: the row is drawn quieter. */
+  failed: boolean;
 }
 
 /**
- * The folded row's words once the answer has started: a single step is its
- * own words in the past tense; more read "Worked through 6 steps".
+ * What the caret opens: one row per kind of thing read, first read first.
+ * No row for a lookup, for a card being worked out, or for a kind where
+ * every read found nothing; a kind still being read shows with no count.
  */
-export function askStepsSummary(steps: readonly AskWorkStep[]): string {
-  if (steps.length === 1) return askStepLabel(steps[0] as AskWorkStep);
-  return `Worked through ${steps.length} steps`;
+export function askReadRows(steps: readonly AskWorkStep[]): AskReadRow[] {
+  const byKind = new Map<AskStepKind, AskWorkStep[]>();
+  for (const step of steps) {
+    if (step.key === PROPOSE_KEY) continue;
+    if (step.kind === "channels") continue;
+    if (step.tool !== undefined && LOOKUPS.has(step.tool)) continue;
+    byKind.set(step.kind, [...(byKind.get(step.kind) ?? []), step]);
+  }
+  const rows: AskReadRow[] = [];
+  for (const [kind, reads] of byKind) {
+    const { title, one, many } = KIND_ROWS[kind];
+    const found = reads.filter((step) => step.state === "done");
+    const working = reads.some((step) => step.state === "working");
+    if (found.length === 0 && !working) {
+      if (reads.some((step) => step.state === "failed")) {
+        rows.push({ kind, title, detail: ASK_COPY.step_failed, failed: true });
+      }
+      continue;
+    }
+    const counted = found.filter((step) => step.found !== null);
+    const total = counted.reduce((sum, step) => sum + (step.found ?? 0), 0);
+    let detail: string | null = null;
+    if (kind === "chat") {
+      const channels = [...new Set(found.flatMap((step) => step.names))];
+      detail =
+        channels.length === 0
+          ? total > 0
+            ? plural(total, one, many)
+            : null
+          : channels.length <= 2
+            ? joinNames(channels)
+            : plural(channels.length, "channel", "channels");
+    } else if (total > 0) {
+      detail = plural(total, one, many);
+    }
+    rows.push({ kind, title, detail, failed: false });
+  }
+  return rows;
 }
 
-/** What a screen reader hears for one step: its words, its state, what it found. */
-export function askStepSpoken(step: AskWorkStep): string {
-  const state =
-    step.state === "working"
-      ? "in progress"
-      : step.state === "failed"
-        ? "failed"
-        : "done";
-  return [
-    askStepLabel(step),
-    state,
-    askStepFoundLine(step),
-    askStepChips(step).join(", ") || null,
-  ]
-    .filter(Boolean)
-    .join(", ");
+/**
+ * How long Frapp thought, written out: "Thought for 12 seconds", "Thought
+ * for 1 minute 5 seconds", "Thought for 2 minutes". Never under a second.
+ */
+export function askThoughtFor(ms: number): string {
+  const seconds = Math.max(1, Math.round(ms / 1000));
+  if (seconds < 60)
+    return `Thought for ${plural(seconds, "second", "seconds")}`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  const words = plural(minutes, "minute", "minutes");
+  return rest === 0
+    ? `Thought for ${words}`
+    : `Thought for ${words} ${plural(rest, "second", "seconds")}`;
 }
 
-/** The distinct kinds of a turn's steps, first seen first, for the folded row's icons. */
-export function askStepKinds(
-  steps: readonly AskWorkStep[],
-  max = 4,
-): AskStepKind[] {
-  return [...new Set(steps.map((step) => step.kind))].slice(0, max);
+/** What the thinking line reads from a turn: the hook's `AskExchange` fits. */
+export interface AskThinkingTurn {
+  phase: "working" | "done" | "failed";
+  /** Null while the question is not sent yet (the AI question is open). */
+  step?: string | null;
+  thoughtMs?: number | undefined;
+  answer: { status: string } | null;
+}
+
+/**
+ * The line above the answer, or null for none: "Thinking" while Frapp works
+ * and has not begun its answer, then how long it thought. A turn that
+ * failed, or that no answer was attempted for (AI off, consent not given),
+ * has no line: there was no thinking to tell. Nor has one whose question
+ * is not sent yet.
+ */
+export function askThinkingLine(
+  turn: AskThinkingTurn,
+): { words: string; thinking: boolean } | null {
+  if (turn.phase === "failed" || turn.answer?.status === "unavailable") {
+    return null;
+  }
+  if (turn.thoughtMs !== undefined) {
+    return { words: askThoughtFor(turn.thoughtMs), thinking: false };
+  }
+  return turn.phase === "working" && turn.step !== null
+    ? { words: ASK_COPY.thinking, thinking: true }
+    : null;
+}
+
+/** What a screen reader hears for one row: "Minutes, 4 meetings". */
+export function askReadRowSpoken(row: AskReadRow): string {
+  return row.detail ? `${row.title}, ${row.detail}` : row.title;
 }
