@@ -64,7 +64,7 @@ The outbox carries `chapterId` and drafts do not, which is not an oversight eith
 
 ## Shell cache
 
-The web dashboard's shell cache ([`apps/web/lib/shell-cache/`](../../../apps/web/lib/shell-cache/shell-cache.ts), #5049, approved by Paul on 2026-11-26) lets a revisit draw the member, the chapter, the nav and the Calendar from the last answers while the live reads are out. The phone keeps the roster and the Calendar's events the same way, read and never seeded, under the same rules for keying, writes and builds (the "Shell rows (mobile)" row above, #6061 step 4); the rest of this section describes web's.
+The web dashboard's shell cache ([`apps/web/lib/shell-cache/`](../../../apps/web/lib/shell-cache/shell-cache.ts), #5049, approved by Paul on 2026-11-26) lets a revisit draw the member, the chapter, the nav, the Calendar and Activity from the last answers while the live reads are out. The phone keeps the roster and the Calendar's events the same way, read and never seeded, under the same rules for keying, writes and builds (the "Shell rows (mobile)" row above, #6061 step 4); the rest of this section describes web's.
 
 - **Read, never seeded.** `ShellCacheSync` reads one scope's rows once and offers them (`useShellCached`) to the surfaces that draw from them, each only while its own live read is in flight:
   - the account row: the member's name and photo (`useShellIdentity`), offline included, never over a failed read;
@@ -72,13 +72,14 @@ The web dashboard's shell cache ([`apps/web/lib/shell-cache/`](../../../apps/web
   - the chapter head: the chapter's name and mark;
   - members' names everywhere `useMemberDisplayNames` reads them, chat included: the roster (`CachedRosterProvider` in `@repo/hooks`);
   - the Calendar's list: the events. The address's event and its `edit=1` and `excuse=1`, the page's reopen and its New intent all wait on the live answer.
+  - Activity's lists ([#6131](https://github.com/pdcarlson/Frapp/issues/6131)). They are drawn inert (`inert`, `aria-busy`) until the live answer lands and the viewer is known: no row opens, and the address's `item=` neither opens its row nor is called gone. Marking read and the snooze wake read only the live answer. With a kept copy the page stays drawn while the viewer loads, rather than going back to the skeleton.
 
   Nothing goes into the query cache. A seeded answer reads as a live one to everything else, and #5049's review found three readers that would have acted on a week-old answer: the no-access redirect, the billing redirect and `/join`'s "already in" check. A module gate or a one-time reopen is the same hazard, so a surface opts in only where it draws.
 
-- **What it keeps.** The roster (names, photos, role colours), the member's permissions in this chapter, the chapter's name, logo, branding and module switches (not its billing state), the events list cut to what the list draws (name, place, times, series and who it's for), and the member's own name and photo.
+- **What it keeps.** The roster (names, photos, role colours), the member's permissions in this chapter, the chapter's name, logo, branding and module switches (not its billing state), the events list cut to what the list draws (name, place, times, series and who it's for), Activity cut to the member's own lists (`keptActivity`: tasks to do and to confirm, coming up, minutes, what they made, the week and the counts), and the member's own name and photo.
 - **What it leaves out.**
   - `["user","me"]` (its readers take a whole profile, and Profile's form starts from it).
-  - Activity: its answer carries chat text (poll messages, reminder previews), and its page is held by another open PR; it follows in [#6131](https://github.com/pdcarlson/Frapp/issues/6131).
+  - From Activity, every row that carries chat text or another member's own words: polls (each holds a whole chat message), reminders (the message's text), links (URLs and titles posted in chat, DMs included), chat cards, requests for more time (the reason and the AI's note) and hours to approve (the entry's description). Each is kept as an empty list, not marked unavailable, and arrives with the live answer. `keptActivity` is an allowlist, so a field the answer gains later isn't kept until someone adds it.
   - An event's notes, agenda, description, attachments and check-in zone: the list never draws them, and the detail sheet loads its own copy.
   - Anything about money, anybody else's contact details, and messages (chat has its first-chunk cache).
   - The logo and photo URLs are short-lived signed URLs (an hour): the chapter's logo, the member's own photo, and every roster member's photo. One that has expired fails to load and the mark or initials show until the live answer replaces it.

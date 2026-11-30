@@ -33,6 +33,7 @@ import {
   type SubscriptionGate,
 } from "@/components/shared/subscription-gate";
 import { PageActions, PageViews } from "@/components/layout/page-actions";
+import { useShellCached } from "@/lib/shell-cache/shell-cache-sync";
 import { ViewLabels } from "@/components/shared/view-labels";
 import { TasksBoard } from "@/components/tasks/tasks-board";
 import { SectionLabel } from "@/components/shared/section-label";
@@ -1096,6 +1097,8 @@ const ACTIVITY_ADDRESS = [A.view, A.item, A.task, A.group, A.posting] as const;
 /** `view=archive`: the Archive in place of the page (#5127). */
 const ARCHIVE_VIEW = "archive";
 
+type ActivityAnswer = NonNullable<ReturnType<typeof useActivity>["data"]>;
+
 function AddressedActivityPage() {
   const activity = useActivity();
   /*
@@ -1114,6 +1117,21 @@ function AddressedActivityPage() {
   const { isOffline } = useNetwork();
   const { userId, isLoading: userLoading } = useFrappUser();
   const chapterId = useActiveChapterId();
+  /*
+    The lists this browser last saw for this member and chapter, drawn while
+    the read is out (#6131), cut to the member's own rows: nothing that carries
+    chat text was kept (`keptActivity`). Only drawing reads `data`. The kept
+    lists are inert until the live answer lands, and everything that acts or
+    decides (marking read, the snooze wake, the row `item=` names, a dead
+    address) reads `activity.data`, so nothing acts on a kept copy.
+  */
+  const kept = useShellCached<ActivityAnswer>("activity");
+  const fromKept = activity.isPending && !isOffline && kept !== null;
+  const data: ActivityAnswer | undefined =
+    activity.data ?? (fromKept ? (kept ?? undefined) : undefined);
+  // Held until the viewer is known, as the skeleton was (the panel a row
+  // opens draws for the viewer), and until the live answer is in.
+  const settling = fromKept || (userLoading && !isOffline);
   const queryClient = useQueryClient();
   const isModuleEnabled = useChapterModuleGate();
   const tasksOn = isModuleEnabled?.("tasks") ?? true;
@@ -1136,8 +1154,8 @@ function AddressedActivityPage() {
   const everyoneOffered = useEveryoneOffered(tasksOn);
   const view: ActivityView = everyoneOffered ? viewPick : "mine";
   const summary = useMemo(
-    () => (activity.data ? activityWeekSummary(activity.data, now) : null),
-    [activity.data, now],
+    () => (data ? activityWeekSummary(data, now) : null),
+    [data, now],
   );
   // The week line picked on this visit. Never stored: the page opens on
   // everything. A line that has left the card (its module turned off, or
@@ -1167,17 +1185,14 @@ function AddressedActivityPage() {
   const { events: onNow } = useEventsOnNow();
   const visible = useMemo(
     () =>
-      activity.data
-        ? withoutEvents(
-            activityAwake(activity.data, now),
-            nowCardEventIds(onNow),
-          )
+      data
+        ? withoutEvents(activityAwake(data, now), nowCardEventIds(onNow))
         : undefined,
-    [activity.data, now, onNow],
+    [data, now, onNow],
   );
   const snoozedRows = useMemo(
-    () => (activity.data ? activitySnoozedRows(activity.data, now) : []),
-    [activity.data, now],
+    () => (data ? activitySnoozedRows(data, now) : []),
+    [data, now],
   );
   const snoozeActions = useActivitySnoozeActions();
   // A read when the soonest snooze ends, for its dot and the badge.
@@ -1219,6 +1234,8 @@ function AddressedActivityPage() {
   // doesn't, and neither does acting on the item elsewhere in Frapp.
   const { markRead } = useActivityUnread(activity.data);
   const openFromList = (row: ActivityRow) => {
+    // A kept row is drawn, not opened (the lists are inert besides).
+    if (settling) return;
     // A link opens in a new tab, a sign-up, form or reminder in chat, a
     // task for everyone on the Tasks board, and minutes on their own page
     // (#5949): no panel.
@@ -1322,14 +1339,10 @@ function AddressedActivityPage() {
     can("tasks:manage", permissions.data?.permissions);
   const review = useMemo(
     () =>
-      visible && activity.data
-        ? activityReview(
-            visible,
-            { canConfirmTasks, served: activity.data },
-            now,
-          )
+      visible && data
+        ? activityReview(visible, { canConfirmTasks, served: data }, now)
         : null,
-    [visible, activity.data, canConfirmTasks, now],
+    [visible, data, canConfirmTasks, now],
   );
   // What the member made, and the links posted for them, in order.
   const groups = useMemo(
@@ -1360,7 +1373,8 @@ function AddressedActivityPage() {
     enabled: showArchive && itemParam !== null,
   });
   const listedRow = useMemo(() => {
-    if (itemParam === null) return undefined;
+    // A kept row never opens: its panel would act on a week-old copy.
+    if (itemParam === null || settling) return undefined;
     const match = (row: ActivityRow) => row.key === itemParam;
     const shown = [
       ...(agenda?.rows ?? []),
@@ -1387,6 +1401,7 @@ function AddressedActivityPage() {
     groups,
     snoozedRows,
     itemParam,
+    settling,
     activity.data,
     now,
     showArchive,
@@ -1394,7 +1409,7 @@ function AddressedActivityPage() {
     userId,
   ]);
   const openRow =
-    itemParam === null
+    itemParam === null || settling
       ? null
       : (listedRow ?? (opened?.key === itemParam ? opened : null));
   // A row the address names that the read doesn't hold, and this page didn't
@@ -1404,7 +1419,8 @@ function AddressedActivityPage() {
   const deadItem = useDeadAddressParam(
     A.item,
     itemParam,
-    activity.data !== undefined &&
+    !settling &&
+      activity.data !== undefined &&
       (!showArchive || archiveRead.data !== undefined) &&
       itemParam !== null &&
       openRow === null,
@@ -1482,7 +1498,13 @@ function AddressedActivityPage() {
   // panel a row opens draws for the viewer.
   // Now has its own read (#5777): a meeting on stays at the top while the
   // page's read loads or fails.
-  if (activity.isPending || (userLoading && !isOffline)) {
+  // Nothing to draw yet (no answer, and none kept), or the viewer is still
+  // out on a first visit. With a kept copy the page stays drawn, inert,
+  // rather than going back to the skeleton when the answer beats the viewer.
+  if (
+    (data === undefined && activity.isPending) ||
+    (userLoading && !isOffline && kept === null)
+  ) {
     return (
       <>
         {params}
@@ -1498,7 +1520,7 @@ function AddressedActivityPage() {
   // Only with nothing to show: a refetch that fails (this page refetches after
   // every action) keeps the list it already has rather than replacing it, and
   // the open panel with it, by an error page. The same guard as the task board.
-  if (activity.isError && !activity.data) {
+  if (activity.isError && !data) {
     return (
       <>
         {params}
@@ -1649,12 +1671,19 @@ function AddressedActivityPage() {
               ) : null}
               <NowCard />
               {mineTasks}
-              {arrangement.shown.map((key) => (
-                <Fragment key={key}>{cards[key]}</Fragment>
-              ))}
-              {snoozedRows.length > 0 ? (
-                <SnoozedSection rows={snoozedRows} kit={kit} />
-              ) : null}
+              {/* Kept or not yet the viewer's: drawn, not acted on. */}
+              <div
+                className="space-y-8"
+                inert={settling}
+                aria-busy={settling || undefined}
+              >
+                {arrangement.shown.map((key) => (
+                  <Fragment key={key}>{cards[key]}</Fragment>
+                ))}
+                {snoozedRows.length > 0 ? (
+                  <SnoozedSection rows={snoozedRows} kit={kit} />
+                ) : null}
+              </div>
               {/* What is finished left the page; it is one press away (#5127). */}
               <Button
                 type="button"
