@@ -127,7 +127,7 @@ const CHANNELS = [
     member_ids: [],
     is_read_only: true,
   },
-  // Not read-only, but the caller may not post — the alumni case. The two
+  // Not read-only, but the server says the caller may not post. The two
   // fields disagree here, which is exactly what makes this fixture worth
   // having: a gate on either one alone passes one of the two channels above
   // and fails this.
@@ -4267,7 +4267,7 @@ describe("ChatShell reply-with-quote (#489)", () => {
   it("offers Reply in a channel with a who-can-post list to a poster", async () => {
     // #3722: a quote reply is a post, so whoever may post may quote, in
     // #announcements too. The fixture leaves `can_post` unset, which reads as
-    // allowed; the alumni fixture below covers `can_post: false`.
+    // allowed; the not-postable fixture below covers `can_post: false`.
     withMessages([ROOT]);
     render(<ChatShell initialChannelId="chan-announcements" />);
 
@@ -4458,12 +4458,11 @@ describe("ChatShell reply-with-quote (#489)", () => {
     expect(screen.getByTestId("composer-reply-to")).toHaveTextContent("msg-1");
   });
 
-  it("offers no Reply control to a member who cannot post here (alumni)", async () => {
-    // `can_post` comes back false for TWO reasons, and read-only is only one:
-    // the other is the alumni lifecycle restriction. An alumnus in an ordinary
-    // PUBLIC channel gets `is_read_only: false` + `can_post: false`, so the
-    // composer renders an explanation paragraph and no editor — a Reply chip
-    // there would stage into a strip that can never appear.
+  it("offers no Reply control to a member who cannot post here", async () => {
+    // `can_post` is the server's answer, and `is_read_only` alone can't stand
+    // in for it: with `is_read_only: false` + `can_post: false` the composer
+    // renders an explanation paragraph and no editor, so a Reply chip there
+    // would stage into a strip that can never appear.
     withMessages([ROOT]);
     render(<ChatShell initialChannelId="chan-alumni-readable" />);
 

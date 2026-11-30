@@ -119,7 +119,7 @@ export const SystemPermissions = {
   CHAPTER_CONFIG_MANAGE: 'chapter-config:manage',
 
   // Held by the Alumni role. Marked a ROLE_GATED channel alumni could post in
-  // until #3722; chat reads the channel's lists now (`isAlumniPostableChannel`).
+  // until #3722; chat no longer reads it (a channel's lists decide, #4286).
   // `ALUMNI_CHANNEL_PERMISSION` in `@repo/validation` owns the value.
   ALUMNI_POST: ALUMNI_CHANNEL_PERMISSION,
 
@@ -186,10 +186,10 @@ export const SystemRoleKeys = {
 /**
  * Seeded *display name* of the Alumni system role.
  *
- * Alumni are a read-mostly lifecycle state rather than a permission level, so
- * the restrictions the spec places on them (no points, no event check-in, no
- * study hours, no posting outside `#alumni` / DMs) are resolved by role
- * identity rather than by a permission string. See `spec/behavior/alumni.md`.
+ * Alumni are a lifecycle state rather than a permission level, so the
+ * restrictions the spec places on them (no points, no event check-in, no
+ * study hours) are resolved by role identity rather than by a permission
+ * string. See `spec/behavior/alumni.md`.
  *
  * This is the name the role is *created* with only. Do not resolve the Alumni
  * role by it — use {@link SystemRoleKeys.ALUMNI} against `roles.system_key`,
@@ -523,8 +523,7 @@ export type SeededChannelAccess = {
  *
  * No `#chapter-audit` since 2026-11-21: the record of officer changes is the
  * Logs page in Chapter settings, which reads `chapter_audit_log` itself.
- * - `#alumni`: every starting tier and the Alumni role read and post, which
- *   is what lets alumni post there (`spec/behavior/alumni.md`).
+ * - `#alumni`: every starting tier and the Alumni role read and post.
  *
  * `description` is the line the channel header shows beside the name and the
  * channel start repeats ("Welcome to #general"). Officers edit it in Chat

@@ -3,7 +3,6 @@ import {
   canAccessChannel,
   channelAllowsThreads,
   MEMBER_ACCESS_HOLDER,
-  isAlumniPostableChannel,
   EMPTY_ACCESS_HOLDER,
   listsNameGroups,
   type ChannelAccessHolder,
@@ -102,21 +101,13 @@ describe('accessHolderFromRoles', () => {
     ]);
   });
 
-  // A channel that names the Alumni role's tier is alumni-writable too
-  // (`isAlumniPostableChannel`), so the tier is one of the alumni entries.
+  // Task audiences leave out a holder of the Alumni role or its tier.
   it("counts the Alumni role's tier as an alumni entry", () => {
     const alumniTier = '00000000-0000-4000-8000-00000000a1a1';
     const holder = holding({ ...roles.alumni, tier_id: alumniTier });
     expect([...(holder.alumniEntries ?? [])].sort()).toEqual(
       [`role:${ALUMNI}`, `tier:${alumniTier}`].sort(),
     );
-    expect(
-      check(
-        channel({ type: 'ROLE_GATED', who_can_see: [`tier:${alumniTier}`] }),
-        holder,
-        'post',
-      ),
-    ).toBe(true);
   });
 });
 
@@ -433,102 +424,44 @@ describe('canAccessChannel', () => {
     });
   });
 
-  describe('the Alumni rule', () => {
-    const alumniChannel = channel({
-      type: 'ROLE_GATED',
-      who_can_see: [`tier:${MEMBERS_TIER}`, `role:${ALUMNI}`],
-    });
-
-    it('lets alumni read where they can see, but not post in #general', () => {
+  // Until 2026-11-30 a hidden rule let alumni post only in DMs and channels
+  // naming them, so a grad read every open channel and posted in none, and no
+  // setting said so. Paul picked "the channel's settings decide": holding the
+  // Alumni role changes nothing here.
+  describe('alumni (no rule of their own)', () => {
+    it('lets alumni post and thread wherever they can see and the lists allow', () => {
       expect(check(channel(), holding(roles.alumni))).toBe(true);
-      expect(check(channel(), holding(roles.alumni), 'post')).toBe(false);
-      expect(check(channel(), holding(roles.alumni), 'thread')).toBe(false);
-    });
-
-    it('lets alumni post where who can see names them and anyone who sees may post', () => {
-      expect(check(alumniChannel, holding(roles.alumni), 'post')).toBe(true);
-    });
-
-    it('lets alumni post where who can post names them', () => {
-      const alumniAnnouncements = channel({
-        who_can_post: [`role:${ALUMNI}`],
-      });
-      expect(check(alumniAnnouncements, holding(roles.alumni), 'post')).toBe(
-        true,
-      );
-    });
-
-    it('refuses alumni where who can post leaves them out, even if who can see names them', () => {
-      const readOnlyForAlumni = channel({
-        ...alumniChannel,
-        who_can_post: [`tier:${MEMBERS_TIER}`],
-      });
-      expect(check(readOnlyForAlumni, holding(roles.alumni))).toBe(true);
-      expect(check(readOnlyForAlumni, holding(roles.alumni), 'post')).toBe(
-        false,
-      );
-    });
-
-    it('applies to an alumnus who also holds an active role', () => {
+      expect(check(channel(), holding(roles.alumni), 'post')).toBe(true);
+      expect(check(channel(), holding(roles.alumni), 'thread')).toBe(true);
       expect(
         check(channel(), holding(roles.alumni, roles.brother), 'post'),
-      ).toBe(false);
+      ).toBe(true);
     });
 
-    it('lets alumni post in DMs and group DMs, not in a private channel', () => {
-      const members = { member_ids: ['user-1'] };
+    it('refuses alumni only where the channel says so', () => {
+      const membersOnlyPosting = channel({
+        who_can_post: [`tier:${MEMBERS_TIER}`],
+      });
+      expect(check(membersOnlyPosting, holding(roles.alumni))).toBe(true);
+      expect(check(membersOnlyPosting, holding(roles.alumni), 'post')).toBe(
+        false,
+      );
+      const membersOnly = channel({
+        type: 'ROLE_GATED',
+        who_can_see: [`tier:${MEMBERS_TIER}`],
+      });
+      expect(check(membersOnly, holding(roles.alumni))).toBe(false);
+    });
+
+    it('lets alumni post in a private channel they are in', () => {
       expect(
         check(
-          channel({ type: 'DM', ...members }),
+          channel({ type: 'PRIVATE', member_ids: ['user-1'] }),
           holding(roles.alumni),
           'post',
         ),
       ).toBe(true);
-      expect(
-        check(
-          channel({ type: 'GROUP_DM', ...members }),
-          holding(roles.alumni),
-          'post',
-        ),
-      ).toBe(true);
-      expect(
-        check(
-          channel({ type: 'PRIVATE', ...members }),
-          holding(roles.alumni),
-          'post',
-        ),
-      ).toBe(false);
     });
-
-    it('exempts votes', () => {
-      expect(check(channel(), holding(roles.alumni), 'vote')).toBe(true);
-    });
-
-    it('lets the wildcard bypass it', () => {
-      expect(
-        check(channel(), holding(roles.alumni, roles.president), 'post'),
-      ).toBe(true);
-    });
-  });
-});
-
-describe('isAlumniPostableChannel', () => {
-  const alumni = new Set([`role:${ALUMNI}`]);
-
-  it('reads who can post first, then who can see', () => {
-    expect(
-      isAlumniPostableChannel(
-        channel({ who_can_see: [`role:${ALUMNI}`], who_can_post: [] }),
-        alumni,
-      ),
-    ).toBe(false);
-    expect(
-      isAlumniPostableChannel(
-        channel({ who_can_see: [`role:${ALUMNI}`] }),
-        alumni,
-      ),
-    ).toBe(true);
-    expect(isAlumniPostableChannel(channel(), alumni)).toBe(false);
   });
 });
 

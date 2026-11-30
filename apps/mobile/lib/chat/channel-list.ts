@@ -82,7 +82,7 @@ export interface ChannelSummary {
   who_can_post?: string[] | null;
   /**
    * Whether the caller may post here (`ChatChannel.can_post`, which folds in
-   * read-only, the Alumni rule and the audit log). Present only when the row
+   * the who-can-post list, an archived group DM and the audit log). Present only when the row
    * says a boolean, so an older API's row reads as before; the Forward picker
    * (#4864) offers a row unless this is `false`.
    */
@@ -276,12 +276,9 @@ export function selectPostCapability(data: unknown): ChannelPostCapability {
  * may. Copy: `spec/ui/design-system/writing.md` § Chat.
  *
  * Archived comes first, as it does in `canAccessChannel`: it refuses every
- * post, so neither of the other two explains it, and a frozen Group DM shown
- * the alumni sentence was #2199. Read-only and the alumni rule overlap: an
- * alumnus in a channel with a who-can-post list is shown the read-only
- * sentence, which `isReadOnly` can't tell apart (#3074). Since #3722 that
- * includes a members-only channel the Alumni role reads, whose list leaves
- * Alumni out.
+ * post, so the read-only sentence doesn't explain it (#2199). Every other
+ * refusal is a who-can-post list that leaves the caller out. Alumni have no
+ * rule of their own since 2026-11-30: the channel's lists decide for them.
  */
 export function postRefusalHint(
   capability: ChannelPostCapability,
@@ -290,9 +287,7 @@ export function postRefusalHint(
   if (capability.isArchived) {
     return "This conversation is archived because everyone else left. You can still read it.";
   }
-  return capability.isReadOnly
-    ? "This channel is read-only for your role."
-    : "Alumni can read this channel but not post. Alumni may post in #alumni and direct messages.";
+  return "This channel is read-only for your role.";
 }
 
 /**

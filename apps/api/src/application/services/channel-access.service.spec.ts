@@ -618,9 +618,9 @@ describe('ChannelAccessService', () => {
     });
   });
 
-  // Alumni are read-mostly (spec/behavior/alumni.md): full read access, but
-  // writes only in direct conversations and channels whose lists name the
-  // Alumni role.
+  // Alumni have no chat rule of their own since 2026-11-30
+  // (spec/behavior/alumni.md): a channel's who can see and who can post
+  // decide what they read and post, as for any member.
   describe('assertChannelAccess — Alumni posting', () => {
     // The shape the seeder persists (#3722): the Alumni role on who can see,
     // and anyone who can see may post.
@@ -633,7 +633,7 @@ describe('ChannelAccessService', () => {
     };
 
     // FRA-321's shape: a channel alumni can see but whose who-can-post list
-    // leaves them out. Seeing it must not make it alumni-postable.
+    // leaves them out. Seeing it must not let them post.
     const execChannel: ChatChannel = {
       ...publicChannel,
       id: 'ch-exec',
@@ -664,32 +664,31 @@ describe('ChannelAccessService', () => {
       ).resolves.toBe(publicChannel);
     });
 
-    it('denies an alumni member posting in an operational PUBLIC channel', async () => {
+    // A chapter's report (2026-11-30): a grad read every open channel and
+    // could post in none, though the channel's settings said everyone may post.
+    it('lets an alumni member post in an open PUBLIC channel', async () => {
       mockChannelRepo.findById.mockResolvedValue(publicChannel);
 
       await expect(
         service.assertChannelAccess('ch-public', 'chap-1', 'user-1', 'post'),
-      ).rejects.toThrow(ForbiddenException);
+      ).resolves.toBe(publicChannel);
     });
 
-    it('denies an alumni member replying in a thread in an operational channel (#3785)', async () => {
+    it('lets an alumni member reply in a thread in an open channel (#3785)', async () => {
       mockChannelRepo.findById.mockResolvedValue(publicChannel);
 
       await expect(
         service.assertChannelAccess('ch-1', 'chap-1', 'user-1', 'thread'),
-      ).rejects.toThrow(ForbiddenException);
-      expect(mockRbac.getChannelAccessHolder).toHaveBeenCalled();
+      ).resolves.toBe(publicChannel);
     });
 
-    it('denies an alumni member posting in a PRIVATE channel they belong to', async () => {
-      mockChannelRepo.findById.mockResolvedValue({
-        ...privateChannel,
-        member_ids: ['user-1'],
-      });
+    it('lets an alumni member post in a PRIVATE channel they belong to', async () => {
+      const own = { ...privateChannel, member_ids: ['user-1'] };
+      mockChannelRepo.findById.mockResolvedValue(own);
 
       await expect(
         service.assertChannelAccess('ch-private', 'chap-1', 'user-1', 'post'),
-      ).rejects.toThrow(ForbiddenException);
+      ).resolves.toBe(own);
     });
 
     it('allows an alumni member to post in the seeded #alumni channel', async () => {
@@ -700,9 +699,8 @@ describe('ChannelAccessService', () => {
       ).resolves.toBe(alumniChannel);
     });
 
-    // FRA-321: the vulnerability was a channel alumni could see becoming
-    // alumni-postable for that alone. Who can post decides, and it leaves
-    // them out here.
+    // FRA-321: a channel alumni can see whose who-can-post list leaves them
+    // out stays closed to their posts. Who can post decides.
     it('denies an alumni member posting where who can post leaves them out', async () => {
       mockChannelRepo.findById.mockResolvedValue(execChannel);
 
@@ -748,20 +746,11 @@ describe('ChannelAccessService', () => {
       ).resolves.toBe(publicChannel);
     });
 
-    it('lets an alumnus read a channel they cannot post in', async () => {
-      mockChannelRepo.findById.mockResolvedValue(publicChannel);
-
-      await expect(
-        service.assertChannelAccess('ch-public', 'chap-1', 'user-1', 'read'),
-      ).resolves.toBe(publicChannel);
-    });
-
     // Regression guard: without asserting the ARGUMENTS, the lookup can be
-    // silently mis-wired (wrong chapter, wrong role ids) so every alumni
-    // resolves to "not alumni" — disabling the whole restriction while the
-    // suite stays green. Mutation-tested: this is the test that catches it.
-    it("resolves the alumni role against the caller's own chapter and roles", async () => {
-      mockChannelRepo.findById.mockResolvedValue(publicChannel);
+    // silently mis-wired (wrong chapter, wrong role ids) so every list
+    // decides on the wrong roles while the suite stays green.
+    it('resolves what the caller holds against their own chapter and roles', async () => {
+      mockChannelRepo.findById.mockResolvedValue(readOnlyChannel);
 
       await expect(
         service.assertChannelAccess('ch-public', 'chap-1', 'user-1', 'post'),
@@ -774,17 +763,7 @@ describe('ChannelAccessService', () => {
       );
     });
 
-    it('skips the alumni lookup for always-postable channel types', async () => {
-      mockChannelRepo.findById.mockResolvedValue(dmChannel);
-
-      // A DM is postable by alumni regardless.
-      await expect(
-        service.assertChannelAccess('ch-dm', 'chap-1', 'user-1', 'post'),
-      ).resolves.toBe(dmChannel);
-    });
-
-    // "vote" is a write, but participating in a poll is not posting.
-    it('does not apply the alumni restriction to votes', async () => {
+    it('lets an alumni member vote', async () => {
       mockChannelRepo.findById.mockResolvedValue(publicChannel);
 
       await expect(
@@ -1311,15 +1290,25 @@ describe('ChannelAccessService', () => {
       expect(result?.can_post).toBe(true);
     });
 
-    it('marks an operational channel not-postable for an alumni member, without leaking the raw flag', async () => {
+    it('marks an open channel postable for an alumni member, without leaking the raw flag', async () => {
       mockRbac.getChannelAccessHolder.mockResolvedValue(ALUMNUS);
 
       const [result] = await service.withPostCapability('chap-1', 'user-1', [
         publicChannel,
       ]);
 
-      expect(result).toEqual({ ...publicChannel, can_post: false });
+      expect(result).toEqual({ ...publicChannel, can_post: true });
       expect(Object.keys(result ?? {})).not.toContain('alumniEntries');
+    });
+
+    it('marks a channel whose who-can-post list leaves alumni out not-postable for them', async () => {
+      mockRbac.getChannelAccessHolder.mockResolvedValue(ALUMNUS);
+
+      const [result] = await service.withPostCapability('chap-1', 'user-1', [
+        readOnlyChannel,
+      ]);
+
+      expect(result?.can_post).toBe(false);
     });
 
     it('marks a channel whose lists name the Alumni role postable for an alumni member', async () => {

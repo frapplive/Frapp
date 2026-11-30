@@ -214,7 +214,7 @@ export class ChatBackgroundService {
     if (background === CHAT_BACKGROUND_PHOTO) {
       const photoPath = await this.assertUploadedPhoto(chapterId, storagePath);
       // The announcing line is the actor's own post, so it needs the actor's
-      // own right to post there (read-only, private, role-gated, alumni).
+      // own right to post there (read-only, private, role-gated).
       await this.channelAccess.assertChannelAccess(
         channel.id,
         chapterId,

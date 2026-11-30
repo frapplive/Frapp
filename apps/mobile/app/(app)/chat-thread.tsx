@@ -346,9 +346,8 @@ function ChannelThreadScreen() {
   // Channel-level metadata (#704) — mobile had no read-only/post gating of any
   // kind before this, unlike web's `chat-shell.tsx`. `can_post` already folds
   // in `is_read_only` for posting; `postRefusalHint` picks which disabled hint
-  // applies (an archived Group DM, read-only-without-permission, or the alumni
-  // restriction — the cases `spec/ui/design-system/writing.md` § Chat
-  // documents). Reply follows `can_post` alone (`channelAllowsReplies`): a
+  // applies (an archived Group DM or read-only-without-permission, the cases
+  // `spec/ui/design-system/writing.md` § Chat documents). Reply follows `can_post` alone (`channelAllowsReplies`): a
   // quote reply is a post (#3722). `selectPostCapability` parses the payload defensively
   // the same way `selectChannels` does — `GET /v1/channels/{id}` infers as
   // `never` in the generated SDK.

@@ -4901,7 +4901,7 @@ export function ChatShell({
                   }
                   // An edit authorizes as a post (`spec/behavior/chat/README.md`
                   // § Channels → Channel-access enforcement), so a member who can't
-                  // post here, such as an alumnus in an ordinary channel, isn't
+                  // post here, such as one left off a who-can-post list, isn't
                   // offered one (#2775).
                   onEdit={
                     activeChannel?.can_post !== false

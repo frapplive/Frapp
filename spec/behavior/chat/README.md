@@ -118,13 +118,11 @@ Paul, 2026-11-10 (#3722, under #4068): each channel answers two questions, and o
       Web and mobile have no screen that adds or removes a private channel's members ([#2792](https://github.com/pdcarlson/Frapp/issues/2792)).
   - Reading or reacting in a channel the caller cannot see (including one in another chapter) returns **403** (or **404** if the channel/message id does not resolve within the caller's chapter).
     A `reply_to_id` must reference a message in the **same** channel.
-  - **Alumni lifecycle (authored content only).**
-    On `operation: 'post'` the predicate additionally denies Alumni-role members outside direct conversations and channels whose posting list names the Alumni role or its tier (`who_can_post`, or `who_can_see` when anyone who can see may post;
-    `#alumni` in a default chapter) — reads are unaffected, and `*` bypasses.
-    **Editing** authorizes as a `'post'` for the same reason, so the rule cannot be sidestepped by rewriting an older message, and so does **requesting a file-upload URL** (`POST /v1/channels/:id/upload-url`) — a signed URL is a write credential for the channel's storage prefix, and every step of a two-step write authorizes as the write rather than as the read before it (#2186).
-    `operation: 'vote'` is a write that clears the same read-only gate but is _exempt_ from the lifecycle rule, since voting in a poll one can read is participation, not posting; emoji reactions authorize as reads and are likewise open, and a card's poll vote or sign-up claim authorizes as an `'answer'`: open to every reader, Alumni included, but refused in an archived channel and the audit log (#4695).
-    The flag comes from the same role read as everything else the caller holds, reusing the membership row already loaded. That read now happens for every operation on every channel type, since `members:view` decides each one (#5643): a read reuses the guard's roles within the request, but a write (a DM post, a reaction, a vote) re-reads them once, because a request that may write makes every check itself.
-    See [alumni.md](../alumni.md).
+  - **Posting (authored content).**
+    On `operation: 'post'` the channel's who-can-post list decides, among those who can see it; nothing else about the caller does. Holding the Alumni role changes nothing: alumni read and post wherever a channel's lists admit them, as any member does (Paul, 2026-11-30, replacing the Alumni lifecycle rule, which let alumni post only in direct conversations and channels naming them while every setting said otherwise).
+    **Editing** authorizes as a `'post'`, so the who-can-post list cannot be sidestepped by rewriting an older message, and so does **requesting a file-upload URL** (`POST /v1/channels/:id/upload-url`) — a signed URL is a write credential for the channel's storage prefix, and every step of a two-step write authorizes as the write rather than as the read before it (#2186).
+    `operation: 'vote'` clears the same who-can-post gate; emoji reactions authorize as reads, and a card's poll vote or sign-up claim authorizes as an `'answer'`: open to every reader, but refused in an archived channel and the audit log (#4695).
+    What the caller holds comes from one role read, reusing the membership row already loaded. That read happens for every operation on every channel type, since `members:view` decides each one (#5643): a read reuses the guard's roles within the request, but a write (a DM post, a reaction, a vote) re-reads them once, because a request that may write makes every check itself.
   - **Service-role (RLS-bypassing) writes to a channel or message, in every chat service (`ChatService`, `ChatReactionService`, `ChatAttachmentService`, `ChatNotificationPreferenceService`, and any added beside them), perform this membership/channel-access pre-check before the insert.**
     Category writes (`ChatCategoryService`) touch no channel: they are gated by `channels:manage` on the route and scoped to the caller's chapter on every lookup and write.
     Resolving the actor from the JWT (`SupabaseAuthGuard`) is necessary but not sufficient — authorization (may this actor touch this channel/message?) is independent and mandatory.
@@ -146,7 +144,7 @@ Paul, 2026-11-10 (#3722, under #4068): each channel answers two questions, and o
   Categories are display-only grouping with a sort order.
   Channels not assigned to a category appear in a default "Channels" group.
 - **Default channels** created on chapter setup (`DEFAULT_CHANNELS` in `apps/api/src/domain/constants/permissions.ts`): `#general` (everyone sees and posts), `#announcements` (everyone sees;
-  the top two starting tiers post), `#alumni` (seen and posted in by the four starting tiers and the Alumni role, which makes it the one seeded channel alumni may write in).
+  the top two starting tiers post), `#alumni` (seen and posted in by the four starting tiers and the Alumni role).
 - **Seeding happens at chapter creation (applies to all tiers)** — the onboarding submit `POST /v1/chapters/onboard`, the one way to create a chapter, seeds channels.
   It is **not** gated on billing/subscription.
   `#chapter-audit` was seeded here until 2026-11-21, when the Logs page replaced it (§ [The audit log is system-write only](#the-audit-log-is-system-write-only)).
@@ -731,7 +729,7 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
   Deleting the parent leaves its tombstone, and its replies stay reachable from it.
   An imported archive message cannot be a root in slice 1: the import purge hard-deletes imported rows, and the foreign key would take the members' replies with them.
 - **Who may reply.**
-  A thread write authorizes as the `thread` channel operation (`canAccessChannel`): anyone who can read the channel, except that an archived channel and the audit log refuse it, and an alumnus is held to the same rule as a post.
+  A thread write authorizes as the `thread` channel operation (`canAccessChannel`): anyone who can read the channel, except that an archived channel and the audit log refuse it.
   It skips the read-only gate, so any reader may thread under an announcement (below).
 - **The timeline skips thread replies.**
   `GET /v1/channels/:id/messages` never returns one, and a client drops one arriving over Realtime from the timeline cache (`realtime-manager.ts`) without moving the reconnect cursor.
@@ -827,7 +825,7 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
   Edited messages display an "(edited)" indicator, dropped once the message is deleted (`showsEditedMarker`), and store `edited_at` timestamp.
   The original text is not preserved (no edit history in v1).
 - **Which messages offer Edit and Delete is decided once for both clients**, in `packages/chat-core/src/message-actions.ts` (#2775).
-  Edit is your own plain-text message only: not a card, not an imported row, and not in a channel where you can no longer post, since an edit authorizes as a post (§ Channels → Channel-access enforcement → Alumni lifecycle).
+  Edit is your own plain-text message only: not a card, not an imported row, and not in a channel where you can no longer post, since an edit authorizes as a post (§ Channels → Channel-access enforcement → Posting).
   The server enforces every half: `ChatService.editMessage` checks ownership and the post rule, refuses an imported row with 403 (#2878, § Imported archive messages), and refuses any card with 400 "A card cannot be edited" ([#2863](https://github.com/pdcarlson/Frapp/issues/2863), closed by the form-card PR, #3926), since a card's `content` is the line a push and the channel preview read for it.
   Delete is your own message, a Frapp Intelligence answer you posted (the row is the Frapp sender's; the server wrote who posted it in `payload.asked_by`, #4713), or anyone's with `channels:manage`.
   Neither is offered on a pending, failed or deleted row.
@@ -980,7 +978,7 @@ WhatsApp marks the copy "Forwarded".
   Edits to the original don't change the copy, as on Discord.
 - **Access.**
   The caller must be able to read the original (`assertMessageAccess`: 404 for a message that doesn't exist or is in another chapter, 403 for one in a channel the caller can't read) and post in the destination (`assertChannelAccess(..., 'post')`, 403 or 404).
-  That second check covers archived channels, the audit log and the Alumni rule.
+  That second check covers archived channels, the audit log and the who-can-post list.
 - **What can be forwarded.**
   A confirmed, undeleted text message, including a GIF or one with attachments.
   Cards and deleted messages are refused with a 400.
