@@ -52,7 +52,7 @@ function addDays(day: string, count: number): string {
  * said after "due" is the one meant, whatever other day the request names
  * ("get ready for Sunday's event, due Saturday").
  */
-function dayIn(text: string, today: string): string | null {
+export function dayIn(text: string, today: string): string | null {
   const due = DUE_TAIL.exec(text);
   return (due ? dayNamed(due[1], today) : null) ?? dayNamed(text, today);
 }
@@ -84,7 +84,7 @@ function dayNamed(text: string, today: string): string | null {
 }
 
 /** "at 7" (evening assumed below 8), "at 7:30pm", "at 19:00". */
-function timeIn(text: string): string | null {
+export function timeIn(text: string): string | null {
   const found = /\bat (\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i.exec(text);
   if (!found) return null;
   let hour = Number(found[1]);

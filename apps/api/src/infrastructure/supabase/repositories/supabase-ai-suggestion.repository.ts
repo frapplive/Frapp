@@ -81,6 +81,25 @@ export class SupabaseAiSuggestionRepository implements IAiSuggestionRepository {
     return data ?? [];
   }
 
+  async findKeyed(
+    chapterId: string,
+    source: { type: AiSuggestion['source_type']; id: string },
+    kind: AiSuggestion['kind'],
+    dedupeKey: string,
+  ): Promise<AiSuggestion | null> {
+    const { data, error } = await this.supabase
+      .from('ai_suggestions')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .eq('source_type', source.type)
+      .eq('source_id', source.id)
+      .eq('kind', kind)
+      .eq('dedupe_key', dedupeKey)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? null;
+  }
+
   async findTakenDedupeKeys(
     chapterId: string,
     keys: readonly string[],

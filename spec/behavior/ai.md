@@ -954,6 +954,44 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
 > an event card is confirmed or cancelled, not edited;
 > and the two model calls use the same model as Ask's planner, which the bake-off has not graded for this task.
 
+## Hints on your own message
+
+A member sends a chat message that names a gathering at a day and time ("@Cabinet reminder we meet tomorrow at 9pm"), and Frapp shows that member alone a quiet line under it: the event is not on the calendar, so here is one to make, or it already is.
+Nothing is made until they confirm.
+Paul, 2026-11-30 ([#6296](https://github.com/frapplive/Frapp/issues/6296)): "That's like the number one thing we want in this app."
+The API is #6298; the line on web and the phone, series and to-dos follow in #6299, #6300 and #6301.
+Comparable: Gmail and Apple Mail finding an event in a message and offering Add to calendar, iMessage's underlined dates, Teams and Outlook's suggested meetings, Slack's lines only the sender can see.
+
+- **Who gets one.**
+  The message's sender, and nobody else, when they hold `ai:use` (and `members:view`, as every member does, since a card names people), have Frapp Intelligence on, are in a chapter whose president has Ask on, and could make the event by hand (`events:create` and the Events module).
+  It needs no `ai:act`: the member did not ask Frapp to act, they sent a message, and a hint only offers what they could already do.
+  A member without the permission is offered nothing, and costs no model call.
+- **Which messages.**
+  A plain message or announcement the member sent in the last 10 minutes, not forwarded and not a GIF, of 1,000 characters or fewer, that names a day or a time.
+  That last test is one shared gate (`chatHintGate` in `@repo/validation`), run by the client before it asks and by the server again before any model call, so most messages never reach the API and none reaches a model without passing it.
+  The client asks once the send is confirmed (`POST /v1/ai/chat-hints` with the message's id); a message queued offline is not asked about.
+  At most 20 a member an hour ([`README.md` § Per-route rate limits](README.md#per-route-rate-limits)); past that, no hint shows.
+- **How it is read.**
+  One small model call (`chat.hint`) is shown the message, the chapter's roles and tiers it `@`-mentions, and the names of the chapter's events from the last 120 days and next 60 that the member can see, so "we meet" can be read as the chapter's own "Cabinet Meeting".
+  Its answer is Ask's plan, and Ask's `create_event` drafts it, so the card is the one [Asking Frapp to do something](#asking-frapp-to-do-something) describes: its points and who it invites are copied from the latest event of the same name, and the card says so.
+  When the chapter has held no event of that name in the last 120 days and the message mentioned a role, that role is invited, required (optional for a member who may not make an event required), and nobody else.
+  Only the name and the time come from the reading; a place and a repeat are kept only when the message itself says them, and points, "required" and a description never come from it, so chapter text shown to the reading cannot set them.
+  A message that names no gathering, an event with no time, or an answer that is not an event is no hint.
+- **The calendar first.**
+  An event the member can see within two hours of that start whose name is the same (or holds the other), whose name holds a mentioned role's, or that invites a mentioned role, is the same meeting: the hint says it is on the calendar and proposes nothing.
+- **A card only the sender can open.**
+  The proposal is saved as Ask's are, as the member's own request, waiting a day, and keyed to the message, so a message is read once: asking again returns the same card, and once it is decided there is no hint left.
+  The change log keeps none of its words, as for any card drawn from chat.
+  It is never posted into chat and leaves no trace anyone else can see ([Suggestions](#suggestions)).
+  Asking Frapp for something else leaves it waiting under its message, and Report this on it names the hint's reading as what made it.
+  It is not counted as an officer's typed request in analytics (`ai-act-proposed`).
+  Confirming goes through the card's own accept, which checks `events:create` again at that moment.
+- **What it costs.**
+  The reading is Haiku, about 1,500 tokens in and 150 out, about $0.0002 a hint, inside the member's and the chapter's spend caps ([Pricing](#pricing)).
+
+> **Added 2026-11-30 (#6298, the building session's, Paul's to change).**
+> The choices here: a request after the send rather than a realtime event (the API has no per-user data topic, and the hint belongs on the device that sent); `ai:use` without `ai:act`; the 10-minute, 1,000-character and 20-an-hour limits; the two-hour window for the same meeting; and showing the chapter's event names to the reading.
+
 ## Suggestions
 
 Some features propose instead of answer: a task drafted from minutes, an event the chapter held this time last year, a decision worth logging, a value for a form field.
