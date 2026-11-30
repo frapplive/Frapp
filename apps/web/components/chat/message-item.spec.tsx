@@ -425,6 +425,28 @@ describe("MessageItem compact layout (#2873)", () => {
     expect(line.textContent).not.toMatch(/Aug|16,/);
   });
 
+  it("shows the whole date and time when a time is hovered (#6325)", () => {
+    const full = new Date(2026, 7, 16, 17, 9)
+      .toLocaleString(undefined, {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+      .replace(/ /g, " ");
+    const header = renderItem(message());
+    expect(authorLine(header.container)!.querySelector("time")!.title).toBe(
+      full,
+    );
+    header.unmount();
+
+    const { container } = renderItemWithProps({ showHeader: false });
+    expect(
+      container.querySelector<HTMLElement>('[data-slot="gutter-time"]')!.title,
+    ).toBe(full);
+  });
+
   it("draws neither avatar nor author line on a follow-on row", () => {
     const { container } = renderItemWithProps({ showHeader: false });
 
