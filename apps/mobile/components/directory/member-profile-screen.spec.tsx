@@ -129,6 +129,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRemoveMember: () => ({ mutate: state.removeMutate, isPending: false }),
   // Chat timeouts (#6006): the lift from the menu, and the sheet's writes.
   useLiftChatTimeout: () => ({ mutate: vi.fn(), isPending: false }),
+  useUnmuteMember: () => ({ mutate: vi.fn(), isPending: false }),
+  useMuteMember: () => ({ mutate: vi.fn(), isPending: false }),
+  useChannels: () => ({ data: [] }),
   useTimeOutMember: () => ({ mutate: vi.fn(), isPending: false }),
   useCorrectMemberProfile: () => ({
     mutate: state.correctMutate,

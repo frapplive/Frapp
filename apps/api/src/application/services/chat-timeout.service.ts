@@ -4,7 +4,6 @@ import {
   Inject,
   Injectable,
   Logger,
-  NotFoundException,
 } from '@nestjs/common';
 import {
   CHAT_TIMEOUT_REASON_MAX,
@@ -20,16 +19,17 @@ import type { Member } from '#domain/entities/member.entity';
 import { ChapterAuditLogService } from './chapter-audit-log.service';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
-import { chatTimeoutBlock, memberHoldsWildcard } from './member-rank';
-import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import {
+  CHAT_MODERATION_NOTIFICATION_CATEGORY,
+  moderatedMember,
+  moderationRefusal,
+  moderatorName,
+  pushModeration,
+} from './chat-moderation';
 
-/**
- * The category a timeout push goes under. Not one of the member's
- * notification switches (`isNotificationCategoryKey`), so no switch silences
- * it: a member is always told they can't post, and when they can again.
- * Quiet hours still hold it to a silent push.
- */
-export const CHAT_TIMEOUT_NOTIFICATION_CATEGORY = 'moderation';
+/** The category a timeout push goes under: chat moderation's (`chat-moderation.ts`). */
+export const CHAT_TIMEOUT_NOTIFICATION_CATEGORY =
+  CHAT_MODERATION_NOTIFICATION_CATEGORY;
 
 /** What a member's own timeout reads as (`GET /v1/chat/timeout`). */
 export interface ChatTimeoutState {
@@ -100,7 +100,11 @@ export class ChatTimeoutService {
   }): Promise<MemberChatTimeout> {
     const duration = chatTimeoutDuration(input.duration);
     if (!duration) throw new BadRequestException('Pick how long');
-    const member = await this.memberInChapter(input.memberId, input.chapterId);
+    const member = await moderatedMember(
+      this.memberRepo,
+      input.memberId,
+      input.chapterId,
+    );
     await this.assertCanModerate(member, input.chapterId, input.actorUserId);
 
     const reason = input.reason?.trim() || null;
@@ -160,7 +164,11 @@ export class ChatTimeoutService {
     actorUserId: string;
     now?: number;
   }): Promise<MemberChatTimeout> {
-    const member = await this.memberInChapter(input.memberId, input.chapterId);
+    const member = await moderatedMember(
+      this.memberRepo,
+      input.memberId,
+      input.chapterId,
+    );
     await this.assertCanModerate(member, input.chapterId, input.actorUserId);
 
     const until = member.chat_timeout_until ?? null;
@@ -208,36 +216,21 @@ export class ChatTimeoutService {
 
   /**
    * Who may time out or lift `member`'s timeout, past the route's
-   * `members:timeout` (#6006): never themselves, never a `*` holder (the
-   * President), and only a member ranked below the caller, the rule removal
-   * uses (`spec/behavior/rbac.md` § Rank). A caller with `*` outranks
-   * everyone else.
+   * `members:timeout` (#6006): the rank rule chat moderation shares
+   * (`moderationRefusal`).
    */
-  async refusalFor(
+  refusalFor(
     member: Member,
     chapterId: string,
     actorUserId: string,
   ): Promise<string | null> {
-    if (member.user_id === actorUserId) return CHAT_TIMEOUT_REFUSALS.self;
-    // The rank context holds every role in the chapter, so it answers whether
-    // the member holds `*` too, with no read of their permissions.
-    const context = await this.rbac.getRankContext(chapterId, actorUserId);
-    switch (
-      chatTimeoutBlock(
-        member,
-        actorUserId,
-        memberHoldsWildcard(context, member),
-        context,
-      )
-    ) {
-      case 'self':
-        return CHAT_TIMEOUT_REFUSALS.self;
-      case 'wildcard':
-        return CHAT_TIMEOUT_REFUSALS.wildcard;
-      case 'out-of-reach':
-        return CHAT_TIMEOUT_REFUSALS.outOfReach;
-    }
-    return null;
+    return moderationRefusal(
+      this.rbac,
+      member,
+      chapterId,
+      actorUserId,
+      CHAT_TIMEOUT_REFUSALS,
+    );
   }
 
   private async assertCanModerate(
@@ -249,61 +242,28 @@ export class ChatTimeoutService {
     if (refusal) throw new ForbiddenException(refusal);
   }
 
-  private async memberInChapter(
-    memberId: string,
-    chapterId: string,
-  ): Promise<Member> {
-    const member = await this.memberRepo.findById(memberId);
-    if (!member || member.chapter_id !== chapterId) {
-      throw new NotFoundException('Member not found');
-    }
-    return member;
+  private nameOf(userId: string): Promise<string> {
+    return moderatorName(
+      this.userRepo,
+      this.logger,
+      userId,
+      'chat-timeout-actor-name',
+    );
   }
 
-  private async nameOf(userId: string): Promise<string> {
-    try {
-      const [identity] = await this.userRepo.findDisplayIdentitiesByIds([
-        userId,
-      ]);
-      const name = identity?.display_name?.trim();
-      return name || 'An officer';
-    } catch (error) {
-      reportCaughtFailure(this.logger, {
-        level: 'warning',
-        site: 'chat-timeout-actor-name',
-        message: `Could not read the name of ${userId}; the push names no one`,
-        error,
-      });
-      return 'An officer';
-    }
-  }
-
-  /**
-   * One push to the member. A failure is reported and swallowed: the timeout
-   * is set (or lifted) either way, and the composer says so on its own.
-   */
-  private async push(
+  private push(
     member: Member,
     chapterId: string,
     copy: { title: string; body: string },
   ): Promise<void> {
-    try {
-      await this.notifications.notifyUser(member.user_id, chapterId, {
-        ...copy,
-        priority: 'NORMAL',
-        category: CHAT_TIMEOUT_NOTIFICATION_CATEGORY,
-        // No target: the push is about the member, not one channel, so a tap
-        // opens their notifications (`resolveNotificationTarget`'s fallback).
-        data: {},
-      });
-    } catch (error) {
-      reportCaughtFailure(this.logger, {
-        level: 'warning',
-        site: 'chat-timeout-push',
-        message: `Could not tell member ${member.id} about their chat timeout`,
-        error,
-      });
-    }
+    return pushModeration(
+      this.notifications,
+      this.logger,
+      member,
+      chapterId,
+      copy,
+      'chat-timeout-push',
+    );
   }
 }
 
