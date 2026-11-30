@@ -38,6 +38,10 @@ const standingRereads = () =>
     JSON.stringify(options?.queryKey ?? "").includes("standing"),
   ).length;
 const mockMarkRead = vi.fn();
+// What the unread record and the snooze wake were handed: only ever the live
+// answer (#6131).
+const mockUnreadRead = vi.fn();
+const mockSnoozeWakeRead = vi.fn();
 const mockNetwork = vi.fn(() => ({ isOffline: false }));
 const mockModuleGate = vi.fn<() => ((module: string) => boolean) | undefined>(
   () => undefined,
@@ -69,8 +73,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     // stood in for.
     ACTIVITY_GLYPH_NAV: actual.ACTIVITY_GLYPH_NAV,
     // Who is offered Everyone's (#5948): stubbed, as the board's parts are.
-    useEveryoneOffered: (tasksOn: boolean) =>
-      tasksOn && mockEveryoneOffered(),
+    useEveryoneOffered: (tasksOn: boolean) => tasksOn && mockEveryoneOffered(),
     // The Now card's read (#5777): nothing on unless a test says so.
     useEventsOnNow: () => eventsNow.value,
     withoutEvents: actual.withoutEvents,
@@ -91,7 +94,9 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     activityRowSnoozable: actual.activityRowSnoozable,
     activitySnoozedRows: actual.activitySnoozedRows,
     activitySnoozeOptions: actual.activitySnoozeOptions,
-    useActivitySnoozeWake: () => undefined,
+    useActivitySnoozeWake: (served: unknown) => {
+      mockSnoozeWakeRead(served);
+    },
     useActivitySnooze: () => ({
       snooze: mockSnooze,
       unsnooze: mockUnsnooze,
@@ -115,7 +120,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useActiveChapterId: () => mockChapterId(),
     useActivity: () => mockActivity(),
     useActivityArchive: () => mockArchive(),
-    useActivityUnread: () => ({ markRead: mockMarkRead }),
+    useActivityUnread: (served: unknown) => {
+      mockUnreadRead(served);
+      return { markRead: mockMarkRead };
+    },
     useMyPermissions: () => mockPermissions(),
     ACTIVITY_CARD_COPY: actual.ACTIVITY_CARD_COPY,
     ACTIVITY_NOW_CARD_COPY: actual.ACTIVITY_NOW_CARD_COPY,
@@ -188,6 +196,14 @@ const mockUser = vi.fn(() => ({
 }));
 vi.mock("@/lib/auth/use-frapp-user", () => ({
   useFrappUser: () => mockUser(),
+}));
+// The shell cache's kept Activity (#6131): none unless a test keeps one.
+const mockKept = vi.fn<(part: string) => unknown>(() => null);
+vi.mock("@/lib/shell-cache/shell-cache-sync", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/lib/shell-cache/shell-cache-sync")
+  >()),
+  useShellCached: (part: string) => mockKept(part),
 }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => mockNetwork(),
@@ -360,6 +376,7 @@ beforeEach(() => {
   mockNetwork.mockReturnValue({ isOffline: false });
   mockPermissions.mockReturnValue({ data: { permissions: [] } });
   mockChapterId.mockReturnValue("chap-1");
+  mockKept.mockReturnValue(null);
   window.localStorage.clear();
   mockGate.mockReturnValue({
     allowed: true,
@@ -942,6 +959,144 @@ describe("ActivityPage", () => {
       mockUser.mockReturnValue({ userId: "me", isLoading: false });
       rerender(<ActivityPage />);
       expect(ring()).toBeInTheDocument();
+    });
+  });
+
+  describe("a revisit draws the kept lists (#6131)", () => {
+    const pending = () => ({
+      ...loaded({}),
+      data: undefined,
+      isPending: true,
+    });
+    /** The kept copy, as `keptActivity` leaves it: the poll is gone. */
+    const keptCopy = () =>
+      mockKept.mockImplementation((part) =>
+        part === "activity"
+          ? data({
+              needs_you: {
+                ...nothingWaiting,
+                tasks: [{ ...task, unread: true }],
+              },
+              week: week({ tasks: count(0, 1) }),
+            })
+          : null,
+      );
+
+    it("draws the kept lists in place of the skeleton while the read is out", () => {
+      keptCopy();
+      mockActivity.mockReturnValue(pending());
+      render(<ActivityPage />);
+
+      expect(screen.queryByText("Loading your activity")).toBeNull();
+      expect(within(toDo()).getByText("Book the venue")).toBeInTheDocument();
+      expect(ring()).toHaveTextContent(/^0\/1$/);
+    });
+
+    it("acts on nothing kept: the lists are inert, and a row opens nothing", () => {
+      keptCopy();
+      mockActivity.mockReturnValue(pending());
+      render(<ActivityPage />);
+
+      const lists = toDo().closest("[inert]");
+      expect(lists).not.toBeNull();
+      expect(lists).toHaveAttribute("aria-busy", "true");
+      fireEvent.click(
+        within(toDo()).getByRole("button", {
+          name: /^(Unread:\s?)?Book the venue/,
+        }),
+      );
+      // jsdom doesn't honour `inert`, so the click lands; the page still
+      // opens no panel on a kept row, records no read, and leaves the address.
+      expect(screen.queryByTestId("panel")).toBeNull();
+      expect(mockMarkRead).not.toHaveBeenCalled();
+      expect(window.location.search).toBe("");
+      // The week ring is inert with the lists.
+      expect(ring().closest("[inert]")).not.toBeNull();
+    });
+
+    it("hands the unread record and the snooze wake only the live answer", () => {
+      keptCopy();
+      mockActivity.mockReturnValue(pending());
+      const { rerender } = render(<ActivityPage />);
+      expect(mockUnreadRead).toHaveBeenCalled();
+      for (const [served] of [
+        ...mockUnreadRead.mock.calls,
+        ...mockSnoozeWakeRead.mock.calls,
+      ]) {
+        expect(served).toBeUndefined();
+      }
+
+      const live = loaded();
+      mockActivity.mockReturnValue(live);
+      rerender(<ActivityPage />);
+      expect(mockUnreadRead).toHaveBeenLastCalledWith(live.data);
+      expect(mockSnoozeWakeRead).toHaveBeenLastCalledWith(live.data);
+    });
+
+    it("holds the Archive until the live answer and the viewer are in", () => {
+      keptCopy();
+      setAddress("/activity?view=archive");
+      mockArchive.mockReturnValue({ isPending: false, data: undefined });
+      mockActivity.mockReturnValue(pending());
+      render(<ActivityPage />);
+
+      expect(screen.getByText("Loading your activity")).toBeInTheDocument();
+    });
+
+    it("doesn't call the address's row gone while the viewer loads after the answer", async () => {
+      setAddress("/activity?item=needs:task:t1");
+      mockUser.mockReturnValue({ userId: null, isLoading: true });
+      mockActivity.mockReturnValue(loaded());
+      const { rerender } = render(<ActivityPage />);
+      await act(async () => {});
+      expect(window.location.search).toBe("?item=needs:task:t1");
+
+      mockUser.mockReturnValue({ userId: "me", isLoading: false });
+      rerender(<ActivityPage />);
+      expect(screen.getByText("panel:Book the venue")).toBeInTheDocument();
+      expect(screen.queryByText(/isn't on your Activity any more/)).toBeNull();
+    });
+
+    it("opens the address's row, or says it's gone, only once the live answer lands", async () => {
+      keptCopy();
+      setAddress("/activity?item=needs:task:t1");
+      mockActivity.mockReturnValue(pending());
+      const { rerender } = render(<ActivityPage />);
+      expect(screen.queryByTestId("panel")).toBeNull();
+      expect(screen.queryByText(/isn't on your Activity any more/)).toBeNull();
+      expect(window.location.search).toBe("?item=needs:task:t1");
+
+      mockActivity.mockReturnValue(loaded());
+      rerender(<ActivityPage />);
+      expect(screen.getByText("panel:Book the venue")).toBeInTheDocument();
+      expect(toDo().closest("[inert]")).toBeNull();
+    });
+
+    it("stays drawn while the viewer loads after the answer, instead of going back to the skeleton", () => {
+      keptCopy();
+      mockUser.mockReturnValue({ userId: null, isLoading: true });
+      mockActivity.mockReturnValue(loaded());
+      render(<ActivityPage />);
+
+      expect(screen.queryByText("Loading your activity")).toBeNull();
+      expect(toDo().closest("[inert]")).not.toBeNull();
+    });
+
+    it("says a failed read failed, never drawing the kept lists over it", () => {
+      keptCopy();
+      mockActivity.mockReturnValue({
+        data: undefined,
+        isPending: false,
+        isError: true,
+        error: new Error("503"),
+        refetch: vi.fn(),
+      });
+      render(<ActivityPage />);
+
+      expect(
+        screen.getByText("Couldn't load your activity"),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Book the venue")).toBeNull();
     });
   });
 
