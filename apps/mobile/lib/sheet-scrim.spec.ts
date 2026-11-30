@@ -25,6 +25,8 @@ import { describe, expect, it } from "vitest";
  *
  * And every sheet declares how it stacks (`SHEET_STACK_BEHAVIOR`, or
  * `"replace"`), so a sheet opened from a sheet closes back to it (#3790).
+ *
+ * And every sheet stops below the status bar (`useSheetTopInset`, #6303).
  */
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -265,5 +267,69 @@ describe("every bottom sheet closes on VoiceOver's escape", () => {
       "\n  <SheetBackToClose onClose={closeSheet} />\n  <Body onDone={closeSheet} />\n</BottomSheetModal>";
     const source = `${after}\nfunction Body({ onDone }) { return <View onAccessibilityEscape={onDone} />; }`;
     expect(escapesTo(after, source)).toBe(true);
+  });
+});
+
+/**
+ * Whether the sheet whose opening tag is `tag` stops below the status bar: it
+ * passes the shared inset, or spreads the tall sheet's props (which carry it).
+ * Any other value (`topInset={0}`, a hand-made sum) fails, so the inset has one
+ * home.
+ */
+function stopsBelowStatusBar(tag: string, source: string): boolean {
+  if (/\btopInset=\{sheetTopInset\}/.test(tag)) {
+    return /\bsheetTopInset\s*=\s*useSheetTopInset\(\)/.test(source);
+  }
+  return [...tag.matchAll(/\{\.\.\.(\w+)\}/g)].some(([, name]) =>
+    new RegExp(`\\b${name}\\s*=\\s*useTallSheetProps\\(\\)`).test(source),
+  );
+}
+
+/**
+ * Every sheet stops below the status bar (`useSheetTopInset` in
+ * `components/sheet-scaffold.tsx`). A sheet sized to its content grows with
+ * it, and the Edit event sheet, with no inset, reached the top of the screen:
+ * its Discard and Save sat under the clock and couldn't be tapped (#6303).
+ */
+describe("every bottom sheet stops below the status bar", () => {
+  const tags = sheetTags();
+
+  it.each(tags.map(({ at, tag, source }) => [at, tag, source]))(
+    "%s passes topInset",
+    (_at, tag, source) => {
+      expect(stopsBelowStatusBar(tag, source)).toBe(true);
+    },
+  );
+
+  it("fails a sheet sized to its content with no inset", () => {
+    const tag = "<BottomSheetModal ref={a} enableDynamicSizing>";
+    expect(stopsBelowStatusBar(tag, tag)).toBe(false);
+  });
+
+  it("fails an inset that isn't the shared one", () => {
+    for (const tag of [
+      "<BottomSheetModal ref={a} topInset={0}>",
+      "<BottomSheetModal ref={a} topInset={insets.top + 8}>",
+    ]) {
+      expect(stopsBelowStatusBar(tag, tag)).toBe(false);
+    }
+    const shared = "<BottomSheetModal ref={a} topInset={sheetTopInset}>";
+    expect(stopsBelowStatusBar(shared, shared)).toBe(false);
+    expect(
+      stopsBelowStatusBar(
+        shared,
+        `const sheetTopInset = useSheetTopInset();\n${shared}`,
+      ),
+    ).toBe(true);
+  });
+
+  it("counts a spread of the tall sheet's props, and no other spread", () => {
+    const tag = "<BottomSheetModal ref={a} {...tall}>";
+    expect(
+      stopsBelowStatusBar(tag, `const tall = useTallSheetProps();\n${tag}`),
+    ).toBe(true);
+    expect(
+      stopsBelowStatusBar(tag, `const tall = pickSheetSizing(fits);\n${tag}`),
+    ).toBe(false);
   });
 });

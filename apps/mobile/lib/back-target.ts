@@ -85,7 +85,7 @@ export const SCREEN_TITLES = {
   // capsule has no room for.
   "channel-settings": "Channel settings",
   "chapter-settings": "Chapter settings",
-  "chapter-roles": "Roles and groups",
+  "chapter-roles": "Roles",
   // Pushed from Chapter settings (Paul, 2026-11-21).
   "chapter-logs": "Logs",
   // The Chapter rows' pages (#6027), titled as web's.

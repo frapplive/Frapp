@@ -22,6 +22,11 @@ export interface EventRosterRow {
   checkInTime: string | null;
   excuseReason: string | null;
   attendanceId: string | null;
+  /**
+   * The officer whose roll-call tick made the row (#6288), or null for a
+   * member's own check-in, any other mark, and no row.
+   */
+  checkedInBy: string | null;
 }
 
 export interface RosterMember {
@@ -37,6 +42,7 @@ export interface RosterAttendance {
   status?: string | null;
   check_in_time?: string | null;
   excuse_reason?: string | null;
+  checked_in_by?: string | null;
 }
 
 const STATUSES = new Set(["PRESENT", "LATE", "EXCUSED", "ABSENT"]);
@@ -47,12 +53,16 @@ const STATUSES = new Set(["PRESENT", "LATE", "EXCUSED", "ABSENT"]);
  * attendance row, plus anyone with a row who isn't on that list (a member
  * whose roles changed, or who left: the same `Member <6>` label the
  * leaderboard gives them). `marked` lays answers just picked over the read,
- * so a run of taps down the list doesn't flicker. Sorted by name.
+ * so a run of taps down the list doesn't flicker: "UNRECORDED" is an untick
+ * (the row goes), and Present laid on a row with none is the viewer's own
+ * roll-call tick, so it reads as theirs (`viewerId`) and can be unticked
+ * before the read comes back. Sorted by name.
  */
 export function eventRosterRows(
   members: readonly RosterMember[],
   attendance: readonly RosterAttendance[],
   marked: Readonly<Record<string, EventRosterStatus>> = {},
+  viewerId: string | null = null,
 ): EventRosterRow[] {
   const result = new Map<string, EventRosterRow>();
   for (const member of members) {
@@ -67,6 +77,7 @@ export function eventRosterRows(
       checkInTime: null,
       excuseReason: null,
       attendanceId: null,
+      checkedInBy: null,
     });
   }
   for (const entry of attendance) {
@@ -81,6 +92,7 @@ export function eventRosterRows(
       checkInTime: null,
       excuseReason: null,
       attendanceId: null,
+      checkedInBy: null,
     };
     result.set(userId, {
       ...base,
@@ -91,11 +103,26 @@ export function eventRosterRows(
       checkInTime: entry.check_in_time ?? null,
       excuseReason: entry.excuse_reason ?? null,
       attendanceId: entry.id ? String(entry.id) : null,
+      checkedInBy: entry.checked_in_by ? String(entry.checked_in_by) : null,
     });
   }
   for (const [userId, status] of Object.entries(marked)) {
     const row = result.get(userId);
-    if (row) result.set(userId, { ...row, status });
+    if (!row) continue;
+    if (status === "UNRECORDED") {
+      result.set(userId, {
+        ...row,
+        status,
+        checkInTime: null,
+        excuseReason: null,
+        attendanceId: null,
+        checkedInBy: null,
+      });
+    } else if (status === "PRESENT" && row.status === "UNRECORDED") {
+      result.set(userId, { ...row, status, checkedInBy: viewerId });
+    } else {
+      result.set(userId, { ...row, status });
+    }
   }
   return Array.from(result.values()).sort((a, b) =>
     a.displayName.localeCompare(b.displayName),
@@ -180,4 +207,31 @@ export function eventRosterStatusText(
     return EVENT_PAGE_COPY.notHere;
   }
   return statusLabel("attendance", status);
+}
+
+/**
+ * A roster row's roll-call tick (#6288, `spec/behavior/events.md` § Roll
+ * call), both apps: ticked when the person came, and whether the viewer can
+ * flip it. Anyone not here yet can be ticked, which checks them in with the
+ * event's points; a tick can be taken back while check-in is open. A
+ * member's own check-in, and any row an officer has set to something else,
+ * isn't the tick's to undo (its status menu changes it), and the viewer's
+ * own row never is: the host checks themselves in from the check-in card.
+ */
+export function eventRosterTick(
+  row: Pick<EventRosterRow, "userId" | "status" | "checkedInBy">,
+  phase: Exclude<EventPagePhase, "upcoming">,
+  viewerId: string | null,
+): { ticked: boolean; enabled: boolean } {
+  const ticked = rosterRowCame(row);
+  // Until the viewer is known, any row could be their own.
+  if (viewerId === null || row.userId === viewerId) {
+    return { ticked, enabled: false };
+  }
+  if (row.status === "UNRECORDED") return { ticked, enabled: true };
+  return {
+    ticked,
+    enabled:
+      phase === "live" && row.status === "PRESENT" && row.checkedInBy !== null,
+  };
 }

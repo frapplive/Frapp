@@ -18,6 +18,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   useSheetVisit,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { useKeptSheetDraft, useKeptSheetOpening } from "@/lib/kept-sheet-draft";
@@ -58,6 +59,7 @@ export function RushAddProspectSheet({
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens, accent);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const ref = useRef<BottomSheetModal>(null);
   const closeSheet = useSheetClose(ref);
   const { onAnimate, markClosed, dismiss, visit, isSameVisit } =
@@ -113,6 +115,7 @@ export function RushAddProspectSheet({
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       keyboardBehavior="interactive"
       backgroundStyle={backgroundStyle}

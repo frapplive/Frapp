@@ -22,7 +22,6 @@ const here = () => `${window.location.pathname}${window.location.search}`;
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useRoles: () => mockUseRoles(),
-  useGroups: () => ({ data: [] }),
   useInvitableRoleIds: () => ({ data: mockInvitableRoleIds() }),
   useMyPermissions: () => ({
     data: { permissions: mockPermissions() },
@@ -50,12 +49,9 @@ vi.mock("@/components/roles/use-roles-data", () => ({
 type Links = {
   tier: (id: string) => string;
   role: (id: string) => string;
-  group: (id: string) => string;
-  automatic: string;
 };
 
-// The pages have their own specs (`roles/roles-pages.spec.tsx`,
-// `roles/groups-section.spec.tsx`); here only which one the URL picks, and
+// The pages have their own specs (`roles/roles-pages.spec.tsx`); here only which one the URL picks, and
 // where each one's links and callbacks lead, are under test.
 vi.mock("@/components/roles/roles-overview", () => ({
   RolesOverview: (props: {
@@ -92,43 +88,6 @@ vi.mock("@/components/roles/role-page", () => ({
     <div data-testid="role-page" data-back={props.backHref}>
       {props.roleId}
       <button onClick={props.onDeleted}>deleted</button>
-    </div>
-  ),
-}));
-vi.mock("@/components/roles/groups-section", () => ({
-  GroupsGroup: (props: {
-    canManage: boolean;
-    links: Links;
-    onCreated: (id: string) => void;
-  }) => (
-    <div data-testid="groups" data-can-manage={String(props.canManage)}>
-      <a href={props.links.automatic}>automatic</a>
-      <button onClick={() => props.onCreated("group-1")}>created</button>
-    </div>
-  ),
-  GroupPage: (props: {
-    groupId: string;
-    canManage: boolean;
-    backHref: string;
-    backLabel: string;
-    onDone: () => void;
-  }) => (
-    <div
-      data-testid="group-page"
-      data-back={props.backHref}
-      data-back-label={props.backLabel}
-      data-can-manage={String(props.canManage)}
-    >
-      {props.groupId}
-      <button onClick={props.onDone}>done</button>
-    </div>
-  ),
-  AutomaticGroupsPage: (props: {
-    backHref: string;
-    groupHref: (id: string) => string;
-  }) => (
-    <div data-testid="automatic-page" data-back={props.backHref}>
-      <a href={props.groupHref("group-7")}>a class</a>
     </div>
   ),
 }));
@@ -179,12 +138,10 @@ const tab = () => (
 describe("SettingsRolesTab", () => {
   beforeEach(primeMocks);
 
-  it("lands on Roles and groups, and links a tier and a role by URL", async () => {
+  it("lands on Roles, and links a tier and a role by URL", async () => {
     const user = userEvent.setup();
     render(tab());
-    expect(
-      screen.getByRole("heading", { name: "Roles and groups" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Roles" })).toBeInTheDocument();
     expect(screen.getByText("2 roles in 1 tier")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "a tier" })).toHaveAttribute(
       "href",
@@ -204,40 +161,17 @@ describe("SettingsRolesTab", () => {
   });
 
   it("opens no role or tier page for a member the roles are hidden from, and drops it", () => {
-    mockPermissions.mockReturnValue(["groups:manage"]);
+    mockPermissions.mockReturnValue(["members:view"]);
     at("tab=roles&role=role-3");
     render(tab());
     expect(screen.queryByTestId("role-page")).toBeNull();
     expect(here()).toBe("/settings?tab=roles");
   });
 
-  it("lists the groups under the roles, on the same page (2026-11-19)", async () => {
-    const user = userEvent.setup();
+  it("draws no Groups, which Paul removed (#6290)", () => {
     render(tab());
-    const overview = screen.getByTestId("overview");
-    const groups = screen.getByTestId("groups");
-    expect(
-      overview.compareDocumentPosition(groups) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(screen.getByRole("link", { name: "automatic" })).toHaveAttribute(
-      "href",
-      "/settings?tab=roles&groups=automatic",
-    );
-    // A new group opens its page to pick members.
-    await user.click(screen.getByRole("button", { name: "created" }));
-    expect(here()).toBe("/settings?tab=roles&group=group-1");
-  });
-
-  it("shows only the groups to a member who can manage groups and nothing else", () => {
-    mockPermissions.mockReturnValue(["groups:manage"]);
-    render(tab());
-    expect(screen.queryByTestId("overview")).toBeNull();
-    expect(screen.queryByText(/roles in/)).toBeNull();
-    expect(screen.getByTestId("groups")).toHaveAttribute(
-      "data-can-manage",
-      "true",
-    );
+    expect(screen.queryByText("Groups")).toBeNull();
+    expect(screen.queryByRole("button", { name: /new group/i })).toBeNull();
   });
 
   it("opens a tier's page from ?tier=, and goes back to the list once it's deleted", async () => {
@@ -265,48 +199,6 @@ describe("SettingsRolesTab", () => {
     expect(page).toHaveAttribute("data-back", "/settings?tab=roles");
     await user.click(screen.getByRole("button", { name: "deleted" }));
     expect(here()).toBe("/settings?tab=roles");
-  });
-
-  it("opens a group from ?group=, back to Roles and groups", async () => {
-    const user = userEvent.setup();
-    at("tab=roles&group=group-2");
-    render(tab());
-    const page = screen.getByTestId("group-page");
-    expect(page).toHaveTextContent("group-2");
-    expect(page).toHaveAttribute("data-back", "/settings?tab=roles");
-    expect(page).toHaveAttribute("data-back-label", "Roles and groups");
-    expect(page).toHaveAttribute("data-can-manage", "false");
-    await user.click(screen.getByRole("button", { name: "done" }));
-    expect(here()).toBe("/settings?tab=roles");
-  });
-
-  it("opens the automatic groups, and a group from there goes back to them", async () => {
-    const user = userEvent.setup();
-    at("tab=roles&groups=automatic");
-    const { unmount } = render(tab());
-    expect(screen.getByTestId("automatic-page")).toHaveAttribute(
-      "data-back",
-      "/settings?tab=roles",
-    );
-    expect(screen.getByRole("link", { name: "a class" })).toHaveAttribute(
-      "href",
-      "/settings?tab=roles&group=group-7&from=automatic",
-    );
-    unmount();
-
-    at("tab=roles&group=group-7&from=automatic");
-    render(tab());
-    const page = screen.getByTestId("group-page");
-    expect(page).toHaveAttribute(
-      "data-back",
-      "/settings?tab=roles&groups=automatic",
-    );
-    expect(page).toHaveAttribute(
-      "data-back-label",
-      "Pledge classes, class years and majors",
-    );
-    await user.click(screen.getByRole("button", { name: "done" }));
-    expect(here()).toBe("/settings?tab=roles&groups=automatic");
   });
 
   it("offers Transfer presidency only to the caller who holds everything", () => {

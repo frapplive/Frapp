@@ -44,6 +44,9 @@ const state = vi.hoisted(() => ({
   // The Read receipts switch (#5519).
   readReceipts: { enabled: true, ready: true, failed: false },
   setReadReceipts: vi.fn(),
+  // Play GIFs automatically (Winston, 2026-11-30).
+  autoplayGifs: { enabled: true, ready: true, failed: false },
+  setAutoplayGifs: vi.fn(),
   permissions: [] as string[],
   // Whether the tenant is known to be a chapter (`useServesChapterFeatures`).
   chapterFeatures: false,
@@ -115,6 +118,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     ...state.readReceipts,
     pending: false,
     setEnabled: state.setReadReceipts,
+  }),
+  useAutoplayGifsSetting: () => ({
+    ...state.autoplayGifs,
+    pending: false,
+    setEnabled: state.setAutoplayGifs,
   }),
   useChapterChatLevel: () => ({
     data: "all",
@@ -527,10 +535,11 @@ describe("Settings switches", () => {
     // Notifications: push, quiet hours, then one per notification category
     // this member is shown (no permissions here, so not the officers' join
     // switch, nor the weekly recap, which goes to `members:view`), and the
-    // Activity card's own switch (#5464). Chat: Read receipts (#5519).
+    // Activity card's own switch (#5464). Chat: Play GIFs automatically,
+    // then Read receipts (#5519).
     expect(pushSwitches(tree)).toHaveLength(1);
     expect(switches).toHaveLength(
-      2 + NOTIFICATION_CATEGORIES.length - 2 + 1 + 1,
+      2 + NOTIFICATION_CATEGORIES.length - 2 + 1 + 2,
     );
     for (const node of switches) {
       expect(node.props.trackColor.true).toBe("#8E4EC6");
@@ -866,6 +875,46 @@ describe("Settings copy", () => {
         "Couldn't change read receipts",
       );
       state.readReceipts = { enabled: true, ready: true, failed: false };
+    });
+
+    it("offers Play GIFs automatically under Chat, on by default, and turns it off and on", () => {
+      const gifSwitch = (tree: ReactTestRenderer) =>
+        tree.root.findAll(
+          (node) =>
+            node.props.accessibilityLabel === "Play GIFs automatically" &&
+            typeof node.props.onValueChange === "function",
+        );
+      state.autoplayGifs = { enabled: true, ready: true, failed: false };
+      state.setAutoplayGifs.mockClear();
+      const tree = render(null, "chat");
+      const text = screenText(tree);
+      // Between how the thread draws and Direct messages.
+      expect(text.indexOf("GIFs")).toBeGreaterThan(
+        text.indexOf("Chat density"),
+      );
+      expect(text.indexOf("Play GIFs automatically")).toBeLessThan(
+        text.indexOf("Read receipts"),
+      );
+      const [toggle] = gifSwitch(tree);
+      expect(toggle!.props.value).toBe(true);
+      act(() => toggle!.props.onValueChange(false));
+      expect(state.setAutoplayGifs).toHaveBeenCalledWith(false);
+
+      // Off, it shows off and turns back on.
+      state.autoplayGifs = { enabled: false, ready: true, failed: false };
+      const [off] = gifSwitch(render(null, "chat"));
+      expect(off!.props.value).toBe(false);
+      act(() => off!.props.onValueChange(true));
+      expect(state.setAutoplayGifs).toHaveBeenCalledWith(true);
+
+      // Not drawn until settings answer; a failed save says so.
+      state.autoplayGifs = { enabled: true, ready: false, failed: false };
+      expect(gifSwitch(render(null, "chat"))).toHaveLength(0);
+      state.autoplayGifs = { enabled: true, ready: true, failed: true };
+      expect(screenText(render(null, "chat"))).toContain(
+        "Couldn't change Play GIFs automatically",
+      );
+      state.autoplayGifs = { enabled: true, ready: true, failed: false };
     });
 
     it("offers the nudge switch to every member, AI or not (#5464)", () => {

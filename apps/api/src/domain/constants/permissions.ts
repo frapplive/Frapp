@@ -38,10 +38,6 @@ export const SystemPermissions = {
   // and taking roles (Paul, 2026-11-20, #5725): `canAssignAt` in role-rank.ts.
   ROLES_ASSIGN_OWN_LEVEL: 'roles:assign_own_level',
 
-  // Groups (#4076): named sets of members with no permissions. Lighter than
-  // `roles:manage`, so a chair can keep a group current without granting.
-  GROUPS_MANAGE: 'groups:manage',
-
   CHANNELS_CREATE: 'channels:create',
   CHANNELS_MANAGE: 'channels:manage',
 
@@ -213,9 +209,6 @@ const OFFICER_DEFAULT_PERMISSIONS = [
   // message. Migration `20261125014212_chat_timeouts.sql` gives it to every
   // existing tier and role that manages channels.
   SystemPermissions.MEMBERS_TIMEOUT,
-  // Groups (#4076); migration `20261113040007_chapter_groups.sql` gives it
-  // to every existing tier and role that manages roles or channels.
-  SystemPermissions.GROUPS_MANAGE,
   // Photos (#6263): the officers who moderate channels also keep the
   // chapter's albums. Migration `20261129223009_photo_albums.sql` gives it
   // to every existing tier and role that manages channels.

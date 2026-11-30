@@ -12,14 +12,17 @@ import {
   GivePointsActTool,
 } from '../../application/services/act/act-tools';
 import { ActService } from '../../application/services/act/act.service';
+import { ChatHintService } from '../../application/services/act/chat-hint.service';
 import { AGENT_PROPOSE_TOOLS } from '../../application/services/ask/agent/agent-tool';
 import { ActController } from '../../interface/controllers/act.controller';
+import { ChatHintController } from '../../interface/controllers/chat-hint.controller';
 import { AiEnabledGuard } from '../../interface/guards/ai-enabled.guard';
 import { AiConsentModule } from '../ai-consent/ai-consent.module';
 import { AiSuggestionModule } from '../ai-suggestion/ai-suggestion.module';
 import { AiModule } from '../ai/ai.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { AttendanceModule } from '../attendance/attendance.module';
+import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { ChapterGroupModule } from '../chapter-group/chapter-group.module';
 import { EventModule } from '../event/event.module';
 import { MemberModule } from '../member/member.module';
@@ -48,12 +51,14 @@ import { TaskModule } from '../task/task.module';
     MemberModule,
     EventModule,
     AttendanceModule,
+    ChannelAccessModule,
     ChapterGroupModule,
     TaskModule,
   ],
-  controllers: [ActController],
+  controllers: [ActController, ChatHintController],
   providers: [
     ActService,
+    ChatHintService,
     ActPeopleResolver,
     ActAudienceResolver,
     AiEnabledGuard,

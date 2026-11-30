@@ -164,7 +164,7 @@ Three named buckets are registered in `AppModule`; `app.module.throttlers.spec.t
 - **`read`** at 100/min and **`write`** at 30/min. The guard's `handleRequest` gates them by method, so `read` applies to `GET`/`HEAD`/`OPTIONS` and `write` to everything else. **These two are per-endpoint, not app-wide.** Their storage key is `sha256(ClassName-HandlerName-throttlerName-tracker)`, so each handler counts independently for each caller. It is a common misreading of the config — worth knowing before you reason about a limit.
 - **`unverified`** at 200/min (`UNVERIFIED_BEARER_LIMIT`) **is app-wide**: one counter per address across every route, every method (`generateKey` leaves the handler out). The guard runs it only for a request whose bearer token it found invalid, or could not check while its key list is working (a `kid` the project's JWKS does not list); a verified member, a request with no token, and a token it could not check because the JWKS is unreachable pass it untouched. When this or any other bucket refuses a request whose token the guard found invalid, the answer is the auth guard's own `401` (`Invalid or expired token`, recorded as `claims_rejected` with `authErrorCode` `unverified_limit`), because clients recover a dead or stale session only through a `401`; every other refusal, a token it could not check included, is the usual `429`. [`spec/architecture/README.md` § Security Note](../../spec/architecture/README.md#security-note-2024-03-26) has the reasoning.
 
-**Stricter per-route limits** live in `src/interface/decorators/throttle-profiles.decorator.ts` as five named profiles, applied at the handler:
+**Stricter per-route limits** live in `src/interface/decorators/throttle-profiles.decorator.ts` as six named profiles, applied at the handler:
 
 | Profile | Limit | For |
 | --- | --- | --- |
@@ -173,6 +173,7 @@ Three named buckets are registered in `AppModule`; `app.module.throttlers.spec.t
 | `@ThrottleExpensiveRead()` | 20/min | Reads whose database cost is superlinear in caller input. |
 | `@ThrottlePublicTokenRead()` | 120/min | A lookup by an unguessable token that needs no account, counted per address. Raised, not lowered, because many people on one network open the same link at once. |
 | `@ThrottlePersonalNudge()` | 3/hour | A push to one person who never asked to hear from the caller. |
+| `@ThrottleChatHint()` | 20/hour | A small model call a member's own chat can set off without asking (`POST /v1/ai/chat-hints`). |
 
 The canonical list of which routes carry which profile is [`spec/behavior/README.md` § Per-route rate limits](../../spec/behavior/README.md#per-route-rate-limits).
 

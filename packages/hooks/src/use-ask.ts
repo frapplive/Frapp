@@ -226,11 +226,19 @@ export interface AskExchange {
    */
   step: string | null;
   /**
-   * The turn's steps, as a list (#5427, `askStepsOn`): each read with its
-   * kind, its state and what it found. Kept once the answer lands, for the
-   * folded "Worked through N steps" row. Absent before the stream begins.
+   * The turn's steps (#5427, `askStepsOn`): each read with its kind, its
+   * state and what it found. Kept once the answer lands, for the rows under
+   * the thinking line's caret (`askReadRows`). Absent before the stream begins.
    */
   steps?: readonly AskWorkStep[];
+  /** When the question was sent to the server (ms since the epoch). */
+  startedAt?: number;
+  /**
+   * How long Frapp thought before its answer or card began, for "Thought for
+   * 12 seconds" (#6287). Unset while it thinks; a read after words were
+   * written unsets it again, since those words were not the answer.
+   */
+  thoughtMs?: number;
   /** The text as it streams. A preview: `answer` replaces it. */
   preview: string;
   answer: AskAnswer | null;
@@ -288,14 +296,41 @@ const REFUSAL_REASONS: Record<string, string> = {
 export function applyAskEvent(
   exchange: AskExchange,
   event: AskStreamEvent,
+  now: number = Date.now(),
 ): AskExchange {
   // `done`, `proposal` and `error` are final: a late delta never reopens a turn.
   if (exchange.phase !== "working") return exchange;
-  const next = applyToTurn(exchange, event);
+  const next = timed(applyToTurn(exchange, event), event, now);
   // Text is most of a stream and moves no step.
   return event.type === "text"
     ? next
     : { ...next, steps: askStepsOn(exchange.steps ?? [], event) };
+}
+
+/**
+ * The thinking ends when the answer's words, or its card, begin; a read
+ * after that means those words were thinking too (#6287).
+ */
+function timed(
+  exchange: AskExchange,
+  event: AskStreamEvent,
+  now: number,
+): AskExchange {
+  const begins =
+    (event.type === "text" && event.delta !== "") ||
+    (event.type === "status" && event.step === "writing") ||
+    event.type === "done" ||
+    event.type === "proposal";
+  if (begins) {
+    if (exchange.thoughtMs !== undefined || exchange.startedAt === undefined) {
+      return exchange;
+    }
+    return { ...exchange, thoughtMs: Math.max(0, now - exchange.startedAt) };
+  }
+  if (event.type === "status" && exchange.thoughtMs !== undefined) {
+    return { ...exchange, thoughtMs: undefined };
+  }
+  return exchange;
 }
 
 function applyToTurn(
@@ -666,6 +701,7 @@ function useAskConversation(): AskConversation {
           step: options?.gate ? null : "searching",
           // The search is the first step, drawn from the moment it is sent.
           steps: options?.gate ? [] : SEARCHING_STEPS,
+          ...(options?.gate ? {} : { startedAt: Date.now() }),
           preview: "",
           answer: null,
           proposal: null,
@@ -702,6 +738,7 @@ function useAskConversation(): AskConversation {
             ...current,
             step: "searching",
             steps: SEARCHING_STEPS,
+            startedAt: Date.now(),
           }));
         }
         if (replaced) {

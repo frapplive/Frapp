@@ -88,6 +88,19 @@ export interface IAiSuggestionRepository {
   ): Promise<AiSuggestion[]>;
 
   /**
+   * The one suggestion a source holds under `dedupeKey` for `kind`,
+   * whatever became of it, or null. The key is unique per source and kind
+   * (`idx_ai_suggestions_source_dedupe`), so this reads one row however many
+   * the source has made (a chat hint, #6298).
+   */
+  findKeyed(
+    chapterId: string,
+    source: { type: AiSuggestionSourceType; id: string },
+    kind: AiSuggestionKind,
+    dedupeKey: string,
+  ): Promise<AiSuggestion | null>;
+
+  /**
    * Of `keys`, the ones some suggestion in the chapter made at or after
    * `since` carries, whatever its source and whatever became of it. For a
    * feature that raises a thing once across the chapter, not once per

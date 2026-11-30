@@ -321,10 +321,10 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
   Anything longer with no checked citation is still "couldn't find that". An answer in Frapp's own words cannot be posted to a channel.
   When some quotes were dropped and others stood, the answer says part of it could not be matched.
 - **What streams is a preview.**
-  Text appears as it is written, under the folded list of what Frapp did (next bullet).
+  Text appears as it is written, under the one line that says Frapp is thinking, then how long it thought (next bullet).
   The server decides what stands after the model stops, and the checked answer replaces the preview.
   The preview is paced on both apps (`useSmoothText` in `@repo/hooks`, 2026-11-22, Paul: "not smooth"): what arrives is revealed a few words at a time, ending on a whole word, and catches up within about a third of a second, so a reply reads as a steady flow rather than in bursts, as ChatGPT and Claude draw theirs. With Reduce Motion on it is drawn as it arrives.
-- **A working turn shows what the server is really doing** (changed in #4701 by pdcarlson, 2026-11-13: until then it was one of three fixed lines, "Searching your chapter's sources", "Reading what it found" and "Writing", whatever was read, and a turn that ended in a card said "Searching" until the card arrived; changed again in #5427 by pdcarlson, 2026-11-17, Paul's pick of direction A: one line became a list of steps, below).
+- **A working turn shows what the server is really doing** (changed in #4701 by pdcarlson, 2026-11-13: until then it was one of three fixed lines, "Searching your chapter's sources", "Reading what it found" and "Writing", whatever was read, and a turn that ended in a card said "Searching" until the card arrived; changed again in #5427 by pdcarlson, 2026-11-17, Paul's pick of direction A: one line became a list of steps; changed again in #6287 by pdcarlson, 2026-11-30: the list became one line, "Thought for 12 seconds", below).
   Each step is sent when that work starts, and none is shown for work that did not happen. Until #5427 each was one line that replaced the last, in these words:
   - "Searching your chapter's sources" from the moment the question is sent: the index is searched and the question is read for which live records it needs.
     While the member is still answering the AI question ([Consent](#consent)) the turn says nothing, because nothing has been sent.
@@ -338,20 +338,15 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
   - A turn answered through the tool loop (`ASK_AGENT=on`) reads in several steps, and each read sends its own line, a fixed phrase per tool such as "Searching messages" or "Looking at your channels".
     The clients show that line whole in place of "Reading …" (drawn since #4904, 2026-11-13).
 
-  Since #5427 (Paul, 2026-11-17: "we write instead of show") these are not one line but a short list, one row per step, shown as each happens:
-  - **Each read is its own row**, with an icon for what it reads (the kinds are `ASK_STEP_KINDS`; their icons are [`components.md`](../ui/design-system/components.md) §11's), its words, and its state: working, done, nothing found, or could not read.
-    Under a row that ended goes what it found: how many messages and in which channel ("3 messages in #exec-board"), or up to three things it found by name as chips ("Budget 2026"), with a count when it found more.
-    The one-shot path's search is one row ("Searched your chapter's sources", with how many sources), and each live read it picked another; a card being worked out is one row too.
-  - **The server says how each read ended.** A tool-loop read is numbered when it starts (`status` with `call`, and the kind of thing it reads), and a `step` event with the same number says, as soon as that read is back, whether it found anything, how many things and up to three of their names.
+  Since #6287 (Paul, 2026-11-29: "just make it a carrot above and say, thought for X seconds"; it replaced #5427's list of one row per step, his 11-17 pick, once a dozen reads per question made it a wall) the turn shows one small line above where the answer goes ([`components.md`](../ui/design-system/components.md) §11 draws it):
+  - **"Thinking" while it works**, then **how long it thought** ("Thought for 12 seconds"), timed on the client from the question being sent to the answer's first word or its card. If Frapp writes and then reads again, those words were thinking too, and the line says "Thinking" until the answer starts.
+  - **A caret opens what it read**, one row per kind of thing (Minutes, 4 meetings; Conversations, #chapter-agenda; Events, 12 events), the counts of a kind's reads added up, a thing read twice counted once when the reads named everything they found; a conversation row past two channels counts its messages instead. A lookup that only finds where to look (`list_meetings`, `list_channels`) has no row, nor a kind that found nothing, nor a card being worked out; a kind where nothing was found and a read failed says "Couldn't read this".
+  - **The server says how each read ended**, as it has since #5427. A tool-loop read is numbered when it starts (`status` with `call`, the tool's name and the kind of thing it reads), and a `step` event with the same number says, as soon as that read is back, whether it found anything, how many things and up to three of their names.
     Only what the answer's own source chips would show is named: the title of something the read returned as the asker, so something they can open.
     Chat is named by its channel, after the consent filter, never by its author or its words; a read's arguments (what the model searched for) and the text of what it read are never sent.
     Nothing in a step goes back to the model.
-  - **From the answer's first word the list folds** into one row, "Worked through 6 steps" with the icons of the kinds it read, or a single step's own words ("Read the events calendar"); a tap opens it again.
-    The folded row stays above the finished answer and replaces the past-tense "Read …" line that sat under it from #4702.
-    A turn that read nothing (a greeting answered in Frapp's own words) draws no list.
-  - **Nothing moves under the reader:** the list only grows at its bottom, the end of the thread, and folds before any answer text is under it. If Frapp writes and then reads again, the row stays folded and its count goes up.
-    The rules are one set of functions in `@repo/validation` (`ask-steps.ts`), read by web and the phone.
-    A build from before #5427 skips the `step` event and the new keys and shows its one line as before; a build that does not know a kind draws the plain mark.
+  - A turn that failed, or that no answer was attempted for, shows no line. The rules are one set of functions in `@repo/validation` (`ask-steps.ts`), read by web and the phone.
+    A build from before #5427 skips the `step` event and shows its one line as before; a build from before #6287 still draws the list of steps.
     A turn the member walked away from (the panel closed, or a new question sent) stops at its next wait: nothing more is read, written or kept for it.
 
 - **The answer reads as markdown** (#5429; Paul, 2026-11-17: "We should process the raw markdown? Packages exist for this.").
@@ -382,7 +377,7 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
 > The loop is built, and on everywhere but production since 2026-11-15 (staging is where it is tested). Production answers through it only with `ASK_AGENT=on`, and "How an answer is made" above describes what members get until the one-shot path is deleted.
 > Through the loop, the model is offered the reads this member may use (since 2026-11-13: seven that find and read channels, documents and minutes, #4900, and fifteen that read people, tasks, events, attendance, points, hours and dues, #4901), calls them with arguments, and may read again on what it found: at most six model calls and ten reads a turn, or ten and sixteen, with longer to read and the model working harder, when the member asks Frapp to think harder (`effort: more`, read since 2026-11-13;
 > the button is #4904's).
-> The working turn shows each read as it starts and what it found when it ends (#5427).
+> The working turn says "Thinking", then how long it thought, and opens onto what it read (#5427, #6287).
 > Through the loop a card can also come from what Frapp read (built 2026-11-13, [Asking Frapp to do something](#asking-frapp-to-do-something)).
 > Everything else on this page holds: reads run as the asker, chat only from members who said yes, who is asking is context and never a source, and no answer without a checked source.
 > The rules that changed to allow it are in [`ai-prompt-injection.md` § The tool loop](../../docs/security/ai-prompt-injection.md#the-tool-loop-added-2026-11-13-epic-4898).
@@ -961,6 +956,44 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
 > the hourly points limit is kept and a larger change is refused whole;
 > an event card is confirmed or cancelled, not edited;
 > and the two model calls use the same model as Ask's planner, which the bake-off has not graded for this task.
+
+## Hints on your own message
+
+A member sends a chat message that names a gathering at a day and time ("@Cabinet reminder we meet tomorrow at 9pm"), and Frapp shows that member alone a quiet line under it: the event is not on the calendar, so here is one to make, or it already is.
+Nothing is made until they confirm.
+Paul, 2026-11-30 ([#6296](https://github.com/frapplive/Frapp/issues/6296)): "That's like the number one thing we want in this app."
+The API is #6298; the line on web and the phone, series and to-dos follow in #6299, #6300 and #6301.
+Comparable: Gmail and Apple Mail finding an event in a message and offering Add to calendar, iMessage's underlined dates, Teams and Outlook's suggested meetings, Slack's lines only the sender can see.
+
+- **Who gets one.**
+  The message's sender, and nobody else, when they hold `ai:use` (and `members:view`, as every member does, since a card names people), have Frapp Intelligence on, are in a chapter whose president has Ask on, and could make the event by hand (`events:create` and the Events module).
+  It needs no `ai:act`: the member did not ask Frapp to act, they sent a message, and a hint only offers what they could already do.
+  A member without the permission is offered nothing, and costs no model call.
+- **Which messages.**
+  A plain message or announcement the member sent in the last 10 minutes, not forwarded and not a GIF, of 1,000 characters or fewer, that names a day or a time.
+  That last test is one shared gate (`chatHintGate` in `@repo/validation`), run by the client before it asks and by the server again before any model call, so most messages never reach the API and none reaches a model without passing it.
+  The client asks once the send is confirmed (`POST /v1/ai/chat-hints` with the message's id); a message queued offline is not asked about.
+  At most 20 a member an hour ([`README.md` § Per-route rate limits](README.md#per-route-rate-limits)); past that, no hint shows.
+- **How it is read.**
+  One small model call (`chat.hint`) is shown the message, the chapter's roles and tiers it `@`-mentions, and the names of the chapter's events from the last 120 days and next 60 that the member can see, so "we meet" can be read as the chapter's own "Cabinet Meeting".
+  Its answer is Ask's plan, and Ask's `create_event` drafts it, so the card is the one [Asking Frapp to do something](#asking-frapp-to-do-something) describes: its points and who it invites are copied from the latest event of the same name, and the card says so.
+  When the chapter has held no event of that name in the last 120 days and the message mentioned a role, that role is invited, required (optional for a member who may not make an event required), and nobody else.
+  Only the name and the time come from the reading; a place and a repeat are kept only when the message itself says them, and points, "required" and a description never come from it, so chapter text shown to the reading cannot set them.
+  A message that names no gathering, an event with no time, or an answer that is not an event is no hint.
+- **The calendar first.**
+  An event the member can see within two hours of that start whose name is the same (or holds the other), whose name holds a mentioned role's, or that invites a mentioned role, is the same meeting: the hint says it is on the calendar and proposes nothing.
+- **A card only the sender can open.**
+  The proposal is saved as Ask's are, as the member's own request, waiting a day, and keyed to the message, so a message is read once: asking again returns the same card, and once it is decided there is no hint left.
+  The change log keeps none of its words, as for any card drawn from chat.
+  It is never posted into chat and leaves no trace anyone else can see ([Suggestions](#suggestions)).
+  Asking Frapp for something else leaves it waiting under its message, and Report this on it names the hint's reading as what made it.
+  It is not counted as an officer's typed request in analytics (`ai-act-proposed`).
+  Confirming goes through the card's own accept, which checks `events:create` again at that moment.
+- **What it costs.**
+  The reading is Haiku, about 1,500 tokens in and 150 out, about $0.0002 a hint, inside the member's and the chapter's spend caps ([Pricing](#pricing)).
+
+> **Added 2026-11-30 (#6298, the building session's, Paul's to change).**
+> The choices here: a request after the send rather than a realtime event (the API has no per-user data topic, and the hint belongs on the device that sent); `ai:use` without `ai:act`; the 10-minute, 1,000-character and 20-an-hour limits; the two-hour window for the same meeting; and showing the chapter's event names to the reading.
 
 ### What Frapp AI can do to a task or an event
 

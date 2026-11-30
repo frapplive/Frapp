@@ -3,16 +3,14 @@ import {
   ASSIGN_CAPTIONS,
   CHIP_PREVIEW_COUNT,
   cutChips,
-  groupFollowsLabel,
+  memberAboutChips,
   memberAssignmentSections,
-  memberGroupChips,
   matchesRoleFilter,
   memberRoleChips,
   NO_BASE_ROLE_FILTER,
   needsBaseRole,
   permissionNotHeldCaption,
 } from "./member-assignments";
-import type { ChapterGroup } from "./use-groups";
 import {
   callerReach,
   type Reach,
@@ -73,34 +71,12 @@ const ROLES: TieredRole[] = [
   role("r-past", "Past Cor Sec", null),
 ];
 
-function group(
-  id: string,
-  name: string,
-  member_ids: string[],
-  kind: ChapterGroup["kind"] = "manual",
-): ChapterGroup {
-  return {
-    id,
-    name,
-    kind,
-    member_ids,
-    color: null,
-    mentionable: true,
-  } as unknown as ChapterGroup;
-}
-
-const GROUPS = [
-  group("g-house", "In house", ["u1"]),
-  group("g-campus", "On campus", []),
-  group("g-class", "Fall 2025", ["u1"], "pledge_class"),
-];
-
 /** A Vice President: in the top tier, so they reach the chairs only. */
 const VP_REACH: Reach = {
   wildcard: false,
   known: true,
   rank: 1,
-  held: new Set(["roles:manage", "groups:manage"]),
+  held: new Set(["roles:manage"]),
 };
 
 function sections(
@@ -109,10 +85,8 @@ function sections(
   return memberAssignmentSections({
     roles: ROLES,
     tiers: TIERS,
-    groups: GROUPS,
     reach: VP_REACH,
     canManageRoles: true,
-    canManageGroups: true,
     heldRoleIds: ["r-rush"],
     userId: "u1",
     ...overrides,
@@ -284,28 +258,25 @@ describe("a role carrying a permission the viewer lacks (#5730)", () => {
 });
 
 describe("memberAssignmentSections", () => {
-  it("lists roles under their tiers, then roles outside them, then the chapter's own groups", () => {
+  it("lists roles under their tiers, then roles outside them", () => {
     expect(sections().map((s) => [s.title, s.rows.map((r) => r.name)])).toEqual(
       [
         ["Exec board", ["President", "Vice President"]],
         ["Chairs", ["Rush Chair"]],
         ["Other roles", ["Past Cor Sec"]],
-        ["Groups", ["In house", "On campus"]],
       ],
     );
   });
 
-  it("never offers the Everyone role or a group that follows the member's details", () => {
+  it("never offers the Everyone role", () => {
     const names = sections().flatMap((s) => s.rows.map((r) => r.name));
     expect(names).not.toContain("Everyone");
-    expect(names).not.toContain("Fall 2025");
   });
 
   it("marks what the member has", () => {
     const rows = sections().flatMap((s) => s.rows);
     expect(rows.filter((r) => r.held).map((r) => r.name)).toEqual([
       "Rush Chair",
-      "In house",
     ]);
   });
 
@@ -317,19 +288,12 @@ describe("memberAssignmentSections", () => {
     expect(reason("Vice President")).toBe(ASSIGN_CAPTIONS.ranksAbove);
     expect(reason("Rush Chair")).toBeNull();
     expect(reason("Past Cor Sec")).toBeNull();
-    expect(reason("In house")).toBeNull();
   });
 
-  it("says a viewer without the permission can't change roles or groups", () => {
-    const rows = sections({
-      canManageRoles: false,
-      canManageGroups: false,
-    }).flatMap((s) => s.rows);
+  it("says a viewer without the permission can't change roles", () => {
+    const rows = sections({ canManageRoles: false }).flatMap((s) => s.rows);
     expect(rows.find((r) => r.name === "Rush Chair")?.disabledReason).toBe(
       ASSIGN_CAPTIONS.noRoles,
-    );
-    expect(rows.find((r) => r.name === "In house")?.disabledReason).toBe(
-      ASSIGN_CAPTIONS.noGroups,
     );
   });
 
@@ -457,10 +421,8 @@ describe("memberAssignmentSections", () => {
     ).toBeNull();
   });
 
-  it("searches roles and groups alike, and drops sections it empties", () => {
-    expect(sections({ query: "  CAMP" }).map((s) => s.title)).toEqual([
-      "Groups",
-    ]);
+  it("searches roles, and drops sections it empties", () => {
+    expect(sections({ query: "  CAMP" })).toEqual([]);
     expect(sections({ query: "chair" }).map((s) => s.title)).toEqual([
       "Chairs",
     ]);
@@ -484,17 +446,40 @@ describe("memberRoleChips", () => {
   });
 });
 
-describe("memberGroupChips", () => {
-  it("lists the chapter's own groups first and never lets a followed one be removed", () => {
+describe("memberAboutChips (#6290)", () => {
+  // 2026-11-30 is in the 2026-27 academic year: 2027's class are seniors.
+  const NOW = new Date("2026-11-30T12:00:00Z");
+
+  it("shows pledge class, class year with its standing, then major", () => {
     expect(
-      memberGroupChips(GROUPS, "u1", true).map((c) => [c.name, c.removable]),
+      memberAboutChips(
+        {
+          pledgeClassName: "Fall 2025",
+          graduationYear: 2029,
+          major: "  Mechanical   Engineering ",
+        },
+        NOW,
+      ).map((c) => [c.kind, c.name, c.removable, c.color]),
     ).toEqual([
-      ["In house", true],
-      ["Fall 2025", false],
+      ["about", "Fall 2025", false, null],
+      ["about", "Sophomores · Class of 2029", false, null],
+      ["about", "Mechanical Engineering", false, null],
     ]);
+  });
+
+  it("says only the year for a class with no standing, and leaves out what isn't set", () => {
     expect(
-      memberGroupChips(GROUPS, "u1", false).every((c) => !c.removable),
-    ).toBe(true);
+      memberAboutChips(
+        { pledgeClassName: "  ", graduationYear: 2020, major: null },
+        NOW,
+      ).map((c) => c.name),
+    ).toEqual(["Class of 2020"]);
+    expect(
+      memberAboutChips(
+        { pledgeClassName: null, graduationYear: null, major: "" },
+        NOW,
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -577,21 +562,6 @@ describe("cutChips", () => {
     ]);
     expect(folded.toggle?.label).toBe("+6 more");
     expect(names(cutChips(chips, true).shown)).toEqual(names(chips));
-  });
-});
-
-describe("groupFollowsLabel", () => {
-  it("says what each automatic group follows, and nothing for a manual one", () => {
-    expect(
-      (["manual", "pledge_class", "class_year", "major"] as const).map((kind) =>
-        groupFollowsLabel({ kind }),
-      ),
-    ).toEqual([
-      null,
-      "Follows pledge class",
-      "Follows graduation year",
-      "Follows major",
-    ]);
   });
 });
 

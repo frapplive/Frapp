@@ -17,9 +17,7 @@ import { canCreateChannel } from "@/lib/chat/create-channel";
  *
  * - `chapter`: the accent, chat background and study zones, behind
  *   `chapter-config:view`, as the Settings group they moved from was.
- * - `roles`: web's Roles and groups tab gate, `chapter-config:view`,
- *   `roles:manage` or `groups:manage` (one page for both since Paul's
- *   2026-11-19 call).
+ * - `roles`: web's Roles tab gate, `chapter-config:view` or `roles:manage`.
  *
  * - `newChannel`: New channel (#5296), for whoever can make one
  *   (`canCreateChannel`, which Chat home's "+" asks too).
@@ -41,10 +39,7 @@ import { canCreateChannel } from "@/lib/chat/create-channel";
  */
 export function chapterSettingsAccess(permissions: readonly string[]) {
   const chapter = can("chapter-config:view", permissions);
-  const roles = canAny(
-    ["chapter-config:view", "roles:manage", "groups:manage"],
-    permissions,
-  );
+  const roles = canAny(["chapter-config:view", "roles:manage"], permissions);
   const logs = canAll(CHAPTER_LOGS_PERMISSIONS, permissions);
   const newChannel = canCreateChannel(permissions);
   return {

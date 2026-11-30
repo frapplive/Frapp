@@ -8,10 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FrappThemeProvider } from "@/lib/theme";
 import { screenText } from "@/test/screen-text";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
-import {
-  GROUPS_FOOTNOTE,
-  SELF_ASSIGNABLE_SECTION_CAPTION,
-} from "@repo/validation";
+import { SELF_ASSIGNABLE_SECTION_CAPTION } from "@repo/validation";
 
 /**
  * Chapter settings and its Roles screens on the phone (#4074), rendered. They
@@ -43,21 +40,14 @@ const h = vi.hoisted(() => ({
   rolesUpdatedAt: 0,
   tiers: [] as unknown[],
   members: [] as unknown[],
-  groups: [] as unknown[],
   vocabulary: {} as Record<string, string>,
   updateRole: vi.fn<(input: unknown) => Promise<object>>(async () => ({})),
-  updateGroup: vi.fn<(input: unknown) => Promise<object>>(async () => ({})),
   updateTier: vi.fn<(input: unknown) => Promise<object>>(async () => ({})),
   // #6029: the structure the phone now changes, as web does.
   createTier: vi.fn<(input: unknown) => Promise<object>>(async () => ({})),
   reorderTiers: vi.fn<(ids: unknown) => Promise<object>>(async () => ({})),
   deleteTier: vi.fn<(id: unknown) => Promise<object>>(async () => ({})),
   deleteRole: vi.fn<(id: unknown) => Promise<object>>(async () => ({})),
-  createGroup: vi.fn<(input: unknown) => Promise<object>>(async () => ({
-    id: "g-new",
-  })),
-  deleteGroup: vi.fn<(id: unknown) => Promise<object>>(async () => ({})),
-  setGroupMembers: vi.fn<(input: unknown) => Promise<object>>(async () => ({})),
   transfer: vi.fn<(input: unknown) => Promise<object>>(async () => ({})),
   accentPresent: vi.fn(),
   backgroundPresent: vi.fn(),
@@ -102,7 +92,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useRoles: () => ({ ...ok(h.roles), dataUpdatedAt: h.rolesUpdatedAt }),
     useRoleTiers: () => ok(h.tiers),
     useMembers: () => ok(h.members),
-    useGroups: () => ok(h.groups),
     usePledgeClasses: () => ok([{ id: "pc1", name: "Alpha" }]),
     useCustomFields: () => ok([]),
     useViewerUserId: () => "me",
@@ -112,7 +101,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useChapterChatBackground: () =>
       ok({ background: "midnight", photo_url: null }),
     useUpdateRole: () => ({ mutateAsync: h.updateRole, isPending: false }),
-    useUpdateGroup: () => ({ mutateAsync: h.updateGroup, isPending: false }),
     useChapterRoleColors: () => [],
     useViewerDisplayName: () => "Marcus Ellison",
     useUpdateRoleTier: () => ({ mutateAsync: h.updateTier, isPending: false }),
@@ -123,12 +111,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     }),
     useDeleteRoleTier: () => ({ mutateAsync: h.deleteTier, isPending: false }),
     useDeleteRole: () => ({ mutateAsync: h.deleteRole, isPending: false }),
-    useCreateGroup: () => ({ mutateAsync: h.createGroup, isPending: false }),
-    useDeleteGroup: () => ({ mutateAsync: h.deleteGroup, isPending: false }),
-    useSetGroupMembers: () => ({
-      mutateAsync: h.setGroupMembers,
-      isPending: false,
-    }),
     useInvitableRoleIds: () => ok(undefined),
     useTransferPresidency: () => ({
       mutateAsync: h.transfer,
@@ -321,25 +303,8 @@ beforeEach(() => {
   ];
   h.updateRole.mockClear().mockResolvedValue({});
   h.updateTier.mockClear().mockResolvedValue({});
-  h.updateGroup.mockClear().mockResolvedValue({});
   h.aiConsent = null;
   h.rolesUpdatedAt = 0;
-  h.groups = [
-    {
-      id: "g-house",
-      name: "In house",
-      kind: "manual",
-      color: null,
-      member_ids: ["me", "u2"],
-    },
-    {
-      id: "g-class",
-      name: "Fall 2025",
-      kind: "pledge_class",
-      color: null,
-      member_ids: ["me"],
-    },
-  ];
   vi.mocked(useLocalSearchParams).mockReturnValue({});
 });
 
@@ -484,8 +449,8 @@ describe("Chapter settings (#4074)", () => {
   });
 
   // #6029: People holds web's three pages, each with its count; a role is
-  // added in its tier on Roles and groups, so New role is no longer a row.
-  it("lists Roles and groups, Pledge class and Member fields under People", () => {
+  // added in its tier on Roles, so New role is no longer a row.
+  it("lists Roles, Pledge class and Member fields under People", () => {
     h.permissions = ["roles:manage", "members:view", "chapter-config:view"];
     const tree = render(<ChapterSettingsScreen />);
     const text = screenText(tree);
@@ -493,7 +458,8 @@ describe("Chapter settings (#4074)", () => {
       "class",
       memberViewVocabulary({ vocabulary: h.vocabulary }),
     );
-    expect(text).toContain("Roles and groups");
+    expect(pressable(tree, "Roles")).toBeDefined();
+    expect(text).not.toContain("Roles and groups");
     expect(text).toContain(classTerm);
     expect(text).toContain("Member fields");
     expect(text).toContain("No fields");
@@ -526,20 +492,34 @@ describe("Chapter settings (#4074)", () => {
 
   it("offers no New role without roles:manage, and ends on the web line", () => {
     h.permissions = ["chapter-config:view"];
-    const text = screenText(render(<ChapterSettingsScreen />));
-    expect(text).toContain("Roles and groups");
+    const tree = render(<ChapterSettingsScreen />);
+    const text = screenText(tree);
+    expect(pressable(tree, "Roles")).toBeDefined();
     expect(text).not.toContain("New role");
     expect(text).toContain("More settings are on the web dashboard.");
   });
 
-  it("shows a roles manager only Roles and groups, which opens that screen", () => {
+  it("shows a roles manager only Roles, which opens that screen", () => {
     h.permissions = ["roles:manage", "members:view"];
     const tree = render(<ChapterSettingsScreen />);
     expect(screenText(tree)).not.toContain("Chapter accent");
     const push = vi.mocked(useRouter().push);
     push.mockClear();
-    act(() => pressable(tree, "Roles and groups").props.onPress());
+    act(() => pressable(tree, "Roles").props.onPress());
     expect(push).toHaveBeenCalledWith("/chapter-roles");
+  });
+
+  // #6290: groups:manage no longer opens the page, since it holds no groups.
+  it("offers no Roles row to a viewer holding only groups:manage", () => {
+    h.permissions = ["groups:manage", "members:view"];
+    const tree = render(<ChapterSettingsScreen />);
+    expect(
+      tree.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityLabel === "Roles",
+      ),
+    ).toHaveLength(0);
   });
 });
 
@@ -663,51 +643,19 @@ describe("Chapter settings → AI (#4789, #6028)", () => {
 });
 
 describe("Roles (#4074)", () => {
-  it("lists the chapter's own groups after the roles, the kept ones behind one row", () => {
-    const tree = render(<ChapterRolesScreen />);
-    const text = screenText(tree);
-    expect(text).toContain("Groups");
-    expect(text).toContain(GROUPS_FOOTNOTE);
-    expect(text.indexOf("In house")).toBeGreaterThan(
-      text.indexOf("Rush Chair"),
-    );
-    expect(text).toContain("2 members");
-    // Pledge classes, class years and majors are one row, as on web.
-    expect(
-      text.indexOf("Pledge classes, class years and majors"),
-    ).toBeGreaterThan(text.indexOf("In house"));
-    expect(text).not.toContain("Fall 2025");
-    const push = vi.mocked(useRouter().push);
-    push.mockClear();
-    act(() =>
-      pressable(tree, "Pledge classes, class years and majors").props.onPress(),
-    );
-    expect(push).toHaveBeenCalledWith({
-      pathname: "/chapter-roles",
-      params: { groups: "automatic" },
-    });
-    act(() => pressable(tree, "In house").props.onPress());
-    expect(push).toHaveBeenCalledWith({
-      pathname: "/chapter-roles",
-      params: { group: "g-house" },
-    });
-  });
-
-  it("lists the kept groups on their own page, with what each follows", () => {
-    vi.mocked(useLocalSearchParams).mockReturnValue({ groups: "automatic" });
+  it("titles the page Roles, with no Groups", () => {
     const text = screenText(render(<ChapterRolesScreen />));
-    expect(text).toContain("Fall 2025");
-    expect(text).toContain("Follows pledge class");
-    expect(text).toContain("1 member");
-    expect(text).not.toContain("In house");
+    expect(text).toContain("Roles");
+    expect(text).not.toContain("Roles and groups");
+    expect(text).not.toContain("Groups");
+    expect(text).not.toContain("New group");
   });
 
-  it("shows a groups manager without roles:manage only the groups", () => {
+  it("shows a viewer holding only groups:manage no roles", () => {
     h.permissions = ["groups:manage", "members:view"];
-    const tree = render(<ChapterRolesScreen />);
-    const text = screenText(tree);
-    expect(text).toContain("In house");
+    const text = screenText(render(<ChapterRolesScreen />));
     expect(text).not.toContain("Treasurer");
+    expect(text).not.toContain("4 roles in 2 tiers");
   });
 
   it("lists the tiers in rank order with their roles, then the roles outside", () => {
@@ -783,47 +731,14 @@ describe("Roles (#4074)", () => {
     });
   });
 
-  it("names a class year by its standing, and finds it by that (#5786)", () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
-    try {
-      h.groups = [
-        ...h.groups,
-        {
-          id: "g-29",
-          name: "Class of 2029",
-          kind: "class_year",
-          class_year: 2029,
-          color: null,
-          member_ids: ["u2"],
-        },
-      ];
-      h.roles = [
-        ...h.roles,
-        ...Array.from({ length: 10 }, (_, index) =>
-          role({
-            id: `r-x${index}`,
-            name: `Committee ${index}`,
-            tier_id: "t-bro",
-          }),
-        ),
-      ];
-      const tree = render(<ChapterRolesScreen />);
-      const search = tree.root.find(
-        (node) =>
-          (node.type as unknown) === "TextInput" &&
-          node.props.accessibilityLabel === "Find a role or group",
-      );
-      act(() => search.props.onChangeText("soph"));
-      const text = screenText(tree);
-      expect(text).toContain("Sophomores · Class of 2029");
-      expect(text).not.toContain("In house");
-    } finally {
-      vi.useRealTimers();
-    }
+  it("offers no search on a short list", () => {
+    const tree = render(<ChapterRolesScreen />);
+    expect(
+      tree.root.findAll((node) => (node.type as unknown) === "TextInput"),
+    ).toHaveLength(0);
   });
 
-  it("finds a role or group by name once the list is long", () => {
+  it("finds a role by name once the list is long", () => {
     h.roles = [
       ...h.roles,
       ...Array.from({ length: 10 }, (_, index) =>
@@ -838,16 +753,13 @@ describe("Roles (#4074)", () => {
     const search = tree.root.find(
       (node) =>
         (node.type as unknown) === "TextInput" &&
-        node.props.accessibilityLabel === "Find a role or group",
+        node.props.accessibilityLabel === "Find a role",
     );
     act(() => search.props.onChangeText("rush"));
     const text = screenText(tree);
     expect(text).toContain("Rush Chair");
     expect(text).not.toContain("Committee 3");
     expect(text).not.toContain("Treasurer");
-    expect(text).not.toContain("In house");
-    act(() => search.props.onChangeText("house"));
-    expect(screenText(tree)).toContain("In house");
   });
 });
 
@@ -1148,7 +1060,7 @@ describe("Switches for features not offered here (#4504)", () => {
   }
 });
 
-describe("Role and group colors on the phone (#5966, #5791)", () => {
+describe("Role colors on the phone (#5966, #5791)", () => {
   /** The color sheet's prop-holding node: the one with `previewName`. */
   const colorSheet = (tree: ReturnType<typeof render>) =>
     tree.root.find(
@@ -1198,60 +1110,6 @@ describe("Role and group colors on the phone (#5966, #5791)", () => {
     expect(colorRow("r-tres").props.onPress).toBeUndefined();
     expect(colorRow("r-bro").props.onPress).toBeTypeOf("function");
   });
-
-  it("drafts a group's color, ping switch and members on its page, saved together", async () => {
-    h.permissions = ["groups:manage", "members:view"];
-    h.members = [
-      ...h.members,
-      { id: "m4", user_id: "u4", display_name: "Dana Ortiz", role_ids: [] },
-    ];
-    vi.mocked(useLocalSearchParams).mockReturnValue({ group: "g-house" });
-    const tree = render(<ChapterRolesScreen />);
-    expect(screenText(tree)).toContain("Anyone can @mention this group");
-    expect(colorSheet(tree).props.previewName).toBe("In house");
-    act(() => colorSheet(tree).props.onChange("#3DD6C4"));
-    const addSheet = tree.root.find(
-      (node) =>
-        node.props.title === "Add a member" &&
-        Array.isArray(node.props.options),
-    );
-    act(() => addSheet.props.onSelect("u4"));
-    expect(h.updateGroup).not.toHaveBeenCalled();
-    await act(async () => {
-      pressable(tree, "Save").props.onPress();
-    });
-    expect(h.updateGroup).toHaveBeenLastCalledWith({
-      id: "g-house",
-      body: { color: "#3DD6C4" },
-    });
-    expect(h.setGroupMembers).toHaveBeenCalledWith({
-      id: "g-house",
-      memberIds: ["me", "u2", "u4"],
-    });
-  });
-
-  it("says a failed group save beside Save", async () => {
-    h.permissions = ["groups:manage", "members:view"];
-    h.updateGroup.mockRejectedValueOnce(new Error("boom"));
-    vi.mocked(useLocalSearchParams).mockReturnValue({ group: "g-house" });
-    const tree = render(<ChapterRolesScreen />);
-    act(() => colorSheet(tree).props.onChange("#3DD6C4"));
-    await act(async () => {
-      pressable(tree, "Save").props.onPress();
-    });
-    expect(screenText(tree)).toContain("Nothing more was changed.");
-  });
-
-  it("gives no color control or Save on a group to someone without groups:manage", () => {
-    h.permissions = ["members:view", "chapter-config:view"];
-    vi.mocked(useLocalSearchParams).mockReturnValue({ group: "g-house" });
-    const tree = render(<ChapterRolesScreen />);
-    const row = tree.root.find(
-      (node) => node.props.label === "Color" && node.props.value === "No color",
-    );
-    expect(row.props.onPress).toBeUndefined();
-    expect(screenText(tree)).not.toContain("Save");
-  });
 });
 
 /** Answers the platform alert `confirmAlert` raised with its confirm button. */
@@ -1265,7 +1123,7 @@ async function confirmLastAlert(title: string) {
   });
 }
 
-describe("Roles and groups' structure on the phone (#6029)", () => {
+describe("Roles' structure on the phone (#6029)", () => {
   afterEach(() => {
     act(() => dismissItemMenu());
   });
@@ -1293,8 +1151,6 @@ describe("Roles and groups' structure on the phone (#6029)", () => {
       "Rank below every tier, like alumni or advisors.",
       "Non-chapter business",
       "None yet",
-      "Groups",
-      "New group",
       "Invites and presidency",
       "Default invite role",
       "Transfer presidency",
@@ -1382,25 +1238,6 @@ describe("Roles and groups' structure on the phone (#6029)", () => {
     expect(h.createTier).toHaveBeenCalledWith({
       name: "Committee chairs",
       permissions: [],
-    });
-  });
-
-  it("adds a group and opens its page", async () => {
-    const tree = render(<ChapterRolesScreen />);
-    const push = vi.mocked(useRouter().push);
-    push.mockClear();
-    const sheet = tree.root.find(
-      (node) =>
-        node.props.title === "New group" &&
-        typeof node.props.onSubmit === "function",
-    );
-    await act(async () => {
-      await sheet.props.onSubmit("Third floor");
-    });
-    expect(h.createGroup).toHaveBeenCalledWith({ name: "Third floor" });
-    expect(push).toHaveBeenCalledWith({
-      pathname: "/chapter-roles",
-      params: { group: "g-new" },
     });
   });
 
@@ -1529,20 +1366,10 @@ describe("Roles and groups' structure on the phone (#6029)", () => {
       body: { display_order: 0 },
     });
   });
-
-  it("deletes a group from its page's ⋯ after asking", async () => {
-    h.permissions = ["groups:manage", "members:view"];
-    vi.mocked(useLocalSearchParams).mockReturnValue({ group: "g-house" });
-    const tree = render(<ChapterRolesScreen />);
-    act(() => pressable(tree, "More for In house").props.onPress());
-    act(() => pickItemMenuAction("Delete group"));
-    await confirmLastAlert("Delete In house?");
-    expect(h.deleteGroup).toHaveBeenCalledWith("g-house");
-  });
 });
 
 describe("A role or tier opened from a web link (#6049)", () => {
-  it("draws neither for a member Roles and groups hides the roles from", () => {
+  it("draws neither for a member Roles hides the roles from", () => {
     h.permissions = ["groups:manage", "members:view"];
     vi.mocked(useLocalSearchParams).mockReturnValue({ roleId: "r-bro" });
     const role = render(<RoleScreen />);

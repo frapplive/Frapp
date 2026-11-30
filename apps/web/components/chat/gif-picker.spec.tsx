@@ -14,6 +14,8 @@ const RESULT = {
   },
 };
 
+const autoplay = vi.hoisted(() => ({ on: true }));
+
 const favoritesState = vi.hoisted(() => ({
   favorites: [] as unknown[],
   mutate: vi.fn(),
@@ -25,6 +27,7 @@ vi.mock("@/lib/hooks/use-toast", () => ({
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  useAutoplayGifs: () => autoplay.on,
   useGifFavorites: () => ({
     favorites: favoritesState.favorites,
     isStarred: (id: string) =>
@@ -62,11 +65,12 @@ function mockReducedMotion(matches: boolean) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  autoplay.on = true;
 });
 
-describe("GifPickerPanel reduced motion (#4657)", () => {
-  it("plays results for a member with no motion preference", () => {
-    mockReducedMotion(false);
+describe("GifPickerPanel and Play GIFs automatically", () => {
+  it("plays results with the switch on, even when the system asks for reduced motion", () => {
+    mockReducedMotion(true);
     render(<GifPickerPanel provider="KLIPY" onPick={vi.fn()} />);
     const tile = screen.getByRole("button", { name: "Send GIF: wave" });
     expect(tile.querySelector("img")).toHaveAttribute(
@@ -76,8 +80,8 @@ describe("GifPickerPanel reduced motion (#4657)", () => {
     expect(screen.queryByTestId("message-gif-still")).toBeNull();
   });
 
-  it("holds each result still with reduced motion, playing it while hovered, and still sends on click", () => {
-    mockReducedMotion(true);
+  it("holds each result still with the switch off, playing it while hovered, and still sends on click (#4657)", () => {
+    autoplay.on = false;
     const onPick = vi.fn();
     render(<GifPickerPanel provider="KLIPY" onPick={onPick} />);
     const tile = screen.getByRole("button", { name: "Send GIF: wave" });

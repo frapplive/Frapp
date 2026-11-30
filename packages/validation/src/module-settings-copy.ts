@@ -298,8 +298,8 @@ export const RUSH_SETTINGS_COPY = {
       "Used once your interest form is open. The card shows a name and stage, never contact details.",
     contacts: "Recruitment contacts",
     contactsHint: "Told about each sign-up, with recruitment's managers",
-    noGroup: "No Group",
-    pickGroup: "Pick a Group",
+    noContacts: "No role",
+    pickContacts: "Pick a role",
     card: "Card channel",
     cardHint: "Only a channel everyone in it can open recruitment",
     noCard: "No card",
@@ -332,7 +332,7 @@ export const RUSH_SETTINGS_COPY = {
   stagesAndTagsFailed: "Couldn't load the stages and tags.",
 } as const;
 
-/** The contacts row's warning: who in the Group can't open recruitment. */
+/** The contacts row's warning: who holding the role can't open recruitment. */
 export function rushContactsSkippedLine(names: readonly string[]): string {
   return `${joinNames(names)} can't open recruitment, so ${
     names.length === 1 ? "isn't" : "aren't"
