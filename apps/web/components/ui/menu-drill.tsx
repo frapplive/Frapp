@@ -33,6 +33,8 @@ type Drill = {
   slot: HTMLElement | null;
   open: (chain: Chain) => void;
   back: () => void;
+  /** Steps out of a submenu that has gone (its row left the menu). */
+  forget: (id: string) => void;
   trigger: (id: string, element: HTMLElement | null) => void;
   panel: (id: string, element: HTMLElement | null) => void;
   escape: (
@@ -65,8 +67,9 @@ function startsWith(path: Chain, chain: Chain) {
  * children as they are.
  *
  * Hidden rows stay mounted, so a submenu keeps the state it holds (a filter's
- * query); Radix's arrow keys skip them, since focusing a `display: none` row
- * does nothing and Radix moves on to the next.
+ * query). Radix's arrow keys skip them, since focusing a `display: none` row
+ * does nothing and Radix moves on to the next; its typeahead tries only one
+ * row, so an open panel runs its own (`MenuDrillContent`).
  */
 export function MenuDrillRoot({
   escapeRef,
@@ -93,6 +96,14 @@ export function MenuDrillRoot({
   const [escapes] = React.useState(
     () => new Map<string, (event: KeyboardEvent) => void>(),
   );
+
+  // Stable, so a submenu's unmount cleanup runs once, when it really goes.
+  const forget = React.useCallback((id: string) => {
+    setPath((current) => {
+      const at = current.indexOf(id);
+      return at < 0 ? current : current.slice(0, at);
+    });
+  }, []);
 
   const drill = React.useMemo<Drill>(() => {
     const register =
@@ -131,11 +142,12 @@ export function MenuDrillRoot({
           if (from) triggers.get(from)?.focus();
         });
       },
+      forget,
       trigger: register(triggers),
       panel: register(panels),
       escape: register(escapes),
     };
-  }, [inPlace, path, slot, triggers, panels, escapes]);
+  }, [inPlace, path, slot, forget, triggers, panels, escapes]);
 
   // Escape steps back out of a submenu open in place before it closes the
   // menu, as a submenu's own Escape does. The submenu hears it first, so a
@@ -191,7 +203,65 @@ export function MenuDrillSub({
     onOpenChange?.(isOpen);
   }, [isOpen, onOpenChange]);
 
+  // A submenu that leaves the menu while open (a filter whose options ran
+  // out) takes the person back to the rows, not to an empty menu.
+  const forget = drill?.forget;
+  React.useEffect(() => () => forget?.(id), [forget, id]);
+
   return <SubContext.Provider value={sub}>{children}</SubContext.Provider>;
+}
+
+/**
+ * The menu's Escape, for each primitive's `*MenuContent`: steps out of a
+ * submenu open in place first, and hands the caller's own handler only an
+ * Escape that would close the menu.
+ */
+export function useMenuEscape(
+  onEscapeKeyDown: ((event: KeyboardEvent) => void) | undefined,
+) {
+  const escapeRef: MenuEscape = React.useRef(null);
+  const handle = (event: KeyboardEvent) => {
+    escapeRef.current?.(event);
+    if (!event.defaultPrevented) onEscapeKeyDown?.(event);
+  };
+  return { escapeRef, onEscapeKeyDown: handle };
+}
+
+type RadixSub = React.ComponentType<{
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children?: React.ReactNode;
+}>;
+
+/**
+ * A primitive's `*MenuSub` from its Radix `Sub`: Radix's beside the menu, a
+ * `MenuDrillSub` alone in place. `label` names the submenu on its Back row.
+ */
+export function createMenuSub(Sub: RadixSub) {
+  function MenuSub({
+    label,
+    children,
+    onOpenChange,
+    ...props
+  }: React.ComponentProps<RadixSub> & {
+    /** The submenu's name, on its Back row when it opens in place. */
+    label: string;
+  }) {
+    const inPlace = useMenuInPlace();
+    const sub = (
+      <MenuDrillSub label={label} onOpenChange={onOpenChange}>
+        {children}
+      </MenuDrillSub>
+    );
+    if (inPlace) return sub;
+    return (
+      <Sub {...props} onOpenChange={onOpenChange}>
+        {sub}
+      </Sub>
+    );
+  }
+  return MenuSub;
 }
 
 /** Whether submenus open in place in this menu. */
@@ -301,13 +371,25 @@ export function MenuDrillContent({
     <ChainContext.Provider value={sub.chain}>
       <div
         ref={(element) => drill.panel(sub.id, element)}
+        data-menu-drill-panel=""
         hidden={!top}
         onKeyDown={(event) => {
           // A nested panel is this one's child in React's tree, so its keys
           // bubble here too once it has handled them.
-          if (event.defaultPrevented || event.key !== "ArrowLeft") return;
-          event.preventDefault();
-          drill.back();
+          if (event.defaultPrevented) return;
+          if (event.key === "ArrowLeft") {
+            event.preventDefault();
+            drill.back();
+            return;
+          }
+          if (isTypeahead(event)) {
+            // Radix's typeahead counts the menu's hidden rows and focuses
+            // only its first match, so a letter one of them starts with would
+            // go nowhere. This one searches the open panel alone.
+            event.preventDefault();
+            event.stopPropagation();
+            typeahead(event.currentTarget, event.key);
+          }
         }}
       >
         <Row
@@ -328,4 +410,34 @@ export function MenuDrillContent({
     </ChainContext.Provider>,
     drill.slot,
   );
+}
+
+/** A letter typed on a row, not in a field and not a shortcut. */
+function isTypeahead(event: React.KeyboardEvent) {
+  const target = event.target as HTMLElement;
+  return (
+    event.key.length === 1 &&
+    event.key !== " " &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    !target.closest("input, textarea, [contenteditable]")
+  );
+}
+
+/** Focuses the panel's next row, after the focused one, that starts with `key`. */
+function typeahead(panel: HTMLElement, key: string) {
+  const rows = Array.from(
+    panel.querySelectorAll<HTMLElement>(
+      '[role^="menuitem"]:not([data-disabled])',
+    ),
+  ).filter((row) => row.closest("[data-menu-drill-panel]") === panel);
+  const from = rows.indexOf(document.activeElement as HTMLElement);
+  const wrapped = [...rows.slice(from + 1), ...rows.slice(0, from + 1)];
+  const letter = key.toLowerCase();
+  wrapped
+    .find((row) =>
+      (row.textContent ?? "").trim().toLowerCase().startsWith(letter),
+    )
+    ?.focus();
 }

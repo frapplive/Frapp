@@ -167,4 +167,29 @@ describe("ChannelRowMenu at phone width", () => {
     expect(onSet).toHaveBeenCalledWith("c-gen", "off");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
+
+  it("steps back out of Notifications on Escape, then closes", async () => {
+    stubPhoneWidth();
+    const user = userEvent.setup();
+    renderRow();
+    await open();
+    await user.click(screen.getByRole("menuitem", { name: /Notifications/ }));
+    await user.keyboard("{Escape}");
+    expect(
+      screen.getByRole("menuitem", { name: /Copy link/ }),
+    ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("keeps Notifications locked while the level is unknown", async () => {
+    stubPhoneWidth();
+    const user = userEvent.setup();
+    renderRow({ actions: actions({ notificationLevelFor: () => undefined }) });
+    await open();
+    const row = screen.getByRole("menuitem", { name: /Notifications/ });
+    expect(row).toHaveAttribute("data-disabled");
+    await user.click(row);
+    expect(screen.queryAllByRole("menuitemradio")).toHaveLength(0);
+  });
 });

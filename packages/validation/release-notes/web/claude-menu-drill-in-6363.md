@@ -1,1 +1,1 @@
-On a narrow screen, your account menu's Status and a channel's Notifications open inside the menu, not off the edge.
+Menus on a narrow screen now open their choices inside the menu, not off the screen's edge.

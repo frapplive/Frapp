@@ -8,10 +8,10 @@ import { cn } from "@/lib/utils";
 import {
   MenuDrillContent,
   MenuDrillRoot,
-  MenuDrillSub,
+  createMenuSub,
   MenuDrillTrigger,
   useMenuInPlace,
-  type MenuEscape,
+  useMenuEscape,
 } from "@/components/ui/menu-drill";
 
 /*
@@ -46,16 +46,13 @@ const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
 >(({ className, sideOffset = 4, onEscapeKeyDown, children, ...props }, ref) => {
-  const escapeRef: MenuEscape = React.useRef(null);
+  const escape = useMenuEscape(onEscapeKeyDown);
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
         ref={ref}
         sideOffset={sideOffset}
-        onEscapeKeyDown={(event) => {
-          escapeRef.current?.(event);
-          if (!event.defaultPrevented) onEscapeKeyDown?.(event);
-        }}
+        onEscapeKeyDown={escape.onEscapeKeyDown}
         className={cn(
           MENU_CONTENT_CLASS,
           "max-h-[var(--radix-dropdown-menu-content-available-height)]",
@@ -64,7 +61,7 @@ const DropdownMenuContent = React.forwardRef<
         )}
         {...props}
       >
-        <MenuDrillRoot escapeRef={escapeRef}>{children}</MenuDrillRoot>
+        <MenuDrillRoot escapeRef={escape.escapeRef}>{children}</MenuDrillRoot>
       </DropdownMenuPrimitive.Content>
     </DropdownMenuPrimitive.Portal>
   );
@@ -122,28 +119,7 @@ DropdownMenuSeparator.displayName = DropdownMenuPrimitive.Separator.displayName;
  * rows, under a Back row named by `label` (`menu-drill.tsx`, #6363): beside a
  * menu it would open half off a 375px screen.
  */
-function DropdownMenuSub({
-  label,
-  children,
-  onOpenChange,
-  ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Sub> & {
-  /** The submenu's name, on its Back row when it opens in place. */
-  label: string;
-}) {
-  const inPlace = useMenuInPlace();
-  const sub = (
-    <MenuDrillSub label={label} onOpenChange={onOpenChange}>
-      {children}
-    </MenuDrillSub>
-  );
-  if (inPlace) return sub;
-  return (
-    <DropdownMenuPrimitive.Sub {...props} onOpenChange={onOpenChange}>
-      {sub}
-    </DropdownMenuPrimitive.Sub>
-  );
-}
+const DropdownMenuSub = createMenuSub(DropdownMenuPrimitive.Sub);
 
 const DropdownMenuSubTrigger = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubTrigger>,

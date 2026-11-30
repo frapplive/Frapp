@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signInAsDemoPresident } from "./demo-sign-in";
 
 /**
  * A submenu stays inside a 375px screen (#6350, #6363).
@@ -31,33 +32,6 @@ import { expect, test, type Page } from "@playwright/test";
 
 const FLOOR = 375;
 const SIGN_IN = process.env.MENU_FLOOR_SIGN_IN === "1";
-// The local demo seed's login and chapter, restated as
-// `beside-chat-floor.spec.ts` does and for the same reason.
-const DEMO_EMAIL = "marcus.ellison@example.com";
-const DEMO_PASSWORD = "DemoShowcase!2026";
-const DEMO_CHAPTER_ID = "c0ffee00-0000-4000-8000-000000000001";
-
-async function signInAsDemoPresident(page: Page) {
-  await page.goto("/sign-in", { waitUntil: "networkidle" });
-  await page.fill("#email", DEMO_EMAIL);
-  await page.fill("#password", DEMO_PASSWORD);
-  await Promise.all([
-    page.waitForURL((url) => !url.pathname.startsWith("/sign-in"), {
-      timeout: 60_000,
-    }),
-    page.click('button[type="submit"]'),
-  ]);
-  await page.evaluate((chapterId) => {
-    localStorage.setItem(
-      "frapp-active-chapter",
-      JSON.stringify({
-        state: { activeChapterId: chapterId, hasHydrated: true },
-        version: 0,
-      }),
-    );
-  }, DEMO_CHAPTER_ID);
-}
-
 /** Each open menu's left and right edges, in CSS pixels. */
 function menuEdges(page: Page) {
   return page.locator('[role="menu"]').evaluateAll((menus) =>
@@ -123,14 +97,6 @@ test.describe("a submenu holds a 375px screen", () => {
 });
 
 async function dismissDialogs(page: Page) {
-  // A login that hasn't agreed to the current Terms is held at the gate,
-  // which Escape doesn't close.
-  const agree = page.getByRole("button", { name: "Agree and continue" });
-  if (await agree.isVisible()) {
-    await page.getByRole("dialog").getByRole("checkbox").first().check();
-    await agree.click();
-    await expect(agree).toBeHidden();
-  }
   // Any dialog the first visit raises (Terms, What's new) sits over the
   // header.
   for (let i = 0; i < 3; i += 1) {

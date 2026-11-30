@@ -3,8 +3,9 @@ import { MENU_IN_PLACE_QUERY } from "@/components/ui/menu-drill";
 
 /**
  * Makes `window.matchMedia` answer as a 375px phone does for the menus'
- * breakpoint (`MENU_IN_PLACE_QUERY`), so a submenu opens in place. jsdom has
- * no `matchMedia`; undo it with `vi.unstubAllGlobals()`.
+ * breakpoint (`MENU_IN_PLACE_QUERY`), so a submenu opens in place. It
+ * replaces `tests/setup.ts`'s stand-in, which matches nothing. Undo it with
+ * `vi.unstubAllGlobals()`.
  */
 export function stubPhoneWidth() {
   vi.stubGlobal(

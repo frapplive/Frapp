@@ -554,6 +554,14 @@ describe("AccountMenu", () => {
       ).toBeInTheDocument();
     });
 
+    it("opens Status beside the menu on a wide screen", async () => {
+      await openStatus();
+      expect(await screen.findAllByRole("menu")).toHaveLength(2);
+      expect(
+        screen.queryByRole("menuitem", { name: "Back from Status" }),
+      ).not.toBeInTheDocument();
+    });
+
     it("picks Invisible with no end time", async () => {
       await openStatus();
       await choose(/invisible/i);
@@ -740,6 +748,21 @@ describe("AccountMenu", () => {
         ).toBeInTheDocument();
         await user.keyboard("{Escape}");
         expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      });
+
+      it("finds a row by its first letter in the open panel only", async () => {
+        const user = userEvent.setup();
+        render(<AccountMenu variant="foot" switcher={ONE_CHAPTER} />);
+        await user.click(screen.getByRole("button", { name: /account menu/i }));
+        await user.click(screen.getAllByRole("menuitem")[0]!);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        expect(screen.getByRole("menuitem", { name: /online/i })).toHaveFocus();
+        // "Set a custom status", "Settings" and "Sign out" start with S too,
+        // hidden under the panel; the panel's own Back row is the match.
+        await user.keyboard("s");
+        expect(
+          screen.getByRole("menuitem", { name: "Back from Status" }),
+        ).toHaveFocus();
       });
 
       it("turns on DND for 1 hour from the in-place rows", async () => {

@@ -14,10 +14,10 @@ import {
 import {
   MenuDrillContent,
   MenuDrillRoot,
-  MenuDrillSub,
+  createMenuSub,
   MenuDrillTrigger,
   useMenuInPlace,
-  type MenuEscape,
+  useMenuEscape,
 } from "@/components/ui/menu-drill";
 
 /*
@@ -41,15 +41,12 @@ const ContextMenuContent = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Content>
 >(({ className, onEscapeKeyDown, children, ...props }, ref) => {
-  const escapeRef: MenuEscape = React.useRef(null);
+  const escape = useMenuEscape(onEscapeKeyDown);
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Content
         ref={ref}
-        onEscapeKeyDown={(event) => {
-          escapeRef.current?.(event);
-          if (!event.defaultPrevented) onEscapeKeyDown?.(event);
-        }}
+        onEscapeKeyDown={escape.onEscapeKeyDown}
         className={cn(
           MENU_CONTENT_CLASS,
           "max-h-[var(--radix-context-menu-content-available-height)]",
@@ -58,7 +55,7 @@ const ContextMenuContent = React.forwardRef<
         )}
         {...props}
       >
-        <MenuDrillRoot escapeRef={escapeRef}>{children}</MenuDrillRoot>
+        <MenuDrillRoot escapeRef={escape.escapeRef}>{children}</MenuDrillRoot>
       </ContextMenuPrimitive.Content>
     </ContextMenuPrimitive.Portal>
   );
@@ -107,28 +104,7 @@ ContextMenuSeparator.displayName = ContextMenuPrimitive.Separator.displayName;
  * widths it opens inside the menu, under a Back row named by `label`, as
  * `dropdown-menu.tsx`'s does (`menu-drill.tsx`, #6363).
  */
-function ContextMenuSub({
-  label,
-  children,
-  onOpenChange,
-  ...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.Sub> & {
-  /** The submenu's name, on its Back row when it opens in place. */
-  label: string;
-}) {
-  const inPlace = useMenuInPlace();
-  const sub = (
-    <MenuDrillSub label={label} onOpenChange={onOpenChange}>
-      {children}
-    </MenuDrillSub>
-  );
-  if (inPlace) return sub;
-  return (
-    <ContextMenuPrimitive.Sub {...props} onOpenChange={onOpenChange}>
-      {sub}
-    </ContextMenuPrimitive.Sub>
-  );
-}
+const ContextMenuSub = createMenuSub(ContextMenuPrimitive.Sub);
 
 const ContextMenuSubTrigger = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.SubTrigger>,

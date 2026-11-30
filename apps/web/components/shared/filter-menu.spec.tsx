@@ -15,9 +15,12 @@ import { ActiveFilterChips, FilterMenu } from "./filter-menu";
 function Harness({
   manyRoles = false,
   roleList,
+  withoutRole = false,
 }: {
   manyRoles?: boolean;
   roleList?: { value: string; label: string }[];
+  /** Drops the Role row, as a list does once a filter has no options. */
+  withoutRole?: boolean;
 }) {
   const [status, setStatus] = useState("any");
   const [role, setRole] = useState("any");
@@ -29,7 +32,7 @@ function Harness({
           label: `Role ${i}`,
         }))
       : [{ value: "chair", label: "Chair" }]);
-  const filters: FilterRow[] = [
+  const rows: FilterRow[] = [
     {
       key: "status",
       label: "Status",
@@ -50,6 +53,7 @@ function Harness({
       onChange: setRole,
     },
   ];
+  const filters = withoutRole ? rows.filter((row) => row.key !== "role") : rows;
   return (
     <>
       <FilterMenu filters={filters} thing="members" />
@@ -338,6 +342,29 @@ describe("FilterMenu at phone width", () => {
     await user.keyboard("{ArrowLeft}");
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(screen.getByRole("menuitem", { name: /^Status/ })).toHaveFocus();
+  });
+
+  it("clears a filter's search when Back leaves it", async () => {
+    const user = userEvent.setup();
+    render(<Harness manyRoles />);
+    await user.click(screen.getByRole("button", { name: "Filter members" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Role/ }));
+    await user.type(screen.getByLabelText("Search role"), "role 1");
+    await user.click(screen.getByRole("menuitem", { name: "Back from Role" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Role/ }));
+    expect(screen.getByLabelText("Search role")).toHaveValue("");
+  });
+
+  it("goes back to the rows when the open filter leaves the menu", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness manyRoles />);
+    await user.click(screen.getByRole("button", { name: "Filter members" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Role/ }));
+    rerender(<Harness manyRoles withoutRole />);
+    // Not an empty menu: the rows that are left.
+    expect(
+      await screen.findByRole("menuitem", { name: /^Status/ }),
+    ).toBeInTheDocument();
   });
 
   it("focuses the search field when a filter has one", async () => {
