@@ -124,8 +124,20 @@ describe("an event running past midnight (#5879)", () => {
     );
   });
 
-  it("is not carried once over, when it started today, or when dated", () => {
-    const over = new Date(2026, 10, 25, 1, 0);
+  it("stays carried through check-in's grace after it ends, saying it ended", () => {
+    // Ended at 1:00 AM; check-in takes 15 minutes' grace.
+    const grace = new Date(2026, 10, 25, 1, 10);
+    expect(formatContinuingRowTime(overnight, grace)).toBe(
+      "Started yesterday · ended 1:00 AM",
+    );
+    // An event that takes no attendance has no grace.
+    expect(
+      eventRunsIntoToday({ ...overnight, calendar_only: true }, grace),
+    ).toBe(false);
+  });
+
+  it("is not carried once check-in closes, when it started today, or when dated", () => {
+    const over = new Date(2026, 10, 25, 1, 16);
     expect(eventRunsIntoToday(overnight, over)).toBe(false);
     expect(formatContinuingRowTime(overnight, over)).toBeNull();
     const today = {

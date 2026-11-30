@@ -66,7 +66,7 @@ describe("an event running past midnight (#5879)", () => {
     end_time: new Date(2026, 10, 22, 10).toISOString(),
   };
 
-  it("is filed under today while it lasts, after the dated ones and before later ones", () => {
+  it("is filed under today too while it lasts, after the dated ones and before later ones", () => {
     const byDay = eventsByDay([overnight, formal, later], justAfterMidnight);
     expect(byDay.get("2026-11-22")?.map((event) => event.id)).toEqual([
       "formal",
@@ -75,11 +75,20 @@ describe("an event running past midnight (#5879)", () => {
     ]);
     expect(byDay.get("2026-11-21")?.map((event) => event.id)).toEqual([
       "formal",
+      "overnight",
     ]);
   });
 
-  it("stays on the day it started once it is over, or with no clock", () => {
-    const over = new Date(2026, 10, 22, 1, 0);
+  it("stays only on the day it started once check-in has closed, or with no clock", () => {
+    // It ended at 12:57; check-in takes 15 minutes' grace, to 1:12.
+    const graceOpen = new Date(2026, 10, 22, 1, 10);
+    expect(
+      eventsByDay([overnight], graceOpen)
+        .get("2026-11-22")
+        ?.map((e) => e.id),
+    ).toEqual(["overnight"]);
+    const over = new Date(2026, 10, 22, 1, 13);
+    expect(eventsByDay([overnight], over).get("2026-11-22")).toBeUndefined();
     expect(
       eventsByDay([overnight], over)
         .get("2026-11-21")

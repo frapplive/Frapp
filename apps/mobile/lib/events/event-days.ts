@@ -36,20 +36,19 @@ export function eventDayKeys(
  * lists the day's all-day events above its timed ones; each part keeps the
  * order `events` came in (start order, from `selectAllEventRows`).
  *
- * With `now`, a timed event that started before today and is still on is
- * filed under today instead (#5879, `eventRunsIntoToday`), where its
- * check-in is, first among the timed ones since it began first: web's
- * agenda carries it the same way.
+ * With `now`, a timed event that started before today and is still on (or
+ * still takes check-ins) is filed under today too (#5879,
+ * `eventRunsIntoToday`), where its check-in is, first among the timed ones
+ * since it began first, as well as on the day it started: web's agenda
+ * lists it the same way.
  */
 export function eventsByDay<
   E extends EventTimingFields & { start_time?: unknown; end_time?: unknown },
 >(events: readonly E[], now?: Date): Map<string, E[]> {
   const map = new Map<string, E[]>();
   const file = (event: E) => {
-    const keys =
-      now && eventRunsIntoToday(event, now)
-        ? [localIsoDate(now)]
-        : eventDayKeys(event);
+    const keys = eventDayKeys(event);
+    if (now && eventRunsIntoToday(event, now)) keys.push(localIsoDate(now));
     for (const key of keys) {
       const list = map.get(key);
       if (list) list.push(event);

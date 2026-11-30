@@ -490,7 +490,7 @@ function AddressedEventsPage() {
   const todayKey = localIsoDate(todayStart);
   const anchor = (anchorKey ? dateOfKey(anchorKey) : null) ?? todayStart;
   // A timed event that started before today and is still on is listed under
-  // Today, where its check-in is (#5879), while the agenda starts today.
+  // Today too, where its check-in is (#5879), while the agenda starts today.
   const carriesToToday = anchorKey === null || anchorKey === todayKey;
   const calendarBirthdays = useCalendarBirthdays(anchor);
   // The colour key's kinds switched off, remembered per user on this
@@ -712,8 +712,13 @@ function AddressedEventsPage() {
         agendaItems,
         hiddenKinds,
         datedEventDays,
+        {
+          todayKey,
+          carries: (event: EventRow) =>
+            eventRunsIntoToday(event, new Date(nowTick)),
+        },
       ),
-    [calendarEvents, agendaItems, hiddenKinds],
+    [calendarEvents, agendaItems, hiddenKinds, todayKey, nowTick],
   );
 
   /*

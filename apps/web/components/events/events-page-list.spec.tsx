@@ -660,6 +660,49 @@ describe("EventsPage list", () => {
     ).toBeTruthy();
   });
 
+  it("carries it only while the agenda starts today, not onto a picked day (#5879)", async () => {
+    const justAfterMidnight = new Date();
+    justAfterMidnight.setHours(0, 2, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now: justAfterMidnight });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const now = justAfterMidnight.getTime();
+    eventsQuery.data = [
+      {
+        ...EVENTS[1],
+        id: "evt-now",
+        name: "Pickup Game",
+        start_time: new Date(now - 5 * 60 * 1000).toISOString(),
+        end_time: new Date(now + 55 * 60 * 1000).toISOString(),
+      },
+      EVENTS[0],
+    ];
+    const user = userEvent.setup();
+    render(<EventsPage />);
+    expect(row(/pickup game/i)).toBeInTheDocument();
+
+    const tomorrow = new Date(justAfterMidnight);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const navigator = screen.getByRole("complementary", { name: "Navigator" });
+    if (tomorrow.getMonth() !== justAfterMidnight.getMonth()) {
+      await user.click(screen.getByRole("button", { name: "Next month" }));
+    }
+    await user.click(
+      within(navigator).getByRole("button", {
+        name: new RegExp(
+          `^${tomorrow.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}(?!\\d)`,
+        ),
+      }),
+    );
+    expect(screen.getAllByRole("heading", { level: 3 })[0]).toHaveTextContent(
+      "Tomorrow",
+    );
+    expect(
+      screen.queryByRole("button", { name: /pickup game/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it("opens the details from the row itself", async () => {
     const user = userEvent.setup();
     render(<EventsPage />);

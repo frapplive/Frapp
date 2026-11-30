@@ -98,6 +98,33 @@ describe("buildAgenda (#5560)", () => {
     expect(result.counts.events).toBe(2);
   });
 
+  it("lists it on the day it started too under All, plain there", () => {
+    const result = agenda([{ id: "overnight", start_time: at(-1, 23) }], [], {
+      eventsBeforeAnchor: true,
+      carryToAnchor: () => true,
+    });
+    expect(shape(result)).toEqual([`${key(-1)}:events`, `${key(0)}:events`]);
+    const continuing = result.blocks.map((block) =>
+      block.type === "day" && block.day.rows[0]?.kind === "events"
+        ? block.day.rows[0].continuing
+        : null,
+    );
+    expect(continuing).toEqual([undefined, true]);
+    expect(result.counts.events).toBe(1);
+  });
+
+  it("dots today for an event carried onto it, and its start day", () => {
+    const dots = kindsByDay(
+      [{ id: "overnight", start_time: at(-1, 23) }],
+      (event: Row) => event.start_time,
+      [],
+      new Set(),
+      undefined,
+      { todayKey: key(0), carries: () => true },
+    );
+    expect([...dots.keys()].sort()).toEqual([key(-1), key(0)]);
+  });
+
   it("carries nothing back under Past", () => {
     const result = agenda([{ id: "overnight", start_time: at(-1, 23) }], [], {
       direction: -1,

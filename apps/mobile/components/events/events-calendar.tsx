@@ -115,8 +115,8 @@ export function EventsCalendar({
   const requiredOf = useRequiredOfViewer();
   const styles = createStyles(tokens);
 
-  // A timed event on its start's day, or today's while it runs on from an
-  // earlier one (#5879); an all-day or time-TBD event on each of its own
+  // A timed event on its start's day, and today's too while it runs on from
+  // an earlier one (#5879); an all-day or time-TBD event on each of its own
   // days (#6098), ahead of the day's timed ones.
   const byDay = useMemo(() => eventsByDay(events, now), [events, now]);
 
