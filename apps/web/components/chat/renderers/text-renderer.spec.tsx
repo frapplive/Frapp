@@ -147,12 +147,34 @@ describe("TextRenderer formatting", () => {
     expect(container.textContent).toContain("onerror");
   });
 
-  it("does not blow a leading '# ' up into a heading — outside the spec'd formatting set", () => {
-    const { container } = render(
-      <TextRenderer message={message("# not a heading")} />,
-    );
-    expect(container.querySelector("h1")).toBeNull();
-    expect(container.textContent).toContain("not a heading");
+  describe("titles (#6415)", () => {
+    it("draws #, ## and ### as three title sizes, each on its own line", () => {
+      const { container } = render(
+        <TextRenderer
+          message={message("# Rush\nintro\n## Dues\n### Formal\nend")}
+        />,
+      );
+      const body = container.querySelector('[data-slot="message-body"]')!;
+      expect(body.querySelector("h1")?.className).toContain("text-headline");
+      expect(body.querySelector("h2")?.className).toContain("text-title");
+      expect(body.querySelector("h3")?.className).toContain("text-body");
+      expect(body.querySelector("h1")?.textContent).toBe("Rush");
+      expect(body.textContent).toBe("Rush\nintro\nDues\nFormal\nend");
+    });
+
+    it.each([
+      ["a channel name", "#general is open", "#general is open"],
+      ["a number", "#1 pick", "#1 pick"],
+      ["a fourth level", "#### Small", "Small"],
+      ["a line underlined with ---", "Score\n---", "Score"],
+      ["a line underlined with ===", "Score\n===", "Score"],
+    ])("draws %s as text, not a title", (_label, content, expected) => {
+      const { container } = render(<TextRenderer message={message(content)} />);
+      expect(container.querySelector("h1, h2, h3, h4")).toBeNull();
+      expect(
+        container.querySelector('[data-slot="message-body"]')?.textContent,
+      ).toBe(expected);
+    });
   });
 
   it("still shows the deleted-message tombstone unchanged", () => {
@@ -286,7 +308,9 @@ describe("TextRenderer mention chips", () => {
       const { container } = renderIn(
         message("@Sam Abernathy", { mentions: ["u-sam"] }),
       );
-      expect(chips(container).map((chip) => chip.textContent)).toEqual(["@Sam"]);
+      expect(chips(container).map((chip) => chip.textContent)).toEqual([
+        "@Sam",
+      ]);
     });
 
     it("still chips the reduced label an older client wrote", () => {

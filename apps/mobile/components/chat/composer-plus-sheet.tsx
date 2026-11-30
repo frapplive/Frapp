@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useRef, type ComponentType } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet";
-import { Rect, Text as SvgText } from "react-native-svg";
+import { Path, Rect, Text as SvgText } from "react-native-svg";
 import type {
   PlusMenuCommand,
   PlusMenuModel,
@@ -32,8 +32,8 @@ import {
 import { STROKE_WIDTH } from "@/components/glyph-recipe";
 
 /**
- * The composer's **+** on the phone (#3865): Photo and GIF, then Poll, Event
- * and Task (#5772, Paul's cut on 2026-11-20), in web's + menu order. What it
+ * The composer's **+** on the phone (#3865): Photo, GIF and Title (#6415),
+ * then Poll, Event and Task (#5772, Paul's cut on 2026-11-20), in web's + menu order. What it
  * offers, greys and explains is `plusMenuModel` in `@repo/chat-core/plus-menu`,
  * web's own rule, so the two can't drift:
  *
@@ -65,6 +65,11 @@ export interface ComposerPlusSheetProps {
   onGif?: () => void;
   /** Why GIF can't be used this second (offline, a reply staged). */
   gifDisabledReason?: string | null;
+  /**
+   * Makes the line being written a title, or plain again (#6415,
+   * `toggleTitleLine` in `@/lib/chat/title-line`).
+   */
+  onTitle?: () => void;
   onOpenForm: (command: PlusMenuCommand) => void;
 }
 
@@ -78,7 +83,15 @@ export const ComposerPlusSheet = forwardRef<
   BottomSheetModal,
   ComposerPlusSheetProps
 >(function ComposerPlusSheet(
-  { model, photoDisabledReason, onPhoto, onGif, gifDisabledReason, onOpenForm },
+  {
+    model,
+    photoDisabledReason,
+    onPhoto,
+    onGif,
+    gifDisabledReason,
+    onTitle,
+    onOpenForm,
+  },
   ref,
 ) {
   const { tokens } = useFrappTheme();
@@ -138,6 +151,16 @@ export const ComposerPlusSheet = forwardRef<
             glyph={GifRowGlyph}
             reason={gifDisabledReason ?? null}
             onPress={() => choose(onGif)}
+            muted={muted}
+            styles={styles}
+          />
+        ) : null}
+        {onTitle ? (
+          <PlusRow
+            label="Title"
+            glyph={TitleRowGlyph}
+            reason={null}
+            onPress={() => choose(onTitle)}
             muted={muted}
             styles={styles}
           />
@@ -233,6 +256,22 @@ function GifRowGlyph(props: TabGlyphProps) {
       >
         GIF
       </SvgText>
+    </GlyphFrame>
+  );
+}
+
+/** Title (#6415): an H, the heading mark web's Title row and Notion use. */
+function TitleRowGlyph(props: TabGlyphProps) {
+  const { stroke } = glyphPaint(props);
+  return (
+    <GlyphFrame size={props.size}>
+      <Path
+        d="M6 12h12M6 20V4M18 20V4"
+        fill="none"
+        stroke={stroke}
+        strokeWidth={STROKE_WIDTH}
+        strokeLinecap="round"
+      />
     </GlyphFrame>
   );
 }

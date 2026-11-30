@@ -33,8 +33,11 @@ export interface HastNode {
   };
 }
 
-/** The elements drawn as blocks. Everything else flows inline. */
-const BLOCKS = new Set(["p", "pre"]);
+/**
+ * The elements drawn as blocks. Everything else flows inline. A title
+ * (#6415) is a line of its own, like a paragraph.
+ */
+const BLOCKS = new Set(["p", "pre", "h1", "h2", "h3"]);
 
 /** The blocks the trailing markers go under rather than after (`components.md` §11). */
 const OWN_LINE_AFTER = new Set(["pre", "ul", "ol", "blockquote"]);

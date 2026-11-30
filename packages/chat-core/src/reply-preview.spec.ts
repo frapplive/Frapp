@@ -165,3 +165,24 @@ describe("replyPreviewText", () => {
     );
   });
 });
+
+describe("replyPreviewText and titles (#6415)", () => {
+  it("shows a title's words without its #s", () => {
+    expect(replyPreviewText({ content: "# Rush week\nSee you there" })).toBe(
+      "Rush week See you there",
+    );
+    expect(replyPreviewText({ content: "### Agenda #" })).toBe("Agenda");
+  });
+
+  it("keeps a # that isn't a title's", () => {
+    expect(replyPreviewText({ content: "see #general, item #1" })).toBe(
+      "see #general, item #1",
+    );
+    expect(replyPreviewText({ content: "\\# not a title" })).toBe(
+      "# not a title",
+    );
+    expect(replyPreviewText({ content: "```\n# a comment\n```" })).toMatch(
+      /^# a comment/,
+    );
+  });
+});

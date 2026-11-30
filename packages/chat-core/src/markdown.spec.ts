@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { MESSAGE_MARKDOWN_ELEMENTS, remarkBareUrls } from "./markdown";
+import {
+  MESSAGE_MARKDOWN_ELEMENTS,
+  remarkBareUrls,
+  remarkMessageTitles,
+} from "./markdown";
 import { countingReads } from "./test/counting-reads";
 
 interface Node {
@@ -23,8 +27,54 @@ const at = (node: Node, start: number, end: number): Node => ({
 describe("MESSAGE_MARKDOWN_ELEMENTS", () => {
   it("is the spec's formatting set and nothing wider", () => {
     expect([...MESSAGE_MARKDOWN_ELEMENTS].sort()).toEqual(
-      ["a", "br", "code", "em", "p", "pre", "strong"].sort(),
+      ["a", "br", "code", "em", "h1", "h2", "h3", "p", "pre", "strong"].sort(),
     );
+  });
+});
+
+describe("remarkMessageTitles", () => {
+  const heading = (
+    depth: number,
+    start: number,
+  ): Node & { depth?: number } => ({
+    type: "heading",
+    depth,
+    children: [text("Rush week")],
+    position: { start: { offset: start }, end: { offset: start + 9 } },
+  });
+  const titles = (tree: Node, content: string) =>
+    remarkMessageTitles({ content })(tree as never);
+
+  it("keeps a heading typed with #s", () => {
+    const typed = heading(1, 0);
+    titles({ type: "root", children: [typed] }, "# Rush week");
+    expect(typed).toMatchObject({ type: "heading", depth: 1 });
+  });
+
+  it("turns an underlined line back into a paragraph, as it read before titles", () => {
+    const underlined = heading(2, 0);
+    titles({ type: "root", children: [underlined] }, "Rush week\n---");
+    expect(underlined.type).toBe("paragraph");
+    expect(underlined).not.toHaveProperty("depth");
+    expect(underlined.children).toEqual([text("Rush week")]);
+  });
+
+  it("reads past a leading byte-order mark, as micromark's offsets do", () => {
+    const typed = heading(1, 0);
+    titles({ type: "root", children: [typed] }, "\uFEFF# Rush week");
+    expect(typed.type).toBe("heading");
+  });
+
+  it("finds a heading nested in a container", () => {
+    const underlined = heading(1, 2);
+    titles(
+      {
+        type: "root",
+        children: [{ type: "blockquote", children: [underlined] }],
+      },
+      "> Rush week\n> ===",
+    );
+    expect(underlined.type).toBe("paragraph");
   });
 });
 

@@ -48,6 +48,7 @@ import {
   chatTextKit,
   createKeymap,
   pasteAsLines,
+  toggleTitleLine,
   useMentionSourceRefs,
 } from "./chat-editor";
 import { useRequestChatUploadUrl, useUploadSignedUrl } from "@repo/hooks";
@@ -98,6 +99,7 @@ import {
   getSlashCommand,
   paletteCommandArgs,
   parseSlashInput,
+  titleCommandText,
   type SlashCommand,
 } from "@repo/chat-core/integrations";
 import { MODULE_CATALOG } from "@repo/org-archetypes";
@@ -1142,7 +1144,9 @@ export function Composer({
     // is dropped: with a file staged the file goes alone, and with nothing
     // else Enter does nothing, as the muted Send button says. Only the bare
     // slash: `/ shrug` has no command either, and is text.
-    const text = isBareSlash(typed) ? "" : typed;
+    // `/title Rush week` is the message `# Rush week` (#6415): a title is a
+    // line of text, so it goes as one, with its reply, files and mentions.
+    const text = titleCommandText(typed) ?? (isBareSlash(typed) ? "" : typed);
     // An attachment-only message is a real message. Returning early on empty
     // text would have been correct while the filename WAS the text; now that a
     // file travels beside the body it would silently swallow the send.
@@ -1313,7 +1317,9 @@ export function Composer({
         toast({ title: SCHEDULE_COPY.busy });
         throw new Error(SCHEDULE_COPY.busy);
       }
-      const typed = chatText(editor).trim();
+      // A `/title` is a message (#6415), so it can be scheduled as one.
+      const written = chatText(editor).trim();
+      const typed = titleCommandText(written) ?? written;
       const parsed = parseSlashInput(typed);
       const command =
         parsed.isSlash && parsed.command
@@ -1687,6 +1693,26 @@ export function Composer({
         paletteCommandArgs(palette.query, command, {
           recruitment: recruitmentVocab,
         }) ?? "";
+      // Title (#6415) writes, it doesn't post: the line becomes `# ` and
+      // whatever was typed after the command, to finish and send as any
+      // message. So none of a dispatch's refusals apply.
+      if (command.name === "title") {
+        setPalette({ open: false, query: "" });
+        if (!editor) return;
+        const current = chatText(editor).trim();
+        if (paletteArgs || current === "" || current.startsWith("/")) {
+          const words = paletteArgs || parseSlashInput(current).args;
+          editor
+            .chain()
+            .clearContent(true)
+            .insertContent(`# ${words}`)
+            .focus("end")
+            .run();
+        } else {
+          toggleTitleLine(editor);
+        }
+        return;
+      }
       // Implemented commands route through dispatch; unimplemented ones keep
       // the "coming soon" toast so the Chunk 10 stubs still surface intent.
       if (!command.implemented || !onSlashDispatch) {
@@ -1934,6 +1960,13 @@ export function Composer({
                 onGif={
                   onSendGif
                     ? () => setTimeout(() => setGifOpen(true), 0)
+                    : undefined
+                }
+                // After the card has closed and handed focus back to the +,
+                // so the editor keeps the focus the toggle gives it.
+                onTitle={
+                  editor
+                    ? () => setTimeout(() => toggleTitleLine(editor), 0)
                     : undefined
                 }
                 onPick={openPlusMenuForm}

@@ -528,14 +528,23 @@ The categories themselves stay the chapter's (§ Channels).
 
 ## Messages
 
-**Text formatting:** Messages support Markdown-like formatting — bold (`**text**`), italic (`*text*`), inline code (`` `code` ``), code blocks, and links.
+**Text formatting:** Messages support Markdown-like formatting — bold (`**text**`), italic (`*text*`), inline code (`` `code` ``), code blocks, links, and titles (`# `, `## `, `### `).
 The client renders this; the server stores raw text.
 
 - **Links on both clients go through one safety rule**, `isSafeHref` in `packages/chat-core/src/links.ts`: an `http`, `https` or `mailto` link, or a relative one, and never a protocol-relative `//host`.
   A link whose target fails it shows its text with no link.
 - **Both clients render the set with one parser** (#2861): react-markdown with `remark-breaks`, web in `apps/web/components/chat/renderers/message-markdown.tsx` and mobile in `apps/mobile/components/chat/message-markdown.tsx`.
-  What they must agree on lives in `packages/chat-core/src/markdown.ts`: the element allowlist (bold, italic, inline code, code blocks, links and line breaks, nothing wider) and the depth cap below.
-  A heading, list or block quote shows its text without its formatting, and an image or a divider shows nothing.
+  What they must agree on lives in `packages/chat-core/src/markdown.ts`: the element allowlist (bold, italic, inline code, code blocks, links, titles and line breaks, nothing wider) and the depth cap below.
+  A list or block quote shows its text without its formatting, and an image or a divider shows nothing.
+  Until #6415 a heading did too.
+  Changed in [#6415](https://github.com/frapplive/Frapp/issues/6415) by `gampheadband`, 2026-11-30 (Winston's ask; comparables: Discord's `#` headers, Notion's `#` shortcut, Slack's formatting toolbar):
+- **Titles.** A line starting `# `, `## ` or `### ` is a title, on a line of its own, at three sizes from the type roles: headline, title, then body in bold (`MESSAGE_TITLE_ELEMENTS`).
+  `####` and deeper show their text without the marks, as every heading did before.
+  The `#` needs a space after it, CommonMark's rule, so `#general`, `#1` and `\#` stay text.
+  A line underlined with `===` or `---`, which CommonMark also reads as a heading, stays a line of text (`remarkMessageTitles`).
+  `/title <text>` (web's slash palette, and typed on either app; `/title2` and `/title3` for the smaller sizes) and the **Title** row in the composer's + menu write the marks ([`integrations.md` § The composer's + menu](./integrations.md#the-composers--menu)).
+  Wherever a message reads as one plain line (a push, a reply quote, a search hit, a pin or bookmark row), its titles show their words without the `#`s, by `withoutTitleMarkers` in `@repo/validation`, which the push preview and `flattenMessageMarkdown` both read.
+  Ask's answers don't draw titles; an answer's `##` reads as its text, as before.
   Raw HTML shows as the characters typed.
 - **Line breaks show as typed.**
   One newline is one line break, and a blank line (or several) is one blank line.

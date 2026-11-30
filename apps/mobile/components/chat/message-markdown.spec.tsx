@@ -590,3 +590,50 @@ describe("parseMessageMarkdown: a body that draws nothing", () => {
     }
   });
 });
+
+describe("MessageMarkdown: titles (#6415)", () => {
+  /** Each nested run as `[fontSize, face, text]`. */
+  const sized = (content: string) =>
+    texts(render(content))
+      .slice(1)
+      .map((node) => {
+        const style = Object.assign(
+          {},
+          ...([node.props.style].flat(Infinity) as object[]),
+        ) as { fontSize?: number };
+        return [style.fontSize, fontOf(node), drawnText(node)];
+      });
+  const { role } = signetDarkTokens.typography;
+
+  it("draws #, ## and ### at the three title sizes, bold, on lines of their own", () => {
+    const content = "# Rush\nintro\n## Dues\n### Formal\nend";
+    expect(drawn(content)).toBe("Rush\nintro\nDues\nFormal\nend");
+    expect(sized(content)).toEqual([
+      [role.headline.size, "Figtree_700Bold", "Rush"],
+      [role.title.size, "Figtree_700Bold", "Dues"],
+      [role.body.size, "Figtree_700Bold", "Formal"],
+    ]);
+  });
+
+  it("keeps italic inside a title in the bold italic face", () => {
+    expect(runs("# a *b*")).toContainEqual(["Figtree_700Bold_Italic", "b"]);
+  });
+
+  it.each([
+    ["a channel name", "#general is open", "#general is open"],
+    ["a number", "#1 pick", "#1 pick"],
+    ["an escaped mark", "\\# not a title", "# not a title"],
+  ])("leaves %s as text", (_label, content, expected) => {
+    expect(drawn(content)).toBe(expected);
+    expect(runs(content)).toEqual([]);
+  });
+
+  it.each([
+    ["a fourth level", "#### Small\nbody", "Small\nbody"],
+    ["a line underlined with ---", "Score\n---", "Score"],
+    ["a line underlined with ===", "Score\n===", "Score"],
+  ])("draws %s as plain text", (_label, content, expected) => {
+    expect(drawn(content)).toBe(expected);
+    expect(runs(content)).toEqual([]);
+  });
+});

@@ -45,11 +45,19 @@ export function skipsMarkdownParse(content: string): boolean {
 }
 
 /**
+ * The three title sizes a message can hold (#6415): `# `, `## ` and `### ` at
+ * a line's start, Discord's rule. A deeper heading (`####`) isn't one and
+ * shows its text without the marks. `remarkMessageTitles` keeps only a
+ * heading typed with `#`s, so a line underlined with `===` or `---` stays
+ * text as it was.
+ */
+export const MESSAGE_TITLE_ELEMENTS: readonly string[] = ["h1", "h2", "h3"];
+
+/**
  * `spec/behavior/chat/README.md`'s "Text formatting" set, and nothing wider:
- * bold, italic, inline code, code blocks, links, and the `br` a line break
- * becomes. Headings, lists, block quotes, images and tables aren't part of the
- * set, and a message that opens with `# ` shouldn't blow a chat row up into a
- * heading. A renderer passes this as react-markdown's `allowedElements` with
+ * bold, italic, inline code, code blocks, links, titles, and the `br` a line
+ * break becomes. Lists, block quotes, images and tables aren't part of the
+ * set. A renderer passes this as react-markdown's `allowedElements` with
  * `unwrapDisallowed`, so a disallowed element's text still shows.
  */
 export const MESSAGE_MARKDOWN_ELEMENTS: readonly string[] = [
@@ -60,7 +68,46 @@ export const MESSAGE_MARKDOWN_ELEMENTS: readonly string[] = [
   "pre",
   "a",
   "br",
+  ...MESSAGE_TITLE_ELEMENTS,
 ];
+
+export interface MessageTitlesOptions {
+  /** The string remark parsed, where a heading's first character is read. */
+  content: string;
+}
+
+/**
+ * A remark transform that keeps a heading only where the member typed a
+ * title: an ATX heading (`# Title`). CommonMark also makes a heading of a
+ * line underlined with `===` or `---` (a setext heading), which nobody types
+ * as a title in chat: `Score\n---` is a line and a divider. That heading goes
+ * back to a paragraph, which draws its text, as every heading did before
+ * #6415.
+ *
+ * Run it right after `remarkDepthCap`, while every node has its position. The
+ * walk is an explicit stack, for the reason the cap's is.
+ */
+export function remarkMessageTitles(options: MessageTitlesOptions) {
+  return (tree: MdastNode): void => {
+    const stack: MdastNode[] = [tree];
+    while (stack.length > 0) {
+      const node = stack.pop()!;
+      if (node.type === "heading" && !typedWithHashes(node, options.content)) {
+        node.type = "paragraph";
+        delete node.depth;
+      }
+      for (const child of node.children ?? []) stack.push(child);
+    }
+  };
+}
+
+/** Whether a heading's source starts with `#`, as an ATX heading's does. */
+function typedWithHashes(node: MdastNode, content: string): boolean {
+  const start = node.position?.start?.offset;
+  // micromark drops a leading byte-order mark before it counts offsets.
+  const source = content.startsWith("\uFEFF") ? content.slice(1) : content;
+  return start !== undefined && source[start] === "#";
+}
 
 /**
  * What a renderer passes as `allowedElements`: the authored set above plus
@@ -76,6 +123,7 @@ export const MESSAGE_RENDER_ELEMENTS: readonly string[] = [
 
 interface MdastNode {
   type: string;
+  depth?: number;
   value?: string;
   url?: string;
   children?: MdastNode[];

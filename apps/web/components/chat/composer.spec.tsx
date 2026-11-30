@@ -957,6 +957,19 @@ describe("Composer send failure (#1728)", () => {
     });
   });
 
+  it("sends /title as the title it stands for, a message like any other (#6415)", async () => {
+    const onSend = vi.fn(async () => undefined);
+    const onSlashDispatch = vi.fn();
+    renderComposer({ draft: "/title2 Rush week", onSend, onSlashDispatch });
+
+    fireEvent.click(sendButton());
+
+    await waitFor(() =>
+      expect(onSend).toHaveBeenCalledWith("## Rush week", [], []),
+    );
+    expect(onSlashDispatch).not.toHaveBeenCalled();
+  });
+
   it("puts a staged attachment back with the text", async () => {
     const onSend = vi.fn(async () => {
       throw refused();

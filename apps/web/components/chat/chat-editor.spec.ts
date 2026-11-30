@@ -1,0 +1,46 @@
+/** @vitest-environment jsdom */
+import { afterEach, describe, expect, it } from "vitest";
+import { Editor } from "@tiptap/core";
+import { chatText, chatTextKit, toggleTitleLine } from "./chat-editor";
+
+let editor: Editor | null = null;
+afterEach(() => {
+  editor?.destroy();
+  editor = null;
+});
+
+/** An editor holding `lines` as one paragraph of hard-broken lines, as the composer's do. */
+function editorWith(lines: string[]): Editor {
+  const content = lines.flatMap((line, index) => [
+    ...(index > 0 ? [{ type: "hardBreak" }] : []),
+    ...(line ? [{ type: "text", text: line }] : []),
+  ]);
+  editor = new Editor({
+    extensions: [chatTextKit()],
+    content: { type: "doc", content: [{ type: "paragraph", content }] },
+  });
+  return editor;
+}
+
+describe("toggleTitleLine (#6415)", () => {
+  it("starts a title in an empty composer", () => {
+    const ed = editorWith([]);
+    toggleTitleLine(ed);
+    expect(chatText(ed)).toBe("# ");
+  });
+
+  it("makes the cursor's line a title, and only that line", () => {
+    const ed = editorWith(["hey all", "Agenda", "dues"]);
+    // Inside "Agenda": past "hey all" (1 + 7) and its break.
+    ed.commands.setTextSelection(11);
+    toggleTitleLine(ed);
+    expect(chatText(ed)).toBe("hey all\n# Agenda\ndues");
+  });
+
+  it("takes a title's marks off again", () => {
+    const ed = editorWith(["## Agenda"]);
+    ed.commands.setTextSelection(5);
+    toggleTitleLine(ed);
+    expect(chatText(ed)).toBe("Agenda");
+  });
+});

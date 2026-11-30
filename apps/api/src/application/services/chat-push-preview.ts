@@ -1,4 +1,7 @@
-import { withoutObjectReplacement } from '@repo/validation';
+import {
+  withoutObjectReplacement,
+  withoutTitleMarkers,
+} from '@repo/validation';
 
 /**
  * The body of a single chat push: the first 200 characters of the message, or,
@@ -19,7 +22,8 @@ export function chatPushPreview(
 ): string {
   // U+FFFC drawn as an "OBJ" box on the lock screen and in the list (#4346).
   // `ChatService` cleans what it saves; this covers a row written any other way.
-  const text = withoutObjectReplacement(row.content ?? '').trim();
+  // A title's `#`s (#6415) are formatting, not words, as a client preview reads it.
+  const text = plain(row.content ?? '');
   if (text) return cut(text);
   // A forward with no comment (#4864) previews the copy. A recipient who
   // blocked the original's author (`withholdForwarded`), or a copy whose
@@ -29,9 +33,7 @@ export function chatPushPreview(
     if (options.withholdForwarded || copy.deleted === true) {
       return 'Forwarded a message';
     }
-    const quoted = withoutObjectReplacement(
-      typeof copy.content === 'string' ? copy.content : '',
-    ).trim();
+    const quoted = plain(typeof copy.content === 'string' ? copy.content : '');
     if (quoted) return cut(`Forwarded: ${quoted}`);
     if (copy.gif && typeof copy.gif === 'object') return 'Forwarded a GIF';
     return 'Forwarded a message';
@@ -51,6 +53,11 @@ export interface ChatPushForwardedCopy {
   content?: unknown;
   gif?: unknown;
   deleted?: unknown;
+}
+
+/** A body as the push shows it: no object boxes, no title markers, trimmed. */
+function plain(content: string): string {
+  return withoutTitleMarkers(withoutObjectReplacement(content)).trim();
 }
 
 /** The first 200 code points, so an emoji is never split. */

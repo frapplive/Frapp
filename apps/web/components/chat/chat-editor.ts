@@ -115,6 +115,43 @@ export function pasteAsLines(text: string, view: EditorView): Slice {
   );
 }
 
+/** A title's marks at a line's start, as the renderers read one (#6415). */
+const TITLE_MARKS = /^#{1,3} /;
+
+/**
+ * Makes the line the cursor is on a title (#6415), or plain again: `# ` goes
+ * in at the line's start, or the `#`s already there come off. The Title
+ * control and the slash palette's Title row both run it. A line here is the
+ * run between hard breaks (Shift+Enter), the line the renderers make a title
+ * of; a selection across lines titles the line it starts on.
+ */
+export function toggleTitleLine(editor: Editor): void {
+  const { $from } = editor.state.selection;
+  const block = $from.parent;
+  const blockStart = $from.start();
+  // Where the cursor's line starts: just after the last hard break before it.
+  let lineStart = blockStart;
+  block.forEach((child, offset) => {
+    if (child.type.name === "hardBreak" && blockStart + offset < $from.pos) {
+      lineStart = blockStart + offset + child.nodeSize;
+    }
+  });
+  const head = editor.state.doc.textBetween(
+    lineStart,
+    Math.min(lineStart + 4, $from.end()),
+    "\n",
+    "\n",
+  );
+  const marks = TITLE_MARKS.exec(head)?.[0];
+  const chain = editor.chain().focus();
+  if (marks) {
+    chain.deleteRange({ from: lineStart, to: lineStart + marks.length });
+  } else {
+    chain.insertContentAt(lineStart, "# ");
+  }
+  chain.run();
+}
+
 /**
  * The text an editor sends. A paragraph boundary counts as one line break, the
  * same as a hard break: the only paragraphs these editors hold come from

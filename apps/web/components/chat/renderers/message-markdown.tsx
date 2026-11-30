@@ -15,6 +15,7 @@ import {
   layOutMessageBody,
   remarkDepthCap,
   remarkMentionChips,
+  remarkMessageTitles,
   skipsMarkdownParse,
   type HastNode,
 } from "@repo/chat-core/markdown";
@@ -185,6 +186,8 @@ export const MessageMarkdown = memo(function MessageMarkdown({
             ]
           : [
               [remarkDepthCap, { content, flatten }],
+              // Before `remark-breaks`, while every node has its position.
+              [remarkMessageTitles, { content }],
               remarkBreaks,
               [
                 remarkMentionChips,
@@ -204,6 +207,18 @@ export const MessageMarkdown = memo(function MessageMarkdown({
       unwrapDisallowed
       components={{
         p: ({ children }) => <p className="m-0 inline">{children}</p>,
+        // Titles (#6415): inline, like a paragraph, since the shared layout
+        // writes the line breaks around them. Sizes are the type roles,
+        // largest to smallest: headline, title, then body at bold.
+        h1: ({ children }) => (
+          <h1 className="m-0 inline text-headline">{children}</h1>
+        ),
+        h2: ({ children }) => (
+          <h2 className="m-0 inline text-title">{children}</h2>
+        ),
+        h3: ({ children }) => (
+          <h3 className="m-0 inline text-body font-bold">{children}</h3>
+        ),
         a: ({ href, children }) => {
           if (!href || !isSafeHref(href)) {
             return <>{children}</>;

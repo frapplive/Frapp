@@ -1876,6 +1876,7 @@ function ChannelThreadScreen() {
     replying: staging.context?.kind === "reply",
     offline: appOffline,
     onPhoto: handleAttach,
+    draft: staging,
   });
 
   // The channel and reply on screen when a schedule settles, which may not

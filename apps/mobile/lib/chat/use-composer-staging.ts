@@ -51,6 +51,7 @@ import {
   replyPreviewText,
   UNAVAILABLE_QUOTE,
 } from "@repo/chat-core/reply-preview";
+import { titleCommandText } from "@repo/chat-core/integrations";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { resolveAuthorLabel } from "@repo/hooks";
 import {
@@ -437,9 +438,12 @@ export function useComposerStaging({
       setReplies((current) => withoutKey(current, staged.channelId));
     }
     onSending?.();
-    void send(draft, {
+    // `/title Rush week` is the message `# Rush week` (#6415). The phone has no
+    // slash palette, but a title typed as web's command still posts as one.
+    const body = titleCommandText(draft.trim()) ?? draft;
+    void send(body, {
       replyToId: staged?.messageId ?? null,
-      mentionPicks: picksFor(draft),
+      mentionPicks: picksFor(body),
     }).then((dispatched) => {
       if (!staged) return;
       if (replyInFlightRef.current === staged) replyInFlightRef.current = null;

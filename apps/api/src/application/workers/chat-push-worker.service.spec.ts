@@ -791,6 +791,18 @@ describe('ChatPushWorkerService', () => {
   });
 
   describe('chatPushPreview', () => {
+    it("reads a title's words without its #s (#6415)", () => {
+      expect(chatPushPreview({ content: '# Rush week\nsee #general' })).toBe(
+        'Rush week\nsee #general',
+      );
+      expect(
+        chatPushPreview({
+          content: '',
+          forwarded_from: { content: '## Formal', gif: null },
+        }),
+      ).toBe('Forwarded: Formal');
+    });
+
     it('names a GIF message, which has no text (#4631)', () => {
       expect(
         chatPushPreview({
