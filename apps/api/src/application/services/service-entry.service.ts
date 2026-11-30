@@ -31,6 +31,7 @@ import {
 import {
   assertUploadedPathUnder,
   assertUploadRequestAllowed,
+  memberUploadPrefix,
   mintChapterUpload,
 } from './chapter-upload';
 import { ChapterServiceConfigService } from './chapter-service-config.service';
@@ -62,17 +63,14 @@ function serviceProofPrefix(chapterId: string): string {
 }
 
 /**
- * Folder holding one member's proof uploads in a chapter (trailing slash
- * included): `chapters/{chapter}/service/{user}/`. A create accepts a proof
- * path only from the creator's own folder, so a member who learns another
- * member's path, uploaded but not yet on an entry, can't attach it (#4550).
- * Lowercased for the same reason as the chapter id above. Entries from
- * before this held `chapters/{chapter}/service/{proof id}/...`; they stay
- * readable and deletable through the chapter prefix, and only a new create
- * needs the member's folder.
+ * Folder holding one member's proof uploads in a chapter:
+ * `chapters/{chapter}/service/{user}/` (`memberUploadPrefix`, #4550). A
+ * create accepts a proof path only from the creator's own folder. Entries
+ * from before this held `chapters/{chapter}/service/{proof id}/...`; they
+ * stay readable and deletable through the chapter prefix.
  */
 function memberProofPrefix(chapterId: string, userId: string): string {
-  return `${serviceProofPrefix(chapterId)}${userId.toLowerCase()}/`;
+  return memberUploadPrefix(serviceProofPrefix(chapterId), userId);
 }
 
 export interface CreateServiceEntryInput {

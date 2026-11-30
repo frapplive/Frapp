@@ -74,6 +74,20 @@ export interface UploadRequestLimits {
 }
 
 /**
+ * One member's folder under a chapter feature's `prefix` (trailing slash
+ * included on both): `{prefix}{user}/`. A feature mints a member's uploads
+ * here and its write accepts a path only from the caller's own folder, so a
+ * member who learns another member's uploaded but unsaved path can't attach
+ * it (#4550 service proofs, #6337 task photos). Lowercased because storage
+ * prefix math is exact-case while the guards' uuid checks are not. Reads and
+ * deletes stay on the feature prefix, so files saved before a feature moved
+ * to member folders keep working.
+ */
+export function memberUploadPrefix(prefix: string, userId: string): string {
+  return `${prefix}${userId.toLowerCase()}/`;
+}
+
+/**
  * Mint a fresh object key under `prefix` (trailing slash included) and a
  * signed upload URL for it. The id is generated before the row exists, since
  * the file is uploaded first and attached on the write.
