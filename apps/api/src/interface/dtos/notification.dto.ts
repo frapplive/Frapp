@@ -408,7 +408,7 @@ export class UpdateUserSettingsDto {
 
   @ApiPropertyOptional({
     description:
-      'Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device\'s reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is.',
+      "Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is.",
     type: Boolean,
   })
   @IsOptional()
