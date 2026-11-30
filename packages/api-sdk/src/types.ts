@@ -12900,10 +12900,10 @@ export interface components {
             /** Format: uuid */
             chapter_id: string;
             /**
-             * @description `pledge_class`, `class_year` and `major`: Frapp keeps one per pledge class, per graduation year and per major (matched ignoring case and spacing), and its members follow the members’ own data. A `class_year` or `major` group can’t go on a channel list or be what a task is from: members set their own. `manual` is never served: manual groups were removed (#6290).
+             * @description `pledge_class`, `class_year` and `major`: Frapp keeps one per pledge class, per graduation year and per major (matched ignoring case and spacing), and its members follow the members’ own data. A `class_year` or `major` group can’t go on a channel list or be what a task is from: members set their own. Manual groups were removed (#6290).
              * @enum {string}
              */
-            kind: "manual" | "pledge_class" | "class_year" | "major";
+            kind: "pledge_class" | "class_year" | "major";
             /** @description The group's name, which `@` mentions it. An automatic group's is its pledge class's, "Class of" and the year, or the major as most of its members write it. */
             name: string;
             /** @description A palette color, or a custom `#RRGGBB` that reads on every surface (`isPaintableRoleColor` in `@repo/validation`), or null. */
