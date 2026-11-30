@@ -592,7 +592,15 @@ export function MessageThreadScreen({
 
   // A reaction chip's tap and the sheet's quick row tick once, here where the
   // member acted, as the channel's do.
-  const { react, unreact, act, remove, closePoll, closeCard } = writes;
+  const {
+    react,
+    unreact,
+    act,
+    remove,
+    closePoll,
+    closeCard,
+    scheduleFindTime,
+  } = writes;
   const onReact = useCallback(
     (messageId: string, emoji: string) => {
       selectionHaptic();
@@ -818,6 +826,7 @@ export function MessageThreadScreen({
             onVote={onVote}
             onClosePoll={onClosePoll}
             onCloseCard={onCloseCard}
+            onScheduleFindTime={scheduleFindTime}
             onRetry={onRetry}
             onDiscard={thread.discard}
             onReact={onReact}
@@ -844,6 +853,7 @@ export function MessageThreadScreen({
       onVote,
       onClosePoll,
       onCloseCard,
+      scheduleFindTime,
       onRetry,
       thread.discard,
       onReact,

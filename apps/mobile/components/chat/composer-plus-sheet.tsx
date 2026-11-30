@@ -29,10 +29,12 @@ import {
   type TabGlyphProps,
 } from "@/components/tab-glyphs";
 import { STROKE_WIDTH } from "@/components/glyph-recipe";
+import { FindTimeGlyph } from "./card-glyphs";
 
 /**
- * The composer's **+** on the phone (#3865): Photo and GIF, then Poll, Event
- * and Task (#5772, Paul's cut on 2026-11-20), in web's + menu order. What it
+ * The composer's **+** on the phone (#3865): Photo and GIF, then Poll, Event,
+ * Find a time (#6335) and Task (#5772, Paul's cut on 2026-11-20), in web's +
+ * menu order. What it
  * offers, greys and explains is `plusMenuModel` in `@repo/chat-core/plus-menu`,
  * web's own rule, so the two can't drift:
  *
@@ -70,6 +72,7 @@ export interface ComposerPlusSheetProps {
 const ROW_GLYPH: Record<PlusMenuRowCommand, ComponentType<TabGlyphProps>> = {
   poll: PollGlyph,
   event: EventsGlyph,
+  find_time: FindTimeGlyph,
   task: TasksGlyph,
 };
 

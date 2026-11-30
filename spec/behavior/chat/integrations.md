@@ -371,7 +371,7 @@ Comparable apps: Doodle (Yes / If need be / No per proposed time, names per time
   The send route asks no permission, as for a poll; the + menu offers it to the roles that make events (`EVENT_CREATE_PERMISSIONS`), since only they can Schedule.
   Access follows the channel, as for every card.
 - **Starting one.**
-  From the composer's **+**, the **Find a time** row after Event ([§ The composer's + menu](#the-composers--menu)): web's form in the + card, the phone's New Find a time sheet.
+  From the composer's **+**, the **Find a time** row after Event ([§ The composer's + menu](#the-composers--menu)): web's form in the + card, the phone's Find a time sheet (`new-find-time-sheet.tsx`, Answers close in under More options as the New poll sheet has it).
   Title, the times (each a date and a start time, the first tomorrow at 7 PM and each added one a day after the last, `nextFindTimeStart`), Length (30 minutes to 3 hours, an hour by default) and Answers close in (1 day, 3 days, 1 week or Doesn't close; 3 days by default, `FIND_TIME_CLOSE_CHOICES`), with Details optional.
   `findTimeDraftErrors` names a missing title, fewer than 3 or more than 8 times, a time already past and one listed twice, under the field.
   New event has no Find a time entry yet: the hub asked for the channel's + first.
