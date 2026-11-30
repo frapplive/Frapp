@@ -20,13 +20,18 @@
 // actions:
 //
 //   release  uploads the signed files (never over an existing one: a version
-//            is published once), keeps the release's feeds, and points the
-//            beta channel at it.
+//            is published once per OS), keeps the release's feeds, and points
+//            the beta channel at it.
 //   point    points a channel at a version already published, from its kept
 //            feeds. That is the promotion to everyone (same files, nothing
 //            rebuilt or signed again) and also how a bad release is pulled:
 //            point the channel back at the one before. `--percent` offers it
 //            to that percentage of installs first.
+//
+// `--platforms mac` or `--platforms windows` does either action for one OS
+// only: its files and its feed, leaving the other OS's installs where they
+// are. That is how the Mac app ships while the Windows signing certificate is
+// still being issued, and how Windows joins the same version afterwards.
 //
 // The uploads go through `gcloud storage`, which the runner has, signed in as
 // the environment's deployer with the job's OIDC token and no key
@@ -40,8 +45,8 @@
 //   DESKTOP_RELEASE_DIR     release only; electron-builder's output, every OS's files together
 //
 // Usage:
-//   node scripts/ci/desktop-publish.mjs release
-//   node scripts/ci/desktop-publish.mjs point --channel latest --version 0.2.0 [--percent 20]
+//   node scripts/ci/desktop-publish.mjs release [--platforms mac]
+//   node scripts/ci/desktop-publish.mjs point --channel latest --version 0.2.0 [--percent 20] [--platforms mac]
 //
 // Unit tests: `scripts/ci/__tests__/desktop-publish.test.mjs`.
 
@@ -60,6 +65,21 @@ export const PREFIX = "desktop";
 export const CHANNELS = ["latest", "beta"];
 /** The feed files electron-builder writes, one per OS that updates itself. */
 export const FEED_FILES = ["latest.yml", "latest-mac.yml"];
+
+/** Which feeds a run is about: both OSes unless it names one. */
+const PLATFORM_FEEDS = { all: FEED_FILES, mac: ["latest-mac.yml"], windows: ["latest.yml"] };
+
+/** The feed files for `platforms` (`all`, `mac` or `windows`; unset is `all`). */
+export function feedsFor(platforms) {
+  const feeds = PLATFORM_FEEDS[platforms === undefined || platforms === "" ? "all" : platforms];
+  if (!feeds) throw new Error(`--platforms takes all, mac or windows, not "${platforms}".`);
+  return feeds;
+}
+
+/** " for mac only", for the log line of a run that named one OS. */
+function onlyFor(platforms) {
+  return feedsFor(platforms).length === FEED_FILES.length ? "" : ` for ${platforms} only`;
+}
 
 /** A feed is re-read on every check, so nothing may keep a copy. */
 const FEED_CACHE = "no-cache, max-age=0";
@@ -122,10 +142,13 @@ export function withStaging(text, percentage) {
  * What a release uploads, in order: files first, feeds last, so no app is
  * ever told about a file that isn't there yet.
  */
-export function releasePlan({ dir, files, read }) {
+export function releasePlan({ dir, files, read, platforms }) {
+  const wanted = feedsFor(platforms);
   const feeds = FEED_FILES.filter((name) => files.includes(name));
-  if (feeds.length !== FEED_FILES.length) {
-    throw new Error(`The release folder needs ${FEED_FILES.join(" and ")}; it has ${feeds.join(", ") || "neither"}.`);
+  // Exactly the feeds the run is about: a missing one means a build failed,
+  // and an extra one means the run would publish an OS nobody asked for.
+  if (feeds.length !== wanted.length || feeds.some((name) => !wanted.includes(name))) {
+    throw new Error(`The release folder needs ${wanted.join(" and ")}; it has ${feeds.join(", ") || "neither"}.`);
   }
   const texts = new Map(feeds.map((name) => [name, read(path.join(dir, name))]));
   const versions = new Set([...texts.values()].map(feedVersion));
@@ -228,12 +251,22 @@ async function published(gcloud, bucket) {
 }
 
 /** Uploads a release folder and points the beta channel at it. */
-export async function release({ bucket, dir, gcloud, log = console.log, list = readdirSync, read = readText }) {
-  const { version, steps } = releasePlan({ dir, files: list(dir), read });
+export async function release({
+  bucket,
+  dir,
+  platforms,
+  gcloud,
+  log = console.log,
+  list = readdirSync,
+  read = readText,
+}) {
+  const { version, steps } = releasePlan({ dir, files: list(dir), read, platforms });
   const existing = await published(gcloud, bucket);
-  // A version is published once: a second run must not swap files under
-  // installs that already hold the first run's checksums.
-  if ([...existing].some((object) => object.startsWith(`${PREFIX}/feeds/${version}/`))) {
+  // A version is published once per OS: a second run must not swap files
+  // under installs that already hold the first run's checksums. The other
+  // OS's feed being there already is fine: that is Windows joining a version
+  // the Mac app shipped first.
+  if (feedsFor(platforms).some((name) => existing.has(`${PREFIX}/feeds/${version}/${name}`))) {
     throw new Error(
       `Frapp ${version} is already published. Raise the version in apps/desktop/package.json and release that.`,
     );
@@ -249,19 +282,29 @@ export async function release({ bucket, dir, gcloud, log = console.log, list = r
     );
   }
   for (const step of steps) await upload(gcloud, bucket, step, log);
-  log(`Frapp ${version} is on the beta channel.`);
+  log(`Frapp ${version} is on the beta channel${onlyFor(platforms)}.`);
   return version;
 }
 
 /** Points a channel at a published version, optionally to a share of installs. */
-export async function point({ bucket, channel, version, staging, gcloud, log = console.log, temp = tempDir }) {
+export async function point({
+  bucket,
+  channel,
+  version,
+  staging,
+  platforms,
+  gcloud,
+  log = console.log,
+  temp = tempDir,
+}) {
   assertVersion(version);
   const dir = temp();
   try {
-    // Both feeds are read and checked before either is written, so a version
-    // missing one never leaves Windows and Mac installs on different versions.
+    // Every feed the run is about is read and checked before any is written,
+    // so a version missing one never leaves Windows and Mac installs on
+    // different versions unless the run asked for one OS by name.
     const steps = [];
-    for (const name of FEED_FILES) {
+    for (const name of feedsFor(platforms)) {
       const text = await gcloud(["cat", `gs://${bucket}/${PREFIX}/feeds/${version}/${name}`]);
       if (feedVersion(text) !== version) throw new Error(`The kept ${name} for ${version} names another version.`);
       const file = path.join(dir, name);
@@ -277,7 +320,9 @@ export async function point({ bucket, channel, version, staging, gcloud, log = c
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-  log(`The ${channel} channel offers Frapp ${version}${staging && staging !== 100 ? ` to ${staging}% of installs` : ""}.`);
+  log(
+    `The ${channel} channel offers Frapp ${version}${staging && staging !== 100 ? ` to ${staging}% of installs` : ""}${onlyFor(platforms)}.`,
+  );
 }
 
 const readText = (file) => readFileSync(file, "utf8");
@@ -295,11 +340,18 @@ async function main() {
   });
   const gcloud = gcloudFor({ token });
   if (action === "release") {
-    await release({ bucket, dir: requireEnv("DESKTOP_RELEASE_DIR"), gcloud });
+    await release({ bucket, dir: requireEnv("DESKTOP_RELEASE_DIR"), platforms: options.platforms, gcloud });
     return;
   }
   const staging = options.percent === undefined || options.percent === "" ? null : Number(options.percent);
-  await point({ bucket, channel: options.channel, version: options.version, staging, gcloud });
+  await point({
+    bucket,
+    channel: options.channel,
+    version: options.version,
+    staging,
+    platforms: options.platforms,
+    gcloud,
+  });
 }
 
 if (isInvokedDirectly(import.meta.url)) {

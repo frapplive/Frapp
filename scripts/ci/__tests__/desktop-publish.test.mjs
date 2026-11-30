@@ -12,6 +12,7 @@ import {
   channelFeedName,
   feedFiles,
   feedVersion,
+  feedsFor,
   parseArgs,
   point,
   release,
@@ -117,6 +118,74 @@ test("a release folder missing a feed, a named file, or agreement on the version
       }),
     /disagree/,
   );
+});
+
+// The Mac app ships while the Windows certificate is still being issued, and
+// Windows joins the same version afterwards.
+const MAC_FILES = FILES.filter((name) => !name.includes("Setup") && name !== "latest.yml");
+const WIN_FILES = FILES.filter((name) => name.includes("Setup") || name === "latest.yml");
+
+test("a one-OS release uploads that OS's files and feed, and moves only its beta feed", () => {
+  const mac = releasePlan({ dir: "/out", files: MAC_FILES, read, platforms: "mac" });
+  assert.deepEqual(
+    mac.steps.map((step) => step.to),
+    [
+      "desktop/Frapp-0.2.0-universal-mac.zip",
+      "desktop/Frapp-0.2.0-universal.dmg",
+      "desktop/feeds/0.2.0/latest-mac.yml",
+      "desktop/beta-mac.yml",
+    ],
+  );
+  const windows = releasePlan({ dir: "/out", files: WIN_FILES, read, platforms: "windows" });
+  assert.deepEqual(
+    windows.steps.map((step) => step.to),
+    ["desktop/Frapp-Setup-0.2.0.exe", "desktop/feeds/0.2.0/latest.yml", "desktop/beta.yml"],
+  );
+});
+
+test("a release is refused when its folder holds other feeds than the run asked for", () => {
+  // A run for every OS whose Windows build is missing.
+  assert.throws(() => releasePlan({ dir: "/out", files: MAC_FILES, read }), /needs latest.yml and latest-mac.yml; it has latest-mac.yml/);
+  assert.throws(() => releasePlan({ dir: "/out", files: MAC_FILES, read, platforms: "all" }), /needs latest.yml and latest-mac.yml/);
+  // A Mac run that would also publish Windows.
+  assert.throws(() => releasePlan({ dir: "/out", files: FILES, read, platforms: "mac" }), /needs latest-mac.yml; it has latest.yml, latest-mac.yml/);
+  assert.throws(() => releasePlan({ dir: "/out", files: WIN_FILES, read, platforms: "mac" }), /needs latest-mac.yml/);
+  assert.throws(() => releasePlan({ dir: "/out", files: MAC_FILES, read, platforms: "linux" }), /takes all, mac or windows/);
+  assert.deepEqual(feedsFor(""), feedsFor("all"));
+});
+
+test("Windows can join a version the Mac app already shipped, but neither OS is published twice", async () => {
+  const listing = "gs://b/desktop/feeds/0.2.0/latest-mac.yml\ngs://b/desktop/Frapp-0.2.0-universal-mac.zip\n";
+  const calls = [];
+  const gcloud = async (args) => {
+    calls.push(args);
+    return args[0] === "ls" ? listing : "";
+  };
+  await release({ bucket: "b", dir: "/out", platforms: "windows", gcloud, log: () => {}, list: () => WIN_FILES, read });
+  assert.deepEqual(
+    calls.filter((args) => args[0] === "cp").map((args) => args[2]),
+    ["gs://b/desktop/Frapp-Setup-0.2.0.exe", "gs://b/desktop/feeds/0.2.0/latest.yml", "gs://b/desktop/beta.yml"],
+  );
+  await assert.rejects(
+    release({ bucket: "b", dir: "/out", platforms: "mac", gcloud, log: () => {}, list: () => MAC_FILES, read }),
+    /already published/,
+  );
+});
+
+test("point for one OS moves only that OS's feed", async () => {
+  const cats = [];
+  const written = [];
+  const gcloud = async (args) => {
+    if (args[0] === "cat") {
+      cats.push(args[1]);
+      return MAC_FEED;
+    }
+    written.push(args[2]);
+    return "";
+  };
+  await point({ bucket: "b", channel: "latest", version: "0.2.0", staging: null, platforms: "mac", gcloud, log: () => {} });
+  assert.deepEqual(cats, ["gs://b/desktop/feeds/0.2.0/latest-mac.yml"]);
+  assert.deepEqual(written, ["gs://b/desktop/latest-mac.yml"]);
 });
 
 test("release refuses a version that is already published", async () => {
