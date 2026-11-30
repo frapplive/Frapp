@@ -34,13 +34,10 @@ import {
   type ItemMenuAction,
 } from "@/components/item-actions-menu";
 import { PhotosGlyph } from "@/components/more/more-glyphs";
+import { PhotoPager, usePhotoPager } from "@/components/photo-pager";
 import { PlaceEmptyState } from "@/components/place-empty-state";
 import { AddPhotosSheet } from "@/components/photos/add-photos-sheet";
 import { AlbumImage } from "@/components/photos/album-image";
-import {
-  AlbumPhotoViewer,
-  useAlbumViewer,
-} from "@/components/photos/album-photo-viewer";
 import { PhotoGrid, PhotoGridSkeleton } from "@/components/photos/photo-grids";
 import { NameSheet } from "@/components/roles/name-sheet";
 import { ErrorState } from "@/components/state-block";
@@ -61,7 +58,7 @@ const BACK_TO_PHOTOS: BackTarget = {
  * One album (#6263, `spec/behavior/photos.md` § Screens), pushed from Photos
  * as `/photo-album?id=`: its cover, its count, then its photos three a row,
  * as Google Photos and Apple Photos open an album. A photo opens full screen
- * and swipes to the next (`AlbumPhotoViewer`).
+ * and swipes to the next (`PhotoPager`).
  *
  * **Add photos** is the floating glass "+", for every member
  * (`AddPhotosSheet`: Upload, or From a channel). The album's creator and an
@@ -163,7 +160,7 @@ function AlbumPage({
   const deleteAlbum = useDeletePhotoAlbum();
   const { writeBlockedReason } = useConnection();
   const itemMenu = useItemMenu();
-  const viewer = useAlbumViewer(album.photos.length);
+  const viewer = usePhotoPager(album.photos.length);
   const addRef = useRef<BottomSheetModal>(null);
   const renameRef = useRef<BottomSheetModal>(null);
   const [renaming, setRenaming] = useState(false);
@@ -330,7 +327,24 @@ function AlbumPage({
       createAction={{ label: PHOTOS_COPY.addPhotos, onPress: addPhotos }}
       overlay={{
         open: viewer.index !== null,
-        content: <AlbumPhotoViewer photos={photos} viewer={viewer} />,
+        content: (
+          <PhotoPager
+            photos={photos}
+            pager={viewer}
+            renderPhoto={(photo) => (
+              // The original over the smaller copy the grid already holds,
+              // so it opens on the photo, not a blank. The photo's own
+              // ground is the pager's: no card step behind a letterbox.
+              <AlbumImage
+                image={photo}
+                cacheKey={photo.id}
+                contentFit="contain"
+                full
+                style={styles.fullPhoto}
+              />
+            )}
+          />
+        ),
       }}
     >
       {photos.length === 0 ? (
@@ -345,7 +359,7 @@ function AlbumPage({
               accessibilityRole="imagebutton"
               accessibilityLabel={`Cover of ${album.title}`}
               accessibilityHint="Opens it full screen."
-              onPress={() => viewer.open(Math.max(coverIndex, 0))}
+              onPress={(event) => viewer.open(Math.max(coverIndex, 0), event)}
               style={({ pressed }) => (pressed ? styles.pressed : null)}
             >
               <AlbumImage
@@ -392,6 +406,11 @@ function AlbumPage({
 function createStyles(tokens: SignetTokens) {
   return StyleSheet.create({
     page: { gap: tokens.spacing.md },
+    fullPhoto: {
+      width: "100%",
+      height: "100%",
+      backgroundColor: "transparent",
+    },
     cover: {
       width: "100%",
       aspectRatio: 3 / 2,

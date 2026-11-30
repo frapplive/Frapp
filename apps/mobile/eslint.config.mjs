@@ -68,6 +68,15 @@ export default [
                 "Use KeyboardAvoidingArea from @/lib/keyboard. On Android store builds React Native's view does nothing under the app-wide KeyboardProvider.",
             },
             {
+              // spec/ui/mobile/patterns.md § Overlays: a Modal is its own
+              // native window, so it draws over ClientPolicyGate's update
+              // prompt. The last one, the task photo viewer, left in #6330.
+              name: "react-native",
+              importNames: ["Modal"],
+              message:
+                "Draw overlays in the app's own tree, or through InOverlayLayer (@/components/overlay-layer) for a whole-window one. A Modal draws over the update gate (patterns.md § Overlays).",
+            },
+            {
               // FRAPP-MOBILE-10: the library's scroll lock re-enters itself
               // through Reanimated's synchronous scrollTo until the stack
               // runs out. The guarded copies stop that once, for every sheet.
