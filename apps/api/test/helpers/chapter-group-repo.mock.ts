@@ -9,6 +9,7 @@ export type ChapterGroupRepoMock = {
 export function createChapterGroupRepoMock(): ChapterGroupRepoMock {
   return {
     findByChapter: jest.fn().mockResolvedValue([]),
+    update: jest.fn().mockResolvedValue(null),
     findById: jest.fn().mockResolvedValue(null),
     findMemberships: jest.fn().mockResolvedValue([]),
     findMemberIds: jest.fn().mockResolvedValue([]),

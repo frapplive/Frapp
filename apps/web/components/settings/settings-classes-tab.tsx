@@ -10,16 +10,19 @@ import {
   classAssignments,
   classMemberCounts,
   classRowsOf,
+  groupsOfKind,
   movesFromLabel,
   type AddableMember,
   renumberRows,
   useAssignPledgeClasses,
   useCreatePledgeClass,
   useDeletePledgeClass,
+  useGroups,
   useMembers,
   usePledgeClasses,
   useRenamePledgeClass,
   useReorderPledgeClasses,
+  useSetGroupMentionable,
   type ClassEditorRow,
   type MemberProfile,
   type PledgeClass,
@@ -31,6 +34,7 @@ import {
 } from "@repo/hooks/kept-drafts";
 import {
   addPledgeClassLabel,
+  CLASS_MENTION_COPY,
   deletePledgeClassConfirm,
   memberCountLabel,
   moveId,
@@ -64,6 +68,7 @@ import { SettingsAddRow } from "@/components/shared/settings-add-row";
 import {
   SettingsGroup,
   SettingsReorderRow,
+  SettingsRow,
 } from "@/components/shared/settings-row";
 import { SectionLabel } from "@/components/shared/section-label";
 import { SettingsListCardSkeleton } from "@/components/settings/settings-skeleton";
@@ -118,6 +123,10 @@ type ClassDraft = {
  *
  * Reads need `members:view`; every write needs `roles:manage`, which is also
  * what shows the tab (`settings-access.ts`).
+ *
+ * Who can @mention a class, class year or major lives here too (#6317): a
+ * class's page has its switch, and the list ends with the class years and
+ * majors, one switch a row (`ClassMentionLists`).
  *
  * **Copy never inflects the chapter's words.** `classTerm` and `orderTerm` are
  * whatever the chapter typed in Settings → vocabulary, so they are drawn as
@@ -371,6 +380,7 @@ export function SettingsClassesTab({ canManage, classTerm, orderTerm }: Props) {
             </InlineNoteAction>
           </InlineNote>
         ) : null}
+        <ClassMentionLists canManage={canManage} />
         {canManage ? null : (
           <InlineNote>{PLEDGE_CLASS_SETTINGS_COPY.readOnly}</InlineNote>
         )}
@@ -431,6 +441,11 @@ function ClassPage({
 }) {
   const run = useToastedRun();
   const rename = useRenamePledgeClass();
+  const groupsQuery = useGroups();
+  const setMentionable = useSetGroupMentionable();
+  const mention = groupsOfKind(groupsQuery.data, "pledge_class").find(
+    (group) => group.pledge_class_id === pledgeClass.id,
+  );
   const index = classes.findIndex((entry) => entry.id === pledgeClass.id);
   const entries: RowMenuEntry[] = [
     {
@@ -483,6 +498,32 @@ function ClassPage({
           )
         }
       />
+      {/*
+        #6317 (Shawn, 2026-11-30): a class stays @-mentionable after Groups
+        went, and its ping switch lives here, as a role's sits on its own
+        page (Discord's "Allow anyone to @mention this role"). Only a class
+        with members has one; saved on the flip.
+      */}
+      {mention ? (
+        <SettingsGroup label={pledgeClass.name}>
+          <SettingsRow
+            label={CLASS_MENTION_COPY.pledgeClass}
+            checked={mention.mentionable}
+            disabled={!canManage || setMentionable.isPending}
+            onCheckedChange={(on) =>
+              void run(
+                () =>
+                  setMentionable.mutateAsync({
+                    id: mention.id,
+                    mentionable: on,
+                  }),
+                CLASS_MENTION_COPY.saveFailed,
+                "Try again in a moment.",
+              )
+            }
+          />
+        </SettingsGroup>
+      ) : null}
       {members ? (
         <ClassMembers
           pledgeClass={pledgeClass}
@@ -706,4 +747,60 @@ function ClassMembers({
       ) : null}
     </div>
   );
+}
+
+/**
+ * The chapter's class years and majors, each with its ping switch (#6317,
+ * Shawn, 2026-11-30: they stay @-mentionable after Groups went, #6290).
+ * They have no page of their own, since members set their own year and
+ * major, so they sit under the pledge classes, the other lists Frapp keeps
+ * from member details: one switch a row, the way Slack lists its user groups
+ * and Discord its roles. Only ones with someone in them show, and a list
+ * with none shows nothing. The phone's Pledge classes screen draws the same
+ * two lists in the same words (`CLASS_MENTION_COPY`).
+ */
+function ClassMentionLists({ canManage }: { canManage: boolean }) {
+  const groupsQuery = useGroups();
+  const setMentionable = useSetGroupMentionable();
+  const run = useToastedRun();
+  const lists = [
+    {
+      id: "settings-class-years",
+      heading: CLASS_MENTION_COPY.classYearsHeading,
+      groups: groupsOfKind(groupsQuery.data, "class_year"),
+    },
+    {
+      id: "settings-majors",
+      heading: CLASS_MENTION_COPY.majorsHeading,
+      groups: groupsOfKind(groupsQuery.data, "major"),
+    },
+  ].filter((list) => list.groups.length > 0);
+  return lists.map((list, index) => (
+    <SettingsGroup
+      key={list.id}
+      id={list.id}
+      heading={list.heading}
+      footnote={
+        index === lists.length - 1 ? CLASS_MENTION_COPY.footnote : undefined
+      }
+    >
+      {list.groups.map((group) => (
+        <SettingsRow
+          key={group.id}
+          label={group.name}
+          description={memberCountLabel(group.member_ids.length)}
+          checked={group.mentionable}
+          disabled={!canManage || setMentionable.isPending}
+          onCheckedChange={(on) =>
+            void run(
+              () =>
+                setMentionable.mutateAsync({ id: group.id, mentionable: on }),
+              CLASS_MENTION_COPY.saveFailed,
+              "Try again in a moment.",
+            )
+          }
+        />
+      ))}
+    </SettingsGroup>
+  ));
 }

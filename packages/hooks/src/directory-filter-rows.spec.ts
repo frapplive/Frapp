@@ -10,7 +10,7 @@ function rows(
 ) {
   return directoryFilterRows({
     role: { options: one, value: null, onChange: noop },
-    group: { options: one, value: null, onChange: noop },
+    major: { options: one, value: null, onChange: noop },
     year: {
       options: [{ value: "2027", label: "2027" }],
       value: null,
@@ -47,9 +47,9 @@ describe("directoryFilterRows (#5739)", () => {
     const all = rows();
     expect(all.map((r) => r.label)).toEqual([
       "Role",
-      "Group",
       "Graduation year",
       "Line",
+      "Major",
       "Status",
       "Phone app",
       "Sort",
@@ -57,9 +57,9 @@ describe("directoryFilterRows (#5739)", () => {
     ]);
     expect(all.map((r) => r.options[0]?.label)).toEqual([
       "Any role",
-      "Any group",
       "Any year",
       "Any",
+      "Any major",
       "Any status",
       "Any",
       "Name",
@@ -73,7 +73,7 @@ describe("directoryFilterRows (#5739)", () => {
 
   it("leaves out a filter with nothing to offer, and Sort with one order", () => {
     const sparse = rows({
-      group: { options: [], value: null, onChange: noop },
+      major: { options: [], value: null, onChange: noop },
       year: { options: [], value: null, onChange: noop },
       pledgeClass: { label: "Line", options: [], value: null, onChange: noop },
       phoneReach: null,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /**
@@ -36,6 +36,54 @@ export function useGroups(options?: { enabled?: boolean }) {
     staleTime: 60_000,
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
+}
+
+/**
+ * Switch whether anyone can `@` a pledge class, class year or major
+ * (`PATCH /v1/groups/{id}`, #6317), saved on the flip as a role's and a
+ * tier's switch are. Needs `roles:manage`. Settles after the chapter's
+ * roles, groups and mention list are re-read (all under `["roles",
+ * chapterId]`), so the switch never flips back for a frame.
+ */
+export function useSetGroupMentionable() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useMutation({
+    mutationKey: ["roles", "group-mentionable"],
+    mutationFn: async ({
+      id,
+      mentionable,
+    }: {
+      id: string;
+      mentionable: boolean;
+    }) => {
+      const { data, error } = await client.PATCH("/v1/groups/{id}", {
+        params: { path: { id } },
+        body: { mentionable },
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["roles", chapterId] }),
+  });
+}
+
+/**
+ * The groups of one kind with someone in them, in the API's order (class
+ * years by year, majors by name): the Directory's Major filter and the
+ * settings lists of class years and majors (#6317).
+ */
+export function groupsOfKind<
+  G extends { kind: string; member_ids: readonly string[] },
+>(
+  groups: readonly G[] | null | undefined,
+  kind: "pledge_class" | "class_year" | "major",
+): G[] {
+  return (groups ?? []).filter(
+    (group) => group.kind === kind && group.member_ids.length > 0,
+  );
 }
 
 /**

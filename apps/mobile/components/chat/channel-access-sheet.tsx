@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { BottomSheetModal, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { SignetTokens } from "@repo/theme/signet";
 import {
+  channelAccessKindsPhrase,
   type ChannelAccessOption,
   type ChannelAccessQuestion,
 } from "@repo/hooks/channel-access";
@@ -150,6 +151,10 @@ function ChannelAccessBody({
     mode === "chosen" &&
     options.filter((option) => !option.hidden).length >
       CHANNEL_ACCESS_SEARCH_FROM;
+  // Naming only what this list offers, as web's picker does.
+  const findLabel = `Find a ${channelAccessKindsPhrase(
+    options.map((option) => option.kind),
+  )}`;
 
   const lockedSet = new Set(locked);
   const modeOptions = everyoneLabel
@@ -206,9 +211,9 @@ function ChannelAccessBody({
         <BottomSheetTextInput
           value={search}
           onChangeText={setSearch}
-          placeholder="Find a tier, role or group"
+          placeholder={findLabel}
           placeholderTextColor={tokens.color.text.muted}
-          accessibilityLabel="Find a tier, role or group"
+          accessibilityLabel={findLabel}
           autoCapitalize="none"
           autoCorrect={false}
           style={styles.field}

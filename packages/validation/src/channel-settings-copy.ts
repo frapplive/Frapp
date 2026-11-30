@@ -39,7 +39,7 @@ export const CHANNEL_SETTINGS_COPY = {
   saveFailed: "Couldn't save the channel.",
   nameRequired: "Name can't be empty.",
   accessIncomplete:
-    "Add a tier, role or group to each chosen list, or pick Everyone.",
+    "Add a tier, role or pledge class to each chosen list, or pick Everyone.",
 } as const;
 
 /** The access group's footnote: whether the channel still follows its category. */

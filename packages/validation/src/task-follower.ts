@@ -45,15 +45,15 @@ export const TASK_FOLLOWER_COPY = {
   submittedTo: (name: string | null | undefined) =>
     `Submitted to ${name?.trim() || TASK_FOLLOWER_COPY.deleted}`,
   /** A following tier, role or group since deleted. */
-  deleted: "a deleted group",
+  deleted: "something since deleted",
   /** Under From once its tier, role or group is deleted: nobody follows. */
-  deletedHint: "That group was deleted, so nobody follows this task now.",
+  deletedHint: "That was deleted, so nobody follows this task now.",
   /** A follower without `tasks:manage` sees the task read-only. */
   readOnly: "You're following this task. An officer confirms it.",
   /** The switch's word for every task the reader can see. */
   allTasks: "All tasks",
   /** Refused: the creator names a group they aren't in. */
-  notIn: "Pick a tier, role or group you're in",
+  notIn: "Pick a tier, role or pledge class you're in",
   /** Why a repeating task can't name one yet. */
-  noRepeat: "A repeating task can't be from a group yet.",
+  noRepeat: "A repeating task can't be from a tier or role yet.",
 } as const;

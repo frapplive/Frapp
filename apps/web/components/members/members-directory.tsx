@@ -5,6 +5,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { InviteGlyph } from "@/components/members/directory-glyphs";
 import {
+  groupsOfKind,
   useGroups,
   useLeaderboard,
   matchesRoleFilter,
@@ -279,7 +280,7 @@ export function MembersDirectory() {
   const [roleFilter, setRoleFilter] = useState<string | null>(null);
   const [cohortFilter, setCohortFilter] = useState<string | null>(null);
   const [classFilter, setClassFilter] = useState<string | null>(null);
-  const [groupFilter, setGroupFilter] = useState<string | null>(null);
+  const [majorFilter, setMajorFilter] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<"active" | "pending" | null>(
     null,
   );
@@ -518,27 +519,25 @@ export function MembersDirectory() {
     filterRoleChipOptions.some((option) => option.value === roleFilter)
       ? roleFilter
       : null;
-  // Beside Role (Paul, 2026-11-19): who is In house, on a committee, in a
-  // pledge class. Every group the chapter has with someone in it, its own
-  // first; a group deleted meanwhile reads as no filter.
+  // Major (#6317; the Group filter until manual groups went, #6290): the
+  // chapter's majors with someone in them, by name. Year and pledge class
+  // have their own rows.
   const groupsQuery = useGroups();
-  const groupChipOptions = useMemo(
-    () =>
-      (groupsQuery.data ?? [])
-        .filter((group) => group.member_ids.length > 0)
-        .map((group) => ({ value: group.id, label: group.name })),
+  const majors = useMemo(
+    () => groupsOfKind(groupsQuery.data, "major"),
     [groupsQuery.data],
   );
-  // Only a group the chip still offers filters: one that has emptied (its
-  // last member taken out from their card) reads as unpicked, as a deleted
-  // role does for the Role chip.
-  const groupMemberIds = useMemo(() => {
-    const group = (groupsQuery.data ?? []).find((g) => g.id === groupFilter);
-    return group && group.member_ids.length > 0
-      ? new Set(group.member_ids)
-      : null;
-  }, [groupsQuery.data, groupFilter]);
-  const effectiveGroupFilter = groupMemberIds ? groupFilter : null;
+  const majorChipOptions = useMemo(
+    () => majors.map((group) => ({ value: group.id, label: group.name })),
+    [majors],
+  );
+  // Only a major the row still offers filters: one nobody has any more reads
+  // as unpicked, as a deleted role does for the Role row.
+  const majorMemberIds = useMemo(() => {
+    const group = majors.find((g) => g.id === majorFilter);
+    return group ? new Set(group.member_ids) : null;
+  }, [majors, majorFilter]);
+  const effectiveMajorFilter = majorMemberIds ? majorFilter : null;
 
   const pointsByUserId = useMemo(() => {
     const map = new Map<string, number>();
@@ -645,10 +644,10 @@ export function MembersDirectory() {
       value: effectiveRoleFilter,
       onChange: setRoleFilter,
     },
-    group: {
-      options: groupChipOptions,
-      value: effectiveGroupFilter,
-      onChange: setGroupFilter,
+    major: {
+      options: majorChipOptions,
+      value: effectiveMajorFilter,
+      onChange: setMajorFilter,
     },
     year: {
       options: cohortChipOptions,
@@ -739,10 +738,10 @@ export function MembersDirectory() {
         return false;
       }
       if (
-        groupMemberIds !== null &&
+        majorMemberIds !== null &&
         !(
           typeof member.user_id === "string" &&
-          groupMemberIds.has(member.user_id)
+          majorMemberIds.has(member.user_id)
         )
       ) {
         return false;
@@ -778,7 +777,7 @@ export function MembersDirectory() {
     members,
     allRoles,
     effectiveRoleFilter,
-    groupMemberIds,
+    majorMemberIds,
     effectiveCohortFilter,
     effectiveClassFilter,
     statusFilter,
@@ -867,7 +866,7 @@ export function MembersDirectory() {
   }, [
     trimmedQuery,
     effectiveRoleFilter,
-    effectiveGroupFilter,
+    effectiveMajorFilter,
     effectiveCohortFilter,
     effectiveClassFilter,
     statusFilter,
@@ -945,7 +944,7 @@ export function MembersDirectory() {
   const narrowed =
     usingSearch ||
     effectiveRoleFilter !== null ||
-    effectiveGroupFilter !== null ||
+    effectiveMajorFilter !== null ||
     effectiveCohortFilter !== null ||
     effectiveClassFilter !== null ||
     statusFilter !== null ||
@@ -1361,7 +1360,7 @@ export function MembersDirectory() {
             <InlineNoteAction
               onClick={() => {
                 setRoleFilter(null);
-                setGroupFilter(null);
+                setMajorFilter(null);
                 setCohortFilter(null);
                 setClassFilter(null);
                 setStatusFilter(null);

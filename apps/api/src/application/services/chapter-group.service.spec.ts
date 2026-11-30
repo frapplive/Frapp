@@ -1,4 +1,10 @@
-import { ChapterGroupService, withMembers } from './chapter-group.service';
+import { GoneException } from '@nestjs/common';
+import {
+  ChapterGroupService,
+  GROUPS_GONE,
+  withMembers,
+} from './chapter-group.service';
+import type { ChapterAuditLogService } from './chapter-audit-log.service';
 import type { ChapterGroup } from '#domain/entities/chapter-group.entity';
 import {
   createChapterGroupRepoMock,
@@ -30,11 +36,69 @@ function group(
 
 describe('ChapterGroupService (#4076)', () => {
   let repo: ChapterGroupRepoMock;
+  let audit: { record: jest.Mock };
   let service: ChapterGroupService;
 
   beforeEach(() => {
     repo = createChapterGroupRepoMock();
-    service = new ChapterGroupService(repo);
+    audit = { record: jest.fn().mockResolvedValue(undefined) };
+    service = new ChapterGroupService(
+      repo,
+      audit as unknown as ChapterAuditLogService,
+    );
+  });
+
+  // #6317: the ping switch (and color) of a pledge class, class year or
+  // major, which lost its screen with the Groups tab.
+  describe('update', () => {
+    const major = group('m', 'Economics', { kind: 'major', major_key: 'eco' });
+
+    it('switches the ping, audits it, and answers with the members', async () => {
+      repo.findById.mockResolvedValue(major);
+      repo.update.mockResolvedValue({ ...major, mentionable: false });
+      repo.findMemberIds.mockResolvedValue(['u1']);
+
+      const saved = await service.update('m', CHAPTER, 'actor', {
+        mentionable: false,
+      });
+
+      expect(repo.update).toHaveBeenCalledWith('m', CHAPTER, {
+        mentionable: false,
+      });
+      expect(saved).toMatchObject({ mentionable: false, member_ids: ['u1'] });
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'chapter_group_updated',
+          targetId: 'm',
+          diff: { mentionable: { from: true, to: false } },
+        }),
+      );
+    });
+
+    it('writes nothing for no change, the same name sent back included', async () => {
+      repo.findById.mockResolvedValue(major);
+
+      await service.update('m', CHAPTER, 'actor', {
+        name: ' Economics ',
+        mentionable: true,
+      });
+
+      expect(repo.update).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('answers 410 for a new name, and for a group it does not have (a manual one)', async () => {
+      repo.findById.mockResolvedValue(major);
+      await expect(
+        service.update('m', CHAPTER, 'actor', { name: 'Econ' }),
+      ).rejects.toThrow(GoneException);
+
+      repo.findById.mockResolvedValue(null);
+      await expect(
+        service.update('x', CHAPTER, 'actor', { mentionable: false }),
+      ).rejects.toThrow(GROUPS_GONE);
+      expect(repo.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('list', () => {

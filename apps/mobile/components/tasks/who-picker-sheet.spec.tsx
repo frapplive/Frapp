@@ -131,7 +131,7 @@ describe("WhoPickerBody", () => {
     });
   });
 
-  it("opens on Roles and groups for a role, ticked whole, with nobody greyed", () => {
+  it("opens on Roles and classes for a role, ticked whole, with nobody greyed", () => {
     const onPick = vi.fn();
     const list = rows(
       body({ kind: "each", target: { kind: "role", id: "r-rec" } }, onPick),
@@ -178,7 +178,7 @@ describe("WhoPickerBody for Add people (#5905)", () => {
   it("lists people only, with who has it ticked and fixed", () => {
     const onPick = vi.fn();
     const tree = body(null, onPick, { add });
-    // No Roles and groups tab: people only.
+    // No Roles and classes tab: people only.
     expect(
       tree.root.findAll(
         (node) => node.props.accessibilityLabel === "Pick from",

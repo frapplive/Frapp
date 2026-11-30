@@ -22,7 +22,7 @@ export type ActivesStatus = "active" | "pending";
 export interface ActivesFilter {
   /** A role id, or `NO_BASE_ROLE_FILTER` for members holding no base role. */
   roleId: string | null;
-  /** A group the member is in (Paul, 2026-11-19), as web's Group chip. */
+  /** A major's group the member is in (#6317), as web's Major row. */
   groupId: string | null;
   graduationYear: number | null;
   pledgeClassId: string | null;
@@ -83,7 +83,7 @@ export function effectiveActivesFilter(
   filter: ActivesFilter,
   known: {
     roleIds: ReadonlySet<string>;
-    /** Groups with at least one member, the ones the sheet offers. */
+    /** Majors with at least one member, the ones the sheet offers. */
     groupIds?: ReadonlySet<string>;
     years: readonly number[];
     classIds: ReadonlySet<string>;
@@ -120,7 +120,7 @@ export function filterActives(
   filter: ActivesFilter,
   /** Each member's phone reach by `user_id`, for the Phone app filter. */
   reachByUserId?: ReadonlyMap<string, PhoneReach>,
-  /** The `user_id`s in the picked group, for the Group filter. */
+  /** The `user_id`s with the picked major, for the Major filter. */
   groupMemberIds?: ReadonlySet<string>,
   /** The chapter's roles, for the No base role pick (#5802). */
   chapterRoles: readonly Pick<ChapterRole, "id" | "system_key">[] = [],

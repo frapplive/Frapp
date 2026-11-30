@@ -99,7 +99,7 @@ export const TASK_AUDIENCE_COPY = {
   alreadyClaimed: "Someone already claimed this",
   /** Refused: the role, group or chapter has nobody in it to give it to. */
   nobodyInRole: "Nobody holds that role yet",
-  nobodyInGroup: "Nobody is in that group yet",
+  nobodyInGroup: "Nobody is in that class or major yet",
   nobodyInTier: "Nobody holds a role in that tier yet",
   nobodyInChapter: "This chapter has no active members yet",
   /** Under the picker once Everyone is chosen. */

@@ -44,7 +44,7 @@ export function channelAccessSummaryLine(
     );
   }
   if (value.length === 0) {
-    return `Pick a tier, role or group. Until you do, only the President can ${verb}.`;
+    return `Pick a tier, role or pledge class. Until you do, only the President can ${verb}.`;
   }
   return optionsReady
     ? `Reaches ${peopleCount(channelAccessReach(value, options))}. ${always}`

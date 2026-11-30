@@ -363,7 +363,7 @@ export class ChannelAccessListService {
       }
       if (list.length > CHANNEL_ACCESS_LIST_MAX) {
         throw new BadRequestException(
-          `A list can name at most ${CHANNEL_ACCESS_LIST_MAX} tiers, roles and groups`,
+          `A list can name at most ${CHANNEL_ACCESS_LIST_MAX} tiers, roles and pledge classes`,
         );
       }
       entries.push(...list);

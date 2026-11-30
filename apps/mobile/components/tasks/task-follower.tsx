@@ -58,7 +58,7 @@ export function FollowerField({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${TASK_FOLLOWER_COPY.field}: ${label}`}
-        accessibilityHint="Choose a tier, role or group this task is from."
+        accessibilityHint="Choose a tier, role or pledge class this task is from."
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={() => {

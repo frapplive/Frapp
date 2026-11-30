@@ -1,12 +1,28 @@
-import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  GoneException,
+  Inject,
+  Injectable,
+} from '@nestjs/common';
 import { CHAPTER_GROUP_REPOSITORY } from '#domain/repositories/chapter-group.repository.interface';
-import type { IChapterGroupRepository } from '#domain/repositories/chapter-group.repository.interface';
+import type {
+  ChapterGroupChanges,
+  IChapterGroupRepository,
+} from '#domain/repositories/chapter-group.repository.interface';
 import type {
   ChapterGroup,
   ChapterGroupMembership,
 } from '#domain/entities/chapter-group.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
+import {
+  ChapterAuditLogService,
+  type AuditDiff,
+} from './chapter-audit-log.service';
 import type { RbacService } from './rbac.service';
+
+/** What an older app hears when it tries to make or change a group. */
+export const GROUPS_GONE =
+  'Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app.';
 
 /**
  * The channel rule for a pledge class's members: when a channel or category
@@ -54,7 +70,64 @@ export class ChapterGroupService {
   constructor(
     @Inject(CHAPTER_GROUP_REPOSITORY)
     private readonly groupRepo: IChapterGroupRepository,
+    private readonly audit: ChapterAuditLogService,
   ) {}
+
+  /**
+   * Change a pledge class's, class year's or major's color or ping switch
+   * (#6317): the two things that were ever the chapter's to change on one,
+   * which lost their screen with the Groups tab (#6290). A name change, or
+   * an id that is no such group (a manual group, which is gone), answers 410
+   * Gone as the other group writes do, so a phone build in a store hears
+   * what to do instead. The same name sent back unchanged is not a change.
+   */
+  async update(
+    id: string,
+    chapterId: string,
+    actorUserId: string,
+    data: { name?: string; color?: string | null; mentionable?: boolean },
+  ): Promise<ChapterGroupView> {
+    const group = await this.groupRepo.findById(id, chapterId);
+    if (!group) throw new GoneException(GROUPS_GONE);
+    if (data.name !== undefined && data.name.trim() !== group.name) {
+      throw new GoneException(GROUPS_GONE);
+    }
+    const changes: ChapterGroupChanges = {};
+    if (data.color !== undefined && data.color !== group.color) {
+      changes.color = data.color;
+    }
+    if (
+      data.mentionable !== undefined &&
+      data.mentionable !== group.mentionable
+    ) {
+      changes.mentionable = data.mentionable;
+    }
+
+    let updated = group;
+    if (Object.keys(changes).length > 0) {
+      const saved = await this.groupRepo.update(id, chapterId, changes);
+      if (!saved) throw new GoneException(GROUPS_GONE);
+      updated = saved;
+      const diff: AuditDiff = {};
+      for (const field of Object.keys(
+        changes,
+      ) as (keyof ChapterGroupChanges)[]) {
+        diff[field] = { from: group[field], to: updated[field] };
+      }
+      await this.audit.record({
+        chapterId,
+        actorUserId,
+        action: 'chapter_group_updated',
+        targetType: 'chapter_group',
+        targetId: id,
+        diff,
+      });
+    }
+    return {
+      ...updated,
+      member_ids: await this.groupRepo.findMemberIds(chapterId, id),
+    };
+  }
 
   /**
    * Pledge classes, class years and majors with their members. A group

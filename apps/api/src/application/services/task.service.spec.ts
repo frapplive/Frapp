@@ -436,7 +436,7 @@ describe('TaskService', () => {
           created_by: 'admin-1',
           due_date: '2099-03-15',
         }),
-      ).rejects.toThrow("A repeating task can't be from a group yet.");
+      ).rejects.toThrow("A repeating task can't be from a tier or role yet.");
     });
 
     it("lists a member's own tasks and the ones their groups follow, without the proof", async () => {
@@ -1080,7 +1080,7 @@ describe('TaskService', () => {
         [
           'an empty group',
           { audience_group_id: 'grp-empty' },
-          'Nobody is in that group yet',
+          'Nobody is in that class or major yet',
         ],
         [
           'the Alumni role',

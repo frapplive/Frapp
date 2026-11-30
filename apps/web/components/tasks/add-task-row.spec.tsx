@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { TASK_AUDIENCE_COPY } from "@repo/validation";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SubscriptionGate } from "@/components/shared/subscription-gate";
@@ -22,7 +28,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     data: [
       { user_id: "u-1", display_name: "Rush Chair", role_ids: ["role-rush"] },
       { user_id: "u-2", display_name: "Sam Lee", role_ids: ["role-rush"] },
-      { user_id: "u-3", display_name: "Old Timer", role_ids: [], is_alumni: true },
+      {
+        user_id: "u-3",
+        display_name: "Old Timer",
+        role_ids: [],
+        is_alumni: true,
+      },
     ],
     isPending: false,
     isError: false,
@@ -76,8 +87,12 @@ describe("AddTaskRow's line", () => {
     for (const name of ["Task title", "Due date", "Points (optional)"]) {
       expect(within(form()).getByLabelText(name)).toBeInTheDocument();
     }
-    expect(within(form()).getByRole("button", { name: "Who" })).toBeInTheDocument();
-    expect(within(form()).getByRole("button", { name: "More" })).toBeInTheDocument();
+    expect(
+      within(form()).getByRole("button", { name: "Who" }),
+    ).toBeInTheDocument();
+    expect(
+      within(form()).getByRole("button", { name: "More" }),
+    ).toBeInTheDocument();
     expect(within(form()).queryByRole("button", { name: "Add" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Task title"), {
       target: { value: "Sweep" },
@@ -89,20 +104,36 @@ describe("AddTaskRow's line", () => {
 
   it("opens More when New task asks", () => {
     const { rerender } = render(
-      <AddTaskRow gate={gate} pending={false} onCreate={vi.fn()} expandSignal={0} />,
+      <AddTaskRow
+        gate={gate}
+        pending={false}
+        onCreate={vi.fn()}
+        expandSignal={0}
+      />,
     );
     expect(within(form()).queryByLabelText("Notes (optional)")).toBeNull();
     rerender(
-      <AddTaskRow gate={gate} pending={false} onCreate={vi.fn()} expandSignal={1} />,
+      <AddTaskRow
+        gate={gate}
+        pending={false}
+        onCreate={vi.fn()}
+        expandSignal={1}
+      />,
     );
-    expect(within(form()).getByLabelText("Notes (optional)")).toBeInTheDocument();
+    expect(
+      within(form()).getByLabelText("Notes (optional)"),
+    ).toBeInTheDocument();
     expect(within(form()).getByLabelText("Task title")).toHaveFocus();
   });
 
   it("leaves alumni out of Who", async () => {
     renderRow();
-    await userEvent.click(within(form()).getByRole("button", { name: /^who/i }));
-    expect(await screen.findByRole("checkbox", { name: /Sam Lee/ })).toBeInTheDocument();
+    await userEvent.click(
+      within(form()).getByRole("button", { name: /^who/i }),
+    );
+    expect(
+      await screen.findByRole("checkbox", { name: /Sam Lee/ }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: /Old Timer/ })).toBeNull();
   });
 });
@@ -259,7 +290,9 @@ describe("AddTaskRow for many people (#4295 step 3, 2026-11-18)", () => {
     fireEvent.change(screen.getByLabelText("Task title"), {
       target: { value: "Fill out the tabling form" },
     });
-    await userEvent.click(within(form()).getByRole("button", { name: /^who/i }));
+    await userEvent.click(
+      within(form()).getByRole("button", { name: /^who/i }),
+    );
     await userEvent.click(
       await screen.findByRole("checkbox", { name: /Everyone in the chapter/ }),
     );
@@ -291,9 +324,15 @@ describe("AddTaskRow for many people (#4295 step 3, 2026-11-18)", () => {
     fireEvent.change(screen.getByLabelText("Task title"), {
       target: { value: "Drive to the airport" },
     });
-    await userEvent.click(within(form()).getByRole("button", { name: /^who/i }));
-    await userEvent.click(await screen.findByRole("tab", { name: "Roles and groups" }));
-    await userEvent.click(await screen.findByRole("checkbox", { name: /Recruitment Chair/ }));
+    await userEvent.click(
+      within(form()).getByRole("button", { name: /^who/i }),
+    );
+    await userEvent.click(
+      await screen.findByRole("tab", { name: "Roles and classes" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: /Recruitment Chair/ }),
+    );
     await userEvent.click(screen.getByRole("radio", { name: "One claims it" }));
     await userEvent.keyboard("{Escape}");
     fireEvent.change(screen.getByLabelText("Due date"), {
@@ -361,7 +400,7 @@ describe("AddTaskRow From (#5473)", () => {
     );
     fireEvent.click(screen.getByRole("radio", { name: "Weekly" }));
     expect(
-      screen.getByText("A repeating task can't be from a group yet."),
+      screen.getByText("A repeating task can't be from a tier or role yet."),
     ).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "From" })).toBeDisabled();
     fireEvent.click(add());

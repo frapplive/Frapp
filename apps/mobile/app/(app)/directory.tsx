@@ -7,6 +7,7 @@ import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
   useActiveChapterId,
   useAlumni,
+  groupsOfKind,
   useGroups,
   useMemberDisplayNames,
   useMemberPhoneReach,
@@ -177,8 +178,8 @@ import { useIsCouncil, useServesChapterFeatures } from "@/lib/tenant-kind";
  * ## Actives filters (#3971, #5739)
  *
  * The Actives view's search line carries one Filters chip that opens the phone's
- * one `FilterSheet` with web's Directory rows in web's order: Role, Group,
- * Graduation year, the chapter's pledge class, Status, Phone app, then Sort
+ * one `FilterSheet` with web's Directory rows in web's order: Role,
+ * Graduation year, the chapter's pledge class, Major, Status, Phone app, then Sort
  * and a standing's Period, filtered by web's rules
  * (`lib/directory/actives-filter.ts`). The filters that are on show as
  * removable chips under the search (`ActiveFilterChips`), and a standing
@@ -353,13 +354,15 @@ export default function DirectoryScreen() {
   // can invite members or manage roles, and the filter is offered only then.
   const { reach: phoneReach } = useMemberPhoneReach();
   const showsPhoneReach = phoneReach?.scope === "chapter";
-  // The chapter's groups with anyone in them, as web's Group chip offers.
+  // The chapter's majors with anyone in them, as web's Major row offers
+  // (#6317; the Group filter until manual groups went, #6290).
   const groupsQuery = useGroups({ enabled: true });
   const filterGroups = useMemo(
     () =>
-      (groupsQuery.data ?? [])
-        .filter((group) => group.member_ids.length > 0)
-        .map((group) => ({ id: group.id, name: group.name })),
+      groupsOfKind(groupsQuery.data, "major").map((group) => ({
+        id: group.id,
+        name: group.name,
+      })),
     [groupsQuery.data],
   );
   // A pick that no longer exists reads as unpicked (see `effectiveActivesFilter`).
@@ -489,7 +492,7 @@ export default function DirectoryScreen() {
       value: activesFilter.roleId,
       onChange: (roleId) => setFilter({ roleId }),
     },
-    group: {
+    major: {
       options: filterGroups.map((g) => ({ value: g.id, label: g.name })),
       value: activesFilter.groupId,
       onChange: (groupId) => setFilter({ groupId }),

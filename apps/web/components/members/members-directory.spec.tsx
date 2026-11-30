@@ -197,8 +197,14 @@ const permissionsRead = vi.hoisted(() => ({
 
 const groupsRead = vi.hoisted(() => ({
   data: [
-    { id: "g-house", name: "In house", kind: "manual", member_ids: ["u-1"] },
-    { id: "g-empty", name: "Nobody yet", kind: "manual", member_ids: [] },
+    { id: "g-econ", name: "Economics", kind: "major", member_ids: ["u-1"] },
+    {
+      id: "g-2027",
+      name: "Class of 2027",
+      kind: "class_year",
+      member_ids: ["u-1"],
+    },
+    { id: "g-empty", name: "Nobody yet", kind: "major", member_ids: [] },
   ] as Array<{ id: string; name: string; kind: string; member_ids: string[] }>,
 }));
 
@@ -209,6 +215,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     fraternalOrderComparator: actual.fraternalOrderComparator,
     usesFraternalOrder: actual.usesFraternalOrder,
     matchesRoleFilter: actual.matchesRoleFilter,
+    groupsOfKind: actual.groupsOfKind,
     NO_BASE_ROLE_FILTER: actual.NO_BASE_ROLE_FILTER,
     NO_BASE_ROLE_LABEL: actual.NO_BASE_ROLE_LABEL,
     useMyPermissions: () => permissionsRead,
@@ -457,11 +464,12 @@ describe("Directory on the greenfield shell", () => {
     }
   });
 
-  it("filters by group, offering only groups with someone in them (2026-11-19)", async () => {
+  it("filters by major, offering only majors with someone in them (#6317)", async () => {
     const user = userEvent.setup();
     render(<MembersDirectory />);
-    expect(await rowOptions(user, "Group")).toEqual(["Any group", "In house"]);
-    await pick(user, "Group", "In house");
+    // A class year has its own row; Major offers majors alone.
+    expect(await rowOptions(user, "Major")).toEqual(["Any major", "Economics"]);
+    await pick(user, "Major", "Economics");
     expect(
       screen.getByRole("button", { name: /^Ada Lovelace,/ }),
     ).toBeInTheDocument();
@@ -736,8 +744,8 @@ describe("Directory on the greenfield shell", () => {
     await closeFilterMenu(user);
     expect(rows).toEqual([
       "Role",
-      "Group",
       "Graduation year",
+      "Major",
       "Status",
       "Phone app",
       "Sort",

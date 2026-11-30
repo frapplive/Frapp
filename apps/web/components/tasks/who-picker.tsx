@@ -35,7 +35,7 @@ import { propertyChipClass } from "./property-chip";
 import { cn, initials } from "@/lib/utils";
 import {
   EVERYONE_IN_CHAPTER,
-  GROUPS_HEADING,
+  CLASSES_HEADING,
   NOBODY_YET,
   WHO_PICKER_COPY,
   allRoles,
@@ -286,7 +286,7 @@ type Tab = "people" | "sets";
 
 const TAB_OPTIONS = [
   { value: "people", label: WHO_PICKER_COPY.people },
-  { value: "sets", label: WHO_PICKER_COPY.rolesAndGroups },
+  { value: "sets", label: WHO_PICKER_COPY.rolesAndClasses },
 ] as const;
 
 const MODE_OPTIONS = [
@@ -337,7 +337,7 @@ export function WhoPickerBody({
   const [opened, setOpened] = useState<Set<string>>(() =>
     opening(value, directory),
   );
-  // Roles and groups can land after the picker opens: seed the open
+  // Roles and classes can land after the picker opens: seed the open
   // sections once from the first directory that has any.
   const seeded = useRef(directory.sets.size > 0);
   useEffect(() => {
@@ -624,7 +624,7 @@ export function WhoPickerBody({
       );
     };
     list = (
-      <ul aria-label="Roles and groups">
+      <ul aria-label={WHO_PICKER_COPY.rolesAndClasses}>
         {chapterRow ? <li>{chapterRow}</li> : null}
         {directory.tiers.map((tier) =>
           section(
@@ -635,7 +635,7 @@ export function WhoPickerBody({
             tier.roles.length > 1 ? tier.set : null,
           ),
         )}
-        {section(GROUPS_KEY, GROUPS_HEADING, directory.groups)}
+        {section(GROUPS_KEY, CLASSES_HEADING, directory.groups)}
       </ul>
     );
   }

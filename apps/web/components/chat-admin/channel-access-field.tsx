@@ -11,6 +11,7 @@ import { SearchablePicker } from "@/components/shared/searchable-picker";
 
 import {
   channelAccessKindHeading,
+  channelAccessKindsPhrase,
   channelAccessReach,
   compareChannelAccessKinds,
   type ChannelAccessOption,
@@ -241,8 +242,8 @@ export function ChannelAccessField({
           <p className="text-caption text-muted-foreground" aria-live="polite">
             {chosen.length === 0
               ? question === "see"
-                ? "Add a tier, role or group. Until you do, only the President can see it."
-                : "Add a tier, role or group. Until you do, only the President can post."
+                ? "Add a tier, role or pledge class. Until you do, only the President can see it."
+                : "Add a tier, role or pledge class. Until you do, only the President can post."
               : optionsState === "ready"
                 ? `Reaches ${peopleCount(channelAccessReach(chosen, options))}. ${always}`
                 : always}
@@ -317,12 +318,10 @@ function AddEntry({
   optionsState: ChannelAccessOptionsState;
   onAdd: (entry: string) => void;
 }) {
-  // "Find a tier, role or group", naming only what this picker offers: the
-  // module Who can lists hold tiers and roles, never groups (#4076).
-  const findLabel = `Find a ${orList(
-    [...new Set(options.map((option) => option.kind))]
-      .sort(compareChannelAccessKinds)
-      .map((kind) => kind.toLowerCase()),
+  // "Find a tier, role or pledge class", naming only what this picker
+  // offers: the module Who can lists hold tiers and roles, never a class.
+  const findLabel = `Find a ${channelAccessKindsPhrase(
+    options.map((option) => option.kind),
   )}`;
 
   return (
@@ -376,10 +375,4 @@ function AddEntry({
       onPick={(option) => onAdd(option.entry)}
     />
   );
-}
-
-/** "tier, role or group": a list read as alternatives. */
-function orList(words: readonly string[]): string {
-  if (words.length <= 1) return words[0] ?? "tier or role";
-  return `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`;
 }

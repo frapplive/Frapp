@@ -47,7 +47,8 @@ const ACTION_PHRASES: Readonly<Record<string, string>> = {
   role_tier_deleted: "removed a tier",
   role_tiers_reordered: "reordered the tiers",
   chapter_group_created: "added a group",
-  chapter_group_updated: "edited a group",
+  // Since #6317 only a pledge class's, class year's or major's ping or color.
+  chapter_group_updated: "edited a pledge class, class year or major",
   chapter_group_members_set: "changed who is in a group",
   chapter_group_deleted: "removed a group",
   member_removed: "removed a member",

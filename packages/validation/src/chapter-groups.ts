@@ -17,6 +17,55 @@ export const CHAPTER_GROUP_KINDS = [
 export type ChapterGroupKind = (typeof CHAPTER_GROUP_KINDS)[number];
 
 /**
+ * What a member sees one of these called (Shawn, 2026-11-30, #6317): never
+ * "Group", since manual groups are gone (#6290) and what is left is a pledge
+ * class, a class year or a major, each named for what it is, as Greek-life
+ * rosters (OmegaFi, GreekTrack) and campus directories (Handshake, LinkedIn's
+ * alumni search) label the same facts. `manual` keeps a word only for an
+ * older API's row.
+ */
+export const CHAPTER_GROUP_KIND_LABELS: Readonly<
+  Record<ChapterGroupKind, string>
+> = {
+  manual: "Class or major",
+  pledge_class: "Pledge class",
+  class_year: "Class year",
+  major: "Major",
+};
+
+/**
+ * A kind's label, or "Class or major" for none (an API from before the kind
+ * was sent) or one this build doesn't know.
+ */
+export function chapterGroupKindLabel(kind: string | null | undefined): string {
+  return (
+    CHAPTER_GROUP_KIND_LABELS[kind as ChapterGroupKind] ??
+    CHAPTER_GROUP_KIND_LABELS.manual
+  );
+}
+
+/**
+ * The words for who may `@` a pledge class, class year or major (#6317),
+ * the same switch a role and a tier carry ("Anyone can @mention this role",
+ * Discord's "Allow anyone to @mention this role", Slack's user-group
+ * mentions). Off, only a member who can manage channels or roles can ping
+ * it. On by default.
+ */
+export const CLASS_MENTION_COPY = {
+  /** The switch on one pledge class's settings page. */
+  pledgeClass: "Anyone can @mention this class",
+  /** The two lists on the pledge classes settings page, under the classes. */
+  classYearsHeading: "Class years",
+  majorsHeading: "Majors",
+  /** Under both lists: what a switch there does. */
+  footnote:
+    "Switched on, anyone can @mention it. Off, only members who manage channels or roles can.",
+  /** A switch's spoken name, beside the row's name. */
+  switchLabel: (name: string) => `Anyone can @mention ${name}`,
+  saveFailed: "Couldn't change who can @mention it",
+} as const;
+
+/**
  * Whether a group of this kind can open a channel that lists it, or be what
  * a task is "From". A class year or a major can't: members set their own,
  * so a list naming one would let anyone in by changing theirs. Both are for

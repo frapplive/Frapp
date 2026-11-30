@@ -961,6 +961,13 @@ export class MentionRoleDto {
   })
   kind: 'role' | 'tier' | 'group';
 
+  @ApiPropertyOptional({
+    enum: ['pledge_class', 'class_year', 'major'],
+    description:
+      'A group\'s kind (#6317), which the picker names it by ("Pledge class", "Class year", "Major"). Absent on a role or tier.',
+  })
+  group_kind?: 'pledge_class' | 'class_year' | 'major';
+
   @ApiProperty({ description: 'The name; the picker inserts it folded.' })
   name: string;
 

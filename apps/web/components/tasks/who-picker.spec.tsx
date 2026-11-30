@@ -101,7 +101,7 @@ describe("WhoPicker", () => {
     await openPicker();
 
     expect(
-      screen.getByRole("textbox", { name: "Search people, roles and groups" }),
+      screen.getByRole("textbox", { name: "Search people, roles and classes" }),
     ).toHaveFocus();
     const people = screen.getByRole("list", { name: "People" });
     const rows = within(people).getAllByRole("checkbox");
@@ -172,7 +172,7 @@ describe("WhoPicker", () => {
     );
     await openPicker();
     await userEvent.click(
-      screen.getByRole("tab", { name: "Roles and groups" }),
+      screen.getByRole("tab", { name: "Roles and classes" }),
     );
     await userEvent.click(
       screen.getByRole("checkbox", { name: /Recruitment Committee/ }),
@@ -191,9 +191,9 @@ describe("WhoPicker", () => {
     );
     await openPicker();
 
-    // A role pick opens on Roles and groups.
+    // A role pick opens on Roles and classes.
     expect(
-      screen.getByRole("tab", { name: "Roles and groups" }),
+      screen.getByRole("tab", { name: "Roles and classes" }),
     ).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("button", { name: /^Exec board/ })).toHaveAttribute(
       "aria-expanded",
@@ -220,7 +220,7 @@ describe("WhoPicker", () => {
     render(<Harness onChange={onChange} />);
     await openPicker();
     await userEvent.click(
-      screen.getByRole("tab", { name: "Roles and groups" }),
+      screen.getByRole("tab", { name: "Roles and classes" }),
     );
 
     const list = screen.getByRole("list", { name: "Exec board" });
@@ -238,7 +238,7 @@ describe("WhoPicker", () => {
     render(<Harness />);
     await openPicker();
     await userEvent.click(
-      screen.getByRole("tab", { name: "Roles and groups" }),
+      screen.getByRole("tab", { name: "Roles and classes" }),
     );
     // Chairs holds one role, Recruitment Committee: picking it is the role.
     const chairs = screen.getByRole("list", { name: "Chairs" });
@@ -265,7 +265,7 @@ describe("WhoPicker", () => {
     render(<Harness />);
     await openPicker();
     await userEvent.click(
-      screen.getByRole("tab", { name: "Roles and groups" }),
+      screen.getByRole("tab", { name: "Roles and classes" }),
     );
 
     const historian = screen.getByRole("checkbox", { name: /Historian/ });
@@ -310,7 +310,7 @@ describe("WhoPicker", () => {
     render(<Harness />);
     await openPicker();
     await userEvent.type(
-      screen.getByRole("textbox", { name: "Search people, roles and groups" }),
+      screen.getByRole("textbox", { name: "Search people, roles and classes" }),
       "rec",
     );
     const matches = screen.getByRole("list", { name: "Matches" });
@@ -330,9 +330,7 @@ describe("WhoPicker", () => {
     expect(
       screen.getByRole("textbox", { name: "Search people" }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("tab", { name: "Roles and groups" }),
-    ).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Roles and classes" })).toBeNull();
     expect(
       screen.queryByRole("radio", { name: /Everyone in the chapter/ }),
     ).toBeNull();
@@ -376,9 +374,7 @@ describe("WhoPicker", () => {
     expect(
       screen.queryByRole("checkbox", { name: /Everyone in the chapter/ }),
     ).toBeNull();
-    expect(
-      screen.queryByRole("tab", { name: "Roles and groups" }),
-    ).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Roles and classes" })).toBeNull();
     // Who already has a copy is ticked and can't be unticked.
     const paul = screen.getByRole("checkbox", {
       name: /Paul Carlson\s*has it/,
