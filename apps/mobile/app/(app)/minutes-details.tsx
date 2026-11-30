@@ -91,6 +91,7 @@ import {
   DraftingSteps,
 } from "@/components/minutes/drafting-steps";
 import { MarkAttendanceSheet } from "@/components/minutes/mark-attendance-sheet";
+import { UploadedMinutes } from "@/components/minutes/uploaded-minutes";
 import { MinutesBody, MinutesJumpBar } from "@/components/minutes/minutes-body";
 import { ComingUpDates } from "@/components/minutes/coming-up-dates";
 import { useActionItemTaskMenu } from "@/components/minutes/action-item-task";
@@ -1190,6 +1191,9 @@ function LoadedMinutes({
             </ListSection>
           </View>
         ) : null}
+
+        {/* The chapter's own minutes file, under Frapp's (#6313). */}
+        <UploadedMinutes meetingId={meeting.id} />
 
         {!editing && seriesKey && seriesCount > 1 ? (
           <ListSection>
