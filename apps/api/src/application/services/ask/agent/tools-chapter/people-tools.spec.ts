@@ -24,7 +24,12 @@ const groups = {
       name: 'Fall 2024',
       member_ids: ['user-1', 'user-2'],
     },
-    { id: 'g-2', kind: 'manual', name: 'House crew', member_ids: ['user-2'] },
+    {
+      id: 'g-2',
+      kind: 'class_year',
+      name: 'Class of 2027',
+      member_ids: ['user-2'],
+    },
     // Dana's major's group (#5778): never named to the model, as her major
     // isn't.
     { id: 'g-3', kind: 'major', name: 'Physics', member_ids: ['user-1'] },
@@ -237,7 +242,7 @@ describe('roster', () => {
       tool().run({ role: '', group: 'Physics' }, context),
     ).resolves.toMatchObject({
       sources: [],
-      note: expect.stringMatching(/^No group, class or class year/),
+      note: expect.stringMatching(/^No pledge class or class year/),
     });
   });
 
@@ -252,10 +257,10 @@ describe('roster', () => {
       tool().run({ role: '', group: 'Spring 1999' }, context),
     ).resolves.toMatchObject({ sources: [], note: expect.any(String) });
     await expect(
-      tool().run({ role: 'Treasurer', group: 'House crew' }, context),
+      tool().run({ role: 'Treasurer', group: 'Class of 2027' }, context),
     ).resolves.toMatchObject({
       sources: [],
-      note: 'No member fits that role and group.',
+      note: 'No member fits that role and class.',
     });
   });
 

@@ -2,11 +2,7 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { components } from "@repo/api-sdk";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
-
-/** One of the chapter's groups (#4076), as `GET /v1/groups` serves it. */
-export type ChapterGroup = components["schemas"]["ChapterGroupDto"];
 
 /**
  * Keyed under `["roles", chapterId, …]`, beside the roles and tiers that a

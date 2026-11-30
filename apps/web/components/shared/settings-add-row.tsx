@@ -11,7 +11,7 @@ const ADD_ROW =
   "flex min-h-control-settings-row pointer-coarse:min-h-11 w-full items-center gap-4 px-4 py-1.5 text-left text-sm font-medium text-foreground transition hover:bg-card-hover disabled:opacity-50 group-first:rounded-t-[13px] group-last:rounded-b-[13px]";
 
 /**
- * The last row of a settings list that adds to it ("Add role", "New group",
+ * The last row of a settings list that adds to it ("Add role", "Add tier",
  * "Add pledge class"): a plus and the verb, which opens a name field in
  * place. Enter adds it and the row closes; Escape or Cancel closes it.
  * Discord adds a role or an onboarding question in place the same way.

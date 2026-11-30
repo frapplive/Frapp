@@ -42,7 +42,7 @@ const directory = buildWhoDirectory({
     { id: "r-hist", name: "Historian", tier_id: null },
   ],
   groups: [
-    { id: "g-1", name: "Formal planning", kind: "manual", member_ids: [] },
+    { id: "g-1", name: "Fall 2025", kind: "pledge_class", member_ids: [] },
   ],
   viewerUserId: "u-me",
 });
@@ -289,7 +289,9 @@ describe("WhoPickerBody's people-only lines", () => {
     body(null, () => undefined, { single: true, directory: empty, ...over });
 
   it("says the members couldn't load, not the roles and groups", () => {
-    const text = JSON.stringify(emptyLine(people({ people: "error" })).toJSON());
+    const text = JSON.stringify(
+      emptyLine(people({ people: "error" })).toJSON(),
+    );
     expect(text).toContain(WHO_PICKER_COPY.peopleFailed);
     expect(text).not.toContain(WHO_PICKER_COPY.setsFailed);
   });

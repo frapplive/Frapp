@@ -29,8 +29,8 @@ import { RbacService } from './rbac.service';
 
 /**
  * Who a task goes to, or who may claim one up for grabs (Paul, 2026-11-18):
- * the chapter, a role's holders, a chapter group's members (manual or
- * automatic: a pledge class's, a class year's, a major's), everyone holding a role in a
+ * the chapter, a role's holders, a chapter group's members (a pledge
+ * class's, a class year's or a major's; manual groups are gone, #6290), everyone holding a role in a
  * tier (#5473), or people picked one by one.
  */
 export type TaskAudienceTarget =

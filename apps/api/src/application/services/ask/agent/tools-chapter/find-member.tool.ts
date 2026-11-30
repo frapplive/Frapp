@@ -41,7 +41,7 @@ type Args = z.infer<typeof input>;
 export class FindMemberAgentTool implements AgentReadTool<Args> {
   readonly name = 'find_member';
   readonly description =
-    'Looks up a person in the chapter by name, part of a name or a nickname. Gives their roles and offices, the groups and class they are in, their graduation year and whether they are an alumni member. Returns every member the name fits. Never gives contact details.';
+    'Looks up a person in the chapter by name, part of a name or a nickname. Gives their roles and offices, their pledge class and class year, their graduation year and whether they are an alumni member. Returns every member the name fits. Never gives contact details.';
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   readonly module = null;
   readonly effect = 'read' as const;
