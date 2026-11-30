@@ -32,10 +32,11 @@ import { cn, getErrorMessage } from "@/lib/utils";
  *
  * The row is the file's name over Documents' uploaded line ("Uploaded
  * November 30 by Eli Sorensen"), with a Download glyph; whoever may edit the
- * minutes also gets Replace file and Remove file in its menu. With no file,
- * they get Upload minutes; a reader with no file to read sees nothing. The
- * server decides both (`can_manage`, and a 404 to a reader the minutes leave
- * out), so nothing here re-derives who may.
+ * minutes also gets Replace file in its menu, and they and the file's
+ * uploader Remove file. With no file, editors get Upload minutes; a reader
+ * with no file to read sees nothing. The server decides all of it
+ * (`can_manage`, `can_remove`, and a 404 to a reader the minutes leave out),
+ * so nothing here re-derives who may.
  *
  * The file is saved, never loaded as a page, which keeps the trust rule
  * Documents' viewer keeps for a member's upload.
@@ -104,7 +105,7 @@ export function UploadedMinutes({ meetingId }: { meetingId: string }) {
 
   const data = state.data;
   if (!data) return null;
-  const { file, can_manage: canManage } = data;
+  const { file, can_manage: canManage, can_remove: canRemove } = data;
   if (!file && !canManage) return null;
 
   const choose = () => {
@@ -164,6 +165,11 @@ export function UploadedMinutes({ meetingId }: { meetingId: string }) {
             disabled: uploading,
             onSelect: choose,
           },
+        ] satisfies RowMenuEntry[])
+      : []),
+    // Its uploader may remove it without editing the minutes (#6313).
+    ...(canRemove
+      ? ([
           { type: "separator", key: "sep" },
           {
             type: "item",

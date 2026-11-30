@@ -2,10 +2,10 @@ import { Module } from '@nestjs/common';
 import { MeetingMinutesFileService } from '../../application/services/meeting-minutes-file.service';
 import { MeetingMinutesFileController } from '../../interface/controllers/meeting-minutes-file.controller';
 import { SupabaseMeetingMinutesFileRepository } from '../../infrastructure/supabase/repositories/supabase-meeting-minutes-file.repository';
-import { SupabaseMemberRepository } from '../../infrastructure/supabase/repositories/supabase-member.repository';
+import { SupabaseUserRepository } from '../../infrastructure/supabase/repositories/supabase-user.repository';
 import { SupabaseStorageService } from '../../infrastructure/storage/supabase-storage.service';
 import { MEETING_MINUTES_FILE_REPOSITORY } from '#domain/repositories/meeting-minutes-file.repository.interface';
-import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
+import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import { RbacModule } from '../rbac/rbac.module';
 import { MeetingModule } from './meeting.module';
@@ -24,7 +24,7 @@ import { MeetingModule } from './meeting.module';
       provide: MEETING_MINUTES_FILE_REPOSITORY,
       useClass: SupabaseMeetingMinutesFileRepository,
     },
-    { provide: MEMBER_REPOSITORY, useClass: SupabaseMemberRepository },
+    { provide: USER_REPOSITORY, useClass: SupabaseUserRepository },
     { provide: STORAGE_PROVIDER, useClass: SupabaseStorageService },
   ],
 })

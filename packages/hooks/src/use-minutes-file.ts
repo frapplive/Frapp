@@ -39,8 +39,10 @@ export function useMinutesFile(meetingId: string | null | undefined) {
       return data;
     },
     enabled: !!chapterId && !!meetingId,
-    // The links it carries work for an hour.
+    // The links it carries work for an hour: read fresh ones well before,
+    // even on a page left open and focused that long.
     staleTime: 30 * 60 * 1000,
+    refetchInterval: 45 * 60 * 1000,
   });
 }
 

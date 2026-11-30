@@ -211,7 +211,11 @@ export interface MeetingMinutesFile {
   file_name: string;
   mime_type: string;
   size_bytes: number;
-  /** Null once the uploader's account is deleted. */
+  /**
+   * Who uploaded it. Account deletion keeps the user's row as a "Deleted
+   * User" tombstone, so the id stays; the FK's `set null` is for a hard
+   * delete of the row, which nothing does today.
+   */
   uploaded_by: string | null;
   uploaded_at: string;
 }

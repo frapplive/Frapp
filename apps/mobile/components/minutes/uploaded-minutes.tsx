@@ -20,7 +20,7 @@ import {
   pickDocumentFile,
   pickDocumentPhoto,
 } from "@/lib/more/document-upload";
-import { shareDocumentFile } from "@/lib/more/document-file";
+import { shareNamedFile } from "@/lib/more/document-file";
 import { confirmAlert } from "@/lib/minutes/meetings-on";
 import { MODULE_REFUSAL_COPY } from "@/lib/module-refusal";
 import { SUBSCRIPTION_REFUSAL_COPY } from "@/lib/subscription-refusal";
@@ -36,8 +36,8 @@ const GATE_COPY: GateCopy = {
  * § Uploaded minutes), the same row as web's `UploadedMinutes`: the file's
  * name over Documents' uploaded line, which opens it in the share sheet as a
  * Documents file does (`shareDocumentFile`, never as a page). A long press
- * offers Download, and Replace file and Remove file to whoever may edit the
- * minutes. With no file, they get Upload minutes, which opens Files (Photos
+ * offers Download, Replace file to whoever may edit the minutes, and Remove
+ * file to them and the file's uploader. With no file, they get Upload minutes, which opens Files (Photos
  * on a build without the file picker); a reader with no file sees nothing.
  */
 export function UploadedMinutes({ meetingId }: { meetingId: string }) {
@@ -101,15 +101,12 @@ export function UploadedMinutes({ meetingId }: { meetingId: string }) {
 
   async function open(file: MinutesFile) {
     setFailure(null);
-    // The read's own shape for a Documents file: the forced download, its
-    // type, and its name where the stored key's last segment would be.
-    const shared = await shareDocumentFile(
-      `minutes-${meetingId}`,
+    const shared = await shareNamedFile(
       {
-        forcedDownloadUrl: file.download_url,
-        content_type: file.content_type,
-        storage_path: file.file_name,
-        title: file.file_name,
+        key: `minutes-${meetingId}`,
+        url: file.download_url,
+        fileName: file.file_name,
+        contentType: file.content_type,
       },
       () => mounted.current,
     );
@@ -136,7 +133,7 @@ export function UploadedMinutes({ meetingId }: { meetingId: string }) {
 
   const data = state.data;
   if (!data) return null;
-  const { file, can_manage: canManage } = data;
+  const { file, can_manage: canManage, can_remove: canRemove } = data;
   if (!file && !canManage) return null;
 
   if (!file) {
@@ -170,6 +167,11 @@ export function UploadedMinutes({ meetingId }: { meetingId: string }) {
                 label: MINUTES_FILE_COPY.replace,
                 run: () => void upload(),
               },
+            ]
+          : []),
+        // Its uploader may remove it without editing the minutes (#6313).
+        ...(canRemove
+          ? [
               {
                 key: "remove",
                 label: MINUTES_FILE_COPY.remove,

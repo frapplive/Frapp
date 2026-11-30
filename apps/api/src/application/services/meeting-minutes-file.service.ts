@@ -12,9 +12,9 @@ import {
   type IMeetingMinutesFileRepository,
 } from '#domain/repositories/meeting-minutes-file.repository.interface';
 import {
-  MEMBER_REPOSITORY,
-  type IMemberRepository,
-} from '#domain/repositories/member.repository.interface';
+  USER_REPOSITORY,
+  type IUserRepository,
+} from '#domain/repositories/user.repository.interface';
 import {
   STORAGE_PROVIDER,
   type IStorageProvider,
@@ -22,7 +22,6 @@ import {
 import type { MeetingMinutesFile } from '#domain/entities/meeting.entity';
 import {
   DOCUMENTS_BUCKET,
-  isObjectKeySegment,
   minutesFilePrefix,
   storedFilename,
 } from '#domain/constants/storage';
@@ -31,12 +30,16 @@ import {
   assertUploadRequestAllowed,
   assertUploadedPathUnder,
   mintChapterUpload,
+  mintedUploadId,
 } from './chapter-upload';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 
-/** The id `chapterUploadKey` mints: a v4 UUID. */
-const UPLOAD_ID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/**
+ * How old an upload nobody confirmed must be before a later upload or
+ * removal clears it. Long past any upload in progress, so another editor's
+ * file on its way up is never taken.
+ */
+export const ABANDONED_MINUTES_UPLOAD_MS = 6 * 60 * 60 * 1000;
 
 /** How long a link to the file works. */
 const LINK_SECONDS = 60 * 60;
@@ -64,8 +67,10 @@ export interface MinutesFileView {
 
 export interface MinutesFileState {
   file: MinutesFileView | null;
-  /** Whether the reader may upload, replace or remove it. */
+  /** Whether the reader may upload or replace it: whoever may edit the minutes. */
   can_manage: boolean;
+  /** Whether the reader may remove it: an editor, or the file's uploader. */
+  can_remove: boolean;
 }
 
 /**
@@ -91,14 +96,15 @@ export class MeetingMinutesFileService implements OnModuleInit {
     private readonly meetings: MeetingService,
     @Inject(MEETING_MINUTES_FILE_REPOSITORY)
     private readonly files: IMeetingMinutesFileRepository,
-    @Inject(MEMBER_REPOSITORY) private readonly memberRepo: IMemberRepository,
+    @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
     @Inject(STORAGE_PROVIDER) private readonly storage: IStorageProvider,
   ) {}
 
   onModuleInit(): void {
-    // The row goes with the minutes (cascade); the object goes here.
+    // The row went with the minutes (cascade), so everything under their
+    // folder is now named by nothing: it all goes.
     this.meetings.onMinutesDeleted(async ({ chapterId, meetingId }) => {
-      await this.deleteObjects(chapterId, meetingId, null);
+      await this.clearFolder(chapterId, meetingId, { skip: [], minAgeMs: 0 });
     });
   }
 
@@ -113,8 +119,9 @@ export class MeetingMinutesFileService implements OnModuleInit {
       this.canEdit(chapterId, meetingId, userId),
     ]);
     return {
-      file: row ? await this.view(chapterId, row) : null,
+      file: row ? await this.view(row) : null,
       can_manage: canManage,
+      can_remove: canManage || (!!row && row.uploaded_by === userId),
     };
   }
 
@@ -160,15 +167,8 @@ export class MeetingMinutesFileService implements OnModuleInit {
       sizeBytes: input.size_bytes,
     });
     const prefix = `${minutesFilePrefix(chapterId, meetingId)}/`;
-    const rest = storagePath.startsWith(prefix)
-      ? storagePath.slice(prefix.length).split('/')
-      : [];
-    const [uploadId, segment] = rest;
-    if (
-      rest.length !== 2 ||
-      !UPLOAD_ID.test(uploadId) ||
-      !isObjectKeySegment(segment)
-    ) {
+    const uploadId = mintedUploadId(prefix, storagePath);
+    if (uploadId === null) {
       throw new BadRequestException('That upload is not for these minutes');
     }
     await assertUploadedPathUnder(
@@ -182,7 +182,7 @@ export class MeetingMinutesFileService implements OnModuleInit {
         field: 'storage_path',
       },
     );
-    const { saved } = await this.files.replace({
+    const { saved, replaced } = await this.files.replace({
       meeting_id: meetingId,
       chapter_id: chapterId,
       upload_id: uploadId,
@@ -192,10 +192,19 @@ export class MeetingMinutesFileService implements OnModuleInit {
       size_bytes: input.size_bytes,
       uploaded_by: userId,
     });
-    // Everything else under the meeting's folder is the replaced file or an
-    // upload that was never finished.
-    await this.deleteObjects(chapterId, meetingId, saved.upload_id);
-    return { file: await this.view(chapterId, saved), can_manage: true };
+    // Only what this confirm replaced goes now. Another editor's upload may
+    // be on its way up, or may have just been saved over this one, so the
+    // rest of the folder is cleared only once it is long abandoned.
+    if (replaced) await this.deleteObject(replaced);
+    await this.clearFolder(chapterId, meetingId, {
+      skip: [saved.upload_id, replaced?.upload_id],
+      minAgeMs: ABANDONED_MINUTES_UPLOAD_MS,
+    });
+    return {
+      file: await this.view(saved),
+      can_manage: true,
+      can_remove: true,
+    };
   }
 
   async remove(
@@ -212,8 +221,14 @@ export class MeetingMinutesFileService implements OnModuleInit {
         );
       }
     }
-    await this.files.remove(chapterId, meetingId);
-    await this.deleteObjects(chapterId, meetingId, null);
+    const removed = await this.files.remove(chapterId, meetingId);
+    // The removed row's file only: an upload confirmed a moment later is the
+    // minutes' new file, not this one.
+    if (removed) await this.deleteObject(removed);
+    await this.clearFolder(chapterId, meetingId, {
+      skip: [removed?.upload_id],
+      minAgeMs: ABANDONED_MINUTES_UPLOAD_MS,
+    });
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -247,11 +262,10 @@ export class MeetingMinutesFileService implements OnModuleInit {
     }
   }
 
-  private async view(
-    chapterId: string,
-    row: MeetingMinutesFile,
-  ): Promise<MinutesFileView> {
-    const [links, identities] = await Promise.all([
+  private async view(row: MeetingMinutesFile): Promise<MinutesFileView> {
+    // The uploader by their own row, which account deletion keeps as a
+    // "Deleted User" tombstone; a member who left keeps their name.
+    const [links, [uploader]] = await Promise.all([
       this.storage.getSignedInlineAndAttachmentUrls(
         DOCUMENTS_BUCKET,
         row.storage_path,
@@ -259,57 +273,82 @@ export class MeetingMinutesFileService implements OnModuleInit {
         LINK_SECONDS,
       ),
       row.uploaded_by
-        ? this.memberRepo.findChapterMemberIdentities(chapterId)
+        ? this.userRepo.findDisplayIdentitiesByIds([row.uploaded_by])
         : Promise.resolve([]),
     ]);
-    const name = row.uploaded_by
-      ? identities
-          .find((member) => member.user_id === row.uploaded_by)
-          ?.display_name?.trim() || 'A member'
-      : 'Deleted User';
     return {
       file_name: row.file_name,
       content_type: row.mime_type,
       size_bytes: row.size_bytes,
       uploaded_by: row.uploaded_by,
-      uploaded_by_name: name,
+      uploaded_by_name: uploader?.display_name?.trim() || 'A member',
       uploaded_at: row.uploaded_at,
       url: links.inline,
       download_url: links.attachment,
     };
   }
 
+  /** Deletes one row's object. Never fails the caller (`clearFolder`). */
+  private async deleteObject(row: MeetingMinutesFile): Promise<void> {
+    try {
+      await this.storage.deleteFile(DOCUMENTS_BUCKET, row.storage_path);
+    } catch (error) {
+      this.reportCleanup(row.meeting_id, error);
+    }
+  }
+
   /**
-   * Deletes the meeting's stored objects, all but `keepUploadId`'s. Never
-   * fails the caller: a leftover object is named by no row, so no reader
-   * reaches it, and the next upload or removal tries again.
+   * Deletes what is stored under the meeting's folder: every upload but the
+   * one the row names now and those in `skip` (already dealt with), and only
+   * those at least `minAgeMs` old. Never fails the caller: a leftover object is named by no row, so
+   * no reader reaches it, and the next upload or removal tries again.
    */
-  private async deleteObjects(
+  private async clearFolder(
     chapterId: string,
     meetingId: string,
-    keepUploadId: string | null,
+    {
+      skip,
+      minAgeMs,
+    }: { skip: readonly (string | null | undefined)[]; minAgeMs: number },
   ): Promise<void> {
     const prefix = minutesFilePrefix(chapterId, meetingId);
     try {
-      const folders = await this.storage.listFolders(DOCUMENTS_BUCKET, prefix);
-      const stale = folders.filter((folder) => folder !== keepUploadId);
+      const current =
+        minAgeMs > 0 ? await this.files.find(chapterId, meetingId) : null;
+      const kept = new Set([...skip, current?.upload_id].filter(Boolean));
+      const folders = (
+        await this.storage.listFolders(DOCUMENTS_BUCKET, prefix)
+      ).filter((folder) => !kept.has(folder));
+      const cutoff = Date.now() - minAgeMs;
       const paths = (
         await Promise.all(
-          stale.map((folder) =>
-            this.storage.listFiles(DOCUMENTS_BUCKET, `${prefix}/${folder}`),
+          folders.map((folder) =>
+            this.storage.listObjects(DOCUMENTS_BUCKET, `${prefix}/${folder}`),
           ),
         )
-      ).flat();
+      )
+        .flat()
+        // An object with no stored-at time is never taken for old.
+        .filter(
+          (object) =>
+            minAgeMs === 0 ||
+            (object.createdAt !== null && object.createdAt.getTime() <= cutoff),
+        )
+        .map((object) => object.path);
       if (paths.length > 0) {
         await this.storage.deleteFiles(DOCUMENTS_BUCKET, paths);
       }
     } catch (error) {
-      reportCaughtFailure(this.logger, {
-        level: 'warning',
-        site: 'meeting-minutes-file-cleanup',
-        message: `could not delete uploaded minutes objects for ${meetingId}`,
-        error,
-      });
+      this.reportCleanup(meetingId, error);
     }
+  }
+
+  private reportCleanup(meetingId: string, error: unknown): void {
+    reportCaughtFailure(this.logger, {
+      level: 'warning',
+      site: 'meeting-minutes-file-cleanup',
+      message: `could not delete uploaded minutes objects for ${meetingId}`,
+      error,
+    });
   }
 }

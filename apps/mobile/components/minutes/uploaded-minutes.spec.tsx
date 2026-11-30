@@ -35,7 +35,7 @@ vi.mock("@/lib/chat/gated-upload", () => ({
   uploadPickedImageGated: state.put,
 }));
 vi.mock("@/lib/more/document-file", () => ({
-  shareDocumentFile: state.share,
+  shareNamedFile: state.share,
 }));
 vi.mock("@/components/item-actions-menu", () => ({
   openItemMenu: state.menu,
@@ -82,26 +82,30 @@ beforeEach(() => {
 describe("UploadedMinutes", () => {
   it("draws nothing until the read answers, or for a reader with no file", () => {
     expect(render().toJSON()).toBeNull();
-    state.data = { file: null, can_manage: false };
+    state.data = { file: null, can_manage: false, can_remove: false };
     expect(render().toJSON()).toBeNull();
   });
 
   it("shows a reader the file and who uploaded it, and opens it in the share sheet", async () => {
-    state.data = { file: FILE, can_manage: false };
+    state.data = { file: FILE, can_manage: false, can_remove: false };
     state.share.mockResolvedValue(true);
     const tree = render();
     expect(screenText(tree)).toContain("Minutes Nov 30.pdf");
     expect(screenText(tree)).toContain("Eli Sorensen");
     await act(async () => pressable(tree).props.onPress());
     expect(state.share).toHaveBeenCalledWith(
-      "minutes-m1",
-      expect.objectContaining({ forcedDownloadUrl: "https://save" }),
+      {
+        key: "minutes-m1",
+        url: "https://save",
+        fileName: "Minutes Nov 30.pdf",
+        contentType: "application/pdf",
+      },
       expect.any(Function),
     );
   });
 
   it("gives a reader only Download in the long-press menu", () => {
-    state.data = { file: FILE, can_manage: false };
+    state.data = { file: FILE, can_manage: false, can_remove: false };
     const tree = render();
     act(() => pressable(tree).props.onLongPress());
     const actions = state.menu.mock.calls[0][0].actions as { key: string }[];
@@ -109,7 +113,7 @@ describe("UploadedMinutes", () => {
   });
 
   it("gives an editor Replace file and Remove file, removing after the confirm", async () => {
-    state.data = { file: FILE, can_manage: true };
+    state.data = { file: FILE, can_manage: true, can_remove: true };
     state.confirm.mockResolvedValue(true);
     const tree = render();
     act(() => pressable(tree).props.onLongPress());
@@ -128,8 +132,16 @@ describe("UploadedMinutes", () => {
     expect(state.remove).toHaveBeenCalled();
   });
 
+  it("gives an uploader who can't edit the minutes Remove file but not Replace file", () => {
+    state.data = { file: FILE, can_manage: false, can_remove: true };
+    const tree = render();
+    act(() => pressable(tree).props.onLongPress());
+    const actions = state.menu.mock.calls[0][0].actions as { key: string }[];
+    expect(actions.map((a) => a.key)).toEqual(["download", "remove"]);
+  });
+
   it("offers an editor Upload minutes, and files the uploaded path", async () => {
-    state.data = { file: null, can_manage: true };
+    state.data = { file: null, can_manage: true, can_remove: true };
     const image = {
       uri: "file:///minutes.pdf",
       filename: "minutes.pdf",
@@ -153,7 +165,7 @@ describe("UploadedMinutes", () => {
   });
 
   it("says why a pick was refused, under the row", async () => {
-    state.data = { file: null, can_manage: true };
+    state.data = { file: null, can_manage: true, can_remove: true };
     state.pick.mockResolvedValue({ status: "refused", reason: "Too big." });
     const tree = render();
     await act(async () => pressable(tree).props.onPress());

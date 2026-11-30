@@ -16438,7 +16438,7 @@ export interface components {
             size_bytes: number;
             /**
              * Format: uuid
-             * @description Null once the uploader’s account is deleted.
+             * @description Who uploaded it. A deleted account keeps its id, named Deleted User in `uploaded_by_name`.
              */
             uploaded_by: string | null;
             uploaded_by_name: string;
@@ -16453,6 +16453,8 @@ export interface components {
             file: components["schemas"]["MinutesFileDto"] | null;
             /** @description Whether the reader may upload, replace or remove it: whoever may edit the minutes. */
             can_manage: boolean;
+            /** @description Whether the reader may remove it: whoever may edit the minutes, or the member who uploaded it. */
+            can_remove: boolean;
         };
         MinutesFileUploadDto: {
             /** @description The file’s own name. Its extension must be one Documents takes. */

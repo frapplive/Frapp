@@ -68,7 +68,8 @@ export class MinutesFileDto {
     type: String,
     format: 'uuid',
     nullable: true,
-    description: 'Null once the uploader’s account is deleted.',
+    description:
+      'Who uploaded it. A deleted account keeps its id, named Deleted User in `uploaded_by_name`.',
   })
   uploaded_by: string | null;
   @ApiProperty() uploaded_by_name: string;
@@ -92,4 +93,9 @@ export class MinutesFileStateDto {
       'Whether the reader may upload, replace or remove it: whoever may edit the minutes.',
   })
   can_manage: boolean;
+  @ApiProperty({
+    description:
+      'Whether the reader may remove it: whoever may edit the minutes, or the member who uploaded it.',
+  })
+  can_remove: boolean;
 }

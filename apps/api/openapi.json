@@ -49717,7 +49717,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Null once the uploader’s account is deleted."
+            "description": "Who uploaded it. A deleted account keeps its id, named Deleted User in `uploaded_by_name`."
           },
           "uploaded_by_name": {
             "type": "string"
@@ -49761,11 +49761,16 @@
           "can_manage": {
             "type": "boolean",
             "description": "Whether the reader may upload, replace or remove it: whoever may edit the minutes."
+          },
+          "can_remove": {
+            "type": "boolean",
+            "description": "Whether the reader may remove it: whoever may edit the minutes, or the member who uploaded it."
           }
         },
         "required": [
           "file",
-          "can_manage"
+          "can_manage",
+          "can_remove"
         ]
       },
       "MinutesFileUploadDto": {

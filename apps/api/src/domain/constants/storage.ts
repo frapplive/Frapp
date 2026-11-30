@@ -343,5 +343,8 @@ export function minutesFilePrefix(
   chapterId: string,
   meetingId: string,
 ): string {
-  return `chapters/${chapterId}/minutes/${meetingId}`;
+  // Lowercased, as the task-photo and service-proof prefixes are: a route's
+  // uuid check is case-blind but storage keys are exact-case, so an
+  // uppercase id would file where every later cleanup can't see.
+  return `chapters/${chapterId.toLowerCase()}/minutes/${meetingId.toLowerCase()}`;
 }

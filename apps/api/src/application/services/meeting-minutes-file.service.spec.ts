@@ -1,22 +1,35 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { MeetingMinutesFile } from '#domain/entities/meeting.entity';
 import type { IMeetingMinutesFileRepository } from '#domain/repositories/meeting-minutes-file.repository.interface';
-import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
-import type { IStorageProvider } from '#domain/adapters/storage.interface';
+import type { IUserRepository } from '#domain/repositories/user.repository.interface';
+import type {
+  IStorageProvider,
+  StorageObject,
+} from '#domain/adapters/storage.interface';
 import type { MeetingService } from './meeting.service';
-import { MeetingMinutesFileService } from './meeting-minutes-file.service';
+import {
+  ABANDONED_MINUTES_UPLOAD_MS,
+  MeetingMinutesFileService,
+} from './meeting-minutes-file.service';
 
 const CHAPTER = 'chapter-1';
 const MEETING = '11111111-1111-4111-8111-111111111111';
 const UPLOAD = '22222222-2222-4222-8222-222222222222';
+const OLD = '33333333-3333-4333-8333-333333333333';
+const OTHER = '44444444-4444-4444-8444-444444444444';
 const PREFIX = `chapters/${CHAPTER}/minutes/${MEETING}`;
 const PATH = `${PREFIX}/${UPLOAD}/Minutes Nov 30.pdf`;
+const OLD_PATH = `${PREFIX}/${OLD}/old.pdf`;
+const OTHER_PATH = `${PREFIX}/${OTHER}/theirs.pdf`;
 
 const INPUT = {
   filename: 'Minutes Nov 30.pdf',
   content_type: 'application/pdf',
   size_bytes: 1000,
 };
+
+const JUST_NOW = () => new Date();
+const LONG_AGO = () => new Date(Date.now() - ABANDONED_MINUTES_UPLOAD_MS - 1);
 
 function row(overrides: Partial<MeetingMinutesFile> = {}): MeetingMinutesFile {
   return {
@@ -35,16 +48,20 @@ function row(overrides: Partial<MeetingMinutesFile> = {}): MeetingMinutesFile {
 
 /**
  * Who may do what, as `MeetingService` answers it: `readers` may read the
- * minutes, `editors` may edit them (and so read them).
+ * minutes, `editors` may edit them (and so read them). `objects` is what
+ * storage holds under the meeting's folder, by upload id.
  */
 function setup(opts: {
   readers?: string[];
   editors?: string[];
   stored?: MeetingMinutesFile | null;
-  folders?: string[];
+  objects?: Record<string, StorageObject[]>;
 }) {
   const readers = new Set([...(opts.readers ?? []), ...(opts.editors ?? [])]);
   const editors = new Set(opts.editors ?? []);
+  const objects = opts.objects ?? {
+    [UPLOAD]: [{ path: PATH, createdAt: JUST_NOW() }],
+  };
   let deletedListener:
     | ((d: { chapterId: string; meetingId: string }) => Promise<void>)
     | undefined;
@@ -79,43 +96,65 @@ function setup(opts: {
       return Promise.resolve(removed);
     }),
   };
-  const memberRepo = {
-    findChapterMemberIdentities: jest.fn(() =>
-      Promise.resolve([{ user_id: 'secretary', display_name: 'Eli Sorensen' }]),
+  const userRepo = {
+    findDisplayIdentitiesByIds: jest.fn((ids: string[]) =>
+      Promise.resolve(
+        ids.map((id) => ({
+          id,
+          display_name:
+            id === 'secretary'
+              ? 'Eli Sorensen'
+              : id === 'gone'
+                ? 'Deleted User'
+                : '',
+          avatar_url: null,
+        })),
+      ),
     ),
-  } as unknown as IMemberRepository;
+  } as unknown as IUserRepository;
   const storage = {
     getSignedUploadUrl: jest.fn(() => Promise.resolve('https://upload')),
     getSignedInlineAndAttachmentUrls: jest.fn(() =>
       Promise.resolve({ inline: 'https://inline', attachment: 'https://save' }),
     ),
+    // `assertUploadedPathUnder`'s existence check.
     listFiles: jest.fn((_bucket: string, folder: string) =>
       Promise.resolve(
-        folder === `${PREFIX}/${UPLOAD}` ? [PATH] : [`${folder}/old.pdf`],
+        (objects[folder.slice(PREFIX.length + 1)] ?? []).map((o) => o.path),
       ),
     ),
-    listFolders: jest.fn(() => Promise.resolve(opts.folders ?? [UPLOAD])),
+    listObjects: jest.fn((_bucket: string, folder: string) =>
+      Promise.resolve(objects[folder.slice(PREFIX.length + 1)] ?? []),
+    ),
+    listFolders: jest.fn(() => Promise.resolve(Object.keys(objects))),
+    deleteFile: jest.fn(() => Promise.resolve()),
     deleteFiles: jest.fn(() => Promise.resolve()),
   } as unknown as jest.Mocked<IStorageProvider>;
   const service = new MeetingMinutesFileService(
     meetings as unknown as MeetingService,
     files,
-    memberRepo,
+    userRepo,
     storage,
   );
   service.onModuleInit();
+  /** Every path any delete call took. */
+  const deletedPaths = () => [
+    ...storage.deleteFile.mock.calls.map(([, path]) => path),
+    ...storage.deleteFiles.mock.calls.flatMap(([, paths]) => paths),
+  ];
   return {
     service,
     files,
     storage,
     meetings,
+    deletedPaths,
     deleted: () => deletedListener!({ chapterId: CHAPTER, meetingId: MEETING }),
   };
 }
 
 describe('MeetingMinutesFileService', () => {
   describe('reading follows the minutes’ own rule', () => {
-    it('gives a reader of the minutes the file and its links', async () => {
+    it('gives a reader of the minutes the file and its links, and no changes', async () => {
       const { service } = setup({ readers: ['member'], stored: row() });
       const state = await service.state(CHAPTER, MEETING, 'member');
       expect(state).toEqual({
@@ -126,6 +165,7 @@ describe('MeetingMinutesFileService', () => {
           download_url: 'https://save',
         }),
         can_manage: false,
+        can_remove: false,
       });
     });
 
@@ -145,13 +185,20 @@ describe('MeetingMinutesFileService', () => {
       const { service } = setup({ editors: ['secretary'], stored: null });
       await expect(
         service.state(CHAPTER, MEETING, 'secretary'),
-      ).resolves.toEqual({ file: null, can_manage: true });
+      ).resolves.toEqual({ file: null, can_manage: true, can_remove: true });
     });
 
-    it('names a deleted uploader Deleted User', async () => {
+    it('says its uploader may remove it after losing edit rights, but not replace it', async () => {
+      const { service } = setup({ readers: ['secretary'], stored: row() });
+      const state = await service.state(CHAPTER, MEETING, 'secretary');
+      expect(state.can_manage).toBe(false);
+      expect(state.can_remove).toBe(true);
+    });
+
+    it('names an uploader who deleted their account by their tombstone, Deleted User', async () => {
       const { service } = setup({
         readers: ['member'],
-        stored: row({ uploaded_by: null }),
+        stored: row({ uploaded_by: 'gone' }),
       });
       const state = await service.state(CHAPTER, MEETING, 'member');
       expect(state.file?.uploaded_by_name).toBe('Deleted User');
@@ -178,11 +225,11 @@ describe('MeetingMinutesFileService', () => {
       ).rejects.toThrow('File extension is not allowed');
     });
 
-    it('signs an upload under the meeting’s own folder', async () => {
+    it('signs an upload under the meeting’s own folder, lowercased', async () => {
       const { service, storage } = setup({ editors: ['secretary'] });
       const result = await service.requestUpload(
         CHAPTER,
-        MEETING,
+        MEETING.toUpperCase(),
         'secretary',
         INPUT,
       );
@@ -195,15 +242,24 @@ describe('MeetingMinutesFileService', () => {
       );
     });
 
-    it('confirms an upload, replaces the earlier file and deletes its object', async () => {
-      const OLD = '33333333-3333-4333-8333-333333333333';
-      const { service, files, storage } = setup({
+    it('refuses to confirm for a reader who may not edit, even with a real path', async () => {
+      const { service, files } = setup({ readers: ['member'] });
+      await expect(
+        service.uploaded(CHAPTER, MEETING, 'member', PATH, INPUT),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(files.replace).not.toHaveBeenCalled();
+    });
+
+    it('confirms an upload and deletes only the file it replaced', async () => {
+      const { service, files, deletedPaths } = setup({
         editors: ['secretary'],
-        stored: row({
-          upload_id: OLD,
-          storage_path: `${PREFIX}/${OLD}/old.pdf`,
-        }),
-        folders: [OLD, UPLOAD],
+        stored: row({ upload_id: OLD, storage_path: OLD_PATH }),
+        objects: {
+          [OLD]: [{ path: OLD_PATH, createdAt: LONG_AGO() }],
+          [UPLOAD]: [{ path: PATH, createdAt: JUST_NOW() }],
+          // Another editor's upload, on its way up.
+          [OTHER]: [{ path: OTHER_PATH, createdAt: JUST_NOW() }],
+        },
       });
       const state = await service.uploaded(
         CHAPTER,
@@ -220,9 +276,37 @@ describe('MeetingMinutesFileService', () => {
         }),
       );
       expect(state.file?.file_name).toBe('Minutes Nov 30.pdf');
-      expect(storage.deleteFiles).toHaveBeenCalledWith('documents', [
-        `${PREFIX}/${OLD}/old.pdf`,
-      ]);
+      expect(deletedPaths()).toEqual([OLD_PATH]);
+    });
+
+    it('clears an upload nobody confirmed once it is long abandoned', async () => {
+      const { service, deletedPaths } = setup({
+        editors: ['secretary'],
+        objects: {
+          [UPLOAD]: [{ path: PATH, createdAt: JUST_NOW() }],
+          [OTHER]: [{ path: OTHER_PATH, createdAt: LONG_AGO() }],
+        },
+      });
+      await service.uploaded(CHAPTER, MEETING, 'secretary', PATH, INPUT);
+      expect(deletedPaths()).toEqual([OTHER_PATH]);
+    });
+
+    it('never deletes the file a newer confirm saved over this one', async () => {
+      // B's confirm lands between this confirm's save and its cleanup: the
+      // row now names B's file, which must survive however old it is.
+      const { service, files, deletedPaths } = setup({
+        editors: ['secretary'],
+        objects: {
+          [UPLOAD]: [{ path: PATH, createdAt: JUST_NOW() }],
+          [OTHER]: [{ path: OTHER_PATH, createdAt: LONG_AGO() }],
+        },
+      });
+      files.find.mockResolvedValue(
+        row({ upload_id: OTHER, storage_path: OTHER_PATH }),
+      );
+      await service.uploaded(CHAPTER, MEETING, 'secretary', PATH, INPUT);
+      expect(deletedPaths()).not.toContain(OTHER_PATH);
+      expect(deletedPaths()).not.toContain(PATH);
     });
 
     it('refuses to confirm an upload that is not in storage', async () => {
@@ -261,14 +345,19 @@ describe('MeetingMinutesFileService', () => {
   });
 
   describe('removing', () => {
-    it('lets an editor remove it, object and all', async () => {
-      const { service, files, storage } = setup({
+    it('lets an editor remove it, deleting only its file', async () => {
+      const { service, files, deletedPaths } = setup({
         editors: ['president'],
         stored: row(),
+        objects: {
+          [UPLOAD]: [{ path: PATH, createdAt: JUST_NOW() }],
+          [OTHER]: [{ path: OTHER_PATH, createdAt: JUST_NOW() }],
+        },
       });
       await service.remove(CHAPTER, MEETING, 'president');
       expect(files.remove).toHaveBeenCalledWith(CHAPTER, MEETING);
-      expect(storage.deleteFiles).toHaveBeenCalledWith('documents', [PATH]);
+      // Another editor's upload on its way up is left for its confirm.
+      expect(deletedPaths()).toEqual([PATH]);
     });
 
     it('lets its uploader remove it after losing edit rights', async () => {
@@ -297,9 +386,15 @@ describe('MeetingMinutesFileService', () => {
     });
   });
 
-  it('deletes the stored file when its minutes are deleted', async () => {
-    const { deleted, storage } = setup({ stored: row() });
+  it('deletes everything under the meeting’s folder when its minutes are deleted', async () => {
+    const { deleted, deletedPaths } = setup({
+      stored: row(),
+      objects: {
+        [UPLOAD]: [{ path: PATH, createdAt: JUST_NOW() }],
+        [OTHER]: [{ path: OTHER_PATH, createdAt: JUST_NOW() }],
+      },
+    });
     await deleted();
-    expect(storage.deleteFiles).toHaveBeenCalledWith('documents', [PATH]);
+    expect(deletedPaths().sort()).toEqual([OTHER_PATH, PATH].sort());
   });
 });

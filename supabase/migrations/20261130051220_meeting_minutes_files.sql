@@ -18,9 +18,10 @@
 --
 -- RLS on and no policies: the API reads and writes with the service role.
 -- Deleting the minutes removes the row (cascade) and the API deletes the
--- object. A deleted account leaves the file with the chapter and its
--- uploader unnamed (`on delete set null`), as a deleted account's Documents
--- uploads stay with the chapter.
+-- object. A deleted account leaves the file with the chapter, as a deleted
+-- account's Documents uploads stay: account deletion keeps the `users` row as
+-- a "Deleted User" tombstone, which the API names. `on delete set null` only
+-- covers a hard delete of that row, which nothing does today.
 --
 -- Locks. The foreign keys add triggers to `meetings`, `chapters` and
 -- `users`, each taking a SHARE ROW EXCLUSIVE lock until commit. The table is
