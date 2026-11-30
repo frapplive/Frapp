@@ -152,14 +152,24 @@ describe('ChannelAccessListService.normalize — groups (#4076)', () => {
   const service = () => {
     const groups = createChapterGroupRepoMock();
     groups.findByChapter.mockResolvedValue([
-      { id: FLOOR, chapter_id: 'ch-1', kind: 'pledge_class', name: 'Third floor' },
+      {
+        id: FLOOR,
+        chapter_id: 'ch-1',
+        kind: 'pledge_class',
+        name: 'Third floor',
+      },
       {
         id: YEAR,
         chapter_id: 'ch-1',
         kind: 'class_year',
         name: 'Class of 2027',
       },
-      { id: FOREIGN, chapter_id: 'ch-2', kind: 'pledge_class', name: 'Elsewhere' },
+      {
+        id: FOREIGN,
+        chapter_id: 'ch-2',
+        kind: 'pledge_class',
+        name: 'Elsewhere',
+      },
       { id: MAJOR, chapter_id: 'ch-1', kind: 'major', name: 'Music' },
     ]);
     return new ChannelAccessListService(
