@@ -58,10 +58,6 @@ import type {
   InterestFormWithdrawalScope,
 } from '#domain/entities/interest-form.entity';
 import {
-  CHAPTER_GROUP_REPOSITORY,
-  type IChapterGroupRepository,
-} from '#domain/repositories/chapter-group.repository.interface';
-import {
   CHAPTER_REPOSITORY,
   type IChapterRepository,
 } from '#domain/repositories/chapter.repository.interface';
@@ -269,8 +265,6 @@ export class InterestFormService {
     @Inject(INTEREST_FORM_REPOSITORY)
     private readonly forms: IInterestFormRepository,
     @Inject(CHAPTER_REPOSITORY) private readonly chapters: IChapterRepository,
-    @Inject(CHAPTER_GROUP_REPOSITORY)
-    private readonly groups: IChapterGroupRepository,
     @Inject(USER_REPOSITORY) private readonly users: IUserRepository,
     @Inject(EMAIL_PROVIDER) private readonly email: IEmailProvider,
     private readonly rbac: RbacService,
@@ -796,7 +790,7 @@ export class InterestFormService {
 
   /**
    * A push and an inbox item to `rush:manage` holders and the recruitment
-   * contacts Group; a member of the Group without `rush:view` is skipped
+   * contacts role; a holder of the role without `rush:view` is skipped
    * (§ What a submission does, 5). Best-effort: the submission stands.
    */
   private async tellChapter(
@@ -831,25 +825,30 @@ export class InterestFormService {
   }
 
   /**
-   * `rush:manage` holders, and the Recruitment settings' contacts Group
-   * (#5973) members who hold `rush:view`.
+   * `rush:manage` holders, and the members holding the Recruitment settings'
+   * contacts role (#6293; a Group until then, #5973) who hold `rush:view`.
    */
   private async receivers(chapterId: string): Promise<string[]> {
-    const groupId = await this.forms.findContactsGroupId(chapterId);
-    const [managers, viewers, contacts] = await Promise.all([
-      this.rbac.findUserIdsWithPermissions(chapterId, [
-        SystemPermissions.RUSH_MANAGE,
-      ]),
-      this.rbac.findUserIdsWithPermissions(chapterId, [
-        SystemPermissions.RUSH_VIEW,
-      ]),
-      groupId
-        ? this.groups.findMemberIds(chapterId, groupId)
-        : Promise.resolve([] as string[]),
+    // One chapter-wide resolve answers all three: who manages recruitment,
+    // who can view it, and who holds the contacts role.
+    const [roleId, access] = await Promise.all([
+      this.forms.findContactsRoleId(chapterId),
+      this.rbac.getChapterMemberAccess(chapterId),
     ]);
-    const canView = new Set(viewers);
+    const holds = (granted: ReadonlySet<string>, permission: string) =>
+      granted.has('*') || granted.has(permission);
     return [
-      ...new Set([...managers, ...contacts.filter((id) => canView.has(id))]),
+      ...new Set(
+        access
+          .filter(
+            ({ permissions, role_ids }) =>
+              holds(permissions, SystemPermissions.RUSH_MANAGE) ||
+              (roleId !== null &&
+                role_ids.includes(roleId) &&
+                holds(permissions, SystemPermissions.RUSH_VIEW)),
+          )
+          .map(({ user_id }) => user_id),
+      ),
     ];
   }
 

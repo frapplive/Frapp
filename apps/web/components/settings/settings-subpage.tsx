@@ -45,7 +45,7 @@ export function SettingsBackLink({
 
 /**
  * A page opened from a settings row (a module page's channel, a Chapter tab
- * page, a role, tier or group under Roles and groups): the back line naming
+ * page, a role or tier under Roles): the back line naming
  * the page it came from, its heading under the same rule a module page's
  * header draws, and its body.
  */

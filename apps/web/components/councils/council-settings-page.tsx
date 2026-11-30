@@ -56,13 +56,13 @@ import { COUNCIL_SETTINGS_COPY as COPY } from "@/components/councils/council-cop
  * A council's rows, in the chapter rail's groups (#5933). Only what a council
  * can change: its profile (name, logo, accent, through
  * `PATCH /v1/chapters/current` and the logo routes, which serve a council),
- * its Logs, and Roles and groups. The chapter's other rows read chapter
+ * its Logs, and Roles. The chapter's other rows read chapter
  * config, semesters, billing or pledge classes, whose routes refuse a council.
  */
 export const COUNCIL_SETTINGS_TABS: readonly SettingsTab[] = [
   { value: "council", label: COPY.tab, group: "chapter" },
   { value: "logs", label: CHAPTER_LOGS_TITLE, group: "chapter" },
-  { value: "roles", label: "Roles and groups", group: "people" },
+  { value: "roles", label: "Roles", group: "people" },
 ];
 
 /** Old and chapter `?tab=` values that land on a council row. */

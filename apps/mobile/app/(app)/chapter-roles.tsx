@@ -1,10 +1,9 @@
 import { Fragment, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
   useCreateRoleTier,
-  useGroups,
   useIsPermissionHidden,
   usePermissionList,
 } from "@repo/hooks";
@@ -22,7 +21,6 @@ import {
   addTierLabel,
   can,
   canAny,
-  groupDisplayName,
   isEveryoneRole,
   memberCountLabel,
   outsideTiersFootnote,
@@ -55,13 +53,7 @@ import {
 import { NewRoleSheet } from "@/components/roles/new-role-sheet";
 import { NameSheet } from "@/components/roles/name-sheet";
 import { useRoleActions } from "@/components/roles/role-actions";
-import {
-  AUTOMATIC_GROUPS,
-  AutomaticGroupsPage,
-  ColorDot,
-  GroupPage,
-  GroupsSection,
-} from "@/components/roles/groups-section";
+import { ColorDot } from "@/components/roles/color-dot";
 import { InvitesSection } from "@/components/roles/invites-section";
 import { ErrorState, SkeletonRegion } from "@/components/state-block";
 import { useRolesData } from "@/lib/roles/use-roles-data";
@@ -83,56 +75,25 @@ function hosted(menu: ItemMenu | null): ItemMenuHandle | null {
   };
 }
 
-function firstParam(value: string | string[] | undefined): string | null {
-  const first = Array.isArray(value) ? value[0] : value;
-  return first ? first : null;
-}
-
 /**
- * Chapter settings → Roles and groups on the phone (#4074; web's page in
- * the same groups, order and words since #6029, Paul's 2026-11-25 call:
+ * Chapter settings → Roles on the phone (#4074; web's page in the same
+ * groups, order and words since #6029, Paul's 2026-11-25 call:
  * "as drawn, on web and the phone"). The words are shared
  * (`@repo/validation`'s `people-settings-copy.ts`), so the two can't drift.
  *
  * One group per tier in rank order (its Permissions row, its roles, Add
- * role), Add tier, the roles outside the tiers, Non-chapter business,
- * Groups, then Invites and presidency. A role's long press offers what web's
+ * role), Add tier, the roles outside the tiers, Non-chapter business, then
+ * Invites and presidency. Groups sat here too until Paul removed them on
+ * 2026-11-30 (#6290). A role's long press offers what web's
  * row ⋯ does: Move up, Move down, Move to another tier, Delete role
  * (`components/roles/role-actions.ts`). A tier's name, order and deletion
  * live on its page, opened from its Permissions row, as on web.
  *
- * Like web's `?tab=roles&group=…`, this route also draws a group's page
- * (`?group=<id>`) and the groups Frapp keeps (`?groups=automatic`), pushed
- * on the stack so each goes back by the gesture
- * (`components/roles/groups-section.tsx`).
- *
  * The roles part shows to whoever web shows it to (`chapter-config:view` or
- * `roles:manage`), so a `groups:manage` holder without either sees only the
- * groups. Tier names, and the word for a tier, are the chapter's own
+ * `roles:manage`). Tier names, and the word for a tier, are the chapter's own
  * (`tierWords(vocab("tier"))`), never a constant.
  */
 export default function ChapterRolesScreen() {
-  const params = useLocalSearchParams<{
-    group?: string | string[];
-    groups?: string | string[];
-  }>();
-  const permissions = usePermissionList();
-  const groupId = firstParam(params.group);
-  if (groupId) {
-    return (
-      <GroupPage
-        groupId={groupId}
-        canManage={can("groups:manage", permissions)}
-      />
-    );
-  }
-  if (firstParam(params.groups) === AUTOMATIC_GROUPS) {
-    return <AutomaticGroupsPage />;
-  }
-  return <RolesAndGroups />;
-}
-
-function RolesAndGroups() {
   const router = useRouter();
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
@@ -162,8 +123,6 @@ function RolesAndGroups() {
   const permissions = usePermissionList();
   const isHidden = useIsPermissionHidden();
   const canSeeRoles = canAny([...ROLES_VIEW_PERMISSIONS], permissions);
-  const groupsQuery = useGroups({ enabled: true });
-  const groups = groupsQuery.data ?? [];
 
   const lists = useMemo(() => {
     const tierIds = new Set(tiers.map((tier) => tier.id));
@@ -357,14 +316,10 @@ function RolesAndGroups() {
     );
   }
 
-  const searchable =
-    (canSeeRoles ? roles.length : 0) + groups.length > SEARCH_FROM;
+  const searchable = canSeeRoles && roles.length > SEARCH_FROM;
   const nothingMatches =
     filtering &&
-    !(
-      canSeeRoles && roles.some((role) => matchesWordStarts(role.name, query))
-    ) &&
-    !groups.some((group) => matchesWordStarts(groupDisplayName(group), query));
+    !(canSeeRoles && roles.some((role) => matchesWordStarts(role.name, query)));
   const addToTier =
     addTo?.tierId != null
       ? tiers.find((tier) => tier.id === addTo.tierId)
@@ -375,13 +330,7 @@ function RolesAndGroups() {
       back={BACK_TO_CHAPTER_SETTINGS}
       title={PEOPLE_SETTINGS_COPY.pageTitle}
       subtitle={canSeeRoles ? subtitle : undefined}
-      refresh={() =>
-        Promise.all([
-          rolesQuery.refetch(),
-          tiersQuery.refetch(),
-          groupsQuery.refetch(),
-        ])
-      }
+      refresh={() => Promise.all([rolesQuery.refetch(), tiersQuery.refetch()])}
     >
       {searchable || filtering ? (
         <SearchField
@@ -396,11 +345,6 @@ function RolesAndGroups() {
         <Text style={styles.note}>Nothing matches “{query.trim()}”.</Text>
       ) : null}
       {roleSections}
-      <GroupsSection
-        canManage={can("groups:manage", permissions)}
-        query={query}
-        filtering={filtering}
-      />
       {filtering ? null : (
         <InvitesSection
           canViewConfig={can("chapter-config:view", permissions)}

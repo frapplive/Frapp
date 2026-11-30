@@ -180,6 +180,7 @@ export function MyCheckIn({
   eventUnavailable = false,
   eventPending = false,
   shape,
+  quiet = false,
 }: {
   eventId: string;
   start: unknown;
@@ -200,6 +201,11 @@ export function MyCheckIn({
    * in that may be refused (#4808).
    */
   eventPending?: boolean;
+  /**
+   * For whoever takes attendance once check-in opens: Take roll call is the
+   * row's main action (#6288), so their own Check in steps down to secondary.
+   */
+  quiet?: boolean;
 }) {
   const mine = useMyAttendance(eventId);
   const checkIn = useSelfCheckIn();
@@ -296,6 +302,7 @@ export function MyCheckIn({
         {canCheckIn ? (
           <Button
             size="sm"
+            variant={quiet ? "secondary" : undefined}
             className="ml-auto"
             {...gate.controlProps(checkIn.isPending)}
             onClick={() => void checkIn.run(eventId, pointValue)}

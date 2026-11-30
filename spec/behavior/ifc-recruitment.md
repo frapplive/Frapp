@@ -296,7 +296,8 @@ All in one transaction, written server-side (ADR-27):
    - If an unlinked candidate in the chapter has the same name, the chapter is asked to confirm a link (`rush:add`).
 4. **Pushes the interest up**, if the chapter's council link is accepted ([above](#before-the-chapters-council-link-is-accepted)).
 5. **Tells the chapter:**
-   - **A push and an inbox item.** These go to holders of `rush:manage` and to the chapter's **recruitment contacts**, a Group ([#4068 decision 6](https://github.com/pdcarlson/Frapp/issues/4068), #4076) that `rush:manage` picks on the Recruitment settings page (default: a Group holding the President). A Group holds no permissions, so a member of it who lacks `rush:view` is skipped, and the settings page says who that is. Each person's own notification settings still apply.
+   - **A push and an inbox item.** These go to holders of `rush:manage` and to the chapter's **recruitment contacts**, a role ([#4068 decision 6](https://github.com/pdcarlson/Frapp/issues/4068)) that `rush:manage` picks on the Recruitment settings page; none by default. A member holding the role who lacks `rush:view` is skipped, and the settings page says who that is. The role can't be the President's, who is told anyway.
+     - _Changed in #6293 by shawnatomklein-eng, 2026-11-30:_ the contacts were a Group (#4076) until Paul removed Groups (#6290); a chapter's Group pick was not carried over, so it picks a role again. Each person's own notification settings still apply.
    - **An optional card.** If a holder of `rush:manage` names a channel, the existing rush candidate card is posted there, marked "from interest form". Two rules govern it:
      - **Only to a channel where everyone who can see it holds `rush:view`.** Channel access is a see list by tier, role and group ([#4068 decision 2](https://github.com/pdcarlson/Frapp/issues/4068), #3722), not a permission key, so the check runs on that list. It runs when the channel is picked, and again at every post, because the see list or someone's roles may have changed since. If the check fails at post time, the card isn't posted: the push and inbox item still go out, and holders of `rush:manage` are told once that the channel is no longer private enough.
      - **Name and stage only.** It carries no contact details and no answers.
@@ -488,13 +489,13 @@ All of it needs `rush:view`, except vote counts and rating averages, which need 
 
 ### Where the chapter's settings live
 
-**Built in #5973:** the recruitment contacts Group, the card channel, the new-member role, and how long a bid lasts until councils land ([`rush.md` § Settings](rush.md#settings)). The interest form's own settings came with #5977, which reads that contacts Group rather than keeping its own.
+**Built in #5973:** the recruitment contacts (a Group until #6293, a role since), the card channel, the new-member role, and how long a bid lasts until councils land ([`rush.md` § Settings](rush.md#settings)). The interest form's own settings came with #5977, which reads those contacts rather than keeping its own.
 
 Every chapter-side setting in this design goes on the **Recruitment module page** in Chapter settings, the one-page-per-module layout from #4073 (switch, rules that save, who can), in the settings-rows shape since #6030: a setting typed in place is a row, and a list of its own (the stages, the tags) is a row that opens its own page with a way back. Nothing here adds a second recruitment settings screen. The page holds:
 
 - the interest form: open or closed, blurb, questions, QR labels, replace form;
 - stages and their categories, tags, and the stale-days setting;
-- the recruitment contacts Group and the card channel;
+- the recruitment contacts role and the card channel;
 - the new-member role an accepted PNM's invite carries;
 - turning on `rush:read_notes` for existing chapters (built in #5924, [`rush.md` § Notes](rush.md#notes));
 - its "Who can" list, which shows the `rush:*` keys in plain words like every other module page.
@@ -514,7 +515,7 @@ This is what each key gates in this design. Today's meaning of each key is in [`
 | `rush:vote` | Vote; rate; cast a formal bid-vote ballot |
 | `rush:view_results` | Vote counts, rating averages, bid-vote results |
 | `rush:bid` | Extend a bid; record a decline; record an acceptance (which waits for confirmation) |
-| `rush:manage` | Open, close, edit or replace the form; QR labels; the recruitment contacts Group; the card channel; the new-member role; stages, tags and the stale-days setting; assign owners; confirm a recorded acceptance; rescind; merge candidates; delete; CSV export; open a formal bid vote |
+| `rush:manage` | Open, close, edit or replace the form; QR labels; the recruitment contacts role; the card channel; the new-member role; stages, tags and the stale-days setting; assign owners; confirm a recorded acceptance; rescind; merge candidates; delete; CSV export; open a formal bid vote |
 
 **On the clients:** web and mobile hide what a role can't do, using `can` from `@repo/validation`. That closes #4084's client half for every action here.
 

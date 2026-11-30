@@ -16,11 +16,13 @@ import {
   eventRosterRows,
   eventRosterStatusText,
   eventRosterTally,
+  eventRosterTick,
   orderEventRoster,
   useAttendance,
   useAutoAbsent,
   useMarkEventRosterRow,
   useMembers,
+  useTickEventRosterRow,
   type EventRosterRow,
 } from "@repo/hooks";
 import { Badge, type BadgeKind } from "@/components/ui/badge";
@@ -49,6 +51,9 @@ import {
 import type { AttendanceStatus } from "@/components/events/attendance-status";
 import { checkInLabel } from "@/components/events/event-labels";
 import { InlineNote } from "@/components/shared/inline-note";
+import { TickBox } from "@/components/ui/tick-box";
+import { FOCUS_RING } from "@/components/ui/focus";
+import { ROLL_CALL_ID } from "@/components/events/roll-call";
 
 /** The roster's view: everyone, those who came (present or late), the rest. */
 type AttendanceFilter = "ALL" | "IN" | "OUT";
@@ -60,6 +65,7 @@ type AttendanceRow = {
   status?: AttendanceStatus;
   check_in_time?: string | null;
   excuse_reason?: string | null;
+  checked_in_by?: string | null;
 };
 
 export function AttendancePanel({
@@ -67,8 +73,14 @@ export function AttendancePanel({
   eventStart,
   audience,
   phase = "live",
+  viewerId = null,
 }: {
   eventId: string;
+  /**
+   * The signed-in member: their own row has no roll-call tick (they check
+   * in from the check-in card), and a tick they just made reads as theirs.
+   */
+  viewerId?: string | null;
   /**
    * Who the event invites, by role. The roster is those members, plus anyone
    * with a row the rule wouldn't list (a member whose roles changed since),
@@ -86,7 +98,8 @@ export function AttendancePanel({
   const { toast } = useToast();
   const attendanceQuery = useAttendance(eventId);
   const membersQuery = useMembers();
-  const markRow = useMarkEventRosterRow(eventId);
+  const markRow = useMarkEventRosterRow(eventId, viewerId);
+  const tickRow = useTickEventRosterRow(eventId);
   const autoAbsent = useAutoAbsent();
   // `PATCH /v1/events/:eventId/attendance/:userId` and the auto-absent POST
   // carry no `@FreeTier`, so both are paid-ops and mirror the gate (#841).
@@ -120,7 +133,9 @@ export function AttendancePanel({
   // goes back with its toast. Each new read of the roster replaces the
   // answers whose writes have finished; one still being sent stays, since
   // the read the first write asked for can land before the second is saved.
-  const [marked, setMarked] = useState<Record<string, AttendanceStatus>>({});
+  const [marked, setMarked] = useState<
+    Record<string, AttendanceStatus | "UNRECORDED">
+  >({});
   const [sending, setSending] = useState<Record<string, number>>({});
   const [markedAt, setMarkedAt] = useState(attendanceQuery.dataUpdatedAt);
   if (markedAt !== attendanceQuery.dataUpdatedAt) {
@@ -133,8 +148,8 @@ export function AttendancePanel({
   }
 
   const rows = useMemo(
-    () => eventRosterRows(members, attendance, marked),
-    [attendance, members, marked],
+    () => eventRosterRows(members, attendance, marked, viewerId),
+    [attendance, members, marked, viewerId],
   );
 
   // After the event, who didn't come reads first: it's what an exec checks
@@ -153,7 +168,16 @@ export function AttendancePanel({
         row.email.toLowerCase().includes(needle)),
   );
 
-  async function changeStatus(row: EventRosterRow, next: AttendanceStatus) {
+  /*
+    One write for a row, shown at once: the status picker's answer, or the
+    roll call's tick ("PRESENT") and untick ("UNRECORDED"). A refused one goes
+    back with its toast.
+  */
+  async function apply(
+    row: EventRosterRow,
+    next: AttendanceStatus | "UNRECORDED",
+    write: () => Promise<void>,
+  ) {
     const { userId } = row;
     setMarked((current) => ({ ...current, [userId]: next }));
     const sent = (by: number) =>
@@ -166,7 +190,7 @@ export function AttendancePanel({
       });
     sent(1);
     try {
-      await markRow(row, next);
+      await write();
     } catch (error) {
       setMarked((current) => {
         const rest = { ...current };
@@ -185,6 +209,11 @@ export function AttendancePanel({
       sent(-1);
     }
   }
+
+  const changeStatus = (row: EventRosterRow, next: AttendanceStatus) =>
+    apply(row, next, () => markRow(row, next));
+  const tick = (row: EventRosterRow, ticked: boolean) =>
+    apply(row, ticked ? "PRESENT" : "UNRECORDED", () => tickRow(row, ticked));
 
   async function runAutoAbsent() {
     try {
@@ -289,7 +318,11 @@ export function AttendancePanel({
     the two sets an exec reads during and after.
   */
   return (
-    <section aria-label="Attendance" className="grid gap-3">
+    <section
+      id={ROLL_CALL_ID}
+      aria-label="Attendance"
+      className="grid scroll-mt-4 gap-3"
+    >
       <div className="grid gap-1">
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="text-sm font-semibold">Attendance</h3>
@@ -333,6 +366,7 @@ export function AttendancePanel({
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Find a member"
             aria-label="Find a member"
+            data-roll-call-start=""
             className="pl-8"
           />
         </div>
@@ -362,11 +396,58 @@ export function AttendancePanel({
                 ? row.excuseReason
                 : null);
             const statusText = eventRosterStatusText(row.status, phase);
+            const rollCall = eventRosterTick(row, phase, viewerId);
             return (
               <li
                 key={row.userId}
                 className="flex min-h-11 min-w-0 items-center gap-2 py-1"
               >
+                {/*
+                  The roll call (#6288): tick whoever is here, as Google
+                  Classroom's and Teams' attendance lists and every paper
+                  sign-in sheet do, and it counts as their check-in. A box
+                  that can't change (a member's own check-in, a status an
+                  officer set, the viewer's own row) still shows who's in.
+                */}
+                <Can
+                  permission="events:update"
+                  // Offline with no permissions to read, the box still says
+                  // who's in, and can't be pressed.
+                  offlineFallback={
+                    <span
+                      aria-hidden="true"
+                      className="-ml-1 flex size-control-row shrink-0 items-center justify-center pointer-coarse:size-11"
+                    >
+                      <TickBox tick={rollCall.ticked} disabled />
+                    </span>
+                  }
+                >
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={rollCall.ticked}
+                    aria-label={EVENT_PAGE_COPY.isHere(row.displayName)}
+                    aria-describedby={rowGate["aria-describedby"]}
+                    disabled={rowGate.disabled || !rollCall.enabled}
+                    data-roll-call-start={
+                      rows.length < ATTENDANCE_SEARCH_FROM &&
+                      rollCall.enabled &&
+                      !rollCall.ticked
+                        ? ""
+                        : undefined
+                    }
+                    onClick={() => void tick(row, !rollCall.ticked)}
+                    className={cn(
+                      "-ml-1 flex size-control-row shrink-0 items-center justify-center rounded-md hover:bg-card-hover disabled:cursor-default disabled:hover:bg-transparent pointer-coarse:size-11",
+                      FOCUS_RING,
+                    )}
+                  >
+                    <TickBox
+                      tick={rollCall.ticked}
+                      disabled={!rollCall.enabled}
+                    />
+                  </button>
+                </Can>
                 <div className="min-w-0 flex-1">
                   <p
                     className="truncate text-sm font-semibold"

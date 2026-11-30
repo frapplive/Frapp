@@ -65,11 +65,11 @@ function refocusOpener(
  * profile sheet over the whole page. Chat stays where it was.
  *
  * The card is who they are at a glance (photo, name in their role color, the
- * class-year line, their roles and groups) and the two things a name is
+ * class-year line, their roles and their About row) and the two things a name is
  * clicked for: Message,
  * and View profile, which opens the full `MemberDetailSheet` with their
  * contact rows and the rest of an officer's controls. An officer sets roles
- * and groups right on the card (`MemberAssignments`, Paul 2026-11-19), and the
+ * right on the card (`MemberAssignments`, Paul 2026-11-19), and the
  * Directory opens this same card from a row. It reads the same
  * `GET /v1/members/by-user/{userId}` the sheet reads, so View profile opens on
  * a warm cache. The roster's name and photo draw until that read lands, so the
@@ -140,7 +140,7 @@ export function MemberPopout({
         sideOffset={8}
         collisionPadding={16}
         aria-label={`${displayName}'s profile`}
-        // Every role and group is on the card now, so a member with many
+        // Every role is on the card now, so a member with many
         // scrolls inside it rather than pushing Message off the screen.
         className="flex max-h-[var(--radix-popover-content-available-height)] w-72 flex-col gap-3 overflow-y-auto p-4"
         data-testid="member-popout"
@@ -182,6 +182,18 @@ export function MemberPopout({
             userId={userId}
             roleIds={memberRoleIds}
             displayName={displayName}
+            about={
+              member
+                ? {
+                    pledgeClassId: stringField(member, "pledge_class_id"),
+                    graduationYear:
+                      typeof member.graduation_year === "number"
+                        ? member.graduation_year
+                        : null,
+                    major: stringField(member, "major"),
+                  }
+                : null
+            }
             editable={member !== null && !memberQuery.isError}
           />
         ) : null}

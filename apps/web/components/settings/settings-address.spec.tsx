@@ -39,10 +39,10 @@ vi.mock("@/lib/hooks/use-toast", async () =>
   (await import("@/tests/settings-harness")).toastStub(),
 );
 
-// Roles and groups' own body has its own specs; here it only has to be the
+// Roles' own body has its own specs; here it only has to be the
 // row on screen.
 vi.mock("@/components/settings/settings-roles-tab", () => ({
-  SettingsRolesTab: () => <p>Roles and groups body</p>,
+  SettingsRolesTab: () => <p>Roles body</p>,
 }));
 
 const { SettingsPage } = await import("./settings-page");
@@ -136,17 +136,17 @@ describe("Chapter settings' address", () => {
     expect(go).toHaveBeenCalledWith(-1);
   });
 
-  it("writes an old alias as its row in place (?tab=groups is Roles and groups)", async () => {
+  it("writes an old alias as its row in place (?tab=groups is Roles)", async () => {
     window.history.replaceState(null, "", "/settings?tab=groups");
     render(<SettingsPage />);
     await waitFor(() => expect(here()).toBe("/settings?tab=roles"));
   });
 
-  it("closes a role's page when the lit Roles and groups row is clicked", async () => {
+  it("closes a role's page when the lit Roles row is clicked", async () => {
     const user = userEvent.setup();
     window.history.replaceState(null, "", "/settings?tab=roles&role=r1");
     render(<SettingsPage />);
-    await user.click(screen.getByRole("tab", { name: /^roles and groups$/i }));
+    await user.click(screen.getByRole("tab", { name: /^roles$/i }));
     expect(here()).toBe("/settings?tab=roles");
   });
 
@@ -172,7 +172,11 @@ describe("Chapter settings' address", () => {
     // jsdom can't open a tab; the point is that the page doesn't move.
     row.addEventListener("click", (event) => event.preventDefault());
     row.dispatchEvent(
-      new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true }),
+      new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        metaKey: true,
+      }),
     );
     expect(push).not.toHaveBeenCalled();
     expect(here()).toBe("/settings?tab=org");

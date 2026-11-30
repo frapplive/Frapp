@@ -138,8 +138,7 @@ const CHAPTER_CONFIG_VIEW = "chapter-config:view";
  * its own.
  */
 const TAB_EXTRA_PERMISSIONS: Readonly<Record<string, readonly string[]>> = {
-  // Roles and groups: `groups:manage` alone opens it for its groups.
-  roles: ["roles:manage", "groups:manage"],
+  roles: ["roles:manage"],
   semester: ["semester:rollover"],
 };
 
