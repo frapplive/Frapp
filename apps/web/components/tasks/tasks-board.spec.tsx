@@ -2688,6 +2688,73 @@ describe("TasksBoard up for grabs (2026-11-18)", () => {
     expect(assignMutate).not.toHaveBeenCalled();
   });
 
+  const openWho = async () => {
+    await userEvent.click(
+      within(section()).getByRole("button", { name: POSTING.title }),
+    );
+    const panel = await screen.findByRole("dialog", { name: POSTING.title });
+    await userEvent.click(
+      within(panel).getByRole("button", {
+        name: "Who can claim: Someone in Recruitment Committee",
+      }),
+    );
+    return panel;
+  };
+
+  it("says plainly when a claim beat the hand-over (#6302)", async () => {
+    assignMutate.mockRejectedValue({ status: 409 });
+    render(<TasksBoard part="mine" />);
+    await userEvent.click(
+      within(section()).getByRole("button", { name: `Assign ${POSTING.title}` }),
+    );
+    await userEvent.click(
+      await screen.findByRole("radio", { name: /Cole Martin/ }),
+    );
+    await waitFor(() =>
+      expect(toastSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ title: TASK_AUDIENCE_COPY.alreadyClaimed }),
+      ),
+    );
+  });
+
+  it("refuses a copy each from the panel's Who, saving nothing (#6302)", async () => {
+    render(<TasksBoard part="mine" />);
+    await openWho();
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: /Everyone in the chapter/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("radio", { name: "Each does it" }),
+    );
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(toastSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ title: TASK_AUDIENCE_COPY.postingTakesOne }),
+      ),
+    );
+    expect(updateOpenMutate).not.toHaveBeenCalled();
+    expect(assignMutate).not.toHaveBeenCalled();
+  });
+
+  it("starts each open of the panel's Who from the posting, so closing untouched saves nothing (#6302)", async () => {
+    updateOpenMutate.mockResolvedValue({});
+    render(<TasksBoard part="mine" />);
+    const panel = await openWho();
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: /Everyone in the chapter/ }),
+    );
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(updateOpenMutate).toHaveBeenCalledTimes(1));
+    await userEvent.click(
+      within(panel).getByRole("button", {
+        name: "Who can claim: Someone in Recruitment Committee",
+      }),
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(updateOpenMutate).toHaveBeenCalledTimes(1);
+    expect(assignMutate).not.toHaveBeenCalled();
+  });
+
   it("offers Give it back on a task claimed from it", async () => {
     releaseMutate.mockResolvedValue({});
     tasksRef.current = [{ ...TASKS[0]!, open_task_id: "posting-1" }];

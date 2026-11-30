@@ -225,7 +225,8 @@ vi.mock("@/lib/ai/availability", () => ({
 }));
 vi.mock("@/components/ask/ask-sheet", () => ({ AskSheet: () => null }));
 
-// The posting pickers have their own specs; here only what opens them.
+// The posting pickers are stand-ins here (`open-task-who-picker.spec.tsx`
+// covers Who can claim); here only what opens them and what a pick sends.
 vi.mock("@/components/tasks/open-task-picker", async () => {
   const { createElement } = await import("react");
   return {
@@ -782,6 +783,28 @@ describe("Activity screen (#3897)", () => {
         { id: "o1", assigneeId: "member-2" },
         expect.anything(),
       );
+
+      type Options = { onSuccess?: () => void; onError?: (e: unknown) => void };
+      const optionsOf = (mock: ReturnType<typeof vi.fn>) =>
+        mock.mock.calls.at(-1)![1] as Options;
+      // Each move is said on the card's line: a scope change, a hand-over,
+      // a claim that got there first, and a delete.
+      act(() => optionsOf(tasksFold.update).onSuccess?.());
+      expect(screenText(tree)).toContain("Who can claim changed.");
+      act(() => optionsOf(tasksFold.assign).onError?.({ statusCode: 409 }));
+      expect(screenText(tree)).toContain(TASK_AUDIENCE_COPY.alreadyClaimed);
+
+      const alert = vi.spyOn(Alert, "alert");
+      act(() => menu.actions[2]!.run());
+      const buttons = alert.mock.calls[0]![2] as {
+        text: string;
+        onPress?: () => void;
+      }[];
+      act(() => buttons.find((button) => button.text === "Delete")!.onPress!());
+      expect(tasksFold.remove).toHaveBeenCalledWith("o1", expect.anything());
+      act(() => optionsOf(tasksFold.remove).onSuccess?.());
+      expect(screenText(tree)).toContain("Deleted “Run the grill”.");
+      alert.mockRestore();
     });
 
     it("gives a member's posting row no menu (#6302)", () => {

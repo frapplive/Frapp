@@ -359,4 +359,13 @@ describe("a new Who for a task up for grabs (#6302)", () => {
     ).toBeNull();
     expect(openTaskWhoEdit(posting, null)).toBeNull();
   });
+
+  it("never hands over a posting only one person may claim, sent back untouched", () => {
+    const one = { scope: "people", scope_id: null, scope_user_ids: ["sam"] };
+    expect(openTaskWhoEdit(one, taskWhoOf(one))).toBeNull();
+    expect(openTaskWhoEdit(one, { kind: "person", userId: "alex" })).toEqual({
+      kind: "assign",
+      userId: "alex",
+    });
+  });
 });

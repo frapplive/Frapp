@@ -426,10 +426,11 @@ export function openTaskWhoEdit(
   who: TaskWho | null,
 ): OpenTaskWhoEdit | null {
   const picked = who ? normalizeTaskWho(who) : null;
-  if (!picked) return null;
+  // Unchanged first: a posting only one person may claim reads back as
+  // that person, and sending it back untouched must not hand it to them.
+  if (!picked || sameTaskWho(picked, taskWhoOf(posting))) return null;
   if (picked.kind === "person") return { kind: "assign", userId: picked.userId };
   if (picked.kind === "each") return { kind: "each" };
-  if (sameTaskWho(picked, taskWhoOf(posting))) return null;
   const request = taskWhoRequest(picked);
   return request?.endpoint === "/v1/open-tasks"
     ? { kind: "scope", claimScope: request.fields }

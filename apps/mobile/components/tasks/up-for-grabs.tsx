@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AccessibilityInfo, Alert, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
-  useAssignOpenTask,
   useClaimOpenTask,
-  useDeleteOpenTask,
   useOpenTasks,
   usePermissionList,
   useReleaseTask,
-  useUpdateOpenTask,
   useViewerUserId,
   type OpenTask,
 } from "@repo/hooks";
@@ -40,10 +37,13 @@ import {
 import { taskCreatedLine } from "@/lib/tasks/create-task";
 import { useMemberLabel } from "@/lib/tasks/use-member-label";
 import { successHaptic } from "@/lib/haptics";
+import {
+  useOpenTaskOfficer,
+  WHO_CHANGED_LINE,
+} from "@/lib/tasks/use-open-task-officer";
 import { useFrappTheme } from "@/lib/theme";
 
 const CLAIM_FAILED = "Couldn't claim that task. Try again.";
-const POSTING_FAILED = "That didn't go through. Try again.";
 
 /** How long the card's line stays, the undo bar's few seconds. */
 export const UP_FOR_GRABS_LINE_MS = 8_000;
@@ -91,9 +91,6 @@ export function UpForGrabs({ now }: { now: Date }) {
   const [line, setLine] = useState<UpForGrabsLine | null>(null);
   const permissions = usePermissionList();
   const canManage = canAll(TASK_CREATE_PERMISSIONS, permissions);
-  const assignOpen = useAssignOpenTask();
-  const updateOpen = useUpdateOpenTask();
-  const deleteOpen = useDeleteOpenTask();
   const itemMenu = useItemMenu();
   const [picker, setPicker] = useState<{
     kind: "assign" | "who";
@@ -183,75 +180,27 @@ export function UpForGrabs({ now }: { now: Date }) {
   );
 
   const nameOfMember = useMemberLabel();
-  const officerFailed = useCallback(
-    (error: unknown) =>
+  const officer = useOpenTaskOfficer({
+    onAssigned: (_posting, userId) =>
       say({
-        text: claimLost(error)
-          ? TASK_AUDIENCE_COPY.alreadyClaimed
-          : errorCopy(error, POSTING_FAILED, { serverWritesForMembers: true }),
+        text: taskCreatedLine(nameOfMember(userId), userId === viewerUserId),
       }),
-    [say],
-  );
-
-  const assign = useCallback(
-    (posting: OpenTask, userId: string) => {
-      setLine(null);
-      assignOpen.mutate(
-        { id: posting.id, assigneeId: userId },
-        {
-          onSuccess: () =>
-            say({
-              text: taskCreatedLine(
-                nameOfMember(userId),
-                userId === viewerUserId,
-              ),
-            }),
-          onError: officerFailed,
-        },
-      );
-    },
-    [assignOpen, nameOfMember, officerFailed, say, viewerUserId],
-  );
-
-  const changeWho = useCallback(
-    (posting: OpenTask, edit: OpenTaskWhoEdit) => {
-      if (edit.kind === "assign") return assign(posting, edit.userId);
-      if (edit.kind === "each") {
-        say({ text: TASK_AUDIENCE_COPY.postingTakesOne });
-        return;
-      }
-      setLine(null);
-      updateOpen.mutate(
-        { id: posting.id, body: { claim_scope: edit.claimScope } },
-        {
-          onSuccess: () =>
-            say({ text: `${TASK_AUDIENCE_COPY.whoCanClaim} changed.` }),
-          onError: officerFailed,
-        },
-      );
-    },
-    [assign, officerFailed, say, updateOpen],
-  );
-
-  const confirmDelete = useCallback(
-    (posting: OpenTask) =>
-      Alert.alert(
-        `Delete “${posting.title}”?`,
-        `It comes off ${TASK_AUDIENCE_COPY.upForGrabs} for everyone.`,
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Delete",
-            style: "destructive",
-            onPress: () => {
-              setLine(null);
-              deleteOpen.mutate(posting.id, { onError: officerFailed });
-            },
-          },
-        ],
-      ),
-    [deleteOpen, officerFailed],
-  );
+    onScopeChanged: () => say({ text: WHO_CHANGED_LINE }),
+    onDeleted: (posting) => say({ text: `Deleted “${posting.title}”.` }),
+    onProblem: (text) => say({ text }),
+  });
+  const assign = (posting: OpenTask, userId: string) => {
+    setLine(null);
+    officer.assign(posting, userId);
+  };
+  const changeWho = (posting: OpenTask, edit: OpenTaskWhoEdit) => {
+    setLine(null);
+    officer.changeWho(posting, edit);
+  };
+  const confirmDelete = (posting: OpenTask) => {
+    setLine(null);
+    officer.confirmDelete(posting);
+  };
 
   const menuOf = (posting: OpenTask): ItemMenu | null =>
     canManage

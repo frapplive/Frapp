@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { UserPlus, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { statusOf } from "@repo/api-sdk";
 import {
   taskDueLine,
@@ -56,6 +56,9 @@ import {
   valueButtonClass,
 } from "./task-panel";
 import { useWhoDirectory, WhoPicker } from "./who-picker";
+
+/** What a gated control spreads (`SubscriptionGate.controlProps`). */
+type GateControlProps = ReturnType<SubscriptionGate["controlProps"]>;
 
 /** "Due Saturday", as the posting's row and its claim toast say it. */
 function dueWords(
@@ -261,27 +264,10 @@ export function UpForGrabs({
                 </Button>
               ) : null}
               {canManage ? (
-                <WhoPicker
-                  allow="person"
-                  label={`Assign ${posting.title}`}
-                  value={null}
-                  onChange={(next) => {
-                    if (next?.kind === "person")
-                      void handOver.run(posting, next.userId);
-                  }}
-                  align="end"
-                  trigger={
-                    <Button
-                      type="button"
-                      size="toolbar"
-                      variant="ghost"
-                      className="h-control-row"
-                      aria-label={`Assign ${posting.title}`}
-                      {...gate.controlProps(handOver.isPending)}
-                    >
-                      Assign
-                    </Button>
-                  }
+                <AssignPostingButton
+                  posting={posting}
+                  control={gate.controlProps(handOver.isPending)}
+                  onAssign={(userId) => void handOver.run(posting, userId)}
                 />
               ) : null}
             </li>
@@ -436,7 +422,7 @@ function OpenTaskPanelInner({
                 <PostingWho
                   posting={posting}
                   label={openTaskScopeLabel(posting, names)}
-                  disabled={handOver.isPending || saving}
+                  control={gate.controlProps(handOver.isPending || saving)}
                   onAssign={async (userId) => {
                     if (await handOver.run(posting, userId)) onClose();
                   }}
@@ -531,29 +517,33 @@ function OpenTaskPanelInner({
 function PostingWho({
   posting,
   label,
-  disabled,
+  control,
   onAssign,
   onScope,
 }: {
   posting: OpenTask;
   label: string;
-  disabled: boolean;
+  control: GateControlProps;
   onAssign: (userId: string) => Promise<void>;
   onScope: (claimScope: TaskWhoOpenTaskFields) => Promise<boolean>;
 }) {
   const { toast } = useToast();
-  const current = taskWhoOf(posting);
-  const [draft, setDraft] = useState<TaskWho | null>(current);
+  // The pick while the picker is open; undefined when closed, so each open
+  // starts from the posting as it reads now, after a save or another
+  // officer's edit, never from the answer before it.
+  const [draft, setDraft] = useState<TaskWho | null | undefined>(undefined);
   // Read when the picker closes, which can be in the same event as a pick.
-  const draftRef = useRef(draft);
-  const pick = (next: TaskWho | null) => {
+  const draftRef = useRef<TaskWho | null | undefined>(undefined);
+  const pick = (next: TaskWho | null | undefined) => {
     draftRef.current = next;
     setDraft(next);
   };
 
   function closed() {
-    const edit = openTaskWhoEdit(posting, draftRef.current);
-    pick(current);
+    const picked = draftRef.current;
+    pick(undefined);
+    if (picked === undefined) return;
+    const edit = openTaskWhoEdit(posting, picked);
     if (!edit) return;
     if (edit.kind === "each") {
       toast({
@@ -570,14 +560,14 @@ function PostingWho({
     <span className="flex min-w-0 items-center justify-between gap-2">
       <WhoPicker
         label={TASK_AUDIENCE_COPY.whoCanClaim}
-        value={draft}
+        value={draft === undefined ? taskWhoOf(posting) : draft}
         onChange={pick}
         onClosed={closed}
-        disabled={disabled}
+        disabled={control.disabled}
         trigger={
           <button
             type="button"
-            disabled={disabled}
+            {...control}
             className={valueButtonClass}
             aria-label={`${TASK_AUDIENCE_COPY.whoCanClaim}: ${label}`}
           >
@@ -589,28 +579,50 @@ function PostingWho({
           </button>
         }
       />
-      <WhoPicker
-        allow="person"
-        label={`Assign ${posting.title}`}
-        value={null}
-        onChange={(next) => {
-          if (next?.kind === "person") void onAssign(next.userId);
-        }}
-        align="end"
-        trigger={
-          <Button
-            type="button"
-            size="toolbar"
-            variant="ghost"
-            className="h-control-row shrink-0"
-            aria-label={`Assign ${posting.title}`}
-            disabled={disabled}
-          >
-            <UserPlus className="h-4 w-4" aria-hidden="true" />
-            Assign
-          </Button>
-        }
+      <AssignPostingButton
+        posting={posting}
+        control={control}
+        onAssign={(userId) => void onAssign(userId)}
       />
     </span>
+  );
+}
+
+/**
+ * Assign for a posting: the Who picker limited to one person, whose pick
+ * hands it to them. The Up for grabs row's and the posting panel's.
+ */
+function AssignPostingButton({
+  posting,
+  control,
+  onAssign,
+}: {
+  posting: OpenTask;
+  control: GateControlProps;
+  onAssign: (userId: string) => void;
+}) {
+  const label = `Assign ${posting.title}`;
+  return (
+    <WhoPicker
+      allow="person"
+      label={label}
+      value={null}
+      onChange={(next) => {
+        if (next?.kind === "person") onAssign(next.userId);
+      }}
+      align="end"
+      trigger={
+        <Button
+          type="button"
+          size="toolbar"
+          variant="ghost"
+          className="h-control-row shrink-0"
+          aria-label={label}
+          {...control}
+        >
+          Assign
+        </Button>
+      }
+    />
   );
 }

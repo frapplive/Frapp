@@ -1,15 +1,12 @@
-import { describeLoadFailure, errorCopy } from "@repo/hooks/error-copy";
-import { useCallback, useMemo, useState } from "react";
-import { AccessibilityInfo, Alert, StyleSheet, Text, View } from "react-native";
+import { describeLoadFailure } from "@repo/hooks/error-copy";
+import { useMemo, useState } from "react";
+import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { formatPoints } from "@repo/formatting";
 import {
-  useAssignOpenTask,
   useClaimOpenTask,
-  useDeleteOpenTask,
   useOpenTasks,
   usePermissionList,
-  useUpdateOpenTask,
   useViewerUserId,
   type OpenTask,
 } from "@repo/hooks";
@@ -56,14 +53,16 @@ import { taskCreatedLine } from "@/lib/tasks/create-task";
 import { useMemberLabel } from "@/lib/tasks/use-member-label";
 import {
   ASSIGNED_PARAM,
-  claimLost,
   claimedLine,
   claimedTaskId,
   openTaskWho,
 } from "@/lib/tasks/open-tasks";
+import {
+  postingProblem,
+  useOpenTaskOfficer,
+  WHO_CHANGED_LINE,
+} from "@/lib/tasks/use-open-task-officer";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-
-const POSTING_FAILED = "That didn't go through. Try again.";
 
 /**
  * A task up for grabs as its own pushed screen (#5570), where its sheet rose
@@ -118,25 +117,32 @@ export function OpenTaskScreen({ postingId }: { postingId: string }) {
   const viewerUserId = useViewerUserId();
 
   const claimOpen = useClaimOpenTask();
-  const assignOpen = useAssignOpenTask();
-  const deleteOpen = useDeleteOpenTask();
-  const updateOpen = useUpdateOpenTask();
-  const busy =
-    claimOpen.isPending ||
-    assignOpen.isPending ||
-    deleteOpen.isPending ||
-    updateOpen.isPending;
-  const posting = found ?? (busy || leaving ? held : null);
   const [problem, setProblem] = useState<string | null>(null);
   const [assigning, setAssigning] = useState(false);
   const [changingWho, setChangingWho] = useState(false);
-  const failed = useCallback((error: unknown) => {
-    setProblem(
-      claimLost(error)
-        ? TASK_AUDIENCE_COPY.alreadyClaimed
-        : errorCopy(error, POSTING_FAILED, { serverWritesForMembers: true }),
-    );
-  }, []);
+  const officer = useOpenTaskOfficer({
+    onAssigned: (_item, userId) => {
+      setLeaving(true);
+      // Said here, as Give it back says its line before it goes: the
+      // board's line has no live region to speak it on arrival.
+      AccessibilityInfo.announceForAccessibility(
+        taskCreatedLine(nameOf(userId), userId === viewerUserId),
+      );
+      goBackTo(router, {
+        pathname: "/activity",
+        params: { [ASSIGNED_PARAM]: userId },
+      });
+    },
+    onScopeChanged: () =>
+      AccessibilityInfo.announceForAccessibility(WHO_CHANGED_LINE),
+    onDeleted: () => {
+      setLeaving(true);
+      goBackTo(router, BACK_TO_ACTIVITY.href);
+    },
+    onProblem: setProblem,
+  });
+  const busy = claimOpen.isPending || officer.busy;
+  const posting = found ?? (busy || leaving ? held : null);
 
   const claim = (item: OpenTask) => {
     setProblem(null);
@@ -154,77 +160,23 @@ export function OpenTaskScreen({ postingId }: { postingId: string }) {
           goBackTo(router, BACK_TO_ACTIVITY.href);
         }
       },
-      onError: failed,
+      onError: (error) => setProblem(postingProblem(error)),
     });
   };
 
   const assign = (item: OpenTask, userId: string) => {
     setProblem(null);
-    assignOpen.mutate(
-      { id: item.id, assigneeId: userId },
-      {
-        onSuccess: () => {
-          setLeaving(true);
-          // Said here, as Give it back says its line before it goes: the
-          // board's line has no live region to speak it on arrival.
-          AccessibilityInfo.announceForAccessibility(
-            taskCreatedLine(nameOf(userId), userId === viewerUserId),
-          );
-          goBackTo(router, {
-            pathname: "/activity",
-            params: { [ASSIGNED_PARAM]: userId },
-          });
-        },
-        onError: failed,
-      },
-    );
+    officer.assign(item, userId);
   };
-
   // Who can claim, changed in place (#6302): one person hands it over.
   const changeWho = (item: OpenTask, edit: OpenTaskWhoEdit) => {
     setProblem(null);
-    if (edit.kind === "assign") {
-      assign(item, edit.userId);
-      return;
-    }
-    if (edit.kind === "each") {
-      setProblem(TASK_AUDIENCE_COPY.postingTakesOne);
-      return;
-    }
-    updateOpen.mutate(
-      { id: item.id, body: { claim_scope: edit.claimScope } },
-      {
-        onSuccess: () =>
-          AccessibilityInfo.announceForAccessibility(
-            `${TASK_AUDIENCE_COPY.whoCanClaim} changed.`,
-          ),
-        onError: failed,
-      },
-    );
+    officer.changeWho(item, edit);
   };
-
-  const confirmDelete = (item: OpenTask) =>
-    Alert.alert(
-      `Delete “${item.title}”?`,
-      `It comes off ${TASK_AUDIENCE_COPY.upForGrabs} for everyone.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            setProblem(null);
-            deleteOpen.mutate(item.id, {
-              onSuccess: () => {
-                setLeaving(true);
-                goBackTo(router, BACK_TO_ACTIVITY.href);
-              },
-              onError: failed,
-            });
-          },
-        },
-      ],
-    );
+  const confirmDelete = (item: OpenTask) => {
+    setProblem(null);
+    officer.confirmDelete(item);
+  };
 
   if (!posting) {
     if (openTasksQuery.data === undefined && !openTasksQuery.isError) {
