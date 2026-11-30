@@ -73,21 +73,30 @@ const BACK_TO_PHOTOS: BackTarget = {
  * leaves without one.
  *
  * An album deleted under the member (404) says so, with the back row to
- * Photos.
+ * Photos; any other failure, a 403 among them, is the error state in
+ * `describeLoadFailure`'s words.
+ *
+ * Photos' New album pushes here with `add=1`: the album opens into Add
+ * photos, once, as web's New album does (`spec/behavior/photos.md`).
  */
 export default function PhotoAlbumScreen() {
-  const params = useLocalSearchParams<{ id?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    id?: string | string[];
+    add?: string | string[];
+  }>();
   const albumId = firstParam(params.id);
+  const addOnArrival = firstParam(params.add) === "1";
   const query = usePhotoAlbum(albumId);
   // The list's cached title, for the header while the album itself loads.
   const summaries = usePhotoAlbums({ enabled: false });
   const cachedTitle =
     summaries.data?.find((album) => album.id === albumId)?.title ?? "";
 
+  // Only a 404 means the album is gone. A 403 (a role without
+  // `members:view`) is an error like any other, in its own words: saying
+  // "deleted" would be false.
   const gone =
-    albumId === null ||
-    (query.isError &&
-      (statusOf(query.error) === 404 || statusOf(query.error) === 403));
+    albumId === null || (query.isError && statusOf(query.error) === 404);
 
   if (gone) {
     return (
@@ -127,15 +136,24 @@ export default function PhotoAlbumScreen() {
       </ScreenShell>
     );
   }
-  return <AlbumPage album={query.data} refresh={() => query.refetch()} />;
+  return (
+    <AlbumPage
+      album={query.data}
+      refresh={() => query.refetch()}
+      addOnArrival={addOnArrival}
+    />
+  );
 }
 
 function AlbumPage({
   album,
   refresh,
+  addOnArrival,
 }: {
   album: PhotoAlbum;
   refresh: () => Promise<unknown>;
+  /** Just made on Photos: present Add photos once, then drop the param. */
+  addOnArrival: boolean;
 }) {
   const router = useRouter();
   const { tokens } = useFrappTheme();
@@ -145,7 +163,7 @@ function AlbumPage({
   const deleteAlbum = useDeletePhotoAlbum();
   const { writeBlockedReason } = useConnection();
   const itemMenu = useItemMenu();
-  const viewer = useAlbumViewer();
+  const viewer = useAlbumViewer(album.photos.length);
   const addRef = useRef<BottomSheetModal>(null);
   const renameRef = useRef<BottomSheetModal>(null);
   const [renaming, setRenaming] = useState(false);
@@ -155,6 +173,15 @@ function AlbumPage({
   useEffect(() => {
     if (renaming) renameRef.current?.present();
   }, [renaming]);
+
+  // A new album arrives with `add=1` and opens into Add photos, once: the
+  // param is cleared as the sheet presents, so a refresh or a return to this
+  // screen doesn't open it again.
+  useEffect(() => {
+    if (!addOnArrival) return;
+    addRef.current?.present();
+    router.setParams({ add: undefined });
+  }, [addOnArrival, router]);
 
   const editable = album.can_edit;
   const photos = album.photos;

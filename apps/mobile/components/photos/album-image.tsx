@@ -1,30 +1,15 @@
-import { useState } from "react";
-import {
-  StyleSheet,
-  View,
-  type ImageStyle,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
-import { Image } from "expo-image";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import type { AlbumPhotoImage } from "@repo/hooks";
 import type { SignetTokens } from "@repo/theme/signet";
-import { isDecodableThumbhash } from "@repo/validation";
 import { PhotosGlyph } from "@/components/more/more-glyphs";
+import { PhotoImage } from "@/components/photo-image";
 import { useFrappTheme } from "@/lib/theme";
-
-/**
- * The fade of a photo over its blur, chat's (`message-attachments.tsx`):
- * long enough to read as the blur sharpening, short enough that a photo from
- * the disk cache simply appears.
- */
-const PHOTO_FADE_MS = 150;
 
 /**
  * One album photo or cover, cropped to the box it is given (#6263): its
  * ThumbHash blur until it loads, then the smaller copy (`preview_url`), and
- * the original when there is no copy or the copy fails, as chat draws its
- * photos (`components/chat/message-attachments.tsx` `PhotoImage`).
+ * the original when there is no copy or the copy fails, drawn by the
+ * `PhotoImage` chat's photos draw with (`components/photo-image.tsx`).
  *
  * The URLs are signed and re-minted on every read, so the disk cache is keyed
  * by `cacheKey` (the photo's id), and a re-read draws from disk rather than
@@ -49,7 +34,6 @@ export function AlbumImage({
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
-  const [failedPreview, setFailedPreview] = useState(false);
   if (!image) {
     return (
       <View style={[style, styles.empty]}>
@@ -57,30 +41,22 @@ export function AlbumImage({
       </View>
     );
   }
-  const blur = isDecodableThumbhash(image.thumbhash)
-    ? { thumbhash: image.thumbhash }
+  const preview = image.preview_url
+    ? { uri: image.preview_url, cacheKey: `album-photo:${cacheKey}:preview` }
     : null;
-  const preview =
-    image.preview_url && !failedPreview
-      ? { uri: image.preview_url, cacheKey: `album-photo:${cacheKey}:preview` }
-      : null;
   const original = { uri: image.url, cacheKey: `album-photo:${cacheKey}` };
-  const source = full ? original : (preview ?? original);
-  const placeholder = full ? (preview ?? blur) : blur;
+  // The viewer draws the original over the smaller copy the grid already
+  // holds; a grid draws the copy, falling back to the original.
   return (
-    <Image
-      source={source}
-      placeholder={placeholder}
-      placeholderContentFit={contentFit === "cover" ? "cover" : "contain"}
+    <PhotoImage
+      source={full ? original : (preview ?? original)}
+      fallback={!full && preview ? original : undefined}
+      thumbhash={image.thumbhash}
+      placeholderSource={full ? preview : null}
+      placeholderContentFit={contentFit}
       contentFit={contentFit}
-      transition={PHOTO_FADE_MS}
-      cachePolicy="disk"
       recyclingKey={cacheKey}
-      accessibilityIgnoresInvertColors
-      onError={() => {
-        if (!full && preview) setFailedPreview(true);
-      }}
-      style={[styles.ground, style] as StyleProp<ImageStyle>}
+      style={[styles.ground, style]}
     />
   );
 }

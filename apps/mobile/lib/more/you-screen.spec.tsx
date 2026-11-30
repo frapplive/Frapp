@@ -327,7 +327,7 @@ describe("You tab anatomy (#1048, #3839)", () => {
     vi.setSystemTime(new Date(2026, 10, 4, 12, 0, 0));
     currentUser = LOADED_USER;
     ownStatus = { status: "online" };
-    permissions = [];
+    permissions = ["members:view"]; // every member role holds it
     events = [];
     sessions = undefined;
     invoices = [];
@@ -460,7 +460,7 @@ describe("You tab anatomy (#1048, #3839)", () => {
   });
 
   it("groups chapter tools, then your settings, then Admin", () => {
-    permissions = ["events:update"];
+    permissions = ["members:view", "events:update"];
     const sections = render()
       .root.findAllByType(ListSection)
       .map((section) =>
@@ -599,7 +599,7 @@ describe("You tab anatomy (#1048, #3839)", () => {
   // palette, which has no gold and no red. Never the chapter accent. The
   // Status row's leading mark is the status dot, whose hue is the status.
   it("leads every hub row with its place's tinted tile, never the chapter accent", () => {
-    permissions = ["events:update", "members:invite"];
+    permissions = ["members:view", "events:update", "members:invite"];
     const rows = render().root.findAllByType(ListRow).slice(1);
     expect(rows.length).toBeGreaterThan(0);
     const paletteHexes: readonly string[] = ROLE_COLOR_HEXES;
@@ -754,6 +754,13 @@ describe("You tab anatomy (#1048, #3839)", () => {
       chapterList.value = [{ id: "chapter-1" }];
     }
     expect(screenText(render())).not.toContain("Create a chapter");
+  });
+
+  // `/v1/albums` reads under `members:view`; web gates its row the same.
+  it("draws the Photos row only for a role that may read albums", () => {
+    expect(screenText(render())).toContain("Photos");
+    permissions = ["events:update"];
+    expect(screenText(render())).not.toContain("Photos");
   });
 
   it("draws no Invite members row for a role that can't invite", () => {

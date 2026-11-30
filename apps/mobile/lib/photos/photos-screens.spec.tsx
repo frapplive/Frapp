@@ -5,6 +5,7 @@ import { create, type ReactTestRenderer } from "react-test-renderer";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PHOTOS_COPY } from "@repo/validation";
+import { describeLoadFailure } from "@repo/hooks/error-copy";
 import { FrappThemeProvider } from "@/lib/theme";
 import { drawnText, screenText } from "@/test/screen-text";
 
@@ -127,7 +128,12 @@ import { ErrorState } from "@/components/state-block";
 import {
   AlbumGridSkeleton,
   PhotoGridSkeleton,
+  albumCoverCacheKey,
 } from "@/components/photos/photo-grids";
+import { AlbumImage } from "@/components/photos/album-image";
+import { ScreenShell } from "@/components/screen-shell";
+
+const OFFLINE = "You're offline. This will work once you're back online.";
 
 const mounted: ReactTestRenderer[] = [];
 function render(element: React.ReactElement): ReactTestRenderer {
@@ -168,6 +174,7 @@ const summary = (over: Record<string, unknown> = {}) => ({
   title: "Spring formal",
   photo_count: 12,
   cover: image,
+  cover_photo_id: "p-1",
   created_by: "u-me",
   can_edit: false,
   created_at: "2026-11-01T00:00:00Z",
@@ -265,7 +272,7 @@ describe("Photos (#6263)", () => {
     });
   });
 
-  it("makes a new album and opens it", async () => {
+  it("makes a new album and opens it into Add photos", async () => {
     render(<PhotosScreen />);
     const sheet = h.nameSheets.get(PHOTOS_COPY.newAlbum)!;
     let result: string | null = "unsent";
@@ -276,8 +283,31 @@ describe("Photos (#6263)", () => {
     expect(h.create).toHaveBeenCalledWith("Retreat");
     expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith({
       pathname: "/photo-album",
-      params: { id: "a-new" },
+      params: { id: "a-new", add: "1" },
     });
+  });
+
+  it("keys a cover on the phone by its cover photo, so a new cover is a new file", () => {
+    h.albums = [summary({ cover_photo_id: "p-7" })];
+    const tree = render(<PhotosScreen />);
+    expect(tree.root.findByType(AlbumImage).props.cacheKey).toBe("p-7");
+    expect(
+      albumCoverCacheKey(summary({ cover_photo_id: "p-8" }) as never),
+    ).not.toBe(albumCoverCacheKey(summary({ cover_photo_id: "p-7" }) as never));
+  });
+
+  it("offline, gives no long press and refuses New album with the reason", async () => {
+    h.offline = OFFLINE;
+    h.albums = [summary({ can_edit: true })];
+    const tree = render(<PhotosScreen />);
+    expect(longPressMenu(tree, "Spring formal, 12 photos")).toEqual([]);
+    const sheet = h.nameSheets.get(PHOTOS_COPY.newAlbum)!;
+    let result: string | null = null;
+    await act(async () => {
+      result = await sheet.onSubmit("Retreat");
+    });
+    expect(result).toBe(OFFLINE);
+    expect(h.create).not.toHaveBeenCalled();
   });
 
   it("gives no long press on an album the viewer can't edit", () => {
@@ -349,6 +379,44 @@ describe("an album (#6263)", () => {
     expect(screenText(tree)).not.toContain("Not Found");
   });
 
+  it("says a refusal in its own words, never that the album was deleted", () => {
+    h.album = undefined;
+    h.albumError = { statusCode: 403, message: "Forbidden" };
+    const tree = render(<PhotoAlbumScreen />);
+    expect(tree.root.findAllByType(PlaceEmptyState)).toHaveLength(0);
+    const error = tree.root.findByType(ErrorState);
+    expect(error.props.title).toBe(PHOTOS_COPY.albumLoadFailed);
+    expect(error.props.body).toBe(describeLoadFailure(h.albumError));
+    expect(screenText(tree)).not.toContain(PHOTOS_COPY.albumGone);
+  });
+
+  it("opens a new album into Add photos once, then clears the ask", () => {
+    vi.mocked(useLocalSearchParams).mockReturnValue({
+      id: "a-formal",
+      add: "1",
+    });
+    const tree = render(<PhotoAlbumScreen />);
+    expect(h.present).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(useRouter().setParams)).toHaveBeenCalledWith({
+      add: undefined,
+    });
+    // The param is gone: a refresh or a return draws the album, no sheet.
+    vi.mocked(useLocalSearchParams).mockReturnValue({ id: "a-formal" });
+    act(() =>
+      tree.update(
+        <FrappThemeProvider>
+          <PhotoAlbumScreen />
+        </FrappThemeProvider>,
+      ),
+    );
+    expect(h.present).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens an album without Add photos when it wasn't just made", () => {
+    render(<PhotoAlbumScreen />);
+    expect(h.present).not.toHaveBeenCalled();
+  });
+
   it("offers Add photos to every member as the +, pointed to when empty", () => {
     h.album = album({ photos: [], cover_photo_id: null });
     const tree = render(<PhotoAlbumScreen />);
@@ -367,6 +435,51 @@ describe("an album (#6263)", () => {
     expect(drawnText(layer)).toContain("2 of 3");
     act(() => pressables(tree, "Close photo")[0]!.props.onPress());
     expect(tree.root.findAllByType(InOverlayLayer)).toHaveLength(0);
+  });
+
+  it("closes the viewer when the album's last photo goes under it", () => {
+    const tree = render(<PhotoAlbumScreen />);
+    act(() => pressables(tree, "Photo 2 of 3")[0]!.props.onPress());
+    expect(tree.root.findByType(ScreenShell).props.overlay.open).toBe(true);
+    h.album = album({ photos: [], cover_photo_id: null });
+    act(() =>
+      tree.update(
+        <FrappThemeProvider>
+          <PhotoAlbumScreen />
+        </FrappThemeProvider>,
+      ),
+    );
+    // Not just drawn away: the screen is no longer held behind an overlay.
+    expect(tree.root.findByType(ScreenShell).props.overlay.open).toBe(false);
+    expect(tree.root.findAllByType(InOverlayLayer)).toHaveLength(0);
+  });
+
+  it("moves the viewer onto the last photo when the one it showed goes", () => {
+    const tree = render(<PhotoAlbumScreen />);
+    act(() => pressables(tree, "Photo 3 of 3")[0]!.props.onPress());
+    h.album = album({ photos: [photo("p-1"), photo("p-2")] });
+    act(() =>
+      tree.update(
+        <FrappThemeProvider>
+          <PhotoAlbumScreen />
+        </FrappThemeProvider>,
+      ),
+    );
+    expect(drawnText(tree.root.findByType(InOverlayLayer))).toContain("2 of 2");
+  });
+
+  it("offline, gives its editor a held ⋯ and no long press on a photo", () => {
+    h.offline = OFFLINE;
+    h.album = album({ can_edit: true });
+    const tree = render(<PhotoAlbumScreen />);
+    const more = tree.root.findAll(
+      (node) =>
+        node.props.label === "More for Spring formal" &&
+        typeof node.type === "function",
+    );
+    expect(more.length).toBeGreaterThan(0);
+    expect(more[0]!.props.disabled).toBe(true);
+    expect(longPressMenu(tree, "Photo 2 of 3")).toEqual([]);
   });
 
   it("gives a member no ⋯ and no long press on a photo", () => {

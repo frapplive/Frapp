@@ -44,12 +44,31 @@ export function photoGap(tokens: SignetTokens): number {
 }
 
 /**
- * A cover's and a photo's corner: the control radius (12), web's
- * `rounded-md` on the same tiles, so the two apps' grids match. The album
- * page's big cover keeps the card radius, as web's `rounded-lg` does.
+ * A photo square's corner, in an album's grid, its skeleton and Add photos'
+ * pick grid: the chip radius (8), web's `rounded-xs` on the same tiles, so
+ * the two apps' grids match. Album covers take {@link coverRadius}.
  */
 export function tileRadius(tokens: SignetTokens): number {
+  return tokens.radius.chip;
+}
+
+/**
+ * An album cover's corner on Photos: the control radius (12), web's
+ * `rounded-md`. The album page's big cover keeps the card radius, as web's
+ * `rounded-lg` does.
+ */
+export function coverRadius(tokens: SignetTokens): number {
   return tokens.radius.control;
+}
+
+/**
+ * The disk-cache key of an album's cover on Photos: its cover photo's id, the
+ * key the album page draws that photo under, so a changed cover is a new
+ * file (not the old one kept under the album's id) and the album page opens
+ * on a cover already on the phone.
+ */
+export function albumCoverCacheKey(album: PhotoAlbumSummary): string {
+  return album.cover_photo_id ?? `cover:${album.id}`;
 }
 
 /** `items` in rows of `columns`, the last one short. */
@@ -144,7 +163,7 @@ export function AlbumGrid({
               >
                 <AlbumImage
                   image={album.cover}
-                  cacheKey={`cover:${album.id}`}
+                  cacheKey={albumCoverCacheKey(album)}
                   style={styles.cover}
                 />
                 <View style={styles.albumText}>
@@ -180,7 +199,7 @@ export function AlbumGridSkeleton() {
               <SkeletonBlock
                 width="100%"
                 height={side}
-                radius={tileRadius(tokens)}
+                radius={coverRadius(tokens)}
               />
               <View style={styles.albumText}>
                 <SkeletonText role={role.label} width="70%" />
@@ -294,7 +313,7 @@ function createStyles(tokens: SignetTokens) {
     cover: {
       width: "100%",
       aspectRatio: 1,
-      borderRadius: tileRadius(tokens),
+      borderRadius: coverRadius(tokens),
       overflow: "hidden",
     },
     albumText: { gap: 2 },

@@ -37,8 +37,8 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * Photos list albums. Web's page has the same structure and words.
  *
  * New album is the floating glass "+" every pushed screen's create takes: it
- * names the album in the name sheet, makes it and opens it, where Add photos
- * waits. Any member can. An album its creator or an `albums:manage` holder
+ * names the album in the name sheet, makes it and opens it into Add photos
+ * (`add=1`), as web's New album does. Any member can. An album its creator or an `albums:manage` holder
  * may edit (`can_edit`) has a long press: Rename, then Delete album, red,
  * last and confirmed.
  */
@@ -157,7 +157,11 @@ export default function PhotosScreen() {
           if (writeBlockedReason) return writeBlockedReason;
           try {
             const album = await create.mutateAsync(title);
-            open(album);
+            // Straight into Add photos: an empty album's next step.
+            router.push({
+              pathname: "/photo-album",
+              params: { id: album.id, add: "1" },
+            });
             return null;
           } catch (error) {
             return photosFailure(

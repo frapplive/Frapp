@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   FlatList,
   Keyboard,
@@ -40,8 +40,15 @@ export interface AlbumViewerState {
  * Android's back closes it rather than leaving the album, and the iOS edge
  * swipe holds, so a swipe to the next photo can't pop the screen under it,
  * as chat's viewer holds it (`components/chat/image-viewer.tsx`).
+ *
+ * `count` is the album's photos now. A photo removed while it showed
+ * (another officer's edit) leaves the viewer on the one now in its place, and
+ * removing the last closes it. That lives here, not in the viewer's body:
+ * with no photos the viewer draws nothing, so an effect inside it would never
+ * run, and the index left set would hold the screen hidden from a screen
+ * reader, Android's back and the iOS swipe.
  */
-export function useAlbumViewer(): AlbumViewerState {
+export function useAlbumViewer(count: number): AlbumViewerState {
   const [index, setIndex] = useState<number | null>(null);
   const open = useCallback((at: number) => {
     Keyboard.dismiss();
@@ -52,9 +59,14 @@ export function useAlbumViewer(): AlbumViewerState {
     (at: number) => setIndex((current) => (current === null ? null : at)),
     [],
   );
-  useBackToClose(index !== null, close, "layer");
-  useHoldSwipeBack(index !== null);
-  return { index, open, close, show };
+  // Adjusted in render, React's pattern for state that follows a prop: the
+  // last photo gone closes the viewer for good (a photo added later doesn't
+  // reopen it), and one past the end shows the last.
+  if (index !== null && count === 0) setIndex(null);
+  const at = index === null || count === 0 ? null : Math.min(index, count - 1);
+  useBackToClose(at !== null, close, "layer");
+  useHoldSwipeBack(at !== null);
+  return { index: at, open, close, show };
 }
 
 /**
@@ -110,13 +122,7 @@ function ViewerBody({
   const closeRef = useRef<FocusTarget>(null);
   useFocusOnOpen(closeRef, true);
 
-  // A photo removed while it showed (another officer's edit) leaves the
-  // viewer on the one now in its place, or closes it with none left.
   const { close, show } = viewer;
-  useEffect(() => {
-    if (total === 0) close();
-    else if ((viewer.index ?? 0) > total - 1) show(total - 1);
-  }, [total, viewer.index, close, show]);
 
   return (
     <View accessibilityViewIsModal style={styles.fill}>

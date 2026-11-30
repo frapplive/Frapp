@@ -21,6 +21,7 @@ import {
   type LocalPhoto,
 } from "@/lib/chat/local-photos";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
+import { PhotoImage, type PhotoSource } from "@/components/photo-image";
 
 /**
  * Files attached to one message, in the s05 thread.
@@ -347,16 +348,6 @@ export function MessageAttachments({
   );
 }
 
-/**
- * Where a photo is drawn from. `cacheKey` names the file, not the URL: a
- * signed URL changes on every fetch, so keyed by URL every scroll back and
- * every reopen of a channel downloaded the photo again (`photo-cache.ts`).
- */
-interface PhotoSource {
-  uri: string;
-  cacheKey?: string;
-}
-
 /** One picture in a message, from the phone or from storage. */
 interface GridPhoto {
   key: string;
@@ -426,7 +417,10 @@ function PhotoLayout({
             ]}
           >
             <PhotoImage
-              photo={photo}
+              source={photo.source}
+              fallback={photo.fallback}
+              thumbhash={photo.thumbhash}
+              recyclingKey={photo.key}
               style={styles.previewFill}
               contentFit="cover"
             />
@@ -482,7 +476,10 @@ function SinglePhoto({
       style={aspect !== null ? sizedPhotoRow(aspect, styles) : styles.imageRow}
     >
       <PhotoImage
-        photo={photo}
+        source={photo.source}
+        fallback={photo.fallback}
+        thumbhash={photo.thumbhash}
+        recyclingKey={photo.key}
         // Sized from the stored dimensions when they exist so the row does
         // not jump when the image lands; otherwise a fixed height until the
         // image says how big it is.
@@ -554,58 +551,6 @@ function PendingBlur({
     <View style={[styles.loadingTile, styles.previewFill]} />
   );
 }
-
-/**
- * One photo: its blur until it loads, then the photo, falling back to the
- * original on the server when its first source fails.
- *
- * `expo-image` draws it, for its disk cache (each file is downloaded once,
- * under its {@link chatPhotoCacheKey}, however often its URL is re-signed)
- * and because it decodes the ThumbHash natively and fades the photo in over
- * it. The blur fills a lone photo's box, which is sized to the photo (the
- * hash keeps the shape only roughly), and crops like the photo in a grid tile.
- */
-function PhotoImage({
-  photo,
-  style,
-  contentFit,
-  onNaturalSize,
-}: {
-  photo: GridPhoto;
-  style: ImageStyle | ViewStyle | (ImageStyle | ViewStyle | false | null)[];
-  contentFit: "contain" | "cover";
-  /** Told the image's own pixel size once it loads. */
-  onNaturalSize?: (width: number, height: number) => void;
-}) {
-  const [failedFirst, setFailedFirst] = useState(false);
-  const source = failedFirst && photo.fallback ? photo.fallback : photo.source;
-  return (
-    <Image
-      source={source}
-      placeholder={photo.thumbhash ? { thumbhash: photo.thumbhash } : null}
-      placeholderContentFit={contentFit === "cover" ? "cover" : "fill"}
-      contentFit={contentFit}
-      transition={PHOTO_FADE_MS}
-      cachePolicy="disk"
-      recyclingKey={photo.key}
-      accessibilityIgnoresInvertColors
-      onLoad={(event) => {
-        const size = event?.source;
-        if (onNaturalSize && size) onNaturalSize(size.width, size.height);
-      }}
-      onError={() => {
-        if (photo.fallback) setFailedFirst(true);
-      }}
-      style={style as ImageStyle}
-    />
-  );
-}
-
-/**
- * The photo's fade over its blur: long enough to read as the blur sharpening,
- * short enough that a photo from the disk cache simply appears.
- */
-const PHOTO_FADE_MS = 150;
 
 /**
  * An image preview's height when the attachment stores no dimensions, and the

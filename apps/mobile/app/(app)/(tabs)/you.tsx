@@ -202,6 +202,8 @@ function YouScreen() {
   const canHost = can("events:update", permissions);
   // Every invite route checks `members:invite`; by default the President's.
   const canInvite = can("members:invite", permissions);
+  // `/v1/albums` reads under `members:view`, as web's Photos row is gated.
+  const canSeePhotos = can("members:view", permissions);
   // The chapter's side of settings (#4074), for whoever has a page there.
 
   // The setup gate needs to tell "still loading" from "holds nothing", which
@@ -369,13 +371,16 @@ function YouScreen() {
           />
         ) : null}
         {/* The chapter's photo albums (#6263), as web's sidebar lists
-            Photos: any member reads them and makes one. */}
-        <ListRow
-          label={PHOTOS_COPY.title}
-          leading={tile(PhotosGlyph, "photos")}
-          accessibilityHint="Opens the chapter's photo albums."
-          onPress={() => router.push("/photos")}
-        />
+            Photos: for a role that may read them (`members:view`, what
+            `/v1/albums` checks), every member by default. */}
+        {canSeePhotos ? (
+          <ListRow
+            label={PHOTOS_COPY.title}
+            leading={tile(PhotosGlyph, "photos")}
+            accessibilityHint="Opens the chapter's photo albums."
+            onPress={() => router.push("/photos")}
+          />
+        ) : null}
       </ListSection>
 
       <ListSection>
