@@ -271,7 +271,7 @@ The rule is the phone's, one function both surfaces call (`decideWhatsNew` in `p
 This section holds only what is the web's own.
 
 - **One card per change, never bullets** (Paul, 2026-11-19, #5571; Linear's changelog and Arc's release notes).
-  Each change is a bordered card: a tile with the glyph of the area it touches, the area's name, and the line ([`release-note-change-card.tsx`](../../../apps/web/components/whats-new/release-note-change-card.tsx); the phone draws the same card).
+  Each change is a bordered card: a tile with the glyph of the area it touches, the area's name, and the line ([`release-note-change-card.tsx`](../../../apps/web/components/whats-new/release-note-change-card.tsx); the phone draws the same card, and so does the landing's public changelog, [`apps/landing/components/changelog/release-note-change-card.tsx`](../../../apps/landing/components/changelog/release-note-change-card.tsx), on the landing's type roles and with no fresh mark).
   The area is the first one the line names (`releaseNoteArea` in `@repo/validation`), and its glyph is that place's from the shared nav set; a line that names none takes the chapter mark, labelled Frapp.
   Cards are grouped by date, under the entry's title.
 - **Lines for both first, then Web and Mobile.**
