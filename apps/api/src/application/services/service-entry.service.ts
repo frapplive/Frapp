@@ -61,6 +61,20 @@ function serviceProofPrefix(chapterId: string): string {
   return `chapters/${chapterId.toLowerCase()}/service/`;
 }
 
+/**
+ * Folder holding one member's proof uploads in a chapter (trailing slash
+ * included): `chapters/{chapter}/service/{user}/`. A create accepts a proof
+ * path only from the creator's own folder, so a member who learns another
+ * member's path, uploaded but not yet on an entry, can't attach it (#4550).
+ * Lowercased for the same reason as the chapter id above. Entries from
+ * before this held `chapters/{chapter}/service/{proof id}/...`; they stay
+ * readable and deletable through the chapter prefix, and only a new create
+ * needs the member's folder.
+ */
+function memberProofPrefix(chapterId: string, userId: string): string {
+  return `${serviceProofPrefix(chapterId)}${userId.toLowerCase()}/`;
+}
+
 export interface CreateServiceEntryInput {
   chapter_id: string;
   user_id: string;
@@ -94,6 +108,8 @@ export type CreateServiceEntryResult = ServiceEntry & {
 
 export interface RequestProofUploadUrlInput {
   chapterId: string;
+  /** The uploader; the path is minted in their own folder. */
+  userId: string;
   filename: string;
   contentType: string;
   sizeBytes?: number;
@@ -126,7 +142,7 @@ export class ServiceEntryService {
     const ticket = await mintChapterUpload(
       this.storageProvider,
       SERVICE_BUCKET,
-      serviceProofPrefix(input.chapterId),
+      memberProofPrefix(input.chapterId, input.userId),
       input,
     );
     return {
@@ -139,22 +155,26 @@ export class ServiceEntryService {
   /**
    * Proof paths are client-echoed from the upload-url flow, so re-validate
    * server-side before persisting (`assertUploadedPathUnder`): inside the
-   * active chapter's service-proof prefix, and naming an uploaded object.
+   * creator's own folder of the active chapter's service-proof prefix, so
+   * only a path minted for this member, and naming an uploaded object.
    * Whether another entry already holds the path is `create`'s question.
+   * A refusal is a 400, which tells a shipped phone build to drop the path
+   * and upload the photo again (see `assertOwnProofHolder`).
    */
   private async assertValidProofPath(
     chapterId: string,
+    userId: string,
     proofPath: string,
   ): Promise<void> {
     await assertUploadedPathUnder(
       this.storageProvider,
       SERVICE_BUCKET,
-      serviceProofPrefix(chapterId),
+      memberProofPrefix(chapterId, userId),
       proofPath,
       {
         field: 'proof_path',
         outsidePrefix:
-          'proof_path must be a storage path within the chapter service-proof folder',
+          'proof_path must be a proof file you uploaded in this chapter',
         missing: 'proof_path does not reference an uploaded proof file',
       },
     );
@@ -361,8 +381,6 @@ export class ServiceEntryService {
           message: SERVICE_RECEIPT_REQUIRED_MESSAGE,
         });
       }
-    } else {
-      await this.assertValidProofPath(input.chapter_id, proofPath);
     }
 
     // Each upload mints its own path, so an entry that already holds this one
@@ -378,9 +396,22 @@ export class ServiceEntryService {
     // answer arrived (entries can't be edited; they delete it and log it
     // again). Two creates racing past this read meet the
     // unique index, and the repository hands the loser this same entry.
+    //
+    // The lookup comes before the path check: a path already on an entry was
+    // checked when that entry saved, and one from before uploads were per
+    // member (#4550) has no member folder, so checking it first would refuse
+    // the member's own resend and the phone would save a second entry. One on
+    // another member's entry is refused by `assertOwnProofHolder` below.
     const existing = proofPath
       ? await this.serviceEntryRepo.findByProofPath(input.chapter_id, proofPath)
       : null;
+    if (proofPath && !existing) {
+      await this.assertValidProofPath(
+        input.chapter_id,
+        input.user_id,
+        proofPath,
+      );
+    }
 
     const entry =
       existing ??

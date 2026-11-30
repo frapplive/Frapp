@@ -14,6 +14,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { CheckGlyph } from "@/components/tasks/task-glyphs";
 import {
@@ -37,6 +38,7 @@ export const ChatLevelSheet = forwardRef<
 >(function ChatLevelSheet({ level, onPick }, ref) {
   const closeSheet = useSheetClose(ref);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const { tokens } = useFrappTheme();
   const brand = useChapterBranding();
   const styles = createStyles(tokens, brand);
@@ -45,6 +47,7 @@ export const ChatLevelSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}

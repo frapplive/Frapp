@@ -31,6 +31,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   useSheetVisit,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { typeRole, useFrappTheme } from "@/lib/theme";
@@ -113,6 +114,7 @@ const ReportAiSheet = forwardRef<BottomSheetModal, ReportAiSheetProps>(
     const { accent } = useChapterBranding();
     const styles = createStyles(tokens, accent);
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const closeSheet = useSheetClose(ref);
     const { onAnimate, markClosed, visit, isSameVisit } = useSheetVisit(ref);
     const policy = useAiReportPolicy({ enabled: target !== null });
@@ -184,6 +186,7 @@ const ReportAiSheet = forwardRef<BottomSheetModal, ReportAiSheetProps>(
       <BottomSheetModal
         ref={ref}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         enableDynamicSizing={false}
         snapPoints={SNAP_POINTS}
         keyboardBehavior="interactive"

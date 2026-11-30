@@ -18,6 +18,7 @@ export {
   /** @public See `formatLocaleDate`. */
   formatBareDate,
   formatBareDateMedium,
+  formatBareDateShort,
   parseBareDateLocalMidnight,
   parseBareDateLocalNoon,
   parseInstantOrBareLocalNoon,

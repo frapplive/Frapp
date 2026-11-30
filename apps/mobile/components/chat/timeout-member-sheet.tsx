@@ -32,6 +32,7 @@ import {
   useSheetClose,
   useSheetVisit,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
 import { ListRow, ListSection } from "@/components/list-section";
@@ -42,7 +43,11 @@ export interface TimeoutSheetTarget {
   name: string;
 }
 
-/** A pick, a field and a button: a fixed detent tall enough with the keyboard up. */
+/**
+ * A pick, a field and a button, in a fixed detent. With the keyboard up the
+ * body is what's left between the status bar and the keyboard (#6303), and
+ * scrolls if the button doesn't fit.
+ */
 const SNAP_POINTS = ["60%"];
 
 const DURATION_OPTIONS = CHAT_TIMEOUT_DURATIONS.map((duration) => ({
@@ -70,6 +75,7 @@ export const TimeoutMemberSheet = forwardRef<
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens, accent);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   const profile = useMemberByUserId(target?.userId ?? "");
   const timeOut = useTimeOutMember();
@@ -137,6 +143,7 @@ export const TimeoutMemberSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       snapPoints={SNAP_POINTS}
       enableDynamicSizing={false}
       keyboardBehavior="interactive"

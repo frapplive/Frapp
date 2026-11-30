@@ -151,6 +151,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useReleaseTask: () => ({ mutate: releaseMutate, isPending: false }),
   useAssignOpenTask: () => ({ mutate: assignMutate, isPending: false }),
   useDeleteOpenTask: () => ({ mutate: deleteMutate, isPending: false }),
+  useUpdateOpenTask: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 // Suggested tasks' entry has its own spec

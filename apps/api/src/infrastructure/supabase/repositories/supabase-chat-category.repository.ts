@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
+import { fetchCountedPages } from '../supabase.utils';
 import type {
   FrappSupabaseClient,
   TablesInsert,
@@ -34,14 +35,23 @@ export class SupabaseChatCategoryRepository implements IChatCategoryRepository {
    * shuffle a member's sidebar between refetches with no data change.
    */
   async findByChapter(chapterId: string): Promise<ChatChannelCategory[]> {
-    const { data, error } = await this.supabase
-      .from('chat_channel_categories')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .order('display_order', { ascending: true })
-      .order('created_at', { ascending: true });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+    // Paged and counted as the chapter's channels are (#6269), with the same
+    // offset-paging limit: no row past PostgREST's 1000-row cap goes missing,
+    // one page stays one request, and `id` makes the order total so tied rows
+    // don't repeat or skip at a page boundary.
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('chat_channel_categories')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .eq('chapter_id', chapterId)
+          .order('display_order', { ascending: true })
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
+    return rows;
   }
 
   async create(

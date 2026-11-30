@@ -195,6 +195,32 @@ export interface MeetingRecording {
 }
 
 /**
+ * A meeting's uploaded minutes (`meeting_minutes_files`, #6313): the
+ * chapter's own minutes file, kept beside Frapp's. At most one per meeting;
+ * uploading again replaces it. The object is in the `documents` bucket under
+ * `minutesFilePrefix` and is read only through the API, by members who may
+ * read the minutes (`spec/behavior/meetings.md` § Uploaded minutes).
+ */
+export interface MeetingMinutesFile {
+  meeting_id: string;
+  chapter_id: string;
+  /** A fresh id per upload; the object's folder under the meeting's prefix. */
+  upload_id: string;
+  storage_path: string;
+  /** The file's own name, as the uploader's device gave it. */
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  /**
+   * Who uploaded it. Account deletion keeps the user's row as a "Deleted
+   * User" tombstone, so the id stays; the FK's `set null` is for a hard
+   * delete of the row, which nothing does today.
+   */
+  uploaded_by: string | null;
+  uploaded_at: string;
+}
+
+/**
  * How long a recording phone may go unheard before the list stops saying
  * it is recording: it beats every minute, so three missed beats (no signal,
  * the app killed) end the "is recording" line.

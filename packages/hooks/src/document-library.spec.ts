@@ -270,7 +270,7 @@ describe("date filters", () => {
         DATES,
       ),
     ).toBe(true);
-    expect(dateFilterLabel(sept)).toBe("2026-09-01 to 2026-09-25");
+    expect(dateFilterLabel(sept)).toBe("Sep 1, 2026 to Sep 25, 2026");
   });
 
   it("applies no semester filter while the archives are unknown", () => {

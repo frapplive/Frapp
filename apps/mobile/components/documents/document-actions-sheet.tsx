@@ -11,6 +11,7 @@ import {
   SHEET_STACK_BEHAVIOR,
   useSheetBackgroundStyle,
   useSheetClose,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { PencilGlyph, UploadGlyph } from "@/components/control-glyphs";
 import { FolderGlyph } from "@/components/settings-glyphs";
@@ -111,6 +112,7 @@ export const DocumentActionsSheet = forwardRef<
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   const chosen = useRef<(() => void) | null>(null);
 
@@ -133,6 +135,7 @@ export const DocumentActionsSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}
