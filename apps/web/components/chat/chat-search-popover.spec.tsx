@@ -495,7 +495,7 @@ describe("ChatSearchPanel", () => {
         });
       });
       await user.click(
-        screen.getByRole("button", { name: "Date: 2026-11-01 to 2026-11-05" }),
+        screen.getByRole("button", { name: "Date: Nov 1, 2026 to Nov 5, 2026" }),
       );
       await user.click(
         screen.getByRole("button", { name: "Clear Date filter" }),

@@ -1093,8 +1093,7 @@ describe("Log service hours photo proof", () => {
   const PATH_REFUSED = {
     statusCode: 400,
     error: "Bad Request",
-    message:
-      "proof_path must be a storage path within the chapter service-proof folder",
+    message: "proof_path must be a proof file you uploaded in this chapter",
     requestId: "req_path",
   };
 

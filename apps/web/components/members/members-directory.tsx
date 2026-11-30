@@ -1,12 +1,9 @@
 "use client";
 
 import { describeLoadFailure, errorCopy } from "@repo/hooks/error-copy";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  InviteGlyph,
-  SearchGlyph,
-} from "@/components/members/directory-glyphs";
+import { InviteGlyph } from "@/components/members/directory-glyphs";
 import {
   useGroups,
   useLeaderboard,
@@ -42,8 +39,13 @@ import { useChapterVocabulary } from "@/lib/hooks/use-chapter-vocabulary";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { FOCUS_RING_OFFSET } from "@/components/ui/focus";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { IconButton } from "@/components/ui/icon-button";
+import { PageActions } from "@/components/layout/page-actions";
+import {
+  HEADER_SEARCH_FOLD_BELOW,
+  HeaderSearch,
+} from "@/components/shared/header-search";
+import { useIsNarrow } from "@/lib/use-is-narrow";
 import { FilterChip } from "@/components/shared/filter-chip";
 import { type FilterRow } from "@repo/hooks/filter-rows";
 import { directoryFilterRows } from "@repo/hooks/directory-filter-rows";
@@ -52,7 +54,6 @@ import { Badge } from "@/components/ui/badge";
 import { STANDINGS_SORT_PARAM } from "@/components/standing/standing-doors";
 import { useChapterModuleGateState } from "@/lib/hooks/use-chapter-module-gate";
 import { useTenantKind } from "@/lib/hooks/use-tenant-kind";
-import { SectionLabel } from "@/components/shared/section-label";
 import { anyReadUncached } from "@/components/shared/async-states";
 /*
   The **nested** state family, not the whole-screen one, and on a page with no
@@ -75,8 +76,6 @@ import { InlineNote, InlineNoteAction } from "@/components/shared/inline-note";
 import {
   dashboardCheckboxHitAreaClassName,
   dashboardTableCheckboxClassName,
-  dashboardToolbarSearchClassName,
-  dashboardToolbarSearchGlyphClassName,
   denseListClassName,
 } from "@/components/shared/table-controls";
 import { useToast } from "@/lib/hooks/use-toast";
@@ -87,9 +86,7 @@ import {
   MemberPopout,
   type MemberPopoutAnchor,
 } from "@/components/chat/member-popout";
-import { MemberGrid } from "@/components/members/member-grid";
 import { ADDRESSED_ROW } from "@/components/shared/addressed-row";
-import { useListLayout } from "@/lib/list-layout";
 import { useNetwork } from "@/lib/providers/network-provider";
 import {
   AvatarPresenceDot,
@@ -281,8 +278,6 @@ export function MembersDirectory() {
       ? phoneReach?.byUserId.get(member.user_id)
       : undefined;
   const { toast } = useToast();
-  // List or Grid (#4175), picked in the Directory's tab row.
-  const [layout] = useListLayout("directory");
   const [query, setQuery] = useState("");
   // `null` is "any" (`directoryFilterRows` draws it as the menu's first row).
   const [roleFilter, setRoleFilter] = useState<string | null>(null);
@@ -700,7 +695,8 @@ export function MembersDirectory() {
   });
 
   // A standing and its period stay in sight with the Filter menu closed, on
-  // the count line, as the sort chip named them until #5739.
+  // one caption line under the header, as the sort chip named them until
+  // #5739.
   const standingLine = standingsMetric
     ? `${sortOptions.find((o) => o.value === effectiveSort)?.label ?? ""} · ${standingsPeriodLabel}`
     : null;
@@ -903,6 +899,33 @@ export function MembersDirectory() {
     return selectedMemberIds.filter((id) => shown.has(id));
   }, [selectedMemberIds, sortedMembers]);
   const selectedCount = visibleSelectedIds.length;
+
+  // Below a 52rem page the header's count goes and its search folds to a
+  // glyph (`HeaderSearch`), as Recruitment's does beside chat.
+  const [pageRef, narrowMeasured] = useIsNarrow<HTMLElement>(
+    HEADER_SEARCH_FOLD_BELOW,
+  );
+  const narrow = narrowMeasured === true;
+  const canInvite = can("members:invite", viewerPermissions);
+
+  // The selection bar holds the select-all, and it goes when the selection
+  // empties, taking the focused control with it. Focus then lands on the
+  // first row's checkbox, where a keyboard user can pick up again, instead
+  // of dropping to the page's start.
+  const listRef = useRef<HTMLUListElement>(null);
+  const hadSelection = useRef(false);
+  useEffect(() => {
+    const had = hadSelection.current;
+    hadSelection.current = selectedCount > 0;
+    if (!had || selectedCount > 0) return;
+    const focused = document.activeElement;
+    if (focused && focused !== document.body) return;
+    // Without scrolling: a refetch can empty the selection too (a ticked
+    // member moved to Alumni), and that mustn't jump the page.
+    listRef.current
+      ?.querySelector<HTMLInputElement>('input[type="checkbox"]')
+      ?.focus({ preventScroll: true });
+  }, [selectedCount]);
   // Looked up in the unfiltered response, not in `sortedMembers`. The sheet
   // stays open after a role save, and the save refetches the list, so a member
   // an officer has just given the Alumni role (or who no longer matches the
@@ -1132,7 +1155,10 @@ export function MembersDirectory() {
     );
   }
 
-  if (activeQuery.isLoading) {
+  // The roster's first load only. A search in flight keeps the section, and
+  // with it the header's search field, mounted (its rows draw as skeletons
+  // below), so typing never loses the caret to a remount.
+  if (membersQuery.isLoading && !usingSearch) {
     return <MembersRosterSkeleton />;
   }
 
@@ -1173,7 +1199,14 @@ export function MembersDirectory() {
   }
 
   return (
-    <section aria-labelledby="members-list-label" className="space-y-3">
+    <section
+      ref={pageRef}
+      // A search spans both views (see `members` above), so say so.
+      aria-label={
+        isCouncil ? "Members" : usingSearch ? "Actives and alumni" : "Actives"
+      }
+      className="space-y-3"
+    >
       {deadMember !== null ? (
         // A member from the address who isn't here (§ Addresses).
         <p role="status" className="text-sm text-muted-foreground">
@@ -1182,115 +1215,100 @@ export function MembersDirectory() {
         </p>
       ) : null}
       {/*
-      One toolbar row, not a card header: the list's own name and count on the
-      left, its search, filters and sort on the right, sitting directly on the
-      page surface. `1f` pin 2.
-    */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {/*
-          The count is suppressed while a search is in flight rather than
-          rendering "0 members matching …", which is a claim about the roster
-          made before the answer is back.
-        */}
-        <SectionLabel
-          id="members-list-label"
-          count={
-            activeQuery.isLoading
-              ? null
-              : `${sortedMembers.length} member${sortedMembers.length === 1 ? "" : "s"}${usingSearch ? ` matching “${deferredQuery}”` : ""}${standingLine ? ` · ${standingLine}` : ""}`
-          }
-        >
-          {/* A search spans both tabs (see `members` above), so say so. */}
-          {isCouncil
-            ? // A council has members, not actives and alumni (#5933).
-              "Members"
-            : usingSearch
-              ? "Actives and alumni"
-              : "Actives"}
-        </SectionLabel>
-        <div className="flex flex-wrap items-center gap-2">
-          {/*
-          `type="search"`, not `type="text"`: it gets the browser's own clear
-          affordance and the correct role. The visible <Label> is `sr-only`
-          rather than absent — a placeholder is not an accessible name.
+        The page's header holds the list's controls, on one line beside the
+        title and its Actives / Alumni views (#5577; rulebook § 2 and
+        § Filtering a list): the count, the search, the one Filter button and
+        Invite, as Slack's member directory and Linear's members page keep
+        theirs in the title row. Nothing sits between the header and the
+        first member at rest; a filter that is on shows as a chip under it,
+        and the selection bar appears once a row is ticked.
 
-          The top bar's find field (`1b` pin 8) finds members too, but it
-          navigates to this route rather than narrowing it, and this input is
-          wired to `useMemberSearch` — a server-side search over the whole
-          roster, not a filter over the loaded page. Deleting it the way lane
-          3 deleted the channels column's field would remove a capability, so
-          it stays, as `/documents` and `/backwork` kept theirs.
+        The search is `useMemberSearch`, a server-side search over the whole
+        roster (name, email and custom fields, `spec/behavior/members.md`),
+        so it spans both views and the count says so. Below a 52rem page the
+        count goes and the field folds to its glyph (`HeaderSearch`), as on
+        Recruitment, so the title and the views keep their room beside chat.
+      */}
+      <PageActions>
+        {!narrow && !activeQuery.isLoading ? (
+          <span className="min-w-0 truncate text-sm text-muted-foreground tabular-nums">
+            {usingSearch
+              ? `${sortedMembers.length} matching “${deferredQuery}”`
+              : `${sortedMembers.length} member${sortedMembers.length === 1 ? "" : "s"}`}
+          </span>
+        ) : null}
+        <HeaderSearch
+          narrow={narrow}
+          value={query}
+          onChange={setQuery}
+          placeholder="Search members"
+          label={isCouncil ? "Search members" : "Search actives and alumni"}
+          glyphLabel="Search members"
+          className="w-48 shrink"
+        />
+        <FilterMenu filters={filters} thing="members" />
+        {/*
+          Invite as a compact glyph (Slack's and Linear's member lists put
+          theirs as a small control in the title row), drawn only for
+          `members:invite` (#2170), so its invites read never fires a 403 for
+          a member who can't invite. The colour stays on the members.
         */}
-          <div className="relative w-full @md:w-56">
-            {/*
-            "Search members", not "Search by member name": `GET
-            /v1/members/search` matches name, email and custom-field values
-            (`spec/behavior/members.md`), so naming only the name narrowed the
-            control in its own label.
-          */}
-            <Label htmlFor="member-search" className="sr-only">
-              Search members
-            </Label>
-            <SearchGlyph className={dashboardToolbarSearchGlyphClassName} />
-            <Input
-              id="member-search"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search members"
-              className={dashboardToolbarSearchClassName}
-            />
-          </div>
-          {/*
-            The one Filter button (rulebook § 9, `components.md` § Filter
-            bar), as Tasks, Events and the points ledger filter. Sort and a
-            standing's Period are rows in it, never counted or cleared.
-          */}
-          <FilterMenu filters={filters} thing="members" />
-          {/*
-          The route's primary action, at the trailing edge of the one toolbar
-          row `1f` pin 2 describes. It renders above the empty state as well
-          as above a populated list, which is what lets the empty state carry
-          no CTA of its own without leaving the member nothing to do.
-        */}
+        {canInvite ? (
           <InviteMemberDialog
             trigger={
-              <Button size="toolbar" className="gap-2">
+              <IconButton variant="secondary" label="Invite members">
                 <InviteGlyph className="h-4 w-4" />
-                Invite member
-              </Button>
+              </IconButton>
             }
           />
-        </div>
-      </div>
+        ) : null}
+      </PageActions>
 
       <ActiveFilterChips filters={filters} />
 
       {/*
-        The selection bar `1f` pin 4 names, in place of the accent-tinted
-        `<Card>` that used to stack above the results card. It is a flush
-        neutral strip (`--popover`, since 2026-11-05: a count is not an action,
-        `foundations.md` §6) rather than a card because the page has no cards
-        left for it to sit beside.
+        A standing's order and period stay in sight on one line while it
+        ranks the list, as on the phone; the rows carry the rank and figure.
+      */}
+      {standingLine ? (
+        <p className="text-caption text-muted" aria-live="polite">
+          {standingLine}
+        </p>
+      ) : null}
 
-        **The select-all is NOT in here**, and an earlier draft of this lane put
-        it here on the reasoning that the toolbar should not carry a permanently
-        visible control for a bulk action most members cannot complete. That
-        reasoning cost two things the deleted `<th>` checkbox had. It was
-        unreachable from zero — you could not select a page without first
-        ticking a row — and worse, it destroyed itself when used: unticking it
-        drives the selection to zero, which unmounts the bar holding the
-        checkbox that currently has focus, dropping a keyboard user to `<body>`
-        to restart tabbing from the top. `Clear` and a successful `Apply` are
-        the same shape. So the select-all lives in the always-rendered list
-        header below, where it behaves like the header control it replaces, and
-        only the *count* and the bulk action are conditional.
+      {/*
+        The selection bar, only once a row is ticked (#5577), as Gmail's and
+        Linear's bulk bars appear: the select-all for the page is its count,
+        so a member who never selects sees no bulk controls at all. A flush
+        neutral strip (`--popover`, `foundations.md` §6: a count is not an
+        action). Unticking it, Clear and a successful Apply empty the
+        selection and take the bar away, so focus goes to the first row's
+        checkbox rather than dropping to the page (`listRef`, below).
       */}
       {selectedCount > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-popover px-2 py-1.5">
-          <p className="text-caption font-semibold text-foreground">
+          <label className="flex w-fit cursor-pointer items-center gap-2 text-caption font-semibold text-foreground">
+            <span className={dashboardCheckboxHitAreaClassName}>
+              <input
+                type="checkbox"
+                aria-label="Select all members on this page"
+                className={dashboardTableCheckboxClassName}
+                checked={allPageSelected}
+                onChange={(event) => {
+                  if (event.target.checked) {
+                    setSelectedMemberIds((prev) => [
+                      ...new Set([...prev, ...pageMemberIds]),
+                    ]);
+                    return;
+                  }
+                  setSelectedMemberIds((prev) =>
+                    prev.filter((id) => !pageMemberIds.includes(id)),
+                  );
+                }}
+              />
+            </span>
             {selectedCount} selected
-          </p>
+          </label>
           <div className="flex flex-wrap items-center gap-2 @md:ml-auto">
             <FilterChip
               label="Assign role"
@@ -1390,268 +1408,212 @@ export function MembersDirectory() {
               )}
             </p>
           ) : null}
-          {/*
-            The list header, which is all that survives of the deleted
-            `<thead>`: no column labels (a flush list has no columns to label)
-            and no sort buttons (one sort chip in the toolbar replaced four),
-            but the select-all stays, permanently rendered.
+          <ul ref={listRef} role="list" className={denseListClassName}>
+            {pageMembers.map((member, index) => {
+              const id = memberId(member);
+              const previous = pageMembers[index - 1];
+              const previousRank = previous ? factsOf(previous).rank : null;
+              const {
+                name,
+                roleName,
+                joined,
+                className,
+                figure,
+                rank,
+                tied,
+                standing,
+                isViewer,
+                ownStanding,
+                status,
+                customLine,
+                reach,
+                reachText,
+                reachNote,
+                label,
+              } = factsOf(member);
+              const selected = selectedMemberIds.includes(id);
+              return (
+                <li
+                  key={id}
+                  className={cn(
+                    "flex min-h-control-list-row items-center gap-1 pointer-coarse:min-h-11",
+                    // Fill means state, never striping. `--popover` is what
+                    // `TableRow` paints for `data-state="selected"`: neutral
+                    // since 2026-11-05 (`foundations.md` §6), a step under the
+                    // `--card-hover` hover so a control inside the row still
+                    // lifts, with the checked box and the "N selected" bar
+                    // carrying the selection.
+                    selected && "bg-popover",
+                    !selected && ownStanding && ADDRESSED_ROW,
+                  )}
+                >
+                  <label
+                    className={`${dashboardCheckboxHitAreaClassName} shrink-0`}
+                  >
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${name}`}
+                      className={dashboardTableCheckboxClassName}
+                      checked={selected}
+                      onChange={(event) =>
+                        toggleMember(id, event.target.checked)
+                      }
+                    />
+                  </label>
+                  {/*
+                The row is the control. `4a`'s note is "Click a row →
+                profile popover with Message", and the trailing "View
+                details" Secondary button this replaces was a 44px control
+                inside a row the lane pulled down to 36, so it would have
+                set the row's height on its own.
 
-            It is here rather than in the selection bar because a control must
-            not be conditioned on its own output. Inside the bar it could not be
-            reached until a row had been ticked individually, and unticking it
-            emptied the selection, which unmounted the bar around the checkbox
-            that had focus. Here it behaves exactly as the `<th>` checkbox did.
-          */}
-          <label className="flex w-fit min-h-control-list-row cursor-pointer items-center gap-2 text-caption text-muted pointer-coarse:min-h-11">
-            <span className={dashboardCheckboxHitAreaClassName}>
-              <input
-                type="checkbox"
-                aria-label="Select all members on this page"
-                className={dashboardTableCheckboxClassName}
-                checked={allPageSelected}
-                onChange={(event) => {
-                  if (event.target.checked) {
-                    setSelectedMemberIds((prev) => [
-                      ...new Set([...prev, ...pageMemberIds]),
-                    ]);
-                    return;
-                  }
-                  setSelectedMemberIds((prev) =>
-                    prev.filter((id) => !pageMemberIds.includes(id)),
-                  );
-                }}
-              />
-            </span>
-            Select all on this page
-          </label>
-          {layout === "grid" ? (
-            <MemberGrid
-              members={pageMembers}
-              idOf={memberId}
-              factsOf={factsOf}
-              selectedIds={selectedMemberIds}
-              onToggle={toggleMember}
-              onOpen={(member, opener) => openMember(member, opener, "right")}
-              avatarTintFor={avatarTintFor}
-            />
-          ) : (
-            <ul role="list" className={denseListClassName}>
-              {pageMembers.map((member, index) => {
-                const id = memberId(member);
-                const previous = pageMembers[index - 1];
-                const previousRank = previous ? factsOf(previous).rank : null;
-                const {
-                  name,
-                  roleName,
-                  joined,
-                  className,
-                  figure,
-                  rank,
-                  tied,
-                  standing,
-                  isViewer,
-                  ownStanding,
-                  status,
-                  customLine,
-                  reach,
-                  reachText,
-                  reachNote,
-                  label,
-                } = factsOf(member);
-                const selected = selectedMemberIds.includes(id);
-                return (
-                  <li
-                    key={id}
+                `aria-label` rather than the assembled subtree, and the reason
+                is **ordering**, not the presence dot: the dot is `aria-hidden`
+                now that `AvatarPresenceDot` has no labelled variant, so it
+                contributes nothing to this button's name. An assembled name
+                would read the row's own visual order and change shape with the
+                layout, where the label states the same facts in a fixed order
+                with the status last, and adds the status the dot conveys only
+                in colour. It must keep restating every fact the row shows: an
+                `aria-label` overrides the whole subtree, so anything left out
+                of it is dropped from the accessible name even though it is on
+                screen.
+
+                `FOCUS_RING_OFFSET`, not `FOCUS_RING`: the row carries no
+                border, and `FOCUS_RING`'s indicator is the border swap.
+              */}
+                  <button
+                    type="button"
+                    onClick={(event) => openMember(member, event.currentTarget)}
+                    aria-label={label}
                     className={cn(
-                      "flex min-h-control-list-row items-center gap-1 pointer-coarse:min-h-11",
-                      // Fill means state, never striping. `--popover` is what
-                      // `TableRow` paints for `data-state="selected"`: neutral
-                      // since 2026-11-05 (`foundations.md` §6), a step under the
-                      // `--card-hover` hover so a control inside the row still
-                      // lifts, with the checked box and the "N selected" bar
-                      // carrying the selection.
-                      selected && "bg-popover",
-                      !selected && ownStanding && ADDRESSED_ROW,
+                      "flex min-h-control-list-row min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-1 text-left transition-colors",
+                      "pointer-coarse:min-h-11",
+                      /*
+                      Hover only while NOT selected. The selected fill lives
+                      on the `<li>` and this button is `flex-1`, so a hover
+                      here would paint across everything right of the
+                      checkbox and the selected row would stop reading as
+                      one row.
+                    */
+                      !selected &&
+                        !ownStanding &&
+                        "hover:bg-card-hover hover:text-foreground",
+                      FOCUS_RING_OFFSET,
                     )}
                   >
-                    <label
-                      className={`${dashboardCheckboxHitAreaClassName} shrink-0`}
-                    >
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${name}`}
-                        className={dashboardTableCheckboxClassName}
-                        checked={selected}
-                        onChange={(event) =>
-                          toggleMember(id, event.target.checked)
-                        }
-                      />
-                    </label>
+                    {/* The member's place leads the row on a standing, drawn
+                        once for a tie: the first of them carries "#3" and
+                        the rest leave it blank, as a golf or Strava board
+                        does, so eleven members on 0 never read as eleven
+                        "#3"s (#5579). Each still says it to a screen reader. */}
+                    {standing ? (
+                      <span className="w-8 shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
+                        {drawsRank(rank, previousRank) ? `#${rank}` : null}
+                      </span>
+                    ) : null}
+                    <div className="relative shrink-0">
+                      <Avatar className="h-6 w-6">
+                        {member.avatar_url ? (
+                          <AvatarImage src={member.avatar_url} alt="" />
+                        ) : null}
+                        <AvatarFallback
+                          className="text-[9px]"
+                          tint={
+                            typeof member.user_id === "string"
+                              ? avatarTintFor(member.user_id)
+                              : null
+                          }
+                        >
+                          {initials(name)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <AvatarPresenceDot status={status} />
+                    </div>
                     {/*
-                  The row is the control. `4a`'s note is "Click a row →
-                  profile popover with Message", and the trailing "View
-                  details" Secondary button this replaces was a 44px control
-                  inside a row the lane pulled down to 36, so it would have
-                  set the row's height on its own.
-
-                  `aria-label` rather than the assembled subtree, and the reason
-                  is **ordering**, not the presence dot: the dot is `aria-hidden`
-                  now that `AvatarPresenceDot` has no labelled variant, so it
-                  contributes nothing to this button's name. An assembled name
-                  would read the row's own visual order and change shape with the
-                  layout, where the label states the same facts in a fixed order
-                  with the status last, and adds the status the dot conveys only
-                  in colour. It must keep restating every fact the row shows: an
-                  `aria-label` overrides the whole subtree, so anything left out
-                  of it is dropped from the accessible name even though it is on
-                  screen.
-
-                  `FOCUS_RING_OFFSET`, not `FOCUS_RING`: the row carries no
-                  border, and `FOCUS_RING`'s indicator is the border swap.
-                */}
-                    <button
-                      type="button"
-                      onClick={(event) =>
-                        openMember(member, event.currentTarget)
-                      }
-                      aria-label={label}
-                      className={cn(
-                        "flex min-h-control-list-row min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-1 text-left transition-colors",
-                        "pointer-coarse:min-h-11",
-                        /*
-                        Hover only while NOT selected. The selected fill lives
-                        on the `<li>` and this button is `flex-1`, so a hover
-                        here would paint across everything right of the
-                        checkbox and the selected row would stop reading as
-                        one row.
-                      */
-                        !selected &&
-                          !ownStanding &&
-                          "hover:bg-card-hover hover:text-foreground",
-                        FOCUS_RING_OFFSET,
-                      )}
-                    >
-                      {/* The member's place leads the row on a standing, drawn
-                          once for a tie: the first of them carries "#3" and
-                          the rest leave it blank, as a golf or Strava board
-                          does, so eleven members on 0 never read as eleven
-                          "#3"s (#5579). Each still says it to a screen reader. */}
-                      {standing ? (
-                        <span className="w-8 shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
-                          {drawsRank(rank, previousRank) ? `#${rank}` : null}
-                        </span>
-                      ) : null}
-                      <div className="relative shrink-0">
-                        <Avatar className="h-6 w-6">
-                          {member.avatar_url ? (
-                            <AvatarImage src={member.avatar_url} alt="" />
-                          ) : null}
-                          <AvatarFallback
-                            className="text-[9px]"
-                            tint={
-                              typeof member.user_id === "string"
-                                ? avatarTintFor(member.user_id)
-                                : null
-                            }
-                          >
-                            {initials(name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <AvatarPresenceDot status={status} />
-                      </div>
+                    Name over meta below the page's `@xl` (576px), side by side above it — the
+                    stacking shape lane 4's document row uses. An earlier
+                    draft hid the meta line outright on a phone (`hidden
+                    sm:block`), which puts the role, join date and email in no
+                    form at all at the 375px floor this repo measures:
+                    `display:none` takes them out of the accessibility tree
+                    too, so the row's own `aria-label` was the only place they
+                    survived.
+                  */}
+                    <span className="flex min-w-0 flex-1 flex-col @xl:flex-row @xl:items-center @xl:gap-3">
                       {/*
-                      Name over meta below the page's `@xl` (576px), side by side above it — the
-                      stacking shape lane 4's document row uses. An earlier
-                      draft hid the meta line outright on a phone (`hidden
-                      sm:block`), which puts the role, join date and email in no
-                      form at all at the 375px floor this repo measures:
-                      `display:none` takes them out of the accessibility tree
-                      too, so the row's own `aria-label` was the only place they
-                      survived.
+                      The custom status line (#3845) stacks under the name in
+                      both layouts, one muted caption line that truncates.
                     */}
-                      <span className="flex min-w-0 flex-1 flex-col @xl:flex-row @xl:items-center @xl:gap-3">
-                        {/*
-                        The custom status line (#3845) stacks under the name in
-                        both layouts, one muted caption line that truncates.
-                      */}
-                        <span className="flex min-w-0 flex-col @xl:flex-1">
-                          <span className="flex min-w-0 items-center gap-2">
-                            <span className="min-w-0 truncate text-sm font-semibold">
-                              {name}
-                            </span>
-                            {/* Your own row on a standing, so your place is
-                                found at a glance (Strava's and Duolingo's
-                                boards mark it the same way). */}
-                            {isViewer && standing ? (
-                              <Badge variant="outline" className="shrink-0">
-                                You
-                              </Badge>
-                            ) : null}
+                      <span className="flex min-w-0 flex-col @xl:flex-1">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className="min-w-0 truncate text-sm font-semibold">
+                            {name}
                           </span>
-                          <CustomStatusLine line={customLine} />
+                          {/* Your own row on a standing, so your place is
+                              found at a glance (Strava's and Duolingo's
+                              boards mark it the same way). */}
+                          {isViewer && standing ? (
+                            <Badge variant="outline" className="shrink-0">
+                              You
+                            </Badge>
+                          ) : null}
                         </span>
-                        {/*
-                        One meta line, `·`-joined, bounded fields first and the
-                        free-text one last — lane 4's ordering rule, for the
-                        same reason: this line truncates, so whatever leads it
-                        is what survives a narrow row, and an email is the field
-                        that can run long.
-                      */}
-                        <span className="min-w-0 truncate text-caption text-muted @xl:flex-1">
-                          {[
-                            roleName,
-                            className,
-                            joined,
-                            reachNote,
-                            member.email,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
+                        <CustomStatusLine line={customLine} />
                       </span>
                       {/*
-                        The Phone app filter's answer for this member, in
-                        words, only while that filter is set. "Off" takes the
-                        warning tone so the ones to chase stand out; the rest
-                        stay muted.
-                      */}
-                      {reach && reachText ? (
-                        <span
-                          className={cn(
-                            "shrink-0 text-caption",
-                            reach.state === "off"
-                              ? "text-warning"
-                              : "text-muted",
-                          )}
-                        >
-                          {reachText}
-                        </span>
-                      ) : null}
-                      {figure ? (
-                        <span
-                          className={cn(
-                            "shrink-0 text-caption tabular-nums",
-                            // The number is the point of a standing; under
-                            // any other sort it is one more muted fact.
-                            standing && rank !== null
-                              ? "font-semibold text-foreground"
-                              : "text-muted",
-                          )}
-                        >
-                          {figure}
-                          {/* The tie once, on the row that carries its
-                              place (#5579). */}
-                          {drawsRank(rank, previousRank) && tieWords(tied)
-                            ? ` · ${tieWords(tied)}`
-                            : null}
-                        </span>
-                      ) : null}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+                      One meta line, `·`-joined, bounded fields first and the
+                      free-text one last — lane 4's ordering rule, for the
+                      same reason: this line truncates, so whatever leads it
+                      is what survives a narrow row, and an email is the field
+                      that can run long.
+                    */}
+                      <span className="min-w-0 truncate text-caption text-muted @xl:flex-1">
+                        {[roleName, className, joined, reachNote, member.email]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </span>
+                    {/*
+                      The Phone app filter's answer for this member, in
+                      words, only while that filter is set. "Off" takes the
+                      warning tone so the ones to chase stand out; the rest
+                      stay muted.
+                    */}
+                    {reach && reachText ? (
+                      <span
+                        className={cn(
+                          "shrink-0 text-caption",
+                          reach.state === "off" ? "text-warning" : "text-muted",
+                        )}
+                      >
+                        {reachText}
+                      </span>
+                    ) : null}
+                    {figure ? (
+                      <span
+                        className={cn(
+                          "shrink-0 text-caption tabular-nums",
+                          // The number is the point of a standing; under
+                          // any other sort it is one more muted fact.
+                          standing && rank !== null
+                            ? "font-semibold text-foreground"
+                            : "text-muted",
+                        )}
+                      >
+                        {figure}
+                        {/* The tie once, on the row that carries its
+                            place (#5579). */}
+                        {drawsRank(rank, previousRank) && tieWords(tied)
+                          ? ` · ${tieWords(tied)}`
+                          : null}
+                      </span>
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
 
           {pageCount > 1 ? (
             <div className="flex items-center justify-between gap-2 text-caption">

@@ -163,6 +163,7 @@ describe('Chapter agent tools', () => {
 const READS = new Set([
   'attendance.getAttendance',
   'audience.options',
+  'audience.memberNames',
   'attendance.getMyAttendance',
   'attendance.getMyAttendanceForEvents',
   'backwork.findByChapter',

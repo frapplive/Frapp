@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
-import { fetchAllPages } from '../supabase.utils';
+import { fetchAllPages, fetchCountedPages } from '../supabase.utils';
 import type {
   FrappSupabaseClient,
   TablesInsert,
@@ -55,14 +55,34 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     );
   }
 
+  /**
+   * Paged (#6269): PostgREST caps a response at 1000 rows with no error, and
+   * DMs and group DMs are channels too, so a chapter with many members passes
+   * that sooner than its channel list suggests; an unpaged read dropped the
+   * newest channels from the list and bootstrap. `id` breaks a `created_at`
+   * tie, so the order is total and tied rows don't repeat or skip at a page
+   * boundary.
+   *
+   * Counted, so a chapter under one page stays one request on this hot path
+   * (bootstrap, `GET /v1/channels`) with no empty page after. A read of
+   * several pages is offset paging, so a channel deleted ahead of the window
+   * between two pages shifts it and one live channel is missed until the next
+   * load. That needs more than 1000 channels and a delete inside the gap, and
+   * `fetchAllById`, which avoids it, costs every chapter an empty page.
+   */
   private async findByChapterQuery(chapterId: string): Promise<ChatChannel[]> {
-    const { data, error } = await this.supabase
-      .from('chat_channels')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .order('created_at', { ascending: true });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('chat_channels')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .eq('chapter_id', chapterId)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
+    return rows;
   }
 
   async findRoleGates(
@@ -93,9 +113,9 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     // Inside a bootstrap that is already reading the chapter's whole list (its
     // `channels` section), pick these rows out of it: a read saved for each
     // section that resolves ids (unread counts, pins, bookmarks; #5755). That
-    // list is one unpaged read, so PostgREST's row cap can leave a channel
-    // out of it, and it can fail: any id it didn't answer is read here as
-    // before, so this answer never depends on either.
+    // list can fail, and a channel created after it was read is missing from
+    // it: any id it didn't answer is read here as before, so this answer
+    // never depends on either.
     if (hasSharedRead(channelsByChapterKey(chapterId))) {
       const listed = await this.findByChapter(chapterId).catch(() => null);
       if (listed) {

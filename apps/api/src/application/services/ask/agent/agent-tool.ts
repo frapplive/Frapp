@@ -160,7 +160,7 @@ export interface AgentReadTool<Args = unknown> extends AgentToolSpec {
    * sensible default. The loop turns it into the JSON schema the model sees.
    */
   readonly input: z.ZodType<Args>;
-  /** The line under a working turn while this runs: "Searching messages". */
+  /** The read's words on the wire while it runs ("Searching messages"); clients since #6287 show "Thinking" instead. */
   readonly reading: string;
   run(args: Args, context: AgentToolContext): Promise<AgentToolResult>;
 }
@@ -205,7 +205,7 @@ export interface AgentProposeResult {
 export interface AgentProposeTool<Args = unknown> extends AgentToolSpec {
   readonly effect: 'propose';
   readonly input: z.ZodType<Args>;
-  /** The line under a working turn while the card is worked out. */
+  /** The words on the wire while the card is worked out; clients since #6287 show "Thinking" instead. */
   readonly reading: string;
   propose(args: Args, context: AgentToolContext): Promise<AgentProposeResult>;
 }

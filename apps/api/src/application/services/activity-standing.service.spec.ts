@@ -59,6 +59,7 @@ const attendance = (
   check_in_time: null,
   excuse_reason: null,
   marked_by: null,
+  checked_in_by: null,
   created_at: at(-DAY),
 });
 

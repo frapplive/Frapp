@@ -50,7 +50,6 @@ const EXEC_BOARD = [
   'chapter-config:view',
   'events:delete',
   'events:update',
-  'groups:manage',
   'meetings:record',
   'members:timeout',
   'polls:view_all',
@@ -99,7 +98,6 @@ describe('DEFAULT_SYSTEM_ROLES permissions', () => {
       'announcements:post',
       'channels:create',
       'channels:manage',
-      'groups:manage',
       // Chat timeouts (#6006): whoever manages channels.
       'members:timeout',
       // Reading recruitment notes (#5924).

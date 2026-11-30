@@ -29,6 +29,10 @@ export interface SweepUpcomingEventRow {
   required_role_ids: string[] | null;
   optional_role_ids: string[] | null;
   excluded_role_ids: string[] | null;
+  /** People one by one (#6304); optional so older fixtures type-check. */
+  required_user_ids?: string[];
+  optional_user_ids?: string[];
+  excluded_user_ids?: string[];
   others_invited: boolean | null;
 }
 

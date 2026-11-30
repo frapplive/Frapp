@@ -53,6 +53,8 @@ export interface MemberDetail {
   birthday: string | null;
   /** Their graduation year, the value the officer's editor opens on. */
   graduationYear: number | null;
+  /** Their major as they wrote it, or `null`; the About row shows it. */
+  major: string | null;
   bio: string | null;
   /**
    * e.g. `"Economics · Acme Inc. · Chicago · '27"`, or `null` when nothing is
@@ -115,6 +117,7 @@ export function selectMemberDetail(data: unknown): MemberDetail | null {
       num(data, "birthday_day"),
     ),
     graduationYear: num(data, "graduation_year"),
+    major: str(data, "major"),
     bio: str(data, "bio"),
     meta: metaLine([
       str(data, "major"),

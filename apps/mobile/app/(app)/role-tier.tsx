@@ -37,7 +37,7 @@ import {
 import { ErrorState, SkeletonRegion } from "@/components/state-block";
 import { Toggle } from "@/components/toggle";
 import { PermissionToggleList } from "@/components/roles/permission-toggle-list";
-import { ColorDot } from "@/components/roles/groups-section";
+import { ColorDot } from "@/components/roles/color-dot";
 import { SavedTextField } from "@/components/settings/saved-text-field";
 import { describeError } from "@/lib/roles/save-error";
 import { confirmAlert } from "@/lib/minutes/meetings-on";
@@ -100,7 +100,7 @@ export default function RoleTierScreen() {
   const visibility = useRolesVisibility();
 
   // A web link opens this screen from a message (#6049), so it checks what
-  // Roles and groups' list checks before drawing the tier list.
+  // Roles' list checks before drawing the tier list.
   if (visibility === "hidden") {
     return (
       <ScreenShell back={BACK_TO_ROLES} title={words.Singular}>

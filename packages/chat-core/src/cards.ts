@@ -124,6 +124,10 @@ function presentRoleFields(
   if (roles.required_role_ids) out.required_role_ids = roles.required_role_ids;
   if (roles.optional_role_ids) out.optional_role_ids = roles.optional_role_ids;
   if (roles.excluded_role_ids) out.excluded_role_ids = roles.excluded_role_ids;
+  // People one by one (#6304), so a card names who it requires by name too.
+  if (roles.required_user_ids) out.required_user_ids = roles.required_user_ids;
+  if (roles.optional_user_ids) out.optional_user_ids = roles.optional_user_ids;
+  if (roles.excluded_user_ids) out.excluded_user_ids = roles.excluded_user_ids;
   if (roles.others_invited !== null) out.others_invited = roles.others_invited;
   return out;
 }

@@ -3,8 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { chapterSubscription } from "@/tests/chapter-subscription";
 
-const { mockCurrentChapter } = vi.hoisted(() => ({
+const { mockCurrentChapter, mockTick } = vi.hoisted(() => ({
   mockCurrentChapter: vi.fn(),
+  mockTick: vi.fn(),
 }));
 
 const MEMBERS = [
@@ -43,6 +44,7 @@ vi.mock("@repo/hooks", async () => {
       isError: false,
     }),
     useMembers: () => ({ data: MEMBERS, isPending: false, isError: false }),
+    useTickEventRosterRow: () => mockTick,
   });
 });
 
@@ -229,6 +231,60 @@ describe("AttendancePanel subscription gating", () => {
     expect(autoAbsentButton()).toBeEnabled();
     expect(rowStatusSelect()).toBeEnabled();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
+describe("AttendancePanel roll call (#6288)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockTick.mockResolvedValue(undefined);
+  });
+
+  const tickFor = (name: RegExp) => screen.getByRole("checkbox", { name });
+
+  it("ticks someone not here yet, and shows it at once", async () => {
+    chapter.active();
+    render(<AttendancePanel eventId="evt-1" phase="live" viewerId="me" />);
+
+    expect(tickFor(/ben cole/i)).not.toBeChecked();
+    await userEvent.click(tickFor(/ben cole/i));
+    expect(mockTick).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "u-2" }),
+      true,
+    );
+    expect(tickFor(/ben cole/i)).toBeChecked();
+    expect(screen.getByText("2 of 2 checked in")).toBeInTheDocument();
+  });
+
+  it("shows a member's own check-in ticked, but leaves it to the status menu", () => {
+    chapter.active();
+    render(<AttendancePanel eventId="evt-1" phase="live" viewerId="me" />);
+
+    expect(tickFor(/alice adams/i)).toBeChecked();
+    expect(tickFor(/alice adams/i)).toBeDisabled();
+  });
+
+  it("never offers the viewer their own row", () => {
+    chapter.active();
+    render(<AttendancePanel eventId="evt-1" phase="live" viewerId="u-2" />);
+
+    expect(tickFor(/ben cole/i)).toBeDisabled();
+  });
+
+  it("puts a refused tick back", async () => {
+    chapter.active();
+    mockTick.mockRejectedValue(new Error("Check-in has closed."));
+    render(<AttendancePanel eventId="evt-1" phase="live" viewerId="me" />);
+
+    await userEvent.click(tickFor(/ben cole/i));
+    expect(tickFor(/ben cole/i)).not.toBeChecked();
+  });
+
+  it("is gated with the status write", () => {
+    chapter.incomplete();
+    render(<AttendancePanel eventId="evt-1" phase="live" viewerId="me" />);
+
+    expect(tickFor(/ben cole/i)).toBeDisabled();
   });
 });
 

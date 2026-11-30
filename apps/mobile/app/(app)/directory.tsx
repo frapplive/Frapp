@@ -59,7 +59,8 @@ import {
   PinnedBackRow,
   pinnedBackClearance,
 } from "@/components/back-row";
-import { Chip, FilterChips, SearchField } from "@/components/filter-chips";
+import { Chip, SearchField } from "@/components/filter-chips";
+import { ViewLabels } from "@/components/view-labels";
 import {
   CREATE_BUTTON_SIZE,
   FloatingCreateButton,
@@ -104,7 +105,6 @@ import {
   selectActives,
   selectDirectoryRows,
 } from "@/lib/more/directory";
-import { records, str } from "@/lib/more/narrow";
 import {
   classNamesById,
   usePledgeClassTerms,
@@ -137,12 +137,15 @@ import { useIsCouncil, useServesChapterFeatures } from "@/lib/tenant-kind";
  * as iOS Contacts and Slack's member directory push a person's page (#5568,
  * Paul 2026-11-19). It was a full-height bottom sheet until then.
  *
- * ## One layout, quiet chips (#5568)
+ * ## One layout, two views, members first (#5568, #5577)
  *
  * Rows only: the List | Grid round (#4175) came out with Paul's ban on view
- * switchers (`spec/ui/design-system/README.md` § 2, 2026-11-17). The chips
- * above the list draw their quiet selected state, so the colour on the
- * screen is the members' own (their faces and initials), not the filter.
+ * switchers (`spec/ui/design-system/README.md` § 2, 2026-11-17). Actives and
+ * Alumni are the screen's views, plain words beside the title (`ViewLabels`,
+ * as `ScreenShell` seats them and web's header does), and the search shares
+ * its line with the one Filters chip, so two lines sit over the first member.
+ * The chip draws its quiet selected state, so the colour on the screen is the
+ * members' own (their faces and initials), not the filter.
  *
  * ## `useMembers()` here is not the over-fetch #986 objected to
  *
@@ -177,7 +180,7 @@ import { useIsCouncil, useServesChapterFeatures } from "@/lib/tenant-kind";
  *
  * ## Actives filters (#3971, #5739)
  *
- * The Actives tab's chip row carries one Filters chip that opens the phone's
+ * The Actives view's search line carries one Filters chip that opens the phone's
  * one `FilterSheet` with web's Directory rows in web's order: Role, Group,
  * Graduation year, the chapter's pledge class, Status, Phone app, then Sort
  * and a standing's Period, filtered by web's rules
@@ -190,6 +193,12 @@ import { useIsCouncil, useServesChapterFeatures } from "@/lib/tenant-kind";
  * looks across both lists.
  */
 type Tab = "actives" | "alumni";
+
+/** The screen's two views, in web's words and order (#5577). */
+const DIRECTORY_VIEWS = [
+  { value: "actives", label: "Actives" },
+  { value: "alumni", label: "Alumni" },
+] as const satisfies readonly { value: Tab; label: string }[];
 
 /** The Actives list's orders: by name, fraternal order, or a standing. */
 type DirectorySort = "name" | "order" | "points" | "service";
@@ -607,33 +616,32 @@ export default function DirectoryScreen() {
           isViewer: userId === viewerUserId,
         }
       : undefined;
-  // Counted, not selected: `selectDirectoryRows` maps and sorts, and sorting to
-  // read a `.length` would run a full `localeCompare` sort over both lists on
-  // every keystroke. `null` until the query succeeds, so a populated tab never
-  // advertises "· 0" while it loads.
-  const activesCount = useMemo(
-    () => (membersQuery.isSuccess ? countMembers(actives) : null),
-    [membersQuery.isSuccess, actives],
-  );
-  // `null` (no count shown, per the comment above) while filters are active:
-  // the chip's job is reporting the chapter's total alumni, and once a filter
-  // narrows `alumniQuery` that total isn't what it's counting any more — a
-  // stale filtered number would misread as the real total once the officer
-  // switches back to the Actives tab without clearing it.
-  const alumniCount = useMemo(
-    () =>
-      alumniQuery.isSuccess && !hasAlumniFilters
-        ? countMembers(alumniQuery.data)
-        : null,
-    [alumniQuery.isSuccess, alumniQuery.data, hasAlumniFilters],
-  );
-
   const header = (
     <View style={[styles.header, { paddingTop: pinnedBackClearance(tokens) }]}>
       <View style={styles.titleRow}>
-        <Text accessibilityRole="header" style={styles.title}>
-          Directory
-        </Text>
+        {/* Actives and Alumni are the screen's views, plain words beside the
+            title as `ScreenShell`'s `views` draws them and web's header does
+            (#5577). Hidden while a search looks across both lists. */}
+        <View style={styles.titleAndViews}>
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            style={styles.title}
+          >
+            Directory
+          </Text>
+          {council || isSearching ? null : (
+            <>
+              <View style={styles.viewsRule} />
+              <ViewLabels
+                accessibilityLabel="Which members"
+                options={DIRECTORY_VIEWS}
+                value={tab}
+                onChange={setTab}
+              />
+            </>
+          )}
+        </View>
         <View style={styles.titleActions}>
           {/* Add roles (#4958): placement provisional, pending Paul. */}
           {pickable.roles.length > 0 ? (
@@ -650,73 +658,60 @@ export default function DirectoryScreen() {
         </View>
       </View>
 
-      <SearchField
-        value={query}
-        onChangeText={setQuery}
-        // "Search members", web's word: `GET /v1/members/search` matches
-        // more than the name, so "by name" undersold it (#4137).
-        placeholder="Search members"
-        accessibilityLabel="Search the directory"
-        searchGlyph
-      />
-
-      {isSearching ? null : (
-        <FilterChips
-          accessibilityLabel="Actives or alumni"
-          scroll
-          quiet
-          selected={tab}
-          onSelect={(value) => setTab((value as Tab) ?? "actives")}
-          chips={
-            council
-              ? []
-              : [
-                  { value: "actives", label: "Actives", count: activesCount },
-                  { value: "alumni", label: "Alumni", count: alumniCount },
-                ]
-          }
-          trailing={
-            tab === "alumni" ? (
-              <Chip
-                accessibilityRole="button"
-                accessibilityState={{ expanded: filtersOpen }}
-                accessibilityLabel={
-                  alumniFilterCount > 0
-                    ? `Filters, ${alumniFilterCount} set`
-                    : "Filters"
-                }
-                label={
-                  alumniFilterCount > 0
-                    ? `Filters · ${alumniFilterCount}`
-                    : "Filters"
-                }
-                on={filtersOpen}
-                quiet
-                onPress={() => setFiltersOpen((open) => !open)}
-              />
-            ) : (
-              <Chip
-                accessibilityRole="button"
-                accessibilityState={{}}
-                accessibilityLabel={
-                  activesFilterCount > 0
-                    ? `Filters, ${activesFilterCount} set`
-                    : "Filters"
-                }
-                accessibilityHint="Narrows the actives and changes their order."
-                label={
-                  activesFilterCount > 0
-                    ? `Filters · ${activesFilterCount}`
-                    : "Filters"
-                }
-                on={activesFilterCount > 0}
-                quiet
-                onPress={() => activesFilterSheetRef.current?.present()}
-              />
-            )
-          }
-        />
-      )}
+      {/* One line: the search, then the one Filters chip (#5577), as web's
+          header keeps its search and Filter button together. A search looks
+          across both lists, so the chip steps aside while one is typed. */}
+      <View style={styles.searchLine}>
+        <View style={styles.searchField}>
+          <SearchField
+            value={query}
+            onChangeText={setQuery}
+            // "Search members", web's word: `GET /v1/members/search` matches
+            // more than the name, so "by name" undersold it (#4137).
+            placeholder="Search members"
+            accessibilityLabel="Search the directory"
+            searchGlyph
+          />
+        </View>
+        {isSearching ? null : tab === "alumni" ? (
+          <Chip
+            accessibilityRole="button"
+            accessibilityState={{ expanded: filtersOpen }}
+            accessibilityLabel={
+              alumniFilterCount > 0
+                ? `Filters, ${alumniFilterCount} set`
+                : "Filters"
+            }
+            label={
+              alumniFilterCount > 0
+                ? `Filters · ${alumniFilterCount}`
+                : "Filters"
+            }
+            on={filtersOpen}
+            quiet
+            onPress={() => setFiltersOpen((open) => !open)}
+          />
+        ) : (
+          <Chip
+            accessibilityRole="button"
+            accessibilityState={{}}
+            accessibilityLabel={
+              activesFilterCount > 0
+                ? `Filters, ${activesFilterCount} set`
+                : "Filters"
+            }
+            accessibilityHint="Narrows the actives and changes their order."
+            label={
+              activesFilterCount > 0
+                ? `Filters · ${activesFilterCount}`
+                : "Filters"
+            }
+            on={activesFilterCount > 0}
+            quiet
+            onPress={() => activesFilterSheetRef.current?.present()}
+          />
+        )}
+      </View>
 
       {isSearching || tab !== "actives" ? null : (
         <ActiveFilterChips filters={activesFilters} />
@@ -1135,11 +1130,6 @@ function countSetFilters(filters: Record<string, string | undefined>): number {
   return Object.values(filters).filter(Boolean).length;
 }
 
-/** Rows the directory would draw, without the map-and-sort of a full select. */
-function countMembers(data: unknown): number {
-  return records(data).filter((row) => str(row, "user_id")).length;
-}
-
 /** The member row's avatar, which its skeleton draws at the same size. */
 const AVATAR_SIZE = 40;
 
@@ -1248,6 +1238,30 @@ function createStyles(tokens: SignetTokens) {
       alignItems: "center",
       justifyContent: "space-between",
       gap: tokens.spacing.md,
+    },
+    // The title and its views on one baseline: the title gives way (it
+    // truncates), the views never wrap, as `ScreenShell` lays them out.
+    titleAndViews: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "baseline",
+    },
+    // `ScreenShell`'s rule between a title and its views, which that frozen
+    // file keeps to itself: on the title's baseline, its cap height tall.
+    viewsRule: {
+      width: StyleSheet.hairlineWidth,
+      height: 18,
+      marginLeft: tokens.spacing.md,
+      marginRight: tokens.spacing.xs,
+      backgroundColor: tokens.color.border.hairline,
+    },
+    searchLine: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: tokens.spacing.sm,
+    },
+    searchField: {
+      flex: 1,
     },
     titleActions: {
       flexDirection: "row",

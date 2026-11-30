@@ -801,7 +801,9 @@ describe("AskSheet", () => {
       act(() => byLabel(tree, ACT_COPY.open_activity)[0].props.onPress());
       expect(modal.dismiss).toHaveBeenCalled();
       // Activity is a tab: the sheet goes back to it, never stacks it.
-      expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith("/activity");
+      expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith(
+        "/activity",
+      );
       act(() => sheet(tree).props.onDismiss());
       expect(onClosed).toHaveBeenLastCalledWith(true);
     });
@@ -983,7 +985,7 @@ describe("sending with the keyboard up (#5426)", () => {
     question,
     phase: "working",
     step: "searching",
-    // The search, working: the first step of the turn's list (#5427).
+    // The search, working: the first step of the turn (#5427).
     steps: askStepsOn([], { v: 1, type: "status", step: "searching" }),
     answer: null,
   });
@@ -1023,7 +1025,7 @@ describe("sending with the keyboard up (#5426)", () => {
 
     const text = screenText(tree);
     expect(text).toContain("When is formal?");
-    expect(text).toContain(ASK_COPY.steps.searching);
+    expect(text).toContain(ASK_COPY.thinking);
     // Drawn where the window is, with the keyboard still up.
     expect(native().room).toBe(ROOM.keyboardUp);
     expect(onScreen(tree)).toBe(true);

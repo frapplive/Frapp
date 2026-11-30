@@ -106,6 +106,9 @@ const ATTENDANCE_ENTRIES_MAX = 100;
 const ATTENDANCE_KEY =
   /^(tier:)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ATTENDANCE_LINE_MAX = 300;
+/** A person an invite names one by one (#6304): a `users.id`. */
+const PERSON_KEY =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function statusOrNull(value: unknown): EventAttendanceStatus | null {
   return (EVENT_ATTENDANCE_STATUSES as readonly unknown[]).includes(value)
@@ -130,7 +133,21 @@ function attendanceOrNull(value: unknown): EventAttendanceDraft | null {
       }
     }
   }
-  return { everyone, roles };
+  // People named one by one (#6304), by `users.id`.
+  const people: Record<string, EventAttendanceStatus> = {};
+  if (
+    raw.people &&
+    typeof raw.people === 'object' &&
+    !Array.isArray(raw.people)
+  ) {
+    for (const [key, status] of Object.entries(
+      raw.people as Record<string, unknown>,
+    ).slice(0, ATTENDANCE_ENTRIES_MAX)) {
+      const read = statusOrNull(status);
+      if (read && PERSON_KEY.test(key)) people[key.toLowerCase()] = read;
+    }
+  }
+  return { everyone, roles, people };
 }
 
 function idOrNull(value: unknown): string | null {
@@ -218,6 +235,10 @@ const NEW_EVENT_CHANGE_FIELDS: ChangeFieldSpec = {
   required_role_ids: 'ids',
   optional_role_ids: 'ids',
   excluded_role_ids: 'ids',
+  // People named one by one (#6304).
+  required_user_ids: 'ids',
+  optional_user_ids: 'ids',
+  excluded_user_ids: 'ids',
   // Whether a member holding none of those roles is invited: "only these
   // roles" and "everyone, these roles required" list the same ids.
   others_invited: 'boolean',
@@ -245,6 +266,9 @@ export function newEventChangeView(payload: AiSuggestionPayload): ChangeView {
       required_role_ids: wire.required_role_ids,
       optional_role_ids: wire.optional_role_ids,
       excluded_role_ids: wire.excluded_role_ids,
+      required_user_ids: wire.required_user_ids,
+      optional_user_ids: wire.optional_user_ids,
+      excluded_user_ids: wire.excluded_user_ids,
       others_invited: wire.others_invited,
     };
   }
@@ -254,6 +278,9 @@ export function newEventChangeView(payload: AiSuggestionPayload): ChangeView {
     required_role_ids: payload.required_role_ids ?? null,
     optional_role_ids: payload.optional_role_ids ?? null,
     excluded_role_ids: payload.excluded_role_ids ?? null,
+    required_user_ids: [],
+    optional_user_ids: [],
+    excluded_user_ids: [],
     others_invited: eventOthersInvited({
       required_role_ids: idsOrNull(payload.required_role_ids),
       others_invited:
@@ -286,6 +313,9 @@ export function savedEventChangeView(event: Event): ChangeView {
     required_role_ids: event.required_role_ids,
     optional_role_ids: event.optional_role_ids,
     excluded_role_ids: event.excluded_role_ids,
+    required_user_ids: event.required_user_ids ?? [],
+    optional_user_ids: event.optional_user_ids ?? [],
+    excluded_user_ids: event.excluded_user_ids ?? [],
     others_invited: eventOthersInvited(event),
   };
 }
@@ -491,6 +521,9 @@ export class NewEventSuggestionKind implements AiSuggestionKindHandler {
             required_role_ids: wire.required_role_ids,
             optional_role_ids: wire.optional_role_ids,
             excluded_role_ids: wire.excluded_role_ids,
+            required_user_ids: wire.required_user_ids,
+            optional_user_ids: wire.optional_user_ids,
+            excluded_user_ids: wire.excluded_user_ids,
             // Always said: the server and its event service ship together.
             others_invited: wire.others_invited,
           }

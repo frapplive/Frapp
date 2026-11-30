@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useUpdateRole, useUpdateRoleTier } from "@repo/hooks";
 import {
@@ -24,10 +23,9 @@ import {
   ROLE_CANT_CHANGE_THESE,
   WHO_CAN_FOOTNOTE,
   WHO_CAN_ROLES_FOOTNOTE,
-  roleColorOrNull,
 } from "@repo/validation";
-import { SignetTokens } from "@repo/theme/signet";
 import { CloseGlyph, PlusGlyph } from "@/components/control-glyphs";
+import { ColorDot } from "@/components/roles/color-dot";
 import { IconButton } from "@/components/icon-button";
 import { InlineNote } from "@/components/inline-note";
 import {
@@ -173,7 +171,6 @@ export function WhoCanPermissionPage({
   note?: ReactNode;
 }) {
   const { tokens } = useFrappTheme();
-  const styles = createStyles(tokens);
   const data = useWhoCanData();
   const addSheet = useRef<BottomSheetModal>(null);
   const { tiers, editableRoles, reach, words, failure } = data;
@@ -268,20 +265,13 @@ export function WhoCanPermissionPage({
           <SectionHeader>Roles set apart</SectionHeader>
           <ListSection footnote={WHO_CAN_ROLES_FOOTNOTE}>
             {holders.roles.map((role) => {
-              const color = roleColorOrNull(role.color);
               const failed = failedOn(role.id);
               return (
                 <ListRow
                   key={role.id}
                   label={role.name}
-                  leading={
-                    <View
-                      style={[
-                        styles.dot,
-                        color ? { backgroundColor: color } : null,
-                      ]}
-                    />
-                  }
+                  // The role's own color, drawn as Roles draws it.
+                  leading={<ColorDot color={role.color} />}
                   description={failed}
                   descriptionTone="destructive"
                   trailing={
@@ -338,17 +328,4 @@ export function WhoCanPermissionPage({
       ) : null}
     </>
   );
-}
-
-function createStyles(tokens: SignetTokens) {
-  return StyleSheet.create({
-    // The role's own color, drawn as Roles and groups draws it beside a name.
-    dot: {
-      width: 10,
-      height: 10,
-      borderRadius: 5,
-      borderWidth: 1,
-      borderColor: tokens.color.border.input,
-    },
-  });
 }

@@ -15,7 +15,10 @@ import {
   blockListNotice,
 } from "@repo/chat-core/block-copy";
 import { tint, typeRole, useFrappTheme } from "@/lib/theme";
-import { type ChapterBranding, useChapterBranding } from "@/lib/chapter-branding";
+import {
+  type ChapterBranding,
+  useChapterBranding,
+} from "@/lib/chapter-branding";
 
 /**
  * The s05 thread's report on a block list it could not confirm

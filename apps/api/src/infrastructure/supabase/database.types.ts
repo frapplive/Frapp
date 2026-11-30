@@ -103,6 +103,7 @@ import type {
   MeetingDateReminder,
   MeetingDraft,
   MeetingLiveRecording,
+  MeetingMinutesFile,
   MeetingMinutesRequest,
   MeetingNextAgendaItem,
   MeetingNoMinutes,
@@ -318,6 +319,7 @@ export interface Database {
       meeting_date_reminders: TableDefinition<MeetingDateReminder>;
       meeting_drafts: TableDefinition<MeetingDraft>;
       meeting_live_recordings: TableDefinition<MeetingLiveRecording>;
+      meeting_minutes_files: TableDefinition<MeetingMinutesFile>;
       meeting_minutes_requests: TableDefinition<MeetingMinutesRequest>;
       meeting_next_agenda_items: TableDefinition<MeetingNextAgendaItem>;
       meeting_no_minutes: TableDefinition<MeetingNoMinutes>;
@@ -1566,6 +1568,22 @@ export interface Database {
         }[];
       };
       /**
+       * `20261130021214` (#6288) — a roll-call tick: the PRESENT row and the
+       * event's points, or no row when the member already has one.
+       */
+      roll_call_check_in: {
+        Args: {
+          p_event_id: string;
+          p_user_id: string;
+          p_chapter_id: string;
+          p_check_in_time: string | null;
+          p_point_value: number;
+          p_event_name: string;
+          p_checked_in_by: string;
+        };
+        Returns: EventAttendance[];
+      };
+      /**
        * `20260829000000` — `returns semester_archives`. Archives the period and
        * swaps New Member → Member across the chapter in one transaction. Returns
        * the single created archive row (a composite, not `setof`), so this is the
@@ -1856,6 +1874,19 @@ export interface Database {
           p_president_role_id: string;
         };
         Returns: Member[];
+      };
+      /**
+       * `20261130021214` (#6288) — removes a roll-call tick's row and offsets
+       * its points; whether a row was removed.
+       */
+      undo_roll_call_check_in: {
+        Args: {
+          p_event_id: string;
+          p_user_id: string;
+          p_chapter_id: string;
+          p_event_name: string;
+        };
+        Returns: boolean;
       };
       /**
        * `20260929230000` (#2878). Removes the member's link in the chapter and

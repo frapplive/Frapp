@@ -328,7 +328,12 @@ export class CalendarFeedService implements OnApplicationBootstrap {
       ...events.map((event) =>
         this.eventItem(
           event,
-          memberAttendance(event, member.role_ids, alumniRoleId) === 'required',
+          memberAttendance(
+            event,
+            member.role_ids,
+            alumniRoleId,
+            member.user_id,
+          ) === 'required',
         ),
       ),
       ...tasks

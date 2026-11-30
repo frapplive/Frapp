@@ -15,6 +15,7 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useListChapters } from "./use-chapters";
 import { useRoles } from "./use-roles";
 import { useMyAttendance } from "./use-attendance";
+import { useViewerUserId } from "./use-user";
 
 /**
  * Absence excuses for required events, on every surface
@@ -202,6 +203,8 @@ export function useRequiredOfViewer(): (
   const chapterId = useActiveChapterId();
   const chapters = useListChapters();
   const roles = useRoles();
+  // Named one by one, the viewer's own pick beats their roles' (#6304).
+  const viewerId = useViewerUserId();
   const roleIds = useMemo(
     () =>
       chapters.data?.find((membership) => membership.chapter_id === chapterId)
@@ -216,10 +219,10 @@ export function useRequiredOfViewer(): (
   // (the web Events page's) doesn't recompute on every render.
   return useCallback(
     (event: EventAttendanceFields) => {
-      const attendance = eventAttendanceFor(event, roleIds);
+      const attendance = eventAttendanceFor(event, roleIds, viewerId);
       return attendance.status === "required" && (attendance.byRole || !alumni);
     },
-    [roleIds, alumni],
+    [roleIds, alumni, viewerId],
   );
 }
 

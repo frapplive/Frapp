@@ -168,7 +168,11 @@ export class EventsAskTool implements AskTool {
     ];
     const cut = sorted.length - kept.length;
     const lines = kept.map((event) => {
-      const attendance = eventAttendanceFor(event, member.role_ids ?? []);
+      const attendance = eventAttendanceFor(
+        event,
+        member.role_ids ?? [],
+        member.user_id,
+      );
       const over = event.end_time < nowIso;
       // One sentence carries what "when and where is it" asks for: the
       // name, whether it is over, the time and the place. The place is as

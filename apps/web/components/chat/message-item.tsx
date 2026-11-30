@@ -115,8 +115,13 @@ import {
   resolveAuthorLabel,
   resolveAuthorName,
 } from "@repo/hooks";
-import { formatTimeOfDay, formatTimeOfDayShort } from "@repo/formatting";
+import {
+  formatTimeOfDay,
+  formatTimeOfDayShort,
+  formatTimestampFull,
+} from "@repo/formatting";
 import { cn, initials } from "@/lib/utils";
+import { ChatHintLine } from "./chat-hint-line";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { NamePlaceholder } from "./name-placeholder";
 
@@ -147,6 +152,11 @@ export interface MessageItemProps {
    * foreground.
    */
   authorColor?: string | null;
+  /**
+   * Draw no chat hint under this row (#6299). The thread panel's copy of a
+   * parent message: the hint belongs under the timeline's row, once.
+   */
+  noHint?: boolean;
   /**
    * The signed-in member's `users.id`, and it is **known** — never `null`.
    *
@@ -460,6 +470,7 @@ export function MessageItem({
   message,
   avatarUrl,
   authorColor,
+  noHint = false,
   viewerId,
   blockState,
   showHeader,
@@ -595,6 +606,9 @@ export function MessageItem({
   const bubbled = density === "bubbles" && !auditLine;
   // The viewer's own message sits on the right in the chapter accent.
   const mine = isOwnMessage(message, viewerId);
+  // Every time on the row shows the whole date and time on hover (#6325), as
+  // Slack's and Discord's do: the row itself prints only the time.
+  const fullTime = formatTimestampFull(message.created_at) ?? undefined;
   const avatarSrc = isSystemPost ? SYSTEM_AVATAR_SRC : avatarUrl;
   // The initials take the author's own color (#3860): their name's role color
   // when it has one, so the two always match, otherwise their hashed hue. An
@@ -1432,6 +1446,16 @@ export function MessageItem({
    * One element for every density, so a fix to the failed-send flow reaches
    * Bubbles too.
    */
+  // A hint for the message the viewer just sent (#6299), on the device that
+  // sent it; gone once the message is deleted or edited.
+  const hint =
+    mine && !noHint ? (
+      <ChatHintLine
+        messageId={message.id}
+        stale={message.is_deleted === true || !!message.edited_at}
+      />
+    ) : null;
+
   const deliveryStatus = (
     <div role="status" aria-live="polite" aria-atomic="true">
       {/*
@@ -1545,6 +1569,7 @@ export function MessageItem({
     const followOnTime = drawsHeader ? null : (
       <time
         dateTime={message.created_at}
+        title={fullTime}
         data-slot="gutter-time"
         className={cn(
           "shrink-0 self-center whitespace-nowrap text-caption text-muted-foreground",
@@ -1647,6 +1672,7 @@ export function MessageItem({
                     {mine ? null : holly}
                     <time
                       dateTime={message.created_at}
+                      title={fullTime}
                       className="shrink-0 text-caption leading-5 text-muted-foreground"
                     >
                       {formatTimeOfDay(message.created_at)}
@@ -1710,6 +1736,7 @@ export function MessageItem({
                 ) : null}
                 {deliveryStatus}
                 {unconfirmedFooter}
+                {hint}
               </div>
               {mine ? null : followOnTime}
             </div>
@@ -1835,6 +1862,7 @@ export function MessageItem({
                 */
                 <time
                   dateTime={message.created_at}
+                  title={fullTime}
                   data-slot={drawsHeader ? "compact-time" : "gutter-time"}
                   className={cn(
                     "flex justify-end whitespace-nowrap text-caption leading-[25px] text-muted-foreground",
@@ -1879,6 +1907,7 @@ export function MessageItem({
             */
                 <time
                   dateTime={message.created_at}
+                  title={fullTime}
                   data-slot="gutter-time"
                   className={cn(
                     // A flex box ending at the gutter's right edge, so a time wider
@@ -1913,6 +1942,7 @@ export function MessageItem({
                   {holly}
                   <time
                     dateTime={message.created_at}
+                    title={fullTime}
                     className="shrink-0 text-caption leading-5 text-muted-foreground"
                   >
                     {formatTimeOfDay(message.created_at)}
@@ -1985,6 +2015,7 @@ export function MessageItem({
               ) : null}
               {deliveryStatus}
               {unconfirmedFooter}
+              {hint}
             </div>
           </div>
         </div>

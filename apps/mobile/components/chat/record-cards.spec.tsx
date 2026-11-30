@@ -160,7 +160,9 @@ describe("PointsCard", () => {
 
   it("states a deduction in the destructive hue, with the typographic minus", () => {
     const fine = { ...GRANT, amount: -2, category: "FINE" as const };
-    const tree = mount(<PointsCard {...frame("points", fine)} payload={fine} />);
+    const tree = mount(
+      <PointsCard {...frame("points", fine)} payload={fine} />,
+    );
     expect(allText(tree)).toContain("Alice deducted −2 points from Bob");
     expect(flatStyle(textNode(tree, " −2 points").props.style).color).toBe(
       tokens.color.semantic.destructive,
@@ -184,7 +186,9 @@ describe("PointsCard", () => {
 
   it("draws no empty quotes for a blank reason", () => {
     const bare = { ...GRANT, reason: "  " };
-    const tree = mount(<PointsCard {...frame("points", bare)} payload={bare} />);
+    const tree = mount(
+      <PointsCard {...frame("points", bare)} payload={bare} />,
+    );
     expect(allText(tree)).not.toContain("“");
   });
 });
@@ -234,9 +238,7 @@ describe("HoursCard", () => {
 
   it("draws no empty quotes for a blank description", () => {
     const bare = { ...HOURS, description: "  " };
-    const tree = mount(
-      <HoursCard {...frame("hours", bare)} payload={bare} />,
-    );
+    const tree = mount(<HoursCard {...frame("hours", bare)} payload={bare} />);
     expect(allText(tree)).not.toContain("“");
   });
 
@@ -326,10 +328,12 @@ describe("SystemAuditLine", () => {
   };
   const nameFor = (id: string) => (id === OFFICER ? "Alice" : null);
   const render = (payload: SystemAuditPayload) => {
-    const { message: row, onReact, onUnreact, onOpenActions } = frame(
-      "system_audit",
-      payload,
-    );
+    const {
+      message: row,
+      onReact,
+      onUnreact,
+      onOpenActions,
+    } = frame("system_audit", payload);
     return mount(
       <SystemAuditLine
         message={row}
@@ -355,9 +359,9 @@ describe("SystemAuditLine", () => {
   });
 
   it("names the system actor Frapp and an unknown member by the fallback", () => {
-    expect(allText(render({ ...AUDIT, actor_user_id: SYSTEM_SENDER_ID }))).toContain(
-      "Frapp ",
-    );
+    expect(
+      allText(render({ ...AUDIT, actor_user_id: SYSTEM_SENDER_ID })),
+    ).toContain("Frapp ");
     expect(
       allText(render({ ...AUDIT, actor_user_id: "9f8e7d6c-0000" })),
     ).toContain("Member 9f8e7d");

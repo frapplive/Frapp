@@ -32,6 +32,7 @@ import {
   SheetBackToClose,
   useSheetClose,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { ErrorState, SkeletonLines } from "@/components/state-block";
 import {
@@ -73,6 +74,7 @@ export const BlockedMembersSheet = forwardRef<BottomSheetModal>(
     const brand = useChapterBranding();
     const styles = createStyles(tokens, brand);
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const blockList = useBlockedUserIds();
     const { nameFor } = useMemberDisplayNames();
     const { unblock } = useBlockActions();
@@ -179,6 +181,7 @@ export const BlockedMembersSheet = forwardRef<BottomSheetModal>(
       <BottomSheetModal
         ref={ref}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         enableDynamicSizing={false}
         snapPoints={SNAP_POINTS}
         backgroundStyle={backgroundStyle}

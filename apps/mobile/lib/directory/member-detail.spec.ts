@@ -75,6 +75,7 @@ describe("selectMemberDetail", () => {
       phone: null,
       birthday: null,
       graduationYear: 2027,
+      major: null,
       bio: "Loves a good algorithm.",
       meta: "Acme Inc. · Chicago · '27",
       joinedLabel: "August 21, 2026",

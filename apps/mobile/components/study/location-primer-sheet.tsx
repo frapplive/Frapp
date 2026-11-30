@@ -17,6 +17,7 @@ import {
   SheetBackToClose,
   useSheetClose,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 
 /**
@@ -57,6 +58,7 @@ export const LocationPrimerSheet = forwardRef<
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const settingsPath = locationSettingsPath();
   const turnOnStep = turnOnLocationStep(settingsPath);
   // The helper's `null` is the one "no Settings here" answer, so the button
@@ -67,6 +69,7 @@ export const LocationPrimerSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}
@@ -90,7 +93,8 @@ export const LocationPrimerSheet = forwardRef<
 
         <View style={styles.points}>
           <Text style={styles.point}>
-            · Location is read only while Frapp is open, never in the background.
+            · Location is read only while Frapp is open, never in the
+            background.
           </Text>
           <Text style={styles.point}>
             · Nothing is stored beyond the zone check itself.

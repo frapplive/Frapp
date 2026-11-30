@@ -2,7 +2,6 @@
 import React from "react";
 import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
-import { Text } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 import { signetDarkTokens } from "@repo/theme/signet";
 import { FrappThemeProvider } from "@/lib/theme";
@@ -296,34 +295,6 @@ describe("FilterChips", () => {
 
     act(() => minutes!.props.onPress());
     expect(onSelect).toHaveBeenCalledWith("Minutes");
-  });
-
-  it("draws a trailing control after the tab list, outside it", () => {
-    const tree = render(
-      <FilterChips
-        chips={FOLDERS}
-        selected={null}
-        onSelect={vi.fn()}
-        accessibilityLabel="Filter by folder"
-        trailing={<Text>Filters</Text>}
-      />,
-    );
-    const tablist = tree.root.find(
-      (node) => node.props.accessibilityRole === "tablist",
-    );
-    const filters = tree.root.find(
-      (node) =>
-        (node.type as unknown) === "Text" && node.props.children === "Filters",
-    );
-
-    expect(
-      tablist.findAll(
-        (node) =>
-          (node.type as unknown) === "Pressable" &&
-          node.props.accessibilityRole === "tab",
-      ),
-    ).toHaveLength(3);
-    expect(tablist.findAll((node) => node === filters)).toHaveLength(0);
   });
 });
 

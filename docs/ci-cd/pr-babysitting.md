@@ -143,11 +143,11 @@ normal state of a healthy PR — check the checks UI, not the comment history, f
 net — it is the one layer that misses nothing — but it prompts the owner on every call, so on the
 cloud surface it can't be counted on unattended, and it isn't part of the standard arming
 ([§ `send_later`](#send_later)). The coverage it would add is a known, accepted gap, not an oversight.
-An awake session reads GitHub through the GitHub MCP only
+An awake session reads GitHub through the harness's GitHub tools
 ([`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy)). That is what is
 *readable*, not what is *polled*: nothing in this sandbox runs while the session is asleep, so
 background polling of GitHub still cannot be relied on and the coverage gap argument is unchanged.
-Treat GitHub as reachable only while awake, through the MCP tools.
+Treat GitHub as reachable only while awake.
 
 ### `send_later`
 

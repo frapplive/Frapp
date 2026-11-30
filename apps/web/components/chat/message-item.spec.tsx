@@ -3,7 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { useHolidayFlairOn } from "@/components/chat/holiday-flair";
 import { CHAT_DENSITY_STORAGE_KEY } from "@repo/chat-core/density";
-import { memberHashHue } from "@repo/hooks";
+import {
+  FrappClientProvider,
+  memberHashHue,
+  resetChatHintsForTest,
+  seedChatHintForTest,
+} from "@repo/hooks";
 import {
   resetChatDensityForTests,
   setChannelDensity,
@@ -423,6 +428,28 @@ describe("MessageItem compact layout (#2873)", () => {
     );
     // `formatClock` printed "Aug 16, 5:09 PM" on every author line.
     expect(line.textContent).not.toMatch(/Aug|16,/);
+  });
+
+  it("shows the whole date and time when a time is hovered (#6325)", () => {
+    const full = new Date(2026, 7, 16, 17, 9)
+      .toLocaleString(undefined, {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+      .replace(/\u202f/g, " ");
+    const header = renderItem(message());
+    expect(authorLine(header.container)!.querySelector("time")!.title).toBe(
+      full,
+    );
+    header.unmount();
+
+    const { container } = renderItemWithProps({ showHeader: false });
+    expect(
+      container.querySelector<HTMLElement>('[data-slot="gutter-time"]')!.title,
+    ).toBe(full);
   });
 
   it("draws neither avatar nor author line on a follow-on row", () => {
@@ -2525,6 +2552,28 @@ describe("MessageItem compact density", () => {
     resetChatDensityForTests();
   });
 
+  it("gives every time the full date and time on hover, in each density (#6325)", () => {
+    const full = new Date(2026, 7, 16, 17, 9)
+      .toLocaleString(undefined, {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+      .replace(/\u202f/g, " ");
+    for (const density of ["compact", "bubbles"] as const) {
+      act(() => setChatDensity(density));
+      for (const showHeader of [true, false]) {
+        const { container, unmount } = renderItemWithProps({ showHeader });
+        const times = container.querySelectorAll("time");
+        expect(times.length).toBeGreaterThan(0);
+        for (const time of times) expect(time.title).toBe(full);
+        unmount();
+      }
+    }
+  });
+
   it("draws cozy until the member picks compact", () => {
     const { container } = renderItem(message());
     expect(container.querySelector('[data-slot="compact-time"]')).toBeNull();
@@ -3031,5 +3080,68 @@ describe("MessageItem in the Holiday season", () => {
     renderItem(message());
     expect(screen.queryByTestId("holiday-santa-hat")).toBeNull();
     expect(screen.queryByTestId("holiday-holly")).toBeNull();
+  });
+});
+
+describe("MessageItem chat hint (#6299)", () => {
+  afterEach(() => resetChatHintsForTest());
+
+  const hint = {
+    status: "on_calendar" as const,
+    event: {
+      id: "e1",
+      name: "Cabinet Meeting",
+      start_time: new Date(2026, 7, 17, 21).toISOString(),
+      end_time: new Date(2026, 7, 17, 22).toISOString(),
+    },
+  };
+
+  function renderWithClient(props: Partial<MessageItemProps>) {
+    return render(
+      <FrappClientProvider client={{ POST: vi.fn() } as never}>
+        <div role="list">
+          <MessageItem
+            blockState={NOBODY_BLOCKED}
+            message={message()}
+            viewerId={VIEWER}
+            showHeader
+            nameFor={nameFor}
+            onReact={vi.fn()}
+            onUnreact={vi.fn()}
+            isTapRevealed={false}
+            onToggleTapReveal={vi.fn()}
+            {...props}
+          />
+        </div>
+      </FrappClientProvider>,
+    );
+  }
+
+  it("draws the hint under the viewer's own message", () => {
+    seedChatHintForTest("msg-1", hint);
+    renderWithClient({ message: message({ sender_id: VIEWER }) });
+
+    expect(screen.getByTestId("chat-hint")).toBeTruthy();
+  });
+
+  it("never under anyone else's", () => {
+    seedChatHintForTest("msg-1", hint);
+    renderWithClient({ message: message({ sender_id: OTHER }) });
+
+    expect(screen.queryByTestId("chat-hint")).toBeNull();
+  });
+
+  it("not on the thread panel's copy", () => {
+    seedChatHintForTest("msg-1", hint);
+    renderWithClient({ message: message({ sender_id: VIEWER }), noHint: true });
+    expect(screen.queryByTestId("chat-hint")).toBeNull();
+  });
+
+  it("not once the message is deleted", () => {
+    seedChatHintForTest("msg-1", hint);
+    renderWithClient({
+      message: message({ sender_id: VIEWER, is_deleted: true }),
+    });
+    expect(screen.queryByTestId("chat-hint")).toBeNull();
   });
 });
