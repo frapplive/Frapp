@@ -16,6 +16,12 @@ describe("chatHintGate", () => {
     "dinner @ 6",
     "meet @7",
     "next week works",
+    // To-dos asked of someone (#6301).
+    "@Jordan can you book the bus",
+    "can someone grab cups",
+    "@Sam please send the slides",
+    "need someone to drive",
+    "@Jordan don't forget to pay the venue",
   ])("passes %s", (text) => {
     expect(chatHintGate(text)).toBe(true);
   });
@@ -29,6 +35,9 @@ describe("chatHintGate", () => {
     "/poll what should we eat",
     "may i ask a question",
     "i sat in the sun",
+    "thank you",
+    "please no",
+    "we need cups",
   ])("rejects %s", (text) => {
     expect(chatHintGate(text)).toBe(false);
   });

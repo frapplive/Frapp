@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, X } from "lucide-react";
+import { CalendarDays, ListChecks, X } from "lucide-react";
 import {
   chatHintLine,
   endChatHint,
+  isTaskHint,
   useChatHint,
   useDismissChatHint,
   useOpenChatHint,
@@ -91,6 +92,8 @@ function HintLine({
 
   const fact = chatHintLine(hint, now);
   if (!fact) return null;
+  const task = isTaskHint(hint);
+  const Glyph = task ? ListChecks : CalendarDays;
   return (
     <p
       className="mt-0.5 text-caption text-muted-foreground"
@@ -98,7 +101,7 @@ function HintLine({
     >
       {/* One run of text, so a narrow row wraps the words, not the parts:
           the glyph stays on the fact's first line and the actions follow it. */}
-      <CalendarDays
+      <Glyph
         className="mr-1.5 inline-block h-3 w-3 align-[-2px]"
         aria-hidden="true"
       />
@@ -111,7 +114,7 @@ function HintLine({
             className={ACTION}
             onClick={() => open(messageId)}
           >
-            {CHAT_HINT_COPY.makeEvent}
+            {task ? CHAT_HINT_COPY.makeTask : CHAT_HINT_COPY.makeEvent}
           </button>
           {hint.weekly ? (
             <button

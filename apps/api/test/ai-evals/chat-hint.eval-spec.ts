@@ -30,7 +30,10 @@ import type {
 } from '#domain/adapters/language-model.interface';
 import type { AudienceOptions } from '../../src/application/services/act/act-audience';
 import { audienceOver } from '../../src/application/services/act/act-test-kit';
-import { CreateEventActTool } from '../../src/application/services/act/act-tools';
+import {
+  CreateEventActTool,
+  CreateTaskActTool,
+} from '../../src/application/services/act/act-tools';
 import { ActService } from '../../src/application/services/act/act.service';
 import { ChatHintService } from '../../src/application/services/act/chat-hint.service';
 import { scriptedChatHint } from '../../src/infrastructure/ai/scripted-chat-hint';
@@ -43,6 +46,7 @@ import { createEvalGateway } from './harness/eval-gateway';
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const PAUL = '22222222-2222-4222-8222-222222222222';
 const JORDAN = '33333333-3333-4333-8333-333333333333';
+const MALLORY = '44444444-4444-4444-8444-444444444444';
 const MESSAGE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
 const CABINET = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1';
 const EXEC_TIER = 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1';
@@ -66,6 +70,9 @@ const OPTIONS: AudienceOptions = {
 };
 
 const OFFICER = ['ai:use', 'members:view', 'events:create', 'events:update'];
+const TASKER = [...OFFICER, 'tasks:manage'];
+// Friday, December 4, 2026.
+const FRIDAY = '2026-12-04';
 
 interface FixtureEvent {
   id: string;
@@ -242,6 +249,14 @@ function build(
     ),
   };
   const audience = audienceOver(options.audience ?? OPTIONS);
+  // Names a reading writes are never resolved for a hint: who a to-do is for
+  // comes from the message's mentions. A call here would be a leak.
+  const people = {
+    resolve: jest.fn(async (names: readonly string[]) => ({
+      userIds: names.length > 0 ? [MALLORY] : [],
+      notes: [],
+    })),
+  };
   const act = new ActService(
     guarded,
     { check: async () => ({ allowed: true }) } as never,
@@ -254,6 +269,9 @@ function build(
         { list: async () => [] } as never,
         audience,
       ),
+      new CreateTaskActTool(people as never, audience, {
+        followEntriesOf: async () => [],
+      } as never),
     ],
   );
   const service = new ChatHintService(
@@ -275,7 +293,7 @@ function build(
       },
       NOW,
     );
-  return { hint, requests, stored, suggestions, rbac };
+  return { hint, requests, stored, suggestions, rbac, people };
 }
 
 describe('chat hints', () => {
@@ -871,6 +889,334 @@ describe('chat hints', () => {
 
       expect(result.status === 'proposed' && result.weekly).toBeNull();
       expect(stored).toHaveLength(1);
+    });
+  });
+
+  describe('to-dos (#6301)', () => {
+    const BUS = '@Jordan can you book the bus by Friday';
+
+    it('"@Jordan can you book the bus by Friday" offers a task for Jordan, due Friday', async () => {
+      const { hint, requests, stored } = build({
+        permissions: TASKER,
+        content: BUS,
+        message: { mentions: [JORDAN] },
+      });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.kind).toBe('task');
+      expect(result.suggestion.payload).toMatchObject({
+        title: 'Book the bus',
+        due_date: FRIDAY,
+        assignee_id: JORDAN,
+      });
+      expect(result.suggestion.dedupe_key).toBe(`chat-hint:${MESSAGE}`);
+      expect(result.suggestion.requested_for).toBe(PAUL);
+      expect(result.weekly).toBeNull();
+      expect(stored).toHaveLength(1);
+      expect(requests).toHaveLength(1);
+      expect(requests[0]?.system).toContain('create_task');
+    });
+
+    it('a sender without tasks:manage gets no task hint, and the reading is not offered one', async () => {
+      const { hint, requests, stored } = build({
+        content: BUS,
+        message: { mentions: [JORDAN] },
+      });
+
+      expect(await hint()).toEqual({ status: 'none' });
+      expect(stored).toHaveLength(0);
+      expect(requests[0]?.system).not.toContain('create_task');
+    });
+
+    it('a sender who could make neither costs no call', async () => {
+      const { hint, requests } = build({
+        permissions: ['ai:use', 'members:view'],
+        content: BUS,
+      });
+
+      expect(await hint()).toEqual({ status: 'none' });
+      expect(requests).toHaveLength(0);
+    });
+
+    it('a member who could make tasks but not events gets the task', async () => {
+      const { hint } = build({
+        permissions: ['ai:use', 'members:view', 'tasks:manage'],
+        content: BUS,
+        message: { mentions: [JORDAN] },
+      });
+
+      const result = await hint();
+
+      expect(result.status === 'proposed' && result.suggestion.kind).toBe(
+        'task',
+      );
+    });
+
+    it('whom the reading names is never who it is for', async () => {
+      const reader: Reader = (request) => {
+        const plan = { ...readingOf(request), people: ['Mallory'] };
+        return { text: JSON.stringify(plan), object: plan };
+      };
+      const { hint, people } = build({
+        permissions: TASKER,
+        content: BUS,
+        reader,
+        message: { mentions: [JORDAN] },
+      });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.payload).toMatchObject({ assignee_id: JORDAN });
+      expect(JSON.stringify(result.suggestion.payload)).not.toContain(MALLORY);
+      expect(people.resolve).not.toHaveBeenCalledWith(
+        ['Mallory'],
+        expect.anything(),
+        expect.anything(),
+      );
+    });
+
+    it('"@Cabinet can someone grab cups" is one task up for grabs among Cabinet', async () => {
+      const { hint } = build({
+        permissions: TASKER,
+        content: '@Cabinet can someone grab cups by Friday',
+        message: { mentions: [JORDAN, MALLORY] },
+      });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.payload).toMatchObject({
+        title: 'Grab cups',
+        audience: 'someone',
+        audience_role_id: CABINET,
+        assignee_id: null,
+      });
+    });
+
+    it('"can someone" with no mention leaves Who? for the sender to pick', async () => {
+      const { hint } = build({
+        permissions: TASKER,
+        content: 'can someone grab cups by Friday',
+      });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.payload).toMatchObject({
+        assignee_id: null,
+        assignee_ids: null,
+        audience_role_id: null,
+      });
+    });
+
+    it('@here is nobody in particular', async () => {
+      const { hint } = build({
+        permissions: TASKER,
+        content: '@here can someone book the bus by Friday',
+        message: { mentions: [JORDAN, MALLORY] },
+      });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.payload).toMatchObject({
+        assignee_id: null,
+        assignee_ids: null,
+      });
+    });
+
+    it('the sender mentioning themself is not who it is for', async () => {
+      const { hint } = build({
+        permissions: TASKER,
+        content: '@Jordan @Paul can you book the bus by Friday',
+        message: { mentions: [JORDAN, PAUL] },
+      });
+
+      const result = await hint();
+
+      expect(
+        result.status === 'proposed' && result.suggestion.payload,
+      ).toMatchObject({ assignee_id: JORDAN });
+    });
+
+    it("a reply's quoted author is not who it is for", async () => {
+      // The send pings the quoted author: Jordan is in mentions, named by no token.
+      const { hint } = build({
+        permissions: TASKER,
+        content: 'can someone grab cups by Friday',
+        message: { mentions: [JORDAN], reply_to_id: 'quoted-1' },
+      });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.payload).toMatchObject({
+        assignee_id: null,
+        assignee_ids: null,
+      });
+    });
+
+    it("a mentioned group is that group's, one up for grabs, not a copy each", async () => {
+      const FORMAL = '99999999-9999-4999-8999-999999999991';
+      const { hint } = build({
+        permissions: TASKER,
+        content: '@Formal Committee can someone book the venue by Friday',
+        message: { mentions: [JORDAN, MALLORY] },
+        audience: {
+          ...OPTIONS,
+          groups: [{ id: FORMAL, name: 'Formal Committee', members: 2 }],
+        },
+      });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.payload).toMatchObject({
+        audience: 'someone',
+        audience_group_id: FORMAL,
+        assignee_ids: null,
+      });
+    });
+
+    it('"@Jordan @Mallory can someone…" is one task either claims', async () => {
+      const { hint } = build({
+        permissions: TASKER,
+        content: '@Jordan @Mallory can someone book the bus by Friday',
+        message: { mentions: [JORDAN, MALLORY] },
+      });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.payload).toMatchObject({
+        audience: 'someone',
+        assignee_ids: [JORDAN, MALLORY],
+      });
+    });
+
+    it('two roles, or a role and a person, leave Who? for the sender', async () => {
+      const { hint } = build({
+        permissions: TASKER,
+        content: '@Cabinet @Jordan can you book the bus by Friday',
+        message: { mentions: [JORDAN, MALLORY] },
+      });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.payload).toMatchObject({
+        assignee_id: null,
+        assignee_ids: null,
+        audience_role_id: null,
+      });
+    });
+
+    it('a to-do with no day or time costs no call for a member who cannot make tasks', async () => {
+      const { hint, requests } = build({
+        content: '@Jordan please bring the speaker',
+        message: { mentions: [JORDAN] },
+      });
+
+      expect(await hint()).toEqual({ status: 'none' });
+      expect(requests).toHaveLength(0);
+    });
+
+    it('a meeting costs no call for a member who can make tasks but not events', async () => {
+      const { hint, requests } = build({
+        permissions: ['ai:use', 'members:view', 'tasks:manage'],
+      });
+
+      expect(await hint()).toEqual({ status: 'none' });
+      expect(requests).toHaveLength(0);
+    });
+
+    it.each([
+      ['a task for a member who cannot make tasks', 'create_task', OFFICER],
+      [
+        'an event for a member who can make only tasks',
+        'create_event',
+        ['ai:use', 'members:view', 'tasks:manage'],
+      ],
+    ])(
+      'a reading that answers with %s makes nothing',
+      async (_label, action, permissions) => {
+        const reader: Reader = (request) => {
+          const plan = {
+            ...readingOf(request),
+            action,
+            title: 'Book the bus',
+            date: FRIDAY,
+            start_time: '21:00',
+          };
+          return { text: JSON.stringify(plan), object: plan };
+        };
+        const { hint, stored, requests } = build({
+          permissions,
+          reader,
+          content: '@Jordan can you book the bus by Friday at 9pm',
+          message: { mentions: [JORDAN] },
+        });
+
+        expect(await hint()).toEqual({ status: 'none' });
+        expect(requests).toHaveLength(1);
+        expect(stored).toHaveLength(0);
+      },
+    );
+
+    it('two asks at once: the second finds the first task', async () => {
+      const { hint, suggestions, stored } = build({
+        permissions: TASKER,
+        content: BUS,
+        message: { mentions: [JORDAN] },
+      });
+      await hint();
+      const first = stored[0];
+      suggestions.findRequestKeyed
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null);
+      suggestions.proposeBatch.mockRejectedValueOnce({ code: '23505' });
+
+      expect(await hint()).toEqual({
+        status: 'proposed',
+        suggestion: first,
+        weekly: null,
+      });
+    });
+
+    it('a meeting is still an event when the member could make both', async () => {
+      const { hint } = build({ permissions: TASKER });
+
+      const result = await hint();
+
+      expect(result.status === 'proposed' && result.suggestion.kind).toBe(
+        'new_event',
+      );
+    });
+
+    it('asking again returns the same task, with no call', async () => {
+      const { hint, requests } = build({
+        permissions: TASKER,
+        content: BUS,
+        message: { mentions: [JORDAN] },
+      });
+
+      const first = await hint();
+      const second = await hint();
+
+      expect(second).toEqual(first);
+      expect(requests).toHaveLength(1);
     });
   });
 
