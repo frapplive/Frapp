@@ -28,6 +28,14 @@ describe("AvatarPresenceDot", () => {
     }
   });
 
+  // #6349: flush with the corner, the dot covered a 24px avatar's second initial.
+  it("sits out past the avatar's corner, clear of its initials", () => {
+    const { container } = render(<AvatarPresenceDot status="online" />);
+    const dot = container.firstElementChild!;
+    expect(dot).toHaveClass("-bottom-0.5", "-right-0.5");
+    expect(dot).not.toHaveClass("bottom-0", "right-0");
+  });
+
   it("is decorative, so its caller names the status", () => {
     const { container } = render(<AvatarPresenceDot status="dnd" />);
     expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");

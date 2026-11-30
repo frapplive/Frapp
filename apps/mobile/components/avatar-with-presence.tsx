@@ -19,8 +19,9 @@ export function presenceDotSize(avatarSize: number): number {
  * (`lib/presence/presence-store.ts`) in the row that draws this, so only that
  * row re-renders when the member's presence changes.
  *
- * Pinned as web pins it: the dot's own edge on the avatar's bounding corner,
- * the 2pt ring (`StatusDot`'s `ring`, in the surface behind) outside it.
+ * Pinned as web pins it (#6349): the dot's own edge 2pt out past the avatar's
+ * bounding corner, the 2pt ring (`StatusDot`'s `ring`, in the surface behind)
+ * outside that, so the dot clears a 24pt avatar's second initial.
  * The dot is decorative; whatever renders this names the status.
  *
  * `children` is the avatar itself, so a caller keeps its own photo, tint and
@@ -66,12 +67,13 @@ export function AvatarWithPresence({
   );
 }
 
-// The ring is 2pt of padding round the dot, so -2 puts the dot's own edge on
-// the corner and the ring just past it, as web's `ring-2` at `bottom-0 right-0`.
+// The ring is 2pt of padding round the dot, so -4 puts the dot's own edge 2pt
+// past the corner and the ring past that, as web's `ring-2` at
+// `-bottom-0.5 -right-0.5`.
 const styles = StyleSheet.create({
   dot: {
     position: "absolute",
-    bottom: -2,
-    right: -2,
+    bottom: -4,
+    right: -4,
   },
 });

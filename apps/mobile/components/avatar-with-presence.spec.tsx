@@ -74,9 +74,10 @@ describe("AvatarWithPresence", () => {
     expect(diameter(draw("dnd", 24, 8))).toBe(8);
   });
 
-  it("pins the dot's edge on the corner, its 2pt ring just past it", () => {
+  // #6349: flush with the corner, the dot covered a 24pt avatar's second initial.
+  it("pins the dot's edge 2pt past the corner, its 2pt ring past that", () => {
     for (const size of [24, 40, 56, 80]) {
-      expect(corner(draw("idle", size))).toEqual({ bottom: -2, right: -2 });
+      expect(corner(draw("idle", size))).toEqual({ bottom: -4, right: -4 });
     }
   });
 
