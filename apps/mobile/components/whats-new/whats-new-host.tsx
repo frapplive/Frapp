@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
   useAccountWhatsNewSeen,
@@ -10,7 +11,10 @@ import {
   RELEASE_NOTES,
   accountHasSeenNewest,
   decideWhatsNew,
+  formatReleaseNoteDate,
+  releaseNoteChangesByDate,
   type ReleaseNote,
+  whatsNewPreview,
 } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
 import {
@@ -23,9 +27,11 @@ import {
   useSheetClose,
   useTallSheetProps,
 } from "@/components/sheet-scaffold";
-import { ReleaseNoteCard } from "@/components/whats-new/release-note-card";
+import { SectionHeader } from "@/components/list-section";
+import { ReleaseNoteChangeCard } from "@/components/whats-new/release-note-change-card";
+import { useChapterBranding } from "@/lib/chapter-branding";
 import { isWelcomeDueForMember } from "@/lib/onboarding/welcome-due";
-import { useFrappTheme } from "@/lib/theme";
+import { typeRole, useFrappTheme } from "@/lib/theme";
 import {
   clearWhatsNewQuiet,
   markWhatsNewQuiet,
@@ -35,6 +41,7 @@ import {
   startWhatsNewBootRead,
 } from "@/lib/whats-new";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
+import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
 
 /**
  * Opens What's new by itself, once, after an update brings a new entry or new
@@ -44,11 +51,14 @@ import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
  * (`lib/onboarding/welcome-due.ts`).
  *
  * A tall sheet over whatever is on screen (the chat home, or the channel the
- * launch jumped into): its body scrolls and grows with every update a member
- * skipped, which `spec/ui/design-system/components.md` § Surface size gives
- * the full-height sheet with the X pinned in its header. It also closes by a
- * swipe, Android back and VoiceOver's escape. The full list stays in
- * Settings → What's new.
+ * launch jumped into), with the X pinned in its header
+ * (`spec/ui/design-system/components.md` § Surface size). It also closes by a
+ * swipe, Android back and VoiceOver's escape. It glances at what this phone
+ * hasn't shown: the first few changes as cards under their dates
+ * (`whatsNewPreview`, the same cards the screen draws, the phone's own and
+ * the latest update's first) and See all updates, which opens Settings → What's
+ * new, the one full list (#5571: one surface, not the same content twice;
+ * web's dialog does the same).
  *
  * The entry is recorded as seen once the sheet has been asked to present, so
  * a member who kills the app with it open isn't shown it again, and a sheet
@@ -70,6 +80,9 @@ export function WhatsNewHost() {
   const styles = createStyles(tokens);
   const backgroundStyle = useSheetBackgroundStyle();
   const tallSheet = useTallSheetProps();
+  const router = useRouter();
+  const { accent } = useChapterBranding();
+  const fresh = useFreshReleaseLines();
   const userQuery = useCurrentUser();
   const userId = (userQuery.data as { id?: string } | undefined)?.id ?? null;
   const account = useAccountWhatsNewSeen({ enabled: userId !== null });
@@ -143,6 +156,8 @@ export function WhatsNewHost() {
     recordOnAccount(shown.record);
   }, [shown, recordOnAccount]);
 
+  const preview = whatsNewPreview(shown?.notes ?? [], "phone", fresh);
+
   return (
     <BottomSheetModal
       ref={sheet}
@@ -165,9 +180,34 @@ export function WhatsNewHost() {
         <View style={styles.stickyHeader}>
           <TallSheetHeader title="What's new" onClose={closeSheet} />
         </View>
-        {(shown?.notes ?? []).map((note) => (
-          <ReleaseNoteCard key={note.date} note={note} />
+        {releaseNoteChangesByDate(preview.changes).map((day) => (
+          <View key={day.date} style={styles.day}>
+            <SectionHeader>{formatReleaseNoteDate(day.date)}</SectionHeader>
+            {day.changes.map((change) => (
+              <ReleaseNoteChangeCard
+                key={change.line}
+                line={change.line}
+                place={change.place}
+                showPlace
+              />
+            ))}
+          </View>
         ))}
+        {shown ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => {
+              closeSheet();
+              router.push("/whats-new");
+            }}
+            style={styles.seeAll}
+            hitSlop={tokens.spacing.sm}
+          >
+            <Text style={[styles.seeAllText, { color: accent }]}>
+              See all updates
+            </Text>
+          </Pressable>
+        ) : null}
       </BottomSheetScrollView>
     </BottomSheetModal>
   );
@@ -185,7 +225,20 @@ function createStyles(tokens: SignetTokens) {
     body: {
       paddingHorizontal: tokens.spacing.lg,
       paddingBottom: tokens.spacing.xl,
-      gap: tokens.spacing.md,
+      gap: tokens.spacing.sm,
+    },
+    day: {
+      gap: tokens.spacing.sm,
+    },
+    // A text link sized to its words (rulebook § 7: no full-width button),
+    // tall enough to tap.
+    seeAll: {
+      alignSelf: "flex-start",
+      minHeight: tokens.touch.minimum,
+      justifyContent: "center",
+    },
+    seeAllText: {
+      ...typeRole(tokens.typography.role.label),
     },
   });
 }

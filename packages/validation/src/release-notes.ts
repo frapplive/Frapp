@@ -32,7 +32,10 @@
  * you'd tell a friend. No feature codes, issue numbers, version strings,
  * screen ids, emojis, or em dashes ({@link releaseNoteLineProblem} checks
  * what a machine can). A bit vague is fine; wrong is not, so only list what
- * is merged. One sentence a line. An entry written by hand takes five to
+ * is merged. One short sentence a line, about 100 characters or fewer, naming
+ * the part of the app it touches early: each line is its own card in What's
+ * new, led by that area's glyph (`release-note-areas.ts`; the release-notes
+ * README lists the words, #5571). An entry written by hand takes five to
  * eight lines and a title naming the batch; one the fold starts holds
  * whatever was waiting, under a plain title anyone may reword.
  *
