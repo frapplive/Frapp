@@ -152,6 +152,10 @@ export interface EventPayload {
   required_role_ids?: readonly string[] | null;
   optional_role_ids?: readonly string[] | null;
   excluded_role_ids?: readonly string[] | null;
+  /** People one by one (#6304), each beating every role; absent on older cards. */
+  required_user_ids?: readonly string[] | null;
+  optional_user_ids?: readonly string[] | null;
+  excluded_user_ids?: readonly string[] | null;
   others_invited?: boolean | null;
   /**
    * Whether the event requires *this* viewer, already decided by the server.

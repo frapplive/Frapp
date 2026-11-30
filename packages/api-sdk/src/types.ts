@@ -9741,6 +9741,12 @@ export interface components {
             required_role_ids: string[] | null;
             optional_role_ids: string[] | null;
             excluded_role_ids: string[] | null;
+            /** @description Members required one by one (#6304); beats every role list. */
+            required_user_ids: string[];
+            /** @description Members invited, not required, one by one (#6304). */
+            optional_user_ids: string[];
+            /** @description Members left out one by one (#6304). */
+            excluded_user_ids: string[];
             /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
             others_invited: boolean | null;
             /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
@@ -9807,6 +9813,12 @@ export interface components {
             required_role_ids: string[] | null;
             optional_role_ids: string[] | null;
             excluded_role_ids: string[] | null;
+            /** @description Members required one by one (#6304); beats every role list. */
+            required_user_ids: string[];
+            /** @description Members invited, not required, one by one (#6304). */
+            optional_user_ids: string[];
+            /** @description Members left out one by one (#6304). */
+            excluded_user_ids: string[];
             /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
             others_invited: boolean | null;
             /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
@@ -9881,6 +9893,12 @@ export interface components {
             optional_role_ids?: string[];
             /** @description Roles not invited, each a role id or a tier as `tier:<role tier id>`: their holders do not see the event and cannot check in, unless another role of theirs is listed as required or optional. */
             excluded_role_ids?: string[];
+            /** @description Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, nobody is named. */
+            required_user_ids?: string[];
+            /** @description Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, nobody is named. */
+            optional_user_ids?: string[];
+            /** @description Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, nobody is named. */
+            excluded_user_ids?: string[];
             /** @description Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted on create, it is stored as null, which reads as true unless `required_role_ids` is non-empty: the older "only these roles" meaning, for a caller that predates this field. Omitted on update, it is left as stored. */
             others_invited?: boolean;
             notes?: string;
@@ -9943,6 +9961,12 @@ export interface components {
             required_role_ids: string[] | null;
             optional_role_ids: string[] | null;
             excluded_role_ids: string[] | null;
+            /** @description Members required one by one (#6304); beats every role list. */
+            required_user_ids: string[];
+            /** @description Members invited, not required, one by one (#6304). */
+            optional_user_ids: string[];
+            /** @description Members left out one by one (#6304). */
+            excluded_user_ids: string[];
             /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
             others_invited: boolean | null;
             /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
@@ -10007,6 +10031,12 @@ export interface components {
             optional_role_ids?: string[];
             /** @description Roles not invited, each a role id or a tier as `tier:<role tier id>`: their holders do not see the event and cannot check in, unless another role of theirs is listed as required or optional. */
             excluded_role_ids?: string[];
+            /** @description Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, it is left as stored; `[]` clears it. */
+            required_user_ids?: string[];
+            /** @description Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, it is left as stored; `[]` clears it. */
+            optional_user_ids?: string[];
+            /** @description Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, it is left as stored; `[]` clears it. */
+            excluded_user_ids?: string[];
             /** @description Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted, it is left as stored. A stored null reads as true unless `required_role_ids` is non-empty, the older "only these roles" meaning. */
             others_invited?: boolean;
             notes?: string;

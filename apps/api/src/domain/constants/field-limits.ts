@@ -67,6 +67,13 @@ export const ROLE_TIER_POSITION_MAX = 1000;
 export const EVENT_ROLE_IDS_MAX = 200;
 
 /**
+ * Members one people list on an event may name (`required_user_ids`,
+ * `optional_user_ids`, `excluded_user_ids`, #6304). Above any real chapter's
+ * roster; past it, a role says it better.
+ */
+export const EVENT_USER_IDS_MAX = 500;
+
+/**
  * One entry of an event's role list. The columns are `text[]`, and an edit
  * sends back the ids the event already holds, so an entry is bounded by
  * length rather than checked as a UUID: an id stored in another shape must

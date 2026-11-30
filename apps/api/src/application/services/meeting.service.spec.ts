@@ -153,7 +153,11 @@ describe('MeetingService', () => {
   // The event read rule as `EventService` applies it (`isEventVisibleTo`).
   const sees = (userId: string, row: Event) =>
     has(userId, 'events:update') ||
-    isInvited(row, MEMBERS.find((m) => m.user_id === userId)?.role_ids ?? []);
+    isInvited(
+      row,
+      MEMBERS.find((m) => m.user_id === userId)?.role_ids ?? [],
+      userId,
+    );
 
   beforeEach(() => {
     events = new Map([
