@@ -420,16 +420,20 @@ describe("New event", () => {
       .spyOn(safeArea, "useSafeAreaInsets")
       .mockReturnValue({ top: 59, right: 0, bottom: 34, left: 0 });
     const tree = render();
-    // The form's own sheet and the ones it opens (Type, Attendance).
-    const sheets = tree.root.findAll(
-      (node) => node.type === ("BottomSheetModal" as never),
-    );
-    expect(sheets.length).toBeGreaterThanOrEqual(2);
-    for (const sheet of sheets) {
-      expect(sheet.props.topInset).toBe(59 + getSignetTokens().spacing.sm);
+    try {
+      // The form's own sheet and the ones it opens (Type, Attendance).
+      const sheets = tree.root.findAll(
+        (node) => node.type === ("BottomSheetModal" as never),
+      );
+      expect(sheets.length).toBeGreaterThanOrEqual(2);
+      for (const sheet of sheets) {
+        expect(sheet.props.topInset).toBe(59 + getSignetTokens().spacing.sm);
+      }
+    } finally {
+      // A failed check must not leave the rest of the file on these insets.
+      act(() => tree.unmount());
+      insets.mockRestore();
     }
-    act(() => tree.unmount());
-    insets.mockRestore();
   });
 
   it("reads Cancel until something is typed, then Discard", () => {

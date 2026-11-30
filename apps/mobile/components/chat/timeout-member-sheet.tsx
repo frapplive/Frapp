@@ -43,7 +43,11 @@ export interface TimeoutSheetTarget {
   name: string;
 }
 
-/** A pick, a field and a button: a fixed detent tall enough with the keyboard up. */
+/**
+ * A pick, a field and a button, in a fixed detent. With the keyboard up the
+ * body is what's left between the status bar and the keyboard (#6303), and
+ * scrolls if the button doesn't fit.
+ */
 const SNAP_POINTS = ["60%"];
 
 const DURATION_OPTIONS = CHAT_TIMEOUT_DURATIONS.map((duration) => ({

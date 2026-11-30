@@ -285,8 +285,11 @@ export function SheetHeader({
  * agenda) reached y=0: its header, Discard and Save sat under the clock and
  * the battery and couldn't be tapped (#6303). gorhom caps a sheet's height,
  * dynamic sizing included, at its container less this inset, and raising a
- * sheet with the keyboard stops there too. `lib/sheet-scrim.spec.ts` fails the
- * build on a sheet that leaves it out.
+ * sheet with the keyboard stops there too. It also measures a percentage
+ * detent against that smaller container, so a `"60%"` sheet is 60% of the
+ * screen below the inset, about 40pt shorter on a notched iPhone than 60% of
+ * the whole screen. `lib/sheet-scrim.spec.ts` fails the build on a sheet that
+ * leaves it out.
  */
 export function useSheetTopInset(): number {
   const { tokens } = useFrappTheme();
