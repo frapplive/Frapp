@@ -6,12 +6,17 @@
  * else, so a stray flag or a link can never point a member's app at another
  * site, and a sign-in started in one app can't come back to the other. An
  * unpackaged `npm start` may also be pointed, with `--app-url=` or
- * `FRAPP_DESKTOP_APP_URL`, at the other environment or at `localhost:3000`
- * (the web dev server).
+ * `FRAPP_DESKTOP_APP_URL`, at `localhost:3000` (the web dev server).
+ *
+ * Never at the other environment, packaged or not: the web app on each
+ * origin hands a browser sign-in back on that origin's scheme
+ * (`apps/web/lib/desktop/bridge.ts`), so a shell opened on its twin's origin
+ * could start a Google sign-in that returns to the other app. Staging has its
+ * own run, `npm run start:staging`. A local web app hands back on Frapp's
+ * scheme, so browser sign-in against `localhost` works from `npm start` only.
  */
-import { VARIANTS, type Variant } from "./variant";
+import type { Variant } from "./variant";
 
-const RELEASE_ORIGINS = [VARIANTS.production.origin, VARIANTS.staging.origin];
 const DEV_ORIGINS = ["http://localhost:3000"];
 
 const APP_URL_FLAG = "--app-url=";
@@ -19,7 +24,7 @@ export const APP_URL_ENV = "FRAPP_DESKTOP_APP_URL";
 
 /** The origins this build may load. */
 function allowedOrigins(variant: Variant, isPackaged: boolean): readonly string[] {
-  return isPackaged ? [variant.origin] : [...RELEASE_ORIGINS, ...DEV_ORIGINS];
+  return isPackaged ? [variant.origin] : [variant.origin, ...DEV_ORIGINS];
 }
 
 /** `url`'s origin, or `null` when it does not parse. */

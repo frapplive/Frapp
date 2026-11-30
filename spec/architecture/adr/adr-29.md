@@ -52,8 +52,8 @@ has no web manifest and no service worker.
    his members could install. This sets aside ADR-24 rule I2 for the shell, on the same ground as
    the phone: an installed app is tied to one environment by its id, its sign-in link and its
    updates, which a run-time switch can't carry. The variant is fixed when the shell is built
-   (`apps/desktop/src/shared/variant.ts`), and a packaged app opens only its own origin; the
-   `--app-url` option is now for unpackaged runs alone. The update channels in decision 8 are
+   (`apps/desktop/src/shared/variant.ts`), and no build opens its twin's origin; the `--app-url`
+   option now only points an unpackaged run at a local web app. The update channels in decision 8 are
    still feeds, not environments: each app has its own `beta` and `latest`.
 4. **The renderer is locked down.** `contextIsolation` and `sandbox` on, `nodeIntegration` off.
    Navigation stays on the app's origin; every other link opens in the system browser. The web app

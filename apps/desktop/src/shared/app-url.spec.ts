@@ -4,6 +4,7 @@ import { VARIANTS, type Variant } from "./variant";
 
 const PRODUCTION = VARIANTS.production.origin;
 const STAGING = VARIANTS.staging.origin;
+const LOCAL = "http://localhost:3000";
 
 const resolve = (
   argv: string[],
@@ -18,14 +19,24 @@ describe("resolveAppOrigin", () => {
     expect(resolve([], {}, true, VARIANTS.staging)).toEqual({ origin: STAGING, rejected: null });
   });
 
-  it("an unpackaged run takes the other environment from the flag or the environment, as an origin", () => {
-    expect(resolve([`--app-url=${STAGING}/chat?x=1`], {}, false).origin).toBe(STAGING);
-    expect(resolve([], { [APP_URL_ENV]: STAGING }, false).origin).toBe(STAGING);
-    expect(resolve([`--app-url=${PRODUCTION}`], {}, false, VARIANTS.staging).origin).toBe(PRODUCTION);
+  it("reads the flag or the environment variable, as an origin", () => {
+    expect(resolve([`--app-url=${LOCAL}/chat?x=1`], {}, false).origin).toBe(LOCAL);
+    expect(resolve([], { [APP_URL_ENV]: LOCAL }, false).origin).toBe(LOCAL);
+    expect(resolve([`--app-url=${STAGING}/chat`], {}, false, VARIANTS.staging).origin).toBe(STAGING);
   });
 
   it("prefers the flag over the environment", () => {
-    expect(resolve([`--app-url=${PRODUCTION}`], { [APP_URL_ENV]: STAGING }, false).origin).toBe(PRODUCTION);
+    expect(resolve([`--app-url=${PRODUCTION}`], { [APP_URL_ENV]: LOCAL }, false).origin).toBe(PRODUCTION);
+  });
+
+  // Each origin's web app hands a browser sign-in back on its own app's
+  // scheme, so a shell on its twin's origin could never finish one.
+  it("never opens the other environment, even unpackaged", () => {
+    expect(resolve([`--app-url=${STAGING}`], {}, false)).toEqual({ origin: PRODUCTION, rejected: STAGING });
+    expect(resolve([], { [APP_URL_ENV]: PRODUCTION }, false, VARIANTS.staging)).toEqual({
+      origin: STAGING,
+      rejected: PRODUCTION,
+    });
   });
 
   // A sign-in started in one app must never come back to the other, and a
@@ -53,7 +64,8 @@ describe("resolveAppOrigin", () => {
   });
 
   it("accepts the local web dev server only when unpackaged", () => {
-    expect(resolve(["--app-url=http://localhost:3000"], {}, false).origin).toBe("http://localhost:3000");
-    expect(resolve(["--app-url=http://localhost:3000"], {}, true).origin).toBe(PRODUCTION);
+    expect(resolve([`--app-url=${LOCAL}`], {}, false).origin).toBe(LOCAL);
+    expect(resolve([`--app-url=${LOCAL}`], {}, false, VARIANTS.staging).origin).toBe(LOCAL);
+    expect(resolve([`--app-url=${LOCAL}`], {}, true).origin).toBe(PRODUCTION);
   });
 });
