@@ -250,6 +250,9 @@ export interface EventEditPatch {
   required_role_ids?: string[];
   optional_role_ids?: string[];
   excluded_role_ids?: string[];
+  required_user_ids?: string[];
+  optional_user_ids?: string[];
+  excluded_user_ids?: string[];
   /** `null` ends the series. */
   recurrence_rule?: string | null;
   check_in_opens_minutes?: number;
@@ -321,7 +324,10 @@ function sameWire(a: EventAttendanceWire, b: EventAttendanceWire): boolean {
     a.others_invited === b.others_invited &&
     sameIds(a.required_role_ids, b.required_role_ids) &&
     sameIds(a.optional_role_ids, b.optional_role_ids) &&
-    sameIds(a.excluded_role_ids, b.excluded_role_ids)
+    sameIds(a.excluded_role_ids, b.excluded_role_ids) &&
+    sameIds(a.required_user_ids, b.required_user_ids) &&
+    sameIds(a.optional_user_ids, b.optional_user_ids) &&
+    sameIds(a.excluded_user_ids, b.excluded_user_ids)
   );
 }
 

@@ -48,7 +48,11 @@ describe('event read gate', () => {
   describe('isEventVisibleWith', () => {
     it('shows an event that invites everyone to anyone', () => {
       expect(
-        isEventVisibleWith(OPEN, { permissions: new Set(), role_ids: [] }),
+        isEventVisibleWith(OPEN, {
+          permissions: new Set(),
+          role_ids: [],
+          user_id: null,
+        }),
       ).toBe(true);
     });
 
@@ -59,6 +63,7 @@ describe('event read gate', () => {
           isEventVisibleWith(OFFICERS_ONLY, {
             permissions: new Set([permission]),
             role_ids: [],
+            user_id: null,
           }),
         ).toBe(true);
       },
@@ -70,15 +75,21 @@ describe('event read gate', () => {
         isEventVisibleWith(OFFICERS_ONLY, {
           permissions: none,
           role_ids: ['role-officer'],
+          user_id: null,
         }),
       ).toBe(true);
       expect(
-        isEventVisibleWith(OFFICERS_ONLY, { permissions: none, role_ids: [] }),
+        isEventVisibleWith(OFFICERS_ONLY, {
+          permissions: none,
+          role_ids: [],
+          user_id: null,
+        }),
       ).toBe(false);
       expect(
         isEventVisibleWith(NOT_NEW_MEMBERS, {
           permissions: none,
           role_ids: ['role-new'],
+          user_id: null,
         }),
       ).toBe(false);
     });

@@ -131,7 +131,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Logs in Chapter settings now name who or what each change was about, like the member whose profile was edited or the role someone joined.",
       "Joining a chapter with a second account now asks whether you are already a member, so you can sign in with your other account instead of showing up twice.",
       "What's new now shows each change as its own card, led by the icon of the part of the app it touches.",
-      "Notifications and repeating schedules now write dates out in full too, such as \"Monday, November 9\" and \"Every Monday and Thursday\".",
+      'Notifications and repeating schedules now write dates out in full too, such as "Monday, November 9" and "Every Monday and Thursday".',
     ],
     web: [
       "Signing in with an email you were invited on takes you straight to your invite, without chat showing first.",
@@ -173,7 +173,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "A channel's settings now open as one page of rows, with its access, defaults, pinned messages and reports each a tap away, and each change saves as you make it.",
       "Files from your chapter's Google Drive now show the Drive mark and open in Google Drive, so you can edit the real copy there.",
-      "In chat, the name above a message no longer shows a stand-in like \"Member d902ff\" for a moment while names load; a short grey bar holds its place until the real name arrives.",
+      'In chat, the name above a message no longer shows a stand-in like "Member d902ff" for a moment while names load; a short grey bar holds its place until the real name arrives.',
       "You can now upload a new version of a file in Documents, and it takes the old one's place, keeping its folder, pins, stars and links.",
       "The Calendar shows the chapter's events and birthdays; your tasks live in Activity, and the Calendar's Tasks key puts them back on the calendar if you want them there.",
       "You can link Google or Apple to the account you already have in Settings, so either one signs you in, and unlink one you no longer use.",
@@ -235,7 +235,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "After you join, About you has a See more section for the details your chapter keeps, like an emergency contact or T-shirt size, and says who can read each one.",
       "Documents opens faster in a chapter with a lot of files: the first files show right away and the rest load as you scroll.",
       "Frapp Intelligence now knows who uploaded a document and who posted minutes, finds replies in threads, and asks which event you mean when two different ones share a word.",
-      "Opening a channel or direct message with unread messages now takes you to the first one, under a \"New messages\" line, and a button at the top shows how many are new and takes you back to them, with Mark as read beside it.",
+      'Opening a channel or direct message with unread messages now takes you to the first one, under a "New messages" line, and a button at the top shows how many are new and takes you back to them, with Mark as read beside it.',
       "Search opens on your unread channels and the ones you opened lately, and finds a channel from its first letter.",
       "Settings is now a short list that opens a page for each part, with all your notification choices together on one page.",
     ],
@@ -317,7 +317,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "Phone numbers on profiles format themselves as you type and read the same tidy way everywhere they show up.",
-      "When a role can't be given, the list of roles says why, naming the permission your role is missing, instead of a vague \"ask an officer\".",
+      'When a role can\'t be given, the list of roles says why, naming the permission your role is missing, instead of a vague "ask an officer".',
       "A task can now have no due date: leave Due empty, or pick No due date, and it waits under its own No due date heading in My tasks without ever going overdue.",
       "Ask Frapp's answers now flow in smoothly, and a long question you paste folds behind Show more.",
     ],
@@ -419,7 +419,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Drafting minutes starts from one box now: paste your notes or a transcript, watch each step with a clock while it writes, and get a notification when the draft is ready, with only the sections it filled in to read over.",
       "When a meeting's minutes haven't been posted, you can tap Request minutes on the event to remind whoever is writing them.",
       "Search settings from the top of Chapter settings and Settings, or from search, and it takes you straight to the setting you meant, even if you call it something else.",
-      "Each suggested task is now one tidy card with who and when as chips, Create task, and a ⋯ menu for changing, dismissing or reporting it, shown one at a time with \"1 of 8\" on the web and your phone.",
+      'Each suggested task is now one tidy card with who and when as chips, Create task, and a ⋯ menu for changing, dismissing or reporting it, shown one at a time with "1 of 8" on the web and your phone.',
       "A role an officer gives you now stays until an officer takes it off; you can still leave the roles you picked while they're offered.",
       "Officers who invite members or manage roles can filter the Directory to see who has the phone app with notifications on, who turned them off, and who only uses the web.",
       "An event's Minutes now says when they were posted, how many decisions and action items they hold, and the first line of the TL;DR, so you can see what happened before opening them.",
@@ -432,7 +432,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "When someone joins with your invite, you now get a notification instead of a message in your DMs.",
       "Personal invites now last 7 days, and a link that has run out lets you ask the sender for a new one in one tap.",
       "Each minutes on Meetings now says what happened, its first TL;DR line, under how many decisions and action items it holds.",
-      "Dates are written out, such as \"Friday, November 6\" and \"Due November 14\", instead of \"Fri, Nov 6\".",
+      'Dates are written out, such as "Friday, November 6" and "Due November 14", instead of "Fri, Nov 6".',
     ],
     web: [
       "On a wide window, Ask Frapp now stays at the bottom of the sidebar, so it no longer moves as you open chat or a page, or covers what you're reading.",
@@ -571,7 +571,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Bulk-uploaded backwork drafts now fill in their course, professor, term and type from the file's redacted pages, marked AI so you can check them before you publish.",
       "Bulk upload now boxes the Name and ID lines, email addresses, ID numbers and members' names it finds on each PDF before you look, so you check the boxes instead of drawing them all.",
       "Minutes save as you type, keep the meeting's name and Post pinned at the top, let you answer the draft's open questions right above the minutes, and let officers mark who was there when nobody checked in.",
-      "Bulk upload can save a whole folder at once: \"Save all the rest\" boxes each PDF where it found names and IDs and saves it as a private draft. Each one waits in the table for you to check its pages, add any box it missed, and only then is filled in by Frapp AI or published.",
+      'Bulk upload can save a whole folder at once: "Save all the rest" boxes each PDF where it found names and IDs and saves it as a private draft. Each one waits in the table for you to check its pages, add any box it missed, and only then is filled in by Frapp AI or published.',
     ],
     phone: [
       "The Calendar has its own + at the top for adding an event from any view, and on the Calendar it starts on the day you've picked, today or later.",
@@ -598,7 +598,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "You can now schedule a reply inside a thread, the same way you schedule a message in the channel, and see that thread's scheduled replies from the line above its reply box.",
       "Officers can set aside roles for things outside chapter business, like intramurals or a study group, and you can add yourself to them and get their channels in Chat.",
       "Signing in for the first time no longer stops you with a warning about a new account; if you're already in a chapter and signed in with the wrong account, a small link on the join screen lets you switch.",
-      "Task reminders now arrive around 9 in the morning where you are, and \"due today\" follows your own calendar.",
+      'Task reminders now arrive around 9 in the morning where you are, and "due today" follows your own calendar.',
       "Every Sunday morning a notification sums up your last week, and you can turn it off with Weekly recap in notification settings.",
       "Officers can post a role picker in any channel, so members tap to join or leave interest roles like intramurals.",
       "A chapter you start can plan events, hand out tasks and give points right away.",
@@ -636,7 +636,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Activity starts each week with a short recap of the last one: the events you went to, the tasks you finished, your points, and your service and study hours.",
       "Birthdays members share now show on the events calendar, with a Birthdays switch to hide them.",
       "Opening the app is faster, and it no longer slows to a crawl when lots of people open it at once.",
-      "A GIF now shows as \"GIF\" in your conversation list and saved messages, you can send GIFs in message threads, and GIFs stay still until you play them if your device is set to reduce motion.",
+      'A GIF now shows as "GIF" in your conversation list and saved messages, you can send GIFs in message threads, and GIFs stay still until you play them if your device is set to reduce motion.',
       "You can ask Frapp to remind you about a chat message later, and the reminder shows up on your Activity page until you mark it done.",
       "A scheduled message can now carry the photos or files you staged and a reply to another message, and each one in your scheduled list says what it carries.",
     ],
@@ -679,7 +679,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "If your chapter has Ask Frapp on, type @Frapp and a question in any channel to ask it right there: nothing is posted and only you see the answer.",
       "Your own message now lights up for you when it mentions you, such as your own @here or @everyone.",
       "A forwarded message shows up as a card marked Forwarded, with who wrote it and when.",
-      "Ask Frapp now knows who is asking, so \"me\" and \"my\" mean you, and its answers are shorter and in its own words.",
+      'Ask Frapp now knows who is asking, so "me" and "my" mean you, and its answers are shorter and in its own words.',
       "An answer from @Frapp in a channel can be posted for everyone there with Post for everyone here, after Frapp tells you which of its sources not everyone can open.",
       "A forward you saved with no comment now shows what was forwarded in Saved messages.",
       "On a required event, Can't make it is now a quiet link instead of a big button, on the event page and on its chat card.",
@@ -748,14 +748,14 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Panels, cards and menus now stand apart from each other, so screens are easier to read at a glance.",
       "When someone sends several messages in a row and mentions you after you've been told about the first few, you now get a notification for that mention instead of missing it.",
       "Officers can now set a photo as the chapter's chat background even when the chapter has no #general channel.",
-      "Activity rows now show the face of who sent them, and anything closing within a day says how long is left, like \"closes in 2 hours\".",
+      'Activity rows now show the face of who sent them, and anything closing within a day says how long is left, like "closes in 2 hours".',
       "Deleting a chat message now also removes it from everyone's notifications, and editing one updates the text there.",
       "Officers can fix a member's name or graduation year from the menu on their profile.",
       "Profiles read like a contact card now: add your phone number and members can call or text you from your profile, and a chapter's extra fields sit under More details.",
       "When you make an event, Who's coming now lists every role with Required, Optional or Not invited beside it and says the whole plan in one line, and on your phone it closes with Done back to your event.",
       "Text boxes, dropdowns, switches and outlined buttons now have a clearer edge, so they are easier to spot.",
       "Every member can now add events to the chapter calendar and upload backwork, while making an event required or worth points stays with the officers who manage events.",
-      "Chat names someone who just joined as soon as they start typing or posting, instead of \"Member\" and a code, and the typing line never says \"Someone\".",
+      'Chat names someone who just joined as soon as they start typing or posting, instead of "Member" and a code, and the typing line never says "Someone".',
       "Event and task cards in chat now say when the same way on the web and your phone, and a task in progress or done shows its own colour instead of your chapter's.",
       "Approved service hours now show how many points they earned, like 3 points, instead of only saying points were awarded.",
       "You can now post a sign-up sheet in chat from the + menu, with named slots and a limit on each, and everyone sees who signed up for what.",
@@ -824,7 +824,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Messages inside a thread now show their reactions, polls and other cards, and a long-press lets you react, edit or delete there.",
       "Channels with new messages usually open with their messages already there, and swiping back no longer shows a pale strip at the edge of the screen.",
       "A sign-in that doesn't work now says why in plain words, and an email you never confirmed gets a button to send the confirmation again.",
-      "An open thread's header now shows the message it started from and who wrote it, instead of just \"Thread\".",
+      'An open thread\'s header now shows the message it started from and who wrote it, instead of just "Thread".',
       "Officers can now start a new channel from the + beside a heading in Chat, edit a channel from its long-press menu, and drag channels into order on the new Arrange channels screen.",
       "Tap any line of your profile to change it.",
       "Officers can now change what each tier and role can do from More, Chapter settings, which also holds the chapter accent and chat background.",
@@ -965,7 +965,8 @@ const INTERNALS = /#\d|\bv?\d+\.\d+\.\d+\b|signet|\bPR\b|\bOTA\b|\bAPI\b/i;
  */
 export function releaseNoteLineProblem(line: string): string | null {
   if (line.trim() === "") return "is empty";
-  if (/[\r\n]/.test(line.trim())) return "has more than one line; write one sentence";
+  if (/[\r\n]/.test(line.trim()))
+    return "has more than one line; write one sentence";
   if (EMOJI.test(line)) return "has an emoji";
   if (INTERNALS.test(line))
     return "names an issue number, a version or an internal term";
@@ -1092,7 +1093,10 @@ export function decideWhatsNew(input: {
     date: note.date,
     lines: releaseNoteLineCount(note),
   });
-  if (marker !== null && !isNewerReleaseNoteVersion(versionOf(newest), marker)) {
+  if (
+    marker !== null &&
+    !isNewerReleaseNoteVersion(versionOf(newest), marker)
+  ) {
     return { show: [], record: null };
   }
   if (welcomeDue || (marker === null && !existingInstall)) {
@@ -1101,7 +1105,9 @@ export function decideWhatsNew(input: {
   const show =
     marker === null
       ? [newest]
-      : notes.filter((note) => isNewerReleaseNoteVersion(versionOf(note), marker));
+      : notes.filter((note) =>
+          isNewerReleaseNoteVersion(versionOf(note), marker),
+        );
   return { show, record: newestVersion };
 }
 
@@ -1299,7 +1305,10 @@ const PHONE_PLACES: readonly ReleaseNotePlace[] = ["everywhere", "phone"];
  * lines. With `limit` (Play takes 500 characters), as many whole lines as
  * fit, in the order the block lists them.
  */
-export function releaseNoteStoreText(note: ReleaseNote, limit?: number): string {
+export function releaseNoteStoreText(
+  note: ReleaseNote,
+  limit?: number,
+): string {
   const full = releaseNoteText(note, PHONE_PLACES);
   if (limit === undefined || full.length <= limit) return full;
   let short: ReleaseNote = { ...note, changes: [], web: [], phone: [] };

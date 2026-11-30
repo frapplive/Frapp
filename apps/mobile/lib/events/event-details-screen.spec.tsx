@@ -179,7 +179,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useEvents: () => ({ data: chapterEvents, isLoading: chapterEventsLoading }),
   useRequiredOfViewer:
     () => (fields: Parameters<typeof eventAttendanceFor>[0]) =>
-      requiredOfViewer ?? eventAttendanceFor(fields, []).status === "required",
+      requiredOfViewer ??
+      eventAttendanceFor(fields, [], viewerId).status === "required",
   useViewerUserId: () => viewerId,
   useMyEventExcuse: () => ({
     isPending: false,

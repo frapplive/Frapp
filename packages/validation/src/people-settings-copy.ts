@@ -9,10 +9,7 @@
  * already in the case the sentence needs.
  */
 
-import type {
-  CustomFieldType,
-  CustomFieldVisibility,
-} from "./chapter-config";
+import type { CustomFieldType, CustomFieldVisibility } from "./chapter-config";
 
 /** "1 member", "14 members", "No members": a role's or group's value. */
 export function memberCountLabel(count: number): string {
@@ -231,7 +228,6 @@ export function deletePledgeClassConfirm(
     action: `Delete ${name}`,
   };
 }
-
 
 /**
  * The longest name a member field takes, on both apps. The API sets none;

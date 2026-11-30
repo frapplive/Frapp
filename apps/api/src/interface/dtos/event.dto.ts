@@ -52,6 +52,7 @@ import type { AssertNever } from './drift-guard';
 import {
   EVENT_ROLE_ID_MAX_LENGTH,
   EVENT_ROLE_IDS_MAX,
+  EVENT_USER_IDS_MAX,
 } from '#domain/constants/field-limits';
 
 /**
@@ -326,6 +327,42 @@ export class CreateEventDto {
   excluded_role_ids?: string[];
 
   @ApiPropertyOptional({
+    type: [String],
+    maxItems: EVENT_USER_IDS_MAX,
+    description:
+      "Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, nobody is named.",
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(EVENT_USER_IDS_MAX)
+  @IsUUID('all', { each: true })
+  required_user_ids?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: EVENT_USER_IDS_MAX,
+    description:
+      'Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, nobody is named.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(EVENT_USER_IDS_MAX)
+  @IsUUID('all', { each: true })
+  optional_user_ids?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: EVENT_USER_IDS_MAX,
+    description:
+      'Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, nobody is named.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(EVENT_USER_IDS_MAX)
+  @IsUUID('all', { each: true })
+  excluded_user_ids?: string[];
+
+  @ApiPropertyOptional({
     description:
       'Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted on create, it is stored as null, which reads as true unless `required_role_ids` is non-empty: the older "only these roles" meaning, for a caller that predates this field. Omitted on update, it is left as stored.',
   })
@@ -531,6 +568,24 @@ export class EventResponseDto implements Event {
 
   @ApiProperty({ type: [String], nullable: true })
   excluded_role_ids: string[] | null;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Members required one by one (#6304); beats every role list.',
+  })
+  required_user_ids: string[];
+
+  @ApiProperty({
+    type: [String],
+    description: 'Members invited, not required, one by one (#6304).',
+  })
+  optional_user_ids: string[];
+
+  @ApiProperty({
+    type: [String],
+    description: 'Members left out one by one (#6304).',
+  })
+  excluded_user_ids: string[];
 
   @ApiProperty({
     type: Boolean,
@@ -774,6 +829,42 @@ export class UpdateEventDto {
   @IsString({ each: true })
   @MaxLength(EVENT_ROLE_ID_MAX_LENGTH, { each: true })
   excluded_role_ids?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: EVENT_USER_IDS_MAX,
+    description:
+      "Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, it is left as stored; `[]` clears it.",
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(EVENT_USER_IDS_MAX)
+  @IsUUID('all', { each: true })
+  required_user_ids?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: EVENT_USER_IDS_MAX,
+    description:
+      'Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, it is left as stored; `[]` clears it.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(EVENT_USER_IDS_MAX)
+  @IsUUID('all', { each: true })
+  optional_user_ids?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: EVENT_USER_IDS_MAX,
+    description:
+      'Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, it is left as stored; `[]` clears it.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(EVENT_USER_IDS_MAX)
+  @IsUUID('all', { each: true })
+  excluded_user_ids?: string[];
 
   @ApiPropertyOptional({
     description:

@@ -105,7 +105,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   // A viewer with no roles: the hook reads the providers this spec doesn't mount.
   useRequiredOfViewer:
     () => (fields: Parameters<typeof eventAttendanceFor>[0]) =>
-      eventAttendanceFor(fields, []).status === "required",
+      eventAttendanceFor(fields, [], null).status === "required",
   useActiveChapterId: () => chapterId,
   useListChapters: () => ({
     data: [{ chapter_id: "chapter-1", role_ids: [] }],

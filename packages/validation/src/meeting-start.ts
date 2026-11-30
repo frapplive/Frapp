@@ -71,7 +71,9 @@ export function likelyMeeting<T extends MeetingEventLike>(
   // A dated or calendar-only event is no meeting to take minutes on.
   const open = events.filter(
     (event) =>
-      !withMinutes.has(event.id) && !eventIsDated(event) && !event.calendar_only,
+      !withMinutes.has(event.id) &&
+      !eventIsDated(event) &&
+      !event.calendar_only,
   );
   const on = open.find((event) => meetingIsOn(event, now));
   if (on) return on;

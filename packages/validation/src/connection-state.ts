@@ -96,10 +96,7 @@ export function healthProbeIsReachable(response: {
  * out here rather than imported so this package stays dependency-free.
  */
 export type RealtimeTransportStatus =
-  | "live"
-  | "polling"
-  | "reconnecting"
-  | "offline";
+  "live" | "polling" | "reconnecting" | "offline";
 
 /** What the one connection indicator draws, or `null` for nothing. */
 export interface ConnectionIndicator {

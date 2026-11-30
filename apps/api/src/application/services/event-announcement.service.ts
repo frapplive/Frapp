@@ -365,7 +365,12 @@ export class EventAnnouncementService {
     const attendanceByUser = new Map<string, EventAttendance>();
     for (const member of members) {
       if (member.user_id === actorId) continue;
-      const attendance = memberAttendance(event, member.role_ids, alumniRoleId);
+      const attendance = memberAttendance(
+        event,
+        member.role_ids,
+        alumniRoleId,
+        member.user_id,
+      );
       if (attendance !== 'not_invited') {
         attendanceByUser.set(member.user_id, attendance);
       }

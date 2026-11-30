@@ -47,6 +47,7 @@ import {
   EVENT_FORM_ROW_LABELS,
   parseCheckInOpens,
   othersInvitedForCreate,
+  peopleForCreate,
   withEveryone,
   describeAttendance,
   emptyAttendanceDraft,
@@ -1562,6 +1563,7 @@ export function EventEditorDialog({
             ...(wire.excluded_role_ids.length > 0
               ? { excluded_role_ids: wire.excluded_role_ids }
               : {}),
+            ...peopleForCreate(wire),
             ...(zone.length > 0
               ? {
                   check_in_zone: zone,

@@ -268,11 +268,7 @@ export function eventMinutesLines(
 /** One tag on a Minutes list row, and which kind of chip draws it. */
 export interface MinutesRowTag {
   key:
-    | MinutesDraftState
-    | "noMeeting"
-    | "recorded"
-    | "decisions"
-    | "actionItems";
+    MinutesDraftState | "noMeeting" | "recorded" | "decisions" | "actionItems";
   label: string;
 }
 

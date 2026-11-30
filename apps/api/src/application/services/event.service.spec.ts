@@ -142,6 +142,7 @@ describe('EventService', () => {
       const viewer = (permissions: string[], role_ids: string[] = []) => ({
         permissions: new Set(permissions),
         role_ids,
+        user_id: null,
       });
 
       it('keeps an event only when every viewer could read it, by the list’s rule', async () => {

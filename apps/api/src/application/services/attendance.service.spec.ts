@@ -1786,24 +1786,30 @@ describe('AttendanceService', () => {
   describe('requiresMember', () => {
     it('is true for a member a mandatory event requires by default', async () => {
       await expect(
-        service.requiresMember('ch-1', { ...baseEvent, is_mandatory: true }, [
-          'role-member',
-        ]),
+        service.requiresMember(
+          'ch-1',
+          { ...baseEvent, is_mandatory: true },
+          ['role-member'],
+          'user-1',
+        ),
       ).resolves.toBe(true);
     });
 
     it('is false on an optional event', async () => {
       await expect(
-        service.requiresMember('ch-1', baseEvent, ['role-member']),
+        service.requiresMember('ch-1', baseEvent, ['role-member'], 'user-1'),
       ).resolves.toBe(false);
     });
 
     it('leaves out an alumnus required only by the default, as the sweep does', async () => {
       mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
       await expect(
-        service.requiresMember('ch-1', { ...baseEvent, is_mandatory: true }, [
-          'role-alumni',
-        ]),
+        service.requiresMember(
+          'ch-1',
+          { ...baseEvent, is_mandatory: true },
+          ['role-alumni'],
+          'user-1',
+        ),
       ).resolves.toBe(false);
     });
 
@@ -1814,6 +1820,7 @@ describe('AttendanceService', () => {
           'ch-1',
           { ...baseEvent, required_role_ids: ['role-alumni'] },
           ['role-alumni'],
+          'user-1',
         ),
       ).resolves.toBe(true);
     });

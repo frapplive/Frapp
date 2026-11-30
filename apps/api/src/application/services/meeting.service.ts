@@ -1397,7 +1397,8 @@ export class MeetingService {
     const audience = members
       .filter(
         (member) =>
-          member.user_id !== posterId && isInvited(event, member.role_ids),
+          member.user_id !== posterId &&
+          isInvited(event, member.role_ids, member.user_id),
       )
       .map((member) => member.user_id);
     if (audience.length === 0) return;
@@ -1437,7 +1438,7 @@ export class MeetingService {
       .filter((member) =>
         there.size > 0
           ? there.has(member.user_id)
-          : isInvited(event, member.role_ids),
+          : isInvited(event, member.role_ids, member.user_id),
       )
       .map((member) => member.user_id)
       .filter((userId) => userId !== uploaderId);

@@ -221,7 +221,8 @@ export function subscriptionWriteState(input: {
   if (status === "canceled") return CANCELED;
   if (status === "active") return ALLOWED;
 
-  const isFreeTier = writeClass === "free-tier" || writeClass === "grace-blocked";
+  const isFreeTier =
+    writeClass === "free-tier" || writeClass === "grace-blocked";
 
   // past_due is grace-aware, and the window is evaluated before the free-tier
   // check so invite/create stays blocked during grace and every write stops

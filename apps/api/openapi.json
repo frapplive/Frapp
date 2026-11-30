@@ -30928,6 +30928,27 @@
               "type": "string"
             }
           },
+          "required_user_ids": {
+            "description": "Members required one by one (#6304); beats every role list. Absent on a row from before the column: read it as `[]`.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optional_user_ids": {
+            "description": "Members invited, not required, one by one (#6304).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excluded_user_ids": {
+            "description": "Members left out one by one (#6304).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "others_invited": {
             "type": "boolean",
             "nullable": true,
@@ -31016,6 +31037,9 @@
           "required_role_ids",
           "optional_role_ids",
           "excluded_role_ids",
+          "required_user_ids",
+          "optional_user_ids",
+          "excluded_user_ids",
           "others_invited",
           "attendance_picks",
           "notes",
@@ -31124,6 +31148,27 @@
               "type": "string"
             }
           },
+          "required_user_ids": {
+            "description": "Members required one by one (#6304); beats every role list. Absent on a row from before the column: read it as `[]`.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optional_user_ids": {
+            "description": "Members invited, not required, one by one (#6304).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excluded_user_ids": {
+            "description": "Members left out one by one (#6304).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "others_invited": {
             "type": "boolean",
             "nullable": true,
@@ -31216,6 +31261,9 @@
           "required_role_ids",
           "optional_role_ids",
           "excluded_role_ids",
+          "required_user_ids",
+          "optional_user_ids",
+          "excluded_user_ids",
           "others_invited",
           "attendance_picks",
           "notes",
@@ -31316,6 +31364,30 @@
           "excluded_role_ids": {
             "maxItems": 200,
             "description": "Roles not invited, each a role id or a tier as `tier:<role tier id>`: their holders do not see the event and cannot check in, unless another role of theirs is listed as required or optional.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "required_user_ids": {
+            "maxItems": 500,
+            "description": "Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, nobody is named.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optional_user_ids": {
+            "maxItems": 500,
+            "description": "Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, nobody is named.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excluded_user_ids": {
+            "maxItems": 500,
+            "description": "Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, nobody is named.",
             "type": "array",
             "items": {
               "type": "string"
@@ -31474,6 +31546,27 @@
               "type": "string"
             }
           },
+          "required_user_ids": {
+            "description": "Members required one by one (#6304); beats every role list. Absent on a row from before the column: read it as `[]`.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optional_user_ids": {
+            "description": "Members invited, not required, one by one (#6304).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excluded_user_ids": {
+            "description": "Members left out one by one (#6304).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "others_invited": {
             "type": "boolean",
             "nullable": true,
@@ -31566,6 +31659,9 @@
           "required_role_ids",
           "optional_role_ids",
           "excluded_role_ids",
+          "required_user_ids",
+          "optional_user_ids",
+          "excluded_user_ids",
           "others_invited",
           "attendance_picks",
           "notes",
@@ -31657,6 +31753,30 @@
           "excluded_role_ids": {
             "maxItems": 200,
             "description": "Roles not invited, each a role id or a tier as `tier:<role tier id>`: their holders do not see the event and cannot check in, unless another role of theirs is listed as required or optional.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "required_user_ids": {
+            "maxItems": 500,
+            "description": "Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, it is left as stored; `[]` clears it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optional_user_ids": {
+            "maxItems": 500,
+            "description": "Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, it is left as stored; `[]` clears it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excluded_user_ids": {
+            "maxItems": 500,
+            "description": "Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, it is left as stored; `[]` clears it.",
             "type": "array",
             "items": {
               "type": "string"
