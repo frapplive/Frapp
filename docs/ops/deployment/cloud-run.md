@@ -115,6 +115,18 @@ Paul asked on 2026-11-16 for full observability from the first day. Sentry (erro
 
 An incident closes once its condition stops being met, and the two bursts count a quiet stretch with no data as over, so the next burst emails again. A log match, or a metric that stopped reporting, closes itself after a day. Sentry's own uptime and error-spike rules ([`alert-routing.md`](../alert-routing.md)) still run; Google's add what Sentry can't see: a host that doesn't answer at all, crash loops and memory. The thresholds and the crash-log patterns are a first guess, made before any production traffic; tune them in the script if they're noisy or quiet.
 
+## Nightly backup trigger
+
+Nightly Backup ([`db-backup.yml`](../../../.github/workflows/db-backup.yml)) backs up both databases and both Storage mirrors, and it runs on GitHub. GitHub's own schedule started it 8 to 12 hours late through November 2026, and on 2026-11-30 not by 19:00Z, so the Sentry monitor `production-db-backup` reported the night missed (FRAPP-API-6). Paul picked Google Cloud Scheduler to start it instead (2026-11-30). One job in the **prod** project, `nightly-backup-dispatch` in `us-east4`, calls GitHub's workflow-dispatch API for `db-backup.yml` on `main` at 06:30 UTC. The workflow's `cron:` stays as the fallback, so a night whose dispatch fails still gets a late backup, and the Sentry monitor reports it missed at 09:30Z ([`alert-routing.md`](../alert-routing.md)).
+
+**Set it up, or give it a new token**, in Cloud Shell as an owner:
+
+1. Make a fine-grained GitHub token at **github.com → Settings → Developer settings → Fine-grained tokens → Generate new token**: resource owner `frapplive`, repository access *Only select repositories* → `frapplive/Frapp`, repository permission **Actions: Read and write**, nothing else. Pick the longest expiry allowed and note the date.
+2. Run `bash scripts/gcp/backup-trigger.sh <prod-project-id>` from a checkout of `main`, and paste the token when asked. It checks the token can read the workflow, then creates the job, or updates it when it exists.
+3. Prove it: `gcloud --project=<prod-project-id> scheduler jobs run nightly-backup-dispatch --location=us-east4`, then a `workflow_dispatch` run of *Nightly Backup* appears at the top of the workflow's Actions page within a minute. It is one extra backup, which is harmless.
+
+The token sits in the job's `Authorization` header, readable by anyone who can view the job in the prod project. When it expires, GitHub refuses the dispatch (401) and the Sentry monitor reports the night missed: repeat steps 1 to 3. **Cloud Scheduler → nightly-backup-dispatch** shows each attempt's result.
+
 ## Deploys
 
 Both environments deploy here from the shared deploy job ([`_deploy.yml`](../../../.github/workflows/_deploy.yml), step "Deploy the API to Cloud Run"), with the ids in each environment's `cloudRun` block of [`.github/environments.json`](../../../.github/environments.json). Staging deploys the API after a merge to `main` that changes something its image is built from (`scripts/ci/plan-staging-deploy.mjs`); a merge that doesn't, or a re-run of **Deploy staging** for the commit staging already serves, uploads web and landing at most and leaves the API on its pinned secret versions, and nothing forces a redeploy yet ([#5406](https://github.com/frapplive/Frapp/issues/5406); 2026-11-17: a re-run skipped the API after the Google Calendar values were set, and #5380's merge loaded them). Production when Paul dispatches **Deploy production**, after its migrations and never on a dry run or a migrations-only run. The run:

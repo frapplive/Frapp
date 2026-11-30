@@ -60,6 +60,14 @@ name: Nightly Backup
 # Restoring what this produces: docs/ops/db-rollback-playbook.md.
 
 on:
+  # Since 2026-11-30 Google Cloud Scheduler starts this workflow at 06:30 UTC
+  # through `workflow_dispatch` (scripts/gcp/backup-trigger.sh). GitHub's own
+  # schedule below had been starting it 8 to 12 hours late, and some days not
+  # at all, and stays only as the fallback for a night the Cloud Scheduler job
+  # fails. On a normal night both start a run: the concurrency group below
+  # runs them one after the other, and a second dump or mirror pass is
+  # harmless (dumps are pruned by age, not count). Keep the two schedules
+  # equal: the Sentry monitor in scripts/ci/sentry-cron-checkin.mjs reads it.
   schedule:
     # 06:30 UTC — 02:30 ET, off-peak for a US-college user base, clear of the deploy
     # pipeline, and 30 minutes ahead of the 07:00/07:15/07:30/07:45 watchdogs

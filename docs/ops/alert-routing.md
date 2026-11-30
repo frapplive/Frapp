@@ -114,10 +114,19 @@
 > limits reaches the live monitor the same way, with the next check-in, so `get_monitor_details`
 > shows the old values until then; the night it lands is still judged by the old ones.
 >
+> **Who starts the run (2026-11-30).** Google Cloud Scheduler job `nightly-backup-dispatch` in the
+> prod project dispatches `db-backup.yml` at 06:30 UTC on the minute
+> ([`scripts/gcp/backup-trigger.sh`](../../scripts/gcp/backup-trigger.sh)). GitHub's own `cron:`
+> stays as the fallback, but it had been starting the run 8 to 12 hours late, and on 2026-11-30 not
+> by 19:00Z, which the old 12-hour margin reported missed (FRAPP-API-6). So a **missed** check-in now
+> means the Cloud Scheduler job did not start the run: its GitHub token expired or was revoked, or
+> the job was deleted or paused. Check the job's last attempt in Cloud Scheduler, rerun the script
+> with a new token if the dispatch was refused (401 or 403), and dispatch `db-backup.yml` on `main`
+> by hand for that night ([`cloud-run.md` § Nightly backup trigger](deployment/cloud-run.md#nightly-backup-trigger)).
+>
 > Once it exists, it raises an issue when a run reports `error` (the job's 30-minute
 > `timeout-minutes` included: the finish step then reports `error`), when no check-in arrives within
-> 12 hours of 06:30 UTC, so by 18:30Z (the margin is wide because GitHub has started this run as late
-> as 14:46Z; [#3098](https://github.com/pdcarlson/Frapp/issues/3098)), and when a
+> 3 hours of 06:30 UTC, so by 09:30Z, and when a
 > run's closing check-in never arrives (Sentry marks it timed out after `max_runtime`). A check-in that
 > can't be sent never fails or skips the backup; it warns. The script's `MONITORS` entry holds the
 > schedule and limits, and a test pins them to the workflow.
@@ -226,7 +235,7 @@ success, as a warning, and opens the next day, once that success is older than 3
 one fix. The Sentry cron monitor `production-db-backup` ([Primary channels](#primary-channels))
 watches the same `backup-production` job, so a failed or missing dump also raises a Sentry issue
 the same day: a failed dump when it ends, which on a late night is after the 13:15 probe, and a
-missing one at 18:30Z, the day before the freshness alert opens. Two signals, one cause. The second: each
+missing one at 09:30Z, the day before the freshness alert opens. Two signals, one cause. The second: each
 project's Supabase token. `supabase-quota.yml` reads each project with the same read-only token
 that `staging-conformance.yml` reads `frapp-staging` with, and that `production-auth-conformance.yml`
 reads `frapp-prod` with, and all three count a refused read as a failure. So a revoked or expired

@@ -15,7 +15,9 @@ name: Production backup freshness
 # on a late night this watch runs before that night's dump and judges the
 # previous one. A missed night is still caught here the next day, once the
 # last success passes 36 hours; the Sentry cron monitor reports the same miss
-# at 18:30Z that day (`scripts/ci/sentry-cron-checkin.mjs`). Do not change
+# at 09:30Z that day. Since 2026-11-30 Google Cloud Scheduler starts the dump
+# at 06:30 (scripts/gcp/backup-trigger.sh), so this watch normally judges
+# that same night's run (`scripts/ci/sentry-cron-checkin.mjs`). Do not change
 # `db-backup.yml` to make this job green.
 #
 # ── Why this job does NOT say `environment: production` ─────────────────────
