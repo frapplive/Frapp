@@ -166,9 +166,7 @@ describe("buildAgenda (#5560)", () => {
     expect(result.counts.tasks).toBe(1);
     // Past lists it on its due day.
     expect(
-      shape(
-        agenda([], [task(-3)], { direction: -1, forceAnchor: false }),
-      ),
+      shape(agenda([], [task(-3)], { direction: -1, forceAnchor: false })),
     ).toEqual([`${key(-3)}:tasks`]);
   });
 

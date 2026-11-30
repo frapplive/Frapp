@@ -4,11 +4,7 @@ import {
   formatEventRowTime,
   formatPoints,
 } from "@repo/formatting";
-import {
-  eventNowPill,
-  useEventHue,
-  useRequiredOfViewer,
-} from "@repo/hooks";
+import { eventNowPill, useEventHue, useRequiredOfViewer } from "@repo/hooks";
 import {
   CHECK_IN_OPEN_LABEL,
   EVENT_PAGE_COPY,

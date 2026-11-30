@@ -111,7 +111,9 @@ describe("ActivityPanel: an event", () => {
 
     expect(screen.getByTestId("event-card")).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: "Open in Calendar" }).getAttribute("href"),
+      screen
+        .getByRole("link", { name: "Open in Calendar" })
+        .getAttribute("href"),
     ).toBe("/events?event=evt-9");
   });
 });
