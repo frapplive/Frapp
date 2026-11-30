@@ -130,6 +130,23 @@ function environment(): string {
 export const TEST_LAB_SENTRY_ENVIRONMENT = "test-lab";
 
 /**
+ * A Test Lab event's own fingerprint: `test-lab`, then whatever the event
+ * already had (a reporter's `['signed-out-auth', …]`), or Sentry's default
+ * grouping.
+ *
+ * The environment alone doesn't keep the robot apart. A Sentry issue spans
+ * environments and regresses as a whole: a robot event in a resolved member
+ * issue would reopen it without paging (no rule names `test-lab`), and the
+ * next member's failure in it would then page no one either, because the
+ * issue was already unresolved. Native crashes skip JS `beforeSend` and so
+ * still group with members'; a crash pages on its first event anyway.
+ */
+function withTestLabFingerprint(event: ErrorEvent): ErrorEvent {
+  const own = event.fingerprint?.length ? event.fingerprint : ["{{ default }}"];
+  return { ...event, fingerprint: [TEST_LAB_SENTRY_ENVIRONMENT, ...own] };
+}
+
+/**
  * Tracing sample rate.
  *
  * A constant rather than an environment variable, which is a deliberate
@@ -230,7 +247,8 @@ export function buildMobileSentryOptions(
     ...(extras.gitSha
       ? { initialScope: { tags: { git_sha: extras.gitSha } } }
       : {}),
-    beforeSend: (event: ErrorEvent) => scrubError(event),
+    beforeSend: (event: ErrorEvent) =>
+      scrubError(extras.testLab ? withTestLabFingerprint(event) : event),
     beforeSendTransaction: (event: TransactionEvent) => scrubTransaction(event),
     beforeBreadcrumb: (breadcrumb: Breadcrumb) =>
       scrubRecordedBreadcrumb(breadcrumb),

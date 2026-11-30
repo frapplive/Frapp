@@ -10,7 +10,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
  *
  * Test Lab sets the system setting `firebase.test.lab` to "true", and Firebase
  * documents reading it as the way an app tells it is under test there:
- * https://firebase.google.com/docs/test-lab/android-studio
+ * https://firebase.google.com/docs/test-lab/android/android-studio
  *
  * Read by `lib/test-lab.ts`, which files the robot's Sentry events under their
  * own environment so they never page as a member's failure.

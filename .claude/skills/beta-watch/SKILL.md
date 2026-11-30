@@ -13,8 +13,8 @@ description: >
 # Beta Watch (routine 1 of 3)
 
 The beta's signals sit in five places that nothing else in the repo reads. Sentry already emails
-the owner each new or regressed production error
-([`alert-routing.md`](../../../docs/ops/alert-routing.md), rule `6297121`), so this routine doesn't
+the owner each new or regressed production or staging error
+([`alert-routing.md`](../../../docs/ops/alert-routing.md), rules `6297121` and `6431108`), so this routine doesn't
 repeat the alarm. Its job is the part an email can't do: group what came in, check it against the
 tracker, and turn each real problem into one issue with enough context to fix it. It also covers
 what has no alert at all: tester feedback, TestFlight and Play crashes, and store reviews. It is
@@ -59,7 +59,7 @@ App identifiers: iOS bundle and Android package are both `live.frapp.mobile`
 
 | Source | Tool | What to pull |
 | --- | --- | --- |
-| Sentry | `search_issues` | `environment:[production,staging] is:unresolved`, with `firstSeen` or `is:regressed` inside the window, per project: staging is where the owner's chapter really uses the app while production has no members (owner, 2026-11-24), and both page ([alert-routing § Primary channels](../../../docs/ops/alert-routing.md#primary-channels)). A Firebase Test Lab device files under `environment:test-lab` and is never read ([`observability.md` § Test Lab devices](../../../spec/behavior/observability.md#test-lab-devices)); a 288×448 "OnePlus8Pro" signing in from Google addresses on a build before 0.16.0 is the same robot, not a member. In `frapp-web` and `frapp-mobile`, also pull unresolved `status_class:5xx` issues with events inside the window (`lastSeen`), because their grouping folds new failures into old issues. Then `get_sentry_resource` on each candidate for the frame, release and user count. Also pull the signed-out auth refusals: `environment:[production,staging] auth_expected:true` in `frapp-web` and `frapp-mobile` with events inside the window, and each one's event count for the window and for the 7 days before it ([below](#what-counts-as-a-problem)). |
+| Sentry | `search_issues` | `environment:[production,staging] is:unresolved`, with `firstSeen` or `is:regressed` inside the window, per project: staging is where the owner's chapter really uses the app while production has no members (owner, 2026-11-24), and both page ([alert-routing § Primary channels](../../../docs/ops/alert-routing.md#primary-channels)). A Firebase Test Lab device files under `environment:test-lab` and is never read ([`observability.md` § Test Lab devices](../../../spec/behavior/observability.md#test-lab-devices)); a 288×448 "OnePlus8Pro" signing in from Google addresses on a build before 0.16.0 is the same robot, not a member. In `frapp-web` and `frapp-mobile`, also pull unresolved `environment:[production,staging] status_class:5xx` issues with events inside the window (`lastSeen`), because their grouping folds new failures into old issues. Then `get_sentry_resource` on each candidate for the frame, release and user count. Also pull the signed-out auth refusals: `environment:[production,staging] auth_expected:true` in `frapp-web` and `frapp-mobile` with events inside the window, and each one's event count for the window and for the 7 days before it ([below](#what-counts-as-a-problem)). |
 | TestFlight feedback | Expo `testflight_feedback` | Submissions inside the window. |
 | TestFlight crashes | Expo `testflight_crashes` | Crashes inside the window; fetch the log for any new one. |
 | Play crashes and ANRs | Expo `playstore_crashes` | Issues new or growing inside the window. |
@@ -78,8 +78,8 @@ app not yet in that store) is skipped and named in the report, not a reason to s
 Paul's permission (2026-11-10, #4005) covers one channel: Development, in the team's own chapter,
 and only what that chapter's members post there. Since #5193 (Paul, 2026-11-16: "move, not copy")
 the team talks in the team chapter on **staging**, where every update lands first, in the channel
-named **Dev Discussion**. It is the only source this run reads from staging: testers use the store
-builds, so every other source stays on production. The channel and chapter ids are fixed in the
+named **Dev Discussion**. Sentry is read on staging too, because the owner's chapter uses the Frapp Staging app day to day
+(owner, 2026-11-24); the store-side sources (TestFlight, Play, reviews) stay as they are. The channel and chapter ids are fixed in the
 query so that a channel of the same name in another chapter is never read. The connector can read
 and write all of both projects; these queries are the whole of what the run may do with it. Pass
 the `project_id` each query names as written: the run may not call `list_projects`, and the other
@@ -287,7 +287,9 @@ File (or update) an issue for:
 - A server failure the API never saw: a `frapp-web` or `frapp-mobile` issue tagged
   `query_failure:http` and `status_class:5xx` (these arrive at `warning`,
   [#3377](https://github.com/pdcarlson/Frapp/issues/3377)) whose events carry no `request_id`, or
-  one that matches no `frapp-api` event. That is a gateway 502/503/504 or a crashed instance.
+  one that matches no `frapp-api` event. That is a gateway 502/503/504 or a crashed instance, unless
+  every event in the window is Google Play's pre-launch robot (a 288×448 "OnePlus8Pro" on a build
+  before 0.16.0), whose own test network answers with 504s that never reach us.
   - When the `request_id` matches, the `frapp-api` issue is the problem: cite the client issue
     there and don't file it.
   - Several of these in one window are one outage: one issue, or a comment on the watchdog's

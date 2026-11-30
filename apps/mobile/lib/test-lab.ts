@@ -8,15 +8,17 @@ import { Platform } from "react-native";
  * Test Lab marks its devices with the Android system setting
  * `firebase.test.lab` = `"true"`, which Firebase documents as the way an app
  * tells it is under test there, pre-launch reports included
- * (https://firebase.google.com/docs/test-lab/android-studio). Reading
+ * (https://firebase.google.com/docs/test-lab/android/android-studio,
+ * https://firebase.google.com/docs/test-lab/troubleshooting). Reading
  * `Settings.System` needs native code, so the app's own Expo module
  * (`modules/test-lab`) does it.
  *
- * The module is optional on purpose. A store build made before it existed
- * has no such module, and an update can reach that build; a hard
- * `requireNativeModule` would crash it at launch. A missing module, iOS (Test
- * Lab's iOS runs aren't what Play's pre-launch report uses), or a read that
- * throws all answer `false`: a real member's phone is never filed as a robot.
+ * The module is optional on purpose. No store update reaches a binary
+ * without it (the module is a native input, so it came with `expo.version`
+ * 0.16.0), but Expo Go and a development client built before it run this JS
+ * too, and a hard `requireNativeModule` would crash them at launch. A missing
+ * module, iOS (Play's pre-launch report is Android), or a read that throws all
+ * answer `false`: a real member's phone is never filed as a robot.
  */
 type TestLabModule = { isTestLab(): boolean };
 

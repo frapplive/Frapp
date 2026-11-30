@@ -95,6 +95,31 @@ describe("environment tagging", () => {
       ).toBe(profile);
     }
   });
+
+  it("gives a Test Lab event issues of its own, so it can't reopen a member's (#3749)", async () => {
+    vi.stubEnv("EXPO_PUBLIC_SENTRY_ENVIRONMENT", "production");
+    const { buildMobileSentryOptions } = await loadOptions();
+    const robot = buildMobileSentryOptions(DSN, { testLab: true });
+    const member = buildMobileSentryOptions(DSN);
+    const auth = {
+      type: undefined,
+      fingerprint: ["signed-out-auth", "magic_link_send", "server"],
+    };
+    const send = (o: typeof robot, e: object) =>
+      o.beforeSend!(e as never, {}) as { fingerprint?: string[] } | null;
+    expect(send(robot, auth)?.fingerprint).toEqual([
+      "test-lab",
+      "signed-out-auth",
+      "magic_link_send",
+      "server",
+    ]);
+    expect(send(robot, { type: undefined })?.fingerprint).toEqual([
+      "test-lab",
+      "{{ default }}",
+    ]);
+    expect(send(member, auth)?.fingerprint).toEqual(auth.fingerprint);
+    expect(send(member, { type: undefined })?.fingerprint).toBeUndefined();
+  });
 });
 
 describe("shipped options", () => {
