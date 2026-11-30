@@ -409,7 +409,19 @@ export function AttendancePanel({
                   that can't change (a member's own check-in, a status an
                   officer set, the viewer's own row) still shows who's in.
                 */}
-                <Can permission="events:update" offlineFallback={null}>
+                <Can
+                  permission="events:update"
+                  // Offline with no permissions to read, the box still says
+                  // who's in, and can't be pressed.
+                  offlineFallback={
+                    <span
+                      aria-hidden="true"
+                      className="-ml-1 flex size-control-row shrink-0 items-center justify-center pointer-coarse:size-11"
+                    >
+                      <TickBox tick={rollCall.ticked} disabled />
+                    </span>
+                  }
+                >
                   <button
                     type="button"
                     role="checkbox"
