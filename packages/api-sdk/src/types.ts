@@ -4131,7 +4131,10 @@ export interface paths {
         delete: operations["OpenTaskController_delete_v1"];
         options?: never;
         head?: never;
-        /** Edit a task up for grabs while it is open (409 once claimed) */
+        /**
+         * Edit a task up for grabs while it is open (409 once claimed)
+         * @description Its task fields, and who may claim it (`claim_scope`, #6302). Members who may claim it now and couldn’t before, the editor aside, get the "Up for grabs" push.
+         */
         patch: operations["OpenTaskController_update_v1"];
         trace?: never;
     };
@@ -12264,6 +12267,23 @@ export interface components {
             group: components["schemas"]["TaskGroupSummaryDto"];
         };
         CreateOpenTaskDto: {
+            /**
+             * Format: uuid
+             * @description Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 ("Nobody holds that role yet").
+             */
+            role_id?: string;
+            /**
+             * Format: uuid
+             * @description Only this chapter group’s active members (manual, pledge class, class year or major) may claim it. An empty group is a 400.
+             */
+            group_id?: string;
+            /**
+             * Format: uuid
+             * @description Only the active members holding a role in this tier may claim it (#5473). A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400.
+             */
+            tier_id?: string;
+            /** @description Only these people may claim it. Each must be an active member of the chapter (alumni refused). */
+            user_ids?: string[];
             title: string;
             description?: string;
             /** @description Due date (YYYY-MM-DD) */
@@ -12282,6 +12302,8 @@ export interface components {
             proof_kind?: "none" | "photo" | "link";
             /** @description The checklist the claimed task starts with, in order. Blank lines are dropped. */
             subtasks?: string[];
+        };
+        OpenTaskClaimScopeDto: {
             /**
              * Format: uuid
              * @description Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 ("Nobody holds that role yet").
@@ -12315,6 +12337,8 @@ export interface components {
             proof_kind?: "none" | "photo" | "link";
             /** @description The whole checklist as it should stand, in order. */
             subtasks?: string[];
+            /** @description Who may claim it from now on (#6302), checked as a new posting’s is; `{}` is anyone in the chapter. Members who may claim it now and couldn’t before, the editor aside, get the "Up for grabs" push. */
+            claim_scope?: components["schemas"]["OpenTaskClaimScopeDto"];
         };
         AssignOpenTaskDto: {
             /**
