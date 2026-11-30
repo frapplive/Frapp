@@ -61,6 +61,7 @@ describe("minutesRowTime", () => {
     );
     expect(minutesRowTime(daysAgo(1), NOW)).toMatch(/^Yesterday · /);
     expect(minutesRowTime(daysAgo(0), NOW)).toMatch(/^Today · /);
+    expect(minutesRowTime(daysAgo(-1), NOW)).toMatch(/^Tomorrow · /);
     expect(minutesRowTime("2026-10-02T23:00:00Z", NOW)).toMatch(
       /^October \d{1,2}$/,
     );
