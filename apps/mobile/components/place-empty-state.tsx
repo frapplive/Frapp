@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import type { SignetTokens } from "@repo/theme/signet";
 import { LeadTile } from "@/components/lead-tile";
+import { StateActionButton } from "@/components/state-block";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
@@ -23,9 +24,9 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  *
  * The tile is `LeadTile` at its two-line size, so the hue is painted the way
  * every place tile on the phone is (`lib/more/destination-hue.ts`). The
- * action is sized to its label (rulebook § 7) and drawn in the neutral
- * secondary geometry the error card's retry uses: the header keeps the
- * screen's primary create, and this is the same verb a step nearer the thumb.
+ * action is the state family's one button (`StateActionButton`, the error
+ * card's retry): the header keeps the screen's primary create, and this is
+ * the same verb a step nearer the thumb.
  */
 export function PlaceEmptyState({
   hue,
@@ -61,19 +62,11 @@ export function PlaceEmptyState({
         {body ? <Text style={styles.body}>{body}</Text> : null}
       </View>
       {action ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={action.label}
-          accessibilityHint={action.hint}
-          hitSlop={tokens.spacing.sm}
+        <StateActionButton
+          label={action.label}
+          hint={action.hint}
           onPress={action.onPress}
-          style={({ pressed }) => [
-            styles.button,
-            pressed ? styles.pressed : null,
-          ]}
-        >
-          <Text style={styles.buttonText}>{action.label}</Text>
-        </Pressable>
+        />
       ) : null}
     </View>
   );
@@ -96,22 +89,6 @@ function createStyles(tokens: SignetTokens) {
     body: {
       ...typeRole(tokens.typography.role.body),
       color: tokens.color.text.mutedForeground,
-    },
-    // Sized to its label, as `ErrorState`'s retry.
-    button: {
-      minHeight: tokens.touch.minimum,
-      justifyContent: "center",
-      borderRadius: tokens.radius.control,
-      borderWidth: 1,
-      borderColor: tokens.color.border.input,
-      paddingHorizontal: tokens.spacing.lg,
-    },
-    buttonText: {
-      ...typeRole(tokens.typography.role.label),
-      color: tokens.color.text.foreground,
-    },
-    pressed: {
-      opacity: 0.7,
     },
   });
 }

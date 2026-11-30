@@ -237,7 +237,7 @@ On mobile's You tab, a row that opens a place leads with a tile in that place's 
 | Documents | Violet | | Invite members | Lime |
 | Minutes | Rose | | Host check-in | Sky (the event notice's) |
 
-A screen with nothing in it yet wears its place's hue on the empty state's tile (#5574, `EMPTY_STATE_HUE` in `destination-hue.ts`, `components/place-empty-state.tsx`): Messages periwinkle, Notifications orange, Search sky. It is the only hued tile on its screen, so it may share a hue a You row wears.
+A screen with nothing in it yet wears its place's hue on the empty state's tile (#5574, `EMPTY_STATE_HUE` in `destination-hue.ts` owns which, `components/place-empty-state.tsx` draws it). It is the only hued tile on its screen, so it may share a hue a You row wears.
 
 Web's sidebar is unchanged: its rows are navigation, where the accent marks the active one (rule 6 above), and a second colour per row would fight it.
 

@@ -160,8 +160,8 @@ export default function NotificationsScreen() {
   // `now` ticks rather than being read once inside the memo below: React
   // Query's structural sharing keeps the data reference stable when a refetch
   // returns identical rows, so a `new Date()` read inside the memo would
-  // freeze the TODAY/EARLIER split at mount — a row from 11:47 PM would still
-  // sit under TODAY at 12:10 AM on a screen left up overnight.
+  // freeze the Today / Earlier split at mount — a row from 11:47 PM would still
+  // sit under Today at 12:10 AM on a screen left up overnight.
   const now = useNowDate();
 
   // Unread / All (#3948), as Slack's Activity and Discord's Inbox switch.
@@ -171,6 +171,17 @@ export default function NotificationsScreen() {
   const groups = useMemo(
     () => selectNotificationGroups(notificationsQuery.data, now, filter),
     [notificationsQuery.data, now, filter],
+  );
+  // Whether the history has any entry at all, whatever the filter: with none,
+  // the screen says what will show up there and offers no Unread / All
+  // (#5574), as web's drawer checks its rows before its groups.
+  const hasHistory = useMemo(
+    () =>
+      filter === "all"
+        ? groups.length > 0
+        : selectNotificationGroups(notificationsQuery.data, now, "all").length >
+          0,
+    [filter, groups, notificationsQuery.data, now],
   );
   const unreadIds = useMemo(
     () => selectUnreadIds(notificationsQuery.data),
@@ -203,9 +214,9 @@ export default function NotificationsScreen() {
     }
     const list =
       groups.length === 0 ? (
-        filter === "unread" ? (
-          // A filter that empties a list that has rows is a done state: one
-          // line, as rulebook § States keeps it.
+        hasHistory ? (
+          // Unread emptied a history that has rows: a done state, one line,
+          // as rulebook § States keeps it.
           <InlineNote>{"You're all caught up."}</InlineNote>
         ) : (
           <PlaceEmptyState
@@ -253,9 +264,7 @@ export default function NotificationsScreen() {
   // switch between: not while the list loads or fails, and not over an empty
   // All.
   const hasViews =
-    Boolean(chapterId) &&
-    notificationsQuery.data !== undefined &&
-    !(groups.length === 0 && filter === "all");
+    Boolean(chapterId) && notificationsQuery.data !== undefined && hasHistory;
 
   return (
     <ScreenShell

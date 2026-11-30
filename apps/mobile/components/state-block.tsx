@@ -454,25 +454,57 @@ export function ErrorState({
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.body}>{body}</Text>
       {onRetry ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={retryLabel}
-          accessibilityState={{ disabled: isRetrying }}
+        <StateActionButton
+          label={retryLabel}
+          text={isRetrying ? "Retrying…" : retryLabel}
           disabled={isRetrying}
-          hitSlop={tokens.spacing.sm}
           onPress={onRetry}
-          style={({ pressed }) => [
-            styles.stateButton,
-            styles.retry,
-            pressed ? styles.pressed : null,
-          ]}
-        >
-          <Text style={styles.retryText}>
-            {isRetrying ? "Retrying…" : retryLabel}
-          </Text>
-        </Pressable>
+        />
       ) : null}
     </View>
+  );
+}
+
+/**
+ * The one button a state offers: the error card's retry and an empty
+ * screen's first action (`place-empty-state.tsx`). §10 gives the family one
+ * anatomy, so the geometry lives here once: sized to its label (rulebook § 7),
+ * the 44pt minimum, a neutral input-step edge.
+ */
+export function StateActionButton({
+  label,
+  text = label,
+  hint,
+  disabled = false,
+  onPress,
+}: {
+  /** What a screen reader says. */
+  label: string;
+  /** What is drawn, when it differs from the label ("Retrying…"). */
+  text?: string;
+  hint?: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const { tokens } = useFrappTheme();
+  const styles = createStyles(tokens);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      hitSlop={tokens.spacing.sm}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.stateButton,
+        styles.retry,
+        pressed ? styles.pressed : null,
+      ]}
+    >
+      <Text style={styles.retryText}>{text}</Text>
+    </Pressable>
   );
 }
 

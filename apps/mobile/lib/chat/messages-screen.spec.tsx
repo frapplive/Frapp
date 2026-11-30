@@ -583,7 +583,7 @@ describe("Messages hide conversation (#2303)", () => {
     channelsData.value = [dmBobHidden];
     const tree = render();
 
-    expect(screenText(tree)).not.toContain("No messages yet.");
+    expect(tree.root.findAllByType(PlaceEmptyState)).toHaveLength(0);
     expect(hiddenToggle(tree).props.accessibilityState).toEqual({
       expanded: false,
     });
@@ -755,7 +755,10 @@ describe("Messages header, empty and error states", () => {
     expect(empty.props.hue).toBe(EMPTY_STATE_HUE.messages);
     expect(empty.props.action.label).toBe("New message");
     // The same verb as the header's pencil, a step nearer the thumb.
-    const pencil = tree.root.findByProps({ label: "New message" });
+    const pencil = tree.root.find(
+      (node) =>
+        node.props.label === "New message" && node.props.children !== undefined,
+    );
     expect(empty.props.action.onPress).toBe(pencil.props.onPress);
     expect(tree.root.findAllByType(InlineNote)).toHaveLength(0);
   });

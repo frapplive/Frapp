@@ -888,7 +888,7 @@ function createStyles(tokens: SignetTokens, accent?: string) {
     accent ?? tokens.color.text.foreground,
   );
   return StyleSheet.create({
-    // Event details' DETAILS and NOTES sections: an eyebrow over the body.
+    // Event details' Details and Notes sections: an eyebrow over the body.
     section: {
       gap: tokens.spacing.xs,
     },

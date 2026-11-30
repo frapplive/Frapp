@@ -407,8 +407,8 @@ export default function MessagesScreen() {
       // opens a "To:" list of people, and so does this one (#6190).
       headerAction={
         <HeaderButton
-          label="New message"
-          hint="Pick one or more people to message."
+          label={MESSAGES_EMPTY_COPY.action}
+          hint={MESSAGES_EMPTY_COPY.actionHint}
           onPress={openNewMessage}
         >
           <PencilGlyph color={tokens.color.text.foreground} />
@@ -497,7 +497,7 @@ export default function MessagesScreen() {
               body={MESSAGES_EMPTY_COPY.body}
               action={{
                 label: MESSAGES_EMPTY_COPY.action,
-                hint: "Pick one or more people to message.",
+                hint: MESSAGES_EMPTY_COPY.actionHint,
                 onPress: openNewMessage,
               }}
             />

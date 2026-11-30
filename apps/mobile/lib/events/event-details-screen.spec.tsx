@@ -1331,15 +1331,15 @@ describe("Event details agenda and attachments (#4934)", () => {
     expect(text).not.toContain("Attachments");
   });
 
-  it("labels the notes NOTES, never internal, while minutes are their own record", () => {
+  it("labels the notes Notes, never Internal, while minutes are their own record", () => {
     event = WITH_LISTS;
     const text = screenText(render());
     expect(text).toContain("Notes");
-    expect(text).not.toContain("INTERNAL");
+    expect(text).not.toContain("Internal");
     expect(text).toContain("Bring dues");
   });
 
-  it("labels the notes MEETING MINUTES with the meetings module off", () => {
+  it("labels the notes Meeting minutes with the meetings module off", () => {
     event = WITH_LISTS;
     enabledModules = { meetings: false };
     expect(screenText(render())).toContain("Meeting minutes");

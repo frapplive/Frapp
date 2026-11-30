@@ -657,7 +657,7 @@ function CheckInCard({
 /**
  * The screen's loading state, on the loaded screen's own styles: the check-in
  * card's frame and header line (components.md §10). The badge row and the
- * DETAILS and NOTES sections are left out: each draws only when the
+ * Details and Notes sections are left out: each draws only when the
  * event carries one, and a placeholder for one would leave a gap when it
  * doesn't land.
  *
@@ -691,7 +691,7 @@ export function EventDetailSkeleton() {
 }
 
 /**
- * DETAILS: the event form's rows read back (`EVENT_FORM_ROWS`, the same
+ * Details: the event form's rows read back (`EVENT_FORM_ROWS`, the same
  * marks and words), as web's event page lists them, so the page reads as
  * the form that made it. When and the place are the subtitle and the points
  * a chip, so the rows here are how it repeats, who's coming and what it's
@@ -843,7 +843,7 @@ function DetailRow({
   );
 }
 
-/** DETAILS and NOTES share this shape; only the label and body differ. */
+/** Details and Notes share this shape; only the label and body differ. */
 function DetailSection({
   label,
   body,

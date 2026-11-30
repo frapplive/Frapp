@@ -181,7 +181,7 @@ export default function StudyScreen() {
   );
   const zonesQuery = useGeofences();
   const sessionsQuery = useStudySessions();
-  // The week's goal (#1062): THIS WEEK draws "of 6.0 hrs" and a meter when
+  // The week's goal (#1062): This week draws "of 6.0 hrs" and a meter when
   // the chapter sets the member one. The minutes stay this screen's own, so a
   // failed read only drops the goal.
   const myGoals = useMyGoals();

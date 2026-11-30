@@ -312,4 +312,6 @@ export const MESSAGES_EMPTY_COPY = {
   title: "No messages yet",
   body: "Conversations with one person or a small group show up here.",
   action: "New message",
+  /** The verb's hint, on the header's pencil and the empty state's button. */
+  actionHint: "Pick one or more people to message.",
 } as const;

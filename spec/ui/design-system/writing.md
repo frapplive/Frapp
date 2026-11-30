@@ -534,7 +534,7 @@ Why the states are split this way:
 | State | Title | Description |
 |---|---|---|
 | Loading | — | `Loading notifications...` |
-| Empty | — | `No notifications yet` over `Mentions, tasks, events, dues and points show up here.` (`NOTIFICATIONS_EMPTY_COPY`, both clients; the phone draws it as its empty state, #5574) |
+| Empty | — | `No notifications yet. Mentions, tasks, events, dues and points show up here.`, one line (`NOTIFICATIONS_EMPTY_COPY`'s title and body; the phone draws the two as its empty state, #5574) |
 | Error | — | `Couldn't load notifications. Retry in a moment.` |
 
 ### Reports & Export (dashboard)
