@@ -35,6 +35,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   useGuardedSheetRef,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 
 /**
@@ -77,6 +78,7 @@ export const ScheduleSendSheet = forwardRef<
   const brand = useChapterBranding();
   const styles = createStyles(tokens);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   // Its host also dismisses it on every blur, up or not (#5059).
   const { modalRef, onAnimate, markClosed, dismiss, visit, isSameVisit } =
@@ -124,6 +126,7 @@ export const ScheduleSendSheet = forwardRef<
     <BottomSheetModal
       ref={modalRef}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}

@@ -18,6 +18,7 @@ import {
   useSheetBackgroundStyle,
   useGuardedSheetRef,
   useSheetClose,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { ON_MEDIA_DISC, ON_MEDIA_INK } from "./on-media";
 import { StarGlyph } from "@/components/documents/document-glyphs";
@@ -78,6 +79,7 @@ export const GifPickerSheet = forwardRef<BottomSheetModal, GifPickerSheetProps>(
       [tokens, accent],
     );
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const close = useSheetClose(ref);
     // The composer dismisses it on every blur, up or not (#5059): the ref it
     // holds only reaches a sheet that is up.
@@ -222,6 +224,7 @@ export const GifPickerSheet = forwardRef<BottomSheetModal, GifPickerSheetProps>(
         snapPoints={SNAP_POINTS}
         enableDynamicSizing={false}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         keyboardBehavior="interactive"
         backgroundStyle={backgroundStyle}
         handleComponent={SheetGrabber}
