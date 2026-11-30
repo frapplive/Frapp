@@ -3445,6 +3445,72 @@ describe('ChatService', () => {
       });
     });
 
+    // The answer and Schedule routes trust the stored times, so Find a time
+    // is checked and rebuilt on send (#6335), and it's the Events module's.
+    describe('a Find a time card is checked on send (#6335)', () => {
+      beforeEach(() => {
+        mockChannelRepo.findById.mockResolvedValue(baseChannel);
+        mockMessageRepo.create.mockResolvedValue(baseMessage);
+      });
+
+      const card = {
+        title: ' Formal planning ',
+        duration_minutes: 60,
+        options: [
+          { id: 'b', starts_at: '2026-12-04T00:00:00.000Z' },
+          { id: 'a', starts_at: '2026-12-03T00:00:00.000Z' },
+          { id: 'c', starts_at: '2026-12-05T00:00:00.000Z' },
+        ],
+        event_id: 'forged',
+        closed_at: '2026-01-01T00:00:00.000Z',
+      };
+      const sendFindTime = (
+        payload: Record<string, unknown>,
+        enabled_modules?: Record<string, boolean> | null,
+      ) =>
+        service.sendMessage({
+          chapter_id: 'ch-1',
+          channel_id: 'ch-chan-1',
+          sender_id: 'user-1',
+          content: 'Formal planning',
+          kind: 'find_time',
+          payload,
+          enabled_modules,
+        });
+
+      it('stores the card rebuilt, times sorted, server fields dropped', async () => {
+        await sendFindTime(card);
+        expect(mockMessageRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            kind: 'find_time',
+            payload: {
+              title: 'Formal planning',
+              duration_minutes: 60,
+              options: [
+                { id: 'a', starts_at: '2026-12-03T00:00:00.000Z' },
+                { id: 'b', starts_at: '2026-12-04T00:00:00.000Z' },
+                { id: 'c', starts_at: '2026-12-05T00:00:00.000Z' },
+              ],
+            },
+          }),
+        );
+      });
+
+      it('refuses a card with too few times, writing nothing', async () => {
+        await expect(
+          sendFindTime({ ...card, options: card.options.slice(0, 2) }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(mockMessageRepo.create).not.toHaveBeenCalled();
+      });
+
+      it('refuses it while Events is off', async () => {
+        await expect(
+          sendFindTime(card, { events: false }),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        expect(mockMessageRepo.create).not.toHaveBeenCalled();
+      });
+    });
+
     // The answer route checks every answer against the stored questions, so
     // a form card is checked and rebuilt on send too (#3926 step 3).
     describe('a form card is checked on send (#3926 step 3)', () => {
