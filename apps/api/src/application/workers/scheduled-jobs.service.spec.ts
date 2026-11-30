@@ -1270,7 +1270,7 @@ describe('ScheduledJobsService', () => {
         'chap-1',
         expect.objectContaining({
           title: 'Book the venue',
-          body: 'Overdue · was due Tue, Aug 4',
+          body: 'Overdue · was due Tuesday, August 4',
         }),
       );
       expect(notifyUser).toHaveBeenCalledWith(
@@ -1304,7 +1304,7 @@ describe('ScheduledJobsService', () => {
         'chap-1',
         expect.objectContaining({
           title: 'Book the venue',
-          body: 'Overdue · was due Tue, Aug 4',
+          body: 'Overdue · was due Tuesday, August 4',
         }),
       );
     });

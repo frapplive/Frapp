@@ -1480,12 +1480,12 @@ describe("dispatchRush — vote and bid", () => {
       options: [
         {
           label: "Jake Smith",
-          detail: "New · added Nov 2",
+          detail: "New · added November 2",
           args: `vote ${first}`,
         },
         {
           label: "Jake Smith",
-          detail: "Met · added Nov 20",
+          detail: "Met · added November 20",
           args: `vote ${second}`,
         },
       ],

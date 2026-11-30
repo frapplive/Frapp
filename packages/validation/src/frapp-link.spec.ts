@@ -292,7 +292,7 @@ describe("frappLinkRow", () => {
         },
         now,
       ),
-    ).toMatchObject({ name: "#general", detail: "Moiz · Nov 16" });
+    ).toMatchObject({ name: "#general", detail: "Moiz · November 16" });
   });
 
   it("reads a web link with no resolve", () => {
@@ -361,7 +361,7 @@ describe("frappLinkCandidateDetail", () => {
     );
     expect(
       frappLinkCandidateDetail("minutes", "2026-11-16T18:00:00Z", now),
-    ).toBe("Minutes · Nov 16");
+    ).toBe("Minutes · November 16");
     expect(frappLinkCandidateDetail("event", null, now)).toBe("Event");
   });
 });

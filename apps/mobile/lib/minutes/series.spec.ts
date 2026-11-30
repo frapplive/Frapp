@@ -53,15 +53,20 @@ describe("seriesRows", () => {
 });
 
 describe("minutesRowTime", () => {
-  it("says the weekday and time this calendar week, the date before, and the year only when it differs", () => {
+  it("writes out the weekday and time this calendar week, the date before, and the year only when it differs", () => {
     // Last Wednesday is six days back but not this week: a date, never "Wed".
-    expect(minutesRowTime(daysAgo(6.9), NOW)).toMatch(/^Nov \d{1,2}$/);
+    expect(minutesRowTime(daysAgo(6.9), NOW)).toMatch(/^November \d{1,2}$/);
     expect(minutesRowTime(daysAgo(2), NOW)).toMatch(
-      /^[A-Z][a-z]{2} \d{1,2}:\d{2} [AP]M$/,
+      /^Monday · \d{1,2}:\d{2}\s[AP]M$/,
     );
+    expect(minutesRowTime(daysAgo(1), NOW)).toMatch(/^Yesterday · /);
+    expect(minutesRowTime(daysAgo(0), NOW)).toMatch(/^Today · /);
     expect(minutesRowTime("2026-10-02T23:00:00Z", NOW)).toMatch(
-      /^Oct \d{1,2}$/,
+      /^October \d{1,2}$/,
     );
-    expect(minutesRowTime("2025-10-02T23:00:00Z", NOW)).toMatch(/, 2025$/);
+    expect(minutesRowTime("2025-10-02T23:00:00Z", NOW)).toMatch(
+      /^October \d{1,2}, 2025$/,
+    );
+    expect(minutesRowTime("not a date", NOW)).toBe("");
   });
 });

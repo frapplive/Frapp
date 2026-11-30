@@ -183,7 +183,7 @@ function majorityWeekday(starts: readonly unknown[]): Date | null {
 /**
  * How a series row says when it repeats, from its rule and a meeting's start:
  * `"Every Sunday"`, `"Every other Sunday"`, `"Every month on the 9th"`, and
- * for a structured rule `"Every Mon and Thu"` or `"Every month on the second
+ * for a structured rule `"Every Monday and Thursday"` or `"Every month on the second
  * Tuesday"` (`describeRepeatPattern` in `@repo/validation`).
  *
  * The day it names is read from `seriesStarts` (every meeting of the series
