@@ -63,7 +63,10 @@ export function PhotoImage({
   /** Told when the photo can't be drawn: its source failed, and its fallback too. */
   onFailed?: () => void;
 }) {
-  const [failedFirst, setFailedFirst] = useState(false);
+  // Which source failed, by URL: a signed URL re-minted by a refetch is a
+  // new chance, so it is tried again rather than skipped for the fallback.
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const failedFirst = failedUri === source.uri;
   const drawn = failedFirst && fallback ? fallback : source;
   const blur =
     thumbhash && isDecodableThumbhash(thumbhash) ? { thumbhash } : null;
@@ -82,7 +85,7 @@ export function PhotoImage({
         if (onNaturalSize && size) onNaturalSize(size.width, size.height);
       }}
       onError={() => {
-        if (fallback && !failedFirst) setFailedFirst(true);
+        if (fallback && !failedFirst) setFailedUri(source.uri);
         else onFailed?.();
       }}
       style={style as ImageStyle}

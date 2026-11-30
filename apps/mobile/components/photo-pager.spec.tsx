@@ -272,8 +272,9 @@ describe("PhotoPager (#6330)", () => {
     const close = tree.root.find(
       (node) => node.props.accessibilityLabel === "Close photo",
     );
+    // The close's own `PhotoPagerButton`, then the row it sits in.
     const corner = close
-      .parent!.findAllByType(Text)
+      .parent!.parent!.findAllByType(Text)
       .map((n) => n.props.children);
     expect(corner).toContain("share s2");
     expect(screenText(tree)).toContain("note s2");
@@ -314,6 +315,72 @@ describe("PhotoPager (#6330)", () => {
     act(() => page.setZoomed(true));
     expect(list(tree).props.scrollEnabled).toBe(false);
     act(() => page.setZoomed(false));
+    expect(list(tree).props.scrollEnabled).toBe(true);
+  });
+
+  it("brings the list to the page when its index moves without a swipe", () => {
+    // Chat keeps an image's id: a refetch that drops an earlier image moves
+    // its index, and the list must follow, or the count and the share would
+    // be about the photo beside the one on screen.
+    const scrollToIndex = vi.fn();
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(
+        <FrappThemeProvider>
+          <Host photos={shots(3)} />
+        </FrappThemeProvider>,
+        {
+          createNodeMock: (element) =>
+            (element.type as unknown) === "FlatList" ? { scrollToIndex } : {},
+        },
+      );
+    });
+    act(() => pager.open(2));
+    expect(scrollToIndex).not.toHaveBeenCalled();
+
+    // A swipe moves the list itself: nothing to bring.
+    act(() =>
+      list(tree).props.onMomentumScrollEnd({
+        nativeEvent: { contentOffset: { x: 402 } },
+      }),
+    );
+    expect(pager.index).toBe(1);
+    expect(scrollToIndex).not.toHaveBeenCalled();
+
+    act(() => pager.show(0));
+    expect(scrollToIndex).toHaveBeenCalledWith({ index: 0, animated: false });
+  });
+
+  it("holds the swipe for the zoomed photo only, and lets it go when that photo goes", () => {
+    const pages: Record<string, PhotoPage> = {};
+    const keepPages = (id: string, given: PhotoPage) => {
+      pages[id] = given;
+    };
+    function Zooming({ photos }: { photos: Shot[] }) {
+      const state = usePhotoPager(photos.length);
+      keep(state);
+      return (
+        <PhotoPager
+          photos={photos}
+          pager={state}
+          renderPhoto={(shot, given) => {
+            keepPages(shot.id, given);
+            return <Text>{`shot ${shot.id}`}</Text>;
+          }}
+        />
+      );
+    }
+    const tree = render(<Zooming photos={shots(3)} />);
+    act(() => pager.open(0));
+    const renderItem = list(tree).props.renderItem as RenderItem;
+    shots(3).forEach((item, index) => renderItem({ item, index }));
+
+    act(() => pages.s1!.setZoomed(true));
+    // Another page fitting (or unmounting) doesn't release it.
+    act(() => pages.s2!.setZoomed(false));
+    expect(list(tree).props.scrollEnabled).toBe(false);
+
+    rerender(tree, <Zooming photos={shots(3).slice(1)} />);
     expect(list(tree).props.scrollEnabled).toBe(true);
   });
 

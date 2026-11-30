@@ -2,9 +2,10 @@ import { Path } from "react-native-svg";
 import { Frame, paint } from "@/components/glyph-recipe";
 
 /**
- * The step chevrons (`spec/ui/design-system/iconography.md` §6.1.4), drawn
- * first for chat's image viewer and now by menus and the calendar. The photo
- * pager's close and chat's share are the app-wide `CloseGlyph` and `ShareGlyph` in
+ * The step chevron (`spec/ui/design-system/iconography.md` §6.1.4), drawn
+ * first for chat's image viewer and now by the events calendar, the channel
+ * actions menu and the status sheet. The photo pager's close and chat's
+ * share are the app-wide `CloseGlyph` and `ShareGlyph` in
  * `components/control-glyphs.tsx`, drawn at {@link VIEWER_GLYPH_SIZE}. They
  * are control furniture, a verb on a button, so they draw only the stroke
  * recipe's detail strokes, with no silhouette fill. Drawn from

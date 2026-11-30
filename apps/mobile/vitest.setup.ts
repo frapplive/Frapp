@@ -380,6 +380,7 @@ vi.mock("react-native-gesture-handler", () => {
       "onUpdate",
       "onEnd",
       "onFinalize",
+      "onTouchesDown",
       "onTouchesMove",
     ]) {
       gesture[method] = (handler: (...args: unknown[]) => void) => {

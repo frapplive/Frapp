@@ -323,7 +323,8 @@ describe("opening and closing", () => {
     const tree = render();
     openOn([image(1)], 0);
     const close = button(tree, "Close photo");
-    const corner = close.parent!;
+    // The close's own `PhotoPagerButton`, then the row it sits in.
+    const corner = close.parent!.parent!;
 
     expect(
       corner.findAll(
@@ -364,14 +365,77 @@ describe("paging through a message's images", () => {
 });
 
 describe("a photo that can't load", () => {
-  it("says so in the words every viewer uses", () => {
+  /** Opens one image whose thread preview is `preview`. */
+  function openWithPreview(preview: string | null) {
     const tree = render();
-    openOn([image(1)], 0);
+    attachments.data = [{ ...rows([image(1)])[0]!, preview_url: preview }];
+    act(() =>
+      viewer.open({
+        channelId: "chan-1",
+        messageId: "msg-1",
+        imageId: "att-1",
+      }),
+    );
+    return tree;
+  }
+
+  it("says so in the words every viewer uses", () => {
+    const tree = openWithPreview(null);
 
     act(() => photos(tree)[0]!.props.onError());
 
     expect(textOf(tree)).toContain(PHOTO_LOAD_FAILED);
     expect(photos(tree)).toHaveLength(0);
+  });
+
+  it("keeps the thread's preview as the photo when the original fails", () => {
+    const tree = openWithPreview("https://example.test/signed/preview-1.jpg");
+
+    act(() => photos(tree)[0]!.props.onError());
+
+    expect(photos(tree)[0]!.props.source).toEqual({
+      uri: "https://example.test/signed/preview-1.jpg",
+      cacheKey: chatPhotoCacheKey("att-1", "preview"),
+    });
+    expect(textOf(tree)).not.toContain(PHOTO_LOAD_FAILED);
+
+    act(() => photos(tree)[0]!.props.onError());
+    expect(textOf(tree)).toContain(PHOTO_LOAD_FAILED);
+  });
+
+  it("tries again with the fresh URL a refetch hands back", () => {
+    const tree = openWithPreview(null);
+    act(() => photos(tree)[0]!.props.onError());
+    expect(photos(tree)).toHaveLength(0);
+
+    attachments.data = rows([
+      { ...image(1), url: "https://example.test/signed/fresh.png" },
+    ]);
+    rerender(tree);
+
+    expect(photos(tree)[0]!.props.source.uri).toBe(
+      "https://example.test/signed/fresh.png",
+    );
+  });
+
+  it("lets the swipe go when a zoomed photo fails, and starts the next load fitted", () => {
+    const tree = openWithPreview(null);
+    const detector = tree.root.findByType(
+      "GestureDetector" as unknown as React.ElementType,
+    );
+    const pinch = (
+      detector.props.gesture as {
+        gestures: {
+          gestures: { kind: string; handlers: Record<string, () => void> }[];
+        }[];
+      }
+    ).gestures[1]!.gestures.find((gesture) => gesture.kind === "pinch")!;
+    act(() => pinch.handlers.onStart!());
+    expect(list(tree).props.scrollEnabled).toBe(false);
+
+    act(() => photos(tree)[0]!.props.onError());
+
+    expect(list(tree).props.scrollEnabled).toBe(true);
   });
 });
 
@@ -451,6 +515,52 @@ describe("fresh signed URLs", () => {
     expect(viewer.target).toBeNull();
   });
 
+  it("keeps a zoomed photo's hold on the swipe when a refetch drops another", () => {
+    const tree = render();
+    openOn([image(1), image(2), image(3)], 2);
+    const detectors = tree.root.findAllByType(
+      "GestureDetector" as unknown as React.ElementType,
+    );
+    const third = detectors[2]!.props.gesture as {
+      gestures: {
+        gestures: { kind: string; handlers: Record<string, () => void> }[];
+      }[];
+    };
+    act(() =>
+      third.gestures[1]!.gestures.find((gesture) => gesture.kind === "pinch")!
+        .handlers.onStart!(),
+    );
+    expect(list(tree).props.scrollEnabled).toBe(false);
+
+    attachments.data = rows([image(1), image(3)]);
+    rerender(tree);
+
+    expect(list(tree).props.scrollEnabled).toBe(false);
+  });
+
+  it("lets the swipe go when the zoomed photo itself is dropped", () => {
+    const tree = render();
+    openOn([image(1), image(2)], 0);
+    const first = tree.root.findAllByType(
+      "GestureDetector" as unknown as React.ElementType,
+    )[0]!.props.gesture as {
+      gestures: {
+        gestures: { kind: string; handlers: Record<string, () => void> }[];
+      }[];
+    };
+    act(() =>
+      first.gestures[1]!.gestures.find((gesture) => gesture.kind === "pinch")!
+        .handlers.onStart!(),
+    );
+    // Swiped away is impossible while held, so drop it by a refetch that
+    // keeps the viewer on the other one.
+    act(() => viewer.show("att-2"));
+    attachments.data = rows([image(2)]);
+    rerender(tree);
+
+    expect(list(tree).props.scrollEnabled).toBe(true);
+  });
+
   it("stays on the same photo when a refetch drops another", () => {
     const tree = render();
     openOn([image(1), image(2), image(3)], 2);
@@ -522,9 +632,7 @@ describe("the zoom gestures", () => {
 
   /** The view the gestures zoom and pan. */
   function zoomed(tree: ReactTestRenderer) {
-    return tree.root.find(
-      (node) => (node.type as unknown) === "Animated.View",
-    );
+    return tree.root.find((node) => (node.type as unknown) === "Animated.View");
   }
 
   /** The viewer's gestures, found by kind in the composed tree. */
@@ -652,24 +760,85 @@ describe("the zoom gestures", () => {
     expect(list(tree).props.scrollEnabled).toBe(true);
   });
 
-  it("starts a one-finger pan only on a zoomed photo, so a fitted one swipes", () => {
+  /** One finger down at (`x`, `y`), or two fingers, for the pan's touch events. */
+  const touches = (n: number, x = 0, y = 0) => ({
+    numberOfTouches: n,
+    allTouches: Array.from({ length: n }, () => ({
+      absoluteX: x,
+      absoluteY: y,
+    })),
+  });
+  const manager = () => ({ activate: vi.fn(), fail: vi.fn() });
+
+  it("activates its pan by hand, so a fitted photo's drag is the pager's swipe", () => {
+    const tree = openZoomable();
+    const root = tree.root.findByType(
+      "GestureDetector" as unknown as React.ElementType,
+    ).props.gesture as {
+      gestures: {
+        gestures: { kind: string; config?: Record<string, unknown> }[];
+      }[];
+    };
+    const pan = root.gestures[1]!.gestures.find((g) => g.kind === "pan")!;
+    expect(pan.config).toMatchObject({ manualActivation: true });
+  });
+
+  it("gives a fitted photo's one-finger drag to the swipe, past the slop", () => {
+    const found = gestures(openZoomable());
+    found.pan!.onTouchesDown!(touches(1, 100, 100));
+
+    const jitter = manager();
+    found.pan!.onTouchesMove!(touches(1, 103, 100), jitter);
+    expect(jitter.fail).not.toHaveBeenCalled();
+    expect(jitter.activate).not.toHaveBeenCalled();
+
+    const drag = manager();
+    found.pan!.onTouchesMove!(touches(1, 140, 100), drag);
+    expect(drag.fail).toHaveBeenCalled();
+    expect(drag.activate).not.toHaveBeenCalled();
+  });
+
+  it("pans a zoomed photo with one finger only past the slop, so a double-tap still fits it", () => {
     const tree = openZoomable();
     const found = gestures(tree);
-    const manager = () => ({ activate: vi.fn(), fail: vi.fn() });
-
-    const fitted = manager();
-    found.pan!.onTouchesMove!({}, fitted);
-    expect(fitted.fail).toHaveBeenCalled();
-    expect(fitted.activate).not.toHaveBeenCalled();
-
     found.pinch!.onChange!({
       scaleChange: 2,
       focalX: STAGE.width / 2,
       focalY: STAGE.height / 2,
     });
-    const zoomedIn = manager();
-    found.pan!.onTouchesMove!({}, zoomedIn);
-    expect(zoomedIn.activate).toHaveBeenCalled();
+    found.pan!.onTouchesDown!(touches(1, 100, 100));
+
+    const jitter = manager();
+    found.pan!.onTouchesMove!(touches(1, 102, 101), jitter);
+    expect(jitter.activate).not.toHaveBeenCalled();
+    expect(jitter.fail).not.toHaveBeenCalled();
+
+    const drag = manager();
+    found.pan!.onTouchesMove!(touches(1, 130, 100), drag);
+    expect(drag.activate).toHaveBeenCalled();
+  });
+
+  it("pans with two fingers from the first move, so a pinch from fitted follows them", () => {
+    const found = gestures(openZoomable());
+    const pinchPan = manager();
+    found.pan!.onTouchesMove!(touches(2), pinchPan);
+    expect(pinchPan.activate).toHaveBeenCalled();
+    expect(pinchPan.fail).not.toHaveBeenCalled();
+  });
+
+  it("leaves a running pan alone, even if a pinch brings the photo back to fit", () => {
+    const found = gestures(openZoomable());
+    found.pan!.onStart!();
+    found.pan!.onTouchesDown!(touches(1, 0, 0));
+    const running = manager();
+    found.pan!.onTouchesMove!(touches(1, 200, 0), running);
+    expect(running.fail).not.toHaveBeenCalled();
+    expect(running.activate).not.toHaveBeenCalled();
+
+    found.pan!.onFinalize!();
+    const next = manager();
+    found.pan!.onTouchesMove!(touches(1, 200, 0), next);
+    expect(next.fail).toHaveBeenCalled();
   });
 
   it("double-tap zooms in, and again fits", () => {

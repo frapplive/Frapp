@@ -10,7 +10,6 @@ import {
 import {
   ActivityIndicator,
   Keyboard,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -41,6 +40,7 @@ import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { ShareGlyph } from "@/components/control-glyphs";
 import {
   PhotoPager,
+  PhotoPagerButton,
   PhotoPagerStatus,
   usePhotoPagerHolds,
   type PhotoPage,
@@ -269,24 +269,17 @@ function ChatPhotoPager({
       // Icons only, beside the close: the image is the content, and nothing
       // around it should compete with it (Paul, 2026-11-05).
       actions={(image) => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Share photo"
-          accessibilityState={{ busy: isSharing, disabled: isSharing }}
-          disabled={isSharing}
-          hitSlop={4}
+        <PhotoPagerButton
+          label="Share photo"
+          busy={isSharing}
           onPress={() => void share(image)}
-          style={({ pressed }) => [
-            styles.control,
-            pressed ? styles.pressed : null,
-          ]}
         >
           {isSharing ? (
             <ActivityIndicator size="small" color={VIEWER_CONTROL_COLOR} />
           ) : (
             <ShareGlyph color={VIEWER_CONTROL_COLOR} size={VIEWER_GLYPH_SIZE} />
           )}
-        </Pressable>
+        </PhotoPagerButton>
       )}
       note={(image) =>
         failedId === image.id ? (
@@ -300,11 +293,24 @@ function ChatPhotoPager({
 }
 
 /**
+ * How far one finger travels on a zoomed photo before it pans: under it, the
+ * touch is still a tap, so a double-tap's jitter fits the photo rather than
+ * nudging it. The platform's own touch slop, which the pan had before it
+ * activated by hand.
+ */
+const PAN_SLOP = 10;
+
+/**
  * The image, with pinch and two-finger pan to zoom about the fingers, a
  * one-finger pan once zoomed, and a double-tap to zoom in or fit. The
  * arithmetic is `lib/chat/image-zoom.ts`; this only feeds it gestures and
  * animates the settle. It tells its page whether it is zoomed, so the pager
  * holds the swipe while a drag should pan the photo instead.
+ *
+ * The original draws over the thread's preview copy. If the original can't
+ * load, the preview (already on disk) stays as the photo; with neither, the
+ * page says so in the pager's words. A failure is remembered by URL, so the
+ * fresh signed URL a refetch hands back is tried again.
  */
 function ZoomableImage({
   image,
@@ -316,11 +322,18 @@ function ZoomableImage({
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const duration = tokens.motion.duration.standard;
-  const [failed, setFailed] = useState(false);
   const { setZoomed } = page;
-
-  // A page scrolled out of the list takes its zoom with it.
-  useEffect(() => () => setZoomed(false), [setZoomed]);
+  const [failedUris, setFailedUris] = useState<readonly string[]>([]);
+  const originalFailed = failedUris.includes(image.url);
+  const preview =
+    image.previewUrl && !failedUris.includes(image.previewUrl)
+      ? image.previewUrl
+      : null;
+  const drawn = !originalFailed
+    ? { uri: image.url, kind: "original" as const }
+    : preview
+      ? { uri: preview, kind: "preview" as const }
+      : null;
 
   const scale = useSharedValue(UNZOOMED.scale);
   const x = useSharedValue(UNZOOMED.x);
@@ -331,6 +344,22 @@ function ZoomableImage({
   // bounded by.
   const naturalWidth = useSharedValue(0);
   const naturalHeight = useSharedValue(0);
+  // Where one finger came down, and whether the pan is running, for its
+  // activation by hand.
+  const touchX = useSharedValue(0);
+  const touchY = useSharedValue(0);
+  const panning = useSharedValue(false);
+
+  // Nothing left to draw: the gestures go with the photo, so nothing could
+  // fit it again. Let the swipe go, and start fitted if a fresh URL loads.
+  const gone = drawn === null;
+  useEffect(() => {
+    if (!gone) return;
+    scale.set(UNZOOMED.scale);
+    x.set(UNZOOMED.x);
+    y.set(UNZOOMED.y);
+    setZoomed(false);
+  }, [gone, scale, x, y, setZoomed]);
 
   const gesture = useMemo(() => {
     function apply(next: ZoomState, animate: boolean) {
@@ -391,21 +420,48 @@ function ZoomableImage({
       })
       .onEnd(rest);
 
-    // Fitted, a drag is the pager's swipe, so the pan never starts: it
-    // activates only on a zoomed photo, decided as the fingers move.
+    // Activated by hand, so a fitted photo's one-finger drag stays the
+    // pager's swipe: two fingers pan with the pinch from the start, one
+    // finger pans only a zoomed photo and only past the slop (a double-tap's
+    // jitter stays a tap), and one finger past the slop on a fitted photo
+    // gives way to the swipe. Once running, it is left alone.
     const pan = Gesture.Pan()
       .averageTouches(true)
       .manualActivation(true)
-      .onTouchesMove((_event, manager) => {
+      .onTouchesDown((event) => {
+        const touch = event.allTouches[0];
+        if (event.numberOfTouches !== 1 || !touch) return;
+        touchX.set(touch.absoluteX);
+        touchY.set(touch.absoluteY);
+      })
+      .onTouchesMove((event, manager) => {
+        if (panning.get()) return;
+        if (event.numberOfTouches >= 2) {
+          manager.activate();
+          return;
+        }
+        const touch = event.allTouches[0];
+        if (!touch) return;
+        const moved = Math.hypot(
+          touch.absoluteX - touchX.get(),
+          touch.absoluteY - touchY.get(),
+        );
+        if (moved < PAN_SLOP) return;
         if (scale.get() > 1) manager.activate();
         else manager.fail();
+      })
+      .onStart(() => {
+        panning.set(true);
       })
       .onChange((event) => {
         if (scale.get() <= 1) return;
         x.set(x.get() + event.changeX);
         y.set(y.get() + event.changeY);
       })
-      .onEnd(rest);
+      .onEnd(rest)
+      .onFinalize(() => {
+        panning.set(false);
+      });
 
     const doubleTap = Gesture.Tap()
       .numberOfTaps(2)
@@ -433,6 +489,9 @@ function ZoomableImage({
     stageHeight,
     naturalWidth,
     naturalHeight,
+    touchX,
+    touchY,
+    panning,
   ]);
 
   const zoomStyle = useAnimatedStyle(() => ({
@@ -443,7 +502,7 @@ function ZoomableImage({
     ],
   }));
 
-  if (failed) return <PhotoPagerStatus failed />;
+  if (!drawn) return <PhotoPagerStatus failed />;
 
   return (
     <GestureDetector gesture={gesture}>
@@ -460,13 +519,13 @@ function ZoomableImage({
             // Keyed by file, not by the signed URL, so a photo opened before
             // opens from disk (`photo-cache.ts`).
             source={{
-              uri: image.url,
-              cacheKey: chatPhotoCacheKey(image.id, "original"),
+              uri: drawn.uri,
+              cacheKey: chatPhotoCacheKey(image.id, drawn.kind),
             }}
             placeholder={
-              image.previewUrl
+              drawn.kind === "original" && preview
                 ? {
-                    uri: image.previewUrl,
+                    uri: preview,
                     cacheKey: chatPhotoCacheKey(image.id, "preview"),
                   }
                 : null
@@ -479,7 +538,11 @@ function ZoomableImage({
               naturalWidth.set(event.source.width);
               naturalHeight.set(event.source.height);
             }}
-            onError={() => setFailed(true)}
+            onError={() =>
+              setFailedUris((uris) =>
+                uris.includes(drawn.uri) ? uris : [...uris, drawn.uri],
+              )
+            }
             style={StyleSheet.absoluteFill}
           />
         </Animated.View>
@@ -490,12 +553,6 @@ function ZoomableImage({
 
 function createStyles(tokens: SignetTokens) {
   return StyleSheet.create({
-    control: {
-      width: tokens.touch.minimum,
-      height: tokens.touch.minimum,
-      alignItems: "center",
-      justifyContent: "center",
-    },
     stage: {
       flex: 1,
       // A zoomed image overhangs its page; the pager's bar above and the
@@ -512,9 +569,6 @@ function createStyles(tokens: SignetTokens) {
       paddingHorizontal: tokens.spacing.lg,
       paddingVertical: tokens.spacing.xs,
       textAlign: "center",
-    },
-    pressed: {
-      opacity: 0.6,
     },
   });
 }

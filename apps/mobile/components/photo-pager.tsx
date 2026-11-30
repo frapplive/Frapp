@@ -1,4 +1,12 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -124,22 +132,6 @@ export function usePhotoPager(count: number): PhotoPagerState {
   return { index: at, open, close, show };
 }
 
-/**
- * The pager itself, drawn while `pager.index` is set. Bare and full size on
- * an opaque black ground, with chat's white controls (rulebook § 2: "the
- * image viewer is bare and full size"), no title or filename: what the photos
- * are (`label`, "Proof") is read to a screen reader on each page.
- *
- * Drawn in the app's overlay layer (`InOverlayLayer`), never a `Modal`, as
- * every overlay is (`spec/ui/mobile/patterns.md` § Overlays): it covers the
- * whole window, tab bar, floating "+" and open sheets included, and stays
- * under the update gate. Its ground is opaque, not chat's 92% scrim, so no
- * title, grid or back label reads through around a letterboxed photo.
- *
- * What the layer draws sits under the app-wide providers only, so
- * `renderPhoto` may use data hooks (`@repo/hooks`) but not a screen's own
- * context.
- */
 interface PhotoPagerProps<T> {
   photos: readonly T[];
   pager: PhotoPagerControl;
@@ -155,6 +147,22 @@ interface PhotoPagerProps<T> {
   note?: (photo: T) => ReactNode;
 }
 
+/**
+ * The pager itself, drawn while `pager.index` is set. Bare and full size on
+ * an opaque black ground, with white controls (rulebook § 2: "the image
+ * viewer is bare and full size"), no title or filename: what the photos are
+ * (`label`, "Proof") is read to a screen reader on each page.
+ *
+ * Drawn in the app's overlay layer (`InOverlayLayer`), never a `Modal`, as
+ * every overlay is (`spec/ui/mobile/patterns.md` § Overlays): it covers the
+ * whole window, tab bar, floating "+" and open sheets included, and stays
+ * under the update gate. Its ground is opaque, not a scrim, so no title,
+ * grid, thread or back label reads through around a letterboxed photo.
+ *
+ * What the layer draws sits under the app-wide providers only, so
+ * `renderPhoto`, `actions` and `note` may use data hooks (`@repo/hooks`)
+ * but not a screen's own context.
+ */
 export function PhotoPager<T extends { id: string }>(
   props: PhotoPagerProps<T>,
 ) {
@@ -190,13 +198,40 @@ function PagerBody<T extends { id: string }>({
   // that focus rather than moving it, so put it on the close.
   const closeRef = useRef<FocusTarget>(null);
   useFocusOnOpen(closeRef, true);
-  // A zoomed page holds the swipe. Only the page showing can be zoomed: the
-  // swipe that would leave it is held until it fits again.
-  const [zoomed, setZoomed] = useState(false);
-  const page = useMemo<PhotoPage>(() => ({ setZoomed }), []);
+  // A zoomed page holds the swipe: the one that would leave it is held until
+  // it fits again. Held by the photo's id, so another page coming or going
+  // can't release it, and a zoomed photo removed under it lets it go.
+  const [zoomedId, setZoomedId] = useState<string | null>(null);
+  const idsKey = photos.map((photo) => photo.id).join("\n");
+  const pages = useMemo(() => {
+    const byId = new Map<string, PhotoPage>();
+    for (const id of idsKey.split("\n")) {
+      byId.set(id, {
+        setZoomed: (zoomed) =>
+          setZoomedId((current) =>
+            zoomed ? id : current === id ? null : current,
+          ),
+      });
+    }
+    return byId;
+  }, [idsKey]);
+  const held =
+    zoomedId !== null && photos.some((photo) => photo.id === zoomedId);
   const showing = photos[at]!;
 
   const { close, show } = pager;
+
+  // The list scrolls itself only on a swipe. When the page to show moves
+  // otherwise (chat keeps an image's id, and a refetch that drops or
+  // reorders an earlier image moves its index), bring the list to it, so
+  // the count, the actions and the note are about the photo on screen.
+  const list = useRef<FlatList<T>>(null);
+  const listAt = useRef(at);
+  useEffect(() => {
+    if (listAt.current === at) return;
+    listAt.current = at;
+    list.current?.scrollToIndex({ index: at, animated: false });
+  }, [at]);
 
   return (
     <View accessibilityViewIsModal style={styles.fill}>
@@ -210,25 +245,20 @@ function PagerBody<T extends { id: string }>({
           </Text>
           <View style={styles.controls}>
             {actions?.(showing)}
-            <Pressable
-              ref={closeRef as never}
-              accessibilityRole="button"
-              accessibilityLabel="Close photo"
-              hitSlop={4}
+            <PhotoPagerButton
+              ref={closeRef}
+              label="Close photo"
               onPress={close}
-              style={({ pressed }) => [
-                styles.control,
-                pressed ? styles.pressed : null,
-              ]}
             >
               <CloseGlyph
                 color={VIEWER_CONTROL_COLOR}
                 size={VIEWER_GLYPH_SIZE}
               />
-            </Pressable>
+            </PhotoPagerButton>
           </View>
         </View>
         <FlatList
+          ref={list}
           data={photos as T[]}
           keyExtractor={(photo: T) => photo.id}
           style={styles.pager}
@@ -237,7 +267,7 @@ function PagerBody<T extends { id: string }>({
           }
           horizontal
           pagingEnabled
-          scrollEnabled={!zoomed}
+          scrollEnabled={!held}
           showsHorizontalScrollIndicator={false}
           initialScrollIndex={Math.min(start, total - 1)}
           getItemLayout={(_data: unknown, i: number) => ({
@@ -247,9 +277,13 @@ function PagerBody<T extends { id: string }>({
           })}
           onMomentumScrollEnd={(event: {
             nativeEvent: { contentOffset: { x: number } };
-          }) =>
-            show(Math.round(event.nativeEvent.contentOffset.x / (width || 1)))
-          }
+          }) => {
+            const landed = Math.round(
+              event.nativeEvent.contentOffset.x / (width || 1),
+            );
+            listAt.current = landed;
+            show(landed);
+          }}
           renderItem={({ item, index }: { item: T; index: number }) => (
             <View
               accessible
@@ -262,13 +296,50 @@ function PagerBody<T extends { id: string }>({
               accessibilityHint={hint}
               style={{ width, height: pageHeight }}
             >
-              {renderPhoto(item, page)}
+              {renderPhoto(item, pages.get(item.id)!)}
             </View>
           )}
         />
         {note?.(showing)}
       </SafeAreaView>
     </View>
+  );
+}
+
+/**
+ * One of the pager's corner controls: an icon at the touch minimum, white on
+ * its black ground. The close is one; a host's `actions` (chat's share) use
+ * it too, so the corner's buttons share a size, slop and press.
+ */
+export function PhotoPagerButton({
+  label,
+  onPress,
+  busy = false,
+  ref,
+  children,
+}: {
+  label: string;
+  onPress: () => void;
+  /** Working: disabled, and said so to a screen reader. */
+  busy?: boolean;
+  ref?: Ref<FocusTarget>;
+  children: ReactNode;
+}) {
+  const { tokens } = useFrappTheme();
+  const styles = createStyles(tokens);
+  return (
+    <Pressable
+      ref={ref as never}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={busy ? { busy: true, disabled: true } : undefined}
+      disabled={busy || undefined}
+      hitSlop={4}
+      onPress={onPress}
+      style={({ pressed }) => [styles.control, pressed ? styles.pressed : null]}
+    >
+      {children}
+    </Pressable>
   );
 }
 
