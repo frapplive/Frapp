@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { SupabaseChatChannelMuteRepository } from '../../infrastructure/supabase/repositories/supabase-chat-channel-mute.repository';
+import { CHAT_CHANNEL_MUTE_REPOSITORY } from '#domain/repositories/chat-channel-mute.repository.interface';
 import { MemberService } from '../../application/services/member.service';
 import { MemberPhoneReachService } from '../../application/services/member-phone-reach.service';
 import { PUSH_TOKEN_REPOSITORY } from '#domain/repositories/notification.repository.interface';
@@ -42,6 +44,11 @@ import { InviteModule } from '../invite/invite.module';
     {
       provide: CHAT_CHANNEL_REPOSITORY,
       useClass: SupabaseChatChannelRepository,
+    },
+    // The profile's `chat_mutes` (#6334).
+    {
+      provide: CHAT_CHANNEL_MUTE_REPOSITORY,
+      useClass: SupabaseChatChannelMuteRepository,
     },
   ],
   exports: [MemberService],

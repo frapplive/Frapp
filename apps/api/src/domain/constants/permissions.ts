@@ -29,6 +29,10 @@ export const SystemPermissions = {
   // reacting in the chapter's channels for a while. `ChatTimeoutService`
   // applies the rank rule; `ChannelAccessService` enforces it.
   MEMBERS_TIMEOUT: 'members:timeout',
+  // Chat mutes (#6334): stop a member ranked below you from posting, replying
+  // or reacting in one channel until you unmute them. `ChatMuteService`
+  // applies the rank rule; `ChannelAccessService` enforces it.
+  MEMBERS_MUTE: 'members:mute',
 
   POINTS_ADJUST: 'points:adjust',
   POINTS_VIEW_ALL: 'points:view_all',
@@ -209,6 +213,10 @@ const OFFICER_DEFAULT_PERMISSIONS = [
   // message. Migration `20261125014212_chat_timeouts.sql` gives it to every
   // existing tier and role that manages channels.
   SystemPermissions.MEMBERS_TIMEOUT,
+  // Chat mutes (#6334): the same officers. Migration
+  // `20261130070554_chat_channel_mutes.sql` gives it to every existing tier
+  // and role that can time out.
+  SystemPermissions.MEMBERS_MUTE,
   // Photos (#6263): the officers who moderate channels also keep the
   // chapter's albums. Migration `20261129223009_photo_albums.sql` gives it
   // to every existing tier and role that manages channels.

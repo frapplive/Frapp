@@ -4,6 +4,7 @@ import {
   CHAT_TIMEOUT_COPY,
   canTimeOutSender,
 } from "@repo/chat-core/chat-timeout";
+import { canMuteSender } from "@repo/chat-core/chat-mute";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -15,6 +16,7 @@ import {
   MoreHorizontal,
   Pencil,
   Tag,
+  MessageSquareOff,
   Timer,
   Trash2,
 } from "lucide-react";
@@ -353,6 +355,13 @@ export interface MessageItemProps {
    */
   onTimeOut?: (message: ChatMessage) => void;
   /**
+   * Mute this message's sender in this channel (#6334): the menu's label
+   * ("Mute in #general") and what it opens. Passed only where the viewer
+   * holds `members:mute` and the conversation is a channel
+   * (`muteOfferedIn`); the row adds `canMuteSender`.
+   */
+  mute?: { label: string; onSelect: (message: ChatMessage) => void };
+  /**
    * Whether a sender is a chapter member (`rosterMembership`). Only a sender
    * positively known to have left loses Block; one the roster does not list yet
    * keeps it.
@@ -493,6 +502,7 @@ export function MessageItem({
   onForward,
   onBlock,
   onTimeOut,
+  mute,
   isMember,
   isTapRevealed,
   onToggleTapReveal,
@@ -635,6 +645,8 @@ export function MessageItem({
   const canForward = canForwardMessage(message) && !!onForward;
   // Time out (#6006): moderation, so after Report and before Block.
   const canTimeOut = !!onTimeOut && canTimeOutSender(message, viewerId, true);
+  // Mute in #channel (#6334): beside Time out, its chapter-wide sibling.
+  const canMute = !!mute && canMuteSender(message, viewerId, true);
 
   const [isEditing, setIsEditing] = useState(false);
   // The tokens the row paints as chips, which the editor opens as chips.
@@ -1276,7 +1288,7 @@ export function MessageItem({
             <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
         ) : null}
-        {canForward || canReport || canTimeOut || canBlock ? (
+        {canForward || canReport || canTimeOut || canMute || canBlock ? (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <button
@@ -1295,7 +1307,8 @@ export function MessageItem({
                   Forward
                 </DropdownMenuItem>
               ) : null}
-              {canForward && (canReport || canTimeOut || canBlock) ? (
+              {canForward &&
+              (canReport || canTimeOut || canMute || canBlock) ? (
                 <DropdownMenuSeparator />
               ) : null}
               {canReport ? (
@@ -1308,6 +1321,12 @@ export function MessageItem({
                 <DropdownMenuItem onSelect={() => onTimeOut?.(message)}>
                   <Timer aria-hidden="true" />
                   {CHAT_TIMEOUT_COPY.action}
+                </DropdownMenuItem>
+              ) : null}
+              {canMute && mute ? (
+                <DropdownMenuItem onSelect={() => mute.onSelect(message)}>
+                  <MessageSquareOff aria-hidden="true" />
+                  {mute.label}
                 </DropdownMenuItem>
               ) : null}
               {canBlock ? (

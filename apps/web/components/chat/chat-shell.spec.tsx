@@ -779,6 +779,8 @@ vi.mock("@repo/hooks", async () => ({
   useMemberByUserId: () => ({ data: undefined }),
   useTimeOutMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useLiftChatTimeout: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useMuteMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUnmuteMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
   // Direct messages' order and last lines (#3774).
   useChannelLatestMessages: (options?: { enabled?: boolean }) => {
     latestReads.enabled.push(options?.enabled ?? true);

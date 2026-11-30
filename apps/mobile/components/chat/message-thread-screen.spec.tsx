@@ -230,6 +230,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useMemberByUserId: () => ({ data: undefined }),
   useTimeOutMember: () => ({ mutate: () => {}, isPending: false }),
   useLiftChatTimeout: () => ({ mutate: () => {}, isPending: false }),
+  useMuteMember: () => ({ mutate: () => {}, isPending: false }),
+  useUnmuteMember: () => ({ mutate: () => {}, isPending: false }),
   // Dictation's cleanup needs the API client; nothing here dictates.
   useCleanDictation: () => async () => null,
   // The roster catch-up has its own spec in `@repo/hooks`.

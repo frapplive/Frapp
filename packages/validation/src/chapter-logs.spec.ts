@@ -64,6 +64,27 @@ describe("chapter logs", () => {
     ]);
   });
 
+  it("shows a moderation entry's channel and length as they were recorded", () => {
+    // #6006, #6334: the member is the row's subject; the channel and the
+    // length are its lines. Ids and the end time stay out.
+    expect(
+      chapterLogChanges({
+        user_id: "0a000000-0000-4000-8000-000000000001",
+        channel_id: "0a000000-0000-4000-8000-000000000002",
+        channel: "#general",
+      }).map(chapterLogChangeText),
+    ).toEqual(["channel: #general"]);
+    expect(
+      chapterLogChanges({
+        user_id: "0a000000-0000-4000-8000-000000000001",
+        duration: "1 hour",
+        until: "2026-11-30T18:00:00.000Z",
+      }).map(chapterLogChangeText),
+    ).toEqual(["duration: 1 hour"]);
+    expect(chapterLogPhrase("member_muted")).toBe("muted a member");
+    expect(chapterLogKindActions("members")).toContain("member_unmuted");
+  });
+
   it("counts a window back from now", () => {
     const now = new Date("2026-11-21T00:00:00.000Z");
     expect(chapterLogWindowStart("7d", now)).toBe("2026-11-14T00:00:00.000Z");

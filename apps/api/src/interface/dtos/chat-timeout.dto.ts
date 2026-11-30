@@ -1,6 +1,7 @@
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  CHAT_MUTE_REASON_MAX,
   CHAT_TIMEOUT_DURATION_KEYS,
   CHAT_TIMEOUT_REASON_MAX,
   type ChatTimeoutDurationKey,
@@ -38,6 +39,63 @@ export class ChatTimeoutStateDto {
       "Until when the caller can't post or react in the chapter's channels; null when they can.",
   })
   until: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  reason: string | null;
+}
+
+/** One channel the caller (or a member) is muted in (#6334). */
+export class ChatMuteEntryDto {
+  @ApiProperty({ format: 'uuid' })
+  channel_id: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The reason the officer gave, shown to the member and to officers who can mute.',
+  })
+  reason: string | null;
+}
+
+/**
+ * `GET /v1/chat/timeout`: the caller's own chat moderation, their timeout
+ * (#6006) and the channels they're muted in (#6334), in one read the
+ * composer polls.
+ */
+export class MyChatModerationDto extends ChatTimeoutStateDto {
+  @ApiProperty({
+    type: [ChatMuteEntryDto],
+    description:
+      "The channels the caller can't post, reply or react in until an officer unmutes them. Empty when none.",
+  })
+  mutes: ChatMuteEntryDto[];
+}
+
+/** `PUT /v1/members/{id}/chat-mutes/{channelId}`: why (#6334). */
+export class SetChatMuteDto {
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: CHAT_MUTE_REASON_MAX,
+    description: 'Shown to the member and to officers who can mute. Optional.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(CHAT_MUTE_REASON_MAX)
+  reason?: string | null;
+}
+
+/** A member's mute in one channel after an officer set or lifted it. */
+export class MemberChatMuteDto {
+  @ApiProperty({ format: 'uuid' })
+  member_id: string;
+
+  @ApiProperty({ format: 'uuid' })
+  channel_id: string;
+
+  @ApiProperty({ description: 'Whether they are muted there now.' })
+  muted: boolean;
 
   @ApiProperty({ type: String, nullable: true })
   reason: string | null;

@@ -10,6 +10,8 @@ import {
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
 import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
+import { CHAT_CHANNEL_MUTE_REPOSITORY } from '#domain/repositories/chat-channel-mute.repository.interface';
+import type { IChatChannelMuteRepository } from '#domain/repositories/chat-channel-mute.repository.interface';
 import { ChannelCacheService } from './channel-cache.service';
 import {
   baseRoleIds,
@@ -147,6 +149,17 @@ export interface MemberProfile {
    */
   chat_timeout_until?: string | null;
   chat_timeout_reason?: string | null;
+  /**
+   * Whether the requesting viewer may mute or unmute this member in a
+   * channel (#6334): `members:mute` (or `*`) and the timeout's rank rule.
+   * Present only on single-member reads.
+   */
+  viewer_can_mute?: boolean;
+  /**
+   * The channels the member is muted in (#6334), for the member themselves
+   * and a viewer who can mute; empty for anyone else.
+   */
+  chat_mutes?: { channel_id: string; reason: string | null }[];
 }
 
 /**
@@ -207,6 +220,8 @@ export class MemberService {
     private readonly channelRepo: IChatChannelRepository,
     private readonly channelCache: ChannelCacheService,
     private readonly photoUrls: ProfilePhotoUrlService,
+    @Inject(CHAT_CHANNEL_MUTE_REPOSITORY)
+    private readonly muteRepo: IChatChannelMuteRepository,
   ) {}
 
   async findByChapter(chapterId: string): Promise<MemberSummary[]> {
@@ -984,56 +999,72 @@ export class MemberService {
   }
 
   /**
-   * `viewer_can_timeout` for a profile read (#6006): `chatTimeoutBlock`'s
-   * answer, without its reads where the permissions already settle it. The
-   * member's own permissions are read only for a viewer who could otherwise
-   * time them out. A failed read answers `false`: the write re-checks.
+   * `viewer_can_timeout` and `viewer_can_mute` for a profile read (#6006,
+   * #6334): each needs its permission (or `*`), and both then need
+   * `chatTimeoutBlock`'s rank rule, which is answered once for the two. The
+   * member's own permissions are read only for a viewer who holds either. A
+   * failed read answers `false`: the write re-checks.
    */
-  private async viewerCanTimeout(
+  private async viewerCanModerate(
     member: Member,
     viewerUserId: string,
     permissions: readonly string[],
     rankContext: () => Promise<RankContext>,
-  ): Promise<boolean> {
-    if (member.user_id === viewerUserId) return false;
+  ): Promise<{ timeout: boolean; mute: boolean }> {
+    const none = { timeout: false, mute: false };
+    if (member.user_id === viewerUserId) return none;
     const wildcard = permissions.includes(SystemPermissions.WILDCARD);
-    if (!wildcard && !permissions.includes(SystemPermissions.MEMBERS_TIMEOUT)) {
-      return false;
-    }
+    const holds = {
+      timeout:
+        wildcard || permissions.includes(SystemPermissions.MEMBERS_TIMEOUT),
+      mute: wildcard || permissions.includes(SystemPermissions.MEMBERS_MUTE),
+    };
+    if (!holds.timeout && !holds.mute) return none;
     try {
-      // A `*` viewer reads no rank context (it outranks everyone), so one
-      // permissions read says whether the member is the President. Anyone
-      // else reads the context, which holds every role and answers that too.
-      if (wildcard) {
-        const memberPermissions =
-          await this.rbacService.getEffectivePermissions(
-            member.chapter_id,
-            member.user_id,
-          );
-        return !memberPermissions.includes(SystemPermissions.WILDCARD);
-      }
-      const context = await rankContextOrSkip(
+      const reachable = await this.rankAllowsModeration(
         member,
         viewerUserId,
+        wildcard,
         rankContext,
       );
-      return (
-        chatTimeoutBlock(
-          member,
-          viewerUserId,
-          context ? memberHoldsWildcard(context, member) : false,
-          context,
-        ) === null
-      );
+      return reachable ? holds : none;
     } catch (error) {
       logThrowable(
         this.logger,
         'warn',
-        `Read for viewer_can_timeout failed (chapter ${member.chapter_id}, member ${member.id})`,
+        `Read for viewer_can_timeout/viewer_can_mute failed (chapter ${member.chapter_id}, member ${member.id})`,
         error,
       );
-      return false;
+      return none;
     }
+  }
+
+  /** Whether the rank rule lets the viewer moderate `member` (#6006). */
+  private async rankAllowsModeration(
+    member: Member,
+    viewerUserId: string,
+    wildcard: boolean,
+    rankContext: () => Promise<RankContext>,
+  ): Promise<boolean> {
+    // A `*` viewer reads no rank context (it outranks everyone), so one
+    // permissions read says whether the member is the President. Anyone else
+    // reads the context, which holds every role and answers that too.
+    if (wildcard) {
+      const memberPermissions = await this.rbacService.getEffectivePermissions(
+        member.chapter_id,
+        member.user_id,
+      );
+      return !memberPermissions.includes(SystemPermissions.WILDCARD);
+    }
+    const context = await rankContextOrSkip(member, viewerUserId, rankContext);
+    return (
+      chatTimeoutBlock(
+        member,
+        viewerUserId,
+        context ? memberHoldsWildcard(context, member) : false,
+        context,
+      ) === null
+    );
   }
 
   /** The profile of a membership row already known to be in `chapterId`. */
@@ -1060,11 +1091,18 @@ export class MemberService {
       member.user_id === viewerUserId,
     );
     const rankContext = this.rankContextFor(member, viewerUserId);
+    // Mutes are the member's and the moderators' business (#6334), like the
+    // timeout below.
+    const seesMutes =
+      member.user_id === viewerUserId ||
+      permissions.includes(SystemPermissions.WILDCARD) ||
+      permissions.includes(SystemPermissions.MEMBERS_MUTE);
     const [
       customFields,
       viewerCanRemove,
       viewerCanEditProfile,
-      viewerCanTimeout,
+      viewerCanModerate,
+      mutes,
     ] = await Promise.all([
       this.customFieldService.findVisibleValuesForMember(
         chapterId,
@@ -1073,7 +1111,10 @@ export class MemberService {
       ),
       this.viewerCanRemove(member, viewerUserId, permissions, rankContext),
       this.viewerCanEditProfile(member, viewerUserId, permissions, rankContext),
-      this.viewerCanTimeout(member, viewerUserId, permissions, rankContext),
+      this.viewerCanModerate(member, viewerUserId, permissions, rankContext),
+      seesMutes
+        ? this.muteRepo.listForMember(chapterId, member.id)
+        : Promise.resolve([]),
     ]);
     // The timeout is the member's and the moderators' business (#6006).
     const seesTimeout =
@@ -1088,9 +1129,16 @@ export class MemberService {
         custom_fields: customFields,
         viewer_can_remove: viewerCanRemove,
         viewer_can_edit_profile: viewerCanEditProfile,
-        viewer_can_timeout: viewerCanTimeout,
+        viewer_can_timeout: viewerCanModerate.timeout,
         chat_timeout_until: timeout?.until ?? null,
         chat_timeout_reason: timeout?.reason ?? null,
+        viewer_can_mute: viewerCanModerate.mute,
+        // Ids only: the client names the channels from its own list, so a
+        // mute in a channel the viewer can't read names nothing to them.
+        chat_mutes: mutes.map((mute) => ({
+          channel_id: mute.channel_id,
+          reason: mute.reason ?? null,
+        })),
       },
       member.user_id,
     );

@@ -93,6 +93,10 @@ vi.mock("@repo/hooks", async () => ({
     isPending: false,
   }),
   useTimeOutMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  // Chat mutes (#6334).
+  useUnmuteMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useMuteMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useChannels: () => ({ data: [] }),
   // Restore extension requests (#6096).
   useBlockedFromExtensions: ({ enabled }: { enabled?: boolean } = {}) => ({
     data: enabled ? mockBlocked.current : undefined,

@@ -19,6 +19,7 @@ import type {
   IChatMessageRepository,
 } from '#domain/repositories/chat.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
+import { CHAT_CHANNEL_MUTE_REPOSITORY } from '#domain/repositories/chat-channel-mute.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import type { ChatChannel, ChatMessage } from '#domain/entities/chat.entity';
 import type { Member } from '#domain/entities/member.entity';
@@ -51,6 +52,7 @@ describe('ChannelAccessService', () => {
   let mockChannelRepo: jest.Mocked<IChatChannelRepository>;
   let mockMessageRepo: jest.Mocked<IChatMessageRepository>;
   let mockMemberRepo: jest.Mocked<IMemberRepository>;
+  let mockMuteRepo: { find: jest.Mock };
   let mockRbac: {
     getChannelAccessHolder: jest.Mock;
     getChapterMemberAccess: jest.Mock;
@@ -165,6 +167,9 @@ describe('ChannelAccessService', () => {
       getChapterMemberAccess: jest.fn().mockResolvedValue([]),
     };
 
+    // Default: nobody is muted anywhere (#6334).
+    mockMuteRepo = { find: jest.fn().mockResolvedValue(null) };
+
     const moduleRef: TestingModule = await Test.createTestingModule({
       providers: [
         ChannelAccessService,
@@ -172,6 +177,7 @@ describe('ChannelAccessService', () => {
         { provide: CHAT_MESSAGE_REPOSITORY, useValue: mockMessageRepo },
         { provide: MEMBER_REPOSITORY, useValue: mockMemberRepo },
         { provide: RbacService, useValue: mockRbac },
+        { provide: CHAT_CHANNEL_MUTE_REPOSITORY, useValue: mockMuteRepo },
       ],
     }).compile();
 
@@ -1491,6 +1497,77 @@ describe('ChannelAccessService', () => {
       await expect(
         service.assertMessageAccess('msg-1', 'chap-1', 'user-1', 'read'),
       ).resolves.toMatchObject({ id: 'msg-1' });
+    });
+  });
+
+  // Chat mutes (#6334, spec/behavior/chat/README.md § Mutes).
+  describe('assertChannelAccess — chat mute', () => {
+    const mute = {
+      channel_id: 'ch-public',
+      member_id: member.id,
+      chapter_id: 'chap-1',
+      reason: null,
+      muted_by: 'user-officer',
+      created_at: '2026-11-30T00:00:00.000Z',
+    };
+
+    beforeEach(() => {
+      mockRbac.getChannelAccessHolder.mockResolvedValue(MEMBER_ACCESS_HOLDER);
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+      mockChannelRepo.findById.mockResolvedValue(publicChannel);
+      mockMuteRepo.find.mockImplementation(
+        async (_chapter: string, channelId: string, memberId: string) =>
+          channelId === mute.channel_id && memberId === mute.member_id
+            ? mute
+            : null,
+      );
+    });
+
+    it.each(['post', 'thread', 'react'] as const)(
+      'refuses a %s in the muted channel with the coded 403',
+      async (operation) => {
+        await expect(
+          service
+            .assertChannelAccess('ch-public', 'chap-1', 'user-1', operation)
+            .catch((error: ForbiddenException) => error.getResponse()),
+        ).resolves.toEqual(expect.objectContaining({ code: 'chat.muted' }));
+        expect(mockMuteRepo.find).toHaveBeenCalledWith(
+          'chap-1',
+          'ch-public',
+          member.id,
+        );
+      },
+    );
+
+    it('reads the channel without looking the mute up', async () => {
+      await expect(
+        service.assertChannelAccess('ch-public', 'chap-1', 'user-1', 'read'),
+      ).resolves.toBe(publicChannel);
+      expect(mockMuteRepo.find).not.toHaveBeenCalled();
+    });
+
+    it('lets the member post in any other channel', async () => {
+      const other = { ...publicChannel, id: 'ch-other' };
+      mockChannelRepo.findById.mockResolvedValue(other);
+
+      await expect(
+        service.assertChannelAccess('ch-other', 'chap-1', 'user-1', 'post'),
+      ).resolves.toBe(other);
+    });
+
+    it('never looks a mute up in a DM', async () => {
+      const dm: ChatChannel = {
+        ...publicChannel,
+        id: 'ch-dm',
+        type: 'DM',
+        member_ids: ['user-1', 'user-2'],
+      };
+      mockChannelRepo.findById.mockResolvedValue(dm);
+
+      await expect(
+        service.assertChannelAccess('ch-dm', 'chap-1', 'user-1', 'post'),
+      ).resolves.toBe(dm);
+      expect(mockMuteRepo.find).not.toHaveBeenCalled();
     });
   });
 });

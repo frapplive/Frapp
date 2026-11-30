@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Loader2,
   MessageSquare,
+  MessageSquareOff,
   Pencil,
   Timer,
   UserMinus,
@@ -12,18 +13,21 @@ import {
 import { SectionSkeleton } from "@/components/shared/page-skeletons";
 import { SkeletonText } from "@/components/shared/async-states";
 import {
+  useChannels,
   useLiftChatTimeout,
   useMemberByUserId,
   useMemberDisplayNames,
   useMyPermissions,
   useNowDate,
   useRemoveMember,
+  useUnmuteMember,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   CHAT_TIMEOUT_COPY,
   runningTimeoutLine,
 } from "@repo/chat-core/chat-timeout";
+import { CHAT_MUTE_COPY, namedMutes } from "@repo/chat-core/chat-mute";
 import { TimeoutMemberDialog } from "./timeout-member-dialog";
 import {
   BIRTHDAY_COPY,
@@ -384,6 +388,42 @@ export function MemberDetailSheet({
     now,
   );
 
+  // Mutes (#6334): each channel the member is muted in, named from the
+  // viewer's own channel list (one they can't read stays unnamed and
+  // unlisted), to the member and to whoever can mute. Unmute sits in the
+  // `⋯` beside Time out; muting starts from a message, where the channel is.
+  const canMute =
+    !!memberId &&
+    !memberQuery.isError &&
+    fetched?.viewer_can_mute === true &&
+    dmTargetUserId !== currentUserId;
+  const rawMutes = fetched?.chat_mutes;
+  const hasMutes = Array.isArray(rawMutes) && rawMutes.length > 0;
+  const channelsQuery = useChannels({ enabled: hasMutes });
+  const mutes = hasMutes ? namedMutes(rawMutes, channelsQuery.data) : [];
+  const unmute = useUnmuteMember();
+
+  async function handleUnmute(channelId: string, channelName: string) {
+    if (!memberId) return;
+    const confirmed = await confirm({
+      title: CHAT_MUTE_COPY.unmuteConfirmTitle(displayName, channelName),
+      description: CHAT_MUTE_COPY.unmuteConfirmBody,
+      confirmLabel: CHAT_MUTE_COPY.unmute(channelName),
+    });
+    if (!confirmed) return;
+    try {
+      await unmute.mutateAsync({ memberId, channelId });
+    } catch (error) {
+      toast({
+        title: CHAT_MUTE_COPY.unmuteFailed,
+        description: errorCopy(error, CHAT_MUTE_COPY.unmuteFailed, {
+          serverWritesForMembers: true,
+        }),
+        variant: "destructive",
+      });
+    }
+  }
+
   async function handleLiftTimeout() {
     if (!memberId) return;
     const confirmed = await confirm({
@@ -460,10 +500,18 @@ export function MemberDetailSheet({
         */}
         <PanelHeader
           actions={
-            canRemove || canCorrect || canAdjustPoints || canTimeOut ? (
+            canRemove ||
+            canCorrect ||
+            canAdjustPoints ||
+            canTimeOut ||
+            (canMute && mutes.length > 0) ? (
               <ActionMenuButton
                 label={memberMenuButtonLabel(displayName)}
-                busy={removeMemberMutation.isPending || liftTimeout.isPending}
+                busy={
+                  removeMemberMutation.isPending ||
+                  liftTimeout.isPending ||
+                  unmute.isPending
+                }
                 entries={[
                   // Most used first; the one aimed at the person's place in
                   // the chapter stays last (rulebook § 2).
@@ -511,6 +559,16 @@ export function MemberDetailSheet({
                             },
                       ]
                     : []),
+                  ...(canMute
+                    ? mutes.map((mute) => ({
+                        type: "item" as const,
+                        key: `unmute-${mute.channelId}`,
+                        label: CHAT_MUTE_COPY.unmute(mute.channelName),
+                        icon: MessageSquareOff,
+                        onSelect: () =>
+                          void handleUnmute(mute.channelId, mute.channelName),
+                      }))
+                    : []),
                   ...(canRemove
                     ? [
                         {
@@ -555,6 +613,12 @@ export function MemberDetailSheet({
             {timeoutLine ? (
               <p className="text-caption text-warning">{timeoutLine}</p>
             ) : null}
+            {mutes.map((mute) => (
+              <p key={mute.channelId} className="text-caption text-warning">
+                {CHAT_MUTE_COPY.mutedIn(mute.channelName)}
+                {mute.reason?.trim() ? ` · ${mute.reason.trim()}` : ""}
+              </p>
+            ))}
             <MemberExtensionBlock
               userId={dmTargetUserId}
               canManageTasks={canManageTasks}

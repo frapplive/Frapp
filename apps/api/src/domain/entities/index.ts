@@ -24,6 +24,7 @@ export * from './chapter-points-config.entity';
 export * from './chapter-service-config.entity';
 export * from './chapter-workflow.entity';
 export * from './chapter.entity';
+export * from './chat-channel-mute.entity';
 export * from './chat-important.entity';
 export * from './chat-moderation.entity';
 export * from './chat-notification-preference.entity';

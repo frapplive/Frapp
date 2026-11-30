@@ -51,6 +51,7 @@ import type {
   ChapterWorkflow,
   ChatChannel,
   ChatChannelCategory,
+  ChatChannelMute,
   ChatFormResponse,
   ChatForwardedMessage,
   ChatLinkMemberState,
@@ -269,6 +270,7 @@ export interface Database {
       chapter_workflows: TableDefinition<ChapterWorkflow>;
       chapters: TableDefinition<Chapter>;
       chat_channel_categories: TableDefinition<ChatChannelCategory>;
+      chat_channel_mutes: TableDefinition<ChatChannelMute>;
       chat_channels: TableDefinition<ChatChannel>;
       chat_form_responses: TableDefinition<ChatFormResponse>;
       chat_link_member_states: TableDefinition<ChatLinkMemberState>;

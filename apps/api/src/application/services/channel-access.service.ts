@@ -8,8 +8,11 @@ import {
 import {
   AUDIT_LOG_READ_ONLY_REFUSAL,
   auditLogAllowsChange,
+  CHAT_MUTED_CODE,
+  CHAT_MUTED_REFUSAL,
   CHAT_TIMED_OUT_CODE,
   CHAT_TIMED_OUT_REFUSAL,
+  chatMuteApplies,
   chatTimeoutApplies,
   EVERYONE_MEMBER_LIST_HEADING,
   isChatTimeoutActive,
@@ -25,6 +28,8 @@ import type {
 } from '#domain/repositories/chat.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
+import { CHAT_CHANNEL_MUTE_REPOSITORY } from '#domain/repositories/chat-channel-mute.repository.interface';
+import type { IChatChannelMuteRepository } from '#domain/repositories/chat-channel-mute.repository.interface';
 import type {
   ChatChannel,
   ChatChannelView,
@@ -65,8 +70,8 @@ export type MessageOperation =
 export type ChannelAccessOperation = ChannelOperation | 'react';
 
 /**
- * The operations a chat timeout refuses (#6006, `spec/behavior/chat/README.md`
- * § Timeouts): anything that puts the member's words or reactions in a
+ * The operations a chat timeout (#6006) or a mute (#6334) refuses
+ * (`spec/behavior/chat/README.md` § Timeouts, § Mutes): anything that puts the member's words or reactions in a
  * channel. A send, an edit, an upload, a card or poll posted in a channel
  * and a scheduled send are `post`; a thread reply is `thread`. Votes, a
  * form's answers and sign-ups (`vote`, `answer`), closing one's own poll
@@ -88,6 +93,17 @@ export function chatTimedOutRefusal(): ForbiddenException {
   return new ForbiddenException({
     code: CHAT_TIMED_OUT_CODE,
     message: CHAT_TIMED_OUT_REFUSAL,
+  });
+}
+
+/**
+ * The coded 403 for a write a mute refuses (#6334). The clients key on the
+ * code and name the channel from what they already show.
+ */
+export function chatMutedRefusal(): ForbiddenException {
+  return new ForbiddenException({
+    code: CHAT_MUTED_CODE,
+    message: CHAT_MUTED_REFUSAL,
   });
 }
 
@@ -325,6 +341,8 @@ export class ChannelAccessService {
     @Inject(MEMBER_REPOSITORY)
     private readonly memberRepo: IMemberRepository,
     private readonly rbac: RbacService,
+    @Inject(CHAT_CHANNEL_MUTE_REPOSITORY)
+    private readonly muteRepo: IChatChannelMuteRepository,
   ) {}
 
   /**
@@ -400,6 +418,18 @@ export class ChannelAccessService {
       isChatTimeoutActive(member?.chat_timeout_until)
     ) {
       throw chatTimedOutRefusal();
+    }
+
+    // A mute (#6334) refuses the same writes in this one channel. One read by
+    // the table's primary key, only on a write from a member in a channel a
+    // mute can reach: reads, and every DM, pay nothing.
+    if (
+      member &&
+      TIMEOUT_REFUSES.has(access) &&
+      chatMuteApplies(channel) &&
+      (await this.muteRepo.find(chapterId, channel.id, member.id))
+    ) {
+      throw chatMutedRefusal();
     }
 
     return channel;

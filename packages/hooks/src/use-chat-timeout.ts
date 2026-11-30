@@ -1,7 +1,8 @@
 /**
- * Chat timeouts (#6006, `spec/behavior/chat/README.md` § Timeouts): the
- * caller's own timeout, which the composer reads to say "You're timed out
- * until 3:40 PM", and an officer's Time out and Lift timeout.
+ * Chat timeouts (#6006, `spec/behavior/chat/README.md` § Timeouts) and mutes
+ * (#6334, § Mutes): the caller's own timeout and mutes, which the composer
+ * reads to say "You're timed out until 3:40 PM" or "You're muted in
+ * #general", and an officer's Time out, Lift timeout, Mute and Unmute.
  *
  * The copy and the predicates live in `@repo/chat-core/chat-timeout`; the
  * rules in `@repo/validation`.
@@ -15,8 +16,8 @@ import {
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /**
- * The caller's own timeout in the active chapter. A chapter with nothing
- * running reads `{ until: null, reason: null }`. A failed read (a council,
+ * The caller's own timeout and mutes in the active chapter. A chapter with
+ * nothing running reads `{ until: null, reason: null, mutes: [] }`. A failed read (a council,
  * or an older API) reads as none: the server still refuses a timed-out write,
  * and chat-core's `refreshTimeoutIfRefused` re-reads this when it does.
  */
@@ -27,16 +28,21 @@ export function useMyChatTimeout() {
     queryKey: [MY_CHAT_TIMEOUT_QUERY_ROOT, chapterId, "me"],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/chat/timeout", { signal });
-      if (error) return { until: null, reason: null };
-      return data;
+      if (error) return { until: null, reason: null, mutes: [] };
+      // An API from before mutes (#6334) leaves them out.
+      return { ...data, mutes: data.mutes ?? [] };
     },
     // Read again on focus and every few minutes, so a timeout an officer set
     // while the app sat open shows up without a refused send first; every
     // minute while one runs, so a lift reaches the composer within a minute
-    // (the member's own clock ends it on time on its own).
+    // (the member's own clock ends it on time on its own). A mute has no end,
+    // so while one holds the same minute brings an unmute.
     staleTime: 60_000,
     refetchInterval: (query) =>
-      isChatTimeoutActive(query.state.data?.until) ? 60_000 : 5 * 60_000,
+      isChatTimeoutActive(query.state.data?.until) ||
+      (query.state.data?.mutes?.length ?? 0) > 0
+        ? 60_000
+        : 5 * 60_000,
     enabled: !!chapterId,
   });
 }
@@ -89,6 +95,71 @@ export function useLiftChatTimeout() {
       const { data, error } = await client.DELETE(
         "/v1/members/{id}/chat-timeout",
         { params: { path: { id: memberId } } },
+      );
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["members", chapterId] });
+    },
+  });
+}
+
+/**
+ * Mute a member in one channel (#6334), by their membership id. Offer it
+ * where the profile read says `viewer_can_mute`, or from a message's menu
+ * (`canMuteSender`), where the server's rank rule answers a 403 the form
+ * shows.
+ */
+export function useMuteMember() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useMutation({
+    mutationKey: ["members", "chat-mute"],
+    mutationFn: async ({
+      memberId,
+      channelId,
+      reason,
+    }: {
+      memberId: string;
+      channelId: string;
+      reason?: string | null;
+    }) => {
+      const { data, error } = await client.PUT(
+        "/v1/members/{id}/chat-mutes/{channelId}",
+        {
+          params: { path: { id: memberId, channelId } },
+          body: { reason: reason?.trim() || null },
+        },
+      );
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      // The member's profile lists it, with Unmute.
+      queryClient.invalidateQueries({ queryKey: ["members", chapterId] });
+    },
+  });
+}
+
+/** Unmute a member in one channel, by their membership id. */
+export function useUnmuteMember() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useMutation({
+    mutationKey: ["members", "chat-unmute"],
+    mutationFn: async ({
+      memberId,
+      channelId,
+    }: {
+      memberId: string;
+      channelId: string;
+    }) => {
+      const { data, error } = await client.DELETE(
+        "/v1/members/{id}/chat-mutes/{channelId}",
+        { params: { path: { id: memberId, channelId } } },
       );
       if (error) throw error;
       return data;

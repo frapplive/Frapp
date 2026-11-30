@@ -8,6 +8,7 @@ import {
 import * as Sentry from '@sentry/nestjs';
 import { PollService } from './poll.service';
 import { ChannelAccessService } from './channel-access.service';
+import { CHAT_CHANNEL_MUTE_REPOSITORY } from '#domain/repositories/chat-channel-mute.repository.interface';
 import { ChatBlockService } from './chat-block.service';
 import { BLOCKED_MESSAGE_CONTENT } from './chat-block-mask';
 import { RbacService } from './rbac.service';
@@ -230,6 +231,11 @@ describe('PollService', () => {
         {
           provide: ChatBlockService,
           useValue: mockChatBlocks,
+        },
+        // Chat mutes (#6334): nobody is muted.
+        {
+          provide: CHAT_CHANNEL_MUTE_REPOSITORY,
+          useValue: { find: jest.fn().mockResolvedValue(null) },
         },
       ],
     }).compile();

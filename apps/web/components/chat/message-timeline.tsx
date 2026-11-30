@@ -583,6 +583,8 @@ export interface MessageTimelineProps {
   onBlock?: (message: ChatMessage) => void;
   /** Time out a message's sender (#6006); see `MessageItem`. */
   onTimeOut?: (message: ChatMessage) => void;
+  /** Mute in #channel on a message's sender (#6334), as `MessageItem` takes it. */
+  mute?: { label: string; onSelect: (message: ChatMessage) => void };
   /** A row's Forward (#4907); see `MessageItemProps`. */
   onForward?: (message: ChatMessage) => void;
   /** Opens a member's profile by `users.id` (#3726); see `MessageItemProps`. */
@@ -693,6 +695,7 @@ export const MessageTimeline = forwardRef<
     onReport,
     onBlock,
     onTimeOut,
+    mute,
     onForward,
     onOpenProfile,
     isMember,
@@ -1602,6 +1605,7 @@ export const MessageTimeline = forwardRef<
                     onReport={onReport}
                     onBlock={onBlock}
                     onTimeOut={onTimeOut}
+                    mute={mute}
                     onForward={onForward}
                     onOpenProfile={onOpenProfile}
                     isMember={isMember}

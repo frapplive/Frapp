@@ -5,13 +5,15 @@
  * on his own profile). Edit name and graduation year where the API says this
  * viewer may fix them (`viewer_can_edit_profile`, #4367), Block or Unblock
  * for another member, and Remove from chapter where the API says this viewer
- * may (`viewer_can_remove`), and Time out or Lift timeout where it says
- * `viewer_can_timeout` (#6006). Never on your own profile: the sheet offers none
+ * may (`viewer_can_remove`), Time out or Lift timeout where it says
+ * `viewer_can_timeout` (#6006), and Unmute in #channel for each channel
+ * they're muted in where it says `viewer_can_mute` (#6334). Never on your own profile: the sheet offers none
  * of them there, so the `⋯` isn't drawn.
  */
 import { Alert } from "react-native";
 import { blockActionLabel } from "@repo/chat-core/block-copy";
 import { CHAT_TIMEOUT_COPY } from "@repo/chat-core/chat-timeout";
+import { CHAT_MUTE_COPY, type NamedChatMute } from "@repo/chat-core/chat-mute";
 import { CORRECTION_MENU_LABEL } from "@repo/validation";
 import {
   REMOVE_CONFIRM_BODY,
@@ -25,6 +27,8 @@ export type MemberMenuAction =
   | "edit"
   | "time-out"
   | "lift-timeout"
+  // Unmute in one channel (#6334), by its id.
+  | `unmute:${string}`
   | "block"
   | "unblock"
   | "remove";
@@ -34,6 +38,8 @@ export function memberMenuActions({
   canEdit = false,
   canTimeOut = false,
   timedOut = false,
+  canMute = false,
+  mutes = [],
   canBlock,
   isBlocked,
   canRemove,
@@ -44,6 +50,10 @@ export function memberMenuActions({
   canTimeOut?: boolean;
   /** A timeout is running, so the row lifts it instead (#6006). */
   timedOut?: boolean;
+  /** The API's `viewer_can_mute` (#6334), already false on the viewer's own profile. */
+  canMute?: boolean;
+  /** The channels they're muted in that the viewer can see, each an Unmute row. */
+  mutes?: readonly NamedChatMute[];
   /** Another real member, not the viewer or the system actor. */
   canBlock: boolean;
   isBlocked: boolean;
@@ -54,13 +64,32 @@ export function memberMenuActions({
   if (canEdit) actions.push("edit");
   // Moderation, before Block and the removal it stops short of (as on web).
   if (canTimeOut) actions.push(timedOut ? "lift-timeout" : "time-out");
+  // Muting starts from a message, where the channel is; the profile unmutes.
+  if (canMute) {
+    for (const mute of mutes) actions.push(`unmute:${mute.channelId}`);
+  }
   if (canBlock) actions.push(isBlocked ? "unblock" : "block");
   if (canRemove) actions.push("remove");
   return actions;
 }
 
+/** The channel id an Unmute row is for, or `null` for any other row. */
+export function unmuteChannelOf(action: MemberMenuAction): string | null {
+  return action.startsWith("unmute:") ? action.slice("unmute:".length) : null;
+}
+
 /** A row's label: `Block <name>` is `block-copy`'s on every surface. */
-function memberMenuLabel(action: MemberMenuAction, name: string): string {
+function memberMenuLabel(
+  action: MemberMenuAction,
+  name: string,
+  mutes: readonly NamedChatMute[],
+): string {
+  const unmuteChannel = unmuteChannelOf(action);
+  if (unmuteChannel !== null) {
+    const channelName =
+      mutes.find((mute) => mute.channelId === unmuteChannel)?.channelName ?? "";
+    return CHAT_MUTE_COPY.unmute(channelName);
+  }
   switch (action) {
     case "edit":
       return CORRECTION_MENU_LABEL;
@@ -75,6 +104,7 @@ function memberMenuLabel(action: MemberMenuAction, name: string): string {
     case "remove":
       return REMOVE_FROM_CHAPTER_LABEL;
   }
+  return action;
 }
 
 const DESTRUCTIVE: ReadonlySet<MemberMenuAction> = new Set(["block", "remove"]);
@@ -89,6 +119,8 @@ export function showMemberMenu(
   onPick: (action: MemberMenuAction) => void,
   /** The ⋯'s press, so the menu opens under it. */
   at?: { pageY?: number; trigger?: FocusReturn | null },
+  /** The channels the Unmute rows name (#6334). */
+  mutes: readonly NamedChatMute[] = [],
 ): void {
   if (actions.length === 0) return;
   openItemMenu(
@@ -96,7 +128,7 @@ export function showMemberMenu(
       title: name,
       actions: actions.map((action) => ({
         key: action,
-        label: memberMenuLabel(action, name),
+        label: memberMenuLabel(action, name, mutes),
         destructive: DESTRUCTIVE.has(action),
         run: () => onPick(action),
       })),
@@ -139,6 +171,29 @@ export function confirmLiftTimeout({
     [
       { text: "Cancel", style: "cancel" },
       { text: CHAT_TIMEOUT_COPY.lift, onPress: run },
+    ],
+  );
+}
+
+/**
+ * Asks before unmuting (#6334), as web's confirm dialog does: Cancel, then
+ * the verb naming the channel.
+ */
+export function confirmUnmute({
+  name,
+  channelName,
+  run,
+}: {
+  name: string;
+  channelName: string;
+  run: () => void;
+}): void {
+  Alert.alert(
+    CHAT_MUTE_COPY.unmuteConfirmTitle(name, channelName),
+    CHAT_MUTE_COPY.unmuteConfirmBody,
+    [
+      { text: "Cancel", style: "cancel" },
+      { text: CHAT_MUTE_COPY.unmute(channelName), onPress: run },
     ],
   );
 }

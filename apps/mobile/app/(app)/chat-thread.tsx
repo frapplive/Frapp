@@ -532,6 +532,7 @@ function ChannelThreadScreen() {
   const timeoutHere = useChatTimeoutHere(openChannel?.channel ?? null);
   const timedOutHint = timeoutHere.hint;
   const timeOutTargetFor = timeoutHere.targetFor;
+  const muteTargetFor = timeoutHere.muteTargetFor;
   const canPostNow = channelCanPost && !timedOutHint;
   const canReplyHere = channelAllowsReplies({
     can_post: channelCanPost,
@@ -1661,6 +1662,11 @@ function ChannelThreadScreen() {
           viewerId,
           resolveAuthorName(message, nameFor),
         ),
+        mute: muteTargetFor(
+          message,
+          viewerId,
+          resolveAuthorName(message, nameFor),
+        ),
         senderName: resolveAuthorName(message, nameFor),
         senderLabel: resolveAuthorLabel(message, nameFor, viewerId),
         sentAt: message.created_at,
@@ -1707,6 +1713,7 @@ function ChannelThreadScreen() {
       refetchRoster,
       staging.isEditing,
       timeOutTargetFor,
+      muteTargetFor,
       viewerId,
     ],
   );
@@ -2536,6 +2543,7 @@ function ChannelThreadScreen() {
         onDelete={handleDelete}
         onMention={handleMention}
         onTimeOut={timeoutHere.open}
+        onMute={timeoutHere.openMute}
         onMarkUnread={handleMarkUnread}
         onReact={handleReact}
         onUnreact={handleUnreact}

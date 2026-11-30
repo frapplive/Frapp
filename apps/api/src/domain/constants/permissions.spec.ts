@@ -51,6 +51,7 @@ const EXEC_BOARD = [
   'events:delete',
   'events:update',
   'meetings:record',
+  'members:mute',
   'members:timeout',
   'polls:view_all',
   'predictions:manage',
@@ -100,6 +101,8 @@ describe('DEFAULT_SYSTEM_ROLES permissions', () => {
       'channels:manage',
       // Chat timeouts (#6006): whoever manages channels.
       'members:timeout',
+      // Chat mutes (#6334): whoever can time out.
+      'members:mute',
       // Reading recruitment notes (#5924).
       'rush:read_notes',
       'service:approve',

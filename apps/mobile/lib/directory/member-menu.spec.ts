@@ -4,6 +4,7 @@ import {
   confirmRemoveMember,
   memberMenuActions,
   showMemberMenu,
+  unmuteChannelOf,
 } from "./member-menu";
 import {
   currentItemMenu,
@@ -43,6 +44,45 @@ describe("memberMenuActions", () => {
         canRemove: false,
       }),
     ).toEqual(["lift-timeout", "block"]);
+  });
+
+  it("offers Unmute in #channel for each channel they're muted in, after Time out (#6334)", () => {
+    const mutes = [
+      { channelId: "ch-1", channelName: "general", reason: null },
+      { channelId: "ch-2", channelName: "random", reason: "spam" },
+    ];
+    const actions = memberMenuActions({
+      canTimeOut: true,
+      canMute: true,
+      mutes,
+      canBlock: true,
+      isBlocked: false,
+      canRemove: false,
+    });
+    expect(actions).toEqual([
+      "time-out",
+      "unmute:ch-1",
+      "unmute:ch-2",
+      "block",
+    ]);
+    expect(unmuteChannelOf("unmute:ch-2")).toBe("ch-2");
+    expect(unmuteChannelOf("block")).toBeNull();
+    expect(
+      memberMenuActions({
+        canMute: false,
+        mutes,
+        canBlock: false,
+        isBlocked: false,
+        canRemove: false,
+      }),
+    ).toEqual([]);
+
+    const onPick = vi.fn();
+    showMemberMenu("Alex", actions, onPick, undefined, mutes);
+    expect(currentItemMenu()?.actions.map((a) => a.label)).toContain(
+      "Unmute in #random",
+    );
+    dismissItemMenu();
   });
 
   it("offers Unblock for a member you blocked", () => {

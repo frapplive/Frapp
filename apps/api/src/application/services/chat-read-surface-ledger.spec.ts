@@ -751,6 +751,17 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
       },
     ],
   },
+  // Chat mutes (#6334): tell a member an officer muted or unmuted them in
+  // one channel, which they read (the service checks before naming it).
+  'application/services/chat-mute.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: 'Tells a member about their own mute: who set or lifted it, the channel (one they read), and the reason the officer wrote for them. It quotes no chat message.',
+      },
+    ],
+  },
   'application/workers/chat-timeout-sweep.service.ts': {
     calls: 1,
     entries: [

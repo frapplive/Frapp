@@ -15673,7 +15673,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ChatTimeoutStateDto"
+                  "$ref": "#/components/schemas/MyChatModerationDto"
                 }
               }
             }
@@ -15694,7 +15694,7 @@
             "bearer": []
           }
         ],
-        "summary": "The caller's own chat timeout in this chapter: until when they can't post or react in channels, or nulls",
+        "summary": "The caller's own chat moderation in this chapter: until when they can't post or react in channels (or nulls), and the channels they're muted in",
         "tags": [
           "Chat"
         ]
@@ -15795,6 +15795,122 @@
           }
         ],
         "summary": "Lift a member's chat timeout early. Under the same rank rule as setting one.",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/members/{id}/chat-mutes/{channelId}": {
+      "put": {
+        "operationId": "ChatTimeoutController_mute_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channelId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetChatMuteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChatMuteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mute a member in one channel until unmuted (#6334): they can't post, reply or react there. Only a member ranked below you, never the President, in a channel you can read.",
+        "tags": [
+          "Chat"
+        ]
+      },
+      "delete": {
+        "operationId": "ChatTimeoutController_unmute_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channelId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChatMuteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unmute a member in one channel. Under the same rank rule as muting.",
         "tags": [
           "Chat"
         ]
@@ -29407,6 +29523,24 @@
           "value"
         ]
       },
+      "ChatMuteEntryDto": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "The reason the officer gave, shown to the member and to officers who can mute."
+          }
+        },
+        "required": [
+          "channel_id",
+          "reason"
+        ]
+      },
       "MemberProfileDto": {
         "type": "object",
         "properties": {
@@ -29531,6 +29665,17 @@
             "type": "string",
             "nullable": true,
             "description": "The reason the officer gave, under the same rule."
+          },
+          "viewer_can_mute": {
+            "type": "boolean",
+            "description": "Whether the requesting viewer may mute or unmute this member in a channel (PUT/DELETE /v1/members/{id}/chat-mutes/{channelId}): they hold members:mute, it is not their own profile, the member is not the President, and the member ranks below them. Present only on single-member reads."
+          },
+          "chat_mutes": {
+            "description": "The channels the member is muted in, by id. Set only for the member themselves and for a viewer who can mute; empty otherwise.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMuteEntryDto"
+            }
           }
         },
         "required": [
@@ -40490,7 +40635,7 @@
           }
         }
       },
-      "ChatTimeoutStateDto": {
+      "MyChatModerationDto": {
         "type": "object",
         "properties": {
           "until": {
@@ -40502,11 +40647,19 @@
           "reason": {
             "type": "string",
             "nullable": true
+          },
+          "mutes": {
+            "description": "The channels the caller can't post, reply or react in until an officer unmutes them. Empty when none.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMuteEntryDto"
+            }
           }
         },
         "required": [
           "until",
-          "reason"
+          "reason",
+          "mutes"
         ]
       },
       "SetChatTimeoutDto": {
@@ -40555,6 +40708,44 @@
           "until",
           "reason",
           "member_id"
+        ]
+      },
+      "SetChatMuteDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "Shown to the member and to officers who can mute. Optional."
+          }
+        }
+      },
+      "MemberChatMuteDto": {
+        "type": "object",
+        "properties": {
+          "member_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "muted": {
+            "type": "boolean",
+            "description": "Whether they are muted there now."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "member_id",
+          "channel_id",
+          "muted",
+          "reason"
         ]
       },
       "RushCandidateViewDto": {
