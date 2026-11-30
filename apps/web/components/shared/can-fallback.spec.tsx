@@ -310,6 +310,56 @@ describe("a cached answer outlives the fetch that was refreshing it", () => {
   });
 });
 
+describe("a screen-level gate states a failed check instead of a denial (#4225)", () => {
+  const FAILED_ONLINE = {
+    data: undefined,
+    isPending: false,
+    isError: true,
+    fetchStatus: "idle",
+  };
+
+  it("draws `errorFallback`, with the gate's own retry, not `deniedFallback`", () => {
+    renderGate(FAILED_ONLINE, {
+      deniedFallback: <p>Your role can&apos;t do this</p>,
+      errorFallback: (retry: () => void) => (
+        <button type="button" onClick={retry}>
+          Retry
+        </button>
+      ),
+    });
+    expect(screen.queryByText(/your role can't/i)).toBeNull();
+    screen.getByRole("button", { name: "Retry" }).click();
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a denial a denial: `errorFallback` is only for the failed read", () => {
+    renderGate(
+      {
+        data: { permissions: [] },
+        isPending: false,
+        isError: false,
+        fetchStatus: "idle",
+      },
+      {
+        deniedFallback: <p>Your role can&apos;t do this</p>,
+        errorFallback: <p>Couldn&apos;t check your access</p>,
+      },
+    );
+    expect(screen.getByText(/your role can't/i)).toBeInTheDocument();
+    expect(screen.queryByText(/couldn't check/i)).toBeNull();
+  });
+
+  it("keeps the offline state ahead of it when the failure was offline", () => {
+    network.isOffline = true;
+    renderGate(FAILED_ONLINE, {
+      offlineFallback: <p>Reconnect to check</p>,
+      errorFallback: <p>Couldn&apos;t check your access</p>,
+    });
+    expect(screen.getByText(/reconnect to check/i)).toBeInTheDocument();
+    expect(screen.queryByText(/couldn't check/i)).toBeNull();
+  });
+});
+
 describe("the branches this change did not touch", () => {
   it("denies before it asks, when no chapter is selected", () => {
     activeChapter.value = null;
@@ -458,6 +508,14 @@ const SURFACE_GATES: readonly { file: string; match: string }[] = [
     file: "components/events/event-detail-sheet.tsx",
     match: 'permission="events:update"',
   },
+  {
+    file: "components/members/directory-page.tsx",
+    match: 'permission="members:view"',
+  },
+  {
+    file: "components/backwork/backwork-page.tsx",
+    match: 'anyOf={["backwork:upload", "backwork:admin"]}\n        fallback',
+  },
 ];
 
 /**
@@ -483,6 +541,7 @@ const CONSUMERS: readonly string[] = [
   "components/events/event-detail-sheet.tsx",
   "components/events/events-page.tsx",
   "components/geofences/study-zones-manager.tsx",
+  "components/members/directory-page.tsx",
   "components/reports/reports-page.tsx",
   "components/settings/settings-semester-tab.tsx",
   "components/shared/subscription-gate.tsx",

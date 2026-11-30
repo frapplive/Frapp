@@ -10,6 +10,9 @@ import { MembersDirectory } from "@/components/members/members-directory";
 import { AlumniDirectory } from "@/components/alumni/alumni-directory";
 import { useIsCouncil } from "@/lib/hooks/use-tenant-kind";
 import { DirectoryBodySkeleton } from "@/components/members/directory-skeleton";
+import { Can } from "@/components/shared/can";
+import { PermissionsOfflineSurface } from "@/components/shared/async-states";
+import { NestedError } from "@/components/shared/nested-states";
 
 /**
  * Actives and alumni, one surface, two views.
@@ -100,7 +103,39 @@ export function DirectoryPage() {
         swap a placeholder for the page.
       */}
       <Suspense fallback={<DirectoryBodySkeleton />}>
-        <DirectoryPageContent />
+        {/*
+          Both lists read behind `members:view` (the members and alumni
+          controllers are class-level gated), so a role without it gets the
+          screen-level denied line, not a load error whose Retry can never
+          succeed (#4225). The gate also keeps the lists unmounted, so their
+          reads never fire for that viewer.
+        */}
+        <Can
+          permission="members:view"
+          fallback={<DirectoryBodySkeleton />}
+          deniedFallback={
+            <p className="text-sm text-muted-foreground">
+              Your role can&apos;t see the directory. Ask your chapter president
+              for access.
+            </p>
+          }
+          offlineFallback={(retry) => (
+            <PermissionsOfflineSurface
+              description="Reconnect to check whether you can see the directory."
+              onRetry={retry}
+            />
+          )}
+          errorFallback={(retry) => (
+            <NestedError
+              sole
+              title="Couldn't check your access"
+              description="Retry to check whether you can see the directory."
+              onRetry={retry}
+            />
+          )}
+        >
+          <DirectoryPageContent />
+        </Can>
       </Suspense>
     </div>
   );

@@ -55,6 +55,19 @@ type BaseProps = {
    * control would be disorienting.
    */
   deniedFallback?: ReactNode;
+  /**
+   * Rendered when the permission check **failed while the connection is not
+   * OFFLINE, with nothing cached**. Omitted, the gate fails closed onto
+   * `deniedFallback`, which is right for a control: it just isn't there.
+   *
+   * A gate that stands in for a whole screen passes the screen's error state
+   * here instead (#4225), because there the denied line is a claim: "Your
+   * role can't…" about a permission nobody read (`design-system/README.md`
+   * §5, an unresolved permission is not a held one; #3065 for the controls).
+   * Pass a function to receive the gate's own `retry`, as `offlineFallback`
+   * does.
+   */
+  errorFallback?: ReactNode | ((retry: () => void) => ReactNode);
 };
 
 type CanProps = BaseProps &
@@ -130,6 +143,7 @@ export function Can({
   fallback = null,
   offlineFallback,
   deniedFallback = null,
+  errorFallback,
   permission,
   anyOf,
   allOf,
@@ -154,10 +168,11 @@ export function Can({
     return <>{deniedFallback}</>;
   }
 
+  const retry = () => {
+    void refetch();
+  };
+
   const unanswerable = () => {
-    const retry = () => {
-      void refetch();
-    };
     return (
       <>
         {typeof offlineFallback === "function"
@@ -209,6 +224,18 @@ export function Can({
     // the paused branch above, one status over. Found by the pre-push review
     // of this change, which correctly refused the docstring's claim that a
     // cached answer is used "whatever the fetch is doing" until it was.
+    //
+    // A screen-level gate opts out with `errorFallback` (#4225): there the
+    // denial is a sentence on the page, and it would be untrue.
+    if (errorFallback !== undefined) {
+      return (
+        <>
+          {typeof errorFallback === "function"
+            ? errorFallback(retry)
+            : errorFallback}
+        </>
+      );
+    }
     return <>{deniedFallback}</>;
   }
 

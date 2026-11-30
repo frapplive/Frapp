@@ -117,7 +117,10 @@ import {
 } from "@/components/shared/table-controls";
 import { asArray, cn, getErrorMessage } from "@/lib/utils";
 import { InlineNote, InlineNoteAction } from "@/components/shared/inline-note";
-import { pausedRead } from "@/components/shared/async-states";
+import {
+  PermissionsOfflineSurface,
+  pausedRead,
+} from "@/components/shared/async-states";
 import { ResourcesViews } from "@/components/documents/resources-views";
 
 /**
@@ -180,7 +183,38 @@ export function BackworkPage() {
   return (
     // `useSearchParams` (the docked panels' `?panel=`) needs a boundary.
     <Suspense fallback={<BackworkRowsSkeleton />}>
-      <BackworkPageBody />
+      {/*
+        Every library read is behind `backwork:upload` or `backwork:admin`
+        (`BackworkController`'s class-level gate), so a role with neither gets
+        the screen-level denied line rather than "Couldn't load backwork"
+        with a Retry that can never succeed, and mounts no reads (#4225).
+      */}
+      <Can
+        anyOf={["backwork:upload", "backwork:admin"]}
+        fallback={<BackworkRowsSkeleton />}
+        deniedFallback={
+          <p className="text-sm text-muted-foreground">
+            Your role can&apos;t see the backwork library. Ask your chapter
+            president for access.
+          </p>
+        }
+        offlineFallback={(retry) => (
+          <PermissionsOfflineSurface
+            description="Reconnect to check whether you can browse backwork."
+            onRetry={retry}
+          />
+        )}
+        errorFallback={(retry) => (
+          <NestedError
+            sole
+            title="Couldn't check your access"
+            description="Retry to check whether you can browse backwork."
+            onRetry={retry}
+          />
+        )}
+      >
+        <BackworkPageBody />
+      </Can>
     </Suspense>
   );
 }
