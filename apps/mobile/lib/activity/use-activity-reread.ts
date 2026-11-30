@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   activityArchiveKeys,
   activityKeys,
+  isActivityCopyDue,
   useActiveChapterId,
 } from "@repo/hooks";
 
@@ -66,6 +67,10 @@ export function useActivityReread(): () => void {
  * then back to Chat). The first draw is skipped, since the query reads on
  * mount by itself.
  *
+ * Only a copy that is due (`isActivityCopyDue`, #6061): one a write has
+ * marked stale since (the vote, the finished task), or one older than
+ * `ACTIVITY_KEPT_MS`. Every change of tab read the whole page until then.
+ *
  * While Activity is the tab in front (`activityInFront`) the screen's own
  * `useActivityReread` reads on both of those, so this one stays out of it
  * rather than send the same read twice.
@@ -84,6 +89,7 @@ export function useActivityRereadOnTab(
   }, [activityInFront]);
   const reread = useCallback(() => {
     if (!chapterId || skip.current) return;
+    if (!isActivityCopyDue(queryClient, chapterId)) return;
     void queryClient.invalidateQueries({
       queryKey: activityKeys.chapter(chapterId),
       exact: true,

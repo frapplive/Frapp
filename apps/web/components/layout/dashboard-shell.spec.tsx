@@ -142,8 +142,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     }),
     useHiddenUnsetFeatures: () => new Set(),
     // Activity's count (#5946): the real rule over a stubbed read.
-    activityCountChip: actual.activityCountChip,
-    useActivity: () => ({ data: mockActivity.value }),
+    useActivityCountChip: () => actual.activityCountChip(mockActivity.value),
     // A server with no AI, the default. Ask's entry is in the chat composer
     // (`ask/ask-host.tsx`), and the bar never carries one (#4702).
     aiAvailableFrom: actual.aiAvailableFrom,

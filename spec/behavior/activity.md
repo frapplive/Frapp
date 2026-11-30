@@ -177,6 +177,15 @@ page on both clients. See [Week](#week).
   drafts and notes too).
 - **Names are never invented.** A task's or entry's member who can no longer be resolved has an
   empty name, the same convention as the roster.
+- **A badge reads a kept copy, not a read of its own** ([#6061](https://github.com/frapplive/Frapp/issues/6061)).
+  Web's sidebar row and the phone's Activity tab draw `needs_you_count` from the page's read
+  (`useActivityCountChip`). A count-only read would cost the server nearly the whole page, since the
+  count spans every section. The page in front is read on every mount and window focus; behind it
+  (the badge, or the phone's Activity screen under another tab) a focus or change of tab reads the
+  copy again once it is two minutes old (`ACTIVITY_KEPT_MS`), or at once when the member has made
+  any write since, which marks it stale without reading it. What waits up to two minutes is a
+  change someone else made, which a push announces. Until then every focus and change of tab read
+  the whole page for the badge, about 15% of staging's database calls on 2026-11-24.
 
 ## Now
 

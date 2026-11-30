@@ -1,6 +1,12 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import {
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
+import { activityCountChip } from "./activity-count-chip";
 import { localWeekStart } from "./activity-standing";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
@@ -9,14 +15,52 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 export const activityKeys = createChapterQueryKeys("activity");
 
 /**
+ * How long a surface that isn't the Activity page keeps its copy of
+ * `GET /v1/activity` before a window focus or a change of tab reads it again
+ * (#6061 step 2). The read is the whole page, and the badges on web's sidebar
+ * and the phone's tab bar held it never fresh, so every focus and every change
+ * of tab paid for it: about 15% of staging's database calls on 2026-11-24,
+ * for a number.
+ *
+ * The member's own writes don't wait for it: {@link useActivityCountChip}
+ * marks the copy stale on each one, so the next focus or change of tab reads
+ * it. What waits is a change someone else made (a task assigned to them, a
+ * poll posted), which a push already announces.
+ */
+export const ACTIVITY_KEPT_MS = 2 * 60_000;
+
+/**
+ * Whether the kept copy of Activity is due a read: none yet, marked stale by
+ * a write, or older than {@link ACTIVITY_KEPT_MS}. For a re-read the client
+ * starts itself (the phone's change of tab), which TanStack's own staleness
+ * check doesn't gate.
+ */
+export function isActivityCopyDue(
+  queryClient: QueryClient,
+  chapterId: string,
+  now: number = Date.now(),
+): boolean {
+  const state = queryClient.getQueryState(activityKeys.chapter(chapterId));
+  if (!state || state.dataUpdatedAt === 0 || state.isInvalidated) return true;
+  return now - state.dataUpdatedAt >= ACTIVITY_KEPT_MS;
+}
+
+/**
  * The Activity page's read (`GET /v1/activity`, `spec/behavior/activity.md`):
  * what waits on the member and what they made.
  *
  * A poll row carries no tallies; draw chat's own card from the message it
  * points at. Invalidate `activityKeys.chapter(chapterId)` after acting on a row (a vote, a
  * task transition, an approval) so the row leaves the list.
+ *
+ * `inFront` (default true) is for a surface the member is looking at. One
+ * that only keeps a copy (a badge, or the phone's Activity screen while
+ * something else is in front) passes false, and a focus reads only a copy
+ * older than {@link ACTIVITY_KEPT_MS} or one a write has marked stale.
  */
-export function useActivity(options: { enabled?: boolean } = {}) {
+export function useActivity(
+  options: { enabled?: boolean; inFront?: boolean } = {},
+) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
@@ -42,12 +86,46 @@ export function useActivity(options: { enabled?: boolean } = {}) {
       if (error) throw error;
       return data;
     },
-    // Never fresh: the page gathers records other surfaces change (a vote in
-    // chat, a task finished on the board, hours approved on the Service
-    // page), and none of those writers knows about this read. So it is
-    // re-read whenever the page mounts or the window regains focus, instead
-    // of every writer being taught to invalidate it.
-    staleTime: 0,
+    // Never fresh in front: the page gathers records other surfaces change
+    // (a vote in chat, a task finished on the board, hours approved on the
+    // Service page), and none of those writers knows about this read. So the
+    // page re-reads it whenever it mounts or the window regains focus,
+    // instead of every writer being taught to invalidate it. Behind, the copy
+    // is kept a while (`ACTIVITY_KEPT_MS`).
+    staleTime: (options.inFront ?? true) ? 0 : ACTIVITY_KEPT_MS,
     enabled: !!chapterId && (options.enabled ?? true),
   });
+}
+
+/**
+ * Activity's count for a badge (web's sidebar row, #5946; the phone's
+ * Activity tab, #4610), from a kept copy of the page's read rather than a
+ * read of its own: `needs_you_count` sums every section, so a count-only read
+ * would cost the server nearly what the page does (#6061).
+ *
+ * A window focus (or, on the phone, a change of tab) reads the copy again
+ * once it is older than {@link ACTIVITY_KEPT_MS}, or sooner when the member
+ * has written anything since: every successful mutation marks it stale
+ * without reading it, so the badge still drops at the next focus after a task
+ * finished on the board or a vote in chat.
+ */
+export function useActivityCountChip(options: { enabled?: boolean } = {}) {
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  useEffect(() => {
+    if (!chapterId) return undefined;
+    return queryClient.getMutationCache().subscribe((event) => {
+      if (event.type !== "updated" || event.action.type !== "success") return;
+      // Marked, not read: a write is no reason to read the whole page now,
+      // only at the next focus or change of tab.
+      void queryClient.invalidateQueries({
+        queryKey: activityKeys.chapter(chapterId),
+        exact: true,
+        refetchType: "none",
+      });
+    });
+  }, [chapterId, queryClient]);
+  return activityCountChip(
+    useActivity({ enabled: options.enabled, inFront: false }).data,
+  );
 }
