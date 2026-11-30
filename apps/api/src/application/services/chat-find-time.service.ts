@@ -15,11 +15,23 @@ import {
   EVENT_REPOSITORY,
   type IEventRepository,
 } from '#domain/repositories/event.repository.interface';
+import { isCardClosed } from '#domain/utils/card-closing';
 import {
   findTimeOption,
   isFindTimeScheduled,
 } from '#domain/utils/find-time-card-rules';
+import { loadOrganizedCard } from './card-close';
 import { ChannelAccessService } from './channel-access.service';
+import { assertModuleEnabled, type EnabledModules } from './module-gate';
+
+const SCHEDULE_COPY = {
+  deleted: 'Cannot schedule a deleted Find a time',
+  forbidden:
+    'Only the organizer or a member who manages channels can schedule it',
+  malformed: 'Malformed Find a time card',
+};
+
+const ALREADY_SCHEDULED = 'This Find a time is already scheduled';
 
 /**
  * Scheduling a Find a time card (#6335): the organizer picked one of its
@@ -42,14 +54,13 @@ export class ChatFindTimeService {
   ) {}
 
   /**
-   * Link `eventId` to the card as the event made for `optionId`. Open to the
-   * card's creator, whatever their permissions now, and to a
-   * `channels:manage` holder (`canModerate`, asked only when the caller isn't
-   * the creator), as Close is. Channel access is a `close`, for the same
-   * reason: an organizer who lost post rights can still finish what they
-   * started. A card already scheduled is a 409; the event must be in this
-   * chapter and made by the caller, so a card can't be pointed at someone
-   * else's event.
+   * Link `eventId` to the card as the event made for `optionId`. Who may is
+   * Close's rule, from the same checks (`loadOrganizedCard`): the card's
+   * creator, whatever their permissions now, or a `channels:manage` holder.
+   * It is the Events module's, frozen with it as answering is. A card already
+   * scheduled is a 409, decided again in the write so two Schedules at once
+   * can't both link; the event must be in this chapter and made by the
+   * caller, so a card can't be pointed at someone else's event.
    */
   async schedule(
     messageId: string,
@@ -57,32 +68,22 @@ export class ChatFindTimeService {
     userId: string,
     input: { option_id: string; event_id: string },
     canModerate: () => Promise<boolean> = () => Promise.resolve(false),
+    enabledModules: EnabledModules = null,
   ): Promise<ChatMessage> {
-    const message = await this.messageRepo.findById(messageId);
-    if (!message) throw new NotFoundException('Message not found');
-    await this.channelAccess.assertChannelAccess(
-      message.channel_id,
-      chapterId,
-      userId,
-      'close',
+    const { message, payload } = await loadOrganizedCard(
+      { messageRepo: this.messageRepo, channelAccess: this.channelAccess },
+      {
+        messageId,
+        chapterId,
+        userId,
+        copyFor: (kind) => (kind === 'find_time' ? SCHEDULE_COPY : null),
+        notThisKind: 'Message is not a Find a time card',
+        canModerate,
+      },
     );
-    if (message.kind !== 'find_time') {
-      throw new BadRequestException('Message is not a Find a time card');
-    }
-    if (message.is_deleted) {
-      throw new BadRequestException('Cannot schedule a deleted Find a time');
-    }
-    if (message.sender_id !== userId && !(await canModerate())) {
-      throw new ForbiddenException(
-        'Only the organizer or a member who manages channels can schedule it',
-      );
-    }
-    const payload = message.payload;
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-      throw new BadRequestException('Malformed Find a time card');
-    }
+    assertModuleEnabled(enabledModules, 'events');
     if (isFindTimeScheduled(payload)) {
-      throw new ConflictException('This Find a time is already scheduled');
+      throw new ConflictException(ALREADY_SCHEDULED);
     }
     if (!findTimeOption(payload, input.option_id)) {
       throw new BadRequestException(`Invalid time: ${input.option_id}`);
@@ -95,21 +96,23 @@ export class ChatFindTimeService {
       );
     }
 
-    const card = payload as Record<string, unknown>;
-    const stillOpen = typeof card.closed_at !== 'string' || !card.closed_at;
-    const scheduled = await this.messageRepo.updateIfLive(message.id, {
-      payload: {
-        ...card,
-        ...(stillOpen
-          ? { closed_at: new Date().toISOString(), closed_by: userId }
-          : {}),
-        scheduled_option_id: input.option_id,
-        event_id: event.id,
+    // A card closed at its end time, or early, keeps that close as it was.
+    const scheduled = await this.messageRepo.updateIfLiveAndUnscheduled(
+      message.id,
+      {
+        payload: {
+          ...payload,
+          ...(isCardClosed(payload)
+            ? {}
+            : { closed_at: new Date().toISOString(), closed_by: userId }),
+          scheduled_option_id: input.option_id,
+          event_id: event.id,
+        },
       },
-    });
-    if (!scheduled) {
-      throw new BadRequestException('Cannot schedule a deleted Find a time');
-    }
-    return scheduled;
+    );
+    if (scheduled) return scheduled;
+    const now = await this.messageRepo.findById(message.id);
+    if (now && !now.is_deleted) throw new ConflictException(ALREADY_SCHEDULED);
+    throw new BadRequestException(SCHEDULE_COPY.deleted);
   }
 }

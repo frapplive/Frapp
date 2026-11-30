@@ -185,7 +185,7 @@ describe('ChatController', () => {
   describe('closeCard', () => {
     it("asks for channels:manage in the caller's chapter", async () => {
       rbacService.memberHasAnyPermission.mockResolvedValue(true);
-      await controller.closeCard('msg-1', 'ch-1', 'user-1');
+      await controller.closeCard('msg-1', 'ch-1', 'user-1', null);
 
       const [messageId, chapterId, userId, canModerate] =
         service.closeCard.mock.calls[0];
@@ -205,7 +205,7 @@ describe('ChatController', () => {
 
     it('answers false for a member without it', async () => {
       rbacService.memberHasAnyPermission.mockResolvedValue(false);
-      await controller.closeCard('msg-1', 'ch-1', 'user-1');
+      await controller.closeCard('msg-1', 'ch-1', 'user-1', null);
       const canModerate = service.closeCard.mock.calls[0][3];
       await expect(canModerate!()).resolves.toBe(false);
     });
@@ -216,10 +216,16 @@ describe('ChatController', () => {
   describe('scheduleFindTime', () => {
     it('passes the time and event, and asks for channels:manage only lazily', async () => {
       rbacService.memberHasAnyPermission.mockResolvedValue(true);
-      await controller.scheduleFindTime('msg-1', 'ch-1', 'user-1', {
-        option_id: 'opt-1',
-        event_id: 'ev-1',
-      });
+      await controller.scheduleFindTime(
+        'msg-1',
+        'ch-1',
+        'user-1',
+        {
+          option_id: 'opt-1',
+          event_id: 'ev-1',
+        },
+        { events: true },
+      );
       const [messageId, chapterId, userId, input, canModerate] =
         findTimes.schedule.mock.calls[0];
       expect([messageId, chapterId, userId, input]).toEqual([

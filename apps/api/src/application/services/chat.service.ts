@@ -21,7 +21,7 @@ import {
   type MentionPick,
 } from '@repo/validation';
 import { channelAllowsThreads } from '#domain/utils/channel-access';
-import { stampCardClosed } from './card-close';
+import { loadOrganizedCard, stampCardClosed } from './card-close';
 import { normalizeSignupCard } from '#domain/utils/signup-card-rules';
 import { normalizeFindTimeCard } from '#domain/utils/find-time-card-rules';
 import { isCardClosed } from '#domain/utils/card-closing';
@@ -2253,40 +2253,51 @@ export class ChatService {
     chapterId: string,
     userId: string,
     canModerate: () => Promise<boolean> = () => Promise.resolve(false),
+    enabledModules: EnabledModules = null,
   ): Promise<ChatMessage> {
-    const message = await this.messageRepo.findById(messageId);
-    if (!message) throw new NotFoundException('Message not found');
-    await this.channelAccess.assertChannelAccess(
-      message.channel_id,
-      chapterId,
-      userId,
-      'close',
+    const { message, payload, copy } = await loadOrganizedCard(
+      { messageRepo: this.messageRepo, channelAccess: this.channelAccess },
+      {
+        messageId,
+        chapterId,
+        userId,
+        copyFor: (kind) =>
+          CLOSE_COPY[kind as 'signup' | 'form' | 'find_time'] ?? null,
+        notThisKind: 'Message is not a sign-up, form or Find a time card',
+        canModerate,
+      },
     );
-    const copy = CLOSE_COPY[message.kind as 'signup' | 'form' | 'find_time'];
-    if (!copy) {
-      throw new BadRequestException(
-        'Message is not a sign-up, form or Find a time card',
-      );
-    }
-    if (message.is_deleted) {
-      throw new BadRequestException(copy.deleted);
-    }
-    if (message.sender_id !== userId && !(await canModerate())) {
-      throw new ForbiddenException(copy.forbidden);
-    }
-    const payload = message.payload;
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-      throw new BadRequestException(copy.malformed);
-    }
+    const findTime = message.kind === 'find_time';
+    // Find a time is the Events module's (#6335), frozen with it as a poll
+    // card's close is with Polls.
+    if (findTime) assertModuleEnabled(enabledModules, 'events');
     if (isCardClosed(payload)) {
-      throw new BadRequestException(copy.alreadyClosed);
+      throw new BadRequestException(
+        (copy as (typeof CLOSE_COPY)['signup']).alreadyClosed,
+      );
     }
     return stampCardClosed(
       this.messageRepo,
       message,
-      payload as Record<string, unknown>,
+      payload,
       userId,
       copy.deleted,
+      // A Schedule landing after this read closed the card and linked its
+      // event; writing this copy over it would erase the link.
+      findTime
+        ? async (id, data) => {
+            const closed = await this.messageRepo.updateIfLiveAndUnscheduled(
+              id,
+              data,
+            );
+            if (closed) return closed;
+            const now = await this.messageRepo.findById(id);
+            if (now && !now.is_deleted) {
+              throw new BadRequestException(CLOSE_COPY.find_time.alreadyClosed);
+            }
+            return null;
+          }
+        : undefined,
     );
   }
 

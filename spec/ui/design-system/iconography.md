@@ -283,6 +283,7 @@ except the audit card's).
 | Hours card | `ServiceHoursGlyph` (the nav set's hand-heart, the You tab's row shape) | `components/chat/card-glyphs.tsx` |
 | Recruitment candidate card | `RushGlyph` (funnel, inner line stroke-only; the module catalog's `funnel`) | `components/chat/card-glyphs.tsx` |
 | Announcement card | `AnnouncementGlyph` (megaphone, sound arc stroke-only) | `components/chat/card-glyphs.tsx` |
+| Find a time card, and its row in the composer's + sheet (#6335) | `FindTimeGlyph` (the nav set's `schedule` clock, as web's) | `components/chat/card-glyphs.tsx` |
 | `#chapter-audit` audit line, at 14 in `--muted` in the avatar gutter (a card's eyebrow until 2026-11-06); also the audit channel's row on chat home, in the sigil's slot (#4134). The channel was removed on 2026-11-21, so nothing draws it now; the glyph stays until its removal (#5808) | `AuditGlyph` (shield, record lines stroke-only) | `components/chat/card-glyphs.tsx` |
 | A private or role-gated channel's row on chat home, in the `#` sigil's slot, size (18) and colours, and its channel start's tile (32, accent), as web draws both (#4134; the rule is `channelMarkFor` in `@repo/hooks/channel-start`) | `LockGlyph` (body filled, shackle stroke-only; web's `LockGlyph`) | `components/chat/card-glyphs.tsx` |
 | A muted channel's row on chat home, straight after the name, at 14 in `text.muted`, as web's rail draws it (#4738; a crossed-out bell until then, which drew the inbox's silhouette) | `MuteGlyph` (web's speaker, box filled, split and × stroke-only; `active` draws the × in place of the waves) | `components/chat/card-glyphs.tsx` |
@@ -420,8 +421,9 @@ composer controls, 16px in card eyebrows and inline metadata (§2).
 | Bookmarked message (personal), solid while bookmarked (#4292) | `BookmarkGlyph` |
 | Attach a file | `AttachGlyph` |
 | Add a reaction | `ReactionGlyph` |
-| The composer's **+**, which opens Attach a file, GIF, Poll, Event and Task (#3865; cut to those in #5772): stroke only at 2, a plus has no area to fill | `PlusGlyph` |
+| The composer's **+**, which opens Attach a file, GIF, Poll, Event, Find a time and Task (#3865; cut to Poll, Event and Task in #5772; Find a time added in #6335): stroke only at 2, a plus has no area to fill | `PlusGlyph` |
 | Poll, in the composer's **+** menu | `PollsGlyph` (shared with the nav intent) |
+| Find a time, in the composer's **+** menu and its card's eyebrow (#6335) | `FindTimeGlyph`, the events family's `ScheduleGlyph` (the nav set's `schedule` clock, §1.1) |
 | Send a message: an up arrow, stroke only at 2.4 on the accent-filled round button, the web face of mobile's `↑` (2026-11-06) | `SendArrowGlyph` |
 | Jump to latest, on the round control over the thread's bottom-right corner: a down arrow, `SendArrowGlyph` turned over, the web face of mobile's `↓` (2026-11-12) | `JumpToLatestGlyph` |
 | New unreads, on the channel list's pill over its top or bottom edge: the same up and down arrows, pointing to where the unread channels are, the web face of mobile's `↑` and `↓` (#6045, 2026-11-25) | `SendArrowGlyph`, `JumpToLatestGlyph` |

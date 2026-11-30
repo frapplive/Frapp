@@ -291,12 +291,22 @@ export class ChatReactionService {
       if (!(error instanceof ChatMessageActionDuplicateError)) throw error;
 
       if (isVote || isAvailability) {
-        const updated = await this.actionRepo.updateForVote(
-          messageId,
-          userId,
-          input.action_type,
-          stored,
-        );
+        // Find a time lists members in the order they first answered, so
+        // its change keeps the row's `created_at`; a vote change bumps it.
+        const updated = isAvailability
+          ? await this.actionRepo.updateForVote(
+              messageId,
+              userId,
+              input.action_type,
+              stored,
+              true,
+            )
+          : await this.actionRepo.updateForVote(
+              messageId,
+              userId,
+              input.action_type,
+              stored,
+            );
         if (!updated) throw error;
         return { action: updated, deduplicated: false, updated: true };
       }

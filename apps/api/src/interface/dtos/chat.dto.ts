@@ -833,22 +833,23 @@ export class ScheduleFindTimeDto {
 export class ChatMessageActionDto {
   @ApiProperty({
     description:
-      'Action discriminator: `reaction:<emoji>` for an emoji reaction, `vote` for a poll vote (UPSERT), or `signup` for a sign-up sheet claim (payload `{ slot_ids: string[] }`, every slot the member holds; 400 on a card that is not a sign-up or an unknown slot, 409 when a slot is full). Anything else is a 400.',
+      'Action discriminator: `reaction:<emoji>` for an emoji reaction, `vote` for a poll vote (UPSERT), `signup` for a sign-up sheet claim (payload `{ slot_ids: string[] }`, every slot the member holds; 400 on a card that is not a sign-up or an unknown slot, 409 when a slot is full), or `availability` for a member’s answers on a Find a time card (payload `{ answers: { [timeId]: "yes" | "maybe" | "no" } }`, every time they answered; UPSERT; 400 on a card that is not Find a time, is closed, or an unknown time or answer). Anything else is a 400.',
     // No `pattern` in the schema: the shipped-build contract check reads a
-    // new one as a break, though every shipped app sends only these three.
+    // new one as a break, though every shipped app sends only these four.
     maxLength: 50,
   })
   @IsString()
   @MinLength(1)
   @MaxLength(50)
   @Matches(MESSAGE_ACTION_TYPE_PATTERN, {
-    message: 'action_type must be vote, signup, or reaction:<emoji>',
+    message:
+      'action_type must be vote, signup, availability, or reaction:<emoji>',
   })
   action_type: string;
 
   @ApiPropertyOptional({
     type: Object,
-    description: `The vote or claim (\`{ option_id }\` or \`{ slot_ids, note? }\`), at most ${MESSAGE_ACTION_PAYLOAD_MAX_CHARS} characters as JSON. A reaction carries none and any sent is not stored.`,
+    description: `The vote, claim or answers (\`{ option_id }\`, \`{ slot_ids, note? }\` or \`{ answers }\`), at most ${MESSAGE_ACTION_PAYLOAD_MAX_CHARS} characters as JSON. A reaction carries none and any sent is not stored.`,
   })
   @IsOptional()
   @IsObject()

@@ -215,6 +215,17 @@ describe('ChatMessageActionDto', () => {
     ['a skin-toned reaction', { action_type: 'reaction:👍🏽' }],
     ['a vote', { action_type: 'vote', payload: { option_id: ['a', 'b'] } }],
     [
+      'Find a time answers for every time of a full card (#6335)',
+      {
+        action_type: 'availability',
+        payload: {
+          answers: Object.fromEntries(
+            Array.from({ length: 8 }, (_, i) => [`time-${i}`, 'maybe']),
+          ),
+        },
+      },
+    ],
+    [
       'a sign-up claim with every slot of a full card',
       {
         action_type: 'signup',

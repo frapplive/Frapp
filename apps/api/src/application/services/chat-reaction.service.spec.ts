@@ -374,6 +374,33 @@ describe('ChatReactionService', () => {
           expect(mockActionRepo.create).not.toHaveBeenCalled();
         });
 
+        // Find a time's answers (#6335) are a card write like a vote.
+        it('refuses Find a time answers', async () => {
+          mockMessageRepo.findById.mockResolvedValue({
+            ...baseMessage,
+            kind: 'find_time',
+            payload: {
+              title: 'Formal planning',
+              duration_minutes: 60,
+              options: [{ id: 'a', starts_at: '2099-01-01T19:00:00.000Z' }],
+            },
+          });
+
+          await expect(
+            reactions.recordMessageAction(
+              'msg-1',
+              'ch-1',
+              'user-1',
+              {
+                action_type: 'availability',
+                payload: { answers: { a: 'yes' } },
+              },
+              null,
+            ),
+          ).rejects.toThrow(ForbiddenException);
+          expect(mockActionRepo.create).not.toHaveBeenCalled();
+        });
+
         it('still takes an emoji reaction, which is not a card write', async () => {
           mockActionRepo.create.mockResolvedValue(baseAction);
 
@@ -438,7 +465,11 @@ describe('ChatReactionService', () => {
       it('changes the row in place on a second answer, as a vote does', async () => {
         mockMessageRepo.findById.mockResolvedValue(findTimeMessage);
         mockActionRepo.create.mockRejectedValue(
-          new ChatMessageActionDuplicateError(),
+          new ChatMessageActionDuplicateError(
+            'msg-1',
+            'user-1',
+            'availability',
+          ),
         );
         mockActionRepo.updateForVote.mockResolvedValue(answerRow);
 
@@ -449,6 +480,8 @@ describe('ChatReactionService', () => {
           'user-1',
           'availability',
           { answers: { a: 'no' } },
+          // Keeps the time they first answered, for the names' order.
+          true,
         );
         expect(result).toEqual({
           action: answerRow,

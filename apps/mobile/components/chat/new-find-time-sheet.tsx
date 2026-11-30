@@ -6,6 +6,7 @@ import {
   DEFAULT_FIND_TIME_CLOSE,
   DEFAULT_FIND_TIME_DURATION,
   FIND_TIME_CLOSE_CHOICES,
+  findTimeCloseSummary,
   FIND_TIME_DURATION_CHOICES,
   FIND_TIME_NOTE_MAX_LENGTH,
   FIND_TIME_OPTIONS_MAX,
@@ -117,13 +118,6 @@ function nextDraftTime(times: readonly DraftTime[], now: Date): DraftTime {
       now.getTime(),
     ),
   };
-}
-
-/** What More options says while it is folded: when answers stop. */
-function closeSummary(choice: FindTimeCloseChoice): string {
-  const found = FIND_TIME_CLOSE_CHOICES.find((each) => each.id === choice);
-  if (!found || found.minutes === null) return "Answers don't close";
-  return `Answers close in ${found.label}`;
 }
 
 /** The focused text field, or nothing. */
@@ -410,7 +404,7 @@ export const NewFindTimeSheet = forwardRef<
 
         <MoreOptionsRow
           open={showMore}
-          summary={closeSummary(draft.closes)}
+          summary={findTimeCloseSummary(draft.closes)}
           onToggle={() => {
             Keyboard.dismiss();
             setShowMore((open) => !open);

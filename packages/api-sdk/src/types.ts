@@ -1898,7 +1898,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Close a sign-up or form card early (its creator, or channels:manage); answers already made stay */
+        /** Close a sign-up, form or Find a time card early (its creator, or channels:manage); answers already made stay */
         post: operations["ChatController_closeCard_v1"];
         delete?: never;
         options?: never;
@@ -10498,9 +10498,9 @@ export interface components {
             flag: "important" | "funny" | "interesting" | "question" | "hype" | "fyi";
         };
         ChatMessageActionDto: {
-            /** @description Action discriminator: `reaction:<emoji>` for an emoji reaction, `vote` for a poll vote (UPSERT), or `signup` for a sign-up sheet claim (payload `{ slot_ids: string[] }`, every slot the member holds; 400 on a card that is not a sign-up or an unknown slot, 409 when a slot is full). Anything else is a 400. */
+            /** @description Action discriminator: `reaction:<emoji>` for an emoji reaction, `vote` for a poll vote (UPSERT), `signup` for a sign-up sheet claim (payload `{ slot_ids: string[] }`, every slot the member holds; 400 on a card that is not a sign-up or an unknown slot, 409 when a slot is full), or `availability` for a member’s answers on a Find a time card (payload `{ answers: { [timeId]: "yes" | "maybe" | "no" } }`, every time they answered; UPSERT; 400 on a card that is not Find a time, is closed, or an unknown time or answer). Anything else is a 400. */
             action_type: string;
-            /** @description The vote or claim (`{ option_id }` or `{ slot_ids, note? }`), at most 4096 characters as JSON. A reaction carries none and any sent is not stored. */
+            /** @description The vote, claim or answers (`{ option_id }`, `{ slot_ids, note? }` or `{ answers }`), at most 4096 characters as JSON. A reaction carries none and any sent is not stored. */
             payload?: Record<string, never>;
         };
         ReactionDto: {

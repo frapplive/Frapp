@@ -13,11 +13,16 @@ import {
   FIND_TIME_OPTIONS_MIN,
   FIND_TIME_TITLE_MAX_LENGTH,
   type FindTimeAnswer,
-  joinNames,
 } from "@repo/validation";
 import { isCardClosed, isCardOrganizer } from "./card-closing";
 import { canActOnMessage } from "./message-actions";
 import { makePollOptionId, POLL_PICKS_PENDING_MS } from "./polls";
+import {
+  closesAtFor,
+  POLL_CLOSE_CHOICES,
+  type PollCloseChoice,
+} from "./poll-draft";
+import { signupHoldersLine } from "./signups";
 import type { ChatMessage } from "./types";
 
 /**
@@ -189,32 +194,38 @@ export const FIND_TIME_DURATION_CHOICES: readonly {
 export const DEFAULT_FIND_TIME_DURATION = 60;
 
 /**
- * When answers close, as a poll's do (`POLL_CLOSE_CHOICES`), with three days
- * the default: a week ahead is the usual planning horizon, and a day is
- * short for a whole chapter to answer.
+ * When answers close: the poll's choices (`POLL_CLOSE_CHOICES`) less an hour,
+ * which is too short for a whole chapter to answer, with three days the
+ * default, a week ahead being the usual planning horizon.
  */
-export const FIND_TIME_CLOSE_CHOICES: readonly {
-  id: "1d" | "3d" | "1w" | "never";
-  label: string;
-  minutes: number | null;
-}[] = [
-  { id: "1d", label: "1 day", minutes: 60 * 24 },
-  { id: "3d", label: "3 days", minutes: 60 * 24 * 3 },
-  { id: "1w", label: "1 week", minutes: 60 * 24 * 7 },
-  { id: "never", label: "Doesn't close", minutes: null },
-];
-export type FindTimeCloseChoice =
-  (typeof FIND_TIME_CLOSE_CHOICES)[number]["id"];
+export type FindTimeCloseChoice = Exclude<PollCloseChoice, "1h">;
+export const FIND_TIME_CLOSE_CHOICES = POLL_CLOSE_CHOICES.filter(
+  (
+    choice,
+  ): choice is (typeof POLL_CLOSE_CHOICES)[number] & {
+    id: FindTimeCloseChoice;
+  } => choice.id !== "1h",
+);
 export const DEFAULT_FIND_TIME_CLOSE: FindTimeCloseChoice = "3d";
 
-/** The deadline a close choice sets, from `now`, or `null` for none. */
+/** The deadline a close choice sets, from `now` (ISO), or `null` for none. */
 export function findTimeClosesAt(
   choice: FindTimeCloseChoice,
   now: number,
 ): string | null {
-  const found = FIND_TIME_CLOSE_CHOICES.find((each) => each.id === choice);
-  if (!found || found.minutes === null) return null;
-  return new Date(now + found.minutes * 60_000).toISOString();
+  return closesAtFor(choice, new Date(now))?.toISOString() ?? null;
+}
+
+/** A close choice folded into a line: "Answers close in 3 days". */
+export function findTimeCloseSummary(choice: FindTimeCloseChoice): string {
+  const found =
+    FIND_TIME_CLOSE_CHOICES.find((each) => each.id === choice) ??
+    FIND_TIME_CLOSE_CHOICES.find(
+      (each) => each.id === DEFAULT_FIND_TIME_CLOSE,
+    )!;
+  return found.minutes === null
+    ? "Answers don't close"
+    : `Answers close in ${found.label}`;
 }
 
 /**
@@ -534,8 +545,8 @@ export function findTimeFooter(
 
 /**
  * Who gave `answer` for a time, "You" first and then in the order they first
- * answered, the first `shown` by name and the rest counted, as a sign-up's
- * holders are: "You, Ryan Castellano and 3 more". Empty when nobody did.
+ * answered, the first `shown` by name and the rest counted: a sign-up's
+ * holders line (`signupHoldersLine`), so the two cards name people alike.
  */
 export function findTimeNamesLine(
   members: readonly string[],
@@ -543,13 +554,7 @@ export function findTimeNamesLine(
   nameOf: (userId: string) => string,
   shown = 3,
 ): string {
-  const mine = viewerId !== null && members.includes(viewerId);
-  const names = [
-    ...(mine ? ["You"] : []),
-    ...members.filter((id) => id !== viewerId).map(nameOf),
-  ];
-  if (names.length <= shown) return joinNames(names);
-  return `${names.slice(0, shown).join(", ")} and ${names.length - shown} more`;
+  return signupHoldersLine(members, viewerId, nameOf, shown);
 }
 
 // ── Answering ───────────────────────────────────────────────────────────

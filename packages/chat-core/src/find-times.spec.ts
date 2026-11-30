@@ -11,6 +11,8 @@ import {
   findTimeLeadLine,
   findTimeNamesLine,
   findTimeClosesAt,
+  findTimeCloseSummary,
+  FIND_TIME_CLOSE_CHOICES,
   leadingFindTimeOption,
   nextFindTimeStart,
   readFindTimePayload,
@@ -302,6 +304,15 @@ describe("form helpers", () => {
   it("sets a deadline from a close choice", () => {
     expect(findTimeClosesAt("1d", NOW)).toBe("2026-12-01T12:00:00.000Z");
     expect(findTimeClosesAt("never", NOW)).toBeNull();
+    // The poll's choices, less an hour.
+    expect(FIND_TIME_CLOSE_CHOICES.map((c) => c.id)).toEqual([
+      "1d",
+      "3d",
+      "1w",
+      "never",
+    ]);
+    expect(findTimeCloseSummary("3d")).toBe("Answers close in 3 days");
+    expect(findTimeCloseSummary("never")).toBe("Answers don't close");
   });
 
   it("starts the first time tomorrow at 7 PM and walks a day on after that", () => {

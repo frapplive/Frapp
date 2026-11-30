@@ -882,7 +882,7 @@ export class ChatController {
   @Post('messages/:messageId/close')
   @ApiOperation({
     summary:
-      'Close a sign-up or form card early (its creator, or channels:manage); answers already made stay',
+      'Close a sign-up, form or Find a time card early (its creator, or channels:manage); answers already made stay',
   })
   // The closed row, so a client can draw the close before its Realtime echo.
   @ApiCreatedResponse({ type: ChatMessageDto })
@@ -890,14 +890,21 @@ export class ChatController {
     @Param('messageId', ParseUUIDPipe) messageId: string,
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
+    // A Find a time card is the Events module's (#6335).
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
   ) {
     // Resolved here rather than by `@RequirePermissions`, as `deleteMessage`
     // does: the card's creator needs no permission. Lazy: asked only when the
     // caller isn't the creator.
-    return this.chatService.closeCard(messageId, chapterId, userId, () =>
-      this.rbacService.memberHasAnyPermission(chapterId, userId, [
-        SystemPermissions.CHANNELS_MANAGE,
-      ]),
+    return this.chatService.closeCard(
+      messageId,
+      chapterId,
+      userId,
+      () =>
+        this.rbacService.memberHasAnyPermission(chapterId, userId, [
+          SystemPermissions.CHANNELS_MANAGE,
+        ]),
+      enabledModules,
     );
   }
 
@@ -915,6 +922,7 @@ export class ChatController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @Body() dto: ScheduleFindTimeDto,
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
   ) {
     // Who may schedule is Close's rule, resolved the same way.
     return this.findTimes.schedule(
@@ -926,6 +934,7 @@ export class ChatController {
         this.rbacService.memberHasAnyPermission(chapterId, userId, [
           SystemPermissions.CHANNELS_MANAGE,
         ]),
+      enabledModules,
     );
   }
 

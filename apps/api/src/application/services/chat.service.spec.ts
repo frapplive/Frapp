@@ -5297,6 +5297,68 @@ describe('ChatService', () => {
     });
   });
 
+  describe('closeCard on a Find a time card (#6335)', () => {
+    const card: ChatMessage = {
+      ...baseMessage,
+      kind: 'find_time',
+      sender_id: 'user-1',
+      payload: {
+        title: 'Formal planning',
+        duration_minutes: 60,
+        options: [{ id: 'a', starts_at: '2099-01-01T19:00:00.000Z' }],
+      },
+    };
+
+    it('closes it through the write that won’t erase a Schedule', async () => {
+      mockMessageRepo.findById.mockResolvedValue(card);
+      mockMessageRepo.updateIfLiveAndUnscheduled.mockImplementation(
+        async (_id: string, data: Partial<ChatMessage>) => ({
+          ...card,
+          ...data,
+        }),
+      );
+
+      const closed = await service.closeCard('msg-1', 'ch-1', 'user-1');
+
+      expect(mockMessageRepo.updateIfLiveAndUnscheduled).toHaveBeenCalledWith(
+        card.id,
+        {
+          payload: {
+            ...card.payload,
+            closed_at: expect.any(String),
+            closed_by: 'user-1',
+          },
+        },
+      );
+      expect(mockMessageRepo.updateIfLive).not.toHaveBeenCalled();
+      expect(closed.payload).toMatchObject({ closed_by: 'user-1' });
+    });
+
+    it('refuses a close that lost the race to a Schedule', async () => {
+      mockMessageRepo.findById.mockResolvedValue(card);
+      mockMessageRepo.updateIfLiveAndUnscheduled.mockResolvedValue(null);
+
+      await expect(
+        service.closeCard('msg-1', 'ch-1', 'user-1'),
+      ).rejects.toThrow('Find a time is already closed');
+    });
+
+    it('is frozen with the Events module', async () => {
+      mockMessageRepo.findById.mockResolvedValue(card);
+
+      await expect(
+        service.closeCard(
+          'msg-1',
+          'ch-1',
+          'user-1',
+          () => Promise.resolve(false),
+          { events: false },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockMessageRepo.updateIfLiveAndUnscheduled).not.toHaveBeenCalled();
+    });
+  });
+
   describe('closeCard (#3926 steps 2 and 3)', () => {
     const card: ChatMessage = {
       ...baseMessage,
