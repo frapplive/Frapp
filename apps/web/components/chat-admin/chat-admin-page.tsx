@@ -37,6 +37,7 @@ import {
 } from "@repo/hooks/channel-access";
 import {
   canAll,
+  canCreateChannel,
   CHANNEL_SETTINGS_COPY,
   CHAPTER_PROFILE_PERMISSIONS,
   CHAT_BACKGROUND_LABELS,
@@ -287,6 +288,9 @@ function ChannelsGroup() {
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
   const accessOptionsQuery = useChannelAccessOptions();
+  // The group shows for `channels:manage`; New channel also takes
+  // `channels:create`, or its form would fail on save (#5849).
+  const canCreate = canCreateChannel(usePermissionList());
   const createCategory = useCreateCategory();
   const updateCategory = useUpdateCategory();
   const deleteCategory = useDeleteCategory();
@@ -475,13 +479,15 @@ function ChannelsGroup() {
   const heading = (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <SectionLabel id="ca-channels-label">Channels</SectionLabel>
-      <CreateChannelSheet
-        open={createDialogOpen}
-        onOpenChange={setCreateDialogOpen}
-        docked
-        backLabel="Back to Chat"
-        trigger={<NewButton thing="channel" />}
-      />
+      {canCreate ? (
+        <CreateChannelSheet
+          open={createDialogOpen}
+          onOpenChange={setCreateDialogOpen}
+          docked
+          backLabel="Back to Chat"
+          trigger={<NewButton thing="channel" />}
+        />
+      ) : null}
     </div>
   );
 
