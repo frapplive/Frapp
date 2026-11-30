@@ -335,23 +335,35 @@ describe('BootstrapService reads (#5755)', () => {
     );
   });
 
-  it('still finds a channel past the row cap', async () => {
-    // PostgREST answers at most `max_rows` a request with no error; with a cap
-    // of 1, the newer channel with unread messages is on the channel list's
-    // second page, and must not be dropped (#6269).
+  it('lists every channel and its unread count past the row cap (#6269)', async () => {
+    // PostgREST answers at most `max_rows` rows a request, an RPC's included,
+    // with no error; with a cap of 1, each channel and each unread count is a
+    // page of its own.
     const capped = await boot({
       maxRows: 1,
       rpc: {
         get_channel_unread_counts: {
-          data: [{ channel_id: 'a-dm', unread_count: 3 }],
+          data: [
+            // The DM's row is the second page by `channel_id`, and second as
+            // the function returns them.
+            { channel_id: 'a-crew', unread_count: 2 },
+            { channel_id: 'a-dm', unread_count: 3 },
+          ],
         },
         get_hidden_channel_ids: { data: [] },
       },
     });
     const sections = await capped.load(['channels', 'channel_unread']);
-    expect(sections.channel_unread).toEqual(
-      expect.arrayContaining([expect.objectContaining({ channel_id: 'a-dm' })]),
-    );
+    // The caller sees only its DM in this seed. The three channels share a
+    // `created_at`, so `id` orders them and the DM is on the second page.
+    expect((sections.channels as { id: string }[]).map((c) => c.id)).toEqual([
+      'a-dm',
+    ]);
+    expect(
+      (sections.channel_unread as { channel_id: string }[]).map(
+        (c) => c.channel_id,
+      ),
+    ).toEqual(['a-dm']);
   });
 
   it('shares nothing between two loads', async () => {

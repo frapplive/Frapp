@@ -303,6 +303,11 @@ describe('SupabaseChatChannelRepository — findByChapter past the row cap', () 
     expect(channels.at(-1)?.id).toBe(idOf(TOTAL - 1));
     const stamps = channels.map((c) => c.created_at);
     expect(stamps).toEqual([...stamps].sort());
+    // Seeded in descending id, so only an `id` tie-break puts the tied rows
+    // back in ascending order; without one a page boundary can repeat or skip.
+    expect(channels.slice(1, 1501).map((c) => c.id)).toEqual(
+      Array.from({ length: 1500 }, (_, index) => idOf(index)),
+    );
   });
 });
 

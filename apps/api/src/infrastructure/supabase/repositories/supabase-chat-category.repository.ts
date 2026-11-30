@@ -35,9 +35,10 @@ export class SupabaseChatCategoryRepository implements IChatCategoryRepository {
    * shuffle a member's sidebar between refetches with no data change.
    */
   async findByChapter(chapterId: string): Promise<ChatChannelCategory[]> {
-    // Paged and counted as the chapter's channels are (#6269): no row past
-    // PostgREST's 1000-row cap goes missing, and one page stays one request.
-    // `id` makes the order total, so no row repeats or vanishes across a page.
+    // Paged and counted as the chapter's channels are (#6269), with the same
+    // offset-paging limit: no row past PostgREST's 1000-row cap goes missing,
+    // one page stays one request, and `id` makes the order total so tied rows
+    // don't repeat or skip at a page boundary.
     const { rows } = await fetchCountedPages(
       (from, to, withCount) =>
         this.supabase

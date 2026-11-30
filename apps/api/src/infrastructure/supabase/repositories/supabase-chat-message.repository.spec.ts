@@ -622,10 +622,31 @@ describe('SupabaseChatMessageRepository — findLatestPerChannel read status (#5
     has_gif: false,
     ...(read_status === undefined ? {} : { read_status }),
   });
-  const repoAnswering = (rows: unknown[]) =>
-    new SupabaseChatMessageRepository({
-      rpc: jest.fn().mockResolvedValue({ data: rows, error: null }),
-    } as unknown as FrappSupabaseClient);
+  const repoAnswering = (rows: unknown[], maxRows?: number) =>
+    new SupabaseChatMessageRepository(
+      createTenantHarness({
+        tables: {},
+        rpc: { get_channel_latest_messages: { data: rows } },
+        maxRows,
+      }).client,
+    );
+
+  it('reads a preview for every channel past the row cap (#6269)', async () => {
+    // One row per channel; PostgREST answers at most `max_rows` of an RPC's
+    // rows with no error, so an unpaged call dropped the rest.
+    const rows = Array.from({ length: 5 }, (_, index) => ({
+      ...row('sent'),
+      channel_id: `0a000000-0000-4000-8000-00000000010${index}`,
+    }));
+    const latest = await repoAnswering(rows, 2).findLatestPerChannel(
+      CHAPTER_A,
+      USER_SHARED,
+    );
+
+    expect(latest.map((r) => r.channel_id)).toEqual(
+      rows.map((r) => r.channel_id),
+    );
+  });
 
   it('serves sent and read as they come, and anything else as no status', async () => {
     const latest = await repoAnswering([

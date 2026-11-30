@@ -60,12 +60,15 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
    * DMs and group DMs are channels too, so a chapter with many members passes
    * that sooner than its channel list suggests; an unpaged read dropped the
    * newest channels from the list and bootstrap. `id` breaks a `created_at`
-   * tie, so the order is total and no row repeats or vanishes across a page.
+   * tie, so the order is total and tied rows don't repeat or skip at a page
+   * boundary.
    *
    * Counted, so a chapter under one page stays one request on this hot path
-   * (bootstrap, `GET /v1/channels`) with no empty page after. The count's
-   * trade-off is a row inserted ahead of the window between pages; a new
-   * channel sorts last by `created_at`, so that is not one.
+   * (bootstrap, `GET /v1/channels`) with no empty page after. A read of
+   * several pages is offset paging, so a channel deleted ahead of the window
+   * between two pages shifts it and one live channel is missed until the next
+   * load. That needs more than 1000 channels and a delete inside the gap, and
+   * `fetchAllById`, which avoids it, costs every chapter an empty page.
    */
   private async findByChapterQuery(chapterId: string): Promise<ChatChannel[]> {
     const { rows } = await fetchCountedPages(
