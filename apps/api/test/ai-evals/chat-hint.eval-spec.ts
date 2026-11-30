@@ -656,18 +656,21 @@ describe('chat hints', () => {
       tuesdayCabinet(3),
     ];
 
-    it("with the Cabinet series' meeting tomorrow at 7 PM, names that one, to open and move", async () => {
+    it("with the Cabinet series' meeting tomorrow at 5 PM, names that one, to open and move", async () => {
       const head = {
         ...tuesdayCabinet(2),
         start_time: '2026-11-18T00:00:00.000Z',
         end_time: '2026-11-18T01:00:00.000Z',
         recurrence_rule: 'weekly',
       };
+      // Four hours off, past the two-hour window, and inviting no role the
+      // message names: only the same-day rule finds it.
       const at7 = {
         ...cabinetMeeting(
           'e2000000-0000-4000-8000-000000000001',
-          '2026-12-02T00:00:00.000Z',
+          '2026-12-01T22:00:00.000Z',
         ),
+        required_role_ids: [],
         parent_event_id: head.id,
       };
       const { hint, stored } = build({ events: [head, at7] });
@@ -684,6 +687,59 @@ describe('chat hints', () => {
         },
       });
       expect(stored).toHaveLength(0);
+    });
+
+    it.each([
+      [
+        'a one-time event of that name at 6 PM',
+        { parent_event_id: null, start_time: '2026-11-30T23:00:00.000Z' },
+      ],
+      [
+        'a series meeting over by 11 AM',
+        {
+          parent_event_id: SERIES_HEAD,
+          start_time: '2026-11-30T15:00:00.000Z',
+        },
+      ],
+    ])('%s, the same day, is not it', async (_label, fields) => {
+      const content = '@Cabinet follow-up meeting tonight at 9pm';
+      const earlier = {
+        ...cabinetMeeting(
+          'e2000000-0000-4000-8000-000000000003',
+          fields.start_time,
+        ),
+        parent_event_id: fields.parent_event_id,
+      };
+      const { hint } = build({ content, events: [...PAST_CABINET, earlier] });
+
+      expect((await hint()).status).toBe('proposed');
+    });
+
+    it("the series' meeting the next day is not this one: a one-time card, no weekly", async () => {
+      const head = {
+        ...tuesdayCabinet(2),
+        recurrence_rule: 'weekly',
+      };
+      // Wednesday at 7 PM: 22 hours after the message's Tuesday 9 PM.
+      const wednesday = {
+        ...cabinetMeeting(
+          'e2000000-0000-4000-8000-000000000004',
+          '2026-12-03T00:00:00.000Z',
+        ),
+        parent_event_id: head.id,
+      };
+      const { hint } = build({ events: [head, wednesday] });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.payload).toMatchObject({
+        name: 'Cabinet Meeting',
+        start_time: TOMORROW_9PM,
+        point_value: 5,
+      });
+      expect(result.weekly).toBeNull();
     });
 
     it('a meeting of another name that day is not it', async () => {
@@ -768,7 +824,7 @@ describe('chat hints', () => {
         ],
       ],
       [
-        'they met on Mondays',
+        'they met on Sundays',
         () => [
           ...[1, 2, 3].map((weeks) =>
             cabinetMeeting(

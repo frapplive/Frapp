@@ -182,7 +182,7 @@ export class ChatHintService {
     const start = readStart(draft.payload);
     if (!start) return NONE;
     const name = readName(draft.payload);
-    const existing = await this.onCalendar(member, start, name, mentioned);
+    const existing = await this.onCalendar(member, start, name, mentioned, now);
     if (existing) {
       return {
         status: 'on_calendar',
@@ -224,14 +224,7 @@ export class ChatHintService {
       !plan.repeats &&
       name !== null &&
       weeklyHabit(recent, name, start, member.timeZone, now)
-        ? await this.proposeWeekly(
-            member,
-            offer,
-            drafted,
-            name,
-            message.id,
-            now,
-          )
+        ? await this.weeklyOrNone(member, offer, drafted, name, message.id, now)
         : null;
     return { status: 'proposed', suggestion, weekly };
   }
@@ -283,6 +276,25 @@ export class ChatHintService {
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
       return this.pendingWeekly(member, messageId);
+    }
+  }
+
+  /**
+   * The weekly card, or none when making it fails: the first card is saved
+   * by then, and the member is owed that one under their message rather than
+   * an error that leaves it waiting where nothing can open it.
+   */
+  private async weeklyOrNone(
+    ...args: Parameters<ChatHintService['proposeWeekly']>
+  ): Promise<AiSuggestion | null> {
+    try {
+      return await this.proposeWeekly(...args);
+    } catch (error) {
+      if (args[0].signal?.aborted) throw error;
+      this.logger.warn(
+        `Chat hint: the weekly card failed (${error instanceof Error ? error.name : 'unknown'})`,
+      );
+      return null;
     }
   }
 
@@ -377,15 +389,16 @@ export class ChatHintService {
    * An event the member can see within two hours of `start` that is this
    * one: the same name (or one holding the other), or one that invites a
    * role the message mentioned, or one whose name holds that role's name.
-   * Failing that, one of the same name on the same day at another time: a
-   * series' meeting moved this week, or the member's time is the one that's
-   * off. Either way it is that meeting, opened to move it (#6300).
+   * Failing that, a series' meeting of the same name on the same day at
+   * another time, not yet over: that week's meeting sits elsewhere, and it
+   * is opened to move it (#6300).
    */
   private async onCalendar(
     member: ActMember,
     start: Date,
     name: string | null,
     mentioned: readonly MentionedEntry[],
+    now: Date,
   ): Promise<Event | null> {
     // A day either side covers the member's whole local day in any zone.
     const nearby = await this.events.findByChapter(
@@ -417,9 +430,13 @@ export class ChatHintService {
       ].some((id) => roleIds.has(id));
     });
     const day = localDateIn(start, member.timeZone);
+    // Only a series' meeting, still to come: a one-time event of that name
+    // earlier the same day, or one already over, is a different gathering.
     const sameDay = nearby.filter((event) => {
       const theirs = plainName(event.name);
       return (
+        (event.recurrence_rule !== null || event.parent_event_id !== null) &&
+        Date.parse(event.end_time) > now.getTime() &&
         wanted !== '' &&
         theirs !== '' &&
         namesOverlap(wanted, theirs) &&
