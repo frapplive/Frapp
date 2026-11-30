@@ -83,6 +83,19 @@ describe("RELEASE_NOTES", () => {
       for (const line of note.phone ?? []) expect(line).not.toMatch(/^on your phone\b/i);
     }
   });
+
+  // Each line is a card keyed by its text on all three surfaces (#6278), and a
+  // fold once added one twice (#6217), so it showed twice everywhere.
+  it("says each line once per place in an entry", () => {
+    for (const note of RELEASE_NOTES) {
+      for (const group of releaseNoteGroups(note)) {
+        const repeated = group.lines.filter(
+          (line, i) => group.lines.indexOf(line) !== i,
+        );
+        expect(repeated, `${note.date} (${group.place})`).toEqual([]);
+      }
+    }
+  });
 });
 
 describe("releaseNoteLineProblem", () => {
