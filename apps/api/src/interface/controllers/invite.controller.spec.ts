@@ -198,13 +198,14 @@ describe('InviteController', () => {
 
       jest.spyOn(inviteService, 'redeem').mockResolvedValue(expectedResult);
 
-      const result = await controller.redeem(userId, dto);
+      const result = await controller.redeem(userId, null, dto);
 
       // No checkbox sent: the service checks for an existing acceptance.
       expect(inviteService.redeem).toHaveBeenCalledWith(
         dto.token,
         userId,
         false,
+        null,
       );
       expect(result).toEqual(expectedResult);
     });
@@ -218,12 +219,32 @@ describe('InviteController', () => {
         .spyOn(inviteService, 'redeem')
         .mockResolvedValue({ chapterId: 'chapter-1', memberId: 'member-1' });
 
-      await controller.redeem('user-1', dto);
+      await controller.redeem('user-1', null, dto);
 
       expect(inviteService.redeem).toHaveBeenCalledWith(
         'invite-token-1',
         'user-1',
         true,
+        null,
+      );
+    });
+
+    it('asks for the existing-member check with the verified address only when the screen does (#5775)', async () => {
+      jest
+        .spyOn(inviteService, 'redeem')
+        .mockResolvedValue({ chapterId: 'chapter-1', memberId: 'member-1' });
+
+      await controller.redeem('user-1', 'kg@example.com', {
+        token: 'invite-token-1',
+        accept_terms_privacy: true,
+        check_existing_member: true,
+      });
+
+      expect(inviteService.redeem).toHaveBeenCalledWith(
+        'invite-token-1',
+        'user-1',
+        true,
+        { verifiedEmail: 'kg@example.com' },
       );
     });
   });

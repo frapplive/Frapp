@@ -8,6 +8,7 @@ import {
   joinErrorCopy,
   pendingInviteDetail,
   pendingInviteTitle,
+  possibleExistingMemberLine,
   redeemChapterId,
   useAccessibleChapters,
   useActiveChapterId,
@@ -53,6 +54,8 @@ import {
   JOIN_FROM_SIGN_IN_PATH,
   WELCOME_PATH,
   isJoinSkipCandidate,
+  joinReturnPath,
+  rememberJoinMark,
   shouldSkipJoinForMember,
 } from "@/lib/auth/join-visit";
 
@@ -308,7 +311,7 @@ function JoinWithoutInvite() {
   ): Promise<boolean> {
     try {
       const result = await redeemInviteMutation.mutateAsync(
-        joinRedeemBody(extracted),
+        joinRedeemBody(extracted, { checkExistingMember: true }),
       );
       const chapterId = redeemChapterId(result);
 
@@ -324,6 +327,17 @@ function JoinWithoutInvite() {
       router.refresh();
       return true;
     } catch (error) {
+      // Someone in the chapter may be this person under another account
+      // (#5775): the invite's card asks, marked to join, so it redeems with
+      // the same check and lands on "Already a member?". Kept locked, since
+      // the page is on its way there.
+      if (possibleExistingMemberLine(error)) {
+        rememberJoinMark(extracted, "join");
+        router.replace(
+          joinReturnPath(new URLSearchParams({ token: extracted }), "join"),
+        );
+        return true;
+      }
       onError(joinErrorCopy(error));
       return false;
     }

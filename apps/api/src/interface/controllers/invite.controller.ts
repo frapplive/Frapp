@@ -237,12 +237,14 @@ export class InviteController {
   )
   async redeem(
     @CurrentUser('id') userId: string,
+    @CurrentVerifiedEmail() verifiedEmail: string | null,
     @Body() dto: RedeemInviteDto,
   ) {
     return this.inviteService.redeem(
       dto.token,
       userId,
       dto.accept_terms_privacy === true,
+      dto.check_existing_member === true ? { verifiedEmail } : null,
     );
   }
 

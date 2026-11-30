@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import {
+  possibleExistingMemberLine,
   askForNewLinkCopy,
   deadInviteCopy,
   inviteCardLine,
@@ -138,5 +139,26 @@ describe("the invite card's words (#5625)", () => {
     expect(copy.sent).toBeNull();
     expect(copy.ask).toBe("Ask for a new link");
     expect(copy.body).toContain("Ask the officer who sent it for a new one.");
+  });
+});
+
+describe("possibleExistingMemberLine (#5775)", () => {
+  it("reads the refusal's line naming who is already in", () => {
+    expect(
+      possibleExistingMemberLine({
+        statusCode: 409,
+        code: "invite.possible_existing_member",
+        message: "Kamryn Gavin is already a member of Sigma Chi.",
+      }),
+    ).toBe("Kamryn Gavin is already a member of Sigma Chi.");
+  });
+
+  it("is null for an ordinary 409, which means already in", () => {
+    expect(
+      possibleExistingMemberLine({
+        statusCode: 409,
+        message: "Already a member of this chapter",
+      }),
+    ).toBeNull();
   });
 });

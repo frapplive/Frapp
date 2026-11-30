@@ -9318,6 +9318,8 @@ export interface components {
             token: string;
             /** @description True when the user agreed to the current Terms of Service and Privacy Policy: the join screens send it on every join, under their one-line Terms notice. Needed only if they have not accepted the current version. */
             accept_terms_privacy?: boolean;
+            /** @description True to refuse the join (409 `invite.possible_existing_member`, the token left unused) when a member of the chapter has the caller's full name or verified address, so the join screen can ask whether they are already in under another account. */
+            check_existing_member?: boolean;
         };
         PendingInviteDto: {
             chapter_name: string;
