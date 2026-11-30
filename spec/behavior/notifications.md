@@ -359,8 +359,8 @@ The channel and kind indexes never disagree with the expression index, because e
 | `GET /v1/channels/notification-preferences/kinds`           | the caller's per-kind **overrides**                                            |
 | `PUT /v1/channels/notification-preferences/kinds/{kind}`    | set one kind's override                                                        |
 | `DELETE /v1/channels/notification-preferences/kinds/{kind}` | clear one kind's override                                                      |
-| `GET /v1/channels/notification-preferences/chapter`         | the caller's chapter-wide chat level, `all` or `mentions`                      |
-| `PUT /v1/channels/notification-preferences/chapter`         | set it; `all` deletes the row                                                  |
+| `GET /v1/channels/notification-preferences/chapter`         | the caller's chapter-wide chat level, `every`, `all` or `mentions`             |
+| `PUT /v1/channels/notification-preferences/chapter`         | set it; `all` deletes the row, `every` stores `level='all'`                    |
 
 Every write keys the row on the authenticated user, never on a body or path value — a mute is per-user, and accepting a caller-supplied user id would let any member silence another member's notifications.
 
@@ -413,18 +413,21 @@ system messages posted into DMs (a DM poll's expiry; the invite-accept notice wa
 
 ### Chapter-wide chat level
 
-**Chat messages** (#3840, asked by Shawn, 2026-11-09), on Settings → Notifications on both apps (#4124; web's Chapter alerts until #6032), is one choice for the whole chapter, the way Slack's "Mentions & DMs only" and Discord's server-wide "Only @mentions" work:
+**Chat messages** (#3840, asked by Shawn, 2026-11-09), on Settings → Notifications on both apps (#4124; web's Chapter alerts until #6032), is one choice for the whole chapter, the way Slack's "All new messages" / "Mentions & DMs only" and Discord's server-wide "All Messages" / "Only @mentions" work:
 
-- **All messages**: each channel at its own default (the table above). This is the absence of a row; choosing it deletes one.
-- **Mentions and DMs only**: every ordinary channel acts as `mentions`, so it notifies only for an @mention of you, and a reply to your message counts as one (#3844, § Per-Channel Mute). DMs, group DMs and the announcements channel (URGENT) still notify every message.
+- **Every message** (#6372, asked by Winston): every channel the member can read notifies on every message, above an officer's channel default, so a member who wants all of chat doesn't set each channel. Stored as a `scope='chapter'` row with `level='all'`; the API calls it `every`.
+- **Each channel's default**: each channel at its own default (the table above). This is the absence of a row; choosing it deletes one. Its wire value is `all`, its name from before `every` existed, kept so a shipped phone build that sends `all` for "All messages" still means this.
+- **Mentions and DMs only**: every ordinary channel acts as `mentions`, so it notifies only for an @mention of you, and a reply to your message counts as one (#3844, § Per-Channel Mute). DMs, group DMs and the announcements channel (URGENT) still notify every message. Stored as a `scope='chapter'` row with `level='mentions'`.
 
-It is stored as a `scope='chapter'` row with `level='mentions'`, and `resolveLevel` reads it after the channel and kind rows, so **a level the member set on one channel, or on a message kind, still wins**: that is how a member keeps one busy channel loud. It only ever **lowers** a channel's default: it never reaches a DM, a group DM or the announcements channel, and a channel whose default is already quieter (an officer's `off`, the `system_audit` kind) stays as it is.
+`resolveLevel` reads the row after the channel and kind rows, so **a level the member set on one channel, or on a message kind, still wins**: that is how a member keeps one busy channel loud, or quiets one under Every message. The row never reaches a DM, a group DM or the announcements channel, which notify every message already. "Mentions and DMs only" only ever **lowers** a channel's default: a channel whose default is already quieter (an officer's `off`, the `system_audit` kind) stays as it is. "Every message" **raises** every ordinary channel to `all`, an officer's `mentions` or `off` default included, since a member's own choice outranks an officer's (#2771); the kinds that are off by design (`system_audit`, `imported`, `ask_answer`) stay off, and presence and a thread's follow state still quiet a push as they do for any `all` channel.
 
-The per-channel read reports the result, with `from_chapter_level: true` on a channel the chapter-wide level decided, and every channel notification menu labels that option "Only @mentions (your default)": the phone's thread header and long-press menus, and web's channel header `⋯` → Notifications panel and the rail's right-click Notifications submenu (#4124).
+Until #6372 it only ever lowered, and offered two options, the first called "All messages" though it meant each channel's default. Changed in #6372 by gampheadband, 2026-11-30.
+
+The per-channel read reports the result, with `from_chapter_level: true` on a channel the chapter-wide level decided, and every channel notification menu labels that option "(your default)", "Only @mentions (your default)" or "Every message (your default)": the phone's thread header and long-press menus, and web's channel header `⋯` → Notifications panel and the rail's right-click Notifications submenu (#4124). Under Every message that includes a channel such as `#general` whose own default is already `all`.
 
 **There is no "Off".** The issue asked for one, standing for the Chat switch, but that switch was dropped on 2026-11-06 (owner: "Do we really want users to be able to turn off chat?"; Delivery Flow step 2), and quiet hours are how a member goes silent. The CHECK allows `off` on this arm, so adding it later needs no migration.
 
-The phone shipped it first, since push is phone-only; web carries the same two options (#4124), as a row above the category switches whose value opens the picker since #6032 (radio cards until then). Both read their words from `CHAT_CHAPTER_LEVEL_OPTIONS` in `@repo/validation`.
+The phone shipped it first, since push is phone-only; web carries the same options (#4124), as a row above the category switches whose value opens the picker since #6032 (radio cards until then). Both read their words from `CHAT_CHAPTER_LEVEL_OPTIONS` in `@repo/validation`.
 
 **The push worker is the only chat push path** (#2771). `ChatService` used to push DMs and announcements itself as well, so an announcement reached an away member twice, a DM that mentioned its recipient did the same, and a DM the member had muted pushed anyway, since that path never read `chat_notification_preferences`. Every chat push now goes through the rule chain above, once per recipient.
 

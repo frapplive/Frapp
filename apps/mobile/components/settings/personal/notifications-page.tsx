@@ -106,7 +106,7 @@ export function NotificationsSettingsPage() {
   const nudgeSettings = useActivityNudgeSettings({ enabled: chapterFeatures });
   const setNudgesEnabled = useSetActivityNudgesEnabled();
   // The chapter-wide chat level (#3840). Unknown until read, so the row
-  // states no level rather than claiming "All messages" before it knows.
+  // states no level rather than claiming "Each channel's default" before it knows.
   const chatLevel = useChapterChatLevel();
   const setChatLevel = useSetChapterChatLevel();
   const chatLevelSheetRef = useRef<BottomSheetModal>(null);

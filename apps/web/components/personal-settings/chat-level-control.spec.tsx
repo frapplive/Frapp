@@ -57,17 +57,19 @@ describe("ChatLevelRow", () => {
     mocks.toast.mockReset();
   });
 
-  it("shows the current level and offers exactly the two, each with its description", async () => {
+  it("shows the current level and offers exactly the three, each with its description", async () => {
     mocks.levelQuery.data = "mentions";
     render(<ChatLevelRow />);
     expect(picker()).toHaveTextContent("Mentions and DMs only");
     const user = userEvent.setup();
     await user.click(picker());
     const options = await screen.findAllByRole("option");
-    expect(options).toHaveLength(2);
-    expect(options[0]).toHaveTextContent(/^All messages/);
-    expect(options[1]).toHaveTextContent(/^Mentions and DMs only/);
-    expect(options[1]).toHaveTextContent(/DMs and announcements still notify/);
+    expect(options).toHaveLength(3);
+    expect(options[0]).toHaveTextContent(/^Every message/);
+    expect(options[0]).toHaveTextContent(/notifies for every message/);
+    expect(options[1]).toHaveTextContent(/^Each channel's default/);
+    expect(options[2]).toHaveTextContent(/^Mentions and DMs only/);
+    expect(options[2]).toHaveTextContent(/DMs and announcements still notify/);
     expect(screen.queryByRole("option", { name: /off/i })).toBeNull();
   });
 
@@ -77,12 +79,20 @@ describe("ChatLevelRow", () => {
     expect(mocks.setLevel.mutateAsync).toHaveBeenCalledWith("mentions");
   });
 
+  it("saves Every message as its own level (#6372)", async () => {
+    render(<ChatLevelRow />);
+    await pick(/Every message/);
+    expect(mocks.setLevel.mutateAsync).toHaveBeenCalledWith("every");
+  });
+
   it("shows no level and refuses a pick until the level is read", () => {
     mocks.levelQuery.data = undefined;
     mocks.levelQuery.isLoading = true;
     render(<ChatLevelRow />);
     expect(picker()).toBeDisabled();
-    expect(picker()).not.toHaveTextContent(/All messages|Mentions/);
+    expect(picker()).not.toHaveTextContent(
+      /Every message|Each channel|Mentions/,
+    );
   });
 
   it("shows the pending pick while it saves", () => {
