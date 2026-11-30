@@ -1922,6 +1922,29 @@ describe("Documents with minutes filed in it (#5949)", () => {
     params.mockReturnValue({});
   });
 
+  it("keeps Minutes with another filter that matches nothing to one line", () => {
+    params.mockReturnValue({ type: "minutes" });
+    permissions = ["meetings:record"];
+    documentRows = [MINUTES];
+    const tree = render();
+    pick(tree, "marks", "starred");
+    expect(tree.root.findAllByType(PlaceEmptyState)).toHaveLength(0);
+    expect(screenText(tree)).toContain("No documents match these filters.");
+    params.mockReturnValue({});
+  });
+
+  it("keeps Minutes inside a folder with none in it to one line", () => {
+    params.mockReturnValue({ type: "minutes" });
+    permissions = ["meetings:record"];
+    folderRows = [{ id: "f-g", name: "Governance", sort_order: 0 }];
+    documentRows = [FILE];
+    const tree = render();
+    pick(tree, "folder", "Governance");
+    expect(tree.root.findAllByType(PlaceEmptyState)).toHaveLength(0);
+    expect(screenText(tree)).toContain("Nothing in Governance matches");
+    params.mockReturnValue({});
+  });
+
   it("keeps a search miss on the Minutes type to one line", () => {
     params.mockReturnValue({ type: "minutes" });
     permissions = ["meetings:record"];

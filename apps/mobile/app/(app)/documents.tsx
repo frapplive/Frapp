@@ -111,7 +111,7 @@ import {
   SectionHeader,
 } from "@/components/list-section";
 import { InlineNote } from "@/components/inline-note";
-import { MinutesEmptyState } from "@/components/minutes/minutes-empty-state";
+import { useMinutesEmptyState } from "@/components/minutes/minutes-empty-state";
 import { ErrorState, SkeletonRegion } from "@/components/state-block";
 import {
   LEAD_TILE_GLYPH,
@@ -347,6 +347,9 @@ export default function DocumentsScreen() {
     message: string;
   } | null>(null);
   const canManage = can("chapter_docs:manage", usePermissionList());
+  // The empty Minutes view's New minutes (#6281); its sheets stay mounted with
+  // the screen, below, so a row arriving mid-flow doesn't take them away.
+  const minutesEmpty = useMinutesEmptyState();
   // A folder's long press, spoken: Star, and Pin for an officer.
   const folderHint = canManage ? "Star or pin" : "Star or unstar";
 
@@ -958,7 +961,7 @@ export default function DocumentsScreen() {
         !deferredSearch &&
         narrowing.length === 1
       ) {
-        return <MinutesEmptyState />;
+        return minutesEmpty.emptyState;
       }
       if (filtering) {
         const what = deferredSearch ? `“${deferredSearch}”` : "these filters";
@@ -1301,6 +1304,7 @@ export default function DocumentsScreen() {
             keptDraft="documents-upload"
           />
         ) : null}
+        {minutesEmpty.sheets}
       </ScreenShell>
     </ScreenScrollWatchProvider>
   );
