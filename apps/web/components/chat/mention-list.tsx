@@ -40,6 +40,8 @@ export interface MentionSuggestionItem {
    * says, so a tier and a role sharing a name read apart.
    */
   roleKind?: string;
+  /** A group row's kind, which its hint names ("Pledge class", #6317). */
+  groupKind?: string | null;
   /** A member row's initials paint (#3860); `null` on a role row. */
   avatarTint?: MemberAvatarTint | null;
   /**
@@ -238,10 +240,15 @@ export const MentionList = forwardRef<MentionListHandle, MentionListProps>(
                 {ASK_COPY.mention_hint}
               </span>
             ) : item.kind === "role" ? (
-              // "Role", "Tier" or "Group", or who `@everyone` and `@here` reach, as Slack's and
+              // "Role", "Tier", "Pledge class", "Class year" or "Major", or who
+              // `@everyone` and `@here` reach, as Slack's and
               // Discord's pickers say (`mentionRoleHint`, shared with mobile).
               <span className="shrink-0 text-muted-foreground">
-                {mentionRoleHint(item.displayName, item.roleKind)}
+                {mentionRoleHint(
+                  item.displayName,
+                  item.roleKind,
+                  item.groupKind,
+                )}
               </span>
             ) : null}
           </button>

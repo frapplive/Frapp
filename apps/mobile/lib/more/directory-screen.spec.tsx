@@ -99,8 +99,13 @@ const state = vi.hoisted(() => ({
   rolesError: false,
   // `GET /v1/roles` not answered yet, while the rest has.
   rolesPending: false,
-  // `GET /v1/groups`, for the Group filter.
-  groups: [] as { id: string; name: string; member_ids: string[] }[],
+  // `GET /v1/groups`, for the Major filter (#6317).
+  groups: [] as {
+    id: string;
+    name: string;
+    kind: string;
+    member_ids: string[];
+  }[],
   // `GET /v1/members` failing with nothing cached (#4135).
   membersError: false,
   // The Non-chapter business roles the viewer can pick (#4958).
@@ -745,7 +750,7 @@ describe("s13's Actives filters (#3971)", () => {
     return {
       filter: {
         roleId: picked("role"),
-        groupId: picked("group"),
+        groupId: picked("major"),
         graduationYear: year === null ? null : Number(year),
         pledgeClassId: picked("class"),
         status: picked("status"),
@@ -767,7 +772,7 @@ describe("s13's Actives filters (#3971)", () => {
 
   const ROW_KEYS: Record<keyof ActivesFilter, string> = {
     roleId: "role",
-    groupId: "group",
+    groupId: "major",
     graduationYear: "year",
     pledgeClassId: "class",
     status: "status",
@@ -864,43 +869,55 @@ describe("s13's Actives filters (#3971)", () => {
 
   it("lists every row in web's order when each has something to offer", () => {
     state.classes = [{ id: "pc-alpha", name: "Alpha" }];
-    state.groups = [{ id: "g-house", name: "In house", member_ids: ["u-2"] }];
+    state.groups = [
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: ["u-2"] },
+    ];
     state.modules = { points: true, hours: false };
     state.phoneReach = { scope: "chapter", byUserId: new Map() };
     const tree = render();
     expect(filterSheet(tree).filters.map((row) => row.label)).toEqual([
       "Role",
-      "Group",
       "Graduation year",
       "Pledge class",
+      "Major",
       "Status",
       "Phone app",
       "Sort",
     ]);
   });
 
-  it("narrows by group, offering only groups with members", () => {
+  it("narrows by major, offering only majors with members (#6317)", () => {
     state.groups = [
-      { id: "g-house", name: "In house", member_ids: ["u-2"] },
-      { id: "g-empty", name: "Empty", member_ids: [] },
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: ["u-2"] },
+      { id: "g-empty", name: "Empty", kind: "major", member_ids: [] },
+      {
+        id: "g-2027",
+        name: "Class of 2027",
+        kind: "class_year",
+        member_ids: ["u-2"],
+      },
     ];
     const tree = render();
     expect(sheet(tree).filter.groupId).toBeNull();
     expect(
-      sheetRow(tree, "group")!
+      sheetRow(tree, "major")!
         .options.filter((o) => o.value !== ANY_FILTER)
         .map((o) => o.label),
-    ).toEqual(["In house"]);
-    pick(tree, { groupId: "g-house" });
+    ).toEqual(["Economics"]);
+    pick(tree, { groupId: "g-econ" });
     expect(listed(tree)).toEqual(["Andre Silva"]);
   });
 
   it("drops a stale pick for good on Clear all, so it can't come back with its option", () => {
-    state.groups = [{ id: "g-house", name: "In house", member_ids: ["u-2"] }];
+    state.groups = [
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: ["u-2"] },
+    ];
     const tree = render();
-    pick(tree, { groupId: "g-house", status: "active" });
+    pick(tree, { groupId: "g-econ", status: "active" });
     // The group empties: its pick reads as unpicked.
-    state.groups = [{ id: "g-house", name: "In house", member_ids: [] }];
+    state.groups = [
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: [] },
+    ];
     act(() =>
       tree.update(
         <FrappThemeProvider>
@@ -917,7 +934,9 @@ describe("s13's Actives filters (#3971)", () => {
       }
     });
     // The group gains its member back: the cleared filter stays cleared.
-    state.groups = [{ id: "g-house", name: "In house", member_ids: ["u-2"] }];
+    state.groups = [
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: ["u-2"] },
+    ];
     act(() =>
       tree.update(
         <FrappThemeProvider>

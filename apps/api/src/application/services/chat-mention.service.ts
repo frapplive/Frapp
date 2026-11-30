@@ -55,6 +55,11 @@ export interface MentionRoleView extends MentionRole {
    * it. `mentionable` is that, or the sender being able to ping any role.
    */
   open_to_all: boolean;
+  /**
+   * A group's kind (`pledge_class`, `class_year` or `major`), which the
+   * picker names it by (#6317); absent on a role or tier.
+   */
+  group_kind?: ChapterGroup['kind'];
 }
 
 /**
@@ -68,11 +73,19 @@ export function toMentionRoleEntry({
   name,
   color,
   mentionable,
+  group_kind,
 }: MentionRoleView): Pick<
   MentionRoleView,
-  'role_id' | 'kind' | 'name' | 'color' | 'mentionable'
+  'role_id' | 'kind' | 'name' | 'color' | 'mentionable' | 'group_kind'
 > {
-  return { role_id, kind, name, color, mentionable };
+  return {
+    role_id,
+    kind,
+    name,
+    color,
+    mentionable,
+    ...(group_kind ? { group_kind } : {}),
+  };
 }
 
 /**
@@ -670,6 +683,7 @@ function mentionGroupViews(
         const view = {
           role_id: group.id,
           kind: 'group' as const,
+          group_kind: group.kind,
           name: group.name,
           color: group.color,
           member_ids: group.member_ids,

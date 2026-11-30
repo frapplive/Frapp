@@ -1347,7 +1347,7 @@ describe("TasksBoard quick add (2026-11-18)", () => {
       within(addForm()).getByRole("button", { name: /^who/i }),
     );
     await userEvent.click(
-      await screen.findByRole("tab", { name: "Roles and groups" }),
+      await screen.findByRole("tab", { name: "Roles and classes" }),
     );
     // A chapter with a dozen roles or fewer opens every tier.
     await userEvent.click(
@@ -2615,7 +2615,7 @@ describe("TasksBoard up for grabs (2026-11-18)", () => {
       }),
     );
     // A person only: no roles tab, no mode switch.
-    expect(screen.queryByRole("tab", { name: "Roles and groups" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Roles and classes" })).toBeNull();
     await userEvent.click(
       await screen.findByRole("radio", { name: /Cole Martin/ }),
     );

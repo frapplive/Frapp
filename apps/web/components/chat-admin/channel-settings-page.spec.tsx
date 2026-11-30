@@ -921,7 +921,7 @@ describe("ChannelSettingsPage — the who can see and who can post pages", () =>
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith({
         variant: "destructive",
-        description: CHANNEL_SETTINGS_COPY.accessIncomplete,
+        description: CHANNEL_SETTINGS_COPY.accessIncomplete("tier or role"),
       }),
     );
     expect(spy).not.toHaveBeenCalled();

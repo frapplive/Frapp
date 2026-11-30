@@ -20,17 +20,25 @@ import {
   ApiBearerAuth,
   ApiCreatedResponse,
   ApiGoneResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ChapterGroupService } from '../../application/services/chapter-group.service';
+import {
+  ChapterGroupService,
+  GROUP_NOT_FOUND,
+  GROUPS_GONE,
+} from '../../application/services/chapter-group.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
-import { CurrentChapterId } from '../decorators/current-user.decorator';
+import {
+  CurrentChapterId,
+  CurrentUser,
+} from '../decorators/current-user.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
   ChapterGroupDto,
@@ -40,9 +48,7 @@ import {
 } from '../dtos/chapter-group.dto';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 
-/** What an older app hears when it tries to make or change a group. */
-export const GROUPS_GONE =
-  'Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app.';
+export { GROUPS_GONE };
 
 /**
  * The groups Frapp keeps from member details (#4076, #5778): one per pledge
@@ -54,7 +60,9 @@ export const GROUPS_GONE =
  * permissions does the same job. Their write routes stay in the contract
  * because phone builds already in stores call them
  * (`npm run check:api-breaking:shipped`), and each answers 410 Gone with
- * words a member can act on, until those builds age out (#6294).
+ * words a member can act on, until those builds age out (#6294). `PATCH`
+ * alone does more (#6317): it switches a pledge class's, class year's or
+ * major's ping, or its color, for an officer who manages roles.
  */
 @ApiTags('Groups')
 @ApiBearerAuth()
@@ -86,15 +94,27 @@ export class ChapterGroupController {
     throw new GoneException(GROUPS_GONE);
   }
 
+  // Re-opened for a pledge class, class year or major (#6317): whether anyone
+  // can `@` it, and its color. `roles:manage`, the gate on every pledge class
+  // write, and one of the two the migration that made groups gave
+  // `groups:manage` from. A name change stays Gone; an id this chapter has no
+  // such group for (a class deleted meanwhile, a manual group) is Not Found.
   @Patch(':id')
-  @ApiOperation({ summary: 'Gone (#6290): groups are made as roles now' })
+  @ApiOperation({
+    summary:
+      'Switch whether anyone can @mention a pledge class, class year or major, or recolor it. A name change is Gone (#6290).',
+  })
   @ApiOkResponse({ type: ChapterGroupDto })
+  @ApiNotFoundResponse({ description: GROUP_NOT_FOUND })
   @ApiGoneResponse({ description: GROUPS_GONE })
+  @RequirePermissions(SystemPermissions.ROLES_MANAGE)
   update(
-    @Param('id', ParseUUIDPipe) _id: string,
-    @Body() _dto: UpdateChapterGroupDto,
-  ): never {
-    throw new GoneException(GROUPS_GONE);
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateChapterGroupDto,
+  ) {
+    return this.groups.update(id, chapterId, userId, dto);
   }
 
   @Put(':id/members')

@@ -16,6 +16,7 @@ import {
   useUpdateChannel,
 } from "@repo/hooks";
 import {
+  channelAccessIncompleteLine,
   describeChannelAccess,
   isEmptyChannelAccessChoice,
   isSettingsChannel,
@@ -336,7 +337,7 @@ function ChannelSettings({
     }
     if (isEmptyChannelAccessChoice(draft)) {
       // Kept, so the officer can add someone or pick Everyone.
-      setFailure(copy.accessIncomplete);
+      setFailure(channelAccessIncompleteLine(accessOptions));
       return;
     }
     const key = question === "see" ? "who_can_see" : "who_can_post";

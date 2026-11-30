@@ -107,13 +107,13 @@ const MODE_OPTIONS: readonly { value: WhoMode; label: string }[] = [
 
 const TAB_OPTIONS: readonly { value: WhoTab; label: string }[] = [
   { value: "people", label: WHO_PICKER_COPY.people },
-  { value: "sets", label: WHO_PICKER_COPY.rolesAndGroups },
+  { value: "sets", label: WHO_PICKER_COPY.rolesAndClasses },
 ];
 
 /**
  * Assign to, on the phone (Paul, 2026-11-18, tasks.md § The Who picker): a tall
  * step stacked over the task form, as Who can see stacks over Edit channel
- * (`channel-access-sheet.tsx`). People are a tick each; Roles and groups is
+ * (`channel-access-sheet.tsx`). People are a tick each; Roles and classes is
  * the chapter's own tree (roles under their tiers, then its groups), each
  * ticked whole, with an arrow down to its members. "Everyone in the chapter"
  * heads both tabs, so the tree starts at the chapter. A search finds people,

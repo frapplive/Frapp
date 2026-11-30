@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
-import type { IChapterGroupRepository } from '#domain/repositories/chapter-group.repository.interface';
+import type {
+  ChapterGroupChanges,
+  IChapterGroupRepository,
+} from '#domain/repositories/chapter-group.repository.interface';
 import type {
   ChapterGroup,
   ChapterGroupMembership,
@@ -45,6 +48,22 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
       .order('created_at', { ascending: true });
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
+  }
+
+  async update(
+    id: string,
+    chapterId: string,
+    changes: ChapterGroupChanges,
+  ): Promise<ChapterGroup | null> {
+    const { data, error } = await this.supabase
+      .from('chapter_groups')
+      .update(changes)
+      .eq('id', id)
+      .eq('chapter_id', chapterId)
+      .select()
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
   }
 
   async findById(id: string, chapterId: string): Promise<ChapterGroup | null> {

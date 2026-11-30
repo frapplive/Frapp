@@ -140,7 +140,7 @@ export class UpdateChapterGroupDto {
   @ApiPropertyOptional({
     maxLength: GROUP_NAME_MAX_LENGTH,
     description:
-      "A manual group's new name, under the same rules as a new one. An automatic group's name follows its class, year or major and is refused here.",
+      "Kept for phone builds in stores (#6290): a pledge class's, class year's or major's name follows its class, year or major, so any other name answers 410 Gone. The same name sent back is no change.",
   })
   @IsOptional()
   @IsString()
@@ -159,7 +159,8 @@ export class UpdateChapterGroupDto {
 
   @ApiPropertyOptional({
     type: Boolean,
-    description: 'Whether any member may `@` it.',
+    description:
+      'Whether any member may `@` it (#6317). Off, only a member who can manage channels or roles can.',
   })
   @IsOptional()
   @IsStrictBoolean()
