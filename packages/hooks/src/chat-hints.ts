@@ -21,7 +21,15 @@ type AiSuggestion = components["schemas"]["AiSuggestionDto"];
 type ChatHintEvent = components["schemas"]["ChatHintEventDto"];
 
 export type ChatHint =
-  | { status: "proposed"; suggestion: AiSuggestion }
+  | {
+      status: "proposed";
+      suggestion: AiSuggestion;
+      /**
+       * The same meeting repeating weekly, offered beside it when the chapter
+       * has met weekly under its name with no series (#6300).
+       */
+      weekly?: AiSuggestion | null;
+    }
   | { status: "on_calendar"; event: ChatHintEvent };
 
 export interface ChatHintState {
@@ -78,7 +86,11 @@ export async function askChatHint(
     if (!data) return;
     if (data.status === "proposed" && data.suggestion) {
       hints.set(message.id, {
-        hint: { status: "proposed", suggestion: data.suggestion },
+        hint: {
+          status: "proposed",
+          suggestion: data.suggestion,
+          weekly: data.weekly_suggestion ?? null,
+        },
         open: false,
       });
       emit();
@@ -103,12 +115,42 @@ export function useChatHint(messageId: string): ChatHintState | null {
   );
 }
 
-/** The hint's action: draw its card in place. */
-export function openChatHint(messageId: string): void {
-  const state = hints.get(messageId);
-  if (!state || state.open) return;
-  hints.set(messageId, { ...state, open: true });
-  emit();
+/** Takes back a hint's card that will not be opened. */
+function dismissCard(client: Client, card: AiSuggestion): void {
+  void client
+    .POST("/v1/ai/suggestions/{id}/dismiss", {
+      params: { path: { id: card.id } },
+      body: {},
+    })
+    .catch(() => undefined);
+}
+
+/**
+ * The hint's action: draw its card in place. With two on offer, the one
+ * picked becomes the hint's card and the other is dismissed, so a member
+ * can't make the meeting twice from its requests.
+ */
+export function useOpenChatHint(): (
+  messageId: string,
+  which?: "event" | "weekly",
+) => void {
+  const client = useFrappClient();
+  return useCallback(
+    (messageId: string, which: "event" | "weekly" = "event") => {
+      const state = hints.get(messageId);
+      if (!state || state.open || state.hint.status !== "proposed") return;
+      const { suggestion, weekly } = state.hint;
+      const picked = which === "weekly" && weekly ? weekly : suggestion;
+      const other = picked === suggestion ? weekly : suggestion;
+      hints.set(messageId, {
+        hint: { status: "proposed", suggestion: picked, weekly: null },
+        open: true,
+      });
+      emit();
+      if (other) dismissCard(client, other);
+    },
+    [client],
+  );
 }
 
 /** Keeps how the hint's card ended. */
@@ -132,12 +174,8 @@ export function useDismissChatHint(): (messageId: string) => void {
       hints.delete(messageId);
       emit();
       if (state.hint.status === "proposed" && !state.open) {
-        void client
-          .POST("/v1/ai/suggestions/{id}/dismiss", {
-            params: { path: { id: state.hint.suggestion.id } },
-            body: {},
-          })
-          .catch(() => undefined);
+        dismissCard(client, state.hint.suggestion);
+        if (state.hint.weekly) dismissCard(client, state.hint.weekly);
       }
     },
     [client],
@@ -170,6 +208,13 @@ export function seedChatHintForTest(messageId: string, hint: ChatHint): void {
   hints.set(messageId, { hint, open: false });
   asked.add(messageId);
   emit();
+}
+
+/** For specs: the hint kept under a message. */
+export function chatHintStateForTest(
+  messageId: string,
+): ChatHintState | undefined {
+  return hints.get(messageId);
 }
 
 /** For specs: forget every hint. */

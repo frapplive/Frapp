@@ -67,6 +67,15 @@ export function chatHintKey(messageId: string): string {
   return `${CHAT_HINT_KEY_PREFIX}${messageId}`;
 }
 
+/**
+ * The second card a hint may offer for the same message: the same meeting,
+ * repeating weekly (#6300). Under the same prefix, so everything that knows a
+ * hint's card knows this one.
+ */
+export function chatHintWeeklyKey(messageId: string): string {
+  return `${CHAT_HINT_KEY_PREFIX}${messageId}:weekly`;
+}
+
 /** Whether a suggestion's key says a chat hint made it. */
 export function isChatHintKey(key: string | null | undefined): boolean {
   return typeof key === 'string' && key.startsWith(CHAT_HINT_KEY_PREFIX);

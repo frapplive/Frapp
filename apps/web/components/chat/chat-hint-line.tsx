@@ -5,9 +5,9 @@ import { CalendarDays, X } from "lucide-react";
 import {
   chatHintLine,
   endChatHint,
-  openChatHint,
   useChatHint,
   useDismissChatHint,
+  useOpenChatHint,
   useNowDate,
   type AskCardEnd,
   type ChatHintState,
@@ -55,6 +55,10 @@ export function ChatHintLine({
  */
 const HINT_CARD_EDITS: AskCardEditsStore = new Map();
 
+/** A text action on the line: neutral, bold, underlined on hover. */
+const ACTION =
+  "ml-1.5 font-semibold text-foreground hover:underline focus-visible:underline pointer-coarse:min-h-11";
+
 function HintLine({
   messageId,
   state,
@@ -63,6 +67,7 @@ function HintLine({
   state: ChatHintState;
 }) {
   const dismiss = useDismissChatHint();
+  const open = useOpenChatHint();
   const now = useNowDate();
   const { hint } = state;
 
@@ -100,18 +105,26 @@ function HintLine({
       <span>{fact}</span>
       <span className="sr-only">{CHAT_HINT_COPY.onlyYou}</span>
       {hint.status === "proposed" ? (
-        <button
-          type="button"
-          className="ml-1.5 font-semibold text-foreground hover:underline focus-visible:underline pointer-coarse:min-h-11"
-          onClick={() => openChatHint(messageId)}
-        >
-          {CHAT_HINT_COPY.makeEvent}
-        </button>
+        <>
+          <button
+            type="button"
+            className={ACTION}
+            onClick={() => open(messageId)}
+          >
+            {CHAT_HINT_COPY.makeEvent}
+          </button>
+          {hint.weekly ? (
+            <button
+              type="button"
+              className={ACTION}
+              onClick={() => open(messageId, "weekly")}
+            >
+              {CHAT_HINT_COPY.makeWeekly}
+            </button>
+          ) : null}
+        </>
       ) : (
-        <Link
-          href={eventDeepLink(hint.event.id)}
-          className="ml-1.5 font-semibold text-foreground hover:underline focus-visible:underline pointer-coarse:min-h-11"
-        >
+        <Link href={eventDeepLink(hint.event.id)} className={ACTION}>
           {CHAT_HINT_COPY.openEvent}
         </Link>
       )}
