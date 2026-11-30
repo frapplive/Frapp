@@ -34,8 +34,14 @@ import { cn } from "@/lib/utils";
 export const COMPOSER_BOX_CLASS = "border-t border-border p-3";
 export const COMPOSER_WELL_CLASS =
   "rounded-md border border-control-edge bg-surface-1 p-2 transition-colors";
+/**
+ * `max-h-[150px]` is six whole 25px lines, and the input carries no padding of
+ * its own (the well's `p-2` sits outside the scroll), so a draft scrolled to its
+ * foot starts on a line's top edge. The old `max-h-40` was 6.4 lines and left
+ * a sliver of the line above showing at the top (#6371).
+ */
 export const COMPOSER_INPUT_CLASS =
-  "min-h-[40px] max-h-40 overflow-y-auto text-base leading-[25px] focus:outline-none";
+  "min-h-[40px] max-h-[150px] overflow-y-auto text-base leading-[25px] focus:outline-none";
 /**
  * The toolbar row's reserved height, for the shell that has no controls to put
  * on it.
@@ -56,13 +62,13 @@ export const COMPOSER_LABEL = "Message composer";
  * Grow a `<textarea>` to its content, the way the editor that replaces it does.
  *
  * Not cosmetic, and not optional. `COMPOSER_INPUT_CLASS` gives both surfaces the
- * same *envelope* — `min-h-[40px] max-h-40` — but a textarea does not grow
+ * same *envelope* — `min-h-[40px] max-h-[150px]` — but a textarea does not grow
  * inside it on its own, while ProseMirror's contenteditable does. Left alone,
  * the shell stays one line tall while the member types five, and then
  * `<Composer>` mounts, renders those five lines at their real height, and
  * pushes the whole bottom-aligned timeline up — the exact shift `1s` budgets at
- * zero and this component exists to remove. `max-h-40` still caps it in CSS, so
- * past ten lines both surfaces scroll instead.
+ * zero and this component exists to remove. `max-h-[150px]` still caps it in CSS,
+ * so past six lines both surfaces scroll instead.
  */
 function fitToContent(node: HTMLTextAreaElement): void {
   node.style.height = "auto";

@@ -272,6 +272,9 @@ export function ChatComposer({
   const inputRef = useRef<TextInput>(null);
   const contextKind = context?.kind ?? null;
   const isEditing = contextKind === "edit";
+  const inputLineHeight = isEditing
+    ? messageLineHeight(tokens)
+    : INPUT_LINE_HEIGHT;
   const mention = useMentionPicker(
     inputRef,
     value,
@@ -529,7 +532,7 @@ export function ChatComposer({
         {listening || tidying ? (
           <View
             style={[
-              styles.input,
+              styles.box,
               styles.dictating,
               listening
                 ? {
@@ -550,7 +553,20 @@ export function ChatComposer({
             )}
           </View>
         ) : (
-          <View style={styles.field}>
+          // The box, not the input, draws the border and the padding, so the
+          // input's own frame is whole lines: past the cap it scrolls inside
+          // that frame and no line shows half-cut in a padding band above it.
+          // A tap on the padding still reaches the input.
+          <Pressable
+            accessible={false}
+            onPress={() => inputRef.current?.focus()}
+            style={[
+              styles.box,
+              styles.field,
+              isEditing ? styles.fieldEditing : null,
+              canDictate ? styles.fieldWithMic : null,
+            ]}
+          >
             <TextInput
               ref={inputRef}
               accessibilityLabel={placeholder}
@@ -565,25 +581,17 @@ export function ChatComposer({
               onBlur={mention.onBlur}
               placeholder={placeholder}
               placeholderTextColor={tokens.color.text.muted}
-              style={
-                isEditing
-                  ? [
-                      styles.input,
-                      styles.inputEditing,
-                      canDictate ? styles.inputWithMic : null,
-                      // Never more than a third of the screen, so the message
-                      // list and the strip stay in view above the keyboard.
-                      {
-                        maxHeight: Math.min(
-                          editMaxHeight(tokens),
-                          windowHeight / 3,
-                        ),
-                      },
-                    ]
-                  : canDictate
-                    ? [styles.input, styles.inputWithMic]
-                    : styles.input
-              }
+              style={[
+                styles.input,
+                isEditing ? styles.inputEditing : null,
+                {
+                  maxHeight: inputMaxHeight(
+                    inputLineHeight,
+                    isEditing ? EDIT_MAX_LINES : DRAFT_MAX_LINES,
+                    windowHeight / 3 - (tokens.touch.minimum - inputLineHeight),
+                  ),
+                },
+              ]}
               value={value}
             />
             {canDictate ? (
@@ -595,7 +603,7 @@ export function ChatComposer({
                 />
               </View>
             ) : null}
-          </View>
+          </Pressable>
         )}
 
         {listening ? (
@@ -910,8 +918,27 @@ const INPUT_LINE_HEIGHT = 20;
 const INPUT_BORDER = 1;
 /** The dictation mic's size (`DictationMic`). */
 
-/** Lines an edit shows before it scrolls; a draft stops at `maxHeight: 120`. */
+/**
+ * Lines a draft shows before it scrolls. The field grows a line at a time to
+ * here, as iMessage's, WhatsApp's and Slack's composers do (2026-11-30, #6371).
+ */
+const DRAFT_MAX_LINES = 6;
+/** Lines an edit shows before it scrolls, at the message's own line height. */
 const EDIT_MAX_LINES = 10;
+
+/**
+ * The input's tallest frame: `maxLines` lines, or as many whole lines as fit in
+ * `room` when that is fewer, and never less than one. Whole lines, so a field
+ * scrolled to its foot starts on a line's top edge rather than half-way down one.
+ */
+export function inputMaxHeight(
+  lineHeight: number,
+  maxLines: number,
+  room: number,
+): number {
+  const fits = Math.floor(room / lineHeight);
+  return Math.max(1, Math.min(maxLines, fits)) * lineHeight;
+}
 
 /** Vertical padding that keeps one line of `lineHeight` at the 44pt floor. */
 function inputPaddingFor(tokens: SignetTokens, lineHeight: number): number {
@@ -921,16 +948,6 @@ function inputPaddingFor(tokens: SignetTokens, lineHeight: number): number {
 /** A message body's line height, which an edit is typed at. */
 function messageLineHeight(tokens: SignetTokens): number {
   return tokens.typography.role.body.lineHeight ?? 25;
-}
-
-/** The edit input's height at `EDIT_MAX_LINES` of message-height lines. */
-function editMaxHeight(tokens: SignetTokens): number {
-  const lineHeight = messageLineHeight(tokens);
-  return (
-    EDIT_MAX_LINES * lineHeight +
-    2 * inputPaddingFor(tokens, lineHeight) +
-    2 * INPUT_BORDER
-  );
 }
 
 /** A staged photo's square: two lines of text tall, like iMessage's tray. */
@@ -1052,59 +1069,70 @@ function createStyles(tokens: SignetTokens, brand: ChapterBranding) {
       alignItems: "flex-end",
       gap: tokens.spacing.sm,
     },
-    input: {
-      flex: 1,
+    // The field's box: border, fill and padding. One line inside it is
+    // exactly the buttons' 44pt; it grows with the input and the row's
+    // `flex-end` keeps + and send on its bottom line.
+    box: {
       minHeight: tokens.touch.minimum,
-      // Multiline grows, but not without bound — past this the thread would be
-      // pushed off screen by the composer alone.
-      maxHeight: 120,
       borderRadius: tokens.radius.control,
       borderWidth: INPUT_BORDER,
       borderColor: tokens.color.border.control,
       backgroundColor: tokens.color.surface.surface1,
       paddingHorizontal: tokens.spacing.md + 2,
-      // Top and bottom set apart, not `paddingVertical`: iOS gives a multiline
-      // input a default top inset that only an explicit `paddingTop` replaces.
       paddingTop: inputPaddingY,
       paddingBottom: inputPaddingY,
+    },
+    field: {
+      flex: 1,
+      justifyContent: "center",
+    },
+    // An edit is typed at the message's own line height; the padding keeps
+    // one line at the 44pt floor, so the box only grows with the text.
+    fieldEditing: {
+      paddingTop: editPaddingY,
+      paddingBottom: editPaddingY,
+    },
+    // Room for the 32pt mic inside the box's right end.
+    fieldWithMic: {
+      paddingRight: DICTATION_MIC_SIZE + tokens.spacing.sm,
+    },
+    // No `flex` and no padding of its own: the input is as tall as its lines,
+    // up to the cap set where it renders (`inputMaxHeight`). It had `flex: 1`
+    // from when it sat in the row itself; inside the box that pinned it at
+    // the 44pt floor, so a long draft scrolled at about two lines (#6371).
+    input: {
+      // Explicit, not `padding: 0`: iOS gives a multiline input a default top
+      // inset that only an explicit `paddingTop` replaces.
+      paddingTop: 0,
+      paddingBottom: 0,
+      paddingLeft: 0,
+      paddingRight: 0,
       ...typeRole({
         ...tokens.typography.role.body,
         lineHeight: INPUT_LINE_HEIGHT,
       }),
       // `includeFontPadding` is Android's: off, a line is the line height and
-      // no more, which the padding above counts on. Centring keeps the
-      // placeholder on the buttons' midline should a device still measure the
-      // empty field a little tall.
+      // no more, which the box's padding counts on.
       includeFontPadding: false,
-      textAlignVertical: "center",
+      textAlignVertical: "top",
       color: tokens.color.text.foreground,
     },
-    // An edit is typed at the message's own line height; the padding keeps
-    // one line at the 44pt floor, so the box only grows with the text.
-    // The box holds the input and, at its right end, the dictation mic.
-    field: {
-      flex: 1,
-    },
-    // Room for the 32pt mic inside the box's right end.
-    inputWithMic: {
-      paddingRight: DICTATION_MIC_SIZE + tokens.spacing.sm,
+    inputEditing: {
+      lineHeight: messageLineHeight(tokens),
     },
     // 32pt centred in the one-line 44pt box, pinned to its foot as it grows.
+    // Offsets count from inside the box's border.
     mic: {
       position: "absolute",
-      right: (tokens.touch.minimum - DICTATION_MIC_SIZE) / 2,
-      bottom: (tokens.touch.minimum - DICTATION_MIC_SIZE) / 2,
+      right: (tokens.touch.minimum - DICTATION_MIC_SIZE) / 2 - INPUT_BORDER,
+      bottom: (tokens.touch.minimum - DICTATION_MIC_SIZE) / 2 - INPUT_BORDER,
     },
     // The waveform or the pulsing words, in the box's own frame.
     dictating: {
+      flex: 1,
       flexDirection: "row",
       alignItems: "center",
       paddingLeft: tokens.spacing.sm,
-    },
-    inputEditing: {
-      paddingTop: editPaddingY,
-      paddingBottom: editPaddingY,
-      lineHeight: messageLineHeight(tokens),
     },
     // Deliberately NOT the accent. The accent is the send affordance on this
     // row, and two accent controls either side of the input would give the
