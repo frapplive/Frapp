@@ -78,10 +78,19 @@ export function chatHintGate(text: string): boolean {
   const body = text.trim();
   if (body.length === 0 || body.length > CHAT_HINT_MAX_LENGTH) return false;
   if (body.startsWith("/")) return false;
+  return chatHintNamesWhen(body) || chatHintTodo(body);
+}
+
+/**
+ * Whether a message names a day or a time: what an event hint needs. The
+ * server offers an event only on this, and a to-do only on
+ * {@link chatHintTodo}, so a message that passed the gate as one is never
+ * read for the other.
+ */
+export function chatHintNamesWhen(text: string): boolean {
   return (
-    DAY_PATTERNS.some((pattern) => pattern.test(body)) ||
-    TIME_PATTERNS.some((pattern) => pattern.test(body)) ||
-    chatHintTodo(body)
+    DAY_PATTERNS.some((pattern) => pattern.test(text)) ||
+    TIME_PATTERNS.some((pattern) => pattern.test(text))
   );
 }
 

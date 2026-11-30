@@ -266,7 +266,7 @@ export class ActService {
    * Frapp to act, they sent a message, and the hint only offers what they
    * could make themselves. So the action's own permission and module are all
    * it needs (with `ai:use`, checked by the route). Asked before any model
-   * call, so a member who could not make the event costs nothing.
+   * call, so a member who could make neither costs nothing.
    */
   async chatHintOffer(member: ActMember): Promise<ChatHintOffer | null> {
     const held = new Set(
@@ -287,10 +287,10 @@ export class ActService {
   }
 
   /**
-   * A chat hint's draft: the event read from the member's own message,
-   * drafted by the same `create_event` tool a typed request uses, so points,
-   * type and who is invited are copied from the chapter's records the same
-   * way.
+   * A chat hint's draft: the event or to-do read from the member's own
+   * message, drafted by the same `create_event` or `create_task` tool a typed
+   * request uses, so an event's points, type and who is invited are copied
+   * from the chapter's records the same way.
    */
   async draftChatHint(
     member: ActMember,

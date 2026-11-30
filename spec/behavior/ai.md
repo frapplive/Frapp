@@ -968,11 +968,11 @@ The API is #6298 and the line on web and the phone #6299; series is #6300 and to
 Comparable: Gmail and Apple Mail finding an event in a message and offering Add to calendar, iMessage's underlined dates, Teams and Outlook's suggested meetings, Slack's lines only the sender can see.
 
 - **Who gets one.**
-  The message's sender, and nobody else, when they hold `ai:use` (and `members:view`, as every member does, since a card names people), have Frapp Intelligence on, are in a chapter whose president has Ask on, and could make the event by hand (`events:create` and the Events module).
+  The message's sender, and nobody else, when they hold `ai:use` (and `members:view`, as every member does, since a card names people), have Frapp Intelligence on, are in a chapter whose president has Ask on, and could make the event by hand (`events:create` and the Events module), or, for a to-do, the task (`tasks:manage` and the Tasks module, #6301).
   It needs no `ai:act`: the member did not ask Frapp to act, they sent a message, and a hint only offers what they could already do.
-  A member without the permission is offered nothing, and costs no model call.
+  A member without the permission is offered nothing, and costs no model call: an event is read for only when the message names a day or a time and the member could make one, a to-do only when the message asks someone to do something and the member could make a task, and a message that is neither for this member is never read.
 - **Which messages.**
-  A plain message or announcement the member sent in the last 10 minutes, not forwarded and not a GIF, of 1,000 characters or fewer, that names a day or a time.
+  A plain message or announcement the member sent in the last 10 minutes, not forwarded and not a GIF, of 1,000 characters or fewer, that names a day or a time or asks someone to do something.
   That last test is one shared gate (`chatHintGate` in `@repo/validation`), run by the client before it asks and by the server again before any model call, so most messages never reach the API and none reaches a model without passing it.
   The client asks once the send is confirmed (`POST /v1/ai/chat-hints` with the message's id); a message queued offline is not asked about.
   At most 20 a member an hour ([`README.md` § Per-route rate limits](README.md#per-route-rate-limits)); past that, no hint shows.
@@ -996,7 +996,7 @@ Comparable: Gmail and Apple Mail finding an event in a message and offering Add 
   It is never posted into chat and leaves no trace anyone else can see ([Suggestions](#suggestions)).
   Asking Frapp for something else leaves it waiting under its message, and Report this on it names the hint's reading as what made it.
   It is not counted as an officer's typed request in analytics (`ai-act-proposed`).
-  Confirming goes through the card's own accept, which checks `events:create` again at that moment.
+  Confirming goes through the card's own accept, which checks `events:create` (or `tasks:manage`) again at that moment.
 - **How it looks** (web and the phone alike, #6299).
   One quiet line under the sender's own message, last under it: the event glyph, the fact ("No Cabinet Meeting on the calendar tomorrow at 9 PM", or "Cabinet Meeting is on the calendar tomorrow at 9 PM"), one action ("Make it an event", or "Open" for the event already there), "Make it weekly" after it when a weekly card is on offer, and a dismiss ([`components.md` § What rides the row](../ui/design-system/components.md#what-rides-the-row)).
   "Make it an event" (or "Make it weekly") draws Ask's own event card in the line's place, with Create event, Edit and its ··· menu, and dismisses the card not picked, so the meeting can't be made twice from the member's requests; dismissing the line dismisses every card not yet opened.
@@ -1007,7 +1007,7 @@ Comparable: Gmail and Apple Mail finding an event in a message and offering Add 
   A message that asks someone to do something ("@Jordan can you book the bus by Friday", "can someone grab cups") passes the same gate: a request ("can you", "please", "need someone", "don't forget to") aimed at a mention or "someone".
   The reading may answer with a task, but only for a member who could make one by hand (`tasks:manage` and the Tasks module); a member who could make events but not tasks is never offered one, and the reading is not told it may answer with one.
   Ask's `create_task` drafts it, from the reading's title and due date only.
-  Who it is for never comes from the reading: a mentioned role or tier makes it that set's (one task up for grabs when the message says "someone", else one each); otherwise every member the message mentions but its sender, as the send resolved its mentions (`chat_messages.mentions`); `@here`, `@channel`, `@everyone` or no mention leaves "Who?" for the sender to pick on the card.
+  Who it is for never comes from the reading, only from the message's own `@`-tokens: one mentioned role, tier or group, and nobody else, makes it that set's, by its id; otherwise every member the message mentions but its sender, as the send resolved its mentions (`chat_messages.mentions`), except on a reply, whose mentions also hold the quoted author's ping. Either way it is one task up for grabs when the message says "someone", else one each. Two sets, a set and people, a name two sets share, `@here`, `@channel`, `@everyone`, or no mention leaves "Who?" for the sender to pick on the card.
   The line reads "To-do: Book the bus, due Friday" with the task glyph and "Make it a task", which draws Ask's own task card in its place.
   There is no calendar check for a to-do, and no second card.
 - **What it costs.**

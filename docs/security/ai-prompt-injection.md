@@ -422,7 +422,7 @@ channel, event or task is read with a tool, as the asker.
 ### Chat hints (added 2026-11-30, #6298)
 
 How C1, C3 and C5 are met by `ChatHintService` (`apps/api/src/application/services/act/chat-hint.service.ts`),
-which reads a member's own message, just sent, for an event to propose to them alone
+which reads a member's own message, just sent, for an event or a to-do to propose to them alone
 ([`ai.md` § Hints on your own message](../../spec/behavior/ai.md#hints-on-your-own-message)):
 
 - **The user turn is the member's own message,** read only for its author and only within minutes of

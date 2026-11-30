@@ -52,7 +52,7 @@ export function chatHintSystem(
           'When it asks someone to do something ("@Jordan can you book the bus by Friday", "can someone grab cups for tonight"), answer with the action "create_task": title is the to-do as a short instruction ("Book the bus"), date is the day it is due as YYYY-MM-DD when said, start_time the time it is due when said, and everything else empty, false or null. Who it is for is read from the message\'s mentions, not from you. A gathering everyone attends is an event, not a to-do.',
         ]
       : []),
-    `When it names none of these (a question about the past, a joke, a time with no gathering, something already over), answer with the action "${CHAT_HINT_NO_EVENT}".`,
+    `When it names none of these (a question about the past, a joke, a time with no gathering, something already over, ${actions.task ? 'a deadline nobody is asked to meet' : 'a deadline'}), answer with the action "${CHAT_HINT_NO_EVENT}".`,
     'For an event: title: the event\'s name. When one of the chapter\'s event names below is clearly the same gathering (the message mentions the group that meets, and the chapter has a name for its meetings), use that name exactly as written. Otherwise a short plain name from the message, such as "Cabinet meeting". Never copy a name that is a different gathering.',
     'Fill in only what the message says. date: the day as YYYY-MM-DD, worked out from today. start_time and end_time: 24-hour HH:MM; null when not said. A bare evening hour ("at 9") is in the evening. location: where, or null. details: null.',
     'people, everyone_who_attended, event_name, amount, required: leave empty, false or null. repeats: "weekly", "every_other_week" or "monthly" only when the message says it happens again; otherwise null.',

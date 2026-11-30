@@ -9,7 +9,7 @@ import { useFrappClient } from "./use-frapp-client";
 /**
  * Chat hints (#6296, `spec/behavior/ai.md` § Hints on your own message): the
  * quiet line under a message its sender just sent, offering to put the event
- * it names on the calendar.
+ * it names on the calendar, or to make the to-do it asks a task (#6301).
  *
  * The hint lives on this device, for this session: it is asked for once a
  * send is confirmed live, and kept here by message id so the timeline can

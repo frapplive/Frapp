@@ -3,9 +3,12 @@ import {
   CHAT_HINT_MAX_AGE_MINUTES,
   TASK_PEOPLE_MAX,
   chatHintGate,
+  chatHintNamesWhen,
+  chatHintTodo,
   extractMentionTokens,
   taskWhoSuggestionFields,
   type TaskWho,
+  type TaskWhoTarget,
 } from '@repo/validation';
 import { LanguageModelError } from '#domain/adapters/language-model.interface';
 import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
@@ -83,7 +86,8 @@ const NONE: ChatHintResult = { status: 'none' };
 /**
  * Chat hints (#6296, `spec/behavior/ai.md` § Hints on your own message).
  *
- * A member sends a message that names a day or a time; their client, once
+ * A member sends a message that names a day or a time, or asks someone to
+ * do something; their client, once
  * the send is confirmed, asks here whether Frapp has a hint for them. The
  * answer is for them alone, and nothing is made until they confirm:
  *
@@ -93,8 +97,11 @@ const NONE: ChatHintResult = { status: 'none' };
  *    no model call.
  * 2. **Read once.** A message already read returns what it made; one whose
  *    proposal was decided has no hint left.
- * 3. **Only what they could make by hand.** No `events:create`, no hint, and
- *    no model call (`ActService.chatHintOffer`).
+ * 3. **Only what they could make by hand.** An event only for a member
+ *    with `events:create` and a message that names a day or a time; a task
+ *    only for one with `tasks:manage` and a message that asks someone to do
+ *    something (#6301). Neither, and there is no model call
+ *    (`ActService.chatHintOffer`).
  * 4. **One small call.** The message, the roles it mentions and the
  *    chapter's recent event names go to `chat.hint` through the gateway,
  *    which checks the chapter's Ask switch, the member's yes and the spend
@@ -142,8 +149,16 @@ export class ChatHintService {
     const earlier = await this.earlierCard(member, key);
     if (earlier) return this.answerFrom(earlier, member, message.id);
 
-    const offer = await this.act.chatHintOffer(member);
-    if (!offer) return NONE;
+    // Each action only for a message that passed the gate as one: a to-do
+    // with no day or time is never read for an event, nor a meeting for a
+    // task, so neither costs a call that can make nothing.
+    const found = await this.act.chatHintOffer(member);
+    const offer: ChatHintOffer | null = found && {
+      ...found,
+      event: chatHintNamesWhen(message.content) ? found.event : null,
+      task: chatHintTodo(message.content) ? found.task : null,
+    };
+    if (!offer || (!offer.event && !offer.task)) return NONE;
 
     const options = await this.audience.options(member.chapterId, {
       groups: false,
@@ -160,7 +175,7 @@ export class ChatHintService {
       now,
     );
     if (read?.action === 'create_task' && offer.task) {
-      return this.taskHint(member, offer, offer.task, read, message, mentioned);
+      return this.taskHint(member, offer, offer.task, read, message);
     }
     if (read?.action !== 'create_event' || !offer.event) return NONE;
     const tool = offer.event;
@@ -248,17 +263,20 @@ export class ChatHintService {
     tool: ActTool,
     read: ActPlan,
     message: ChatMessage,
-    mentioned: readonly MentionedEntry[],
   ): Promise<ChatHintResult> {
     const key = chatHintKey(message.id);
     const draft = await this.act.draftChatHint(
       member,
       offer,
       tool,
-      taskFromTheMessage(read, message.content, mentioned),
+      taskFromTheMessage(read),
     );
     if (draft.status !== 'draft') return NONE;
-    const who = taskWhoFromMentions(message, member.userId, mentioned);
+    const who = taskWhoOf(
+      message,
+      member.userId,
+      await this.audience.options(member.chapterId, { groups: true }),
+    );
     const withWho: ActDraft = who
       ? {
           ...draft,
@@ -677,15 +695,9 @@ export function fromTheMessage(plan: ActPlan, message: string): ActPlan {
 
 /**
  * A to-do's plan with only what the reading may say: its title and when it
- * is due. Who it is for is set from the mentions afterwards; a mentioned
- * role is named here so the draft resolves it as the task form would, and
- * "someone" makes it one task up for grabs rather than one each.
+ * is due. Who it is for is never the reading's: {@link taskWhoOf} sets it.
  */
-export function taskFromTheMessage(
-  plan: ActPlan,
-  message: string,
-  mentioned: readonly MentionedEntry[],
-): ActPlan {
+export function taskFromTheMessage(plan: ActPlan): ActPlan {
   return {
     ...plan,
     action: 'create_task',
@@ -698,14 +710,7 @@ export function taskFromTheMessage(
     details: null,
     location: null,
     repeats: null,
-    task: {
-      for_set: mentioned[0]?.name ?? null,
-      who_does: SOMEONE_SAID.test(message) ? 'one' : 'each',
-      points: null,
-      proof: null,
-      steps: [],
-      from: null,
-    },
+    task: null,
   };
 }
 
@@ -716,27 +721,66 @@ const SOMEONE_SAID = /\b(?:someone|somebody|anyone|any one|a volunteer)\b/i;
 const BROAD_MENTIONS = new Set(['here', 'channel', 'everyone', 'all']);
 
 /**
- * Who a to-do is for, by the message's members as the send resolved them
- * (`ChatMessage.mentions`): when it mentions no role and no one broadly,
- * every member it mentions but its sender. Null leaves the draft's answer:
- * the mentioned role, or "Who?" for the member to pick on the card.
+ * Who a to-do is for, from the message's own `@`-tokens (#6301), or null
+ * for "Who?" on the card:
+ *
+ * - One role, tier or group, and nobody else: that set's, by its id. One
+ *   task up for grabs when the message says "someone", else one each.
+ * - Only members: every member the send resolved (`ChatMessage.mentions`)
+ *   but the sender; one claims it when it says "someone". Not on a reply,
+ *   whose mentions also hold the quoted author's ping, which no token names.
+ * - Two sets, a set and people, `@here`-like mentions, or none: "Who?".
  */
-export function taskWhoFromMentions(
+export function taskWhoOf(
   message: ChatMessage,
   senderId: string,
-  mentioned: readonly MentionedEntry[],
+  options: AudienceOptions,
 ): TaskWho | null {
-  if (mentioned.length > 0) return null;
-  const tokens = extractMentionTokens(message.content ?? '');
+  const content = message.content ?? '';
+  const sets: { name: string; target: TaskWhoTarget }[] = [
+    ...options.tiers.map((tier) => ({
+      name: tier.name,
+      target: { kind: 'tier' as const, id: tier.id },
+    })),
+    ...[
+      ...options.tiers.flatMap((tier) => tier.roles),
+      ...options.untiered,
+    ].map((role) => ({
+      name: role.name,
+      target: { kind: 'role' as const, id: role.id },
+    })),
+    ...options.groups.map((group) => ({
+      name: group.name,
+      target: { kind: 'group' as const, id: group.id },
+    })),
+  ];
+  const spaced = sets
+    .map((set) => set.name)
+    .filter((name) => /\s/.test(name))
+    .sort((a, b) => b.length - a.length);
+  const tokens = extractMentionTokens(content, { names: spaced });
   if (tokens.some((token) => BROAD_MENTIONS.has(token.toLowerCase()))) {
     return null;
   }
+  const kind = SOMEONE_SAID.test(content) ? 'someone' : 'each';
+  const named = tokens.map((token) =>
+    sets.filter((set) => set.name.toLowerCase() === token.toLowerCase()),
+  );
+  // A name two sets share is neither: the sender picks.
+  if (named.some((matches) => matches.length > 1)) return null;
+  const found = named.flat();
+  if (found.length > 0) {
+    return found.length === 1 && tokens.length === 1
+      ? { kind, target: found[0].target }
+      : null;
+  }
+  if (message.reply_to_id) return null;
   const people = [...new Set(message.mentions ?? [])]
     .filter((id) => id !== senderId)
     .slice(0, TASK_PEOPLE_MAX);
   if (people.length === 0) return null;
   if (people.length === 1) return { kind: 'person', userId: people[0] };
-  return { kind: 'each', target: { kind: 'people', userIds: people } };
+  return { kind, target: { kind: 'people', userIds: people } };
 }
 
 /** Words that say a gathering happens again. */
