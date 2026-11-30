@@ -961,6 +961,13 @@ export class MentionRoleDto {
   })
   kind: 'role' | 'tier' | 'group';
 
+  @ApiPropertyOptional({
+    enum: ['pledge_class', 'class_year', 'major'],
+    description:
+      'A group\'s kind (#6317), which the picker names it by ("Pledge class", "Class year", "Major"). Absent on a role or tier.',
+  })
+  group_kind?: 'pledge_class' | 'class_year' | 'major';
+
   @ApiProperty({ description: 'The name; the picker inserts it folded.' })
   name: string;
 
@@ -1181,7 +1188,7 @@ export class SetChapterChatLevelDto {
   @ApiProperty({
     enum: CHAT_CHAPTER_LEVELS,
     description:
-      'all = each channel at its own default; mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.',
+      'every = "Every message": every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel\'s default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.',
   })
   @IsIn(CHAT_CHAPTER_LEVELS)
   level: ChatChapterLevel;

@@ -440,6 +440,7 @@ describe("DashboardShell", () => {
         "Calendar",
         "Resources",
         "Directory",
+        "Photos",
         "More",
       ]);
     });

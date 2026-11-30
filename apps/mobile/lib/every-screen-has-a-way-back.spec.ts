@@ -1,10 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  ROUTES_AHEAD_OF_THEIR_SCREENS,
-  SCREENLESS_ROUTES,
-} from "./screenless-routes";
+import { SCREENLESS_ROUTES } from "./screenless-routes";
 
 /**
  * Every pushed screen has a visible way back (rulebook § 8, Paul 2026-11-20:
@@ -55,21 +52,6 @@ describe("every pushed phone screen has a way back", () => {
     const source = readFileSync(path.join(APP, `${name}.tsx`), "utf8");
     expect(source).not.toMatch(/\bScreenShell\b/);
   });
-
-  // A route registered ahead of its screen draws nothing and imports no
-  // component, so the day its screen fills the file in, this fails until the
-  // exemption is removed and the screen passes the checks below.
-  it.each([...ROUTES_AHEAD_OF_THEIR_SCREENS])(
-    "%s is still only a placeholder",
-    (name) => {
-      expect(name in SCREENLESS_ROUTES).toBe(true);
-      const code = readFileSync(path.join(APP, `${name}.tsx`), "utf8")
-        .replace(/\/\*[\s\S]*?\*\//g, "")
-        .replace(/\/\/.*$/gm, "");
-      expect(code).not.toMatch(/<[A-Za-z]/);
-      expect(code).not.toMatch(/from "@\/components\//);
-    },
-  );
 
   it.each(SCREENS)("%s draws a back row or a close", (name) => {
     const source = readFileSync(path.join(APP, `${name}.tsx`), "utf8");

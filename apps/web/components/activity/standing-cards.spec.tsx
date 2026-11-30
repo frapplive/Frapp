@@ -133,7 +133,7 @@ describe("StandingCards: This semester (#4766)", () => {
     mockStanding.mockReturnValue({
       isPending: false,
       data: {
-        points: { total: 42, rank: 5, ranked: 58, goal: null },
+        points: { total: 42, rank: 5, tied: 1, ranked: 58, goal: null },
         required_events: { required: 8, attended: 6, excused: 1 },
         service: null,
         study: null,
@@ -174,7 +174,7 @@ describe("StandingCards: This semester (#4766)", () => {
     mockStanding.mockReturnValue({
       isPending: false,
       data: {
-        points: { total: 160, rank: 1, ranked: 58, goal: 150 },
+        points: { total: 160, rank: 1, tied: 1, ranked: 58, goal: 150 },
         required_events: { required: 8, attended: 6, excused: 0 },
         service: null,
         study: null,
@@ -199,7 +199,7 @@ describe("StandingCards: This semester (#4766)", () => {
     mockStanding.mockReturnValue({
       isPending: false,
       data: {
-        points: { total: 42, rank: 5, ranked: 58, goal: 60 },
+        points: { total: 42, rank: 5, tied: 1, ranked: 58, goal: 60 },
         required_events: { required: 8, attended: 6, excused: 0 },
         service: {
           approved_minutes: 270,
@@ -227,7 +227,7 @@ describe("StandingCards: This semester (#4766)", () => {
     mockStanding.mockReturnValue({
       isPending: false,
       data: {
-        points: { total: 0, rank: null, ranked: 0, goal: null },
+        points: { total: 0, rank: null, tied: 0, ranked: 0, goal: null },
         required_events: { required: 0, attended: 0, excused: 0 },
         service: {
           approved_minutes: 0,

@@ -126,7 +126,11 @@ import {
   matchLocalPhotos,
   rememberLocalPhotos,
 } from "./local-photos";
-import { useFrappClient, withChatRecordRefresh } from "@repo/hooks";
+import {
+  askChatHint,
+  useFrappClient,
+  withChatRecordRefresh,
+} from "@repo/hooks";
 import { dismissDeletedMessagePushes } from "@/lib/notifications/push";
 
 import { getSupabaseClient } from "@/lib/supabase";
@@ -879,7 +883,11 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         attachmentCount: pending.keys.length,
         keepDraft: options?.retry === true,
       })
-        .then(() => settlePendingPhotoSend(clientMessageId))
+        .then((result) => {
+          // A send confirmed live may have a hint for its sender (#6299).
+          if (result.sent) void askChatHint(apiClient, result.sent);
+          settlePendingPhotoSend(clientMessageId);
+        })
         .catch((error: unknown) => {
           // A failed upload leaves the row failed in its channel, and this
           // entry for Retry. Anything else is a failed enqueue, which took the
@@ -896,7 +904,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
           }
         });
     },
-    [ctx, settlePendingPhotoSend],
+    [apiClient, ctx, settlePendingPhotoSend],
   );
 
   const send = useCallback(
@@ -1001,7 +1009,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       }
       setSendError(null);
       try {
-        await sendMessage(ctx, {
+        const result = await sendMessage(ctx, {
           channelId,
           content: body,
           replyToId: options?.replyToId ?? null,
@@ -1012,6 +1020,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
               ? staged.map((photo) => photo.attachment!)
               : undefined,
         });
+        // A send confirmed live may have a hint for its sender (#6299).
+        if (result.sent) void askChatHint(apiClient, result.sent);
         for (const photo of staged) {
           photoJobsRef.current.delete(photo.key);
           latestPhotoRef.current.delete(photo.key);
@@ -1063,7 +1073,15 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       }
       return queued;
     },
-    [photos, cancelDraftTimer, channelId, ctx, drafts, runPendingPhotoSend],
+    [
+      apiClient,
+      photos,
+      cancelDraftTimer,
+      channelId,
+      ctx,
+      drafts,
+      runPendingPhotoSend,
+    ],
   );
   const sendInFlight = useCallback(() => sendingRef.current, []);
 

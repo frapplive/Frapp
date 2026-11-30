@@ -253,7 +253,7 @@ describe("Channel settings on the phone (#6031)", () => {
     act(() => (access().onChange as (v: unknown) => void)([]));
     await act(async () => (access().onDismiss as () => Promise<void>)());
     expect(h.update).not.toHaveBeenCalled();
-    expect(screenText(tree)).toContain(copy.accessIncomplete);
+    expect(screenText(tree)).toContain(copy.accessIncomplete("tier or role"));
 
     act(() => (access().onChange as (v: unknown) => void)(["tier:exec"]));
     await act(async () => (access().onDismiss as () => Promise<void>)());

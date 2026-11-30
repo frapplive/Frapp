@@ -30,7 +30,7 @@ export class ChatHintEventDto {
 export class ChatHintResponseDto {
   @ApiProperty({
     description:
-      '`proposed` (an event card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know.',
+      '`proposed` (an event or task card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know.',
   })
   status: string;
 
@@ -43,9 +43,18 @@ export class ChatHintResponseDto {
   suggestion: AiSuggestionDto | null;
 
   @ApiProperty({
+    type: AiSuggestionDto,
+    nullable: true,
+    description:
+      'When `proposed` and the chapter has met weekly under this name with no series: a second card, the same meeting repeating weekly. Only the caller can open it. Accepting either card leaves the other for the caller to dismiss; the clients dismiss it.',
+  })
+  weekly_suggestion: AiSuggestionDto | null;
+
+  @ApiProperty({
     type: ChatHintEventDto,
     nullable: true,
-    description: 'The event already on the calendar, when `on_calendar`.',
+    description:
+      'The event already on the calendar, when `on_calendar`: near the time the message names, or of the same name on that day at another time.',
   })
   event: ChatHintEventDto | null;
 
@@ -55,16 +64,25 @@ export class ChatHintResponseDto {
         return {
           status: 'proposed',
           suggestion: AiSuggestionDto.from(result.suggestion),
+          weekly_suggestion: result.weekly
+            ? AiSuggestionDto.from(result.weekly)
+            : null,
           event: null,
         };
       case 'on_calendar':
         return {
           status: 'on_calendar',
           suggestion: null,
+          weekly_suggestion: null,
           event: { ...result.event },
         };
       default:
-        return { status: 'none', suggestion: null, event: null };
+        return {
+          status: 'none',
+          suggestion: null,
+          weekly_suggestion: null,
+          event: null,
+        };
     }
   }
 }

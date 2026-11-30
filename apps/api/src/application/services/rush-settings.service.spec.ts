@@ -65,7 +65,6 @@ describe('RushSettingsService', () => {
           stale_days: 7,
           bid_expiry_days: 7,
           new_member_role_id: null,
-          contacts_group_id: null,
           contacts_role_id: null,
           card_channel_id: null,
           ...row,

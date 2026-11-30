@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
-import type { IChapterGroupRepository } from '#domain/repositories/chapter-group.repository.interface';
+import type {
+  ChapterGroupChanges,
+  IChapterGroupRepository,
+} from '#domain/repositories/chapter-group.repository.interface';
 import type {
   ChapterGroup,
   ChapterGroupMembership,
@@ -27,9 +30,8 @@ const MEMBERSHIP_PAGE = 1000;
 
 /**
  * `chapter_groups` and who is in each (#4076): pledge classes, class years
- * and majors. Every read leaves manual groups out (#6290): migration
- * `20261130024358_remove_manual_groups.sql` deletes them, and one an older
- * API makes before this API ships is never served, resolved or granted.
+ * and majors. Manual groups were removed (#6290), and the database refuses
+ * the kind since `20261130163446_remove_manual_group_schema.sql`.
  */
 @Injectable()
 export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
@@ -43,10 +45,25 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
       .from('chapter_groups')
       .select('*')
       .eq('chapter_id', chapterId)
-      .neq('kind', 'manual')
       .order('created_at', { ascending: true });
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
+  }
+
+  async update(
+    id: string,
+    chapterId: string,
+    changes: ChapterGroupChanges,
+  ): Promise<ChapterGroup | null> {
+    const { data, error } = await this.supabase
+      .from('chapter_groups')
+      .update(changes)
+      .eq('id', id)
+      .eq('chapter_id', chapterId)
+      .select()
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
   }
 
   async findById(id: string, chapterId: string): Promise<ChapterGroup | null> {
@@ -55,7 +72,6 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
       .select('*')
       .eq('id', id)
       .eq('chapter_id', chapterId)
-      .neq('kind', 'manual')
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
     return data;
@@ -71,8 +87,7 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
   private findMembershipsQuery(
     chapterId: string,
   ): Promise<ChapterGroupMembership[]> {
-    // Paged: the view has a row per member per automatic group plus every
-    // manual pick, past PostgREST's `max_rows` in a chapter of a few hundred,
+    // Paged: the view has a row per member per group, past PostgREST's `max_rows` in a chapter of a few hundred,
     // and a short read would drop members from a group's list without error.
     // (group_id, user_id) is unique in the view, so the order is total.
     return fetchAllPages(
@@ -81,7 +96,6 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
           .from('chapter_group_memberships')
           .select('chapter_id, group_id, user_id, kind')
           .eq('chapter_id', chapterId)
-          .neq('kind', 'manual')
           .order('group_id', { ascending: true })
           .order('user_id', { ascending: true })
           .range(from, to),
@@ -97,7 +111,6 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
           .select('user_id')
           .eq('chapter_id', chapterId)
           .eq('group_id', groupId)
-          .neq('kind', 'manual')
           .order('user_id', { ascending: true })
           .range(from, to),
       { pageSize: MEMBERSHIP_PAGE },

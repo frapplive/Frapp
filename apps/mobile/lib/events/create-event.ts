@@ -10,6 +10,7 @@ import {
   parseCheckInOpens,
   attendanceToWire,
   othersInvitedForCreate,
+  peopleForCreate,
   emptyAttendanceDraft,
   eventRequiresAnyone,
   noRepeatDraft,
@@ -403,6 +404,9 @@ export interface ValidatedNewEvent {
   required_role_ids?: string[];
   optional_role_ids?: string[];
   excluded_role_ids?: string[];
+  required_user_ids?: string[];
+  optional_user_ids?: string[];
+  excluded_user_ids?: string[];
   recurrence_rule?: string;
   check_in_opens_minutes?: number;
   event_type_id?: string;
@@ -534,6 +538,7 @@ export function validateNewEvent(
   if (wire.excluded_role_ids.length > 0) {
     body.excluded_role_ids = wire.excluded_role_ids;
   }
+  Object.assign(body, peopleForCreate(wire));
   if (repeat.ok && repeat.rule) body.recurrence_rule = repeat.rule;
   // Sent only when one is picked, so a plain event still creates against an
   // API that predates types.

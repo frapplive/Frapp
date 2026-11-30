@@ -356,7 +356,7 @@ export function memberRoleChips(inputs: {
 }
 
 /**
- * How many chips a profile's roles or groups row shows before it folds the
+ * How many chips a profile's Roles or About row shows before it folds the
  * rest behind "+N more" (Shawn, 2026-11-20, #5783: a member holding a
  * position, a floor, a tree and majors had a wall of chips). Discord's
  * profile lists every role; this keeps the top three, in rank order, and
@@ -377,7 +377,7 @@ export type ChipCut<T> = {
 };
 
 /**
- * The cut one roles or groups row makes, the same on web and phone. Chips
+ * The cut one Roles or About row makes, the same on web and phone. Chips
  * arrive in their order (`memberRoleChips` ranks them), so the first three
  * are the member's highest. A row that would fold away only one chip shows
  * it instead: "+1 more" takes about the room of the chip it hides.

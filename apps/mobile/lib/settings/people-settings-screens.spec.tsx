@@ -8,6 +8,7 @@ import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import {
   createFieldBody,
   MEMBER_FIELDS_COPY,
+  CLASS_MENTION_COPY,
   PLEDGE_CLASS_SETTINGS_COPY,
 } from "@repo/validation";
 import { FrappThemeProvider } from "@/lib/theme";
@@ -38,6 +39,8 @@ const h = vi.hoisted(() => ({
   reorderClasses: vi.fn<(ids: string[]) => Promise<unknown>>(),
   assignClasses: vi.fn<(body: unknown) => Promise<unknown>>(),
   renameClass: vi.fn<(body: unknown) => Promise<unknown>>(),
+  groups: [] as Record<string, unknown>[],
+  setMentionable: vi.fn<(body: unknown) => Promise<unknown>>(),
   sheets: new Map<string, Sheet>(),
 }));
 
@@ -95,6 +98,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useCreatePledgeClass: () => mutation(vi.fn()),
   useRenamePledgeClass: () => mutation(h.renameClass),
   useAssignPledgeClasses: () => mutation(h.assignClasses),
+  useGroups: () => ok(h.groups),
+  useSetGroupMentionable: () => mutation(h.setMentionable),
 }));
 
 vi.mock("@/lib/tenant-kind", async (importOriginal) => ({
@@ -223,6 +228,7 @@ beforeEach(() => {
       options: null,
     }),
   ];
+  h.groups = [];
   h.classes = [
     { id: "c-alpha", name: "Alpha", sort: 0 },
     { id: "c-beta", name: "Beta", sort: 1 },
@@ -434,6 +440,38 @@ describe("the pledge class list (#6029)", () => {
     await act(async () => menu.actions[0]!.run());
     expect(h.reorderClasses).toHaveBeenCalledWith(["c-beta", "c-alpha"]);
   });
+
+  // #6317: class years and majors keep their @mention switch, in web's words.
+  it("lists class years and majors with their @mention switches, never called a group", async () => {
+    h.groups = [
+      {
+        id: "g-2027",
+        name: "Class of 2027",
+        kind: "class_year",
+        mentionable: true,
+        member_ids: ["u-ann"],
+      },
+      {
+        id: "g-econ",
+        name: "Economics",
+        kind: "major",
+        mentionable: false,
+        member_ids: ["u-bo"],
+      },
+    ];
+    const tree = render(<PledgeClassesScreen />);
+    const text = screenText(tree);
+    expect(text).toContain(CLASS_MENTION_COPY.classYearsHeading);
+    expect(text).toContain(CLASS_MENTION_COPY.majorsHeading);
+    expect(text).not.toMatch(/group/i);
+    const econ = toggle(tree, CLASS_MENTION_COPY.switchLabel("Economics"));
+    expect(econ.props.value).toBe(false);
+    await act(async () => econ.props.onValueChange(true));
+    expect(h.setMentionable).toHaveBeenCalledWith({
+      id: "g-econ",
+      mentionable: true,
+    });
+  });
 });
 
 describe("a pledge class's page (#6029)", () => {
@@ -472,6 +510,27 @@ describe("a pledge class's page (#6029)", () => {
     const text = screenText(tree);
     expect(text.split("Couldn't change Alpha").length - 1).toBe(1);
     expect(field(tree, "Name").props.error).toBeFalsy();
+  });
+
+  it("switches who can @mention the class, saved on the flip (#6317)", async () => {
+    h.groups = [
+      {
+        id: "g-alpha",
+        name: "Alpha",
+        kind: "pledge_class",
+        pledge_class_id: "c-alpha",
+        mentionable: true,
+        member_ids: ["u-ann"],
+      },
+    ];
+    const tree = render(<PledgeClassScreen />);
+    const pin = toggle(tree, CLASS_MENTION_COPY.pledgeClass);
+    expect(pin.props.value).toBe(true);
+    await act(async () => pin.props.onValueChange(false));
+    expect(h.setMentionable).toHaveBeenCalledWith({
+      id: "g-alpha",
+      mentionable: false,
+    });
   });
 
   it("says web's words when the class is gone", () => {

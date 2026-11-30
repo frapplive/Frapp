@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
 import type { AttachmentPhoto } from "@repo/chat-core/types";
 import { formatBytes } from "@repo/formatting";
@@ -13,6 +13,7 @@ import {
 import { FOCUS_RING } from "@/components/ui/focus";
 import { cn } from "@/lib/utils";
 import { thumbhashPlaceholderUrl } from "@/lib/chat/photo-preview";
+import { blurStyle, storedSize, usePhotoSource } from "@/lib/photo-image";
 
 interface MessageAttachmentsProps {
   channelId: string;
@@ -241,16 +242,6 @@ const TRANSPARENT_PIXEL =
 /** The tallest a photo draws in the thread, `max-h-64`. */
 const PHOTO_MAX_HEIGHT = 256;
 
-/** A photo's stored size, when it gives the shape; a lone edge doesn't. */
-function storedSize(
-  width: number | null | undefined,
-  height: number | null | undefined,
-): { width: number; height: number } | null {
-  return width != null && height != null && width > 0 && height > 0
-    ? { width, height }
-    : null;
-}
-
 /**
  * A sized photo's box: as wide as the photo at the 256px height cap, never
  * wider than the column (`max-w-full`), its height from the aspect ratio.
@@ -266,13 +257,6 @@ function photoBoxStyle({
     aspectRatio: `${width} / ${height}`,
     width: `${Math.min(width, (PHOTO_MAX_HEIGHT * width) / height)}px`,
   };
-}
-
-/** The ThumbHash blur behind a photo until it paints. */
-function blurStyle(placeholder: string | null): CSSProperties {
-  return placeholder
-    ? { backgroundImage: `url("${placeholder}")`, backgroundSize: "100% 100%" }
-    : {};
 }
 
 /**
@@ -361,15 +345,11 @@ function PendingAttachments({
  * filled with its ThumbHash blur until it paints.
  */
 function AttachmentImage({ attachment }: { attachment: MessageAttachment }) {
-  const [previewFailed, setPreviewFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const src =
-    !previewFailed && attachment.preview_url
-      ? attachment.preview_url
-      : attachment.download_url;
-  const placeholder = loaded
-    ? null
-    : thumbhashPlaceholderUrl(attachment.thumbhash);
+  const { src, placeholder, onLoad, onError } = usePhotoSource({
+    previewUrl: attachment.preview_url,
+    url: attachment.download_url,
+    thumbhash: attachment.thumbhash,
+  });
   const size = storedSize(attachment.width, attachment.height);
   return (
     /* A plain <img>, not next/image. The src is a per-request signed Storage
@@ -386,10 +366,8 @@ function AttachmentImage({ attachment }: { attachment: MessageAttachment }) {
       // than the column, its height from the aspect ratio.
       width={size?.width}
       height={size?.height}
-      onLoad={() => setLoaded(true)}
-      onError={() => {
-        if (src !== attachment.download_url) setPreviewFailed(true);
-      }}
+      onLoad={onLoad}
+      onError={onError}
       className={cn("block max-h-64 max-w-full", size && "h-auto")}
       style={{
         ...(size ? photoBoxStyle(size) : {}),

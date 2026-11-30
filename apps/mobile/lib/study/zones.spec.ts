@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  findZone,
-  graceWindowCopy,
-  selectActiveZones,
-  zoneRewardCopy,
-} from "./zones";
+import { findZone, selectActiveZones, zoneRewardCopy } from "./zones";
 
 function zone(overrides: Record<string, unknown> = {}) {
   return {
@@ -82,19 +77,6 @@ describe("findZone", () => {
     expect(findZone(zones, "gf-1")?.name).toBe("Folsom Library");
     expect(findZone(zones, null)).toBeNull();
     expect(findZone(zones, "gf-missing")).toBeNull();
-  });
-});
-
-describe("graceWindowCopy", () => {
-  it("uses the zone's own window, not the drawn five", () => {
-    const [tenMinutes] = selectActiveZones([zone({ pause_grace_minutes: 10 })]);
-    expect(graceWindowCopy(tenMinutes!)).toBe(
-      "Leaving the zone pauses with a 10-minute grace window.",
-    );
-  });
-
-  it("falls back to the server default when no zone is selected", () => {
-    expect(graceWindowCopy(null)).toContain("5-minute grace window");
   });
 });
 

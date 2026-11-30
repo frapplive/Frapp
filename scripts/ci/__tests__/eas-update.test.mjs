@@ -244,15 +244,18 @@ test("the staging runtime moves with the app's own native source (#6024)", () =>
 
 test("listNativeSources lists only what git tracks under the native source dirs", () => {
   const { git, calls } = fakeGit({
-    "ls-files -z -- apps/mobile/targets": {
-      stdout: "apps/mobile/targets/notification-service/Info.plist\0apps/mobile/targets/notification-service/NotificationService.swift\0",
+    "ls-files -z -- apps/mobile/targets apps/mobile/modules": {
+      stdout:
+        "apps/mobile/targets/notification-service/Info.plist\0apps/mobile/targets/notification-service/NotificationService.swift\0" +
+        "apps/mobile/modules/test-lab/android/src/main/java/live/frapp/testlab/FrappTestLabModule.kt\0",
     },
   });
   assert.deepEqual(listNativeSources({ git }), [
     "apps/mobile/targets/notification-service/Info.plist",
     "apps/mobile/targets/notification-service/NotificationService.swift",
+    "apps/mobile/modules/test-lab/android/src/main/java/live/frapp/testlab/FrappTestLabModule.kt",
   ]);
-  assert.deepEqual(calls, ["ls-files -z -- apps/mobile/targets"]);
+  assert.deepEqual(calls, ["ls-files -z -- apps/mobile/targets apps/mobile/modules"]);
   const failing = fakeGit({ "ls-files": { status: 128, stderr: "not a git repository" } });
   assert.throws(() => listNativeSources({ git: failing.git }), /not a git repository/);
 });

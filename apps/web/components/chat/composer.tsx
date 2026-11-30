@@ -54,6 +54,7 @@ import { useRequestChatUploadUrl, useUploadSignedUrl } from "@repo/hooks";
 import * as Sentry from "@sentry/nextjs";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { describeChatPhoto } from "@/lib/chat/photo-preview";
+import { putPhotoWithPreview } from "@/lib/photo-upload";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 // Imported, never restated. A structural copy of this shape is assignable even
@@ -1432,28 +1433,16 @@ export function Composer({
           },
         });
         const { signedUrl, storagePath } = readSignedUpload(signed);
-        const previewTicket = described.preview
-          ? readPreviewUpload(signed)
-          : null;
         // Both PUTs at once; a preview that fails is left out of the claim,
         // and readers draw the original.
-        const [, previewStoragePath] = await Promise.all([
-          uploadSignedUrl.mutateAsync({ signedUrl, file, contentType }),
-          previewTicket && described.preview
-            ? uploadSignedUrl
-                .mutateAsync({
-                  signedUrl: previewTicket.signedUrl,
-                  file: new File([described.preview], "preview.jpg", {
-                    type: "image/jpeg",
-                  }),
-                  contentType: "image/jpeg",
-                })
-                .then(
-                  () => previewTicket.storagePath,
-                  () => null,
-                )
-            : null,
-        ]);
+        const previewStoragePath = await putPhotoWithPreview({
+          put: uploadSignedUrl.mutateAsync,
+          signedUrl,
+          file,
+          contentType,
+          previewTicket: described.preview ? readPreviewUpload(signed) : null,
+          preview: described.preview,
+        });
         if (cancelledUploadsRef.current.has(key)) return;
         if (previewUrl) {
           setPreviews((current) =>

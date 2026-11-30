@@ -144,7 +144,7 @@ describe('chapter_roles (#5853)', () => {
       await tool.run(tool.input.parse({ for_card: 'task' }), askerContext()),
     ).join('\n');
     expect(text).toContain(
-      'Groups, classes and class years: Fall 2025 (6 members)',
+      'Pledge classes and class years: Fall 2025 (6 members)',
     );
     expect(options).toHaveBeenCalledWith('chapter-a', {
       groups: true,

@@ -17,12 +17,12 @@
  * browser, and only a link carrying the same value is accepted
  * (`createAuthLinkGate`).
  *
- * The scheme is `frapp-desktop`, not the phone's `frapp`, so the two apps
- * never claim each other's links. The web app builds the same link in
+ * The scheme is the build's own (`variant.ts`): `frapp-desktop` for Frapp and
+ * `frapp-desktop-staging` for Frapp Staging, and neither is the phone's
+ * `frapp`, so no two apps claim each other's links. The web app builds the
+ * same link, choosing the scheme by which environment it is, in
  * `apps/web/lib/desktop/bridge.ts`; a spec on each side pins its shape.
  */
-
-export const AUTH_LINK_SCHEME = "frapp-desktop";
 
 /** How long after the browser opens a returning link is still accepted. */
 export const AUTH_LINK_WINDOW_MS = 10 * 60 * 1000;
@@ -44,11 +44,11 @@ export type AuthLink = {
 
 /**
  * A returning sign-in link, or `null` for anything else. Only
- * `frapp-desktop://auth/callback` with a code and a flow is a sign-in: any
+ * `<scheme>://auth/callback` with a code and a flow is a sign-in: any
  * other host, path or shape is ignored, so a link on a web page can't steer
  * the window anywhere but the app's own callback route.
  */
-export function parseAuthLink(link: unknown, appOrigin: string): AuthLink | null {
+export function parseAuthLink(link: unknown, appOrigin: string, scheme: string): AuthLink | null {
   if (typeof link !== "string" || link.length > MAX_LINK_LENGTH) return null;
   let url: URL;
   try {
@@ -56,7 +56,7 @@ export function parseAuthLink(link: unknown, appOrigin: string): AuthLink | null
   } catch {
     return null;
   }
-  if (url.protocol !== `${AUTH_LINK_SCHEME}:`) return null;
+  if (url.protocol !== `${scheme}:`) return null;
   if (url.hostname !== "auth" || url.pathname !== "/callback") return null;
   if (url.username !== "" || url.password !== "" || url.port !== "") return null;
   const code = url.searchParams.get("code");
@@ -98,7 +98,10 @@ export function readAuthFlow(authorizeUrl: string, appOrigin: string): string | 
  * older browser tab, a page guessing at the scheme) is ignored and leaves the
  * expected one in place; the expected link is taken once.
  */
-export function createAuthLinkGate(now: () => number = Date.now): {
+export function createAuthLinkGate(
+  scheme: string,
+  now: () => number = Date.now,
+): {
   /** Expect the sign-in this `authorize` address starts. False if it isn't ours. */
   arm(authorizeUrl: string, appOrigin: string): boolean;
   /** The page to load for this link, or `null` to ignore it. */
@@ -118,7 +121,7 @@ export function createAuthLinkGate(now: () => number = Date.now): {
         expected = null;
         return null;
       }
-      const parsed = parseAuthLink(link, appOrigin);
+      const parsed = parseAuthLink(link, appOrigin, scheme);
       if (parsed === null || parsed.flow !== expected.flow) return null;
       expected = null;
       return parsed.target;
@@ -131,6 +134,6 @@ export function createAuthLinkGate(now: () => number = Date.now): {
  * link by starting the app again with it as an argument; the running app
  * receives those arguments through `second-instance`.
  */
-export function findAuthLink(argv: readonly string[]): string | null {
-  return argv.find((arg) => arg.startsWith(`${AUTH_LINK_SCHEME}://`)) ?? null;
+export function findAuthLink(argv: readonly string[], scheme: string): string | null {
+  return argv.find((arg) => arg.startsWith(`${scheme}://`)) ?? null;
 }

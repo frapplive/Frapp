@@ -962,15 +962,15 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
 A member sends a chat message that names a gathering at a day and time ("@Cabinet reminder we meet tomorrow at 9pm"), and Frapp shows that member alone a quiet line under it: the event is not on the calendar, so here is one to make, or it already is.
 Nothing is made until they confirm.
 Paul, 2026-11-30 ([#6296](https://github.com/frapplive/Frapp/issues/6296)): "That's like the number one thing we want in this app."
-The API is #6298; the line on web and the phone, series and to-dos follow in #6299, #6300 and #6301.
+The API is #6298 and the line on web and the phone #6299; series is #6300 and to-dos #6301.
 Comparable: Gmail and Apple Mail finding an event in a message and offering Add to calendar, iMessage's underlined dates, Teams and Outlook's suggested meetings, Slack's lines only the sender can see.
 
 - **Who gets one.**
-  The message's sender, and nobody else, when they hold `ai:use` (and `members:view`, as every member does, since a card names people), have Frapp Intelligence on, are in a chapter whose president has Ask on, and could make the event by hand (`events:create` and the Events module).
+  The message's sender, and nobody else, when they hold `ai:use` (and `members:view`, as every member does, since a card names people), have Frapp Intelligence on, are in a chapter whose president has Ask on, and could make the event by hand (`events:create` and the Events module), or, for a to-do, the task (`tasks:manage` and the Tasks module, #6301).
   It needs no `ai:act`: the member did not ask Frapp to act, they sent a message, and a hint only offers what they could already do.
-  A member without the permission is offered nothing, and costs no model call.
+  A member without the permission is offered nothing, and costs no model call: an event is read for only when the message names a day or a time and the member could make one, a to-do only when the message asks someone to do something and the member could make a task, and a message that is neither for this member is never read.
 - **Which messages.**
-  A plain message or announcement the member sent in the last 10 minutes, not forwarded and not a GIF, of 1,000 characters or fewer, that names a day or a time.
+  A plain message or announcement the member sent in the last 10 minutes, not forwarded and not a GIF, of 1,000 characters or fewer, that names a day or a time or asks someone to do something.
   That last test is one shared gate (`chatHintGate` in `@repo/validation`), run by the client before it asks and by the server again before any model call, so most messages never reach the API and none reaches a model without passing it.
   The client asks once the send is confirmed (`POST /v1/ai/chat-hints` with the message's id); a message queued offline is not asked about.
   At most 20 a member an hour ([`README.md` § Per-route rate limits](README.md#per-route-rate-limits)); past that, no hint shows.
@@ -982,18 +982,41 @@ Comparable: Gmail and Apple Mail finding an event in a message and offering Add 
   A message that names no gathering, an event with no time, or an answer that is not an event is no hint.
 - **The calendar first.**
   An event the member can see within two hours of that start whose name is the same (or holds the other), whose name holds a mentioned role's, or that invites a mentioned role, is the same meeting: the hint says it is on the calendar and proposes nothing.
+  Failing that, a series' meeting of the same name (or one holding the other) on the same day in the member's zone, at another time and not yet over, is that meeting too (#6300): that week's meeting sits elsewhere. A one-time event, or one already over, is a different gathering. The hint names it at its own time ("Cabinet Meeting is on the calendar tomorrow at 7 PM"), and Open takes the member to it, where the event's own editor moves it.
+- **Series** (#6300).
+  A meeting that belongs to a series and has no meeting that day is offered as a one-time event of the series' name, copying the series' points and invitees as above; the event routes don't link a one-time event to a series, so it stands beside it.
+  When the chapter meets weekly under that name with no series (the last three events of that name, or one holding the other, before the proposed start fell a week apart, on its weekday in the member's zone, the last of them in the past 28 days, and none of that name repeats or belongs to a series), the hint offers a second card beside the first: the same meeting repeating weekly, with the event form's own Weekly rule.
+  The repeat comes from the chapter's records, never the reading, so the rule that a repeat is kept only when the message says one still holds; a message that says one gets it on its one card and no second.
+  The second card is keyed to the message as well (`chat-hint:<message id>:weekly`), so asking again returns both.
 - **A card only the sender can open.**
   The proposal is saved as Ask's are, as the member's own request, waiting a day, and keyed to the message, so a message is read once: asking again returns the same card, and once it is decided there is no hint left.
   The change log keeps none of its words, as for any card drawn from chat.
   It is never posted into chat and leaves no trace anyone else can see ([Suggestions](#suggestions)).
   Asking Frapp for something else leaves it waiting under its message, and Report this on it names the hint's reading as what made it.
   It is not counted as an officer's typed request in analytics (`ai-act-proposed`).
-  Confirming goes through the card's own accept, which checks `events:create` again at that moment.
+  Confirming goes through the card's own accept, which checks `events:create` (or `tasks:manage`) again at that moment.
+- **How it looks** (web and the phone alike, #6299).
+  One quiet line under the sender's own message, last under it: the event glyph, the fact ("No Cabinet Meeting on the calendar tomorrow at 9 PM", or "Cabinet Meeting is on the calendar tomorrow at 9 PM"), one action ("Make it an event", or "Open" for the event already there), "Make it weekly" after it when a weekly card is on offer, and a dismiss ([`components.md` § What rides the row](../ui/design-system/components.md#what-rides-the-row)).
+  "Make it an event" (or "Make it weekly") draws Ask's own event card in the line's place, with Create event, Edit and its ··· menu, and dismisses the card not picked, so the meeting can't be made twice from the member's requests; dismissing the line dismisses every card not yet opened.
+  The line lives on the device that sent, for that session: a reload, or the same member on another device, shows none, and the card waits among their own requests for the day.
+  Deleting or editing the message takes the line away.
+  A thread reply gets none yet.
+- **To-dos** (#6301).
+  A message that asks someone to do something ("@Jordan can you book the bus by Friday", "can someone grab cups") passes the same gate: a request ("can you", "please", "need someone", "don't forget to") aimed at a mention or "someone".
+  The reading may answer with a task, but only for a member who could make one by hand (`tasks:manage` and the Tasks module); a member who could make events but not tasks is never offered one, and the reading is not told it may answer with one.
+  Ask's `create_task` drafts it, from the reading's title and due date only.
+  Who it is for never comes from the reading, only from the message's own `@`-tokens: one mentioned role, tier or group, and nobody else, makes it that set's, by its id; otherwise every member the message mentions but its sender, as the send resolved its mentions (`chat_messages.mentions`), except on a reply, whose mentions also hold the quoted author's ping. Either way it is one task up for grabs when the message says "someone", else one each. Two sets, a set and people, a name two sets share, `@here`, `@channel`, `@everyone`, or no mention leaves "Who?" for the sender to pick on the card.
+  The line reads "To-do: Book the bus, due Friday" with the task glyph and "Make it a task", which draws Ask's own task card in its place.
+  There is no calendar check for a to-do, and no second card.
 - **What it costs.**
   The reading is Haiku, about 1,500 tokens in and 150 out, about $0.0002 a hint, inside the member's and the chapter's spend caps ([Pricing](#pricing)).
 
 > **Added 2026-11-30 (#6298, the building session's, Paul's to change).**
 > The choices here: a request after the send rather than a realtime event (the API has no per-user data topic, and the hint belongs on the device that sent); `ai:use` without `ai:act`; the 10-minute, 1,000-character and 20-an-hour limits; the two-hour window for the same meeting; and showing the chapter's event names to the reading.
+>
+> **Added 2026-11-30 (#6301, the building session's, Paul's to change).** What counts as a to-do in the gate; a task offered on `tasks:manage` without `ai:act`, like the event; who it is for read from the send's resolved mentions, never the reading; and a role mention making it that role's.
+>
+> **Added 2026-11-30 (#6300, the building session's, Paul's to change).** A same-name meeting the same day counts as the one meant; three weekly meetings in a row, the last within 28 days, make a weekly habit; and a meeting not on its series' day is a one-time event rather than a change to the series, since moving a series' meeting in one tap is `update_event` (#6100), not this.
 
 ### What Frapp AI can do to a task or an event
 

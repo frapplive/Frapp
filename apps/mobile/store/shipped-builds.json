@@ -226,6 +226,13 @@
       "build": "20",
       "sha": "2d929f322171ea72c33f44d467b8dc4a06513061",
       "recorded": "2026-11-24"
+    },
+    {
+      "platform": "android",
+      "version": "0.15.0",
+      "build": "21",
+      "sha": "fdab1ebf93521c548cc4e4badea1bb443392b048",
+      "recorded": "2026-11-30"
     }
   ],
   "dropped": [

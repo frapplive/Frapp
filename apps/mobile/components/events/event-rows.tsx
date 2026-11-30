@@ -1,5 +1,9 @@
 import { StyleSheet, Text, View } from "react-native";
-import { formatEventRowTime, formatPoints } from "@repo/formatting";
+import {
+  formatContinuingRowTime,
+  formatEventRowTime,
+  formatPoints,
+} from "@repo/formatting";
 import { useRequiredOfViewer } from "@repo/hooks";
 import {
   CHECK_IN_OPEN_LABEL,
@@ -45,8 +49,17 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * all-day or time-TBD event says so instead ("All day", "Time TBD", or a
  * span's days, #6098), never its stored midnights.
  */
-function clockOf(event: EventRow, now: Date): string | null {
-  return formatEventRowTime(event, now);
+function clockOf(
+  event: EventRow,
+  now: Date,
+  continuing = false,
+): string | null {
+  // Carried onto today from the day it started (#5879): since when, and
+  // until when, as web's row says it.
+  return (
+    (continuing ? formatContinuingRowTime(event, now) : null) ??
+    formatEventRowTime(event, now)
+  );
 }
 
 function accessibilityLabelOf(event: EventRow, cadence: string | null) {
@@ -108,6 +121,7 @@ export function EventRowFlat({
   event,
   cadence,
   now,
+  continuing = false,
   isFirst,
   onPress,
   menu = null,
@@ -115,6 +129,8 @@ export function EventRowFlat({
   event: EventRow;
   cadence: string | null;
   now: Date;
+  /** Listed under today while it runs on from an earlier day (#5879). */
+  continuing?: boolean;
   isFirst: boolean;
   onPress: () => void;
   /** The event's long-press menu (`useEventMenu`, #5492), or none. */
@@ -124,7 +140,7 @@ export function EventRowFlat({
   const styles = createEventRowStyles(tokens);
   const required = useRequiredOfViewer()(event.attendance);
   const meta = [
-    clockOf(event, now),
+    clockOf(event, now, continuing),
     event.location,
     // Points only where there is something to attend (#6098), as web's row.
     eventTakesAttendance(event) && event.point_value

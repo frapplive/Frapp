@@ -31,9 +31,9 @@ import {
 import type { ChapterDocument } from '#domain/entities/chapter-document.entity';
 import type { ChapterDriveLink } from '#domain/entities/chapter-drive-link.entity';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
+import { DOCUMENTS_BUCKET } from '#domain/constants/storage';
 import {
   ChapterDocumentService,
-  DOCUMENTS_BUCKET,
   normalizeFolderName,
 } from '../chapter-document.service';
 import {

@@ -39,6 +39,7 @@ import {
   type ItemMenuAction,
 } from "@/components/item-actions-menu";
 import { NameSheet } from "@/components/roles/name-sheet";
+import { ClassMentionLists } from "@/components/roles/class-mention";
 import { ErrorState, SkeletonRegion } from "@/components/state-block";
 import { usePledgeClassTerms } from "@/lib/directory/pledge-class";
 import { confirmAlert } from "@/lib/minutes/meetings-on";
@@ -54,12 +55,15 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * (`pledge-class.tsx`: name, members, order); a long press for Move up, Move
  * down and Delete, red and last, confirmed. Move up and down stand in for
  * web's drag (Paul, 2026-11-25: the phone has no shared drag list yet). The
- * last row adds one at the end, as the newest, through the name sheet Roles
- * and groups' Add tier uses.
+ * last row adds one at the end, as the newest, through the name sheet Roles'
+ * Add tier uses.
  *
  * Reads need `members:view`; every write needs `roles:manage`, as on web. A
  * viewer without it reads the list, with no add, no menu and no way into a
  * class's editor, and the footnote says who can change it.
+ *
+ * Under the classes, the chapter's class years and majors, each with its
+ * @mention switch (#6317, `ClassMentionLists`), as on web.
  */
 export default function PledgeClassesScreen() {
   const router = useRouter();
@@ -247,6 +251,8 @@ export default function PledgeClassesScreen() {
             {failure}
           </Text>
         ) : null}
+        {/* Class years and majors, with their ping switches (#6317). */}
+        <ClassMentionLists canManage={canManage} />
       </>
     );
   }

@@ -47,9 +47,16 @@ const ACTION_PHRASES: Readonly<Record<string, string>> = {
   role_tier_deleted: "removed a tier",
   role_tiers_reordered: "reordered the tiers",
   chapter_group_created: "added a group",
+  // A manual group's edit, before #6290 removed them; kept as it was so
+  // those rows still say what happened.
   chapter_group_updated: "edited a group",
   chapter_group_members_set: "changed who is in a group",
   chapter_group_deleted: "removed a group",
+  // A pledge class's, class year's or major's ping switch or color (#6317).
+  chapter_group_mention_updated:
+    "changed who can @mention a pledge class, class year or major",
+  chapter_group_color_updated:
+    "changed the color of a pledge class, class year or major",
   member_removed: "removed a member",
   member_profile_corrected: "edited a member's profile",
   // Chat timeouts (#6006).
@@ -84,6 +91,8 @@ const PHRASES_BEFORE_A_NAME: Readonly<Record<string, string>> = {
   member_timed_out: "timed out",
   member_timeout_lifted: "lifted the timeout on",
   presidency_transferred: "handed the presidency to",
+  chapter_group_mention_updated: "changed who can @mention",
+  chapter_group_color_updated: "changed the color of",
 };
 
 /**
@@ -125,7 +134,7 @@ export function chapterLogPhrase(
 export const CHAPTER_LOG_KINDS = [
   {
     value: "roles",
-    label: "Roles and groups",
+    label: "Roles",
     actions: [
       "role_created",
       "role_updated",
@@ -139,10 +148,16 @@ export const CHAPTER_LOG_KINDS = [
       "role_tier_updated",
       "role_tier_deleted",
       "role_tiers_reordered",
+      // Manual groups are gone (#6290); their old rows stay findable under
+      // Roles, the page that held them, rather than under "Any kind" only.
       "chapter_group_created",
       "chapter_group_updated",
       "chapter_group_members_set",
       "chapter_group_deleted",
+      // A pledge class's, class year's or major's ping or color (#6317),
+      // set from the Pledge class page under Roles.
+      "chapter_group_mention_updated",
+      "chapter_group_color_updated",
     ],
   },
   {
@@ -251,6 +266,12 @@ export function chapterLogSubject(
   const roleName = diff.role_name;
   if (typeof roleName === "string" && roleName.trim() !== "") {
     return roleName.trim();
+  }
+  // The pledge class, class year or major a ping or color change was about,
+  // as its writer recorded the name (#6317).
+  const groupName = diff.group_name;
+  if (typeof groupName === "string" && groupName.trim() !== "") {
+    return groupName.trim();
   }
   // A whole record added or removed: `{ role: { from: null, to: {...} } }`.
   for (const value of Object.values(diff)) {

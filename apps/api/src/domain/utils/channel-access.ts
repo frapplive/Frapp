@@ -11,7 +11,7 @@ import type { Role } from '../entities/role.entity';
  * database lookups (channel record, the caller's chapter membership, and what
  * the caller holds, which every channel needs) and feed them in here. Centralizing the rule prevents the layers from drifting apart,
  * which is how cross-tenant authorization holes appear. Its database twin is
- * `can_read_chat_channel` (last redefined in migration 20261121173330).
+ * `can_read_chat_channel` (last redefined in migration 20261130163446).
  *
  * Every chat route sits behind `members:view` (`ChatController`'s class
  * guard), and so does the twin, so the predicate requires it too (#5643):

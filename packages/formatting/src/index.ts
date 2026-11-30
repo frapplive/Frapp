@@ -18,6 +18,7 @@ export {
   /** @public See `formatLocaleDate`. */
   formatBareDate,
   formatBareDateMedium,
+  formatBareDateShort,
   parseBareDateLocalMidnight,
   parseBareDateLocalNoon,
   parseInstantOrBareLocalNoon,
@@ -57,6 +58,8 @@ export {
   type EventWhenFields,
   eventChipWords,
   eventDatedWord,
+  eventRunsIntoToday,
+  formatContinuingRowTime,
   formatEventDayTime,
   formatEventRelativeWhen,
   formatEventRowTime,

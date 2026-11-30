@@ -1588,7 +1588,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's chapter-wide chat level: all (each channel at its default) or mentions (Mentions and DMs only) */
+        /** The caller's chapter-wide chat level: every (Every message), all (each channel at its default) or mentions (Mentions and DMs only) */
         get: operations["ChatController_getChapterChatLevel_v1"];
         /** Set the caller's chapter-wide chat level */
         put: operations["ChatController_setChapterChatLevel_v1"];
@@ -4541,7 +4541,7 @@ export interface paths {
         delete: operations["ChapterGroupController_remove_v1"];
         options?: never;
         head?: never;
-        /** Gone (#6290): groups are made as roles now */
+        /** Switch whether anyone can @mention a pledge class, class year or major, or recolor it. A name change is Gone (#6290). */
         patch: operations["ChapterGroupController_update_v1"];
         trace?: never;
     };
@@ -7300,7 +7300,7 @@ export interface paths {
         put?: never;
         /**
          * A hint for a message the caller just sent
-         * @description Reads the caller’s own message, sent in the last few minutes, for an event it names, and checks the calendar. Answers `proposed` with a card only the caller can open, `on_calendar` with the event already there, or `none`. Nothing is made, and nothing is posted into chat. A message is read once: asking again returns the same card. A member who has not said yes to Frapp Intelligence, or whose chapter has Ask off, gets `none`.
+         * @description Reads the caller’s own message, sent in the last few minutes, for an event it names (checking the calendar) or a to-do it asks of someone. Answers `proposed` with a card only the caller can open, `on_calendar` with the event already there, or `none`. Nothing is made, and nothing is posted into chat. A message is read once: asking again returns the same card. A member who has not said yes to Frapp Intelligence, or whose chapter has Ask off, gets `none`.
          */
         post: operations["ChatHintController_hint_v1"];
         delete?: never;
@@ -7882,6 +7882,58 @@ export interface paths {
         get: operations["MeetingRecorderController_get_v1"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/meetings/{id}/minutes-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The uploaded minutes file, with links to open and save it, and whether the reader may change it. 404 when the reader may not read these minutes */
+        get: operations["MeetingMinutesFileController_get_v1"];
+        put?: never;
+        post?: never;
+        /** Remove the uploaded minutes file. For whoever may edit the minutes, or the member who uploaded it */
+        delete: operations["MeetingMinutesFileController_remove_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/meetings/{id}/minutes-file/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign an upload of a minutes file (a Documents type, up to 25 MB). Nothing is stored until `uploaded`. 403 or 404 unless the caller may edit the minutes */
+        post: operations["MeetingMinutesFileController_uploadUrl_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/meetings/{id}/minutes-file/uploaded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The file is in storage: make it the minutes’ uploaded file, replacing an earlier one. 400 when the upload is missing */
+        post: operations["MeetingMinutesFileController_uploaded_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9689,6 +9741,12 @@ export interface components {
             required_role_ids: string[] | null;
             optional_role_ids: string[] | null;
             excluded_role_ids: string[] | null;
+            /** @description Members required one by one (#6304); beats every role list. */
+            required_user_ids: string[];
+            /** @description Members invited, not required, one by one (#6304). */
+            optional_user_ids: string[];
+            /** @description Members left out one by one (#6304). */
+            excluded_user_ids: string[];
             /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
             others_invited: boolean | null;
             /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
@@ -9755,6 +9813,12 @@ export interface components {
             required_role_ids: string[] | null;
             optional_role_ids: string[] | null;
             excluded_role_ids: string[] | null;
+            /** @description Members required one by one (#6304); beats every role list. */
+            required_user_ids: string[];
+            /** @description Members invited, not required, one by one (#6304). */
+            optional_user_ids: string[];
+            /** @description Members left out one by one (#6304). */
+            excluded_user_ids: string[];
             /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
             others_invited: boolean | null;
             /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
@@ -9829,6 +9893,12 @@ export interface components {
             optional_role_ids?: string[];
             /** @description Roles not invited, each a role id or a tier as `tier:<role tier id>`: their holders do not see the event and cannot check in, unless another role of theirs is listed as required or optional. */
             excluded_role_ids?: string[];
+            /** @description Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, nobody is named. */
+            required_user_ids?: string[];
+            /** @description Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, nobody is named. */
+            optional_user_ids?: string[];
+            /** @description Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, nobody is named. */
+            excluded_user_ids?: string[];
             /** @description Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted on create, it is stored as null, which reads as true unless `required_role_ids` is non-empty: the older "only these roles" meaning, for a caller that predates this field. Omitted on update, it is left as stored. */
             others_invited?: boolean;
             notes?: string;
@@ -9891,6 +9961,12 @@ export interface components {
             required_role_ids: string[] | null;
             optional_role_ids: string[] | null;
             excluded_role_ids: string[] | null;
+            /** @description Members required one by one (#6304); beats every role list. */
+            required_user_ids: string[];
+            /** @description Members invited, not required, one by one (#6304). */
+            optional_user_ids: string[];
+            /** @description Members left out one by one (#6304). */
+            excluded_user_ids: string[];
             /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
             others_invited: boolean | null;
             /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
@@ -9955,6 +10031,12 @@ export interface components {
             optional_role_ids?: string[];
             /** @description Roles not invited, each a role id or a tier as `tier:<role tier id>`: their holders do not see the event and cannot check in, unless another role of theirs is listed as required or optional. */
             excluded_role_ids?: string[];
+            /** @description Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, it is left as stored; `[]` clears it. */
+            required_user_ids?: string[];
+            /** @description Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, it is left as stored; `[]` clears it. */
+            optional_user_ids?: string[];
+            /** @description Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, it is left as stored; `[]` clears it. */
+            excluded_user_ids?: string[];
             /** @description Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted, it is left as stored. A stored null reads as true unless `required_role_ids` is non-empty, the older "only these roles" meaning. */
             others_invited?: boolean;
             notes?: string;
@@ -10128,6 +10210,11 @@ export interface components {
              * @enum {string}
              */
             kind: "role" | "tier" | "group";
+            /**
+             * @description A group's kind (#6317), which the picker names it by ("Pledge class", "Class year", "Major"). Absent on a role or tier.
+             * @enum {string}
+             */
+            group_kind?: "pledge_class" | "class_year" | "major";
             /** @description The name; the picker inserts it folded. */
             name: string;
             /** @description The role’s color (a palette color or a readable custom `#RRGGBB`, `isPaintableRoleColor`), or null. */
@@ -10176,14 +10263,14 @@ export interface components {
         };
         ChapterChatLevelDto: {
             /** @enum {string} */
-            level: "all" | "mentions";
+            level: "every" | "all" | "mentions";
         };
         SetChapterChatLevelDto: {
             /**
-             * @description all = each channel at its own default; mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
+             * @description every = "Every message": every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel's default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
              * @enum {string}
              */
-            level: "all" | "mentions";
+            level: "every" | "all" | "mentions";
         };
         CreateChannelDto: {
             name: string;
@@ -11873,7 +11960,7 @@ export interface components {
             audience_role_id?: string;
             /**
              * Format: uuid
-             * @description With `audience: "everyone"` only (2026-11-18): just the active members of this chapter group (manual, pledge class, class year or major) get a copy. An empty group is a 400. Not with `audience_role_id`.
+             * @description With `audience: "everyone"` only (2026-11-18): just the active members of this chapter group (a pledge class, class year or major) get a copy. An empty group is a 400. Not with `audience_role_id`.
              */
             audience_group_id?: string;
             /**
@@ -12278,7 +12365,7 @@ export interface components {
             role_id?: string;
             /**
              * Format: uuid
-             * @description Only this chapter group’s active members (manual, pledge class, class year or major) may claim it. An empty group is a 400.
+             * @description Only this chapter group’s active members (a pledge class, class year or major) may claim it. An empty group is a 400.
              */
             group_id?: string;
             /**
@@ -12315,7 +12402,7 @@ export interface components {
             role_id?: string;
             /**
              * Format: uuid
-             * @description Only this chapter group’s active members (manual, pledge class, class year or major) may claim it. An empty group is a 400.
+             * @description Only this chapter group’s active members (a pledge class, class year or major) may claim it. An empty group is a 400.
              */
             group_id?: string;
             /**
@@ -12928,10 +13015,10 @@ export interface components {
             /** Format: uuid */
             chapter_id: string;
             /**
-             * @description `manual`: an officer picks its members. `pledge_class`, `class_year` and `major`: Frapp keeps one per pledge class, per graduation year and per major (matched ignoring case and spacing), and its members follow the members’ own data; only its color and ping switch can change. A `class_year` or `major` group can’t go on a channel list or be what a task is from: members set their own.
+             * @description `pledge_class`, `class_year` and `major`: Frapp keeps one per pledge class, per graduation year and per major (matched ignoring case and spacing), and its members follow the members’ own data. A `class_year` or `major` group can’t go on a channel list or be what a task is from: members set their own. Manual groups were removed (#6290).
              * @enum {string}
              */
-            kind: "manual" | "pledge_class" | "class_year" | "major";
+            kind: "pledge_class" | "class_year" | "major";
             /** @description The group's name, which `@` mentions it. An automatic group's is its pledge class's, "Class of" and the year, or the major as most of its members write it. */
             name: string;
             /** @description A palette color, or a custom `#RRGGBB` that reads on every surface (`isPaintableRoleColor` in `@repo/validation`), or null. */
@@ -12965,11 +13052,11 @@ export interface components {
             member_ids?: string[];
         };
         UpdateChapterGroupDto: {
-            /** @description A manual group's new name, under the same rules as a new one. An automatic group's name follows its class, year or major and is refused here. */
+            /** @description Kept for phone builds in stores (#6290): a pledge class's, class year's or major's name follows its class, year or major, so any other name answers 410 Gone. The same name sent back is no change. */
             name?: string;
             /** @description A role palette color (`ROLE_COLOR_PALETTE` in `@repo/validation`), or any custom `#RRGGBB` that reads at WCAG AA on every dark surface and is not red or gold (`isPaintableRoleColor`), in any letter case. A palette color is stored as listed, a custom one in uppercase; any other value is refused (`400`). Null clears the color. */
             color?: string | null;
-            /** @description Whether any member may `@` it. */
+            /** @description Whether any member may `@` it (#6317). Off, only a member who can manage channels or roles can. */
             mentionable?: boolean;
         };
         SetChapterGroupMembersDto: {
@@ -12994,6 +13081,11 @@ export interface components {
             photo_count: number;
             /** @description The cover: the photo chosen as cover while it shows, else the first one added. Null for an album with nothing to show. */
             cover: components["schemas"]["AlbumPhotoImageDto"] | null;
+            /**
+             * Format: uuid
+             * @description The photo `cover` shows, so a client can key its cached image by it: the cover changes when this does.
+             */
+            cover_photo_id: string | null;
             /** Format: uuid */
             created_by: string | null;
             /** @description Whether the caller may rename it, change its cover, remove its photos and delete it: its creator, or a holder of `albums:manage`. */
@@ -14987,6 +15079,8 @@ export interface components {
             total: number;
             /** @description Place on this semester’s board, equal totals sharing a place. Null when the caller is not on the board. */
             rank: number | null;
+            /** @description How many members share that place, the caller included: 1 when they hold it alone, 0 when they are not on the board (#5579). */
+            tied: number;
             /** @description How many members the board ranks. */
             ranked: number;
             /** @description The caller’s points goal this semester (#1062), or null when the chapter sets none for them. */
@@ -15656,6 +15750,13 @@ export interface components {
             store_build?: boolean;
             /** @description update_pushed: that run also published an over-the-air update. */
             ota_update?: boolean;
+            /**
+             * @description update_pushed: the date of the newest What's new entry at the commit that run shipped. The post quotes this deployment's entry of that date; omitted, or a date it doesn't hold, the post has no What's new lines.
+             * @example 2026-11-24
+             */
+            whats_new_date?: string;
+            /** @description update_pushed: how many lines that entry had at the shipped commit. A same-day entry grows, so when this deployment's copy has another count, the post names the entry without quoting its lines. */
+            whats_new_lines?: number;
         };
         DevLogPostResultDto: {
             /**
@@ -15849,11 +15950,13 @@ export interface components {
             end_time: string;
         };
         ChatHintResponseDto: {
-            /** @description `proposed` (an event card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know. */
+            /** @description `proposed` (an event or task card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know. */
             status: string;
             /** @description The proposal, when `proposed`. Only the caller can open it. Confirm it with `POST /v1/ai/suggestions/{id}/accept`, or drop it with `.../dismiss`. */
             suggestion: components["schemas"]["AiSuggestionDto"] | null;
-            /** @description The event already on the calendar, when `on_calendar`. */
+            /** @description When `proposed` and the chapter has met weekly under this name with no series: a second card, the same meeting repeating weekly. Only the caller can open it. Accepting either card leaves the other for the caller to dismiss; the clients dismiss it. */
+            weekly_suggestion: components["schemas"]["AiSuggestionDto"] | null;
+            /** @description The event already on the calendar, when `on_calendar`: near the time the message names, or of the same name on that day at another time. */
             event: components["schemas"]["ChatHintEventDto"] | null;
         };
         ChatCatchUpUnreadDto: {
@@ -16500,6 +16603,54 @@ export interface components {
             max_bytes: number;
             /** @description The longest recording this server takes, in seconds. */
             max_seconds: number;
+        };
+        MinutesFileDto: {
+            file_name: string;
+            content_type: string;
+            size_bytes: number;
+            /**
+             * Format: uuid
+             * @description Who uploaded it. A deleted account keeps its id, named Deleted User in `uploaded_by_name`.
+             */
+            uploaded_by: string | null;
+            uploaded_by_name: string;
+            /** Format: date-time */
+            uploaded_at: string;
+            /** @description Serves the file as stored, for an hour. For a viewer that draws it (pdf.js, an image), never for loading it as a page. */
+            url: string;
+            /** @description The same file saved under its name, for an hour. */
+            download_url: string;
+        };
+        MinutesFileStateDto: {
+            file: components["schemas"]["MinutesFileDto"] | null;
+            /** @description Whether the reader may upload, replace or remove it: whoever may edit the minutes. */
+            can_manage: boolean;
+            /** @description Whether the reader may remove it: whoever may edit the minutes, or the member who uploaded it. */
+            can_remove: boolean;
+        };
+        MinutesFileUploadDto: {
+            /** @description The file’s own name. Its extension must be one Documents takes. */
+            filename: string;
+            /** @description The file’s type, one Documents takes. */
+            content_type: string;
+            /** @description The file’s size in bytes. */
+            size_bytes: number;
+        };
+        MinutesFileUploadUrlDto: {
+            /** @description PUT the file’s bytes here, with its content type. */
+            upload_url: string;
+            /** @description Send it back once the upload finishes. */
+            storage_path: string;
+        };
+        ConfirmMinutesFileDto: {
+            /** @description The file’s own name. Its extension must be one Documents takes. */
+            filename: string;
+            /** @description The file’s type, one Documents takes. */
+            content_type: string;
+            /** @description The file’s size in bytes. */
+            size_bytes: number;
+            /** @description The `storage_path` the upload URL came with. */
+            storage_path: string;
         };
         MinutesRequestStateDto: {
             /** Format: uuid */
@@ -25010,7 +25161,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreateServiceEntryResponseDto"];
                 };
             };
-            /** @description A field is invalid; the chapter requires proof and none was sent (code `service_entry.receipt_required`); or `proof_path` is outside the chapter's service-proof folder, names no uploaded file, or is already on another member's entry. A client holding a refused `proof_path` drops it and uploads the file again. */
+            /** @description A field is invalid; the chapter requires proof and none was sent (code `service_entry.receipt_required`); or `proof_path` is outside the caller's own folder of the chapter's service-proof folder, names no uploaded file, or is already on another member's entry. A client holding a refused `proof_path` drops it and uploads the file again. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -26993,6 +27144,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
+            };
+            /** @description That pledge class, class year or major no longer exists. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
             410: {
@@ -34669,6 +34827,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeetingRecorderAvailabilityDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingMinutesFileController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinutesFileStateDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingMinutesFileController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingMinutesFileController_uploadUrl_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MinutesFileUploadDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinutesFileUploadUrlDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingMinutesFileController_uploaded_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmMinutesFileDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinutesFileStateDto"];
                 };
             };
             /** @description Error */

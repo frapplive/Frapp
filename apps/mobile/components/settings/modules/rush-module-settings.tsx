@@ -60,7 +60,7 @@ export function RushModuleSettings({
 }: {
   permissions: readonly string[];
   moduleOn: boolean;
-  /** `members:view`, which reading the roles and Groups needs. */
+  /** `members:view`, which reading the roles needs. */
   canSeeRoles: boolean;
   /** Pushes one of the page's own screens. */
   onOpen: (page: "interest-form" | "stages" | "tags") => void;

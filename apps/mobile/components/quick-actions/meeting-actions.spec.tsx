@@ -560,3 +560,26 @@ describe("New minutes", () => {
     expect(data.start).toHaveBeenCalledWith({ meeting_type: "other" });
   });
 });
+
+/**
+ * `canStart` (#6281): Documents' empty Minutes view offers New minutes only
+ * where the + would, so the button is never one that opens no sheet.
+ */
+describe("canStart", () => {
+  it("is true with the module on and meetings:record", () => {
+    render();
+    expect(latest.canStart).toBe(true);
+  });
+
+  it("is false without meetings:record", () => {
+    data.permissions = ["chapter_docs:upload"];
+    render();
+    expect(latest.canStart).toBe(false);
+  });
+
+  it("is false with the meetings module off, even for a recorder", () => {
+    data.meetingsOn = false;
+    render();
+    expect(latest.canStart).toBe(false);
+  });
+});

@@ -99,8 +99,13 @@ const state = vi.hoisted(() => ({
   rolesError: false,
   // `GET /v1/roles` not answered yet, while the rest has.
   rolesPending: false,
-  // `GET /v1/groups`, for the Group filter.
-  groups: [] as { id: string; name: string; member_ids: string[] }[],
+  // `GET /v1/groups`, for the Major filter (#6317).
+  groups: [] as {
+    id: string;
+    name: string;
+    kind: string;
+    member_ids: string[];
+  }[],
   // `GET /v1/members` failing with nothing cached (#4135).
   membersError: false,
   // The Non-chapter business roles the viewer can pick (#4958).
@@ -211,6 +216,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
         (board[id] ?? 0) > 0
           ? totals.filter((total) => total > (board[id] ?? 0)).length + 1
           : null,
+      tiedOf: (id: string) =>
+        (board[id] ?? 0) > 0
+          ? totals.filter((total) => total === board[id]).length
+          : 0,
       figure: (total: number) => `${total} points`,
       isLoading: false,
       isError: state.standingsError,
@@ -229,7 +238,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 // The back row paints the chapter accent; its value is back-row.spec.tsx's.
 vi.mock("@/lib/chapter-branding", () => ({
-  useChapterBranding: () => ({ accent: "#CB9FFF" }),
+  useChapterBranding: () => ({
+    accent: "#CB9FFF",
+    accentPrimary: "#CB9FFF",
+    accentSubtle: "#2A2235",
+  }),
 }));
 
 // A chapter unless a test makes the tenant a council (#5933).
@@ -261,6 +274,7 @@ import DirectoryScreen, {
   memberPressLabel,
   MemberListSkeleton,
   MemberRow,
+  type RowStanding,
 } from "@/app/(app)/directory";
 import { ScreenReady } from "@/lib/sentry/screen-ready";
 import { signetDarkTokens } from "@repo/theme/signet";
@@ -736,7 +750,7 @@ describe("s13's Actives filters (#3971)", () => {
     return {
       filter: {
         roleId: picked("role"),
-        groupId: picked("group"),
+        groupId: picked("major"),
         graduationYear: year === null ? null : Number(year),
         pledgeClassId: picked("class"),
         status: picked("status"),
@@ -758,7 +772,7 @@ describe("s13's Actives filters (#3971)", () => {
 
   const ROW_KEYS: Record<keyof ActivesFilter, string> = {
     roleId: "role",
-    groupId: "group",
+    groupId: "major",
     graduationYear: "year",
     pledgeClassId: "class",
     status: "status",
@@ -855,43 +869,55 @@ describe("s13's Actives filters (#3971)", () => {
 
   it("lists every row in web's order when each has something to offer", () => {
     state.classes = [{ id: "pc-alpha", name: "Alpha" }];
-    state.groups = [{ id: "g-house", name: "In house", member_ids: ["u-2"] }];
+    state.groups = [
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: ["u-2"] },
+    ];
     state.modules = { points: true, hours: false };
     state.phoneReach = { scope: "chapter", byUserId: new Map() };
     const tree = render();
     expect(filterSheet(tree).filters.map((row) => row.label)).toEqual([
       "Role",
-      "Group",
       "Graduation year",
       "Pledge class",
+      "Major",
       "Status",
       "Phone app",
       "Sort",
     ]);
   });
 
-  it("narrows by group, offering only groups with members", () => {
+  it("narrows by major, offering only majors with members (#6317)", () => {
     state.groups = [
-      { id: "g-house", name: "In house", member_ids: ["u-2"] },
-      { id: "g-empty", name: "Empty", member_ids: [] },
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: ["u-2"] },
+      { id: "g-empty", name: "Empty", kind: "major", member_ids: [] },
+      {
+        id: "g-2027",
+        name: "Class of 2027",
+        kind: "class_year",
+        member_ids: ["u-2"],
+      },
     ];
     const tree = render();
     expect(sheet(tree).filter.groupId).toBeNull();
     expect(
-      sheetRow(tree, "group")!
+      sheetRow(tree, "major")!
         .options.filter((o) => o.value !== ANY_FILTER)
         .map((o) => o.label),
-    ).toEqual(["In house"]);
-    pick(tree, { groupId: "g-house" });
+    ).toEqual(["Economics"]);
+    pick(tree, { groupId: "g-econ" });
     expect(listed(tree)).toEqual(["Andre Silva"]);
   });
 
   it("drops a stale pick for good on Clear all, so it can't come back with its option", () => {
-    state.groups = [{ id: "g-house", name: "In house", member_ids: ["u-2"] }];
+    state.groups = [
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: ["u-2"] },
+    ];
     const tree = render();
-    pick(tree, { groupId: "g-house", status: "active" });
+    pick(tree, { groupId: "g-econ", status: "active" });
     // The group empties: its pick reads as unpicked.
-    state.groups = [{ id: "g-house", name: "In house", member_ids: [] }];
+    state.groups = [
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: [] },
+    ];
     act(() =>
       tree.update(
         <FrappThemeProvider>
@@ -908,7 +934,9 @@ describe("s13's Actives filters (#3971)", () => {
       }
     });
     // The group gains its member back: the cleared filter stays cleared.
-    state.groups = [{ id: "g-house", name: "In house", member_ids: ["u-2"] }];
+    state.groups = [
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: ["u-2"] },
+    ];
     act(() =>
       tree.update(
         <FrappThemeProvider>
@@ -1627,6 +1655,43 @@ describe("s13's rows, profile and quiet chips (#5568)", () => {
     ).toMatchObject({ quiet: true });
   });
 
+  it("marks the viewer's own row with the addressed overlay, its content unmoved (#5579)", () => {
+    const standing: RowStanding = {
+      rank: 1,
+      tied: 2,
+      showsRank: true,
+      figure: "12 points",
+      period: "This semester",
+      isViewer: true,
+    };
+    const own = renderNode(
+      <MemberRow row={row(1)} standing={standing} onPress={vi.fn()} />,
+    );
+    expect(
+      own.root.findAllByProps({ testID: "directory-own-row" }),
+    ).not.toHaveLength(0);
+    // The tie said once, beside the total of the row that carries the place.
+    const text = JSON.stringify(own.toJSON());
+    expect(text).toContain("#1");
+    expect(text).toContain(" · 2 tied");
+
+    const other = renderNode(
+      <MemberRow
+        row={row(2)}
+        standing={{ ...standing, isViewer: false, showsRank: false }}
+        onPress={vi.fn()}
+      />,
+    );
+    expect(
+      other.root.findAllByProps({ testID: "directory-own-row" }),
+    ).toHaveLength(0);
+    const otherText = JSON.stringify(other.toJSON());
+    expect(otherText).not.toContain('"#1"');
+    // Drawn once; the row still says the tie aloud.
+    expect(otherText).not.toContain(" · 2 tied");
+    expect(otherText).toContain("tied with 1 other");
+  });
+
   it("names a row with its member's words", () => {
     const rowTree = renderNode(<MemberRow row={row(1)} onPress={vi.fn()} />);
     expect(pressables(rowTree)[0]!.props.accessibilityLabel).toBe(
@@ -1875,6 +1940,8 @@ describe("s13 standings (#5950)", () => {
     const rows = list(tree).props.data as DirectoryRow[];
     expect(renderItem({ item: rows[0]!, index: 0 }).props.standing).toEqual({
       rank: 1,
+      tied: 1,
+      showsRank: true,
       figure: "30 points",
       period: "This semester",
       isViewer: false,
@@ -1883,6 +1950,25 @@ describe("s13 standings (#5950)", () => {
     expect(
       renderItem({ item: rows[1]!, index: 1 }).props.standing,
     ).toMatchObject({ rank: 2, isViewer: true });
+  });
+
+  it("draws a tied place's number once, and says the tie on each row (#5579)", () => {
+    state.boards.points = { "u-2": 12, "u-1": 12 };
+    const tree = render();
+    act(() => sortSheet(tree, "Sort").props.onSelect("points"));
+    const renderItem = list(tree).props.renderItem as (info: {
+      item: DirectoryRow;
+      index: number;
+    }) => React.ReactElement<{ standing?: RowStanding; row: DirectoryRow }>;
+    const rows = list(tree).props.data as DirectoryRow[];
+    const [first, second] = [0, 1].map(
+      (index) => renderItem({ item: rows[index]!, index }).props.standing!,
+    );
+    expect(first).toMatchObject({ rank: 1, tied: 2, showsRank: true });
+    expect(second).toMatchObject({ rank: 1, tied: 2, showsRank: false });
+    expect(memberPressLabel(rows[1]!, undefined, undefined, second)).toMatch(
+      /^Ranked 1, tied with 1 other, /,
+    );
   });
 
   it("opens on the standing a link names", () => {

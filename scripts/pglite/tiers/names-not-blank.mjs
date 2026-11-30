@@ -75,7 +75,7 @@ try {
 
   const insert = {
     chapter_groups: (name) =>
-      `insert into chapter_groups (chapter_id, kind, name) values ('${CH}', 'manual', ${name})`,
+      `insert into chapter_groups (chapter_id, kind, name, class_year) values ('${CH}', 'class_year', ${name}, 2031)`,
     chapter_pledge_classes: (name) =>
       `insert into chapter_pledge_classes (chapter_id, name, position) values ('${CH}', ${name}, 99)`,
     event_types: (name) =>
@@ -118,8 +118,8 @@ try {
     await db.exec(`
       begin;
       ${TABLES.map((t) => `alter table ${t} drop constraint ${t}_name_not_blank;`).join("\n")}
-      insert into chapter_groups (id, chapter_id, kind, name)
-        values ('${id(1)}', '${CH}', 'manual', U&'\\FEFF');
+      insert into chapter_groups (id, chapter_id, kind, name, class_year)
+        values ('${id(1)}', '${CH}', 'class_year', U&'\\FEFF', 2031);
       insert into chapter_pledge_classes (id, chapter_id, name, position)
         values ('${id(2)}', '${CH}', U&'\\FEFF', 99);
       insert into event_types (id, chapter_id, name, position)

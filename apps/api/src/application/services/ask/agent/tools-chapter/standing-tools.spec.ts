@@ -16,7 +16,7 @@ import { ServiceHoursAgentTool } from './service-hours.tool';
 const context = askerContext({ enabledModules: { hours: true } });
 
 const standing = (over: Record<string, unknown> = {}) => ({
-  points: { total: 42, rank: 3, ranked: 60, goal: 50 },
+  points: { total: 42, rank: 3, tied: 1, ranked: 60, goal: 50 },
   required_events: { required: 8, attended: 6, excused: 1 },
   service: { approved_minutes: 270, pending_minutes: 60, goal_minutes: 600 },
   study: {

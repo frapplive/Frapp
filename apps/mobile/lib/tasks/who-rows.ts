@@ -7,7 +7,7 @@
 
 import { normalizeWords } from "@repo/hooks/fuzzy-match";
 import {
-  GROUPS_HEADING,
+  CLASSES_HEADING,
   WHO_PICKER_COPY,
   allRoles,
   tierKey,
@@ -120,7 +120,7 @@ export function whoRows(
             {
               kind: "heading",
               key: "h:sets",
-              label: WHO_PICKER_COPY.rolesAndGroups,
+              label: WHO_PICKER_COPY.rolesAndClasses,
             } as const,
             ...sets.flatMap(setRows),
           ]
@@ -152,7 +152,7 @@ export function whoRows(
     rows.push(...tier.roles.flatMap(setRows));
   }
   if (directory.groups.length > 0) {
-    rows.push({ kind: "heading", key: "h:groups", label: GROUPS_HEADING });
+    rows.push({ kind: "heading", key: "h:groups", label: CLASSES_HEADING });
     rows.push(...directory.groups.flatMap(setRows));
   }
   return rows;

@@ -11,7 +11,6 @@ import {
   serviceDatePresets,
   serviceStatusHue,
   stepDuration,
-  summarizeServiceEntries,
 } from "./service-hours";
 
 function entry(overrides: Record<string, unknown> = {}) {
@@ -94,33 +93,6 @@ describe("selectServiceEntryRows", () => {
 
   it("returns an empty list for an absent payload", () => {
     expect(selectServiceEntryRows(undefined)).toEqual([]);
-  });
-});
-
-describe("summarizeServiceEntries", () => {
-  // Approved only, matching `get_service_leaderboard` — pending time is not yet
-  // credited, so counting it would overstate what the member has banked.
-  it("banks approved time and counts pending separately", () => {
-    const summary = summarizeServiceEntries(
-      selectServiceEntryRows([
-        entry({ id: "a", status: "APPROVED", duration_minutes: 150 }),
-        entry({ id: "b", status: "APPROVED", duration_minutes: 960 }),
-        entry({ id: "c", status: "PENDING", duration_minutes: 600 }),
-        entry({ id: "d", status: "REJECTED", duration_minutes: 600 }),
-      ]),
-    );
-
-    expect(summary.approvedMinutes).toBe(1110);
-    expect(summary.approvedHours).toBe("18.5");
-    expect(summary.pendingCount).toBe(1);
-  });
-
-  it("reads zero for a member with no entries", () => {
-    expect(summarizeServiceEntries([])).toEqual({
-      approvedMinutes: 0,
-      approvedHours: "0",
-      pendingCount: 0,
-    });
   });
 });
 

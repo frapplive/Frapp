@@ -242,6 +242,75 @@ describe('SupabaseChatChannelRepository — tenant scope', () => {
  * `test/integration/chat-dm-pair.integration-spec.ts` proves the same against
  * a real database.
  */
+/**
+ * PostgREST answers at most `max_rows = 1000` rows a request and says nothing
+ * about the rest (#6269). DMs are channels, so a chapter passes that sooner
+ * than its channel list suggests; an unpaged read dropped the newest ones.
+ */
+describe('SupabaseChatChannelRepository — findByChapter past the row cap', () => {
+  const TOTAL = 2501;
+  const idOf = (index: number, chapter: 'a' | 'b' = 'b') =>
+    `0${chapter}000000-0000-4000-9000-${String(index).padStart(12, '0')}`;
+  // The first 1500 share one `created_at`, so the tie straddles the first page
+  // boundary; the rest are newer, one per second, the newest last.
+  const createdAtOf = (index: number) =>
+    index < 1500
+      ? '2026-02-01T00:00:00.000Z'
+      : new Date(Date.UTC(2026, 2, 1) + index * 1000).toISOString();
+
+  // A twin in each chapter, as the harness requires; stored newest first, so
+  // nothing but the read's own order puts them in order.
+  const many = () =>
+    Array.from({ length: TOTAL }, (_, index) => {
+      const row = {
+        name: `dm-${index}`,
+        description: null,
+        type: 'DM',
+        required_permissions: [],
+        member_ids: [],
+        category_id: null,
+        is_read_only: false,
+        created_at: createdAtOf(index),
+      };
+      return [
+        inA({ ...row, id: idOf(index, 'a') }),
+        inB({ ...row, id: idOf(index) }),
+      ];
+    })
+      .reverse()
+      .flat();
+
+  let harness: TenantHarness;
+  let repo: SupabaseChatChannelRepository;
+
+  beforeEach(() => {
+    harness = createTenantHarness({
+      tables: { chat_channels: [...seed().chat_channels, ...many()] },
+      maxRows: 1000,
+    });
+    repo = new SupabaseChatChannelRepository(harness.client);
+  });
+
+  it('reads every channel, oldest first, through a tie on created_at', async () => {
+    const channels = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findByChapter(CHAPTER_B),
+    );
+
+    expect(channels).toHaveLength(TOTAL + 1);
+    expect(new Set(channels.map((c) => c.id)).size).toBe(TOTAL + 1);
+    // The seeded `general` is the oldest; the newest DM is still there, last.
+    expect(channels[0]?.id).toBe(CHANNEL_B);
+    expect(channels.at(-1)?.id).toBe(idOf(TOTAL - 1));
+    const stamps = channels.map((c) => c.created_at);
+    expect(stamps).toEqual([...stamps].sort());
+    // Seeded in descending id, so only an `id` tie-break puts the tied rows
+    // back in ascending order; without one a page boundary can repeat or skip.
+    expect(channels.slice(1, 1501).map((c) => c.id)).toEqual(
+      Array.from({ length: 1500 }, (_, index) => idOf(index)),
+    );
+  });
+});
+
 describe('SupabaseChatChannelRepository — createDm when the pair already exists', () => {
   const CHAPTER = '0d000000-0000-4000-8000-000000000001';
   const LOW = '0d000000-0000-4000-8000-000000000011';

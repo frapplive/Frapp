@@ -51,7 +51,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     mutateAsync: vote,
     isPending: state.votePending,
   }),
-  useBidRushCandidate: () => ({ mutateAsync: bid, isPending: state.bidPending }),
+  useBidRushCandidate: () => ({
+    mutateAsync: bid,
+    isPending: state.bidPending,
+  }),
   useCurrentChapter: () => ({ data: state.chapter }),
 }));
 
@@ -185,7 +188,14 @@ const SUBSCRIPTION_REFUSED = {
 };
 
 /** What the seeded Member role holds for recruitment (`RUSH_MEMBER_PERMISSIONS`). */
-const MEMBER_KEYS = ["members:view", "rush:view", "rush:add", "rush:vote", "rush:bid", "rush:view_results"];
+const MEMBER_KEYS = [
+  "members:view",
+  "rush:view",
+  "rush:add",
+  "rush:vote",
+  "rush:bid",
+  "rush:view_results",
+];
 const without = (key: string) => MEMBER_KEYS.filter((held) => held !== key);
 
 beforeEach(() => {
@@ -378,9 +388,7 @@ describe("RushCard — live", () => {
     expect(button(tree, "Vote").props.disabled).toBe(true);
     act(() => refocus());
     expect(button(tree, "Vote").props.disabled).toBe(false);
-    expect(screenText(tree)).not.toContain(
-      RUSH_CARD_REFUSAL_COPY.subscription,
-    );
+    expect(screenText(tree)).not.toContain(RUSH_CARD_REFUSAL_COPY.subscription);
 
     await press(tree, "Vote");
     expect(button(tree, "Vote").props.disabled).toBe(true);
@@ -443,8 +451,8 @@ describe("RushCard — live", () => {
   });
 
   it("can't be pressed on a row the server hasn't acknowledged", () => {
-    expect(
-      button(render({ isConfirmed: false }), "Vote").props.disabled,
-    ).toBe(true);
+    expect(button(render({ isConfirmed: false }), "Vote").props.disabled).toBe(
+      true,
+    );
   });
 });

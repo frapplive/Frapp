@@ -15,7 +15,10 @@ name: Production backup freshness
 # on a late night this watch runs before that night's dump and judges the
 # previous one. A missed night is still caught here the next day, once the
 # last success passes 36 hours; the Sentry cron monitor reports the same miss
-# at 18:30Z that day (`scripts/ci/sentry-cron-checkin.mjs`). Do not change
+# at 18:30Z that day (`scripts/ci/sentry-cron-checkin.mjs`). Once Google Cloud
+# Scheduler starts the dump at 06:30 (scripts/gcp/backup-trigger.sh), this
+# watch normally judges that same night's run, and the late GitHub start
+# above only matters on a night that job fails. Do not change
 # `db-backup.yml` to make this job green.
 #
 # ── Why this job does NOT say `environment: production` ─────────────────────
@@ -26,7 +29,7 @@ name: Production backup freshness
 #
 # Rules: scripts/ci/lib/backup-job-freshness.mjs (tests:
 # scripts/ci/__tests__/backup-job-freshness.test.mjs). This watch's wiring:
-# scripts/ci/production-backup-freshness.mjs, which serves both freshness watches
+# scripts/ci/production-backup-freshness.mjs, which serves all four backup freshness watches
 # and reads `BACKUP_WATCH` to know it is this one (`dump`). Its tests:
 # scripts/ci/__tests__/production-backup-freshness.test.mjs.
 # (`npm run test:ci-scripts`).
@@ -85,7 +88,7 @@ jobs:
           # branch (#2518).
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          # Required: the script serves both freshness watches and has no default.
+          # Required: the script serves all four backup freshness watches and has no default.
           BACKUP_WATCH: dump
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/ci/production-backup-freshness.mjs

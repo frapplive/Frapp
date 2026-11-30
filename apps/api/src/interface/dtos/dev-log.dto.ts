@@ -215,6 +215,26 @@ export class DevLogPostDto {
   @IsOptional()
   @IsStrictBoolean()
   ota_update?: boolean;
+
+  @ApiPropertyOptional({
+    example: '2026-11-24',
+    description:
+      "update_pushed: the date of the newest What's new entry at the commit that run shipped. The post quotes this deployment's entry of that date; omitted, or a date it doesn't hold, the post has no What's new lines.",
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  whats_new_date?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "update_pushed: how many lines that entry had at the shipped commit. A same-day entry grows, so when this deployment's copy has another count, the post names the entry without quoting its lines.",
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1000)
+  whats_new_lines?: number;
 }
 
 export class DevLogPostResultDto {

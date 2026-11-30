@@ -20,6 +20,7 @@ import {
   DocumentsGlyph,
   EventsGlyph,
   PointsGlyph,
+  PhotosGlyph,
   PollsGlyph,
   RecruitmentGlyph,
   ReportsGlyph,
@@ -58,6 +59,7 @@ const SHAPES: ReadonlyArray<[string, DuotoneGlyphComponent, NavGlyphName]> = [
   ["Schedule", ScheduleGlyph, "schedule"],
   ["Invite", InviteGlyph, "invite"],
   ["Recruitment", RecruitmentGlyph, "recruitment"],
+  ["Photos", PhotosGlyph, "photos"],
 ];
 
 function paths(Glyph: DuotoneGlyphComponent, active?: boolean) {

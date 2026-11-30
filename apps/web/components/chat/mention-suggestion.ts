@@ -24,6 +24,8 @@ export interface MentionRoleEntry {
   mentionable: boolean;
   /** `role`, `tier` or `group` (#4076); none from an older API, a role. */
   kind?: string;
+  /** A group's kind: `pledge_class`, `class_year` or `major` (#6317). */
+  group_kind?: string | null;
 }
 
 /**
@@ -70,6 +72,7 @@ function filterMentionEntries(
             label: entry.label,
             displayName: entry.role.name,
             roleKind: entry.role.kind,
+            groupKind: entry.role.group_kind,
             avatarUrl: null,
             avatarTint: null,
           },

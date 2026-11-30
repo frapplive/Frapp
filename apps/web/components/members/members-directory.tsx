@@ -5,6 +5,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { InviteGlyph } from "@/components/members/directory-glyphs";
 import {
+  groupsOfKind,
   useGroups,
   useLeaderboard,
   matchesRoleFilter,
@@ -23,6 +24,9 @@ import {
   useUpdateMemberRoles,
   useViewerUserId,
   DEFAULT_STANDINGS_WINDOW,
+  drawsRank,
+  rankSpoken,
+  tieWords,
   useStandings,
   type StandingsMetric,
   useAlumni,
@@ -83,6 +87,7 @@ import {
   MemberPopout,
   type MemberPopoutAnchor,
 } from "@/components/chat/member-popout";
+import { ADDRESSED_ROW } from "@/components/shared/addressed-row";
 import { useNetwork } from "@/lib/providers/network-provider";
 import {
   AvatarPresenceDot,
@@ -279,7 +284,7 @@ export function MembersDirectory() {
   const [roleFilter, setRoleFilter] = useState<string | null>(null);
   const [cohortFilter, setCohortFilter] = useState<string | null>(null);
   const [classFilter, setClassFilter] = useState<string | null>(null);
-  const [groupFilter, setGroupFilter] = useState<string | null>(null);
+  const [majorFilter, setMajorFilter] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<"active" | "pending" | null>(
     null,
   );
@@ -518,27 +523,25 @@ export function MembersDirectory() {
     filterRoleChipOptions.some((option) => option.value === roleFilter)
       ? roleFilter
       : null;
-  // Beside Role (Paul, 2026-11-19): who is In house, on a committee, in a
-  // pledge class. Every group the chapter has with someone in it, its own
-  // first; a group deleted meanwhile reads as no filter.
+  // Major (#6317; the Group filter until manual groups went, #6290): the
+  // chapter's majors with someone in them, by name. Year and pledge class
+  // have their own rows.
   const groupsQuery = useGroups();
-  const groupChipOptions = useMemo(
-    () =>
-      (groupsQuery.data ?? [])
-        .filter((group) => group.member_ids.length > 0)
-        .map((group) => ({ value: group.id, label: group.name })),
+  const majors = useMemo(
+    () => groupsOfKind(groupsQuery.data, "major"),
     [groupsQuery.data],
   );
-  // Only a group the chip still offers filters: one that has emptied (its
-  // last member taken out from their card) reads as unpicked, as a deleted
-  // role does for the Role chip.
-  const groupMemberIds = useMemo(() => {
-    const group = (groupsQuery.data ?? []).find((g) => g.id === groupFilter);
-    return group && group.member_ids.length > 0
-      ? new Set(group.member_ids)
-      : null;
-  }, [groupsQuery.data, groupFilter]);
-  const effectiveGroupFilter = groupMemberIds ? groupFilter : null;
+  const majorChipOptions = useMemo(
+    () => majors.map((group) => ({ value: group.id, label: group.name })),
+    [majors],
+  );
+  // Only a major the row still offers filters: one nobody has any more reads
+  // as unpicked, as a deleted role does for the Role row.
+  const majorMemberIds = useMemo(() => {
+    const group = majors.find((g) => g.id === majorFilter);
+    return group ? new Set(group.member_ids) : null;
+  }, [majors, majorFilter]);
+  const effectiveMajorFilter = majorMemberIds ? majorFilter : null;
 
   const pointsByUserId = useMemo(() => {
     const map = new Map<string, number>();
@@ -645,10 +648,10 @@ export function MembersDirectory() {
       value: effectiveRoleFilter,
       onChange: setRoleFilter,
     },
-    group: {
-      options: groupChipOptions,
-      value: effectiveGroupFilter,
-      onChange: setGroupFilter,
+    major: {
+      options: majorChipOptions,
+      value: effectiveMajorFilter,
+      onChange: setMajorFilter,
     },
     year: {
       options: cohortChipOptions,
@@ -739,10 +742,10 @@ export function MembersDirectory() {
         return false;
       }
       if (
-        groupMemberIds !== null &&
+        majorMemberIds !== null &&
         !(
           typeof member.user_id === "string" &&
-          groupMemberIds.has(member.user_id)
+          majorMemberIds.has(member.user_id)
         )
       ) {
         return false;
@@ -778,7 +781,7 @@ export function MembersDirectory() {
     members,
     allRoles,
     effectiveRoleFilter,
-    groupMemberIds,
+    majorMemberIds,
     effectiveCohortFilter,
     effectiveClassFilter,
     statusFilter,
@@ -867,7 +870,7 @@ export function MembersDirectory() {
   }, [
     trimmedQuery,
     effectiveRoleFilter,
-    effectiveGroupFilter,
+    effectiveMajorFilter,
     effectiveCohortFilter,
     effectiveClassFilter,
     statusFilter,
@@ -945,7 +948,7 @@ export function MembersDirectory() {
   const narrowed =
     usingSearch ||
     effectiveRoleFilter !== null ||
-    effectiveGroupFilter !== null ||
+    effectiveMajorFilter !== null ||
     effectiveCohortFilter !== null ||
     effectiveClassFilter !== null ||
     statusFilter !== null ||
@@ -970,6 +973,7 @@ export function MembersDirectory() {
     // in the period has a place.
     const standing = standingsMetric !== null;
     const rank = standing ? standings.rankOf(member.user_id) : null;
+    const tied = standing ? standings.tiedOf(member.user_id) : 0;
     const figure = standingsMetric
       ? standings.figure(standingTotalOf(member))
       : pointsOn
@@ -987,7 +991,7 @@ export function MembersDirectory() {
     const reachText = reach ? phoneReachStateLabel(reach.state) : null;
     const reachNote = reach ? phoneReachStaleNote(reach) : null;
     const label = [
-      rank === null ? null : `ranked ${rank}`,
+      rankSpoken(rank, tied),
       isViewer && standing ? `${name}, you` : name,
       roleName,
       className,
@@ -1010,8 +1014,12 @@ export function MembersDirectory() {
       className,
       figure,
       rank,
+      tied,
       standing,
       isViewer,
+      // Your own row on a standing wears the accent (`ADDRESSED_ROW`,
+      // `foundations.md` § Where the accent goes, 8): your place at a glance.
+      ownStanding: isViewer && standing,
       status,
       customLine,
       reachText,
@@ -1031,7 +1039,7 @@ export function MembersDirectory() {
   /**
    * A row opens the member's card beside it (Paul, 2026-11-19: a small card
    * from the row, as chat's name does, instead of the profile taking over
-   * the Directory). Their roles and groups are set on the card; View profile
+   * the Directory). Their roles are set on the card; View profile
    * opens the full record in the Directory's place.
    */
   function openMember(
@@ -1361,7 +1369,7 @@ export function MembersDirectory() {
             <InlineNoteAction
               onClick={() => {
                 setRoleFilter(null);
-                setGroupFilter(null);
+                setMajorFilter(null);
                 setCohortFilter(null);
                 setClassFilter(null);
                 setStatusFilter(null);
@@ -1400,8 +1408,10 @@ export function MembersDirectory() {
             </p>
           ) : null}
           <ul ref={listRef} role="list" className={denseListClassName}>
-            {pageMembers.map((member) => {
+            {pageMembers.map((member, index) => {
               const id = memberId(member);
+              const previous = pageMembers[index - 1];
+              const previousRank = previous ? factsOf(previous).rank : null;
               const {
                 name,
                 roleName,
@@ -1409,8 +1419,10 @@ export function MembersDirectory() {
                 className,
                 figure,
                 rank,
+                tied,
                 standing,
                 isViewer,
+                ownStanding,
                 status,
                 customLine,
                 reach,
@@ -1431,6 +1443,7 @@ export function MembersDirectory() {
                     // lifts, with the checked box and the "N selected" bar
                     // carrying the selection.
                     selected && "bg-popover",
+                    !selected && ownStanding && ADDRESSED_ROW,
                   )}
                 >
                   <label
@@ -1482,14 +1495,20 @@ export function MembersDirectory() {
                       checkbox and the selected row would stop reading as
                       one row.
                     */
-                      !selected && "hover:bg-card-hover hover:text-foreground",
+                      !selected &&
+                        !ownStanding &&
+                        "hover:bg-card-hover hover:text-foreground",
                       FOCUS_RING_OFFSET,
                     )}
                   >
-                    {/* The member's place leads the row on a standing. */}
+                    {/* The member's place leads the row on a standing, drawn
+                        once for a tie: the first of them carries "#3" and
+                        the rest leave it blank, as a golf or Strava board
+                        does, so eleven members on 0 never read as eleven
+                        "#3"s (#5579). Each still says it to a screen reader. */}
                     {standing ? (
                       <span className="w-8 shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
-                        {rank === null ? null : `#${rank}`}
+                        {drawsRank(rank, previousRank) ? `#${rank}` : null}
                       </span>
                     ) : null}
                     <div className="relative shrink-0">
@@ -1582,6 +1601,11 @@ export function MembersDirectory() {
                         )}
                       >
                         {figure}
+                        {/* The tie once, on the row that carries its
+                            place (#5579). */}
+                        {drawsRank(rank, previousRank) && tieWords(tied)
+                          ? ` · ${tieWords(tied)}`
+                          : null}
                       </span>
                     ) : null}
                   </button>

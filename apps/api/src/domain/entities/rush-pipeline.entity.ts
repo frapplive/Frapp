@@ -93,11 +93,6 @@ export interface RushSettingsRow {
   bid_expiry_days: number;
   /** The role an accepted PNM's invite carries; null means the default. */
   new_member_role_id: string | null;
-  /**
-   * Retired with manual groups (#6293): always null since
-   * 20261130024358; dropped by #6294.
-   */
-  contacts_group_id: string | null;
   /** The recruitment contacts role (#6293; a Group until then, #5973). */
   contacts_role_id: string | null;
   /** Where an interest-form submission's card is posted; null posts none. */

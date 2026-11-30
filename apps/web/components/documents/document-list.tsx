@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
+import { MINUTES_EMPTY_COPY, NEW_ACTION_LABELS } from "@repo/validation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NestedError, NestedOffline } from "@/components/shared/nested-states";
@@ -11,14 +12,18 @@ import { FOCUS_RING_OFFSET } from "@/components/ui/focus";
 import { DocumentRow } from "@/components/documents/document-row";
 import type { DocumentRefile } from "@/components/documents/document-refile";
 import type { ChapterDocument } from "@/components/documents/document-types";
-import { DocumentFilterMenu } from "@/components/documents/document-filters";
+import { DateRangeDialog } from "@/components/documents/date-range-dialog";
+import { ActiveFilterChips, FilterMenu } from "@/components/shared/filter-menu";
 import {
-  NO_DOCUMENT_FILTERS,
+  dateFilterLabel,
+  isActiveDateFilter,
   type DocumentFilters,
   type DocumentSort,
+  type FileKind,
   type LibraryDocument,
 } from "@repo/hooks/document-library";
-import type { FilterOption } from "@/components/shared/filter-chip";
+import { documentFilterRows } from "@repo/hooks/document-filter-rows";
+import type { FilterRowOption } from "@repo/hooks/filter-rows";
 import { SectionLabel } from "@/components/shared/section-label";
 import {
   dashboardToolbarSearchClassName,
@@ -90,10 +95,11 @@ export function DocumentList({
   filters: DocumentFilters;
   /** The chapter's semester archives have loaded. */
   semesterKnown: boolean;
-  setFilters: (filters: DocumentFilters) => void;
-  uploaders: readonly FilterOption[];
+  /** Applies what changes over the latest filters. */
+  setFilters: (patch: Partial<DocumentFilters>) => void;
+  uploaders: readonly FilterRowOption[];
   /** The File type choices: groups some document is in (`kindOptions`). */
-  kinds: readonly FilterOption[];
+  kinds: readonly { value: FileKind; label: string }[];
   sort: DocumentSort;
   setSort: (sort: DocumentSort) => void;
   /** Clears the search and every filter, leaving the folder and the order. */
@@ -161,6 +167,43 @@ export function DocumentList({
   // The row whose Star or Pin was just pressed stays drawn wherever its new
   // place is, so `useKeepFocus` finds it; the viewer's document likewise.
   const [markedRowId, setMarkedRowId] = useState<string | null>(null);
+  // Date added's Custom range… asks for its dates in a dialog (#6272).
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const custom = filters.date?.preset === "custom" ? filters.date : null;
+  /*
+    The rows phone Documents draws (`documentFilterRows`), Folder left to the
+    rail, in the one `FilterMenu` every web list filters with (#6272,
+    `components.md` § 13 Filter bar).
+  */
+  const filterRows = documentFilterRows({
+    folder: null,
+    uploader: {
+      options: uploaders,
+      value: filters.uploader,
+      onChange: (uploader) => setFilters({ uploader }),
+    },
+    date: {
+      value: filters.date?.preset ?? null,
+      semesterKnown,
+      onChange: (preset) =>
+        setFilters({ date: preset ? { preset } : null }),
+      custom: {
+        label:
+          custom && isActiveDateFilter(custom) ? dateFilterLabel(custom) : null,
+        onPick: () => setRangeOpen(true),
+      },
+    },
+    kind: {
+      options: kinds,
+      value: filters.kind,
+      onChange: (kind) => setFilters({ kind }),
+    },
+    marks: {
+      value: filters.marks,
+      onChange: (marks) => setFilters({ marks }),
+    },
+    sort: { value: sort, onChange: setSort },
+  });
   const rowWindow = useRenderWindow(
     visible,
     JSON.stringify([activeFolder, deferredSearch, filters, sort]),
@@ -218,9 +261,10 @@ export function DocumentList({
         */}
         {/*
           One line (#5576): the folder (where the page has no room for its
-          rail), the search, and one Filters menu holding everything that
-          narrows or orders the list, as Google Drive and Dropbox keep theirs,
-          so the files start right under it.
+          rail), the search, and the one Filter menu holding everything that
+          narrows or orders the list (#6272), as Google Drive and Dropbox keep
+          theirs, so the files start right under it. What's on shows as chips
+          under it.
         */}
         <div className="flex w-full items-center gap-2 @md:w-auto">
           {folderPicker}
@@ -238,18 +282,20 @@ export function DocumentList({
               placeholder="Search titles, people, folders"
             />
           </div>
-          <DocumentFilterMenu
-            filters={filters}
-            semesterKnown={semesterKnown}
-            setFilters={setFilters}
-            uploaders={uploaders}
-            kinds={kinds}
-            sort={sort}
-            setSort={setSort}
-            onClear={() => setFilters(NO_DOCUMENT_FILTERS)}
-          />
+          <FilterMenu filters={filterRows} thing="documents" />
         </div>
       </div>
+      <div className="empty:hidden pt-2">
+        <ActiveFilterChips filters={filterRows} />
+      </div>
+      <DateRangeDialog
+        open={rangeOpen}
+        range={custom}
+        onApply={(range) =>
+          setFilters({ date: { preset: "custom", ...range } })
+        }
+        onClose={() => setRangeOpen(false)}
+      />
       {folderLine}
       {/*
         Above the rows and whatever state replaces them, as backwork's is: a
@@ -316,12 +362,12 @@ export function DocumentList({
               to whoever records minutes, how to start them.
             */
             <InlineNote>
-              No minutes yet. Posted minutes are filed here.
+              {`${MINUTES_EMPTY_COPY.title}. ${MINUTES_EMPTY_COPY.body}`}
               {onNewMinutes ? (
                 <>
                   {" "}
                   <InlineNoteAction onClick={onNewMinutes}>
-                    New minutes
+                    {NEW_ACTION_LABELS.newMinutes}
                   </InlineNoteAction>
                 </>
               ) : null}

@@ -931,6 +931,52 @@ describe('SupabaseChatMessageReportRepository — findHeldObjects across pages (
   });
 });
 
+describe('SupabaseChatMessageReportRepository — findByChapterAndStatus across pages', () => {
+  // More than PostgREST's 1000-row cap: an unpaged read returned the newest
+  // 1000 and dropped the oldest reports with no error.
+  const count = 1001;
+  const id = (prefix: string, n: number) =>
+    `${prefix}000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  // Pairs share a `created_at`, so the `id` tie-break decides the order at a
+  // page boundary as well as inside a page.
+  const report = (n: number) => ({
+    ...reviewedRow(),
+    message_id: id('0c', n),
+    created_at: new Date(
+      Date.UTC(2026, 0, 1, 0, 0, Math.floor(n / 2)),
+    ).toISOString(),
+  });
+  const seed = (maxRows: number) =>
+    createTenantHarness({
+      tables: {
+        chat_message_reports: Array.from({ length: count }, (_, n) => [
+          inA({ id: id('0a', n), ...report(n) }),
+          inB({ id: id('0b', n), ...report(n) }),
+        ]).flat(),
+      },
+      maxRows,
+    });
+
+  it.each([
+    ['the server cap', 1000],
+    ['pages capped short by db-max-rows', 200],
+  ])(
+    'reads every report in the status, newest first, past %s',
+    async (_case, maxRows) => {
+      const harness = seed(maxRows);
+      const repo = new SupabaseChatMessageReportRepository(harness.client);
+
+      const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+        repo.findByChapterAndStatus(CHAPTER_A, 'reviewed', USER_B),
+      );
+
+      expect(rows.map((r) => r.id)).toEqual(
+        Array.from({ length: count }, (_, n) => id('0a', count - 1 - n)),
+      );
+    },
+  );
+});
+
 /**
  * The idempotency branch, driven by a hand-rolled double rather than the tenant
  * harness.

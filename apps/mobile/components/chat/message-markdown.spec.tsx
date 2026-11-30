@@ -34,8 +34,7 @@ vi.mock("react-markdown", async (importOriginal) => {
 
 /** The source remark was last handed: `""` when the parse was skipped. */
 const parsedSource = () =>
-  (vi.mocked(Markdown).mock.lastCall?.[0] as { children?: unknown })
-    .children;
+  (vi.mocked(Markdown).mock.lastCall?.[0] as { children?: unknown }).children;
 
 function render(
   content: string,

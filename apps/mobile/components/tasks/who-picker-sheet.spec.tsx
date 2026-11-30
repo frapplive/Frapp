@@ -42,7 +42,7 @@ const directory = buildWhoDirectory({
     { id: "r-hist", name: "Historian", tier_id: null },
   ],
   groups: [
-    { id: "g-1", name: "Formal planning", kind: "manual", member_ids: [] },
+    { id: "g-1", name: "Fall 2025", kind: "pledge_class", member_ids: [] },
   ],
   viewerUserId: "u-me",
 });
@@ -131,7 +131,7 @@ describe("WhoPickerBody", () => {
     });
   });
 
-  it("opens on Roles and groups for a role, ticked whole, with nobody greyed", () => {
+  it("opens on Roles and classes for a role, ticked whole, with nobody greyed", () => {
     const onPick = vi.fn();
     const list = rows(
       body({ kind: "each", target: { kind: "role", id: "r-rec" } }, onPick),
@@ -178,7 +178,7 @@ describe("WhoPickerBody for Add people (#5905)", () => {
   it("lists people only, with who has it ticked and fixed", () => {
     const onPick = vi.fn();
     const tree = body(null, onPick, { add });
-    // No Roles and groups tab: people only.
+    // No Roles and classes tab: people only.
     expect(
       tree.root.findAll(
         (node) => node.props.accessibilityLabel === "Pick from",
@@ -289,7 +289,9 @@ describe("WhoPickerBody's people-only lines", () => {
     body(null, () => undefined, { single: true, directory: empty, ...over });
 
   it("says the members couldn't load, not the roles and groups", () => {
-    const text = JSON.stringify(emptyLine(people({ people: "error" })).toJSON());
+    const text = JSON.stringify(
+      emptyLine(people({ people: "error" })).toJSON(),
+    );
     expect(text).toContain(WHO_PICKER_COPY.peopleFailed);
     expect(text).not.toContain(WHO_PICKER_COPY.setsFailed);
   });

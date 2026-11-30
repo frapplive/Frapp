@@ -1,11 +1,13 @@
 import { SupabaseEventRepository } from './supabase-event.repository';
 import {
+  CHAPTER_A,
   CHAPTER_B,
   createTenantHarness,
   inA,
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import { pagedAt, pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for `events`. `events.chapter_id` is also the only thing that
@@ -270,5 +272,29 @@ describe('SupabaseEventRepository — Activity’s event reads in one call (#606
     await expect(
       repo.readActivityEvents(CHAPTER_B, MAKER, WINDOWS),
     ).rejects.toThrow('boom');
+  });
+});
+
+describe('SupabaseEventRepository — findByChapter across pages', () => {
+  it('reads every event past the server cap, in start order', async () => {
+    const harness = createTenantHarness({
+      tables: {
+        events: pagedRows(
+          (n) => ({
+            start_time: pagedAt(n),
+            end_time: pagedAt(n),
+          }),
+          'ascending',
+        ),
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseEventRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findByChapter(CHAPTER_A),
+    );
+
+    expect(rows.map((r) => r.id)).toEqual(pagedIds('ascending'));
   });
 });

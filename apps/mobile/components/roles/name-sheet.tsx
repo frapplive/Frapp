@@ -36,6 +36,14 @@ export interface NameSheetProps {
    * failure to say under the field, which keeps the name for another try.
    */
   onSubmit: (name: string) => Promise<string | null>;
+  /**
+   * The name it opens on, for a rename (an album's title, #6263): the commit
+   * stays off until the name differs from it. A host mounts the sheet per
+   * thing it renames, so a new thing opens on its own name.
+   */
+  initialName?: string;
+  /** Fired once the sheet has closed, however it closed. */
+  onClosed?: () => void;
 }
 
 /**
@@ -47,7 +55,16 @@ export interface NameSheetProps {
  */
 export const NameSheet = forwardRef<BottomSheetModal, NameSheetProps>(
   function NameSheet(
-    { title, submitLabel, placeholder, fieldLabel, maxLength, onSubmit },
+    {
+      title,
+      submitLabel,
+      placeholder,
+      fieldLabel,
+      maxLength,
+      onSubmit,
+      initialName,
+      onClosed,
+    },
     ref,
   ) {
     const { tokens } = useFrappTheme();
@@ -58,18 +75,21 @@ export const NameSheet = forwardRef<BottomSheetModal, NameSheetProps>(
     const closeSheet = useSheetClose(ref);
     const { modalRef, onAnimate, markClosed, dismiss, visit, isSameVisit } =
       useGuardedSheetRef(ref);
-    const [name, setName] = useState("");
+    const [name, setName] = useState(initialName ?? "");
     const [focused, setFocused] = useState(false);
     const [failure, setFailure] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const sending = useRef(false);
     const trimmed = name.trim();
+    const unchanged =
+      initialName !== undefined && trimmed === initialName.trim();
 
     const closed = useCallback(() => {
       markClosed();
       setFocused(false);
       setFailure(null);
-    }, [markClosed]);
+      onClosed?.();
+    }, [markClosed, onClosed]);
 
     const cancel = useCallback(() => {
       if (sending.current) return;
@@ -79,7 +99,7 @@ export const NameSheet = forwardRef<BottomSheetModal, NameSheetProps>(
     }, [dismiss]);
 
     const add = useCallback(() => {
-      if (!trimmed || sending.current) return;
+      if (!trimmed || unchanged || sending.current) return;
       sending.current = true;
       setSaving(true);
       setFailure(null);
@@ -95,7 +115,7 @@ export const NameSheet = forwardRef<BottomSheetModal, NameSheetProps>(
           setFailure(failed);
         }
       });
-    }, [trimmed, onSubmit, visit, isSameVisit, dismiss]);
+    }, [trimmed, unchanged, onSubmit, visit, isSameVisit, dismiss]);
 
     return (
       <BottomSheetModal
@@ -148,7 +168,7 @@ export const NameSheet = forwardRef<BottomSheetModal, NameSheetProps>(
           <SheetPrimaryButton
             label={submitLabel}
             onPress={add}
-            disabled={!trimmed || saving}
+            disabled={!trimmed || unchanged || saving}
             busy={saving}
             accessibilityHint={trimmed ? undefined : "Type a name first."}
             accent={brand.accent}

@@ -1,5 +1,6 @@
 import * as Application from "expo-application";
 import Constants from "expo-constants";
+import { isFirebaseTestLab } from "../test-lab";
 import { formatMobileSentryDist, formatMobileSentryRelease } from "./release";
 import type { MobileSentryReleaseExtras } from "./options";
 
@@ -12,7 +13,8 @@ function gitShaFromExpoExtra(): string | undefined {
 
 /**
  * Native bundle id / version / build number plus the EAS git SHA parked in
- * `app.config.js` `extra.gitSha`. Called from `app/_layout.tsx` at init so
+ * `app.config.js` `extra.gitSha`, and whether this is a Firebase Test Lab
+ * device (`lib/test-lab.ts`, #3749). Called from `app/_layout.tsx` at init so
  * `options.ts` stays type-only and free of Expo native modules.
  */
 export function readMobileSentryReleaseExtras(): MobileSentryReleaseExtras {
@@ -23,9 +25,11 @@ export function readMobileSentryReleaseExtras(): MobileSentryReleaseExtras {
   });
   const dist = formatMobileSentryDist(Application.nativeBuildVersion);
   const gitSha = gitShaFromExpoExtra();
+  const testLab = isFirebaseTestLab();
   return {
     ...(release ? { release } : {}),
     ...(dist ? { dist } : {}),
     ...(gitSha ? { gitSha } : {}),
+    ...(testLab ? { testLab } : {}),
   };
 }

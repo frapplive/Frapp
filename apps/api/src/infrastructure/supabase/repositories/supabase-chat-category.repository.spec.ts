@@ -105,19 +105,32 @@ describe('SupabaseChatCategoryRepository — ordering', () => {
   let harness: TenantHarness;
   let repo: SupabaseChatCategoryRepository;
 
+  const tables = () => ({
+    chat_channel_categories: ROWS.flatMap(({ id, created_at, ...rest }) => {
+      const row = { ...rest, created_at: `${created_at}T00:00:00.000Z` };
+      return [
+        inA({ ...row, id: id.replace(/^0b/, '0a') }),
+        inB({ ...row, id }),
+      ];
+    }),
+  });
+
   beforeEach(() => {
-    harness = createTenantHarness({
-      tables: {
-        chat_channel_categories: ROWS.flatMap(({ id, created_at, ...rest }) => {
-          const row = { ...rest, created_at: `${created_at}T00:00:00.000Z` };
-          return [
-            inA({ ...row, id: id.replace(/^0b/, '0a') }),
-            inB({ ...row, id }),
-          ];
-        }),
-      },
-    });
+    harness = createTenantHarness({ tables: tables() });
     repo = new SupabaseChatCategoryRepository(harness.client);
+  });
+
+  it('reads every category, in order, past a row cap smaller than the list (#6269)', async () => {
+    // PostgREST answers at most `max_rows` a request with no error; a cap of
+    // 1 makes each category its own page.
+    const capped = createTenantHarness({ tables: tables(), maxRows: 1 });
+    const categories = await capped.expectTenantScoped(CHAPTER_B, () =>
+      new SupabaseChatCategoryRepository(capped.client).findByChapter(
+        CHAPTER_B,
+      ),
+    );
+
+    expect(categories.map((c) => c.id)).toEqual([AHEAD, FIRST, SECOND]);
   });
 
   it('orders by display_order first', async () => {
@@ -125,6 +138,33 @@ describe('SupabaseChatCategoryRepository — ordering', () => {
 
     // `Executive` is newest but has the lowest display_order, so it leads.
     expect(categories[0]?.id).toBe(AHEAD);
+  });
+
+  it('breaks a full tie by id, so a page boundary cannot repeat or skip one', async () => {
+    // Same `display_order` and `created_at` (one transaction), seeded higher
+    // id first: only an `id` order returns them ascending.
+    const tied = ['0b000000-0000-4000-8000-0000000000b2', FIRST];
+    const capped = createTenantHarness({
+      tables: {
+        chat_channel_categories: tied.flatMap((id) => {
+          const row = {
+            name: 'Tied',
+            display_order: 5,
+            created_at: '2026-04-04T00:00:00.000Z',
+          };
+          return [
+            inA({ ...row, id: id.replace(/^0b/, '0a') }),
+            inB({ ...row, id }),
+          ];
+        }),
+      },
+      maxRows: 1,
+    });
+    const categories = await new SupabaseChatCategoryRepository(
+      capped.client,
+    ).findByChapter(CHAPTER_B);
+
+    expect(categories.map((c) => c.id)).toEqual([...tied].reverse());
   });
 
   it('breaks a display_order tie by created_at, oldest first', async () => {
