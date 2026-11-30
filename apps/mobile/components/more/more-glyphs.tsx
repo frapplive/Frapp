@@ -111,3 +111,8 @@ export function InviteGlyph(props: HubGlyphProps) {
 export function RecruitmentGlyph(props: HubGlyphProps) {
   return <HubGlyph name="recruitment" {...props} />;
 }
+
+/** Photos (#6263): the chapter's albums, as web's sidebar draws them. */
+export function PhotosGlyph(props: HubGlyphProps) {
+  return <HubGlyph name="photos" {...props} />;
+}

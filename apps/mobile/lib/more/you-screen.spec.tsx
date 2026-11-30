@@ -448,12 +448,7 @@ describe("You tab anatomy (#1048, #3839)", () => {
 
   it("draws labels without a description line", () => {
     const text = screenText(render());
-    for (const label of [
-      "Dues",
-      "Resources",
-      "Directory",
-      "Settings",
-    ]) {
+    for (const label of ["Dues", "Resources", "Directory", "Settings"]) {
       expect(text).toContain(label);
     }
   });
@@ -473,7 +468,7 @@ describe("You tab anatomy (#1048, #3839)", () => {
       );
     expect(sections).toEqual([
       ["Status"],
-      ["Dues", "Resources", "Directory"],
+      ["Dues", "Resources", "Directory", "Photos"],
       ["Settings"],
       ["Host check-in"],
     ]);
@@ -659,6 +654,7 @@ describe("You tab anatomy (#1048, #3839)", () => {
       "Dues",
       "Resources",
       "Directory",
+      "Photos",
       "Settings",
     ]);
     // One drawn chevron inside each press target (#3628: never a typed `›`).

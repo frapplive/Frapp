@@ -1,20 +1,376 @@
-import { useEffect } from "react";
-import { useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import type { BottomSheetModal } from "@gorhom/bottom-sheet";
+import { statusOf } from "@repo/api-sdk";
+import {
+  useDeletePhotoAlbum,
+  usePhotoAlbum,
+  usePhotoAlbums,
+  useRemoveAlbumPhoto,
+  useUpdatePhotoAlbum,
+  type AlbumPhoto,
+  type PhotoAlbum,
+} from "@repo/hooks";
+import { describeLoadFailure, errorCopy } from "@repo/hooks/error-copy";
+import type { SignetTokens } from "@repo/theme/signet";
+import {
+  ALBUM_TITLE_MAX_LENGTH,
+  deleteAlbumConfirm,
+  photoCountLabel,
+  PHOTOS_COPY,
+  removeAlbumPhotoConfirm,
+} from "@repo/validation";
+import { ScreenShell } from "@/components/screen-shell";
+import type { BackTarget } from "@/components/back-row";
+import { CloseGlyph, MoreGlyph } from "@/components/control-glyphs";
+import { HeaderButton } from "@/components/header-button";
+import {
+  openItemMenu,
+  useItemMenu,
+  type ItemMenuAction,
+} from "@/components/item-actions-menu";
+import { PhotosGlyph } from "@/components/more/more-glyphs";
+import { PlaceEmptyState } from "@/components/place-empty-state";
+import { AddPhotosSheet } from "@/components/photos/add-photos-sheet";
+import { AlbumImage } from "@/components/photos/album-image";
+import {
+  AlbumPhotoViewer,
+  useAlbumViewer,
+} from "@/components/photos/album-photo-viewer";
+import { PhotoGrid, PhotoGridSkeleton } from "@/components/photos/photo-grids";
+import { NameSheet } from "@/components/roles/name-sheet";
+import { ErrorState } from "@/components/state-block";
+import { leaveScreen } from "@/lib/back-target";
+import { useConnection } from "@/lib/connection/use-connection";
+import { destinationHue } from "@/lib/more/destination-hue";
+import { confirmAlert } from "@/lib/minutes/meetings-on";
+import { renameAlbum } from "@/lib/photos/album-writes";
+import { firstParam } from "@/lib/route-params";
+import { typeRole, useFrappTheme } from "@/lib/theme";
+
+const BACK_TO_PHOTOS: BackTarget = {
+  label: PHOTOS_COPY.title,
+  href: "/photos",
+};
 
 /**
- * `/photo-album`: one photo album (#6263).
+ * One album (#6263, `spec/behavior/photos.md` § Screens), pushed from Photos
+ * as `/photo-album?id=`: its cover, its count, then its photos three a row,
+ * as Google Photos and Apple Photos open an album. A photo opens full screen
+ * and swipes to the next (`AlbumPhotoViewer`).
  *
- * Registered on the stack ahead of its screen, because the stack layout is
- * frozen (`spec/ui/mobile/navigation.md` § Hotspot freeze): the screen
- * itself fills this file in a later step of #6263. Nothing links here yet;
- * until then it pops down to You, where Photos will be listed, with
- * `dismissTo` rather than `<Redirect>`, which would stack a second tab
- * navigator (`tasks.tsx`). It draws nothing.
+ * **Add photos** is the floating glass "+", for every member
+ * (`AddPhotosSheet`: Upload, or From a channel). The album's creator and an
+ * `albums:manage` holder (`can_edit`) get the rest: the header's ⋯ holds
+ * Rename, Change cover and Delete album (red, last, confirmed), and a photo's
+ * long press holds Make cover and Remove from album (confirmed, saying
+ * whether it stays in chat). Change cover turns the grid into a pick: the
+ * title reads "Change cover", a tap on a photo makes it the cover, and the ×
+ * leaves without one.
+ *
+ * An album deleted under the member (404) says so, with the back row to
+ * Photos.
  */
-export default function PhotoAlbumRoute() {
+export default function PhotoAlbumScreen() {
+  const params = useLocalSearchParams<{ id?: string | string[] }>();
+  const albumId = firstParam(params.id);
+  const query = usePhotoAlbum(albumId);
+  // The list's cached title, for the header while the album itself loads.
+  const summaries = usePhotoAlbums({ enabled: false });
+  const cachedTitle =
+    summaries.data?.find((album) => album.id === albumId)?.title ?? "";
+
+  const gone =
+    albumId === null ||
+    (query.isError &&
+      (statusOf(query.error) === 404 || statusOf(query.error) === 403));
+
+  if (gone) {
+    return (
+      <ScreenShell title={cachedTitle} back={BACK_TO_PHOTOS}>
+        <PlaceEmptyState
+          hue={destinationHue("photos")}
+          glyph={(color) => <PhotosGlyph color={color} size={24} />}
+          title={PHOTOS_COPY.albumGone}
+        />
+      </ScreenShell>
+    );
+  }
+  if (query.isError && query.data === undefined) {
+    return (
+      <ScreenShell
+        title={cachedTitle}
+        back={BACK_TO_PHOTOS}
+        refresh={() => query.refetch()}
+      >
+        <ErrorState
+          title={PHOTOS_COPY.albumLoadFailed}
+          body={describeLoadFailure(query.error)}
+          onRetry={() => void query.refetch()}
+          isRetrying={query.isFetching}
+        />
+      </ScreenShell>
+    );
+  }
+  if (!query.data) {
+    return (
+      <ScreenShell
+        title={cachedTitle}
+        back={BACK_TO_PHOTOS}
+        refresh={() => query.refetch()}
+      >
+        <PhotoGridSkeleton />
+      </ScreenShell>
+    );
+  }
+  return <AlbumPage album={query.data} refresh={() => query.refetch()} />;
+}
+
+function AlbumPage({
+  album,
+  refresh,
+}: {
+  album: PhotoAlbum;
+  refresh: () => Promise<unknown>;
+}) {
   const router = useRouter();
+  const { tokens } = useFrappTheme();
+  const styles = createStyles(tokens);
+  const update = useUpdatePhotoAlbum();
+  const removePhoto = useRemoveAlbumPhoto();
+  const deleteAlbum = useDeletePhotoAlbum();
+  const { writeBlockedReason } = useConnection();
+  const itemMenu = useItemMenu();
+  const viewer = useAlbumViewer();
+  const addRef = useRef<BottomSheetModal>(null);
+  const renameRef = useRef<BottomSheetModal>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [pickingCover, setPickingCover] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
   useEffect(() => {
-    router.dismissTo("/you");
-  }, [router]);
-  return null;
+    if (renaming) renameRef.current?.present();
+  }, [renaming]);
+
+  const editable = album.can_edit;
+  const photos = album.photos;
+  const coverIndex = photos.findIndex(
+    (photo) => photo.id === album.cover_photo_id,
+  );
+  const cover = coverIndex === -1 ? null : photos[coverIndex]!;
+  const busy = update.isPending || removePhoto.isPending;
+
+  async function makeCover(photo: AlbumPhoto) {
+    setPickingCover(false);
+    setFailure(null);
+    try {
+      await update.mutateAsync({ id: album.id, cover_photo_id: photo.id });
+    } catch (error) {
+      setFailure(
+        `Couldn't change the cover. ${errorCopy(error, "Try again in a moment.", { serverWritesForMembers: true })}`,
+      );
+    }
+  }
+
+  async function remove(photo: AlbumPhoto) {
+    const confirm = removeAlbumPhotoConfirm(photo.source === "chat");
+    const ok = await confirmAlert({
+      title: confirm.title,
+      body: confirm.body,
+      confirmLabel: confirm.action,
+      destructive: true,
+    });
+    if (!ok) return;
+    setFailure(null);
+    try {
+      await removePhoto.mutateAsync({ albumId: album.id, photoId: photo.id });
+    } catch (error) {
+      setFailure(
+        `Couldn't remove the photo. ${errorCopy(error, "Try again in a moment.", { serverWritesForMembers: true })}`,
+      );
+    }
+  }
+
+  async function handleDelete() {
+    const confirm = deleteAlbumConfirm(album.title);
+    const ok = await confirmAlert({
+      title: confirm.title,
+      body: confirm.body,
+      confirmLabel: confirm.action,
+      destructive: true,
+    });
+    if (!ok) return;
+    setFailure(null);
+    try {
+      await deleteAlbum.mutateAsync(album.id);
+      leaveScreen(router, "/photos");
+    } catch (error) {
+      setFailure(
+        `Couldn't delete ${album.title}. ${errorCopy(error, "Try again in a moment.", { serverWritesForMembers: true })}`,
+      );
+    }
+  }
+
+  const headerActions: ItemMenuAction[] = [
+    {
+      key: "rename",
+      label: PHOTOS_COPY.rename,
+      run: () => setRenaming(true),
+    },
+    ...(photos.length > 1
+      ? [
+          {
+            key: "cover",
+            label: PHOTOS_COPY.changeCover,
+            run: () => setPickingCover(true),
+          },
+        ]
+      : []),
+    {
+      key: "delete",
+      label: PHOTOS_COPY.deleteAlbum,
+      destructive: true,
+      run: () => void handleDelete(),
+    },
+  ];
+
+  const photoMenu = (photo: AlbumPhoto) =>
+    editable && !pickingCover && !writeBlockedReason
+      ? itemMenu.handleFor({
+          title: album.title,
+          actions: [
+            ...(photo.id === album.cover_photo_id
+              ? []
+              : [
+                  {
+                    key: "cover",
+                    label: PHOTOS_COPY.makeCover,
+                    run: () => void makeCover(photo),
+                  },
+                ]),
+            {
+              key: "remove",
+              label: PHOTOS_COPY.removeFromAlbum,
+              destructive: true,
+              run: () => void remove(photo),
+            },
+          ],
+        })
+      : null;
+
+  let headerAction: React.ReactNode;
+  if (pickingCover) {
+    headerAction = (
+      <HeaderButton label="Close" onPress={() => setPickingCover(false)}>
+        <CloseGlyph color={tokens.color.text.foreground} />
+      </HeaderButton>
+    );
+  } else if (editable) {
+    headerAction = (
+      <HeaderButton
+        label={`More for ${album.title}`}
+        disabled={!!writeBlockedReason}
+        onPress={() =>
+          openItemMenu({ title: album.title, actions: headerActions })
+        }
+      >
+        <MoreGlyph color={tokens.color.text.foreground} />
+      </HeaderButton>
+    );
+  }
+
+  const addPhotos = () => addRef.current?.present();
+
+  return (
+    <ScreenShell
+      title={pickingCover ? PHOTOS_COPY.changeCover : album.title}
+      back={BACK_TO_PHOTOS}
+      refresh={refresh}
+      headerAction={headerAction}
+      createAction={{ label: PHOTOS_COPY.addPhotos, onPress: addPhotos }}
+      overlay={{
+        open: viewer.index !== null,
+        content: <AlbumPhotoViewer photos={photos} viewer={viewer} />,
+      }}
+    >
+      {photos.length === 0 ? (
+        <PlaceEmptyState
+          hue={destinationHue("photos")}
+          glyph={(color) => <PhotosGlyph color={color} size={24} />}
+          title={PHOTOS_COPY.emptyAlbum}
+          action={{ label: PHOTOS_COPY.addPhotos, onPress: addPhotos }}
+        />
+      ) : (
+        <View style={[styles.page, busy ? styles.dimmed : null]}>
+          {pickingCover ? null : (
+            <Pressable
+              accessibilityRole="imagebutton"
+              accessibilityLabel={`Cover of ${album.title}`}
+              accessibilityHint="Opens it full screen."
+              onPress={() => viewer.open(Math.max(coverIndex, 0))}
+              style={({ pressed }) => (pressed ? styles.pressed : null)}
+            >
+              <AlbumImage
+                image={cover}
+                cacheKey={cover?.id ?? `cover:${album.id}`}
+                style={styles.cover}
+              />
+            </Pressable>
+          )}
+          <Text style={styles.count}>{photoCountLabel(photos.length)}</Text>
+          <PhotoGrid
+            photos={photos}
+            onOpen={(index) =>
+              pickingCover ? void makeCover(photos[index]!) : viewer.open(index)
+            }
+            menuFor={photoMenu}
+          />
+        </View>
+      )}
+      {failure ? (
+        <Text accessibilityLiveRegion="polite" style={styles.failure}>
+          {failure}
+        </Text>
+      ) : null}
+      {itemMenu.element}
+      <AddPhotosSheet ref={addRef} albumId={album.id} />
+      {renaming ? (
+        <NameSheet
+          ref={renameRef}
+          title={PHOTOS_COPY.rename}
+          submitLabel={PHOTOS_COPY.rename}
+          placeholder={PHOTOS_COPY.titlePlaceholder}
+          fieldLabel={PHOTOS_COPY.albumTitle}
+          maxLength={ALBUM_TITLE_MAX_LENGTH}
+          initialName={album.title}
+          onClosed={() => setRenaming(false)}
+          onSubmit={(title) => renameAlbum(update, album.id, title)}
+        />
+      ) : null}
+    </ScreenShell>
+  );
+}
+
+function createStyles(tokens: SignetTokens) {
+  return StyleSheet.create({
+    page: { gap: tokens.spacing.md },
+    cover: {
+      width: "100%",
+      aspectRatio: 3 / 2,
+      borderRadius: tokens.radius.card,
+      overflow: "hidden",
+    },
+    count: {
+      ...typeRole(tokens.typography.role.caption),
+      color: tokens.color.text.mutedForeground,
+    },
+    failure: {
+      ...typeRole(tokens.typography.role.caption),
+      color: tokens.color.semantic.destructiveText,
+      paddingHorizontal: tokens.spacing.xs,
+    },
+    pressed: { opacity: 0.7 },
+    dimmed: { opacity: 0.5 },
+  });
 }

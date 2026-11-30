@@ -1,0 +1,173 @@
+import type {
+  AddAlbumPhotosInput,
+  AlbumUploadFile,
+  AlbumUploadTicket,
+} from "@repo/hooks";
+import { ALBUM_ADD_MAX, MAX_UPLOAD_LABEL } from "@repo/validation";
+import {
+  pickImages,
+  uploadPickedImage,
+  type ImagesPickResult,
+  type PickedImage,
+} from "@/lib/chat/attachment-upload";
+import {
+  describeChatPhoto,
+  type PhotoDescription,
+} from "@/lib/chat/photo-preview";
+
+/**
+ * Add photos to an album on the phone (#6263, `spec/behavior/photos.md`):
+ * the pick, and the send's sequence, kept out of the sheet so it is tested
+ * without a renderer.
+ *
+ * Uploads go up only on the commit, as a task's photos do
+ * (`lib/tasks/task-photos.ts`), so a photo dropped before Add leaves nothing
+ * in the bucket. The send is: describe each picked photo (size, ThumbHash and
+ * a smaller copy, on the phone, as chat's photos are,
+ * `lib/chat/photo-preview.ts`), mint every upload URL in one request, PUT
+ * each photo with its copy, then one add with the uploads and the channel
+ * photos picked beside them.
+ */
+
+/** The library's refusals, in an album's words. */
+const PICK_COPY = {
+  askAccess: "Frapp needs access to your photos to add them to an album.",
+  settingsAccess:
+    "Allow photo access for Frapp in Settings to add photos to an album.",
+  type: "Use a JPEG, PNG, GIF or WebP photo.",
+  size: `That photo is over ${MAX_UPLOAD_LABEL}.`,
+};
+
+/** How many more one add takes beside the `held` already picked. */
+export function addRoom(held: number): number {
+  return Math.max(0, ALBUM_ADD_MAX - held);
+}
+
+/**
+ * Pick up to `room` photos at once, gated on the `image` kind (the `photos`
+ * bucket's four types). Uploads nothing; never rejects.
+ */
+export function pickAlbumPhotos(room: number): Promise<ImagesPickResult> {
+  return pickImages({ kind: "image", copy: PICK_COPY }, room);
+}
+
+/** PUTs at once: a phone's uplink gains nothing from fifty in parallel. */
+const UPLOADS_AT_ONCE = 4;
+
+/** Run `work` over `items`, `limit` at a time, results in order. */
+async function inPool<T, R>(
+  items: readonly T[],
+  limit: number,
+  work: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const lane = async () => {
+    while (next < items.length) {
+      const at = next++;
+      results[at] = await work(items[at]!, at);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, lane),
+  );
+  return results;
+}
+
+/** What the send needs from the screen: its mutations, and the device steps. */
+export interface AddPhotosDeps {
+  /** `useAlbumUploadTickets().mutateAsync`: one ticket per file, in order. */
+  requestTickets: (files: AlbumUploadFile[]) => Promise<AlbumUploadTicket[]>;
+  /** `useAddAlbumPhotos().mutateAsync`. */
+  add: (input: AddAlbumPhotosInput & { albumId: string }) => Promise<unknown>;
+  describe?: (uri: string, contentType: string) => Promise<PhotoDescription>;
+  upload?: typeof uploadPickedImage;
+}
+
+export type AddPhotosResult =
+  /** Everything went in. */
+  | { status: "added"; count: number }
+  /**
+   * Some or all uploads didn't go up. Those that did, and the channel photos,
+   * went in (`count`); `failed` are the picked photos to try again, and
+   * `reason` the first refusal's sentence.
+   */
+  | { status: "partial"; count: number; failed: PickedImage[]; reason: string };
+
+/**
+ * Send the picked photos and channel photos to an album. Throws only what the
+ * ticket mint or the add threw (the API's refusal, for `errorCopy`); a photo
+ * whose PUT fails is handed back in `failed` instead, and the rest still go
+ * in.
+ */
+export async function sendAlbumPhotos(
+  {
+    albumId,
+    images,
+    chatAttachmentIds,
+  }: {
+    albumId: string;
+    images: readonly PickedImage[];
+    chatAttachmentIds: readonly string[];
+  },
+  deps: AddPhotosDeps,
+): Promise<AddPhotosResult> {
+  const describe = deps.describe ?? describeChatPhoto;
+  const upload = deps.upload ?? uploadPickedImage;
+
+  const described = await inPool(images, UPLOADS_AT_ONCE, (image) =>
+    describe(image.uri, image.contentType),
+  );
+  const tickets =
+    images.length > 0
+      ? await deps.requestTickets(
+          images.map((image, at) => ({
+            filename: image.filename,
+            content_type: image.contentType,
+            size_bytes: image.byteSize,
+            ...(described[at]!.previewUri ? { with_preview: true } : {}),
+          })),
+        )
+      : [];
+
+  const uploaded = await inPool(images, UPLOADS_AT_ONCE, (image, at) =>
+    upload(
+      image,
+      () => Promise.resolve(tickets[at]),
+      described[at]!.previewUri,
+    ),
+  );
+
+  const uploads: NonNullable<AddAlbumPhotosInput["uploads"]> = [];
+  const failed: PickedImage[] = [];
+  let reason: string | null = null;
+  uploaded.forEach((result, at) => {
+    if (result.status === "uploaded") {
+      const { width, height, thumbhash } = described[at]!;
+      uploads.push({
+        storage_path: result.image.storagePath,
+        preview_storage_path: result.image.previewStoragePath ?? null,
+        width,
+        height,
+        thumbhash,
+      });
+    } else {
+      failed.push(images[at]!);
+      reason ??= result.reason;
+    }
+  });
+
+  const count = uploads.length + chatAttachmentIds.length;
+  if (count > 0) {
+    await deps.add({
+      albumId,
+      ...(uploads.length > 0 ? { uploads } : {}),
+      ...(chatAttachmentIds.length > 0
+        ? { chat_attachment_ids: [...chatAttachmentIds] }
+        : {}),
+    });
+  }
+  return failed.length === 0
+    ? { status: "added", count }
+    : { status: "partial", count, failed, reason: reason! };
+}

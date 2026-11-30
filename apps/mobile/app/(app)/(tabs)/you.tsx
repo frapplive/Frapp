@@ -22,6 +22,7 @@ import {
   can,
   isBetaOffModule,
   isModuleEnabled,
+  PHOTOS_COPY,
   SECTION_NAMES,
 } from "@repo/validation";
 import { ScreenShell } from "@/components/screen-shell";
@@ -34,6 +35,7 @@ import {
   DuesGlyph,
   HostCheckInGlyph,
   InviteGlyph,
+  PhotosGlyph,
   RecruitmentGlyph,
   SettingsGlyph,
 } from "@/components/more/more-glyphs";
@@ -366,6 +368,14 @@ function YouScreen() {
             onPress={() => router.push("/rush")}
           />
         ) : null}
+        {/* The chapter's photo albums (#6263), as web's sidebar lists
+            Photos: any member reads them and makes one. */}
+        <ListRow
+          label={PHOTOS_COPY.title}
+          leading={tile(PhotosGlyph, "photos")}
+          accessibilityHint="Opens the chapter's photo albums."
+          onPress={() => router.push("/photos")}
+        />
       </ListSection>
 
       <ListSection>

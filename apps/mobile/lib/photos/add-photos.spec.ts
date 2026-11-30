@@ -1,0 +1,244 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as ImagePicker from "expo-image-picker";
+import { ALBUM_ADD_MAX } from "@repo/validation";
+import type { PickedImage } from "@/lib/chat/attachment-upload";
+import { addRoom, pickAlbumPhotos, sendAlbumPhotos } from "./add-photos";
+
+/**
+ * Add photos' send (#6263): describe each picked photo, one ticket request
+ * for all of them, a PUT each with its smaller copy, then one add carrying
+ * the uploads and the channel photos together.
+ */
+const picked = (name: string): PickedImage => ({
+  uri: `file:///picked/${name}`,
+  filename: name,
+  contentType: "image/jpeg",
+  byteSize: 2048,
+});
+
+const ticket = (n: number) => ({
+  upload_url: `https://signed/put-${n}`,
+  storage_path: `chapters/c/photos/${n}/photo.jpg`,
+  preview_upload_url: `https://signed/put-${n}-preview`,
+  preview_storage_path: `chapters/c/photos/${n}/preview/preview.jpg`,
+});
+
+const describePhoto = vi.fn(async (uri: string) => ({
+  width: 4000,
+  height: 3000,
+  thumbhash: "hash",
+  previewUri: uri.endsWith("small.jpg") ? null : `${uri}.preview`,
+}));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("sending photos to an album", () => {
+  it("mints every ticket at once, uploads each, then adds them all in one call", async () => {
+    const calls: string[] = [];
+    const requestTickets = vi.fn(async (files: unknown[]) => {
+      calls.push("tickets");
+      return files.map((_, n) => ticket(n));
+    });
+    const upload = vi.fn(
+      async (
+        image: PickedImage,
+        mint: (body: never) => Promise<unknown>,
+        previewUri?: string | null,
+      ) => {
+        calls.push(`upload ${image.filename}`);
+        const t = (await mint({} as never)) as ReturnType<typeof ticket>;
+        return {
+          status: "uploaded" as const,
+          image: {
+            storagePath: t.storage_path,
+            filename: image.filename,
+            contentType: image.contentType,
+            byteSize: image.byteSize,
+            ...(previewUri
+              ? { previewStoragePath: t.preview_storage_path }
+              : {}),
+          },
+        };
+      },
+    );
+    const add = vi.fn(async () => {
+      calls.push("add");
+    });
+
+    const result = await sendAlbumPhotos(
+      {
+        albumId: "a-formal",
+        images: [picked("one.jpg"), picked("small.jpg")],
+        chatAttachmentIds: ["att-9"],
+      },
+      { requestTickets, add, upload, describe: describePhoto },
+    );
+
+    expect(result).toEqual({ status: "added", count: 3 });
+    expect(calls[0]).toBe("tickets");
+    expect(calls.at(-1)).toBe("add");
+    expect(requestTickets).toHaveBeenCalledTimes(1);
+    expect(requestTickets).toHaveBeenCalledWith([
+      {
+        filename: "one.jpg",
+        content_type: "image/jpeg",
+        size_bytes: 2048,
+        with_preview: true,
+      },
+      // A photo already small has no copy to ask for.
+      { filename: "small.jpg", content_type: "image/jpeg", size_bytes: 2048 },
+    ]);
+    expect(upload).toHaveBeenCalledWith(
+      picked("one.jpg"),
+      expect.any(Function),
+      "file:///picked/one.jpg.preview",
+    );
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(add).toHaveBeenCalledWith({
+      albumId: "a-formal",
+      uploads: [
+        {
+          storage_path: "chapters/c/photos/0/photo.jpg",
+          preview_storage_path: "chapters/c/photos/0/preview/preview.jpg",
+          width: 4000,
+          height: 3000,
+          thumbhash: "hash",
+        },
+        {
+          storage_path: "chapters/c/photos/1/photo.jpg",
+          preview_storage_path: null,
+          width: 4000,
+          height: 3000,
+          thumbhash: "hash",
+        },
+      ],
+      chat_attachment_ids: ["att-9"],
+    });
+  });
+
+  it("adds channel photos alone without asking for tickets", async () => {
+    const requestTickets = vi.fn();
+    const add = vi.fn(async () => undefined);
+    const result = await sendAlbumPhotos(
+      { albumId: "a", images: [], chatAttachmentIds: ["att-1", "att-2"] },
+      { requestTickets, add, describe: describePhoto },
+    );
+    expect(requestTickets).not.toHaveBeenCalled();
+    expect(add).toHaveBeenCalledWith({
+      albumId: "a",
+      chat_attachment_ids: ["att-1", "att-2"],
+    });
+    expect(result).toEqual({ status: "added", count: 2 });
+  });
+
+  it("adds what went up and hands back what didn't, to try again", async () => {
+    const add = vi.fn(async () => undefined);
+    const upload = vi.fn(async (image: PickedImage) =>
+      image.filename === "bad.jpg"
+        ? {
+            status: "refused" as const,
+            reason: "Couldn't upload that photo. Try again in a moment.",
+          }
+        : {
+            status: "uploaded" as const,
+            image: {
+              storagePath: `p/${image.filename}`,
+              filename: image.filename,
+              contentType: image.contentType,
+              byteSize: image.byteSize,
+            },
+          },
+    );
+    const result = await sendAlbumPhotos(
+      {
+        albumId: "a",
+        images: [picked("good.jpg"), picked("bad.jpg")],
+        chatAttachmentIds: [],
+      },
+      {
+        requestTickets: async (files) => files.map((_, n) => ticket(n)),
+        add,
+        upload,
+        describe: describePhoto,
+      },
+    );
+    expect(add).toHaveBeenCalledWith({
+      albumId: "a",
+      uploads: [expect.objectContaining({ storage_path: "p/good.jpg" })],
+    });
+    expect(result).toEqual({
+      status: "partial",
+      count: 1,
+      failed: [picked("bad.jpg")],
+      reason: "Couldn't upload that photo. Try again in a moment.",
+    });
+  });
+
+  it("sends nothing to the album when no upload went up", async () => {
+    const add = vi.fn();
+    const result = await sendAlbumPhotos(
+      { albumId: "a", images: [picked("bad.jpg")], chatAttachmentIds: [] },
+      {
+        requestTickets: async () => [ticket(0)],
+        add,
+        upload: async () => ({ status: "refused", reason: "No." }),
+        describe: describePhoto,
+      },
+    );
+    expect(add).not.toHaveBeenCalled();
+    expect(result.status).toBe("partial");
+  });
+
+  it("lets a refused ticket request through for the sheet to say", async () => {
+    const refusal = { statusCode: 400, message: "Too many photos" };
+    await expect(
+      sendAlbumPhotos(
+        { albumId: "a", images: [picked("one.jpg")], chatAttachmentIds: [] },
+        {
+          requestTickets: async () => {
+            throw refusal;
+          },
+          add: vi.fn(),
+          describe: describePhoto,
+        },
+      ),
+    ).rejects.toBe(refusal);
+  });
+});
+
+describe("picking photos for an album", () => {
+  it("leaves room up to the most one add takes", () => {
+    expect(addRoom(0)).toBe(ALBUM_ADD_MAX);
+    expect(addRoom(ALBUM_ADD_MAX - 3)).toBe(3);
+    expect(addRoom(ALBUM_ADD_MAX + 1)).toBe(0);
+  });
+
+  it("asks the library for several at once, up to the room left", async () => {
+    vi.mocked(
+      ImagePicker.requestMediaLibraryPermissionsAsync,
+    ).mockResolvedValue({ granted: true, canAskAgain: true } as never);
+    vi.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValue({
+      canceled: true,
+      assets: null,
+    } as never);
+    await pickAlbumPhotos(7);
+    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        allowsMultipleSelection: true,
+        selectionLimit: 7,
+      }),
+    );
+  });
+
+  it("says in an album's words why the library is closed", async () => {
+    vi.mocked(
+      ImagePicker.requestMediaLibraryPermissionsAsync,
+    ).mockResolvedValue({ granted: false, canAskAgain: true } as never);
+    expect(await pickAlbumPhotos(5)).toEqual({
+      status: "refused",
+      reason: "Frapp needs access to your photos to add them to an album.",
+    });
+  });
+});
