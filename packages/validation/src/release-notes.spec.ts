@@ -86,14 +86,12 @@ describe("RELEASE_NOTES", () => {
 
   // Each line is a card keyed by its text on all three surfaces (#6278), and a
   // fold once added one twice (#6217), so it showed twice everywhere.
-  it("says each line once per place in an entry", () => {
+  // The dialogs list a day's lines across places, so the check is per entry.
+  it("says each line once in an entry", () => {
     for (const note of RELEASE_NOTES) {
-      for (const group of releaseNoteGroups(note)) {
-        const repeated = group.lines.filter(
-          (line, i) => group.lines.indexOf(line) !== i,
-        );
-        expect(repeated, `${note.date} (${group.place})`).toEqual([]);
-      }
+      const lines = releaseNoteGroups(note).flatMap((group) => group.lines);
+      const repeated = lines.filter((line, i) => lines.indexOf(line) !== i);
+      expect(repeated, note.date).toEqual([]);
     }
   });
 });

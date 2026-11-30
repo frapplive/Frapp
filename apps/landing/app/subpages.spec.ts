@@ -6,6 +6,7 @@ import {
   releaseNoteArea,
   releaseNoteGroups,
 } from "@repo/validation";
+import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 import { describe, expect, it } from "vitest";
 import { ReleaseNoteChangeCard } from "../components/changelog/release-note-change-card";
 import AboutPage, { metadata as aboutMetadata } from "./about/page";
@@ -80,11 +81,13 @@ describe("/changelog", () => {
     expect(cards).toHaveLength(lines.length);
     expect(main).not.toContain("list-disc");
     for (const line of lines) {
-      const { label } = releaseNoteArea(line);
       const html = renderToStaticMarkup(
         createElement(ReleaseNoteChangeCard, { line }),
       );
-      expect(html).toContain("<svg");
+      const { area, label } = releaseNoteArea(line);
+      // The glyph is the area's own, both paths, as the apps draw it.
+      expect(html).toContain(`d="${NAV_GLYPHS[area].back}"`);
+      expect(html).toContain(`d="${NAV_GLYPHS[area].front}"`);
       expect(text(html)).toContain(`${label} ${line}`);
     }
   });
