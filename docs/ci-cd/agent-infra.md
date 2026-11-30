@@ -19,36 +19,35 @@ Provider/research credentials and cloud-sandbox runtime vars that may appear in 
 
 ## GitHub access policy
 
-**A session reaches GitHub through the GitHub MCP only (Paul, 2026-11-16).** Sessions carry no
-GitHub token of their own: the hosted-session `GITHUB_PAT` was deleted on 2026-11-15, when the
-repository moved to `frapplive/Frapp`. The `GH_TOKEN` and `GITHUB_TOKEN` a session sees are the agent
-proxy's placeholders, so `gh auth status` reports "The token in GH_TOKEN is invalid". That is
-expected, not a fault to fix. This is a policy, not only a measurement: a session doesn't use `gh`,
-REST or node `fetch` against GitHub even where one happens to get through, apart from the search
-exception below. This section owns the rule; other docs, skills and commands link here.
+**A session reaches GitHub the way the Claude Code harness sets it up, and this repo adds no rule
+on top (Paul, 2026-11-30).** The harness's own instructions name the tools: the GitHub MCP
+(`mcp__github__*`) where the session has it, otherwise `gh api` (REST; the harness refuses GraphQL
+and porcelain such as `gh pr`) and its `subscribe_pr_activity`. Which a session gets is fixed when it
+starts; a session without the MCP is not broken and needs no reconnect. Repo docs, skills, settings
+and scripts don't narrow, replace or route around those defaults. This replaces the MCP-only rule of
+2026-11-16, under which sessions without the MCP stopped all GitHub work.
 
-- **Issues, PRs, comments, labels, reviews, CI runs, job logs and file contents** go through the
-  GitHub MCP (`mcp__github__*`), reads and writes alike. If it is unavailable, GitHub work stops and
-  reports: `gh`, `curl` and node `fetch` are not a fallback.
-- **Search, the one exception.** Use the MCP's `search_*` tools where the session offers them.
-  Where it doesn't, the Claude Code harness's own instructions name `gh api -X GET search/...`, and
-  that read-only call is the one `gh` call a session makes, tracker searches (dedup before filing)
-  included; it never writes. Measured 2026-11-16: the query must name `repo:frapplive/Frapp` (the
-  old name answers 0 results from `search/code` and a 422 from `search/issues`), and
-  `search/issues` also needs `is:issue` or `is:pull-request` (a 422 otherwise). Its results carry
-  each issue's raw `body`, which makes it the session's
+Facts that help whichever route a session has:
+
+- Sessions carry no GitHub token of their own: the hosted-session `GITHUB_PAT` was deleted on
+  2026-11-15, when the repository moved to `frapplive/Frapp`. The `GH_TOKEN` and `GITHUB_TOKEN` a
+  session sees are the agent proxy's placeholders, so `gh auth status` reports "The token in GH_TOKEN
+  is invalid". That is expected: the proxy authenticates `gh api` itself (measured 2026-11-30).
+- Search: measured 2026-11-16, the query must name `repo:frapplive/Frapp` (the old name answers 0
+  results from `search/code` and a 422 from `search/issues`), and `search/issues` also needs
+  `is:issue` or `is:pull-request` (a 422 otherwise). Its results carry each issue's raw `body`,
+  which makes it the session's
   [ground-truth body read](github-pm.md#the-direct-rest-read-ground-truth-for-a-raw-body).
-- **Repo settings the MCP has no tool for** (branch protection, rulesets, environments and their
-  required reviewers, vulnerability alerts): a session doesn't read them. Judge the setting by its
-  behaviour instead: a production deploy that waits for approval shows the environment requires a
-  reviewer (not who, which stays unverified); a PR whose checks run on a `gh-readonly-queue/main/...` ref shows the merge queue is on;
-  `pull_request_read` (`get_check_runs`) shows which checks a PR reports, against the roster in
-  `scripts/ci/lib/required-checks.mjs`. When only the setting itself will do, ask Paul to read it, or
-  file it for him per [`file-follow-up`](../../.claude/skills/file-follow-up/SKILL.md).
+- Repo settings a session's tools can't read (branch protection, rulesets, environments and their
+  required reviewers) are judged by behaviour: a production deploy that waits for approval shows the
+  environment requires a reviewer; a PR whose checks run on a `gh-readonly-queue/main/...` ref shows
+  the merge queue is on; a PR's check runs show which checks it reports, against the roster in
+  `scripts/ci/lib/required-checks.mjs`. When only the setting itself will do, ask Paul, or file it for
+  him per [`file-follow-up`](../../.claude/skills/file-follow-up/SKILL.md).
 - **`npm run configure:branch-protection:verify` is laptop- and Actions-only**, run with a token
-  that can read branch protection. A session doesn't run it. Where one did (2026-11-16), it couldn't
-  read live protection and failed rather than reporting a match, so a failure there says nothing
-  about the settings.
+  that can read branch protection. Where a session ran it (2026-11-16), it couldn't read live
+  protection and failed rather than reporting a match, so a failure there says nothing about the
+  settings.
 
 A session **must not**: merge without explicit approval, delete branches without approval, broaden
 repo settings (branch protection, rulesets and environment protection rules included), create or

@@ -35,7 +35,7 @@ screenshots of that conversation to a chat.
   [§ Database health](#database-health), unchanged.
 - **No repo writes.** No branch, no PR, no code. Your writes are GitHub issues and comments, under
   the [shared ownership boundary](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines)
-  (destructive writes only on `suggestion` issues, GitHub MCP only, labels read-modify-write).
+  (destructive writes only on `suggestion` issues, labels read-modify-write).
 - **The repository is public.** Never copy a tester's or reviewer's name, email, device ID, or a
   screenshot URL into an issue. Paraphrase what they reported, and cite the source by its ID
   (`TestFlight feedback <id>`, the Sentry issue short ID). Error messages can carry user data too,

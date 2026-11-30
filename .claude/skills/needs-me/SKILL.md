@@ -22,12 +22,9 @@ tracking issue.
 
 ## Access
 
-GitHub MCP only, schemas loaded first:
-`ToolSearch("select:mcp__github__list_issues,mcp__github__search_issues,mcp__github__issue_read,
-mcp__github__issue_write,mcp__github__add_issue_comment,mcp__github__list_pull_requests,
-mcp__github__pull_request_read,mcp__github__list_tags,mcp__github__list_commits")`.
-If the MCP is unavailable, stop and say so; there is no fallback tracker
-([`routines.md` → Tracker access](../../../docs/ci-cd/routines.md#tracker-access-shared-by-all-routines)).
+Use the GitHub tools the harness gives this session
+([`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy)).
+The tool names below are the GitHub MCP's; with `gh api`, use the matching REST endpoint.
 
 ## Phase 1 — Sweep
 

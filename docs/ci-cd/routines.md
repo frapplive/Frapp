@@ -79,17 +79,13 @@ point here instead of restating these rules. Policy detail:
      and stale allowlist entries, never a check, CI or deploy script's logic, under the fix rules in
      its skill. It never opens feature PRs, never touches migrations, CI workflows, dependency
      versions or a frozen surface's visuals, and keeps at most one PR open at a time.
-4. **GitHub MCP only; if it is unavailable, stop and report.** The MCP is auditable and its writes
-   are lossless, so no routine lists, searches, reads, files, labels, closes or comments on an issue
-   or PR over `gh` or REST (the one exception is the read-only search a session without MCP
-   `search_*` tools makes, per
-   [`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy)), or parks tracker work in a scratch file, and a missing MCP is a full
-   stop, not a prompt to find another route. A setting the MCP has no tool for is judged by
-   behaviour or reported for Paul, never read over `gh` or REST
-   ([`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy)). Weekly Upkeep writes a PR rather than issues, so a missing MCP
-   doesn't block its sweep or scan: push the branch, report its name, and stop. It stops and
-   reports if `git push` fails.
-5. **`issue_write` labels replace the whole set.** Send the union of the existing labels and your
+4. **GitHub through the harness's tools.** A routine uses whatever GitHub tools the harness gives
+   its session ([`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy)) and
+   never parks tracker work in a scratch file. A setting those tools can't read is judged by
+   behaviour or reported for Paul. If a routine can reach GitHub by no route at all, it stops and
+   reports; Weekly Upkeep pushes its branch, reports the name, and stops, and stops and reports if
+   `git push` fails.
+5. **Setting labels replaces the whole set.** Send the union of the existing labels and your
    change.
 6. **Comment once, not once per run.** Read the existing comments (`issue_read get_comments`)
    before commenting. The MCP can't edit comments, and a standing comment is already in force for
@@ -111,15 +107,11 @@ That doesn't widen destructive writes.
 
 ## Tracker access (shared by all routines)
 
-Routine sessions run in the Frapp Claude Code web environment, which exposes a GitHub MCP, the same
-path `/next` uses, with no keys to manage. Start each run by loading the GitHub MCP tool schemas
-(named like `mcp__github__issue_read`; don't hard-code the prefix) and confirming access with an
-`issue_read` on a known issue. If the MCP is unavailable, stop and report: there is no fallback
-tracker. Weekly Upkeep is the exception in rule 4.
-
-Sessions carry no GitHub token and don't use `gh`, so the MCP is the route, apart from the
-read-only search exception in
-[`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy).
+Routine sessions run in the Frapp Claude Code web environment, with no keys to manage. Start each
+run by confirming GitHub access with a read of a known issue, through whatever GitHub tools the
+harness gives the session (the GitHub MCP, or `gh api`;
+[`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy)). If neither works,
+stop and report: there is no other tracker. Weekly Upkeep is the exception in rule 4.
 
 Whether an MCP read is faithful enough to rewrite a body from is a measurement that has flipped
 several times, so read the current table in
