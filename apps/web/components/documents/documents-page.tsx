@@ -869,7 +869,16 @@ function ChapterDocumentsPage() {
             deferredSearch={deferredSearch}
             filters={effectiveFilters}
             semesterKnown={semesterKnown}
-            setFilters={setFilters}
+            // Each change writes the uploader back as the list applies it, so
+            // one dropped for leaving the roster stays dropped rather than
+            // switching itself back on should their name return (#6272).
+            setFilters={(patch) =>
+              setFilters(
+                effectiveFilters.uploader === null
+                  ? { uploader: null, ...patch }
+                  : patch,
+              )
+            }
             uploaders={uploaders}
             kinds={kinds}
             sort={sort}

@@ -14,6 +14,8 @@ import { Label } from "@/components/ui/label";
 
 type DateRange = { from: string | null; to: string | null };
 
+const UNREADABLE = "Try a date like September 1 or 9/1.";
+
 /** Why a range can't be applied, or `null` when it can. */
 function dateRangeProblem({ from, to }: DateRange): string | null {
   if (from && to && from > to) return "Pick an end on or after the start.";
@@ -65,13 +67,32 @@ function RangeForm({
   const id = useId();
   const [from, setFrom] = useState(range?.from ?? "");
   const [to, setTo] = useState(range?.to ?? "");
+  // Apply was pressed with text a field couldn't read as a date: that field
+  // says how to write one, rather than the range quietly losing that end.
+  const [tried, setTried] = useState(false);
+  // What each field holds as typed: its value is "" while that is unreadable.
+  const [typed, setTyped] = useState({ from: "", to: "" });
   const picked: DateRange = { from: from || null, to: to || null };
   const problem = dateRangeProblem(picked);
-  const empty = picked.from === null && picked.to === null;
+  // Nothing in either field: Apply waits for a date.
+  const empty =
+    picked.from === null &&
+    picked.to === null &&
+    typed.from.trim() === "" &&
+    typed.to.trim() === "";
+  const unreadable = (value: string) => (text: string) =>
+    tried && !value && text.trim() !== "" ? UNREADABLE : null;
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (problem || empty) return;
+    const stray =
+      (!picked.from && typed.from.trim() !== "") ||
+      (!picked.to && typed.to.trim() !== "");
+    if (stray) {
+      setTried(true);
+      return;
+    }
     onApply(picked);
     onClose();
   }
@@ -89,6 +110,11 @@ function RangeForm({
             lean="back"
             value={from}
             onChange={setFrom}
+            onInput={(event) => {
+              const from = event.currentTarget.value;
+              setTyped((t) => ({ ...t, from }));
+            }}
+            error={unreadable(from)}
             autoFocus
           />
         </div>
@@ -99,7 +125,11 @@ function RangeForm({
             lean="back"
             value={to}
             onChange={setTo}
-            error={problem}
+            onInput={(event) => {
+              const to = event.currentTarget.value;
+              setTyped((t) => ({ ...t, to }));
+            }}
+            error={(text) => problem ?? unreadable(to)(text)}
           />
         </div>
       </div>

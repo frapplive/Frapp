@@ -117,7 +117,7 @@ export function FilterChip({
  * The long-list body: the shared `SearchablePicker`, a popover holding a
  * search field over the option list. A popover and cmdk rather than the
  * dropdown menu, because a menu's typeahead takes the keys meant for the field
- * (the reason `DateFilterChip` is one too). cmdk gives the combobox roles,
+ * (the reason Documents' custom date range is a dialog of its own). cmdk gives the combobox roles,
  * arrow keys and Enter; the match is ours (`matchesWordStarts`).
  */
 function SearchableOptions({

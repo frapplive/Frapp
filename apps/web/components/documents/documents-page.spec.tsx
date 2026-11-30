@@ -1915,11 +1915,21 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
     await pickFilter(user, "Uploaded by", "Ryan Castellano");
     await waitFor(() => expect(rowTitles()).toEqual(["Rush schedule"]));
 
+    const names = roster.names;
     roster.names = { "u-1": "Marcus Ellison" };
     rerender(<DocumentsPage />);
 
     expect(rowTitles()).toEqual(["Chapter bylaws", "Rush schedule"]);
     expect(filterMenuButton()).toHaveAccessibleName("Filter documents");
+
+    // Another change while dropped writes it off for good: the name coming
+    // back doesn't switch the filter on again (#6272).
+    await pickFilter(user, "Pinned and starred", "Pinned");
+    await pickFilter(user, "Pinned and starred", "Any file");
+    roster.names = names;
+    rerender(<DocumentsPage />);
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents");
+    expect(rowTitles()).toEqual(["Chapter bylaws", "Rush schedule"]);
   });
 
   it("counts against the open folder, not the whole library", async () => {
@@ -2032,6 +2042,14 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
     expect(
       within(dialog).getByRole("button", { name: "Apply" }),
     ).toBeDisabled();
+    // Text that isn't a date isn't dropped as no date: Apply says so.
+    await user.clear(within(dialog).getByLabelText("To"));
+    await user.type(within(dialog).getByLabelText("To"), "someday");
+    await user.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(
+      await within(dialog).findByText("Try a date like September 1 or 9/1."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Custom range" })).toBeVisible();
     await user.clear(within(dialog).getByLabelText("To"));
     await user.click(within(dialog).getByRole("button", { name: "Apply" }));
 
@@ -4413,6 +4431,11 @@ describe("DocumentsPage minutes rows (#5949)", () => {
     await pickFilter(user, "File type", /^Minutes/);
     await waitFor(() => expect(window.location.search).toBe("?type=minutes"));
     expect(screen.queryByText("Chapter bylaws")).not.toBeInTheDocument();
+
+    // Another filter picked on the Minutes view keeps it (#6272).
+    await pickFilter(user, "Sort", "Newest first");
+    await pickFilter(user, "Date added", "Last 30 days");
+    expect(window.location.search).toBe("?type=minutes");
   });
 
   it("opens on the Minutes filter from /documents?type=minutes, where /meetings lands", async () => {

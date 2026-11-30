@@ -37,8 +37,7 @@ type DocumentDateChoice = DocumentDatePreset | "custom";
 const CUSTOM_RANGE_OPTION = "Custom range…";
 
 /**
- * Pinned and Starred as one row's options. Web draws them as two toggles;
- * both on shows a file that is either (#4290), which is the last option here.
+ * Pinned and Starred as one row's options, on both apps; both on shows a file that is either (#4290), which is the last option here.
  */
 export const DOCUMENT_MARK_OPTIONS: readonly {
   value: "pinned" | "starred" | "either";
@@ -86,7 +85,7 @@ export function documentFilterRows(input: {
     /**
      * Web's custom range: offers Custom range… and asks the screen for the
      * dates when it's picked. `label` names the range that's set ("Since
-     * 2026-09-01"), shown on the row and its applied chip.
+     * Sep 1, 2026"), shown on the row and its applied chip.
      */
     custom?: { label: string | null; onPick: () => void };
   };
