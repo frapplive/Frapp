@@ -100,6 +100,10 @@ The app registration needs the **Artifact Signing Certificate Profile Signer** r
 4. For `production`, approve the gate on `publish`; a `staging` run needs no click. It uploads the files, keeps the version's feeds, and points **beta** at it. No ordinary install moves.
 5. Try it: install the previous version, tick **Get Updates Early (Beta)** in the app's menu, and wait for "Frapp Staging X is ready" (or "Frapp X is ready" for production).
 
+### One OS at a time
+
+The `platforms` input (`all`, `mac`, `windows`; default `all`) runs a release or a `point` for one OS: only that OS is built and signed, so the run needs only that OS's signing secrets, and only its files and feed move. It exists so the Mac app can ship while the Windows certificate is still being issued (Azure's identity validation takes days to weeks). Windows can join the same version later with a `windows` run: a version is published once per OS, never twice for the same one. After a one-OS release, promote with the same `platforms` value; a `point` for `all` at a version one OS lacks fails and writes nothing.
+
 ## Promoting, staging and pulling a release
 
 All three are the same run: Actions, **Desktop release**, the app's `environment`, action `point` (then, for `production`, the approval).
@@ -110,7 +114,7 @@ All three are the same run: Actions, **Desktop release**, the app's `environment
 | Give it to a share of installs first | `latest` | the version | a percent, such as `20`; run again with a higher number, then blank |
 | Stop offering a bad release | the channel it is on | the version before it | blank |
 
-A release that was promoted is on both channels: pull it from `latest` and from `beta`, one run each. A run reads and checks both of the version's feeds before it writes either, so Windows and Mac never end up on different versions.
+A release that was promoted is on both channels: pull it from `latest` and from `beta`, one run each. A run reads and checks every feed it is about before it writes any, so Windows and Mac end up on different versions only when a run names one OS.
 
 ## What is verified and what is not
 
