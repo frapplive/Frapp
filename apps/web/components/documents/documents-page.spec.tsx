@@ -322,19 +322,32 @@ const deleteButton = () =>
   screen.getByRole("button", { name: /delete chapter bylaws/i });
 const downloadButton = () => screen.getByRole("button", { name: /download/i });
 
-/**
- * A control in the Filters menu (#5576): opens the menu first when it is
- * closed (a click elsewhere on the page closes it), then finds the control.
- */
-async function filterButton(
-  user: ReturnType<typeof userEvent.setup>,
-  name: string,
-) {
-  if (!screen.queryByRole("button", { name })) {
-    await user.click(screen.getByRole("button", { name: /^Filters/ }));
-  }
-  return screen.findByRole("button", { name });
+type User = ReturnType<typeof userEvent.setup>;
+
+/** The Filter menu's button (#6272), named with how many filters are on. */
+const filterMenuButton = () =>
+  screen.getByRole("button", { name: /^Filter documents/ });
+
+/** Opens a row of the Filter menu (#6272): Uploaded by, Date added, Sort. */
+async function openFilterRow(user: User, label: string) {
+  if (!screen.queryByRole("menu")) await user.click(filterMenuButton());
+  // By keyboard, as the menu's own spec opens a row: a pointer click on the
+  // row doesn't open its options in jsdom.
+  (
+    await screen.findByRole("menuitem", { name: new RegExp(`^${label}`) })
+  ).focus();
+  await user.keyboard("{ArrowRight}");
 }
+
+/** Picks a filter's value in the Filter menu, as the menu's own spec does. */
+async function pickFilter(user: User, label: string, value: string | RegExp) {
+  await openFilterRow(user, label);
+  await user.click(await screen.findByRole("menuitemradio", { name: value }));
+}
+
+/** The chip under the toolbar for a filter that is on, if it is. */
+const appliedChip = (label: string, value: string) =>
+  screen.queryByRole("button", { name: `Remove filter ${label}: ${value}` });
 
 /** Documents in the tool column, where its panels dock. */
 function docked() {
@@ -1797,15 +1810,19 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
     const user = userEvent.setup();
     render(<DocumentsPage />);
 
-    await user.click(await filterButton(user, "Uploaded by"));
+    await openFilterRow(user, "Uploaded by");
+    expect(
+      (await screen.findAllByRole("menuitemradio")).map(
+        (item) => item.textContent,
+      ),
+    ).toEqual(["Anyone", "Marcus Ellison", "Ryan Castellano"]);
     await user.click(
-      await screen.findByRole("menuitem", { name: "Marcus Ellison" }),
+      screen.getByRole("menuitemradio", { name: "Marcus Ellison" }),
     );
 
     await waitFor(() => expect(rowTitles()).toEqual(["Chapter bylaws"]));
-    expect(
-      await filterButton(user, "Uploaded by: Marcus Ellison"),
-    ).toBeInTheDocument();
+    expect(appliedChip("Uploaded by", "Marcus Ellison")).toBeInTheDocument();
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents, 1 on");
   });
 
   it("filters by file type, and searches format words (#3938)", async () => {
@@ -1820,15 +1837,17 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
     const user = userEvent.setup();
     render(<DocumentsPage />);
 
-    await user.click(await filterButton(user, "File type"));
+    await openFilterRow(user, "File type");
     expect(
-      (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
+      (await screen.findAllByRole("menuitemradio")).map(
+        (item) => item.textContent,
+      ),
     ).toEqual(["Any type", "PDF", "Spreadsheet"]);
-    await user.click(screen.getByRole("menuitem", { name: "Spreadsheet" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Spreadsheet" }));
     await waitFor(() => expect(rowTitles()).toEqual(["Rush schedule"]));
 
-    await user.click(await filterButton(user, "File type: Spreadsheet"));
-    await user.click(await screen.findByRole("menuitem", { name: "Any type" }));
+    // The applied chip takes it off again.
+    await user.click(appliedChip("File type", "Spreadsheet")!);
     await user.type(screen.getByLabelText("Search documents"), "pdf");
     await waitFor(() => expect(rowTitles()).toEqual(["Chapter bylaws"]));
   });
@@ -1838,17 +1857,16 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
     render(<DocumentsPage />);
     expect(rowTitles()).toEqual(["Chapter bylaws", "Rush schedule"]);
 
-    await user.click(await filterButton(user, "Sort: Name A–Z"));
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Newest first" }),
-    );
+    await pickFilter(user, "Sort", "Newest first");
 
     await waitFor(() =>
       expect(rowTitles()).toEqual(["Rush schedule", "Chapter bylaws"]),
     );
+    // An order is never a filter: no count, no chip.
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents");
   });
 
-  it("narrows by Date added, and a custom range with no dates narrows nothing", async () => {
+  it("narrows by Date added, and a custom range left without dates narrows nothing", async () => {
     // BYLAWS was added Aug 1 2026, after the Jul 31 rollover; an older file
     // falls before this semester.
     documentsQuery.data = [
@@ -1858,27 +1876,28 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
     const user = userEvent.setup();
     render(<DocumentsPage />);
 
-    await user.click(await filterButton(user, "Date added"));
-    await user.click(
-      await screen.findByRole("radio", { name: "Custom range" }),
-    );
+    await pickFilter(user, "Date added", "Custom range…");
+    const dialog = await screen.findByRole("dialog", { name: "Custom range" });
+    // Apply waits for a date; cancelling sets nothing.
+    expect(
+      within(dialog).getByRole("button", { name: "Apply" }),
+    ).toBeDisabled();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(rowTitles()).toEqual(["Chapter bylaws", "Rush schedule"]);
-    // Untinted too: the chip doesn't claim a filter that narrows nothing.
-    expect(await filterButton(user, "Date added")).toBeInTheDocument();
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents");
     expect(screen.getByText("2 documents")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("radio", { name: "This semester" }));
+    await pickFilter(user, "Date added", "This semester");
     await waitFor(() => expect(rowTitles()).toEqual(["Chapter bylaws"]));
     expect(screen.getByText("1 of 2")).toBeInTheDocument();
+    expect(appliedChip("Date added", "This semester")).toBeInTheDocument();
   });
 
   it("keeps a picked uploader whose last file went, and says nothing matches", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<DocumentsPage />);
-    await user.click(await filterButton(user, "Uploaded by"));
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Ryan Castellano" }),
-    );
+    await pickFilter(user, "Uploaded by", "Ryan Castellano");
     await waitFor(() => expect(rowTitles()).toEqual(["Rush schedule"]));
 
     documentsQuery.data = [BYLAWS];
@@ -1887,25 +1906,20 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
     expect(
       await screen.findByText("No documents match these filters."),
     ).toBeInTheDocument();
-    expect(
-      await filterButton(user, "Uploaded by: Ryan Castellano"),
-    ).toBeInTheDocument();
+    expect(appliedChip("Uploaded by", "Ryan Castellano")).toBeInTheDocument();
   });
 
   it("drops a picked uploader who has left the roster", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<DocumentsPage />);
-    await user.click(await filterButton(user, "Uploaded by"));
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Ryan Castellano" }),
-    );
+    await pickFilter(user, "Uploaded by", "Ryan Castellano");
     await waitFor(() => expect(rowTitles()).toEqual(["Rush schedule"]));
 
     roster.names = { "u-1": "Marcus Ellison" };
     rerender(<DocumentsPage />);
 
     expect(rowTitles()).toEqual(["Chapter bylaws", "Rush schedule"]);
-    expect(await filterButton(user, "Uploaded by")).toBeInTheDocument();
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents");
   });
 
   it("counts against the open folder, not the whole library", async () => {
@@ -1932,10 +1946,7 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
       documentsQuery.data = [{ ...RUSH, created_at: "2026-10-12T12:00:00Z" }];
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<DocumentsPage />);
-      await user.click(await filterButton(user, "Date added"));
-      await user.click(
-        await screen.findByRole("radio", { name: "Last 30 days" }),
-      );
+      await pickFilter(user, "Date added", "Last 30 days");
       expect(rowTitles()).toEqual(["Rush schedule"]);
 
       act(() => {
@@ -1963,14 +1974,8 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
     ];
     const user = userEvent.setup();
     render(<DocumentsPage />);
-    await user.click(await filterButton(user, "Uploaded by"));
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Ryan Castellano" }),
-    );
-    await user.click(await filterButton(user, "Sort: Name A–Z"));
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Newest first" }),
-    );
+    await pickFilter(user, "Uploaded by", "Ryan Castellano");
+    await pickFilter(user, "Sort", "Newest first");
     await waitFor(() =>
       expect(rowTitles()).toEqual(["Rush schedule", "Rush budget"]),
     );
@@ -2008,36 +2013,46 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
     ).toBeInTheDocument();
   });
 
-  it("filters by a typed custom range, and Clear filters resets every filter", async () => {
+  it("filters by a custom range from its dialog, and Clear all resets every filter (#6272)", async () => {
     documentsQuery.data = [
       BYLAWS,
       { ...RUSH, created_at: "2026-03-01T00:00:00Z" },
     ];
     const user = userEvent.setup();
     render(<DocumentsPage />);
-    await user.click(await filterButton(user, "Date added"));
-    await user.click(
-      await screen.findByRole("radio", { name: "Custom range" }),
-    );
-    fireEvent.change(screen.getByLabelText("From"), {
-      target: { value: "2026-07-01" },
-    });
+    await pickFilter(user, "Uploaded by", "Marcus Ellison");
+    await pickFilter(user, "Date added", "Custom range…");
+    const dialog = await screen.findByRole("dialog", { name: "Custom range" });
+    await user.type(within(dialog).getByLabelText("From"), "7/1/2026");
+    await user.type(within(dialog).getByLabelText("To"), "6/1/2026");
+    // An end before the start says so, and can't be applied.
+    expect(
+      await within(dialog).findByText("Pick an end on or after the start."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Apply" }),
+    ).toBeDisabled();
+    await user.clear(within(dialog).getByLabelText("To"));
+    await user.click(within(dialog).getByRole("button", { name: "Apply" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(rowTitles()).toEqual(["Chapter bylaws"]));
+    expect(appliedChip("Date added", "Since Jul 1, 2026")).toBeInTheDocument();
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents, 2 on");
 
-    fireEvent.change(screen.getByLabelText("To"), {
-      target: { value: "2026-07-15" },
-    });
-    // Nothing matches, so the empty list offers one too; the menu's is used.
-    const clear = await screen.findAllByRole("button", {
-      name: "Clear filters",
-    });
-    expect(clear).toHaveLength(2);
-    await user.click(clear.at(-1)!);
+    // Picking it again starts from the range that's set.
+    await pickFilter(user, "Date added", "Custom range…");
+    const again = await screen.findByRole("dialog", { name: "Custom range" });
+    expect(within(again).getByLabelText("From")).not.toHaveValue("");
+    await user.click(within(again).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
+    // Clear all under the toolbar takes off both at once.
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
     await waitFor(() =>
       expect(rowTitles()).toEqual(["Chapter bylaws", "Rush schedule"]),
     );
-    expect(await filterButton(user, "Date added")).toBeInTheDocument();
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents");
   });
 
   it("matches a punctuation-only search literally", async () => {
@@ -2058,11 +2073,7 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
       documentsQuery.data = [{ ...RUSH, created_at: "2026-10-10T13:00:00Z" }];
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<DocumentsPage />);
-      await user.click(await filterButton(user, "Date added"));
-      await user.click(
-        await screen.findByRole("radio", { name: "Last 30 days" }),
-      );
-      await user.keyboard("{Escape}");
+      await pickFilter(user, "Date added", "Last 30 days");
       await user.click(screen.getByRole("button", { name: /^Rush schedule/ }));
 
       act(() => {
@@ -2925,17 +2936,26 @@ describe("DocumentsPage wiring across its split components (#3273)", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
-  it("keeps every filter in one Filters menu that counts what is on (#5576)", async () => {
+  it("keeps every filter in the one Filter menu, phone Documents' rows in its order (#6272)", async () => {
     const user = userEvent.setup();
     render(<DocumentsPage />);
+    await user.click(filterMenuButton());
+    // Folder is the rail's, not a row.
     expect(
-      screen.queryByRole("button", { name: "Uploaded by" }),
-    ).not.toBeInTheDocument();
+      (await screen.findAllByRole("menuitem")).map(
+        (item) => item.firstElementChild?.textContent,
+      ),
+    ).toEqual([
+      "Uploaded by",
+      "Date added",
+      "File type",
+      "Pinned and starred",
+      "Sort",
+    ]);
+    await user.keyboard("{Escape}");
 
-    await user.click(await filterButton(user, "Starred"));
-    expect(
-      screen.getByRole("button", { name: "Filters, 1 on" }),
-    ).toBeInTheDocument();
+    await pickFilter(user, "Pinned and starred", "Starred");
+    expect(filterMenuButton()).toHaveAccessibleName("Filter documents, 1 on");
   });
 
   it("picks a folder from the narrow page's Folder menu and closes it (#5576)", async () => {
@@ -3369,10 +3389,8 @@ describe("DocumentsPage pins and stars (#3934)", () => {
         .queryAllByRole("listitem")
         .map((row) => row.querySelector("span.font-semibold")?.textContent);
 
-    const starredChip = await filterButton(user, "Starred");
-    expect(starredChip).toHaveAttribute("aria-pressed", "false");
-    await user.click(starredChip);
-    expect(starredChip).toHaveAttribute("aria-pressed", "true");
+    await pickFilter(user, "Pinned and starred", "Starred");
+    expect(appliedChip("Pinned and starred", "Starred")).toBeInTheDocument();
     // The cards give way to the list, as any filter does.
     await waitFor(() =>
       expect(
@@ -3381,7 +3399,7 @@ describe("DocumentsPage pins and stars (#3934)", () => {
     );
     expect(shown()).toEqual(["Chapter agenda", "Chapter bylaws"]);
 
-    await user.click(await filterButton(user, "Pinned"));
+    await pickFilter(user, "Pinned and starred", "Pinned or starred");
     // Both on: either, pinned leading.
     expect(shown()).toEqual([
       "Meeting minutes",
@@ -3389,20 +3407,16 @@ describe("DocumentsPage pins and stars (#3934)", () => {
       "Chapter bylaws",
     ]);
 
-    await user.click(await filterButton(user, "Pinned"));
-    await user.click(await filterButton(user, "File type"));
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Spreadsheet" }),
-    );
+    await pickFilter(user, "Pinned and starred", /^Starred$/);
+    await pickFilter(user, "File type", "Spreadsheet");
     await waitFor(() => expect(shown()).toEqual(["Chapter agenda"]));
 
     await user.type(screen.getByLabelText("Search documents"), "bylaws");
     await user.click(
       await screen.findByRole("button", { name: "Clear filters" }),
     );
-    const starredAfter = await filterButton(user, "Starred");
     await waitFor(() =>
-      expect(starredAfter).toHaveAttribute("aria-pressed", "false"),
+      expect(filterMenuButton()).toHaveAccessibleName("Filter documents"),
     );
   });
 
@@ -3411,7 +3425,7 @@ describe("DocumentsPage pins and stars (#3934)", () => {
     stars.value = { folder_ids: [], document_ids: ["doc-1"] };
     const user = userEvent.setup();
     const { rerender } = render(<DocumentsPage />);
-    await user.click(await filterButton(user, "Starred"));
+    await pickFilter(user, "Pinned and starred", "Starred");
     const unstar = screen.getByRole("button", {
       name: "Unstar Chapter bylaws",
     });
@@ -3429,8 +3443,8 @@ describe("DocumentsPage pins and stars (#3934)", () => {
       screen.queryByRole("button", { name: /^Meeting minutes/ }),
     ).not.toBeInTheDocument();
 
-    await user.click(await filterButton(user, "Starred"));
-    await user.click(await filterButton(user, "Starred"));
+    await user.click(appliedChip("Pinned and starred", "Starred")!);
+    await pickFilter(user, "Pinned and starred", "Starred");
     await waitFor(() =>
       expect(
         screen.queryByRole("button", { name: "Star Chapter bylaws" }),
@@ -4396,8 +4410,7 @@ describe("DocumentsPage minutes rows (#5949)", () => {
   it("puts the Minutes view in the address, and leaving it closes through the address", async () => {
     const user = userEvent.setup();
     render(<DocumentsPage />);
-    await user.click(await filterButton(user, "File type"));
-    await user.click(await screen.findByRole("menuitem", { name: /^Minutes/ }));
+    await pickFilter(user, "File type", /^Minutes/);
     await waitFor(() => expect(window.location.search).toBe("?type=minutes"));
     expect(screen.queryByText("Chapter bylaws")).not.toBeInTheDocument();
   });

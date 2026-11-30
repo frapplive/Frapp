@@ -11,23 +11,30 @@ import {
 } from "./filter-rows";
 
 /**
- * Documents' filter rows (#5569), built once in the order and words of web's
- * Filters menu (`apps/web/components/documents/document-filters.tsx`):
- * Uploaded by, Date added, File type, Pinned and Starred, then Sort. The
- * phone's `FilterSheet` draws them behind its one Filters chip, with Folder
- * leading, since a phone has no room for web's folder rail.
+ * Documents' filter rows (#5569, #6272): Uploaded by, Date added, File type,
+ * Pinned and starred, then Sort. Web's `FilterMenu` and the phone's
+ * `FilterSheet` both draw them; the phone leads with Folder, since a phone
+ * has no room for web's folder rail.
  *
  * A filter with nothing to offer is left out, as `directoryFilterRows` does:
  * Folder while the chapter has none, Uploaded by while nobody has uploaded,
  * File type while the library holds no file.
  *
- * Web's custom date range is not a row: it holds two date fields, which a
- * `FilterRow`'s list of options can't, and a phone date picker waits for a
- * store build. Moving web's menu onto `FilterMenu` and these rows is #6272.
+ * Web's custom date range is one more Date added option, "Custom range…",
+ * which hands off to the screen (`date.custom.onPick`) to ask for its two
+ * dates, as Google Drive's Date modified menu opens its Custom date range
+ * dialog. The row then names the range it holds. The phone leaves `custom`
+ * out and offers the presets: its date picker waits for a store build.
  */
 
 /** Date added's presets, the ones both apps offer by name. */
 export type DocumentDatePreset = "semester" | "30d";
+
+/** Date added's value as the row holds it: a preset, or web's custom range. */
+type DocumentDateChoice = DocumentDatePreset | "custom";
+
+/** The Custom range option's label in the list; the "…" says a dialog follows. */
+const CUSTOM_RANGE_OPTION = "Custom range…";
 
 /**
  * Pinned and Starred as one row's options. Web draws them as two toggles;
@@ -71,10 +78,17 @@ export function documentFilterRows(input: {
   folder: AnyFilter | null;
   uploader: AnyFilter;
   date: {
-    value: DocumentDatePreset | null;
+    value: DocumentDateChoice | null;
     /** The chapter's semesters have loaded; until then This semester waits. */
     semesterKnown: boolean;
+    /** A preset picked, or `null` for Any time. */
     onChange: (value: DocumentDatePreset | null) => void;
+    /**
+     * Web's custom range: offers Custom range… and asks the screen for the
+     * dates when it's picked. `label` names the range that's set ("Since
+     * 2026-09-01"), shown on the row and its applied chip.
+     */
+    custom?: { label: string | null; onPick: () => void };
   };
   kind: {
     options: readonly { value: FileKind; label: string }[];
@@ -118,12 +132,28 @@ export function documentFilterRows(input: {
           ? [{ value: "semester", label: "This semester" }]
           : []),
         { value: "30d", label: "Last 30 days" },
+        ...(date.custom
+          ? [
+              {
+                value: "custom",
+                label: CUSTOM_RANGE_OPTION,
+                short: date.custom.label ?? "Custom range",
+              },
+            ]
+          : []),
       ],
       // This semester reads as no filter until the semesters load, as
-      // `isActiveDateFilter` has it.
+      // `isActiveDateFilter` has it, and so does a custom range with no
+      // dates, or one on a screen that doesn't offer it.
       value:
-        date.value === "semester" && !date.semesterKnown ? null : date.value,
-      onChange: (value) => date.onChange(value as DocumentDatePreset | null),
+        (date.value === "semester" && !date.semesterKnown) ||
+        (date.value === "custom" && !date.custom?.label)
+          ? null
+          : date.value,
+      onChange: (value) => {
+        if (value === "custom") date.custom?.onPick();
+        else date.onChange(value as DocumentDatePreset | null);
+      },
     }),
     ...(kind.options.length > 0
       ? [

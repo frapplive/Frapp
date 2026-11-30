@@ -189,12 +189,21 @@ function ChapterDocumentsPage() {
       minutesView ? { ...ownFilters, kind: "minutes" } : ownFilters,
     [minutesView, ownFilters],
   );
+  // Takes only what changes and applies it to the latest filters, so the
+  // Filter menu's Clear all, which clears one row after another in a single
+  // event, clears them all rather than each undoing the last (#6272).
   const setFilters = useCallback(
-    (next: DocumentFilters) => {
-      const wantsMinutes = next.kind === "minutes";
-      setOwnFilters(
-        wantsMinutes ? { ...next, kind: NO_DOCUMENT_FILTERS.kind } : next,
-      );
+    (patch: Partial<DocumentFilters>) => {
+      const { kind, ...rest } = patch;
+      const wantsMinutes = kind === "minutes";
+      setOwnFilters((prev) => ({
+        ...prev,
+        ...rest,
+        ...("kind" in patch
+          ? { kind: wantsMinutes ? NO_DOCUMENT_FILTERS.kind : (kind ?? null) }
+          : {}),
+      }));
+      if (!("kind" in patch)) return;
       if (wantsMinutes && !minutesView) {
         openAddress({ [DOC.type]: MINUTES_TYPE_PARAM_VALUE });
       } else if (!wantsMinutes && minutesView) {
