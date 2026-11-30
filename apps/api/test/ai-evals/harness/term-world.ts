@@ -782,6 +782,9 @@ export function createTermWorld(
           ? {
               total: pointsOf(asker),
               rank: rank < 0 ? null : rank + 1,
+              tied: own
+                ? board.filter((row) => row.total === own.total).length
+                : 0,
               ranked: board.length,
               goal: chapter.requirement.points,
             }

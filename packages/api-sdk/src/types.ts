@@ -14890,6 +14890,8 @@ export interface components {
             total: number;
             /** @description Place on this semester’s board, equal totals sharing a place. Null when the caller is not on the board. */
             rank: number | null;
+            /** @description How many members share that place, the caller included: 1 when they hold it alone, 0 when they are not on the board (#5579). */
+            tied: number;
             /** @description How many members the board ranks. */
             ranked: number;
             /** @description The caller’s points goal this semester (#1062), or null when the chapter sets none for them. */

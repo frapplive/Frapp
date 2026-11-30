@@ -1,22 +1,9 @@
 /**
- * Display formatting for s10. Every value here is derived from a server
- * timestamp; none of it is credited time in its own right (`lib/study/session.ts`
- * owns that distinction).
+ * The week s10 counts. Durations are drawn through `@repo/formatting`'s
+ * `formatMinutesRounded`, the one format both apps share (#5579).
  */
 
 import { localWeekStart } from "@repo/hooks";
-
-/** Minutes as the drawn `2.1 hrs`. Singular below 1.05 so `1.0 hrs` never ships. */
-export function formatHoursLabel(minutes: number): string {
-  const hours = Math.max(0, minutes) / 60;
-  const rounded = hours.toFixed(1);
-  return `${rounded} ${rounded === "1.0" ? "hr" : "hrs"}`;
-}
-
-/** Minutes as a bare one-decimal hour count, for the week summary's big number. */
-export function formatHoursValue(minutes: number): string {
-  return (Math.max(0, minutes) / 60).toFixed(1);
-}
 
 /**
  * Midnight local at the start of the member's current week (Sunday), for the

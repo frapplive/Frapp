@@ -12,7 +12,14 @@ const mocks = vi.hoisted(() => ({
   },
   windows: [] as [string | undefined, string | undefined][],
   standing: undefined as
-    | { points: { total: number; rank: number | null; ranked: number } | null }
+    | {
+        points: {
+          total: number;
+          rank: number | null;
+          tied: number;
+          ranked: number;
+        } | null;
+      }
     | undefined,
   permissions: ["members:view"] as string[],
 }));
@@ -75,7 +82,7 @@ describe("MyPointsPanel: your points on your Profile (#5950)", () => {
     mocks.summary.isPending = false;
     mocks.summary.isError = false;
     mocks.windows = [];
-    mocks.standing = { points: { total: 25, rank: 2, ranked: 23 } };
+    mocks.standing = { points: { total: 25, rank: 2, tied: 1, ranked: 23 } };
     mocks.permissions = ["members:view"];
   });
 
@@ -104,7 +111,7 @@ describe("MyPointsPanel: your points on your Profile (#5950)", () => {
   });
 
   it("draws no place for a member with nothing this semester", () => {
-    mocks.standing = { points: { total: 0, rank: 24, ranked: 24 } };
+    mocks.standing = { points: { total: 0, rank: 24, tied: 1, ranked: 24 } };
     render(<MyPointsPanel onClose={() => {}} />);
     expect(screen.queryByText("#24")).toBeNull();
   });

@@ -402,7 +402,7 @@ Route: `(app)/points.tsx`.
 Live since #5950 (2026-11-24, Paul's pick on epic #5943: standing is a fact about a person, shown on the person), a pushed screen with no Canvas counterpart, registered in the frozen stack layout as an integrator change ([`navigation.md` § Hotspot freeze](navigation.md#hotspot-freeze)).
 The member's own points: pushed from the points figure beside the You title and from You's This semester Points gauge, and opened by a points notification and by Frapp Intelligence's "your points" source.
 It goes back to You (`‹ You`).
-Drawn like its sibling screens Service hours, Study and Dues: a sentence-case caption naming the period over a display-role figure, the balance, then `#3 of 42 this semester` when the member is ranked.
+Drawn like its sibling screens Service hours, Study and Dues: a sentence-case caption naming the period over a display-role figure, the balance, then `#3 of 42 this semester` when the member is ranked (`#3 of 42 · 11 tied this semester` on a tie, through `standingPlace`, the words the Points gauge and web's Points panel use, #5579).
 Under them a row group: **Period**, whose value is the period in force and which opens a sheet of All time (the default), This semester, This month and the chapter's archived semesters, and **Standings**, for a viewer who can open the Directory, which opens s13 sorted by Most points (`/directory?sort=points`).
 Then **History**: the period's transactions, newest first, each the reason as its title (the category when there is none), the category and day under it, and the signed amount at the end (`selectPointRows` in `lib/more/points.ts`), with `No points in this period yet.` when there are none.
 A failed read is the error block with Try again; pull to refresh re-reads the points and the rank.
@@ -419,7 +419,7 @@ The timer displays **credited** time re-derived from the session's own `last_hea
 Start is gated behind a contextual location primer.
 Before Start, the card and the zone picker say how far each zone is and offer the one the member is in ([`patterns.md` § Study sessions](patterns.md#study-sessions-s10)).
 During a session the card offers a Focus timer and Keep screen on (same section).
-The drawn `THIS WEEK · 5.4 of 6.0 hrs` line reads the member's weekly study goal (`GET /v1/goals/mine`) and draws its meter (groove in the card tint, since the line sits on the screen) only when the chapter sets one ([`../../behavior/activity.md` § Goals](../../behavior/activity.md#goals), #1062); without one it keeps the week's total and session count
+The drawn `THIS WEEK · 5.4 of 6.0 hrs` line, written in the shared duration format since #5579 (`5h 24m of 6h · 3 sessions`, `formatMinutesRounded`, so a week reads as web and You's gauge read it), reads the member's weekly study goal (`GET /v1/goals/mine`) and draws its meter (groove in the card tint, since the line sits on the screen) only when the chapter sets one ([`../../behavior/activity.md` § Goals](../../behavior/activity.md#goals), #1062); without one it keeps the week's total and session count
 
 ### s11 Dues
 
@@ -459,7 +459,7 @@ The filters that are on show under the search as removable chips ("Role: Treasur
 Canvas draws no sort here, and [`members.md` § Directory](../../behavior/members.md#directory) owns which orders are offered and when the class appears (#3939, #5950).
 _(Changed in #5739 by shawnatomklein-eng, 2026-11-28: a **Sort:** chip and, under a standing, a period chip sat after the Filters chip, each opening its own sheet, and the Filters chip opened a sheet of chip rows in its own order (Status, Graduation year, class, Group, Role). Changed in #5950 by pdcarlson, 2026-11-24: the chip was one toggle, "Sort:" and the order word, for fraternal order.)_
 **A standing** (Most points, Most service hours; #5950) is picked under Sort, and its period under Period ([`points.md` § Standings](../../behavior/points.md#standings)).
-Each row then leads with `#rank` in a mono caption, the viewer's row carries `You` after the name, and the period's total ("45 points", "2.5 hours") ends the row; a screen reader hears "Ranked 3", the name (", you" on the viewer's own) and the total with its period.
+Each row then leads with `#rank` in a mono caption, drawn once for a tie (the first of the tied rows carries it, #5579), the viewer's row carries `You` after the name and wears the accent-subtle fill with a 2px accent bar ([`foundations.md` § Where the accent goes](../design-system/foundations.md#where-the-accent-goes-2026-11-05), 8), and the period's total ("45 points", "2h 30m") ends the row; a screen reader hears "Ranked 3" ("Ranked 3, tied with 10 others" on a tie), the name (", you" on the viewer's own) and the total with its period.
 The list waits for the board rather than drawing rows at 0 first, and a board that fails is the error block "Couldn't load the standings" with Try again.
 `/directory?sort=points` opens on the points standing (the Points screen's Standings row).
 One value per filter; the Actives count stays the chapter's total, and a miss says "No actives match these filters." with Clear filters ([`members.md` § Directory](../../behavior/members.md#directory) owns the rules, #3971).
@@ -695,7 +695,7 @@ A held date that has passed falls back to Today
 Route: _sheet_ on `service-hours.tsx` (`components/service-hours/log-hours-sheet.tsx`).
 
 Live — gorhom v5 sheet on the host route ([`../../behavior/service-hours.md`](../../behavior/service-hours.md)), opened from the floating create button ([`patterns.md` § Create actions](patterns.md#create-actions)), or from the tab bar's quick actions over any tab ([`navigation.md` § Quick actions](navigation.md#quick-actions)) (a chat's + no longer offers it since #5772).
-The drawn −/hrs/+ stepper in half hours (half an hour to a day), a description, and the date as chips from today back three days (the board draws a date row; s19 moved to the native picker on 2026-11-06, and s20 has not yet).
+The drawn −/hrs/+ stepper in half hours (half an hour to a day), its value in the shared duration format ("3h 30m", #5579), a description, and the date as chips from today back three days (the board draws a date row; s19 moved to the native picker on 2026-11-06, and s20 has not yet).
 The caption under Submit is omitted.
 The entry outlives a close, not a Cancel ([`patterns.md` § Bottom sheets](patterns.md#bottom-sheets)).
 A kept entry reads its date chip against the day it is filed (the host re-reads its clock when the sheet opens and when the app comes back to the foreground, so a sheet left up overnight moves too): "Today" and "Yesterday" are relative and re-derive from that day; a weekday chip names a date, and the entry holds the date it resolved to when picked, shown as whichever chip resolves to it that day.

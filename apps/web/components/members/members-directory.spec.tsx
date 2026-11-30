@@ -194,6 +194,9 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@repo/hooks")>();
   return {
     fraternalOrderComparator: actual.fraternalOrderComparator,
+    // A tie's number once, and its words aloud: the real rules (#5579).
+    drawsRank: actual.drawsRank,
+    rankSpoken: actual.rankSpoken,
     usesFraternalOrder: actual.usesFraternalOrder,
     matchesRoleFilter: actual.matchesRoleFilter,
     NO_BASE_ROLE_FILTER: actual.NO_BASE_ROLE_FILTER,
@@ -230,6 +233,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
           (board[id] ?? 0) > 0
             ? totals.filter((total) => total > (board[id] ?? 0)).length + 1
             : null,
+        tiedOf: (id: string) =>
+          (board[id] ?? 0) > 0
+            ? totals.filter((total) => total === board[id]).length
+            : 0,
         figure: (total: number) =>
           metric === "service" ? `${total / 60} hours` : `${total} points`,
         isLoading: false,

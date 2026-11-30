@@ -112,8 +112,10 @@ Which sorts each app offers and how a row draws are [`members.md` § Directory](
 - **A standing counts over a period**, picked beside the sort: This semester (the default), This month or All time, and for points each archived semester after them.
   The service board takes a date range and has no archive, so it offers the three live periods only; its This semester starts the day after the latest archive ends, as the Activity standing's does ([`activity.md` § Standing](activity.md#standing)).
   This month is the rolling month for both measures, from the same day one calendar month back, as every points "This month" is (`resolveWindowSince('month')`), so one label never means two periods in the same sort.
-- **Each row leads with the member's place** and ends with their total for the period ("45 points", "2.5 hours").
-  Places are ranked as above: equal totals share a place, and a search or filter never renumbers them. A member with nothing in the period (0 or less) has no place; their row comes after the ranked ones in either direction (Fewest points opens on the lowest place), unnumbered, its total muted.
+- **Each row leads with the member's place** and ends with their total for the period ("45 points", "2h 30m": hours in the shared duration format, `formatMinutesRounded`, #5579).
+  Places are ranked as above: equal totals share a place, and a search or filter never renumbers them.
+  **A tie is shown once** (Paul, #5579, 2026-11-19): the first of the tied rows carries the place and the rest leave it blank, and each still says it to a screen reader ("ranked 3, tied with 10 others"). The viewer's own row wears the accent-subtle fill with a 2px accent bar, both apps alike.
+  The member's own place (Points on web's profile and the phone, and the Points gauge) is one rule, `standingPlace`: "#3 of 23", or "#3 of 23 · 11 tied", from the Activity standing's `rank`, `tied` and `ranked`, and none at 0 or less. A member with nothing in the period (0 or less) has no place; their row comes after the ranked ones in either direction (Fewest points opens on the lowest place), unnumbered, its total muted.
 - **A standing that can't be read ranks nobody.** Its rows are replaced by an error with Try again; ranking the chapter at 0 would be a wrong answer, not a missing one.
 - **A module that is off offers no standing** and its board is never read.
 

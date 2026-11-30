@@ -210,6 +210,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
         (board[id] ?? 0) > 0
           ? totals.filter((total) => total > (board[id] ?? 0)).length + 1
           : null,
+      tiedOf: (id: string) =>
+        (board[id] ?? 0) > 0
+          ? totals.filter((total) => total === board[id]).length
+          : 0,
       figure: (total: number) => `${total} points`,
       isLoading: false,
       isError: state.standingsError,
@@ -254,6 +258,7 @@ import DirectoryScreen, {
   memberPressLabel,
   MemberListSkeleton,
   MemberRow,
+  type RowStanding,
 } from "@/app/(app)/directory";
 import { ScreenReady } from "@/lib/sentry/screen-ready";
 import { signetDarkTokens } from "@repo/theme/signet";
@@ -1813,6 +1818,8 @@ describe("s13 standings (#5950)", () => {
     const rows = list(tree).props.data as DirectoryRow[];
     expect(renderItem({ item: rows[0]!, index: 0 }).props.standing).toEqual({
       rank: 1,
+      tied: 1,
+      showsRank: true,
       figure: "30 points",
       period: "This semester",
       isViewer: false,
@@ -1821,6 +1828,25 @@ describe("s13 standings (#5950)", () => {
     expect(
       renderItem({ item: rows[1]!, index: 1 }).props.standing,
     ).toMatchObject({ rank: 2, isViewer: true });
+  });
+
+  it("draws a tied place's number once, and says the tie on each row (#5579)", () => {
+    state.boards.points = { "u-2": 12, "u-1": 12 };
+    const tree = render();
+    act(() => sortSheet(tree, "Sort").props.onSelect("points"));
+    const renderItem = list(tree).props.renderItem as (info: {
+      item: DirectoryRow;
+      index: number;
+    }) => React.ReactElement<{ standing?: RowStanding; row: DirectoryRow }>;
+    const rows = list(tree).props.data as DirectoryRow[];
+    const [first, second] = [0, 1].map(
+      (index) => renderItem({ item: rows[index]!, index }).props.standing!,
+    );
+    expect(first).toMatchObject({ rank: 1, tied: 2, showsRank: true });
+    expect(second).toMatchObject({ rank: 1, tied: 2, showsRank: false });
+    expect(memberPressLabel(rows[1]!, undefined, undefined, second)).toMatch(
+      /^Ranked 1, tied with 1 other, /,
+    );
   });
 
   it("opens on the standing a link names", () => {

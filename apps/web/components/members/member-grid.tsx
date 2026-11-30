@@ -1,6 +1,10 @@
 "use client";
 
-import type { MemberAvatarTint, MemberProfile } from "@repo/hooks";
+import {
+  drawsRank,
+  type MemberAvatarTint,
+  type MemberProfile,
+} from "@repo/hooks";
 import type { PresenceStatus } from "@repo/hooks/presence-status";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { FOCUS_RING_OFFSET } from "@/components/ui/focus";
@@ -8,6 +12,7 @@ import {
   AvatarPresenceDot,
   CustomStatusLine,
 } from "@/components/members/presence-dot";
+import { OWN_STANDING_ROW } from "@/components/members/own-standing";
 import {
   dashboardCheckboxHitAreaClassName,
   dashboardTableCheckboxClassName,
@@ -24,7 +29,7 @@ export interface MemberFacts {
   className: string | null;
   /**
    * The member's number as text: all-time points, or under a standings sort
-   * the period's total ("45 points", "2.5 hours"). `null` while Points is off.
+   * the period's total ("45 points", "2h 30m"). `null` while Points is off.
    */
   figure: string | null;
   /** The member's place under a standings sort; `null` with nothing in it. */
@@ -33,6 +38,8 @@ export interface MemberFacts {
   standing: boolean;
   /** The viewer's own tile, marked on a standing. */
   isViewer: boolean;
+  /** The viewer's own tile under a standings sort, which wears the accent. */
+  ownStanding: boolean;
   status: PresenceStatus | null;
   customLine: string | null;
   /**
@@ -87,9 +94,11 @@ export function MemberGrid({
 }) {
   return (
     <ul role="list" className={denseGridClassName}>
-      {members.map((member) => {
+      {members.map((member, index) => {
         const id = idOf(member);
         const facts = factsOf(member);
+        const previous = members[index - 1];
+        const previousRank = previous ? factsOf(previous).rank : null;
         const selected = selectedIds.includes(id);
         // Role and class lead, the bounded fields; the email gets its own
         // line, since it is the field that runs long and truncates.
@@ -102,8 +111,9 @@ export function MemberGrid({
             className={cn(
               "relative",
               gridTileFrameClassName,
-              // The row's selected fill, on the tile.
-              selected && "bg-popover",
+              // The row's selected fill, on the tile; else your own tile on
+              // a standing, as the list marks your row.
+              selected ? "bg-popover" : facts.ownStanding && OWN_STANDING_ROW,
             )}
           >
             <button
@@ -112,7 +122,9 @@ export function MemberGrid({
               aria-label={facts.label}
               className={cn(
                 gridTileButtonClassName,
-                !selected && "hover:bg-card-hover hover:text-foreground",
+                !selected &&
+                  !facts.ownStanding &&
+                  "hover:bg-card-hover hover:text-foreground",
                 FOCUS_RING_OFFSET,
               )}
             >
@@ -170,7 +182,8 @@ export function MemberGrid({
               </span>
               <span className="text-caption tabular-nums text-muted">
                 {[
-                  facts.rank === null ? null : `#${facts.rank}`,
+                  // A tie's place once, on its first tile, as the list draws it.
+                  drawsRank(facts.rank, previousRank) ? `#${facts.rank}` : null,
                   facts.figure,
                   !facts.standing && facts.joined
                     ? `joined ${facts.joined}`
