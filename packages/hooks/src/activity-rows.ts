@@ -10,12 +10,14 @@ import {
   eventTimingFieldsOf,
   minutesDraftState,
   minutesDraftStateLabel,
+  roleColor,
   signUpLinkKind,
   TASK_EXTENSION_COPY,
   TASK_EXTENSION_NEEDS_OFFICER_LABELS,
   taskGroupLabel,
 } from "@repo/validation";
 import { isSentBack, localTaskStatus, taskStatusLabel } from "./task-card";
+import { NOTIFICATION_TILE_HUE } from "./notification-rows";
 import {
   closesAtHasPassed,
   formatClockShort,
@@ -121,6 +123,36 @@ export const ACTIVITY_GLYPH_NAV: Record<ActivityGlyph, NavGlyphName> = {
   reminder: "schedule",
   minutes: "meetings",
 };
+
+/**
+ * The hue a row's lead tile wears (#5311, Paul: "there's just a lot of lack
+ * of colour on the activity page"): an event its type's (`eventHue`, sky with
+ * no type), a task green, a poll, sign-up or form violet, the hues
+ * Notifications and the week strip's dots already give those kinds. A hue
+ * names the kind, never its state: overdue stays red text and what asks
+ * something of the member stays the accent. `null` for the other kinds,
+ * which stay neutral. A lead that is a person's face keeps their own tint.
+ */
+export function activityRowHue(
+  row: ActivityRow,
+  eventHue: (eventTypeId: string | null | undefined) => string,
+): string | null {
+  switch (row.glyph) {
+    case "event":
+      return row.kind === "event"
+        ? eventHue(row.event.event_type_id)
+        : NOTIFICATION_TILE_HUE.events;
+    case "task":
+    case "confirm":
+      return NOTIFICATION_TILE_HUE.tasks;
+    case "poll":
+    case "signup":
+    case "form":
+      return roleColor("violet");
+    default:
+      return null;
+  }
+}
 
 /**
  * An event row's date, for a calendar-style block beside the row (#4173):

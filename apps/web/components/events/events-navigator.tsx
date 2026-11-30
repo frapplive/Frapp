@@ -17,8 +17,10 @@ import { cn } from "@/lib/utils";
  * A wide pane gets a small month beside the agenda; a narrow one (beside
  * chat) a week strip over it, ported from the strip the phone's Activity
  * drew until #5779. Both draw a dot per
- * kind a day holds, in the kind's own hue, the same hue its rows wear, so a
- * dot is a promise of what the day's rows look like.
+ * kind a day holds, in the kind's own hue: tasks green and birthdays rose,
+ * the hue their rows wear. Events are one kind with a dot in sky, while each
+ * event row wears its type's hue (#5311, sky with no type): a day can hold
+ * events of several types, and one dot per type would be up to thirty.
  *
  * Today is the filled chapter-accent disc and the picked day a foreground
  * ring: the two never look alike, and a dot is never the accent.

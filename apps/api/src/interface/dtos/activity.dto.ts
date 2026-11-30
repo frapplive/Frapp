@@ -512,6 +512,15 @@ export class ActivityEventDto implements ActivityEvent {
   @ApiProperty()
   name: string;
 
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The chapter’s event type it was made as (`GET /v1/event-types`), or null. Clients draw the row in that type’s hue.',
+  })
+  event_type_id: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   location: string | null;
 

@@ -75,7 +75,7 @@ import {
   formatEventWhen,
 } from "@repo/formatting";
 import { pointsLabel, recurrenceLabel } from "@/components/events/event-labels";
-import { EVENT_HUE } from "@/components/events/event-kind";
+import { useEventHue } from "@repo/hooks/use-event-types";
 import { cn } from "@/lib/utils";
 import { FOCUS_RING_OFFSET } from "@/components/ui/focus";
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -264,6 +264,12 @@ export function EventDetailSheet({
   // event requires, by their roles; received by its creator, and decided by
   // them or any `events:update` holder.
   const requiredOf = useRequiredOfViewer();
+  // Its type's hue, sky with no type (#5311), as its agenda row wears it.
+  const kindHue = useEventHue()(
+    typeof resolvedEvent?.event_type_id === "string"
+      ? resolvedEvent.event_type_id
+      : null,
+  );
   const requiredOfViewer = requiredOf(audience);
   const viewerId = useViewerUserId();
   const createdByViewer =
@@ -542,17 +548,17 @@ export function EventDetailSheet({
           }
         >
           {/*
-            The event's kind mark (#5560): the sky bar its agenda row and
-            hour-grid block wear, so dot, row, grid and sheet read as one
+            The event's kind mark (#5560): the bar in its type's hue its
+            agenda row and hour-grid block wear (#5311), so dot, row, grid and sheet read as one
             thing. Whether it requires the viewer is a chip in the state line
             under it, the one the phone, the list and the chat card draw.
           */}
           <span
             aria-hidden="true"
             data-testid="event-kind-mark"
-            data-hue={EVENT_HUE}
+            data-hue={kindHue}
             className="mr-2 inline-block h-4 w-1 rounded-full align-[-2px]"
-            style={{ backgroundColor: EVENT_HUE }}
+            style={{ backgroundColor: kindHue }}
           />
           <span>{eventName}</span>
         </PanelHeader>

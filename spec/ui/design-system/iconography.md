@@ -649,8 +649,10 @@ Two of the swaps were corrections rather than a pack change, in §6.2.4's sense:
 
 ### 6.2.5a Activity rows (Signet duotone)
 
-Since #4173 (2026-11-11) every `/activity` row leads with a 40px neutral tile
-holding its kind's glyph at 20px in `--muted-foreground`
+Since #4173 (2026-11-11) every `/activity` row leads with a 40px tile
+holding its kind's glyph at 20px (neutral, in `--muted-foreground`, until
+#5311; since then an event, task, poll, sign-up or form tile wears its kind's
+hue, `activityRowHue`, and the glyph that hue)
 ([`apps/web/components/activity/activity-row-lead.tsx`](../../../apps/web/components/activity/activity-row-lead.tsx)),
 or, for an event, its month and day in place of a glyph. The phone's Activity
 rows draw the same lead at the same sizes in `text.mutedForeground`

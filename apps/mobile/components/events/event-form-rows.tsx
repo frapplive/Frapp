@@ -18,6 +18,10 @@ import {
 import {
   describeEventTypeSets,
   EVENT_TYPE_DELETE_CONSEQUENCE,
+  EVENT_TYPE_HUES,
+  eventTypeHueLabel,
+  eventTypeHues,
+  type EventTypeHue,
   EVENT_TYPE_NAME_MAX_LENGTH,
   EVENT_TYPE_POINTS_INVALID,
   EVENT_TYPES_MAX,
@@ -171,6 +175,7 @@ export const EventTypeSheet = forwardRef<
 ) {
   const createType = useCreateEventType();
   const canManage = typeFromForm !== undefined;
+  const hues = eventTypeHues(types);
   return (
     <TypeSheet
       ref={ref}
@@ -201,6 +206,7 @@ export const EventTypeSheet = forwardRef<
               <EventTypeEdit
                 key={type.id}
                 type={type}
+                hue={hues.get(type.id) ?? null}
                 handle={handle}
                 held={type.id === value}
                 onDeleted={() => onPick(null)}
@@ -223,11 +229,14 @@ const ATTENDANCE_OPTIONS = [
  */
 function EventTypeEdit({
   type,
+  hue,
   handle,
   held,
   onDeleted,
 }: {
   type: EventType;
+  /** The hue it wears now: picked, or the chapter's next unused (#5311). */
+  hue: EventTypeHue | null;
   handle: TypeEditorHandle;
   /** Whether the form holds this type. */
   held: boolean;
@@ -241,20 +250,32 @@ function EventTypeEdit({
   const [name, setName] = useState(type.name);
   const [points, setPoints] = useState(String(type.point_value));
   const [required, setRequired] = useState(type.is_mandatory);
+  // Unchanged until the officer picks one, so a derived hue isn't stored by
+  // a save of the name alone. A pick is stored whenever it differs from what
+  // the type stores, even when it equals the derived hue it already wears:
+  // that pins it, so a later delete or pick elsewhere can't shift it.
+  const [color, setColor] = useState<EventTypeHue | null>(null);
+  const colorChanged = color !== null && color !== type.color;
   const tidy = tidyTypeName(name);
   const editor = useTypeEditor({
     handle,
     changed:
       tidy !== type.name ||
       points.trim() !== String(type.point_value) ||
-      required !== type.is_mandatory,
+      required !== type.is_mandatory ||
+      colorChanged,
     save: async () => {
       if (!tidy) return TYPE_NAME_REQUIRED;
       const pointValue = eventTypePoints(points);
       if (pointValue === undefined) return EVENT_TYPE_POINTS_INVALID;
       await updateType.mutateAsync({
         id: type.id,
-        body: { name: tidy, point_value: pointValue, is_mandatory: required },
+        body: {
+          name: tidy,
+          point_value: pointValue,
+          is_mandatory: required,
+          ...(colorChanged ? { color } : {}),
+        },
       });
       return null;
     },
@@ -265,6 +286,7 @@ function EventTypeEdit({
       if (held) onDeleted();
     },
   });
+  const shown = (color ?? hue)?.toUpperCase() ?? null;
   return (
     <TypeSheetEditPane
       name={name}
@@ -302,6 +324,35 @@ function EventTypeEdit({
         value={required ? "required" : "optional"}
         onChange={(next) => setRequired(next === "required")}
       />
+      {/* The type's hue (#5311), as web's edit view: its events lead with it. */}
+      <View style={styles.row} accessibilityRole="radiogroup">
+        <Text style={styles.label}>Color</Text>
+        <View style={styles.swatches}>
+          {EVENT_TYPE_HUES.map((hex) => {
+            const selected = shown === hex.toUpperCase();
+            return (
+              <Pressable
+                key={hex}
+                accessibilityRole="radio"
+                accessibilityLabel={eventTypeHueLabel(hex) ?? hex}
+                accessibilityState={{ selected }}
+                testID={`event-type-hue-${hex}`}
+                hitSlop={4}
+                onPress={() => {
+                  editor.clearError();
+                  setColor(hex);
+                }}
+                style={[
+                  styles.swatchRing,
+                  selected ? { borderColor: tokens.color.text.foreground } : null,
+                ]}
+              >
+                <View style={[styles.swatch, { backgroundColor: hex }]} />
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
     </TypeSheetEditPane>
   );
 }
@@ -345,6 +396,26 @@ function createStyles(tokens: SignetTokens, accent?: string) {
     pointsField: {
       width: 88,
       textAlign: "center",
+    },
+    swatches: {
+      flex: 1,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: tokens.spacing.xs,
+    },
+    swatchRing: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      borderWidth: 2,
+      borderColor: "transparent",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    swatch: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
     },
   });
 }

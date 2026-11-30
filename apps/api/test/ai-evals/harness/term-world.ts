@@ -327,6 +327,7 @@ export function createTermWorld(
       chapter_id: chapterId,
       name: type.name,
       position: index,
+      color: null,
       point_value: type.points,
       is_mandatory: type.required,
       created_at: stamp,

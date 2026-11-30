@@ -32145,6 +32145,19 @@
             "type": "boolean",
             "description": "Whether everyone must attend, copied onto an event made as this type."
           },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "#F2994A",
+              "#8FA8FF",
+              "#3DD6C4",
+              "#C5E06A",
+              "#D9B99B",
+              "#A9B4C2"
+            ],
+            "description": "The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order."
+          },
           "position": {
             "type": "number",
             "description": "The type's place in the chapter's list, lowest first."
@@ -32164,6 +32177,7 @@
           "name",
           "point_value",
           "is_mandatory",
+          "color",
           "position",
           "created_at",
           "updated_at"
@@ -32186,6 +32200,19 @@
           "is_mandatory": {
             "type": "boolean",
             "default": false
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "#F2994A",
+              "#8FA8FF",
+              "#3DD6C4",
+              "#C5E06A",
+              "#D9B99B",
+              "#A9B4C2"
+            ],
+            "description": "The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order."
           }
         },
         "required": [
@@ -32206,6 +32233,19 @@
           },
           "is_mandatory": {
             "type": "boolean"
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "#F2994A",
+              "#8FA8FF",
+              "#3DD6C4",
+              "#C5E06A",
+              "#D9B99B",
+              "#A9B4C2"
+            ],
+            "description": "The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order. Send null to go back to the derived hue."
           }
         }
       },
@@ -45346,6 +45386,12 @@
           "name": {
             "type": "string"
           },
+          "event_type_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The chapter’s event type it was made as (`GET /v1/event-types`), or null. Clients draw the row in that type’s hue."
+          },
           "location": {
             "type": "string",
             "nullable": true
@@ -45458,6 +45504,7 @@
         "required": [
           "id",
           "name",
+          "event_type_id",
           "location",
           "start_time",
           "end_time",

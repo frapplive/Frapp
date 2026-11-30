@@ -45,6 +45,9 @@ vi.mock("@repo/hooks", () => ({
   FrappClientProvider: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>
   ),
+  EventHueProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
   // The Ask conversation it holds is `use-ask.spec.tsx`'s; here it has to
   // be over the whole app, and to be told whose it is.
   AskConversationProvider: ({
