@@ -7,7 +7,6 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Image } from "expo-image";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   BottomSheetFooter,
   BottomSheetModal,
@@ -52,6 +51,7 @@ import {
   TallSheetHeader,
   useSheetBackgroundStyle,
   useSheetClose,
+  useSheetTopInset,
   useSheetVisit,
   SHEET_STACK_BEHAVIOR,
 } from "@/components/sheet-scaffold";
@@ -110,7 +110,7 @@ export const AddPhotosSheet = forwardRef<
   const backgroundStyle = useSheetBackgroundStyle();
   const { height: windowHeight } = useWindowDimensions();
   // The tall sheet's top: the status bar and a sliver (`useTallSheetProps`).
-  const topInset = useSafeAreaInsets().top + tokens.spacing.sm;
+  const sheetTopInset = useSheetTopInset();
   const close = useSheetClose(ref);
   const { onAnimate, markClosed, dismiss, visit, isSameVisit } =
     useSheetVisit(ref);
@@ -282,7 +282,7 @@ export const AddPhotosSheet = forwardRef<
         ref={ref}
         stackBehavior={SHEET_STACK_BEHAVIOR}
         enableDynamicSizing
-        topInset={topInset}
+        topInset={sheetTopInset}
         backgroundStyle={backgroundStyle}
         handleComponent={SheetGrabber}
         backdropComponent={SheetScrim}
