@@ -6,6 +6,15 @@ import { desktopReleasesBucket } from '#domain/constants/desktop-updates';
 import { deploymentEnvironment } from '../../interface/http/deployment-environment';
 import { DESKTOP_RELEASE_STORE } from '#domain/adapters/desktop-release-store.interface';
 
+/** The store for the bucket this deployment serves, and no other. */
+export function desktopReleaseStore(
+  env: { NODE_ENV?: string; SUPABASE_URL?: string } = process.env,
+): GcsSignedUrlClient {
+  return new GcsSignedUrlClient(
+    desktopReleasesBucket(deploymentEnvironment(env)),
+  );
+}
+
 /**
  * `GET /v1/desktop/updates/:file`: the desktop app's update address (#4843).
  * Each deployment serves its own environment's bucket: production Frapp's,
@@ -15,11 +24,7 @@ import { DESKTOP_RELEASE_STORE } from '#domain/adapters/desktop-release-store.in
   controllers: [DesktopUpdateController],
   providers: [
     DesktopUpdateService,
-    {
-      provide: DESKTOP_RELEASE_STORE,
-      useFactory: () =>
-        new GcsSignedUrlClient(desktopReleasesBucket(deploymentEnvironment())),
-    },
+    { provide: DESKTOP_RELEASE_STORE, useFactory: () => desktopReleaseStore() },
   ],
 })
 export class DesktopUpdateModule {}

@@ -118,6 +118,18 @@ describe('GcsSignedUrlClient', () => {
     );
   });
 
+  it('signs links into the bucket it was built for', async () => {
+    respond(healthy);
+
+    const link = await new GcsSignedUrlClient(
+      'frapp-live-downloads-staging',
+    ).signedReadUrl('desktop/latest.yml');
+
+    expect(link.url).toMatch(
+      /^https:\/\/storage\.googleapis\.com\/frapp-live-downloads-staging\/desktop\/latest\.yml\?/,
+    );
+  });
+
   it('asks the metadata server once for the identity and reuses its token', async () => {
     const fetchMock = respond(healthy);
     const client = new GcsSignedUrlClient(BUCKET);

@@ -19,11 +19,11 @@ export function createTray(options: {
     const updateItems = options.updateItems();
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: "Open Frapp", click: () => options.showWindow() },
+        { label: `Open ${app.getName()}`, click: () => options.showWindow() },
         ...(loginItem ? [{ type: "separator" } as const, loginItem] : []),
         ...(updateItems.length > 0 ? [{ type: "separator" } as const, ...updateItems] : []),
         { type: "separator" },
-        { role: "quit", label: "Quit Frapp" },
+        { role: "quit", label: `Quit ${app.getName()}` },
       ]),
     );
   };

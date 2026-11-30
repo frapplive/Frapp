@@ -6,7 +6,7 @@ import { AuthScreen } from "@/components/auth/auth-screen";
 import { Button } from "@/components/ui/button";
 import { isIdentityCollisionError } from "@repo/hooks/auth-error-copy";
 import { IDENTITY_COLLISION_COPY } from "@/lib/auth/oauth";
-import { DESKTOP_AUTH_ERROR_PARAM, desktopAuthLink } from "@/lib/desktop/bridge";
+import { DESKTOP_AUTH_ERROR_PARAM, desktopAppName, desktopAuthLink } from "@/lib/desktop/bridge";
 
 /**
  * The page a Google or Apple sign-in ends on, in the member's browser, when
@@ -31,11 +31,11 @@ import { DESKTOP_AUTH_ERROR_PARAM, desktopAuthLink } from "@/lib/desktop/bridge"
 function DesktopSignInContent() {
   const params = useSearchParams();
   // This page renders in the browser only (`useSearchParams` under Suspense),
-  // so the host is there to read. It picks which desktop app the link opens.
-  const link = desktopAuthLink(
-    params,
-    typeof window === "undefined" ? "" : window.location.hostname,
-  );
+  // so the host is there to read. It picks which desktop app the link opens,
+  // and the page names that app: a member may have both installed.
+  const hostname = typeof window === "undefined" ? "" : window.location.hostname;
+  const link = desktopAuthLink(params, hostname);
+  const appName = desktopAppName(hostname);
   const authError = params.get(DESKTOP_AUTH_ERROR_PARAM);
 
   useEffect(() => {
@@ -51,18 +51,18 @@ function DesktopSignInContent() {
           // to another sign-in method.
           authError && isIdentityCollisionError({ code: authError })
             ? IDENTITY_COLLISION_COPY
-            : "Go back to the Frapp app and try again."
+            : `Go back to the ${appName} app and try again.`
         }
       />
     );
   }
   return (
     <AuthScreen
-      title="Opening Frapp"
+      title={`Opening ${appName}`}
       subtitle="This tab can be closed once the app is open."
     >
       <Button asChild className="w-full">
-        <a href={link}>Open Frapp</a>
+        <a href={link}>Open {appName}</a>
       </Button>
     </AuthScreen>
   );

@@ -19,7 +19,7 @@ has no web manifest and no service worker.
 >
 > **Updated 2026-11-25 ([#4843](https://github.com/frapplive/Frapp/issues/4843)).** Decisions 7
 > and 8 are built but have not run: no signed release exists until Paul adds the signing secrets
-> and the bucket ([`desktop-releases.md`](../../../docs/ops/deployment/desktop-releases.md)).
+> and the buckets ([`desktop-releases.md`](../../../docs/ops/deployment/desktop-releases.md)).
 > Decision 8 changed, with a dated note under it.
 >
 > **Updated 2026-11-30.** Decision 3 changed, with a dated note under it: there are two desktop
@@ -113,6 +113,10 @@ has no web manifest and no service worker.
    exception to either. Versions are plain (`0.2.0`); `beta` and `latest` are feed files, both
    production (ADR-24 still holds), and promotion copies a kept feed onto a channel, so the same
    signed files are promoted and `stagingPercentage` still stages a rollout.
+   *Corrected 2026-11-30:* that describes Frapp. Since the note under decision 3 there is a second
+   app, Frapp Staging, which asks `https://api-staging.frapp.live/v1/desktop/updates/` and reads
+   its own private bucket in the nonprod project; each API serves only its own environment's
+   bucket, and each app has its own `beta` and `latest`.
 
 **The steps** are the sub-issues of [#2512](https://github.com/pdcarlson/Frapp/issues/2512), each its
 own PR: the shell ([#4840](https://github.com/pdcarlson/Frapp/issues/4840)), sign-in

@@ -98,7 +98,7 @@ The app registration needs the **Artifact Signing Certificate Profile Signer** r
 2. Actions, **Desktop release**, Run workflow on `main`, `environment` the app to release (`staging` unless it is Frapp itself), action `release`.
 3. `build` and `sign` need no click. The macOS job fails if Gatekeeper would reject the app (`spctl`, `stapler validate`); the Windows job fails unless the installer's signature is valid and its signer is exactly `AZURE_SIGNING_PUBLISHER_NAME`, the name installed copies will check. Both fail if the packaged app doesn't carry its environment's update address, and the macOS job fails if the app's id is its twin's.
 4. For `production`, approve the gate on `publish`; a `staging` run needs no click. It uploads the files, keeps the version's feeds, and points **beta** at it. No ordinary install moves.
-5. Try it: install the previous version, tick **Get Updates Early (Beta)** in the app's menu, and wait for "Frapp X is ready".
+5. Try it: install the previous version, tick **Get Updates Early (Beta)** in the app's menu, and wait for "Frapp Staging X is ready" (or "Frapp X is ready" for production).
 
 ## Promoting, staging and pulling a release
 

@@ -78,6 +78,11 @@ export function desktopAuthScheme(hostname: string): string {
     : DESKTOP_AUTH_SCHEMES.production;
 }
 
+/** That app's name, for the page that sends the member back to it. */
+export function desktopAppName(hostname: string): string {
+  return hostname === STAGING_WEB_HOST ? "Frapp Staging" : "Frapp";
+}
+
 /**
  * The link that opens the desktop app to finish a sign-in, or `null` when the
  * page was reached without a code. Only the code, where to land and the flow
