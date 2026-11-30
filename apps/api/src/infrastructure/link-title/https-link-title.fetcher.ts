@@ -132,6 +132,27 @@ export function charsetOf(contentType: string): string {
 }
 
 /**
+ * The response body, decompressed per its `Content-Encoding`, or null (and
+ * the download stopped) for an encoding the read doesn't take. Shared by
+ * {@link readHead} and {@link readAll}, so a new encoding lands in both.
+ */
+function decodedBody(response: IncomingMessage): Readable | null {
+  const encoding = String(response.headers['content-encoding'] ?? '')
+    .trim()
+    .toLowerCase();
+  if (encoding === 'gzip' || encoding === 'x-gzip') {
+    return response.pipe(createGunzip());
+  }
+  if (encoding === 'deflate') return response.pipe(createInflate());
+  if (encoding === 'br') return response.pipe(createBrotliDecompress());
+  if (encoding !== '' && encoding !== 'identity') {
+    response.destroy();
+    return null;
+  }
+  return response;
+}
+
+/**
  * The body as text, decompressed, stopping at the head's end or the cap.
  * Exported for its spec, which drives it with a stream it controls.
  */
@@ -139,20 +160,8 @@ export function readHead(
   response: IncomingMessage,
   charset = 'utf-8',
 ): Promise<string> {
-  const encoding = String(response.headers['content-encoding'] ?? '')
-    .trim()
-    .toLowerCase();
-  let body: Readable = response;
-  if (encoding === 'gzip' || encoding === 'x-gzip') {
-    body = response.pipe(createGunzip());
-  } else if (encoding === 'deflate') {
-    body = response.pipe(createInflate());
-  } else if (encoding === 'br') {
-    body = response.pipe(createBrotliDecompress());
-  } else if (encoding !== '' && encoding !== 'identity') {
-    response.destroy();
-    return Promise.reject(new Refused('unknown encoding'));
-  }
+  const body = decodedBody(response);
+  if (body === null) return Promise.reject(new Refused('unknown encoding'));
 
   return new Promise((resolve, reject) => {
     const decoder = new TextDecoder(charset);
@@ -192,20 +201,8 @@ export function readAll(
   response: IncomingMessage,
   max: number,
 ): Promise<Uint8Array | null> {
-  const encoding = String(response.headers['content-encoding'] ?? '')
-    .trim()
-    .toLowerCase();
-  let body: Readable = response;
-  if (encoding === 'gzip' || encoding === 'x-gzip') {
-    body = response.pipe(createGunzip());
-  } else if (encoding === 'deflate') {
-    body = response.pipe(createInflate());
-  } else if (encoding === 'br') {
-    body = response.pipe(createBrotliDecompress());
-  } else if (encoding !== '' && encoding !== 'identity') {
-    response.destroy();
-    return Promise.resolve(null);
-  }
+  const body = decodedBody(response);
+  if (body === null) return Promise.resolve(null);
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let bytes = 0;
@@ -234,17 +231,23 @@ export function readAll(
 }
 
 /**
- * The guarded fetch behind link titles (#4187; the guards are listed on
- * `ILinkTitleFetcher` and in `spec/behavior/activity.md` § Links).
+ * The one guarded fetch in the API that opens a URL a member posted: the
+ * Activity link title read (#4187; guards on `ILinkTitleFetcher` and in
+ * `spec/behavior/activity.md` § Links) and the chat link preview read and
+ * its image (#4806; guards on `ILinkPreviewFetcher` and in
+ * `spec/behavior/chat/README.md` § Link previews and embeds).
  *
- * Each hop is checked before it is requested: the URL against the sign-up
- * list (`fetchableUrl`), then every address its host resolves to
- * (`guardedLookup`), inside the connection. Redirects are never followed by
- * the HTTP client; each `Location` goes through the same checks, at most
- * three times, so Google's redirect to its sign-in page for a private file
- * (off the list) ends the read with no title. A `GET` with no cookies or
- * credentials, `https` only, one deadline over the whole chain, and a cap on
- * the bytes read. Only a `200` HTML page is read.
+ * Each hop is checked before it is requested: the URL against its read's
+ * rule (the title read's `fetchableUrl` holds it to the sign-up list; the
+ * preview reads' `publicUrl` takes any public `https` host), then every
+ * address its host resolves to (`guardedLookup`), inside the connection, so
+ * no read ever reaches a private, loopback or metadata address. Redirects are
+ * never followed by the HTTP client; each `Location` goes through the same
+ * checks, at most three times, so Google's redirect to its sign-in page for
+ * a private file (off the list) ends a title read with no title. A `GET`
+ * with no cookies or credentials, `https` only, one deadline over the whole
+ * chain, and a cap on the bytes read: a `200` HTML page's head for a title
+ * or a card, a `200` image's body (2 MB) for a card's image.
  *
  * Not `@Injectable`: the module builds it with a factory, and a spec passes
  * its own DNS and request in place of the network.

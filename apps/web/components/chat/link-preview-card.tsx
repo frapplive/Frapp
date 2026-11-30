@@ -34,8 +34,17 @@ export function LinkPreviewCard({
   messageId,
   className,
 }: LinkPreviewCardProps) {
-  const image = useLinkPreviewImage(channelId, messageId, preview.has_image);
+  const image = useLinkPreviewImage(
+    channelId,
+    messageId,
+    preview.url,
+    preview.has_image,
+  );
   const imageUrl = image.data ?? null;
+  // The box is held while the image's URL is on its way, so the row doesn't
+  // jump; once it is known there is none to show (signing failed, or the
+  // read failed), the card simply has no image.
+  const showImage = preview.has_image && (image.isPending || !!imageUrl);
   const site = linkPreviewSiteLabel(preview);
 
   return (
@@ -63,7 +72,7 @@ export function LinkPreviewCard({
           {preview.description}
         </p>
       ) : null}
-      {preview.has_image ? (
+      {showImage ? (
         <a
           href={preview.url}
           target="_blank"

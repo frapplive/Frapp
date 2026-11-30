@@ -15,11 +15,11 @@
 --    is a column of the message, not a join, so the row's own Realtime UPDATE
 --    echo carries the card to every open chat, as an edit does.
 -- 2. `chat_message_link_preview_url(body)`: the link a message previews, its
---    first http(s) URL, cut and refused by the rules `activity_action_links`
+--    first http(s) URL outside code, cut by the rules `activity_action_links`
 --    uses (a URL ends at whitespace, a bracket or a quote; trailing sentence
 --    punctuation is not part of it; a URL with userinfo is never one), plus:
---    no Frapp link (`frapp.live` and its subdomains draw their own way), and
---    nothing longer than 2048 characters.
+--    no port (never read), no Frapp link (`frapp.live` and its subdomains
+--    draw their own way), and nothing longer than 2048 characters.
 -- 3. `chat_link_previews`: the API's bookkeeping, one row per message with a
 --    link: the URL, `state` (`pending` → `done`, or `gone` once the message
 --    or its link went and the stored image is still to delete), the read's
@@ -66,8 +66,13 @@ as $$
     from (
       select m.ord,
              regexp_replace(m.match[1], '[.,;:!?''"*_~]+$', '') as cleaned
+      -- Code is not a link on either client, so a URL inside a fenced block or
+      -- an inline code span is blanked before the match.
       from regexp_matches(
-        coalesce(body, ''),
+        regexp_replace(
+          regexp_replace(coalesce(body, ''), '```[\s\S]*?```', ' ', 'g'),
+          '`[^`]*`', ' ', 'g'
+        ),
         '(https?://[^\s<>()\[\]{}"''`]+)',
         'gi'
       ) with ordinality as m (match, ord)
@@ -75,6 +80,9 @@ as $$
   ) u
   where u.host is not null
     and position('@' in u.authority) = 0
+    -- A port is never read (the fetcher refuses one), so it never takes the
+    -- first link's place from a link that can be.
+    and position(':' in u.authority) = 0
     and u.host <> 'frapp.live'
     and u.host not like '%.frapp.live'
     and length(u.url) <= 2048
@@ -135,6 +143,10 @@ begin
   return new;
 end
 $$;
+
+-- A trigger function needs no grant; it is not an RPC.
+revoke all on function public.chat_messages_clear_link_preview()
+  from public, anon, authenticated;
 
 drop trigger if exists chat_messages_clear_link_preview on public.chat_messages;
 create trigger chat_messages_clear_link_preview
@@ -201,6 +213,9 @@ begin
 end
 $$;
 
+revoke all on function public.chat_messages_queue_link_preview()
+  from public, anon, authenticated;
+
 drop trigger if exists chat_messages_queue_link_preview on public.chat_messages;
 create trigger chat_messages_queue_link_preview
   after insert on public.chat_messages
@@ -237,6 +252,9 @@ as $$
 declare
   previous text;
 begin
+  -- The message first, then its row: the order an edit or a delete takes them
+  -- (the row update, then its AFTER trigger), so the two can't deadlock.
+  perform 1 from chat_messages where id = p_message_id for update;
   select p.image_path into previous
     from chat_link_previews p
    where p.message_id = p_message_id
@@ -285,6 +303,8 @@ as $$
 declare
   cleared integer;
 begin
+  -- The message's row is locked first by this update, then the preview row:
+  -- the same order as an edit and its trigger.
   update chat_messages m
      set link_preview = null
     from chat_link_previews p

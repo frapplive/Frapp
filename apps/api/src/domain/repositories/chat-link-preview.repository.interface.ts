@@ -54,9 +54,10 @@ export const CHAT_LINK_PREVIEW_REPOSITORY = 'CHAT_LINK_PREVIEW_REPOSITORY';
 export interface IChatLinkPreviewRepository {
   /**
    * The sweep's work, across every chapter, newest first, at most `limit`:
-   * `pending` rows created after `since` with fewer than
-   * {@link MAX_LINK_PREVIEW_ATTEMPTS} tries, never tried or last tried
-   * before `retryBefore`.
+   * `pending` rows created after `since`, never tried or last tried before
+   * `retryBefore`, with at most {@link MAX_LINK_PREVIEW_ATTEMPTS} tries: a
+   * row at the limit had its last try claimed and never finished, and the
+   * sweep ends it as the plain link.
    */
   findPending(options: {
     since: string;

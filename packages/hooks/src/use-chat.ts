@@ -1042,8 +1042,10 @@ interface MessageWaiter<T> {
 }
 
 /**
- * Collects the attachment reads that start in one tick and sends them as one
- * `GET /v1/channels/{id}/messages/attachments` per channel and 50 ids. Each
+ * Collects the per-message reads that start in one tick and sends them as one
+ * request per channel and 50 ids (`fetchChunk`): attachments
+ * (`GET /v1/channels/{id}/messages/attachments`) and link preview images
+ * (`…/messages/link-preview-images`) each have their own batcher. Each
  * message keeps its own query, so its cache entry, `staleTime` and the image
  * viewer's `refetchOnMount: false` join work exactly as before; only the
  * network call is shared.
@@ -1203,6 +1205,12 @@ function attachmentBatcherFor(client: FrappClient) {
 export function useLinkPreviewImage(
   channelId: string,
   messageId: string,
+  /**
+   * The card's link. An edit to another link gives the message a new card
+   * and a new image, and the old one is deleted, so the URL is part of the
+   * key: the new card never draws the old card's signed URL.
+   */
+  cardUrl: string,
   enabled: boolean,
 ) {
   const client = useFrappClient();
@@ -1213,6 +1221,7 @@ export function useLinkPreviewImage(
       "messages",
       messageId,
       "link-preview-image",
+      cardUrl,
     ],
     enabled: enabled && !!channelId && !!messageId,
     // Inside the API's 3600s signed-URL TTL, as attachments' are.

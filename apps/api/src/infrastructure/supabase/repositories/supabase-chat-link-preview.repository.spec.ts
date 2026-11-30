@@ -148,7 +148,7 @@ describe('SupabaseChatLinkPreviewRepository — tenant scope', () => {
     ).resolves.toBe(false);
   });
 
-  it('findPending skips a row out of tries', async () => {
+  it('findPending skips a row past its tries', async () => {
     harness = createTenantHarness({
       tables: {
         chat_link_previews: [
@@ -162,7 +162,7 @@ describe('SupabaseChatLinkPreviewRepository — tenant scope', () => {
           inB(
             row(MESSAGE_B, CHANNEL_B, {
               state: 'pending',
-              attempts: 3,
+              attempts: 4,
               checked_at: null,
             }),
           ),
@@ -179,5 +179,53 @@ describe('SupabaseChatLinkPreviewRepository — tenant scope', () => {
       limit: 10,
     });
     expect(rows.map((r) => r.message_id)).toEqual([MESSAGE_A]);
+  });
+
+  it('findPending waits out the retry gap and the day window', async () => {
+    // Each A row has a B twin past its tries, which is never handed back.
+    const pendingRow = (id: string, overrides: Record<string, unknown>) => [
+      inA(row(id, CHANNEL_A, { state: 'pending', attempts: 1, ...overrides })),
+      inB(
+        row(id.replace(/^0a/, '0b'), CHANNEL_B, {
+          state: 'pending',
+          ...overrides,
+          attempts: 4,
+        }),
+      ),
+    ];
+    harness = createTenantHarness({
+      tables: {
+        chat_link_previews: [
+          ...pendingRow('0a000000-0000-4000-8000-000000004811', {
+            checked_at: '2026-11-30T11:59:30.000Z',
+          }),
+          ...pendingRow('0a000000-0000-4000-8000-000000004812', {
+            checked_at: '2026-11-30T11:00:00.000Z',
+          }),
+          ...pendingRow('0a000000-0000-4000-8000-000000004813', {
+            checked_at: null,
+            created_at: '2026-11-28T12:00:00.000Z',
+          }),
+          ...pendingRow('0a000000-0000-4000-8000-000000004814', {
+            attempts: 3,
+            checked_at: '2026-11-30T11:00:00.000Z',
+          }),
+        ],
+      },
+      collisionExempt: {
+        chat_link_previews: ['message_id', 'channel_id', 'attempts'],
+      },
+    });
+    repo = new SupabaseChatLinkPreviewRepository(harness.client);
+    const rows = await repo.findPending({
+      since: '2026-11-29T12:00:00.000Z',
+      retryBefore: '2026-11-30T11:58:00.000Z',
+      limit: 10,
+    });
+    // Tried 30s ago: waits. Too old: never. At the limit: handed back to end.
+    expect(rows.map((r) => r.message_id).sort()).toEqual([
+      '0a000000-0000-4000-8000-000000004812',
+      '0a000000-0000-4000-8000-000000004814',
+    ]);
   });
 });

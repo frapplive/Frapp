@@ -30,6 +30,12 @@ import { logThrowable } from '../../infrastructure/observability/log-throwable';
  * still ends well inside a minute; ticks on one replica never overlap.
  */
 export const LINK_PREVIEW_BATCH = 5;
+/**
+ * Waiting rows looked at per tick, so the batch can be shared out across
+ * chapters: one chapter's burst of links (or of slow pages) takes one place
+ * in a tick, not all five, and every other chapter's links still move.
+ */
+export const LINK_PREVIEW_CANDIDATES = 50;
 /** Gone rows whose image is deleted per tick. */
 export const LINK_PREVIEW_GONE_BATCH = 20;
 /**
@@ -87,13 +93,20 @@ export class LinkPreviewSweepService {
     const pending = await this.previews.findPending({
       since: new Date(now - LINK_PREVIEW_WINDOW_MS).toISOString(),
       retryBefore: new Date(now - LINK_PREVIEW_RETRY_AFTER_MS).toISOString(),
-      limit: LINK_PREVIEW_BATCH,
+      limit: LINK_PREVIEW_CANDIDATES,
     });
     const tally = { read: 0, carded: 0, failed: 0 };
     const reasons = new Set<string>();
-    for (const row of pending) {
+    for (const row of fairShare(pending, LINK_PREVIEW_BATCH)) {
       if (!(await this.previews.claim(row))) continue;
       const claimed = { ...row, attempts: row.attempts + 1 };
+      // Its last try was claimed and never finished (the write failed, or
+      // the process died mid-read): it is the plain link now, not a fourth
+      // read.
+      if (row.attempts >= MAX_LINK_PREVIEW_ATTEMPTS) {
+        await this.store(claimed, null, null);
+        continue;
+      }
       tally.read += 1;
       const result = await this.fetcher.fetchPreview(row.url);
       if (result.outcome === 'failed') {
@@ -147,7 +160,9 @@ export class LinkPreviewSweepService {
     try {
       finish = await this.previews.finish(row, card, imagePath);
     } catch (error) {
-      // The row stays claimed with a try spent, so it is read again later.
+      // The row stays claimed with a try spent, so it is read again after
+      // the wait; one whose last try this was is ended as the plain link by
+      // the tick after the wait.
       reportCaughtFailure(this.logger, {
         level: 'warning',
         site: 'link-preview-sweep-write',
@@ -227,4 +242,34 @@ export class LinkPreviewSweepService {
       return false;
     }
   }
+}
+
+/**
+ * Up to `limit` rows, newest first within each chapter, taking one row from
+ * each chapter in turn (the chapter with the newest row first), so no chapter
+ * fills a tick while another's links wait.
+ */
+export function fairShare(
+  rows: readonly LinkPreviewCandidate[],
+  limit: number,
+): LinkPreviewCandidate[] {
+  const byChapter = new Map<string, LinkPreviewCandidate[]>();
+  for (const row of rows) {
+    byChapter.set(row.chapter_id, [
+      ...(byChapter.get(row.chapter_id) ?? []),
+      row,
+    ]);
+  }
+  const queues = [...byChapter.values()];
+  const picked: LinkPreviewCandidate[] = [];
+  for (let round = 0; picked.length < limit; round += 1) {
+    const before = picked.length;
+    for (const queue of queues) {
+      if (picked.length >= limit) break;
+      const row = queue[round];
+      if (row) picked.push(row);
+    }
+    if (picked.length === before) break;
+  }
+  return picked;
 }

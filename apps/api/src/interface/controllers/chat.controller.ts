@@ -725,15 +725,6 @@ export class ChatController {
   }
 
   /**
-   * Attachments on one message, each with a signed download URL.
-   *
-   * A route of its own rather than a field on the message read: the URLs expire,
-   * so they have to be minted when they are about to be used, and the clients'
-   * message caches are fed partly by Realtime rows, which cannot carry a join at
-   * all. `metadata.attachment_count` on the message row is what tells a client
-   * this is worth calling.
-   */
-  /**
    * Signed URLs for the link preview images of up to 50 messages in this
    * channel, keyed by message id (#4806). A route of its own for the reason
    * attachments have one: the URLs expire, and a Realtime echo carries no
@@ -765,6 +756,15 @@ export class ChatController {
     );
   }
 
+  /**
+   * Attachments on one message, each with a signed download URL.
+   *
+   * A route of its own rather than a field on the message read: the URLs expire,
+   * so they have to be minted when they are about to be used, and the clients'
+   * message caches are fed partly by Realtime rows, which cannot carry a join at
+   * all. `metadata.attachment_count` on the message row is what tells a client
+   * this is worth calling.
+   */
   @Get(':id/messages/:messageId/attachments')
   @ApiOperation({
     summary: 'Attachments on a message, with signed download URLs',

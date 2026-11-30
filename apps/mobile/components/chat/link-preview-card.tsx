@@ -36,8 +36,17 @@ export function LinkPreviewCard({
 }: LinkPreviewCardProps) {
   const { tokens } = useFrappTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
-  const image = useLinkPreviewImage(channelId, messageId, preview.has_image);
+  const image = useLinkPreviewImage(
+    channelId,
+    messageId,
+    preview.url,
+    preview.has_image,
+  );
   const imageUrl = image.data ?? null;
+  // The box is held while the image's URL is on its way, so the row doesn't
+  // jump; once it is known there is none to show (signing failed, or the
+  // read failed), the card simply has no image.
+  const showImage = preview.has_image && (image.isPending || !!imageUrl);
   const site = linkPreviewSiteLabel(preview);
 
   return (
@@ -62,7 +71,7 @@ export function LinkPreviewCard({
           {preview.description}
         </Text>
       ) : null}
-      {preview.has_image ? (
+      {showImage ? (
         <View style={styles.imageBox} testID="link-preview-image">
           {imageUrl ? (
             <Image

@@ -268,8 +268,11 @@ const HTTP_LEDGER: Record<string, Entry> = {
     },
   },
   ChatController_removeLinkPreview_v1: {
-    status: 'no-foreign-content',
-    why: "The caller's own message: only its sender may remove its preview, and the answer is that message.",
+    status: 'masked',
+    proof: {
+      spec: 'application/services/chat-link-preview.service.spec.ts',
+      test: 'masks the row it answers with against the caller’s block list',
+    },
   },
   ChatController_resolveAuthorAvatars_v1: {
     status: 'not-hidden',

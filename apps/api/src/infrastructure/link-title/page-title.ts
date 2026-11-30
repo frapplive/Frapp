@@ -178,7 +178,6 @@ export function plainLine(text: string): string {
   return kept.replace(/\s+/g, ' ').trim();
 }
 
-/** A raw title cleaned for a row, or null when it names nothing. */
 /**
  * Whether a cleaned title is a page that stands in for the one linked: a
  * sign-in, an access request, a missing page or an error.
@@ -187,6 +186,7 @@ export function isNotThePage(title: string): boolean {
   return NOT_THE_PAGE.some((pattern) => pattern.test(title));
 }
 
+/** A raw title cleaned for a row, or null when it names nothing. */
 export function cleanPageTitle(raw: string): string | null {
   let title = plainLine(raw.slice(0, MAX_RAW_TITLE_LENGTH));
   title = title.replace(PRODUCT_SUFFIX, '').replace(PRODUCT_PREFIX, '').trim();

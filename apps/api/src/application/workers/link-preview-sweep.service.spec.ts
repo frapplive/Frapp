@@ -1,4 +1,7 @@
-import { LinkPreviewSweepService } from './link-preview-sweep.service';
+import {
+  LinkPreviewSweepService,
+  fairShare,
+} from './link-preview-sweep.service';
 import type { LinkPreviewCandidate } from '#domain/repositories/chat-link-preview.repository.interface';
 import type {
   LinkPreviewImageResult,
@@ -176,7 +179,7 @@ describe('LinkPreviewSweepService (#4806)', () => {
     expect(previews.findPending).toHaveBeenCalledWith({
       since: '2026-11-29T12:00:00.000Z',
       retryBefore: '2026-11-30T11:58:00.000Z',
-      limit: 5,
+      limit: 50,
     });
   });
 
@@ -194,5 +197,68 @@ describe('LinkPreviewSweepService (#4806)', () => {
     storage.deleteFiles.mockRejectedValue(new Error('storage down'));
     await expect(service.reapGone()).resolves.toBe(1);
     expect(previews.deleteGone).toHaveBeenCalledWith('chapter-a', 'm2');
+  });
+
+  it('ends a row whose last try never finished as the plain link, without a read', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 3)]);
+
+    await service.sweep(NOW);
+    expect(fetcher.fetchPreview).not.toHaveBeenCalled();
+    expect(previews.finish).toHaveBeenCalledWith(row('m1', 4), null, null);
+  });
+
+  it('deletes its copied image when the write fails', async () => {
+    const { service, previews, storage } = build();
+    previews.findPending.mockResolvedValue([row()]);
+    previews.finish.mockRejectedValue(new Error('db down'));
+
+    await expect(service.sweep(NOW)).resolves.toMatchObject({ carded: 0 });
+    const uploaded = storage.uploadFile.mock.calls[0][1];
+    expect(storage.deleteFiles).toHaveBeenCalledWith('chat', [uploaded]);
+  });
+
+  it('sends the card without its image when the upload fails', async () => {
+    const { service, previews, storage } = build();
+    previews.findPending.mockResolvedValue([row()]);
+    storage.uploadFile.mockRejectedValue(new Error('storage down'));
+
+    await service.sweep(NOW);
+    expect(previews.finish.mock.calls[0][1]).toMatchObject({
+      has_image: false,
+    });
+    expect(previews.finish.mock.calls[0][2]).toBeNull();
+  });
+
+  it('shares a tick out across chapters', async () => {
+    const { service, previews } = build();
+    const busy = Array.from({ length: 10 }, (_, i) => ({
+      ...row(`busy-${i}`),
+      chapter_id: 'chapter-busy',
+    }));
+    previews.findPending.mockResolvedValue([
+      ...busy,
+      { ...row('quiet'), chapter_id: 'chapter-quiet' },
+    ]);
+
+    await service.sweep(NOW);
+    const claimed = previews.claim.mock.calls.map(([r]) => r.message_id);
+    expect(claimed).toHaveLength(5);
+    expect(claimed).toContain('quiet');
+  });
+});
+
+describe('fairShare', () => {
+  it('takes one row per chapter in turn, newest chapter first', () => {
+    const r = (id: string, chapter: string) => ({
+      ...row(id),
+      chapter_id: chapter,
+    });
+    expect(
+      fairShare(
+        [r('a1', 'A'), r('a2', 'A'), r('a3', 'A'), r('b1', 'B'), r('c1', 'C')],
+        4,
+      ).map((x) => x.message_id),
+    ).toEqual(['a1', 'b1', 'c1', 'a2']);
   });
 });

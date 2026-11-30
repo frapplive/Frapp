@@ -452,12 +452,13 @@ omission: reads are API-issued signed URLs, which do not consult RLS at all, and
 stays denied by default. A bucket's protection is therefore **entirely** whatever decides to mint a
 URL — which is **not** always the route guard. Read that as "find what gates the mint", never "read
 the decorator": where the guard admits every member and cannot see which object is in play, the real
-gate is a service-layer check below it, and the two answers differ. Three buckets are gated that way
+gate is a service-layer check below it, and the two answers differ. Four mints are gated that way
 today, so it is the norm rather than a quirk:
 
 | Bucket         | Route guard    | What actually gates the mint                                                                                                                                                                       |
 | -------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `chat`         | `members:view` | `assertChannelAccess(…, 'post')` in `requestChatUploadUrl` — the same gate `sendMessage` applies, so mint and send cannot diverge (#2186)                                                          |
+| `chat` (link preview images) | `members:view` | `assertChannelAccess` plus the caller's block list in the download mint `ChatLinkPreviewService.imageUrls` (#4806); nothing uploads there but the API's preview sweep |
 | `chat-archive` | `members:view` | `assertChannelAccess` in the attachment and author-avatar download mints (`ChatAttachmentService.listMessageAttachments`, its batch form `listAttachmentsForMessages`, and `resolveAuthorAvatars`) |
 | `service`      | `members:view` | the owner-or-admin check in `ServiceEntryService.getProofDownloadUrl`, so one member cannot pull another's proof                                                                                   |
 

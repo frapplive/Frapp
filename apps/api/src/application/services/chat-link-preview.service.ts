@@ -81,7 +81,11 @@ export class ChatLinkPreviewService {
       ? await this.messageRepo.findById(messageId)
       : message;
     if (!after) throw new NotFoundException('Message not found');
-    return maskBlockedMessages([after], [])[0];
+    // The row carries other members' words too (a thread's latest reply, a
+    // forward's copy), so it is masked against the caller's own list, as
+    // every message read is.
+    const blocked = await this.chatBlocks.listBlockedUserIds(chapterId, userId);
+    return maskBlockedMessages([after], blocked)[0];
   }
 
   /**

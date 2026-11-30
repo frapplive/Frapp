@@ -37,7 +37,7 @@ export class SupabaseChatLinkPreviewRepository implements IChatLinkPreviewReposi
       .from('chat_link_previews')
       .select(CANDIDATE_COLUMNS)
       .eq('state', 'pending')
-      .lt('attempts', MAX_LINK_PREVIEW_ATTEMPTS)
+      .lte('attempts', MAX_LINK_PREVIEW_ATTEMPTS)
       .gt('created_at', options.since)
       .or(`checked_at.is.null,checked_at.lt.${options.retryBefore}`)
       .order('created_at', { ascending: false })

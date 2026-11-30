@@ -60,6 +60,28 @@ describe('ChatLinkPreviewService (#4806)', () => {
       expect(after.link_preview).toBeNull();
     });
 
+    it('masks the row it answers with against the caller’s block list', async () => {
+      const { service, messageRepo, chatBlocks } = build();
+      chatBlocks.listBlockedUserIds.mockResolvedValue(['bob']);
+      messageRepo.findById.mockResolvedValue(
+        message({
+          link_preview: null,
+          thread_last_reply: {
+            id: 'r1',
+            sender_id: 'bob',
+            content: 'from bob',
+            created_at: '2026-11-30T12:00:00.000Z',
+          },
+        }),
+      );
+      const after = await service.remove('m1', 'chapter', 'sender');
+      expect(chatBlocks.listBlockedUserIds).toHaveBeenCalledWith(
+        'chapter',
+        'sender',
+      );
+      expect(after.thread_last_reply).toMatchObject({ sender_blocked: true });
+    });
+
     it('refuses anyone but the sender', async () => {
       const { service, previews } = build();
       await expect(
