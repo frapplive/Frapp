@@ -376,7 +376,7 @@ The kind routes take no channel and perform no channel-access check, because a k
 
 `imported`, `loading` and `ask_answer` are **rejected** by the setter and **absent** from the list, rather than merely undocumented: the first because the worker refuses that kind before any preference is read (below), the second because it is the optimistic placeholder a heavy slash command posts before its real card replaces it — a preference for it would work, which is the problem, pushing "Recording points…" for a card reconciled away seconds later. The third (#4713) is a Frapp Intelligence answer a member posted, which the worker also refuses before any preference is read, since it notifies nobody. `chat_messages.kind` carries no CHECK constraint (`text not null default 'text'`), so the setter also validates the kind against the settable set; without that, a misspelled kind would persist a row matching no message ever, which the member would read as an active setting.
 
-Defaults when no row is set (see ADR-06; the `defaultLevelFor` helper encodes the precedence rules, first match wins):
+Each channel's default, what a member on **Channel defaults** gets where they set nothing (see ADR-06; the `defaultLevelFor` helper encodes the precedence rules, first match wins). A member with no rows at all is on **Every message**, which raises every `mentions` in this table to `all` (§ Chapter-wide chat level, 2026-11-30):
 
 | Channel / kind                        | Default level                                                                                                                      |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -391,7 +391,10 @@ Defaults when no row is set (see ADR-06; the `defaultLevelFor` helper encodes th
 | Every other channel                   | `mentions`                                                                                                                         |
 
 **Officers set a channel's default; a member's own choice always wins** (owner decision
-2026-09-29, #2771, modelled on Discord's server default notification setting). The default is
+2026-09-29, #2771, modelled on Discord's server default notification setting). Since 2026-11-30
+a member's chapter-wide Every message, the level every member starts on, counts as their own
+choice, so an officer's `mentions` default reaches only members on Channel defaults; an officer's
+`off` still reaches everyone who set nothing for that channel. The default is
 `chat_channels.default_notification_level`, set by a `channels:manage` holder through
 `PATCH /v1/channels/{id}` from chat admin on web, and `null` until one is set. `null` falls
 through to the rows below it, the built-in default (`builtInChannelDefault` in

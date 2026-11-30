@@ -977,12 +977,12 @@ describe("Settings copy", () => {
 
   it("names the chapter-wide chat level on its own row (#3840)", () => {
     // Found by the row's own props: the sheet behind it also draws "Chat
-    // messages" and "All messages", so screen text alone would pass with the
+    // messages" and "Every message", so screen text alone would pass with the
     // row deleted.
     const row = render().root.find(
       (node) =>
         node.props.label === "Chat messages" &&
-        node.props.value === "All messages" &&
+        node.props.value === "Every message" &&
         typeof node.props.onPress === "function",
     );
     expect(row.props.disabled).toBe(false);

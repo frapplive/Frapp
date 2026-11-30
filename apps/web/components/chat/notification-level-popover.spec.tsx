@@ -108,6 +108,10 @@ describe("NotificationLevelPanel", () => {
     expect(
       screen.getByRole("list", { name: /notification level unavailable/i }),
     ).toBeInTheDocument();
+    // Said on screen too: the greyed rows alone would be a silent no-op.
+    expect(
+      screen.getByText(/notification level unavailable\. try again/i),
+    ).toBeInTheDocument();
 
     // Critically: it does NOT claim "only @mentions", or any other level. No
     // row is marked current, and none of them can be picked while the real

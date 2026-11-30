@@ -263,7 +263,7 @@ export class UpdateChannelDto {
     type: String,
     nullable: true,
     description:
-      "The channel's default push level for members who have set none of their own (#2771). Null clears it back to the built-in default: `all` for #general and the announcements channel, `off` for #chapter-audit, `mentions` for the rest. A member's own channel or kind level always wins. A DM or group DM always defaults to `all`.",
+      "The channel's default push level for members who have set none of their own (#2771). Null clears it back to the built-in default: `all` for #general and the announcements channel, `off` for #chapter-audit, `mentions` for the rest. A member's own channel or kind level always wins, and so does their chapter-wide level: Every message (the default, no row) raises a `mentions` default to `all`, so a `mentions` default reaches only members on Channel defaults; `off` reaches everyone who set nothing for the channel. A DM or group DM always defaults to `all`.",
   })
   @IsOptional()
   @IsIn(CHAT_NOTIFICATION_LEVELS)
@@ -1156,7 +1156,7 @@ export class SetChannelNotificationLevelDto {
   @ApiProperty({
     enum: CHAT_NOTIFICATION_LEVELS,
     description:
-      'all = every message; mentions = only when you are mentioned; off = muted, though @mentions still notify. With no level stored for the channel, a kind-level override applies (outside DMs), else the channel default (officer-set, else `all` for #general, the announcements channel and DMs, `off` for #chapter-audit, `mentions` for the rest); GET /v1/channels/notification-preferences reports it.',
+      "all = every message; mentions = only when you are mentioned; off = muted, though @mentions still notify. With no level stored for the channel, a kind-level override applies (outside DMs), else the member's chapter-wide level applied to the channel default (officer-set, else `all` for #general, the announcements channel and DMs, `off` for #chapter-audit, `mentions` for the rest; Every message, the default, raises `mentions` to `all`); GET /v1/channels/notification-preferences reports it.",
   })
   @IsIn(CHAT_NOTIFICATION_LEVELS)
   level: (typeof CHAT_NOTIFICATION_LEVELS)[number];

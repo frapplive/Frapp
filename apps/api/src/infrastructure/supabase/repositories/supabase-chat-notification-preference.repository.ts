@@ -94,20 +94,37 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
       ),
     );
 
-    for (const rows of chunks) {
-      // `null` is a chunk that failed. Its members are left ABSENT rather than
-      // half-populated, so they read as "no stored preferences" — exactly what
-      // the per-user method returned when one member's lookup failed. A
-      // partially-read user would be worse than an absent one: a missing
-      // channel row silently resolves through to a kind row or the channel-name
-      // default, which is a *different* level rather than the default one.
-      if (!rows) continue;
+    chunks.forEach((rows, index) => {
+      // `null` is a chunk that failed. Its members get ONLY a stand-in
+      // "Channel defaults" chapter row, never half-populated rows, so they
+      // resolve to each channel's own default: what an unread member got
+      // before "Every message" became the no-row default (2026-11-30). Left
+      // absent they would read as "no stored preferences", which now means
+      // Every message, so one failed read would page the whole chunk for
+      // every message in every channel. A partially-read user would be worse
+      // still: a missing channel row silently resolves through to a kind row
+      // or the chapter level, a *different* level rather than the default one.
+      if (!rows) {
+        for (const userId of idChunks[index]) {
+          byUser.set(userId, [
+            {
+              user_id: userId,
+              chapter_id: chapterId,
+              scope: 'chapter',
+              scope_id: null,
+              scope_kind: null,
+              level: 'default',
+            },
+          ]);
+        }
+        return;
+      }
       for (const row of rows) {
         const existing = byUser.get(row.user_id);
         if (existing) existing.push(row);
         else byUser.set(row.user_id, [row]);
       }
-    }
+    });
     return byUser;
   }
 
@@ -193,9 +210,10 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
       // Position and scale, NOT member identity — and the distinction is
       // the whole reason this says `chunk i/n` rather than an id.
       //
-      // This degradation is silent by design: its members read as "no stored
-      // preferences", which `decidePush` treats as *not muted*, so the only
-      // symptom is a member pushed despite an explicit `off`. A bare
+      // This degradation is silent by design: its members read as "Channel
+      // defaults" with nothing else stored (`findForUsers`), which `decidePush`
+      // treats as *not muted*, so the symptoms are a member pushed despite an
+      // explicit `off`, or quiet despite their own Every message. A bare
       // `for 100 users` line left a 1000-member chapter emitting ten
       // identical warnings per message, which tells an operator holding such
       // a report nothing at all — hence a handle of some kind.

@@ -15,7 +15,7 @@ Lets a member's chapter-wide chat row store `default` ("Channel defaults"), so "
 
 ## Rollback
 
-Revert only if the API change is reverted too. First turn any `default` chapter rows back into the old "All messages" state (no row), then restore the original check.
+Revert only if the API change is reverted too. Run the first statement **before or with** the API revert: the old API's chapter-level read throws on any stored level but `mentions`, so a `default` row left behind makes that member's Settings → Chat messages fail to load. Deleting it returns them to the old "All messages" state (no row). Then restore the original check.
 
 ```sql
 delete from public.chat_notification_preferences

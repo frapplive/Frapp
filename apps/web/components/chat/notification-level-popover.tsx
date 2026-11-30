@@ -91,8 +91,9 @@ export function NotificationLevelPanel({
   level: ChatNotificationLevel | null;
   /**
    * The level came from the member's chapter-wide "Chat messages" setting
-   * (#3840, `from_chapter_level`), not from this channel, so the checked
-   * option reads "Only @mentions (your default)", as on the phone (#4124).
+   * (#3840, `from_chapter_level`), raised by Every message or lowered by
+   * Mentions and DMs only, not from this channel, so the checked option
+   * reads "Every message (your default)", as on the phone (#4124).
    */
   fromChapterLevel?: boolean;
   onChange: (level: ChatNotificationLevel) => void;
@@ -107,6 +108,14 @@ export function NotificationLevelPanel({
 
   return (
     <>
+      {/* The one line kept: an unknown level is a state the greyed rows can't
+          show by colour, and three disabled rows with no reason would be a
+          silent no-op (design-system README §5 rule 2). */}
+      {unknown ? (
+        <p className="border-b border-border px-3 py-3 text-caption text-muted-foreground">
+          Notification level unavailable. Try again in a moment.
+        </p>
+      ) : null}
       {/* No heading naming the level: the selected row's colour already
           shows it (Paul, 2026-11-30). A screen reader still hears it, from
           the list's name. */}

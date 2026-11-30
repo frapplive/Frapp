@@ -40,7 +40,7 @@ const ROWS: {
 }[] = [
   {
     key: "chat",
-    label: "DMs, mentions, #general, and #announcements",
+    label: "Messages in your channels and DMs",
     glyph: (color) => <ChatGlyph focused accent={color} muted={color} />,
   },
   {

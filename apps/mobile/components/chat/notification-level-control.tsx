@@ -95,7 +95,8 @@ export function selectChannelNotificationLevel(
 
 /**
  * Whether `channelId`'s level comes from the member's chapter-wide chat level
- * (#3840, "Mentions and DMs only"), so the menu can mark it "your default".
+ * (#3840: raised by "Every message" or lowered by "Mentions and DMs only"), so
+ * the menu can mark it "your default".
  */
 export function selectFromChapterLevel(
   rows: { channel_id: string; from_chapter_level?: boolean }[] | undefined,
@@ -342,7 +343,7 @@ export function NotificationLevelMenu({
         </Text>
         {NOTIFICATION_LEVEL_OPTIONS.map((option, index) => {
           const selected = option.level === menu.level;
-          // "Only @mentions (your default)": the level came from Settings →
+          // "Every message (your default)": the level came from Settings →
           // Chat messages, not from this channel (#3840).
           const label =
             selected && menu.fromChapterLevel

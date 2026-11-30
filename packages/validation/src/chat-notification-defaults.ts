@@ -49,13 +49,14 @@ export const CHAT_CHAPTER_LEVEL_OPTIONS: readonly {
   {
     level: "all",
     label: "Every message",
-    description: "Every channel notifies for every message.",
+    description:
+      "Channels notify for every message, except ones an officer muted.",
   },
   {
     level: "default",
     label: "Channel defaults",
     description:
-      "#general and announcements notify for every message. Other channels notify when someone @mentions you.",
+      "Each channel notifies as its officers set it. Most notify only when someone @mentions you.",
   },
   {
     level: "mentions",

@@ -386,8 +386,23 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
 
       const byUser = await failingRepo.findForUsers(audience, CHAPTER_B);
 
-      // The failed chunk's member is absent, not half-populated.
-      expect(byUser.has('user-0')).toBe(false);
+      // The failed chunk's member is not half-populated: it holds only the
+      // stand-in "Channel defaults" row, so it resolves to each channel's own
+      // default rather than to Every message (2026-11-30).
+      expect(byUser.get('user-0')).toEqual([
+        {
+          user_id: 'user-0',
+          chapter_id: CHAPTER_B,
+          scope: 'chapter',
+          scope_id: null,
+          scope_kind: null,
+          level: 'default',
+        },
+      ]);
+      // Every member of that chunk, not only the one with rows.
+      expect(byUser.get('user-99')).toEqual([
+        expect.objectContaining({ user_id: 'user-99', level: 'default' }),
+      ]);
       // The chunk that succeeded is unaffected.
       expect(byUser.get('user-100')).toHaveLength(2);
     });

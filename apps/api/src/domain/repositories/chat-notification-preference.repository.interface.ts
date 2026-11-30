@@ -27,8 +27,10 @@ export interface IChatNotificationPreferenceRepository {
   /**
    * Every row for a batch of users in one chapter, grouped by user. A user
    * absent from the map has no stored preferences. **Never throws on a query
-   * error**: a failing chunk degrades to absent, because the worker must keep
-   * deciding pushes for the rest of the batch.
+   * error**: a failing chunk's members each get only a stand-in `default`
+   * chapter row (each channel at its own default), because the worker must
+   * keep deciding pushes for the rest of the batch, and absent would now mean
+   * Every message.
    */
   findForUsers(
     userIds: string[],
