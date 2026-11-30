@@ -5400,7 +5400,7 @@ describe('ChatService', () => {
       mockMessageRepo.findById.mockResolvedValue({ ...card, kind: 'poll' });
       await expect(
         service.closeCard('msg-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow('Message is not a sign-up or form card');
+      ).rejects.toThrow('Message is not a sign-up, form or Find a time card');
 
       mockMessageRepo.findById.mockResolvedValue({ ...card, is_deleted: true });
       await expect(
