@@ -141,6 +141,7 @@ describe('SupabaseChatMuteRepository — a mute already there', () => {
         ),
         select: () => builder,
         single: () => Promise.resolve(result),
+        maybeSingle: () => Promise.resolve(result),
       };
       return builder;
     };

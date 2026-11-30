@@ -54,7 +54,7 @@ export function memberMenuActions({
   timedOut?: boolean;
   /** The API's `viewer_can_mute` (#6334), already false on the viewer's own profile. */
   canMute?: boolean;
-  /** The channels they're muted in that the viewer can see, each an Unmute row. */
+  /** Their mutes the viewer can see (`channelId` null: all channels), each an Unmute row. */
   mutes?: readonly NamedChatMute[];
   /** Another real member, not the viewer or the system actor. */
   canBlock: boolean;

@@ -322,9 +322,11 @@ export function MemberProfile({
     detail?.chatTimeoutReason,
     now,
   );
-  // Mutes (#6334): each channel they're muted in that the viewer can see,
-  // named from the viewer's own channel list, to the member and to whoever
-  // can mute. Unmute is in the `⋯`; muting starts from a message.
+  // Mutes (#6334): each of the member's mutes the viewer can see, the one on
+  // all channels first, a channel's named from the viewer's own channel
+  // list, to the member and to whoever can mute. The `⋯` offers Mute in all
+  // channels and an Unmute for each; one channel's mute starts from a
+  // message.
   const rawMutes = detail?.chatMutes ?? [];
   const channelsQuery = useChannels({ enabled: rawMutes.length > 0 });
   const mutes =

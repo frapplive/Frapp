@@ -68,6 +68,27 @@ export class SupabaseChatMuteRepository implements IChatMuteRepository {
     reason: string | null;
     mutedBy: string;
   }): Promise<{ mute: ChatMute; created: boolean }> {
+    // Twice at most: an unmute that lands between a refused insert and the
+    // update leaves nothing to update, and the second insert then makes it.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const inserted = await this.insert(input);
+      if (inserted) return { mute: inserted, created: true };
+      const updated = await this.update(input);
+      if (updated) return { mute: updated, created: false };
+    }
+    throw new Error(
+      `chat mute for member ${input.memberId} kept changing under the write`,
+    );
+  }
+
+  /** The new row, or `null` when the mute is already there. */
+  private async insert(input: {
+    chapterId: string;
+    channelId: string | null;
+    memberId: string;
+    reason: string | null;
+    mutedBy: string;
+  }): Promise<ChatMute | null> {
     const payload: TablesInsert<'chat_mutes'> = {
       chapter_id: input.chapterId,
       channel_id: input.channelId,
@@ -75,16 +96,24 @@ export class SupabaseChatMuteRepository implements IChatMuteRepository {
       reason: input.reason,
       muted_by: input.mutedBy,
     };
-    const { data: inserted, error: insertError } = await this.supabase
+    const { data, error } = await this.supabase
       .from('chat_mutes')
       .insert(payload)
       .select()
       .single();
-    if (!insertError) return { mute: inserted, created: true };
-    if (insertError.code !== UNIQUE_VIOLATION) {
-      throw new SupabaseQueryError(insertError);
-    }
+    if (!error) return data;
+    if (error.code === UNIQUE_VIOLATION) return null;
+    throw new SupabaseQueryError(error);
+  }
 
+  /** The updated row, or `null` when there was none to update. */
+  private async update(input: {
+    chapterId: string;
+    channelId: string | null;
+    memberId: string;
+    reason: string | null;
+    mutedBy: string;
+  }): Promise<ChatMute | null> {
     let update = this.supabase
       .from('chat_mutes')
       .update({ reason: input.reason, muted_by: input.mutedBy })
@@ -94,9 +123,9 @@ export class SupabaseChatMuteRepository implements IChatMuteRepository {
       input.channelId === null
         ? update.is('channel_id', null)
         : update.eq('channel_id', input.channelId);
-    const { data, error } = await update.select().single();
+    const { data, error } = await update.select().maybeSingle();
     if (error) throw new SupabaseQueryError(error);
-    return { mute: data, created: false };
+    return data ?? null;
   }
 
   async delete(

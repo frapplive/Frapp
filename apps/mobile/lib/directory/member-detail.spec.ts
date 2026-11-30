@@ -140,13 +140,17 @@ describe("selectMemberDetail", () => {
         viewer_can_mute: true,
         chat_mutes: [
           { channel_id: "ch-1", reason: "spamming" },
+          { channel_id: null, reason: null },
           { channel_id: 7 },
         ],
       }),
     );
     expect(detail).toMatchObject({
       canMute: true,
-      chatMutes: [{ channel_id: "ch-1", reason: "spamming" }],
+      chatMutes: [
+        { channel_id: "ch-1", reason: "spamming" },
+        { channel_id: null, reason: null },
+      ],
     });
   });
 

@@ -47,6 +47,7 @@ export interface MemberChatMute {
 /** Where a mute reaches, as a push and Logs name it. */
 const EVERY_CHANNEL = 'every channel';
 
+/** The officer-facing refusals, in the rank rule's order. */
 export const CHAT_MUTE_REFUSALS = {
   self: "You can't mute yourself.",
   wildcard: "You can't mute the President.",
@@ -82,7 +83,7 @@ export class ChatMuteService {
     private readonly notifications: NotificationService,
   ) {}
 
-  /** The channels the caller is muted in, in this chapter. */
+  /** The caller's mutes in this chapter, on channels or (`null`) on all of them. */
   async mine(chapterId: string, userId: string): Promise<ChatMuteEntry[]> {
     const member = await this.memberRepo.findByUserAndChapter(
       userId,

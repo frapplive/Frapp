@@ -36,6 +36,14 @@ create unique index if not exists chat_mutes_member_everywhere_key
   on public.chat_mutes (member_id)
   where channel_id is null;
 
+-- A member's mutes (the read every minute while one holds, and the profile),
+-- and the cascades from a membership or a channel.
+create index if not exists chat_mutes_member_idx
+  on public.chat_mutes (member_id);
+create index if not exists chat_mutes_channel_idx
+  on public.chat_mutes (channel_id)
+  where channel_id is not null;
+
 create index if not exists chat_mutes_chapter_idx
   on public.chat_mutes (chapter_id);
 
