@@ -33,7 +33,7 @@ Comparables: GroupMe's albums (a group's shared albums, each a title and a cover
 
 ## Screens
 
-A new **Photos** page: in the web sidebar and in the phone's More menu (the sidebar rethink, #5943, may move it). Web and phone have the same structure and words.
+A new **Photos** page: in the web sidebar and as a row on the phone's You tab, which took the More menu's place in #3839 (the sidebar rethink, #5943, may move it). Web and phone have the same structure and words.
 
 - **Photos:** a scrollable grid of album covers, each with its title and photo count ("12 photos"), and **New album** in the header.
 - **New album:** a title, then **Add photos** with two sources: **Upload** (several at once) and **From a channel** (pick a channel, then tap photos to select them).
