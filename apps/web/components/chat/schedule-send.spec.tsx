@@ -83,7 +83,7 @@ describe("ScheduleSendButton (#4956)", () => {
     const date = await screen.findByLabelText("Date");
     const time = screen.getByLabelText("Time");
     fireEvent.change(date, { target: { value: "2020-01-01" } });
-    fireEvent.change(time, { target: { value: "09:00" } });
+    fireEvent.change(time, { target: { value: "9am" } });
     expect(screen.getByRole("alert")).toHaveTextContent(/future/);
     expect(screen.getByRole("button", { name: "Schedule" })).toBeDisabled();
     const soon = new Date(Date.now() + 2 * 86_400_000);
@@ -97,6 +97,41 @@ describe("ScheduleSendButton (#4956)", () => {
     const at: Date | undefined = onSchedule.mock.calls[0]?.[0];
     expect(at?.getHours()).toBe(9);
     expect(at?.getDate()).toBe(soon.getDate());
+  });
+
+  it("custom time: says so when the typed date can't be read", async () => {
+    const onSchedule = vi.fn().mockResolvedValue(undefined);
+    render(<ScheduleSendButton disabled={false} onSchedule={onSchedule} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Schedule message" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Custom time…" }),
+    );
+    const date = await screen.findByLabelText("Date");
+    await userEvent.clear(date);
+    await userEvent.type(date, "someday");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Try a date like Friday or November 14, and a time like 7pm.",
+    );
+    expect(screen.getByRole("button", { name: "Schedule" })).toBeDisabled();
+  });
+
+  it("custom time: a bare hour reads near the time shown, 8 as 8 AM", async () => {
+    const onSchedule = vi.fn().mockResolvedValue(undefined);
+    render(<ScheduleSendButton disabled={false} onSchedule={onSchedule} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Schedule message" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Custom time…" }),
+    );
+    const time = await screen.findByLabelText("Time");
+    await userEvent.clear(time);
+    await userEvent.type(time, "8");
+    await userEvent.click(screen.getByRole("button", { name: "Schedule" }));
+    const at: Date | undefined = onSchedule.mock.calls[0]?.[0];
+    expect(at?.getHours()).toBe(8);
   });
 
   it("is disabled with nothing to schedule", () => {
@@ -156,6 +191,37 @@ describe("ScheduledMessagesBar (#4956)", () => {
     expect(mocks.sendNow).toHaveBeenCalledWith("s-1", expect.anything());
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(mocks.remove).toHaveBeenCalledWith("s-1", expect.anything());
+  });
+
+  it("a failed one with an unreadable time typed is not sent at once", async () => {
+    mocks.rows = [row({ status: "failed", failure_reason: "no_access" })];
+    render(<ScheduledMessagesBar channelId="chan-1" />);
+    await userEvent.click(screen.getByRole("button", { name: /1 scheduled/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    // The date field takes no time, so "tomorrow 3pm" reads as nothing.
+    await userEvent.type(screen.getByLabelText("Date"), "tomorrow 3pm");
+    expect(screen.getByRole("alert")).toHaveTextContent(/Try a date like/);
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    await userEvent.click(save);
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("edits the time with a typed one", async () => {
+    const sendAt = new Date(Date.now() + 2 * 86_400_000);
+    sendAt.setHours(9, 0, 0, 0);
+    mocks.rows = [row({ send_at: sendAt.toISOString() })];
+    render(<ScheduledMessagesBar channelId="chan-1" />);
+    await userEvent.click(screen.getByRole("button", { name: /1 scheduled/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const time = screen.getByLabelText("Time");
+    await userEvent.clear(time);
+    await userEvent.type(time, "3:30pm");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const sent = mocks.update.mock.calls[0]?.[0] as { sendAt: Date };
+    expect(sent.sendAt.getHours()).toBe(15);
+    expect(sent.sendAt.getMinutes()).toBe(30);
+    expect(sent.sendAt.getDate()).toBe(sendAt.getDate());
   });
 
   it("edits the text and keeps the time", async () => {

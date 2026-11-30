@@ -16,8 +16,8 @@ export function localIsoDate(date: Date): string {
 
 /**
  * A `Date`'s time of day as `HH:MM` on the 24-hour clock, in the runtime's
- * own zone: the value a time field holds (a browser `<input type="time">`, the
- * phone's time picker fields), not a display string (`formatClockShort`).
+ * own zone: the value a time field holds (web's `TimeField`, the phone's time
+ * picker fields), not a display string (`formatClockShort`).
  */
 export function localClock(date: Date): string {
   const hours = String(date.getHours()).padStart(2, "0");

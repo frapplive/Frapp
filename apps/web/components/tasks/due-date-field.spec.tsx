@@ -161,7 +161,7 @@ describe("DueDateField's time of day (#4512)", () => {
     render(<Harness initial="2026-11-14" onValue={onValue} />);
     fireEvent.click(addTime());
     expect(onValue).toHaveBeenLastCalledWith("2026-11-14T17:00");
-    expect(time()).toHaveValue("17:00");
+    expect(time()).toHaveValue("5 PM");
     // The date field writes the time in with the day.
     expect(field()).toHaveValue("Saturday · 5 PM");
   });
@@ -176,23 +176,23 @@ describe("DueDateField's time of day (#4512)", () => {
   it("changes the time and keeps the day", () => {
     const onValue = vi.fn();
     render(<Harness initial="2026-11-14T17:00" onValue={onValue} />);
-    fireEvent.change(time(), { target: { value: "09:30" } });
+    fireEvent.change(time(), { target: { value: "9:30am" } });
     expect(onValue).toHaveBeenLastCalledWith("2026-11-14T09:30");
     expect(field()).toHaveValue("Saturday · 9:30 AM");
   });
 
-  it("holds the last whole time while the browser's field is half retyped", () => {
+  it("holds the last whole time while the typed time can't be read", () => {
     const onValue = vi.fn();
     render(<Harness initial="2026-11-14T17:00" onValue={onValue} />);
     fireEvent.change(time(), { target: { value: "" } });
+    fireEvent.change(time(), { target: { value: "noon-ish" } });
     expect(onValue).not.toHaveBeenCalled();
     expect(time()).toBeInTheDocument();
   });
 
   it("takes any minute, not only five-minute steps", () => {
     render(<Harness initial="2026-11-14T17:03" />);
-    expect(time()).not.toHaveAttribute("step");
-    expect(time()).toHaveValue("17:03");
+    expect(time()).toHaveValue("5:03 PM");
   });
 
     it("takes the time off and keeps the day", () => {
@@ -207,7 +207,7 @@ describe("DueDateField's time of day (#4512)", () => {
   it("shows a time typed into the date field", () => {
     render(<Harness />);
     type("11/14 5pm");
-    expect(time()).toHaveValue("17:00");
+    expect(time()).toHaveValue("5 PM");
   });
 
   it("says when the form was submitted with a time already gone by", () => {
