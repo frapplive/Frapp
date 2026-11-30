@@ -30,7 +30,7 @@ export class ChatHintEventDto {
 export class ChatHintResponseDto {
   @ApiProperty({
     description:
-      '`proposed` (an event card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know.',
+      '`proposed` (an event or task card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know.',
   })
   status: string;
 

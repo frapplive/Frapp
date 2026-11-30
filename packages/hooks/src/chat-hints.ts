@@ -3,7 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { components } from "@repo/api-sdk";
 import { formatClockShort, formatDayWords } from "@repo/formatting";
-import { chatHintFact, chatHintGate } from "@repo/validation";
+import { chatHintFact, chatHintGate, chatHintTodoFact } from "@repo/validation";
 import { useFrappClient } from "./use-frapp-client";
 
 /**
@@ -182,11 +182,36 @@ export function useDismissChatHint(): (messageId: string) => void {
   );
 }
 
+/** Whether a hint offers a task (#6301) rather than an event. */
+export function isTaskHint(hint: ChatHint): boolean {
+  return hint.status === "proposed" && hint.suggestion.kind === "task";
+}
+
+/** "tomorrow at 9 PM", "Friday", "on Dec 12": how a hint says a moment. */
+function spokenWhen(at: string, now: Date, withClock: boolean): string | null {
+  const day = formatDayWords(at, now);
+  if (!day) return null;
+  if (!withClock) return day;
+  const clock = formatClockShort(at);
+  return clock ? `${day} at ${clock}` : null;
+}
+
 /** The hint's line: its fact, in words both apps share. */
 export function chatHintLine(
   hint: ChatHint,
   now: Date = new Date(),
 ): string | null {
+  if (hint.status === "proposed" && hint.suggestion.kind === "task") {
+    const task = hint.suggestion.task;
+    if (!task?.title) return null;
+    // A due day alone is read at noon, so no zone moves it to another day.
+    const due = task.due_at
+      ? spokenWhen(task.due_at, now, true)
+      : task.due_date
+        ? spokenWhen(`${task.due_date}T12:00:00`, now, false)
+        : null;
+    return chatHintTodoFact(task.title, due);
+  }
   const name =
     hint.status === "proposed"
       ? hint.suggestion.new_event?.name

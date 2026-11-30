@@ -83,6 +83,28 @@ describe("chatHintLine", () => {
     );
   });
 
+  it("says a to-do and when it is due (#6301)", () => {
+    const task = (due: { due_date: string | null; due_at: string | null }) =>
+      ({
+        status: "proposed",
+        suggestion: {
+          id: "t1",
+          kind: "task",
+          task: { title: "Book the bus", ...due },
+        },
+      }) as unknown as ChatHint;
+
+    expect(chatHintLine(task({ due_date: null, due_at: null }), NOW)).toBe(
+      "To-do: Book the bus",
+    );
+    expect(
+      chatHintLine(task({ due_date: "2026-12-04", due_at: null }), NOW),
+    ).toBe("To-do: Book the bus, due Friday");
+    expect(
+      chatHintLine(task({ due_date: "2026-12-01", due_at: TOMORROW_9PM }), NOW),
+    ).toBe("To-do: Book the bus, due tomorrow at 9 PM");
+  });
+
   it("says an event already there is", () => {
     const hint = {
       status: "on_calendar",

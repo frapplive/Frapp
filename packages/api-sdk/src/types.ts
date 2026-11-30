@@ -7273,7 +7273,7 @@ export interface paths {
         put?: never;
         /**
          * A hint for a message the caller just sent
-         * @description Reads the caller’s own message, sent in the last few minutes, for an event it names, and checks the calendar. Answers `proposed` with a card only the caller can open, `on_calendar` with the event already there, or `none`. Nothing is made, and nothing is posted into chat. A message is read once: asking again returns the same card. A member who has not said yes to Frapp Intelligence, or whose chapter has Ask off, gets `none`.
+         * @description Reads the caller’s own message, sent in the last few minutes, for an event it names (checking the calendar) or a to-do it asks of someone. Answers `proposed` with a card only the caller can open, `on_calendar` with the event already there, or `none`. Nothing is made, and nothing is posted into chat. A message is read once: asking again returns the same card. A member who has not said yes to Frapp Intelligence, or whose chapter has Ask off, gets `none`.
          */
         post: operations["ChatHintController_hint_v1"];
         delete?: never;
@@ -15772,7 +15772,7 @@ export interface components {
             end_time: string;
         };
         ChatHintResponseDto: {
-            /** @description `proposed` (an event card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know. */
+            /** @description `proposed` (an event or task card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know. */
             status: string;
             /** @description The proposal, when `proposed`. Only the caller can open it. Confirm it with `POST /v1/ai/suggestions/{id}/accept`, or drop it with `.../dismiss`. */
             suggestion: components["schemas"]["AiSuggestionDto"] | null;

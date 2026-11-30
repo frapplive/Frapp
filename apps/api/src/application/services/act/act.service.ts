@@ -31,7 +31,10 @@ import { GivePointsActTool } from './act-tools';
 
 /** What a chat hint may offer, from {@link ActService.chatHintOffer}. */
 export interface ChatHintOffer {
-  tool: ActTool;
+  /** Ask's `create_event`, when the member could make an event. */
+  event: ActTool | null;
+  /** Ask's `create_task`, when the member could make a task (#6301). */
+  task: ActTool | null;
   held: ReadonlySet<string>;
 }
 
@@ -257,9 +260,9 @@ export class ActService {
   }
 
   /**
-   * The action a chat hint may offer this member (#6296), or null: the
+   * The actions a chat hint may offer this member (#6296), or null: the
    * `create_event` tool, when they could put an event on the calendar by
-   * hand. Unlike a request it needs no `ai:act`: the member did not ask
+   * hand, and `create_task`, when they could make a task (#6301). Unlike a request it needs no `ai:act`: the member did not ask
    * Frapp to act, they sent a message, and the hint only offers what they
    * could make themselves. So the action's own permission and module are all
    * it needs (with `ai:use`, checked by the route). Asked before any model
@@ -269,14 +272,18 @@ export class ActService {
     const held = new Set(
       await this.rbac.getEffectivePermissions(member.chapterId, member.userId),
     );
-    const tool = toolsMemberMayUse(
+    const usable = toolsMemberMayUse(
       this.tools.filter(
-        (item) => item.effect === 'propose' && item.name === 'create_event',
+        (item) =>
+          item.effect === 'propose' &&
+          (item.name === 'create_event' || item.name === 'create_task'),
       ),
       held,
       member.enabledModules,
-    )[0];
-    return tool ? { tool, held } : null;
+    );
+    const event = usable.find((item) => item.name === 'create_event') ?? null;
+    const task = usable.find((item) => item.name === 'create_task') ?? null;
+    return event || task ? { event, task, held } : null;
   }
 
   /**
@@ -288,10 +295,11 @@ export class ActService {
   async draftChatHint(
     member: ActMember,
     offer: ChatHintOffer,
+    tool: ActTool,
     plan: ActPlan,
     now: Date = new Date(),
   ): Promise<ActDraft> {
-    return offer.tool.draft(plan, this.toolContext(member, offer.held, now));
+    return tool.draft(plan, this.toolContext(member, offer.held, now));
   }
 
   /**

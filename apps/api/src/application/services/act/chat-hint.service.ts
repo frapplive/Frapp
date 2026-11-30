@@ -1,8 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
   CHAT_HINT_MAX_AGE_MINUTES,
+  TASK_PEOPLE_MAX,
   chatHintGate,
   extractMentionTokens,
+  taskWhoSuggestionFields,
+  type TaskWho,
 } from '@repo/validation';
 import { LanguageModelError } from '#domain/adapters/language-model.interface';
 import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
@@ -18,6 +21,7 @@ import { ChannelAccessService } from '../channel-access.service';
 import { EventService } from '../event.service';
 import { ActAudienceResolver, type AudienceOptions } from './act-audience';
 import { ActPlanSchema, type ActPlan } from './act-prompt';
+import type { ActDraft, ActTool } from './act-tool';
 import { ActService, type ActMember, type ChatHintOffer } from './act.service';
 import {
   CHAT_HINT_EVENT_NAMES_MAX,
@@ -27,6 +31,7 @@ import {
   chatHintMessage,
   chatHintSystem,
   chatHintWeeklyKey,
+  type ChatHintActions,
 } from './chat-hint-prompt';
 
 const MINUTE_MS = 60_000;
@@ -104,6 +109,10 @@ const NONE: ChatHintResult = { status: 'none' };
  *    series, a second card offers the same meeting repeating weekly.
  * 6. **A card only they can open,** keyed to the message, gone in a day.
  *    It is never posted into chat.
+ * 7. **To-dos** (#6301). A message that asks someone to do something may be
+ *    read as a task, offered only to a member who could make one by hand.
+ *    Who it is for comes from the message's own mentions as the send
+ *    resolved them, never from the reading.
  */
 @Injectable()
 export class ChatHintService {
@@ -130,12 +139,7 @@ export class ChatHintService {
     if (!this.isReadable(message, member.userId, now)) return NONE;
 
     const key = chatHintKey(message.id);
-    const earlier = await this.suggestions.findRequestKeyed(
-      member.chapterId,
-      member.userId,
-      'new_event',
-      key,
-    );
+    const earlier = await this.earlierCard(member, key);
     if (earlier) return this.answerFrom(earlier, member, message.id);
 
     const offer = await this.act.chatHintOffer(member);
@@ -152,9 +156,14 @@ export class ChatHintService {
       message.content,
       mentioned,
       eventNames,
+      { event: offer.event !== null, task: offer.task !== null },
       now,
     );
-    if (!read || read.action !== 'create_event') return NONE;
+    if (read?.action === 'create_task' && offer.task) {
+      return this.taskHint(member, offer, offer.task, read, message, mentioned);
+    }
+    if (read?.action !== 'create_event' || !offer.event) return NONE;
+    const tool = offer.event;
     const plan = fromTheMessage(read, message.content);
 
     // Who the meeting is for. An event the chapter already holds under this
@@ -176,7 +185,13 @@ export class ChatHintService {
             },
           }
         : plan;
-    const draft = await this.act.draftChatHint(member, offer, drafted, now);
+    const draft = await this.act.draftChatHint(
+      member,
+      offer,
+      tool,
+      drafted,
+      now,
+    );
     if (draft.status !== 'draft') return NONE;
 
     const start = readStart(draft.payload);
@@ -197,25 +212,11 @@ export class ChatHintService {
 
     let suggestion: AiSuggestion;
     try {
-      const outcome = await this.act.proposeChatHint(
-        offer.tool,
-        draft,
-        member,
-        key,
-      );
+      const outcome = await this.act.proposeChatHint(tool, draft, member, key);
       if (outcome.status !== 'proposed') return NONE;
       suggestion = outcome.suggestion;
     } catch (error) {
-      // Two asks for one message at once: the second finds the first's
-      // card, and the first offers the weekly one.
-      if (!isUniqueViolation(error)) throw error;
-      const first = await this.suggestions.findRequestKeyed(
-        member.chapterId,
-        member.userId,
-        'new_event',
-        key,
-      );
-      return first ? this.answerFrom(first, member, message.id) : NONE;
+      return this.lostRace(error, member, key, message.id);
     }
 
     // The repeat comes from the chapter's own records, never the reading:
@@ -224,9 +225,95 @@ export class ChatHintService {
       !plan.repeats &&
       name !== null &&
       weeklyHabit(recent, name, start, member.timeZone, now)
-        ? await this.weeklyOrNone(member, offer, drafted, name, message.id, now)
+        ? await this.weeklyOrNone(
+            member,
+            offer,
+            tool,
+            drafted,
+            name,
+            message.id,
+            now,
+          )
         : null;
     return { status: 'proposed', suggestion, weekly };
+  }
+
+  /**
+   * A to-do (#6301): Ask's `create_task` drafts the reading's title and due
+   * date, and who it is for is set from the message's mentions.
+   */
+  private async taskHint(
+    member: ActMember,
+    offer: ChatHintOffer,
+    tool: ActTool,
+    read: ActPlan,
+    message: ChatMessage,
+    mentioned: readonly MentionedEntry[],
+  ): Promise<ChatHintResult> {
+    const key = chatHintKey(message.id);
+    const draft = await this.act.draftChatHint(
+      member,
+      offer,
+      tool,
+      taskFromTheMessage(read, message.content, mentioned),
+    );
+    if (draft.status !== 'draft') return NONE;
+    const who = taskWhoFromMentions(message, member.userId, mentioned);
+    const withWho: ActDraft = who
+      ? {
+          ...draft,
+          payload: {
+            ...draft.payload,
+            ...taskWhoSuggestionFields(who),
+          },
+        }
+      : draft;
+    try {
+      const outcome = await this.act.proposeChatHint(
+        tool,
+        withWho,
+        member,
+        key,
+      );
+      return outcome.status === 'proposed'
+        ? { status: 'proposed', suggestion: outcome.suggestion, weekly: null }
+        : NONE;
+    } catch (error) {
+      return this.lostRace(error, member, key, message.id);
+    }
+  }
+
+  /** Two asks for one message at once: the second finds the first's card. */
+  private async lostRace(
+    error: unknown,
+    member: ActMember,
+    key: string,
+    messageId: string,
+  ): Promise<ChatHintResult> {
+    if (!isUniqueViolation(error)) throw error;
+    const first = await this.earlierCard(member, key);
+    return first ? this.answerFrom(first, member, messageId) : NONE;
+  }
+
+  /** The card a reading of this message already made, of either kind. */
+  private async earlierCard(
+    member: ActMember,
+    key: string,
+  ): Promise<AiSuggestion | null> {
+    return (
+      (await this.suggestions.findRequestKeyed(
+        member.chapterId,
+        member.userId,
+        'new_event',
+        key,
+      )) ??
+      (await this.suggestions.findRequestKeyed(
+        member.chapterId,
+        member.userId,
+        'task',
+        key,
+      ))
+    );
   }
 
   /** What an earlier reading of this message left: its cards, if waiting. */
@@ -251,6 +338,7 @@ export class ChatHintService {
   private async proposeWeekly(
     member: ActMember,
     offer: ChatHintOffer,
+    tool: ActTool,
     plan: ActPlan,
     name: string,
     messageId: string,
@@ -259,6 +347,7 @@ export class ChatHintService {
     const draft = await this.act.draftChatHint(
       member,
       offer,
+      tool,
       { ...plan, repeats: 'weekly' },
       now,
     );
@@ -267,7 +356,7 @@ export class ChatHintService {
     }
     try {
       const outcome = await this.act.proposeChatHint(
-        offer.tool,
+        tool,
         draft,
         member,
         chatHintWeeklyKey(messageId),
@@ -347,6 +436,7 @@ export class ChatHintService {
     content: string,
     mentioned: readonly MentionedEntry[],
     eventNames: readonly string[],
+    actions: ChatHintActions,
     now: Date,
   ) {
     try {
@@ -358,6 +448,7 @@ export class ChatHintService {
             longDate(now, member.timeZone),
             localDateIn(now, member.timeZone),
             member.timeZone,
+            actions,
           ),
           messages: [
             {
@@ -582,6 +673,70 @@ export function fromTheMessage(plan: ActPlan, message: string): ActPlan {
     location,
     repeats: REPEAT_SAID.test(message) ? plan.repeats : null,
   };
+}
+
+/**
+ * A to-do's plan with only what the reading may say: its title and when it
+ * is due. Who it is for is set from the mentions afterwards; a mentioned
+ * role is named here so the draft resolves it as the task form would, and
+ * "someone" makes it one task up for grabs rather than one each.
+ */
+export function taskFromTheMessage(
+  plan: ActPlan,
+  message: string,
+  mentioned: readonly MentionedEntry[],
+): ActPlan {
+  return {
+    ...plan,
+    action: 'create_task',
+    people: [],
+    everyone_who_attended: false,
+    event_name: null,
+    end_time: null,
+    amount: null,
+    required: null,
+    details: null,
+    location: null,
+    repeats: null,
+    task: {
+      for_set: mentioned[0]?.name ?? null,
+      who_does: SOMEONE_SAID.test(message) ? 'one' : 'each',
+      points: null,
+      proof: null,
+      steps: [],
+      from: null,
+    },
+  };
+}
+
+/** "Can someone", "anyone": one of them does it. */
+const SOMEONE_SAID = /\b(?:someone|somebody|anyone|any one|a volunteer)\b/i;
+
+/** Mentions that reach everyone in the channel, not someone in particular. */
+const BROAD_MENTIONS = new Set(['here', 'channel', 'everyone', 'all']);
+
+/**
+ * Who a to-do is for, by the message's members as the send resolved them
+ * (`ChatMessage.mentions`): when it mentions no role and no one broadly,
+ * every member it mentions but its sender. Null leaves the draft's answer:
+ * the mentioned role, or "Who?" for the member to pick on the card.
+ */
+export function taskWhoFromMentions(
+  message: ChatMessage,
+  senderId: string,
+  mentioned: readonly MentionedEntry[],
+): TaskWho | null {
+  if (mentioned.length > 0) return null;
+  const tokens = extractMentionTokens(message.content ?? '');
+  if (tokens.some((token) => BROAD_MENTIONS.has(token.toLowerCase()))) {
+    return null;
+  }
+  const people = [...new Set(message.mentions ?? [])]
+    .filter((id) => id !== senderId)
+    .slice(0, TASK_PEOPLE_MAX);
+  if (people.length === 0) return null;
+  if (people.length === 1) return { kind: 'person', userId: people[0] };
+  return { kind: 'each', target: { kind: 'people', userIds: people } };
 }
 
 /** Words that say a gathering happens again. */

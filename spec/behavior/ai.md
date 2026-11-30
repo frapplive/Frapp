@@ -964,7 +964,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
 A member sends a chat message that names a gathering at a day and time ("@Cabinet reminder we meet tomorrow at 9pm"), and Frapp shows that member alone a quiet line under it: the event is not on the calendar, so here is one to make, or it already is.
 Nothing is made until they confirm.
 Paul, 2026-11-30 ([#6296](https://github.com/frapplive/Frapp/issues/6296)): "That's like the number one thing we want in this app."
-The API is #6298 and the line on web and the phone #6299; series and to-dos follow in #6300 and #6301.
+The API is #6298 and the line on web and the phone #6299; series is #6300 and to-dos #6301.
 Comparable: Gmail and Apple Mail finding an event in a message and offering Add to calendar, iMessage's underlined dates, Teams and Outlook's suggested meetings, Slack's lines only the sender can see.
 
 - **Who gets one.**
@@ -1003,11 +1003,20 @@ Comparable: Gmail and Apple Mail finding an event in a message and offering Add 
   The line lives on the device that sent, for that session: a reload, or the same member on another device, shows none, and the card waits among their own requests for the day.
   Deleting or editing the message takes the line away.
   A thread reply gets none yet.
+- **To-dos** (#6301).
+  A message that asks someone to do something ("@Jordan can you book the bus by Friday", "can someone grab cups") passes the same gate: a request ("can you", "please", "need someone", "don't forget to") aimed at a mention or "someone".
+  The reading may answer with a task, but only for a member who could make one by hand (`tasks:manage` and the Tasks module); a member who could make events but not tasks is never offered one, and the reading is not told it may answer with one.
+  Ask's `create_task` drafts it, from the reading's title and due date only.
+  Who it is for never comes from the reading: a mentioned role or tier makes it that set's (one task up for grabs when the message says "someone", else one each); otherwise every member the message mentions but its sender, as the send resolved its mentions (`chat_messages.mentions`); `@here`, `@channel`, `@everyone` or no mention leaves "Who?" for the sender to pick on the card.
+  The line reads "To-do: Book the bus, due Friday" with the task glyph and "Make it a task", which draws Ask's own task card in its place.
+  There is no calendar check for a to-do, and no second card.
 - **What it costs.**
   The reading is Haiku, about 1,500 tokens in and 150 out, about $0.0002 a hint, inside the member's and the chapter's spend caps ([Pricing](#pricing)).
 
 > **Added 2026-11-30 (#6298, the building session's, Paul's to change).**
 > The choices here: a request after the send rather than a realtime event (the API has no per-user data topic, and the hint belongs on the device that sent); `ai:use` without `ai:act`; the 10-minute, 1,000-character and 20-an-hour limits; the two-hour window for the same meeting; and showing the chapter's event names to the reading.
+>
+> **Added 2026-11-30 (#6301, the building session's, Paul's to change).** What counts as a to-do in the gate; a task offered on `tasks:manage` without `ai:act`, like the event; who it is for read from the send's resolved mentions, never the reading; and a role mention making it that role's.
 >
 > **Added 2026-11-30 (#6300, the building session's, Paul's to change).** A same-name meeting the same day counts as the one meant; three weekly meetings in a row, the last within 28 days, make a weekly habit; and a meeting not on its series' day is a one-time event rather than a change to the series, since moving a series' meeting in one tap is `update_event` (#6100), not this.
 

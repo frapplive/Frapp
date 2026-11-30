@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   chatHintLine,
   endChatHint,
+  isTaskHint,
   useChatHint,
   useDismissChatHint,
   useOpenChatHint,
@@ -74,7 +75,11 @@ function HintLine({
   const muted = tokens.color.text.mutedForeground;
   return (
     <View style={styles.row} testID="chat-hint">
-      <AskCardGlyph name="event" color={muted} size={12} />
+      <AskCardGlyph
+        name={isTaskHint(hint) ? "task" : "event"}
+        color={muted}
+        size={12}
+      />
       <Text
         style={styles.fact}
         accessibilityLabel={`${fact}. ${CHAT_HINT_COPY.onlyYou}`}
@@ -96,9 +101,11 @@ function HintLine({
         }
       >
         <Text style={styles.action}>
-          {hint.status === "proposed"
-            ? CHAT_HINT_COPY.makeEvent
-            : CHAT_HINT_COPY.openEvent}
+          {hint.status !== "proposed"
+            ? CHAT_HINT_COPY.openEvent
+            : isTaskHint(hint)
+              ? CHAT_HINT_COPY.makeTask
+              : CHAT_HINT_COPY.makeEvent}
         </Text>
       </Pressable>
       {hint.status === "proposed" && hint.weekly ? (

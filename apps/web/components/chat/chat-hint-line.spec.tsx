@@ -24,6 +24,12 @@ const TOMORROW_9PM = (() => {
   return at.toISOString();
 })();
 
+/** A date as the member's own calendar day, `YYYY-MM-DD`. */
+function localDay(at: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+}
+
 function renderLine(stale = false) {
   const POST = vi.fn(async () => ({ data: {} }));
   render(
@@ -143,6 +149,28 @@ describe("ChatHintLine", () => {
 
       expect(POST).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("offers a to-do as a task, with its due day (#6301)", () => {
+    seedChatHintForTest("m1", {
+      status: "proposed",
+      suggestion: {
+        id: "t1",
+        kind: "task",
+        task: {
+          title: "Book the bus",
+          due_date: localDay(new Date(TOMORROW_9PM)),
+          due_at: null,
+        },
+      } as never,
+    });
+    renderLine();
+
+    expect(screen.getByTestId("chat-hint").textContent).toContain(
+      "To-do: Book the bus, due tomorrow",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Make it a task" }));
+    expect(screen.getByTestId("hint-card").textContent).toBe("t1");
   });
 
   it("offers no weekly card when there is none", () => {
