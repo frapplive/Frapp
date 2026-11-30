@@ -81,6 +81,7 @@ import {
 } from "@/components/filter-sheet";
 import { filtersOn } from "@repo/hooks/filter-rows";
 import { directoryFilterRows } from "@repo/hooks/directory-filter-rows";
+import { useAlumniFilters } from "@repo/hooks/alumni-filter-rows";
 import {
   PHONE_REACH_FILTER_OPTIONS,
   PHONE_REACH_LABEL,
@@ -188,10 +189,11 @@ import { useIsCouncil, useServesChapterFeatures } from "@/lib/tenant-kind";
  * (`lib/directory/actives-filter.ts`). The filters that are on show as
  * removable chips under the search (`ActiveFilterChips`), and a standing
  * keeps its order and period in sight on one line, as web's count line does.
- * The Alumni tab keeps its own Filters chip and typed fields, since
- * `GET /v1/alumni` filters server-side by free text. Like the alumni filters,
- * these stay set across a tab switch and are left alone by a search, which
- * looks across both lists.
+ * The Alumni view's Filters chip opens the same sheet with web's Alumni
+ * rows (#6265): Graduation year, City and Company, each picked from what the
+ * alumni have (`@repo/hooks/alumni-filter-rows`), with its own chips under
+ * the search. Each view's filters stay set across a view switch and are left
+ * alone by a search, which looks across both lists.
  */
 type Tab = "actives" | "alumni";
 
@@ -234,6 +236,7 @@ export default function DirectoryScreen() {
   const permissionList = usePermissionList();
   const canInvite = can("members:invite", permissionList);
   const activesFilterSheetRef = useRef<BottomSheetModal>(null);
+  const alumniFilterSheetRef = useRef<BottomSheetModal>(null);
   const pickRolesSheetRef = useRef<BottomSheetModal>(null);
   const pickable = usePickableRoles();
   const [activesFilterPicks, setActivesFilterPicks] =
@@ -244,40 +247,6 @@ export default function DirectoryScreen() {
   // Keeps typing responsive without a debounce timer of our own: the query only
   // re-runs once React has caught up with the keystrokes.
   const deferredQuery = useDeferredValue(query.trim());
-
-  // Self-reported alumni fields, mirroring the web alumni directory
-  // (`apps/web/components/alumni/alumni-directory.tsx`) — same three filters,
-  // same `useAlumni` params. Filters persist across a tab switch (the fields
-  // are only shown on the Alumni tab, but staying applied means returning to
-  // it doesn't silently drop what was typed). Held as one object, rather than
-  // three parallel `useState`s, so `hasAlumniFilters`, the Filters chip's
-  // count and the `useAlumni` call below all derive from the same value, by
-  // the one rule in `countSetFilters`, instead of hand-written copies of "is
-  // any filter set" drifting apart.
-  const [alumniFilterInputs, setAlumniFilterInputs] = useState({
-    gradYear: "",
-    city: "",
-    company: "",
-  });
-  const alumniFilters = useMemo(
-    () => ({
-      graduation_year: alumniFilterInputs.gradYear.trim() || undefined,
-      city: alumniFilterInputs.city.trim() || undefined,
-      company: alumniFilterInputs.company.trim() || undefined,
-    }),
-    [alumniFilterInputs],
-  );
-  const deferredAlumniFilters = useDeferredValue(alumniFilters);
-  // The three fields sit behind a Filters chip rather than always stacking
-  // under the tabs, where they pushed the alumni list down by three field
-  // heights before a member had typed anything. The chip counts the fields
-  // that are set, so a filter left on while the fields are folded away still
-  // shows; the count reads the typed values, so it moves with the keystroke.
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const alumniFilterCount = countSetFilters(alumniFilters);
-  // The deferred value, as the query reads: this picks the empty state for
-  // the list that query returns.
-  const hasAlumniFilters = countSetFilters(deferredAlumniFilters) > 0;
 
   const membersQuery = useMembers();
   // A council has no pledge classes or alumni, and those routes refuse it
@@ -333,7 +302,8 @@ export default function DirectoryScreen() {
     !council && !!chapter && isModuleEnabled(chapter.enabled_modules, "hours");
   const viewerUserId = useViewerUserId();
   // A council has no alumni (#5933): `/v1/alumni` refuses it.
-  const alumniQuery = useAlumni(deferredAlumniFilters, { enabled: !council });
+  // The whole list, read once and filtered here (#6265), as web does.
+  const alumniQuery = useAlumni({ enabled: !council });
   const searchQuery = useMemberSearch(deferredQuery);
 
   const isSearching = deferredQuery.length > 0;
@@ -436,8 +406,23 @@ export default function DirectoryScreen() {
           phoneReach.byUserId,
         )
       : null;
-  const listData =
-    !isSearching && tab === "actives" ? filteredActives : activeQuery.data;
+  // The Alumni view's filters (#6265): graduation year, city and company,
+  // each from what the alumni have, as web's Alumni Filter menu offers them.
+  const alumniView = useAlumniFilters(
+    Array.isArray(alumniQuery.data)
+      ? (alumniQuery.data as Record<string, unknown>[])
+      : undefined,
+  );
+  const alumniFilters: FilterSheetFilter[] = alumniView.rows;
+  const alumniFilterCount = alumniView.on;
+  const shownAlumni = alumniView.alumni.length;
+  const listData = isSearching
+    ? activeQuery.data
+    : tab === "actives"
+      ? filteredActives
+      : alumniQuery.data === undefined
+        ? undefined
+        : alumniView.alumni;
   // Asked of the actives, the list the chip sorts: a chapter whose only
   // numbered members are alumni would otherwise get a chip that does nothing.
   const orderOffered =
@@ -677,23 +662,28 @@ export default function DirectoryScreen() {
           />
         </View>
         {isSearching ? null : tab === "alumni" ? (
-          <Chip
-            accessibilityRole="button"
-            accessibilityState={{ expanded: filtersOpen }}
-            accessibilityLabel={
-              alumniFilterCount > 0
-                ? `Filters, ${alumniFilterCount} set`
-                : "Filters"
-            }
-            label={
-              alumniFilterCount > 0
-                ? `Filters · ${alumniFilterCount}`
-                : "Filters"
-            }
-            on={filtersOpen}
-            quiet
-            onPress={() => setFiltersOpen((open) => !open)}
-          />
+          // Left out while no alumnus has a year, city or company to pick,
+          // as web leaves out its Filter button.
+          alumniFilters.length > 0 ? (
+            <Chip
+              accessibilityRole="button"
+              accessibilityState={{}}
+              accessibilityLabel={
+                alumniFilterCount > 0
+                  ? `Filters, ${alumniFilterCount} set`
+                  : "Filters"
+              }
+              accessibilityHint="Narrows the alumni by year, city or company."
+              label={
+                alumniFilterCount > 0
+                  ? `Filters · ${alumniFilterCount}`
+                  : "Filters"
+              }
+              on={alumniFilterCount > 0}
+              quiet
+              onPress={() => alumniFilterSheetRef.current?.present()}
+            />
+          ) : null
         ) : (
           <Chip
             accessibilityRole="button"
@@ -716,8 +706,10 @@ export default function DirectoryScreen() {
         )}
       </View>
 
-      {isSearching || tab !== "actives" ? null : (
-        <ActiveFilterChips filters={activesFilters} />
+      {isSearching ? null : (
+        <ActiveFilterChips
+          filters={tab === "actives" ? activesFilters : alumniFilters}
+        />
       )}
       {standingLine ? (
         <Text accessibilityLiveRegion="polite" style={styles.reachLine}>
@@ -725,37 +717,6 @@ export default function DirectoryScreen() {
         </Text>
       ) : null}
 
-      {isSearching || tab !== "alumni" || !filtersOpen ? null : (
-        <View style={styles.alumniFilters}>
-          <SearchField
-            value={alumniFilterInputs.gradYear}
-            onChangeText={(next) =>
-              setAlumniFilterInputs((f) => ({ ...f, gradYear: next }))
-            }
-            placeholder="Graduation year, e.g. 2018"
-            accessibilityLabel="Filter alumni by graduation year"
-            keyboardType="number-pad"
-          />
-          <SearchField
-            value={alumniFilterInputs.city}
-            onChangeText={(next) =>
-              setAlumniFilterInputs((f) => ({ ...f, city: next }))
-            }
-            placeholder="City"
-            accessibilityLabel="Filter alumni by city"
-            autoCapitalize="words"
-          />
-          <SearchField
-            value={alumniFilterInputs.company}
-            onChangeText={(next) =>
-              setAlumniFilterInputs((f) => ({ ...f, company: next }))
-            }
-            placeholder="Company"
-            accessibilityLabel="Filter alumni by company"
-            autoCapitalize="words"
-          />
-        </View>
-      )}
       {phoneReachLine ? (
         <Text accessibilityLiveRegion="polite" style={styles.reachLine}>
           {phoneReachLine}
@@ -798,13 +759,12 @@ export default function DirectoryScreen() {
         </InlineNote>
       );
     }
-    if (tab === "alumni" && hasAlumniFilters) {
+    if (tab === "alumni" && alumniFilterCount > 0) {
       return (
         <InlineNote
           action={{
             label: "Clear filters",
-            onPress: () =>
-              setAlumniFilterInputs({ gradYear: "", city: "", company: "" }),
+            onPress: alumniView.clear,
           }}
         >
           {DIRECTORY_COPY.alumniNoFilterMatches}
@@ -920,6 +880,12 @@ export default function DirectoryScreen() {
           title="Filter actives"
           filters={activesFilters}
           showLabel={`Show ${shownActives} ${shownActives === 1 ? "member" : "members"}`}
+        />
+        <FilterSheet
+          ref={alumniFilterSheetRef}
+          title="Filter alumni"
+          filters={alumniFilters}
+          showLabel={`Show ${shownAlumni} ${shownAlumni === 1 ? "alum" : "alumni"}`}
         />
       </SafeAreaView>
     </View>
@@ -1128,11 +1094,6 @@ export function MemberListSkeleton({
   );
 }
 
-/** How many of the alumni filters hold a value: a new key counts with no edit here. */
-function countSetFilters(filters: Record<string, string | undefined>): number {
-  return Object.values(filters).filter(Boolean).length;
-}
-
 /** The member row's avatar, which its skeleton draws at the same size. */
 const AVATAR_SIZE = 40;
 
@@ -1157,9 +1118,6 @@ function createStyles(tokens: SignetTokens) {
       paddingTop: tokens.spacing.lg,
       gap: tokens.spacing.sm,
       paddingBottom: tokens.spacing.sm,
-    },
-    alumniFilters: {
-      gap: tokens.spacing.sm,
     },
     // ScreenShell's own title style: this screen draws its own header only
     // because its body is a FlatList.

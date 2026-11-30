@@ -287,11 +287,13 @@ type CachedRead = {
  *
  * ## `isPlaceholderData`
  *
- * `useAlumni` sets `placeholderData: keepPreviousData`, so its `data` is never
- * `undefined` after the first load and a `data === undefined` test could never
- * fire there — it would render the previous filter's rows under the new
- * filter's chips as if they were its results. Placeholder data is by
- * definition not this query's answer, so it counts as uncached.
+ * A read with `placeholderData` (`keepPreviousData`) never has `data`
+ * `undefined` after its first load, so a `data === undefined` test could never
+ * fire there: it would render the previous key's rows as if they were this
+ * key's answer. Placeholder data is by definition not this query's answer, so
+ * it counts as uncached. No read passed here sets it today (`useAlumni` did
+ * until #6265 made it one unfiltered read); the clause stays as the general
+ * guard, so the next keyed read that keeps its previous data is covered.
  */
 export function anyReadUncached(
   ...reads: readonly [CachedRead, ...CachedRead[]]

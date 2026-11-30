@@ -1,10 +1,6 @@
-import {
-  expect,
-  test,
-  type BrowserContext,
-  type Page,
-} from "@playwright/test";
+import { expect, test, type BrowserContext } from "@playwright/test";
 
+import { signInAsDemoPresident } from "./demo-sign-in";
 import { DASHBOARD_ROUTES } from "./routes";
 
 /**
@@ -38,13 +34,6 @@ const WINDOW = { width: 1440, height: 900 };
 const FLOOR = 375;
 
 const SIGN_IN = process.env.BESIDE_CHAT_SIGN_IN === "1";
-// The local demo seed's login and chapter: `LOCAL_DEMO_*` and
-// `demoIds(TEMPLATE_NAMESPACE)` in `scripts/demo/seed-demo.mjs`, which notes
-// this copy. Restated rather than imported: `check-types` compiles this file,
-// and the seed script is untyped JavaScript outside the web app.
-const DEMO_EMAIL = "marcus.ellison@example.com";
-const DEMO_PASSWORD = "DemoShowcase!2026";
-const DEMO_CHAPTER_ID = "c0ffee00-0000-4000-8000-000000000001";
 
 /**
  * Every dashboard route but `/chat` (chat alone, no tool page), `/settings`
@@ -71,41 +60,6 @@ const TOOL_ROUTES = [
 
 function escapeRegExp(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-async function signInAsDemoPresident(page: Page) {
-  await page.goto("/sign-in", { waitUntil: "networkidle" });
-  await page.fill("#email", DEMO_EMAIL);
-  await page.fill("#password", DEMO_PASSWORD);
-  await Promise.all([
-    page.waitForURL((url) => !url.pathname.startsWith("/sign-in"), {
-      timeout: 30_000,
-    }),
-    page.click('button[type="submit"]'),
-  ]);
-  // The active chapter lives in a persisted store only the chapter picker
-  // writes, so a fresh sign-in leaves every chapter query disabled
-  // (`scripts/demo/capture-screenshots.mjs` says more).
-  await page.evaluate((chapterId) => {
-    localStorage.setItem(
-      "frapp-active-chapter",
-      JSON.stringify({
-        state: { activeChapterId: chapterId, hasHydrated: true },
-        version: 0,
-      }),
-    );
-  }, DEMO_CHAPTER_ID);
-  // Seeded logins have accepted no Terms (#2302). The prompt is the
-  // dashboard's, so it mounts on a dashboard route, not on the sign-in redirect.
-  await page.goto("/members", { waitUntil: "networkidle" });
-  const terms = page.locator("#terms-prompt-accept");
-  if (await terms.isVisible().catch(() => false)) {
-    await terms.check();
-    await page
-      .locator('form:has(#terms-prompt-accept) button[type="submit"]')
-      .click();
-    await terms.waitFor({ state: "detached" });
-  }
 }
 
 test.describe("tool pages hold the 375px floor beside chat", () => {
@@ -164,7 +118,9 @@ test.describe("tool pages hold the 375px floor beside chat", () => {
       // the window, where every page fits and this test would prove nothing.
       await expect
         .poll(async () =>
-          toolPage.evaluate((el) => Math.round(el.getBoundingClientRect().width)),
+          toolPage.evaluate((el) =>
+            Math.round(el.getBoundingClientRect().width),
+          ),
         )
         .toBe(FLOOR);
 
@@ -172,9 +128,17 @@ test.describe("tool pages hold the 375px floor beside chat", () => {
         // A scroll container's `scrollWidth` is its content width, so a table
         // inside its own `overflow-auto` wrapper is not an offender.
         const clipped = (node: Element): boolean => {
-          for (let n: Element | null = node.parentElement; n && n !== el; n = n.parentElement) {
+          for (
+            let n: Element | null = node.parentElement;
+            n && n !== el;
+            n = n.parentElement
+          ) {
             const overflowX = getComputedStyle(n).overflowX;
-            if (overflowX === "auto" || overflowX === "scroll" || overflowX === "hidden") {
+            if (
+              overflowX === "auto" ||
+              overflowX === "scroll" ||
+              overflowX === "hidden"
+            ) {
               return true;
             }
           }
@@ -182,8 +146,15 @@ test.describe("tool pages hold the 375px floor beside chat", () => {
         };
         const right = el.getBoundingClientRect().right;
         const widest = [...el.querySelectorAll("*")]
-          .filter((node) => node.getBoundingClientRect().right > right + 0.5 && !clipped(node))
-          .sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)[0];
+          .filter(
+            (node) =>
+              node.getBoundingClientRect().right > right + 0.5 &&
+              !clipped(node),
+          )
+          .sort(
+            (a, b) =>
+              b.getBoundingClientRect().right - a.getBoundingClientRect().right,
+          )[0];
         return {
           scrollWidth: el.scrollWidth,
           clientWidth: el.clientWidth,
@@ -192,7 +163,9 @@ test.describe("tool pages hold the 375px floor beside chat", () => {
             ? {
                 tag: widest.tagName.toLowerCase(),
                 className: widest.getAttribute("class") ?? "",
-                overflow: Math.round(widest.getBoundingClientRect().right - right),
+                overflow: Math.round(
+                  widest.getBoundingClientRect().right - right,
+                ),
               }
             : null,
         };

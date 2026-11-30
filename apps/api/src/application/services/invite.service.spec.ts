@@ -157,6 +157,7 @@ describe('InviteService', () => {
 
     mockRoleRepo = {
       findById: jest.fn(),
+      reorder: jest.fn(),
       // The chapter's Member role unless a test says otherwise: invites
       // naming no role the chapter has are refused (#1830).
       findByChapter: jest.fn().mockResolvedValue([

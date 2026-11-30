@@ -12,6 +12,7 @@ import {
   canAny,
   CHAPTER_PROFILE_PERMISSIONS,
   CHAT_REPORT_QUEUE_PERMISSIONS,
+  canCreateChannel,
   WILDCARD_PERMISSION,
 } from "./permissions";
 
@@ -100,6 +101,18 @@ describe("CHAT_REPORT_QUEUE_PERMISSIONS", () => {
     expect(canAll(CHAT_REPORT_QUEUE_PERMISSIONS, [WILDCARD_PERMISSION])).toBe(true);
     expect(canAll(CHAT_REPORT_QUEUE_PERMISSIONS, ["channels:manage"])).toBe(false);
     expect(canAll(CHAT_REPORT_QUEUE_PERMISSIONS, ["members:view"])).toBe(false);
+  });
+});
+
+describe("canCreateChannel (#5849)", () => {
+  // The create route needs channels:create; the sheet's access lists need
+  // channels:manage. Web's and the phone's New channel doors all ask this.
+  test("admits a holder of both, or the wildcard, and nobody holding one", () => {
+    expect(canCreateChannel(["channels:create", "channels:manage"])).toBe(true);
+    expect(canCreateChannel([WILDCARD_PERMISSION])).toBe(true);
+    expect(canCreateChannel(["channels:manage"])).toBe(false);
+    expect(canCreateChannel(["channels:create"])).toBe(false);
+    expect(canCreateChannel(undefined)).toBe(false);
   });
 });
 

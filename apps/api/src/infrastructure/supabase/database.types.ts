@@ -1512,6 +1512,25 @@ export interface Database {
         Args: { p_chapter_id: string; p_ids: string[]; p_fixed_ids: string[] };
         Returns: RoleTier[];
       };
+      /**
+       * `20261130200544` (#4596) — `returns setof roles`. Sets each named
+       * role's `display_order` in one statement; raises `check_violation`
+       * when a role is named twice, isn't the chapter's or isn't in the list,
+       * or a list role's order, tier or self-assignable flag changed since
+       * the API read it.
+       */
+      reorder_roles: {
+        Args: {
+          p_chapter_id: string;
+          p_ids: string[];
+          p_orders: number[];
+          p_list_ids: string[];
+          p_list_orders: number[];
+          p_list_tier_ids: (string | null)[];
+          p_list_self_assignable: boolean[];
+        };
+        Returns: Role[];
+      };
       /** `20261125005308` (#5977). Replaces a chapter's live interest form in one transaction. */
       replace_interest_form: {
         Args: { p_chapter_id: string; p_slug: string; p_actor: string };

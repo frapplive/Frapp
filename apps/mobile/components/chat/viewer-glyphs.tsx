@@ -14,7 +14,8 @@ import { Frame, paint } from "@/components/glyph-recipe";
 
 /**
  * A full-screen photo viewer's backdrop and ink, shared by chat's
- * (`image-viewer.tsx`) and an album's (`components/photos/album-photo-viewer.tsx`).
+ * (`image-viewer.tsx`) and the photo pager albums and tasks open in
+ * (`components/photo-pager.tsx`).
  * The backdrop is black in both themes, so its controls are white rather than
  * a theme text role (and never the chapter accent): at 80%, so nothing in the
  * corner draws the eye before the image does.
