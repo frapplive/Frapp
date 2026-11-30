@@ -1815,7 +1815,7 @@ If realtime delivery fails, the message is still persisted and will appear on th
 Each user's last-read timestamp per channel is tracked in a `channel_read_receipts` table.
 It drives the member's own unread counts, and, in a direct conversation, whether the people in it have read what they sent (§ Shown to the sender).
 Opening a channel stamps the cursor to server `now()`, and so do hiding a 1:1 DM (§ Direct Messages), Mark as read in the row menu (§ Sidebar arrangement), leaving the channel again, a message from someone else arriving in the thread the member is looking at (its thread focused, the app or tab in front of them;
-once per burst), and the app coming back to the foreground or its realtime connection recovering while they look at one (#3698, [§ Channel list previews](#channel-list-previews) "Freshness");
+at most once every 8 s per channel while they stay, the newest message always stamped, and at once when they leave or the tab or app goes out of view, #5937), and the app coming back to the foreground or its realtime connection recovering while they look at one (#3698, [§ Channel list previews](#channel-list-previews) "Freshness");
 there is no mark-read-to-a-specific-message.
 A DM the member has hidden has no row in `GET /v1/channels/unread` at all while it stays hidden, so it lights no badge.
 

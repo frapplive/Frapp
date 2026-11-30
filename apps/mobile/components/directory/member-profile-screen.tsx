@@ -334,6 +334,15 @@ export function MemberProfile({
   });
 
   const leave = () => leaveScreen(router, BACK_TO_DIRECTORY.href);
+  // Removed while another screen was over this one (#5936): their profile
+  // read is no longer re-read, so the page goes as soon as it is shown again.
+  const [removed, setRemoved] = useState(false);
+  const leftRef = useRef(false);
+  useEffect(() => {
+    if (!removed || !focused || leftRef.current) return;
+    leftRef.current = true;
+    leaveScreen(router, BACK_TO_DIRECTORY.href);
+  }, [removed, focused, router]);
 
   function openAssignments(focus: "roles" | "groups") {
     if (!detail?.memberId) return;
@@ -409,6 +418,9 @@ export function MemberProfile({
                 // it is still the one on screen (#3405).
                 onSuccess: () => {
                   if (isShown()) leave();
+                  // Under another screen: leave once it is back in view, not
+                  // showing a member who is gone (#5936).
+                  else if (mountedRef.current) setRemoved(true);
                 },
                 onError: (error) =>
                   Alert.alert(
