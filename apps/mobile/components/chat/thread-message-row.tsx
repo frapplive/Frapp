@@ -363,6 +363,7 @@ function ThreadMessageRowBody({
   return (
     <MessageItem
       message={message}
+      noHint
       viewerId={viewerId}
       nameFor={nameFor}
       rosterLoading={rosterLoading}

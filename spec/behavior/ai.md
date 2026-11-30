@@ -992,9 +992,10 @@ Comparable: Gmail and Apple Mail finding an event in a message and offering Add 
   It is not counted as an officer's typed request in analytics (`ai-act-proposed`).
   Confirming goes through the card's own accept, which checks `events:create` again at that moment.
 - **How it looks** (web and the phone alike, #6299).
-  One quiet line under the sender's own message, after its delivery state: the event glyph, the fact ("No Cabinet Meeting on the calendar tomorrow at 9:00 PM", or "Cabinet Meeting is on the calendar tomorrow at 9:00 PM"), one action ("Make it an event", or "Open" for the event already there) and a dismiss ([`components.md` § What rides the row](../ui/design-system/components.md#what-rides-the-row)).
+  One quiet line under the sender's own message, last under it: the event glyph, the fact ("No Cabinet Meeting on the calendar tomorrow at 9 PM", or "Cabinet Meeting is on the calendar tomorrow at 9 PM"), one action ("Make it an event", or "Open" for the event already there) and a dismiss ([`components.md` § What rides the row](../ui/design-system/components.md#what-rides-the-row)).
   "Make it an event" draws Ask's own event card in the line's place, with Create event, Edit and its ··· menu; dismissing the line dismisses a card not yet opened.
   The line lives on the device that sent, for that session: a reload, or the same member on another device, shows none, and the card waits among their own requests for the day.
+  Deleting or editing the message takes the line away.
   A thread reply gets none yet.
 - **What it costs.**
   The reading is Haiku, about 1,500 tokens in and 150 out, about $0.0002 a hint, inside the member's and the chapter's spend caps ([Pricing](#pricing)).

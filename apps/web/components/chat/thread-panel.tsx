@@ -570,6 +570,7 @@ export function ThreadPanel({
               <MessageItem
                 // Its own chip would repeat the divider below it.
                 message={{ ...root, thread: null }}
+                noHint
                 viewerId={viewerId}
                 blockState={blockState}
                 showHeader

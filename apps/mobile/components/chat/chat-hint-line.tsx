@@ -6,6 +6,7 @@ import {
   openChatHint,
   useChatHint,
   useDismissChatHint,
+  useNowDate,
   type AskCardEnd,
   type ChatHintState,
 } from "@repo/hooks";
@@ -28,12 +29,26 @@ type Tokens = ReturnType<typeof useFrappTheme>["tokens"];
  * an event" draws Ask's own event card in its place under the message; its
  * Edit opens the event form as its own sheet, as a card in a channel does.
  */
-export function ChatHintLine({ messageId }: { messageId: string }) {
+export function ChatHintLine({
+  messageId,
+  stale,
+}: {
+  messageId: string;
+  /** Deleted or edited since it was sent: what the hint read is gone. */
+  stale: boolean;
+}) {
   // Every row of the viewer's own reads the store; only one with a hint
   // mounts the rest (the client, the router, the card).
   const state = useChatHint(messageId);
-  return state ? <HintLine messageId={messageId} state={state} /> : null;
+  return state && !stale ? (
+    <HintLine messageId={messageId} state={state} />
+  ) : null;
 }
+
+/** The touch floor (P7.5): a 12pt glyph reaches 44 with 16 on each side. */
+const GLYPH_SLOP = 16;
+/** And a caption line, about 16 tall, with 14 above and below. */
+const ACTION_SLOP = { top: 14, bottom: 14, left: 8, right: 8 };
 
 function HintLine({
   messageId,
@@ -45,6 +60,7 @@ function HintLine({
   const dismiss = useDismissChatHint();
   const router = useRouter();
   const { tokens } = useFrappTheme();
+  const now = useNowDate();
   const styles = createStyles(tokens);
   const { hint } = state;
 
@@ -52,7 +68,7 @@ function HintLine({
     return <HintCard messageId={messageId} state={state} />;
   }
 
-  const fact = chatHintLine(hint);
+  const fact = chatHintLine(hint, now);
   if (!fact) return null;
   const muted = tokens.color.text.mutedForeground;
   return (
@@ -66,7 +82,7 @@ function HintLine({
       </Text>
       <Pressable
         accessibilityRole={hint.status === "proposed" ? "button" : "link"}
-        hitSlop={8}
+        hitSlop={ACTION_SLOP}
         onPress={() =>
           hint.status === "proposed"
             ? openChatHint(messageId)
@@ -87,7 +103,7 @@ function HintLine({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={CHAT_HINT_COPY.dismiss}
-        hitSlop={12}
+        hitSlop={GLYPH_SLOP}
         onPress={() => dismiss(messageId)}
       >
         <CloseGlyph size={12} color={muted} />

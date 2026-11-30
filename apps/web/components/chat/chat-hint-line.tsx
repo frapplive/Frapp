@@ -8,11 +8,16 @@ import {
   openChatHint,
   useChatHint,
   useDismissChatHint,
+  useNowDate,
   type AskCardEnd,
   type ChatHintState,
 } from "@repo/hooks";
 import { CHAT_HINT_COPY } from "@repo/validation";
-import { AskAnswerCards } from "@/components/ask/ask-proposal";
+import {
+  AskAnswerCards,
+  AskCardEditsContext,
+  type AskCardEditsStore,
+} from "@/components/ask/ask-proposal";
 import { eventDeepLink } from "@/lib/events/event-links";
 import { cn } from "@/lib/utils";
 import { CHIP_HIT_AREA } from "./chip";
@@ -28,12 +33,27 @@ import { CHIP_HIT_AREA } from "./chip";
  * Comparable: Gmail and Apple Mail's "Add to calendar" on an event found in a
  * message, iMessage's underlined dates, Slack's "Only visible to you" lines.
  */
-export function ChatHintLine({ messageId }: { messageId: string }) {
+export function ChatHintLine({
+  messageId,
+  stale,
+}: {
+  messageId: string;
+  /** Deleted or edited since it was sent: what the hint read is gone. */
+  stale: boolean;
+}) {
   // Every row of the viewer's own reads the store; only one with a hint
   // mounts the rest (the client, the card).
   const state = useChatHint(messageId);
-  return state ? <HintLine messageId={messageId} state={state} /> : null;
+  return state && !stale ? (
+    <HintLine messageId={messageId} state={state} />
+  ) : null;
 }
+
+/**
+ * What a hint's card changed before its row scrolled away, so it comes back
+ * as it was left (#4593), as Ask's own surfaces keep theirs.
+ */
+const HINT_CARD_EDITS: AskCardEditsStore = new Map();
 
 function HintLine({
   messageId,
@@ -43,6 +63,7 @@ function HintLine({
   state: ChatHintState;
 }) {
   const dismiss = useDismissChatHint();
+  const now = useNowDate();
   const { hint } = state;
 
   if (hint.status === "proposed" && state.open) {
@@ -52,16 +73,18 @@ function HintLine({
       : ({} as Record<string, AskCardEnd>);
     return (
       <div className="mt-1.5 w-full max-w-md text-left">
-        <AskAnswerCards
-          ids={[id]}
-          ended={ended}
-          onEnded={(_id, end) => endChatHint(messageId, end)}
-        />
+        <AskCardEditsContext.Provider value={HINT_CARD_EDITS}>
+          <AskAnswerCards
+            ids={[id]}
+            ended={ended}
+            onEnded={(_id, end) => endChatHint(messageId, end)}
+          />
+        </AskCardEditsContext.Provider>
       </div>
     );
   }
 
-  const fact = chatHintLine(hint);
+  const fact = chatHintLine(hint, now);
   if (!fact) return null;
   return (
     <p
@@ -74,7 +97,7 @@ function HintLine({
       {hint.status === "proposed" ? (
         <button
           type="button"
-          className="font-semibold text-foreground hover:underline focus-visible:underline"
+          className="font-semibold text-foreground hover:underline focus-visible:underline pointer-coarse:min-h-11"
           onClick={() => openChatHint(messageId)}
         >
           {CHAT_HINT_COPY.makeEvent}
@@ -82,7 +105,7 @@ function HintLine({
       ) : (
         <Link
           href={eventDeepLink(hint.event.id)}
-          className="font-semibold text-foreground hover:underline focus-visible:underline"
+          className="font-semibold text-foreground hover:underline focus-visible:underline pointer-coarse:min-h-11"
         >
           {CHAT_HINT_COPY.openEvent}
         </Link>

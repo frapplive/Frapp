@@ -8,7 +8,8 @@ import {
 import { ChatHintLine } from "./chat-hint-line";
 
 // The card's own behaviour is Ask's, covered in `ask-proposal.spec.tsx`.
-vi.mock("@/components/ask/ask-proposal", () => ({
+vi.mock("@/components/ask/ask-proposal", async () => ({
+  AskCardEditsContext: (await import("react")).createContext(null),
   AskAnswerCards: ({ ids }: { ids: readonly string[] }) => (
     <div data-testid="hint-card">{ids.join(",")}</div>
   ),
@@ -23,11 +24,11 @@ const TOMORROW_9PM = (() => {
   return at.toISOString();
 })();
 
-function renderLine() {
+function renderLine(stale = false) {
   const POST = vi.fn(async () => ({ data: {} }));
   render(
     <FrappClientProvider client={{ POST } as never} chapterId="chapter-1">
-      <ChatHintLine messageId="m1" />
+      <ChatHintLine messageId="m1" stale={stale} />
     </FrappClientProvider>,
   );
   return { POST };
@@ -53,11 +54,18 @@ describe("ChatHintLine", () => {
     renderLine();
 
     expect(screen.getByTestId("chat-hint").textContent).toContain(
-      "No Cabinet Meeting on the calendar tomorrow at 9:00 PM",
+      "No Cabinet Meeting on the calendar tomorrow at 9 PM",
     );
     expect(
       screen.getByRole("button", { name: "Make it an event" }),
     ).toBeTruthy();
+  });
+
+  it("draws nothing once the message is deleted or edited", () => {
+    seedChatHintForTest("m1", proposed);
+    renderLine(true);
+
+    expect(screen.queryByTestId("chat-hint")).toBeNull();
   });
 
   it("draws Ask's card in its place when asked", () => {
@@ -96,7 +104,7 @@ describe("ChatHintLine", () => {
     renderLine();
 
     expect(screen.getByTestId("chat-hint").textContent).toContain(
-      "Cabinet Meeting is on the calendar tomorrow at 9:00 PM",
+      "Cabinet Meeting is on the calendar tomorrow at 9 PM",
     );
     expect(
       screen.getByRole("link", { name: "Open" }).getAttribute("href"),

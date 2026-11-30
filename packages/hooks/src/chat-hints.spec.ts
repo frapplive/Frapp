@@ -60,7 +60,7 @@ describe("chatHintLine", () => {
     } as unknown as ChatHint;
 
     expect(chatHintLine(hint, NOW)).toBe(
-      "No Cabinet Meeting on the calendar tomorrow at 9:00 PM",
+      "No Cabinet Meeting on the calendar tomorrow at 9 PM",
     );
   });
 
@@ -76,7 +76,7 @@ describe("chatHintLine", () => {
     } as ChatHint;
 
     expect(chatHintLine(hint, NOW)).toBe(
-      "Cabinet Meeting is on the calendar tomorrow at 9:00 PM",
+      "Cabinet Meeting is on the calendar tomorrow at 9 PM",
     );
   });
 });

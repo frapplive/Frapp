@@ -197,10 +197,7 @@ export function ChannelFilterMenu({
           key={row.key}
           style={[styles.row, index > 0 ? styles.rowDivided : null]}
         >
-          <Text
-            ref={index === 0 ? firstRef : undefined}
-            style={styles.label}
-          >
+          <Text ref={index === 0 ? firstRef : undefined} style={styles.label}>
             {row.label}
           </Text>
           <Toggle

@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import type { components } from "@repo/api-sdk";
-import { formatRelativeDayTime } from "@repo/formatting";
+import { formatClockShort, formatDayWords } from "@repo/formatting";
 import { chatHintFact, chatHintGate } from "@repo/validation";
 import { useFrappClient } from "./use-frapp-client";
 
@@ -157,17 +157,12 @@ export function chatHintLine(
     hint.status === "proposed"
       ? hint.suggestion.new_event?.start_time
       : hint.event.start_time;
-  const when = formatRelativeDayTime(start, now);
-  if (!name || !when) return null;
-  const [day = when, clock] = when.split(" · ");
-  const spoken = /^(Today|Tomorrow|Yesterday)$/.test(day)
-    ? day.toLowerCase()
-    : `on ${day}`;
-  return chatHintFact(
-    hint.status,
-    name,
-    clock ? `${spoken} at ${clock}` : spoken,
-  );
+  if (!name || !start) return null;
+  const day = formatDayWords(start, now);
+  const clock = formatClockShort(start);
+  if (!day || !clock) return null;
+  const spoken = day === "today" || day === "tomorrow" ? day : `on ${day}`;
+  return chatHintFact(hint.status, name, `${spoken} at ${clock}`);
 }
 
 /** For specs: put a hint under a message. */

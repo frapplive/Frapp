@@ -29,7 +29,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { createFrappClient } from "@repo/api-sdk";
-import { FrappClientProvider, taskKeys } from "@repo/hooks";
+import {
+  FrappClientProvider,
+  resetChatHintsForTest,
+  taskKeys,
+} from "@repo/hooks";
 import { SIGNED_OUT_POST_COPY } from "@repo/chat-core/dispatch";
 import { emptyCache, upsertOptimistic } from "@repo/chat-core/cache";
 import {
@@ -326,6 +330,42 @@ describe("send() re-entry", () => {
       await sent;
     });
     expect(result.current.sendInFlight()).toBe(false);
+  });
+});
+
+describe("a confirmed send asks for a hint (#6299)", () => {
+  beforeEach(() => resetChatHintsForTest());
+
+  it("asks once the server has the message", async () => {
+    mocks.sendMessage.mockImplementation(async () => ({
+      sent: { id: "server-1", content: "Cabinet tomorrow at 9pm" },
+    }));
+    const POST = vi.fn(async () => ({ data: { status: "none" } }));
+    const { result } = renderChannel({ ...createClient(), POST } as never);
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+
+    await act(async () => {
+      await result.current.send("Cabinet tomorrow at 9pm");
+    });
+
+    await waitFor(() =>
+      expect(POST).toHaveBeenCalledWith("/v1/ai/chat-hints", {
+        body: { message_id: "server-1" },
+      }),
+    );
+  });
+
+  it("asks nothing for a send that was only queued", async () => {
+    mocks.sendMessage.mockImplementation(async () => ({}));
+    const POST = vi.fn(async () => ({ data: { status: "none" } }));
+    const { result } = renderChannel({ ...createClient(), POST } as never);
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+
+    await act(async () => {
+      await result.current.send("Cabinet tomorrow at 9pm");
+    });
+
+    expect(POST).not.toHaveBeenCalled();
   });
 });
 

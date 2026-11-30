@@ -148,6 +148,11 @@ export interface MessageItemProps {
    */
   authorColor?: string | null;
   /**
+   * Draw no chat hint under this row (#6299). The thread panel's copy of a
+   * parent message: the hint belongs under the timeline's row, once.
+   */
+  noHint?: boolean;
+  /**
    * The signed-in member's `users.id`, and it is **known** — never `null`.
    *
    * Non-nullable deliberately: the nullable version of this prop was the
@@ -460,6 +465,7 @@ export function MessageItem({
   message,
   avatarUrl,
   authorColor,
+  noHint = false,
   viewerId,
   blockState,
   showHeader,
@@ -1432,6 +1438,16 @@ export function MessageItem({
    * One element for every density, so a fix to the failed-send flow reaches
    * Bubbles too.
    */
+  // A hint for the message the viewer just sent (#6299), on the device that
+  // sent it; gone once the message is deleted or edited.
+  const hint =
+    mine && !noHint ? (
+      <ChatHintLine
+        messageId={message.id}
+        stale={message.is_deleted === true || !!message.edited_at}
+      />
+    ) : null;
+
   const deliveryStatus = (
     <div role="status" aria-live="polite" aria-atomic="true">
       {/*
@@ -1710,7 +1726,7 @@ export function MessageItem({
                 ) : null}
                 {deliveryStatus}
                 {unconfirmedFooter}
-                {mine ? <ChatHintLine messageId={message.id} /> : null}
+                {hint}
               </div>
               {mine ? null : followOnTime}
             </div>
@@ -1986,7 +2002,7 @@ export function MessageItem({
               ) : null}
               {deliveryStatus}
               {unconfirmedFooter}
-              {mine ? <ChatHintLine messageId={message.id} /> : null}
+              {hint}
             </div>
           </div>
         </div>

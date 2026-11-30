@@ -3,7 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { useHolidayFlairOn } from "@/components/chat/holiday-flair";
 import { CHAT_DENSITY_STORAGE_KEY } from "@repo/chat-core/density";
-import { memberHashHue } from "@repo/hooks";
+import {
+  FrappClientProvider,
+  memberHashHue,
+  resetChatHintsForTest,
+  seedChatHintForTest,
+} from "@repo/hooks";
 import {
   resetChatDensityForTests,
   setChannelDensity,
@@ -3031,5 +3036,68 @@ describe("MessageItem in the Holiday season", () => {
     renderItem(message());
     expect(screen.queryByTestId("holiday-santa-hat")).toBeNull();
     expect(screen.queryByTestId("holiday-holly")).toBeNull();
+  });
+});
+
+describe("MessageItem chat hint (#6299)", () => {
+  afterEach(() => resetChatHintsForTest());
+
+  const hint = {
+    status: "on_calendar" as const,
+    event: {
+      id: "e1",
+      name: "Cabinet Meeting",
+      start_time: new Date(2026, 7, 17, 21).toISOString(),
+      end_time: new Date(2026, 7, 17, 22).toISOString(),
+    },
+  };
+
+  function renderWithClient(props: Partial<MessageItemProps>) {
+    return render(
+      <FrappClientProvider client={{ POST: vi.fn() } as never}>
+        <div role="list">
+          <MessageItem
+            blockState={NOBODY_BLOCKED}
+            message={message()}
+            viewerId={VIEWER}
+            showHeader
+            nameFor={nameFor}
+            onReact={vi.fn()}
+            onUnreact={vi.fn()}
+            isTapRevealed={false}
+            onToggleTapReveal={vi.fn()}
+            {...props}
+          />
+        </div>
+      </FrappClientProvider>,
+    );
+  }
+
+  it("draws the hint under the viewer's own message", () => {
+    seedChatHintForTest("msg-1", hint);
+    renderWithClient({ message: message({ sender_id: VIEWER }) });
+
+    expect(screen.getByTestId("chat-hint")).toBeTruthy();
+  });
+
+  it("never under anyone else's", () => {
+    seedChatHintForTest("msg-1", hint);
+    renderWithClient({ message: message({ sender_id: OTHER }) });
+
+    expect(screen.queryByTestId("chat-hint")).toBeNull();
+  });
+
+  it("not on the thread panel's copy", () => {
+    seedChatHintForTest("msg-1", hint);
+    renderWithClient({ message: message({ sender_id: VIEWER }), noHint: true });
+    expect(screen.queryByTestId("chat-hint")).toBeNull();
+  });
+
+  it("not once the message is deleted", () => {
+    seedChatHintForTest("msg-1", hint);
+    renderWithClient({
+      message: message({ sender_id: VIEWER, is_deleted: true }),
+    });
+    expect(screen.queryByTestId("chat-hint")).toBeNull();
   });
 });
