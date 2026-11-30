@@ -268,7 +268,7 @@ export function ChatComposer({
   const { tokens } = useFrappTheme();
   const brand = useChapterBranding();
   const styles = createStyles(tokens, brand);
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, fontScale } = useWindowDimensions();
   const inputRef = useRef<TextInput>(null);
   const contextKind = context?.kind ?? null;
   const isEditing = contextKind === "edit";
@@ -553,18 +553,20 @@ export function ChatComposer({
             )}
           </View>
         ) : (
-          // The box, not the input, draws the border and the padding, so the
-          // input's own frame is whole lines: past the cap it scrolls inside
-          // that frame and no line shows half-cut in a padding band above it.
-          // A tap on the padding still reaches the input.
+          // The box, not the input, draws the border and the top and bottom
+          // padding, so the input's own frame is whole lines: past the cap it
+          // scrolls inside that frame and no line shows half-cut in a padding
+          // band above it. The side padding stays on the input, which doesn't
+          // scroll sideways, so only the two thin bands are outside it, and a
+          // tap on one still focuses it while the member can type.
           <Pressable
             accessible={false}
-            onPress={() => inputRef.current?.focus()}
+            importantForAccessibility="no"
+            onPress={canSend ? () => inputRef.current?.focus() : undefined}
             style={[
               styles.box,
               styles.field,
               isEditing ? styles.fieldEditing : null,
-              canDictate ? styles.fieldWithMic : null,
             ]}
           >
             <TextInput
@@ -583,11 +585,20 @@ export function ChatComposer({
               placeholderTextColor={tokens.color.text.muted}
               style={[
                 styles.input,
-                isEditing ? styles.inputEditing : null,
+                canDictate ? styles.inputWithMic : null,
                 {
+                  lineHeight: inputLineHeight,
+                  // The OS text size scales the line, so the cap counts
+                  // scaled lines. Empty, it is one line: an empty input is
+                  // measured by its placeholder, and a long channel name must
+                  // not open the box two lines tall.
                   maxHeight: inputMaxHeight(
-                    inputLineHeight,
-                    isEditing ? EDIT_MAX_LINES : DRAFT_MAX_LINES,
+                    inputLineHeight * fontScale,
+                    value === ""
+                      ? 1
+                      : isEditing
+                        ? EDIT_MAX_LINES
+                        : DRAFT_MAX_LINES,
                     windowHeight / 3 - (tokens.touch.minimum - inputLineHeight),
                   ),
                 },
@@ -1082,9 +1093,12 @@ function createStyles(tokens: SignetTokens, brand: ChapterBranding) {
       paddingTop: inputPaddingY,
       paddingBottom: inputPaddingY,
     },
+    // The side padding is the input's own here (`input`), so the native
+    // text view reaches the box's sides.
     field: {
       flex: 1,
       justifyContent: "center",
+      paddingHorizontal: 0,
     },
     // An edit is typed at the message's own line height; the padding keeps
     // one line at the 44pt floor, so the box only grows with the text.
@@ -1093,10 +1107,10 @@ function createStyles(tokens: SignetTokens, brand: ChapterBranding) {
       paddingBottom: editPaddingY,
     },
     // Room for the 32pt mic inside the box's right end.
-    fieldWithMic: {
+    inputWithMic: {
       paddingRight: DICTATION_MIC_SIZE + tokens.spacing.sm,
     },
-    // No `flex` and no padding of its own: the input is as tall as its lines,
+    // No `flex` and no top or bottom padding: the input is as tall as its lines,
     // up to the cap set where it renders (`inputMaxHeight`). It had `flex: 1`
     // from when it sat in the row itself; inside the box that pinned it at
     // the 44pt floor, so a long draft scrolled at about two lines (#6371).
@@ -1105,8 +1119,7 @@ function createStyles(tokens: SignetTokens, brand: ChapterBranding) {
       // inset that only an explicit `paddingTop` replaces.
       paddingTop: 0,
       paddingBottom: 0,
-      paddingLeft: 0,
-      paddingRight: 0,
+      paddingHorizontal: tokens.spacing.md + 2,
       ...typeRole({
         ...tokens.typography.role.body,
         lineHeight: INPUT_LINE_HEIGHT,
@@ -1116,9 +1129,6 @@ function createStyles(tokens: SignetTokens, brand: ChapterBranding) {
       includeFontPadding: false,
       textAlignVertical: "top",
       color: tokens.color.text.foreground,
-    },
-    inputEditing: {
-      lineHeight: messageLineHeight(tokens),
     },
     // 32pt centred in the one-line 44pt box, pinned to its foot as it grows.
     // Offsets count from inside the box's border.
