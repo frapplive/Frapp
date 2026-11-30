@@ -214,7 +214,7 @@ const OFFICER_DEFAULT_PERMISSIONS = [
   // existing tier and role that manages channels.
   SystemPermissions.MEMBERS_TIMEOUT,
   // Chat mutes (#6334): the same officers. Migration
-  // `20261130195331_chat_mutes.sql` gives it to every existing tier
+  // `20261130215135_chat_mutes.sql` gives it to every existing tier
   // and role that can time out.
   SystemPermissions.MEMBERS_MUTE,
   // Photos (#6263): the officers who moderate channels also keep the
@@ -267,7 +267,7 @@ const MEMBER_DEFAULT_PERMISSIONS = [
  * Between the chairs and the members sits Moderators (#6334), the Moderator
  * role's tier: the member defaults plus `members:timeout` and
  * `members:mute`, so a moderator outranks the members they moderate and
- * lends nothing else. Migration `20261130195331_chat_mutes.sql`
+ * lends nothing else. Migration `20261130215135_chat_mutes.sql`
  * inserted it into existing chapters above their Actives role's tier.
  *
  * Every tier but New members also carries {@link MEMBER_DEFAULT_PERMISSIONS},
