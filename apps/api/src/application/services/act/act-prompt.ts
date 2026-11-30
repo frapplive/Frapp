@@ -17,7 +17,7 @@ import { z } from 'zod';
  * it picks, so nothing anyone else wrote can pick.
  */
 
-export const ACT_PLAN_PROMPT_VERSION = 'act.plan@v3';
+export const ACT_PLAN_PROMPT_VERSION = 'act.plan@v4';
 export const ACT_MATCH_PROMPT_VERSION = 'act.match@v1';
 
 /** The answer for "none of the actions fits". */
