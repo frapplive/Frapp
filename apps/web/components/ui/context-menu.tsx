@@ -53,8 +53,8 @@ const PHONE_MENU_EDGE = 8;
  *
  * At phone widths (`MENU_IN_PLACE_QUERY`, the breakpoint submenus drill in
  * at) it opens below the press point and slides sideways to stay on screen,
- * as iOS's and Android's long-press menus and Discord's web menu at a phone
- * width do (#6398). Radix's right-side placement can only flip, never slide
+ * as iOS's and Android's long-press menus open by the finger and stay on
+ * screen (#6398). Radix's right-side placement can only flip, never slide
  * across: a 220px menu fits on neither side of a press between about x 155
  * and x 220 on a 375px screen, so it ran up to 34px past the edge. Below the
  * point, Floating UI's shift works along x, and the menu flips above the
