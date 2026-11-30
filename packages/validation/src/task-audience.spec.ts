@@ -11,6 +11,7 @@ import {
   taskWhoRequest,
   taskWhoSuggestionFields,
   type TaskWho,
+  openTaskWhoEdit,
 } from "./task-audience";
 
 describe("task audience (#4295 step 3)", () => {
@@ -310,5 +311,52 @@ describe("a task for a tier (#5473)", () => {
         target: { kind: "tier", id: "t-1" },
       }),
     ).toMatchObject({ audience: "someone", audience_tier_id: "t-1" });
+  });
+});
+
+describe("a new Who for a task up for grabs (#6302)", () => {
+  const posting = { scope: "role", scope_id: "role-phil", scope_user_ids: null };
+
+  it("hands it to one person, a people set of one included", () => {
+    expect(openTaskWhoEdit(posting, { kind: "person", userId: "sam" })).toEqual(
+      { kind: "assign", userId: "sam" },
+    );
+    expect(
+      openTaskWhoEdit(posting, {
+        kind: "someone",
+        target: { kind: "people", userIds: ["sam", "sam"] },
+      }),
+    ).toEqual({ kind: "assign", userId: "sam" });
+  });
+
+  it("changes who may claim it for a set under Someone takes it", () => {
+    expect(
+      openTaskWhoEdit(posting, { kind: "someone", target: { kind: "chapter" } }),
+    ).toEqual({ kind: "scope", claimScope: {} });
+    expect(
+      openTaskWhoEdit(posting, {
+        kind: "someone",
+        target: { kind: "tier", id: "tier-1" },
+      }),
+    ).toEqual({ kind: "scope", claimScope: { tier_id: "tier-1" } });
+    expect(
+      openTaskWhoEdit(posting, {
+        kind: "someone",
+        target: { kind: "people", userIds: ["a", "b"] },
+      }),
+    ).toEqual({ kind: "scope", claimScope: { user_ids: ["a", "b"] } });
+  });
+
+  it("says a copy each can't be a posting, and sends nothing unchanged", () => {
+    expect(
+      openTaskWhoEdit(posting, { kind: "each", target: { kind: "chapter" } }),
+    ).toEqual({ kind: "each" });
+    expect(
+      openTaskWhoEdit(posting, {
+        kind: "someone",
+        target: { kind: "role", id: "role-phil" },
+      }),
+    ).toBeNull();
+    expect(openTaskWhoEdit(posting, null)).toBeNull();
   });
 });
