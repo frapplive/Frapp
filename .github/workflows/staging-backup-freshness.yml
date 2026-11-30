@@ -1,0 +1,96 @@
+name: Staging backup freshness
+
+# Between-dump watch: the nightly staging Postgres dump must stay fresh.
+#
+# `frapp-staging` holds the owner's real chapter permanently, so a lost staging
+# backup loses real member data, not fixtures. Nightly Backup
+# (`db-backup.yml`) `backup-staging` is the only copy of `frapp-staging`
+# outside Supabase (its daily backups are deleted with the project and hold no
+# Storage files). Nothing inside that workflow fails closed if the job stops,
+# skips, hangs, or ages out, and the production watches do not see it.
+#
+# 13:30 UTC is 15 minutes after the production dump watch (13:15), the next
+# free minute in the stagger. Staging's jobs run in the same Nightly Backup
+# run as production's, so the same window applies. Measured 2026-11-30 over
+# the 16 scheduled `db-backup.yml` runs on `main` from 11-14 to 11-29, via
+# `GET /repos/{repo}/actions/workflows/db-backup.yml/runs?branch=main` plus
+# `/runs/{id}/jobs`: they started between 13:40 and 18:30 UTC, and
+# `backup-staging` took 1 to 4 minutes. GitHub delays this watch's own
+# schedule by hours as well (the production dump watch ran between 20:22 and
+# 00:55 UTC over the same days), so on most nights it lands after the dump;
+# on a night it lands first it judges the previous night's dump, and a missed
+# night still opens the alert the next day, once the last success passes 36
+# hours. Do not change `db-backup.yml` to make this job green.
+#
+# ── Why this job names no environment ───────────────────────────────────────
+# The dump job runs under `environment: staging`, which holds the Infisical
+# pair. This watch needs only `GITHUB_TOKEN`, so it names no environment and
+# is handed no secret it doesn't use. It also must never name `production`:
+# a `schedule:` job that does suspends on ADR-19's reviewer gate (#1435).
+#
+# Rules: scripts/ci/lib/backup-job-freshness.mjs (tests:
+# scripts/ci/__tests__/backup-job-freshness.test.mjs). This watch's wiring:
+# scripts/ci/production-backup-freshness.mjs, which serves every backup
+# freshness watch and reads `BACKUP_WATCH` to know it is this one
+# (`staging-dump`). Its tests:
+# scripts/ci/__tests__/production-backup-freshness.test.mjs.
+# (`npm run test:ci-scripts`).
+#
+# Not a required PR check.
+
+on:
+  schedule:
+    # 13:30 UTC daily (see the header on the dump window). One of the
+    # daily staggered watchdogs. Full schedule:
+    # docs/ci-cd/agent-infra.md § Scheduled conformance.
+    #
+    # ⚠️ GitHub DISABLES scheduled triggers in a repository with no activity for
+    # 60 days, notifying the repo owner by email only. This watch then stops
+    # with no alert, which reads exactly like a healthy backup. If the repo goes
+    # dormant, re-enable it from the Actions tab. What watches the watchdogs:
+    # docs/ci-cd/agent-infra.md § Scheduled conformance.
+    - cron: "30 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-backup-freshness
+  cancel-in-progress: false
+
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # List Nightly Backup runs/jobs. Without this, an explicit permissions
+      # block leaves Actions reads at none and every probe 403s.
+      actions: read
+      # The only write scope in this workflow, job-scoped: the alert issue.
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      # Dependency-free (global fetch + the alert-issue helper), so no npm ci —
+      # matching production-guardrails.yml's deliberately minimal action surface.
+      - name: Assert the nightly staging dump is fresh
+        env:
+          # GITHUB_TOKEN only. No GITHUB_PAT: this job names no environment,
+          # so a PAT would have to be a repository secret, readable from any
+          # branch (#2518).
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          # Required: the script serves every backup freshness watch and has no default.
+          BACKUP_WATCH: staging-dump
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/ci/production-backup-freshness.mjs
