@@ -7888,6 +7888,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/meetings/{id}/minutes-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The uploaded minutes file, with links to open and save it, and whether the reader may change it. 404 when the reader may not read these minutes */
+        get: operations["MeetingMinutesFileController_get_v1"];
+        put?: never;
+        post?: never;
+        /** Remove the uploaded minutes file. For whoever may edit the minutes, or the member who uploaded it */
+        delete: operations["MeetingMinutesFileController_remove_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/meetings/{id}/minutes-file/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign an upload of a minutes file (a Documents type, up to 25 MB). Nothing is stored until `uploaded`. 403 or 404 unless the caller may edit the minutes */
+        post: operations["MeetingMinutesFileController_uploadUrl_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/meetings/{id}/minutes-file/uploaded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The file is in storage: make it the minutes’ uploaded file, replacing an earlier one. 400 when the upload is missing */
+        post: operations["MeetingMinutesFileController_uploaded_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/minutes-requests": {
         parameters: {
             query?: never;
@@ -16500,6 +16552,54 @@ export interface components {
             max_bytes: number;
             /** @description The longest recording this server takes, in seconds. */
             max_seconds: number;
+        };
+        MinutesFileDto: {
+            file_name: string;
+            content_type: string;
+            size_bytes: number;
+            /**
+             * Format: uuid
+             * @description Who uploaded it. A deleted account keeps its id, named Deleted User in `uploaded_by_name`.
+             */
+            uploaded_by: string | null;
+            uploaded_by_name: string;
+            /** Format: date-time */
+            uploaded_at: string;
+            /** @description Serves the file as stored, for an hour. For a viewer that draws it (pdf.js, an image), never for loading it as a page. */
+            url: string;
+            /** @description The same file saved under its name, for an hour. */
+            download_url: string;
+        };
+        MinutesFileStateDto: {
+            file: components["schemas"]["MinutesFileDto"] | null;
+            /** @description Whether the reader may upload, replace or remove it: whoever may edit the minutes. */
+            can_manage: boolean;
+            /** @description Whether the reader may remove it: whoever may edit the minutes, or the member who uploaded it. */
+            can_remove: boolean;
+        };
+        MinutesFileUploadDto: {
+            /** @description The file’s own name. Its extension must be one Documents takes. */
+            filename: string;
+            /** @description The file’s type, one Documents takes. */
+            content_type: string;
+            /** @description The file’s size in bytes. */
+            size_bytes: number;
+        };
+        MinutesFileUploadUrlDto: {
+            /** @description PUT the file’s bytes here, with its content type. */
+            upload_url: string;
+            /** @description Send it back once the upload finishes. */
+            storage_path: string;
+        };
+        ConfirmMinutesFileDto: {
+            /** @description The file’s own name. Its extension must be one Documents takes. */
+            filename: string;
+            /** @description The file’s type, one Documents takes. */
+            content_type: string;
+            /** @description The file’s size in bytes. */
+            size_bytes: number;
+            /** @description The `storage_path` the upload URL came with. */
+            storage_path: string;
         };
         MinutesRequestStateDto: {
             /** Format: uuid */
@@ -34669,6 +34769,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeetingRecorderAvailabilityDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingMinutesFileController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinutesFileStateDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingMinutesFileController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingMinutesFileController_uploadUrl_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MinutesFileUploadDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinutesFileUploadUrlDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingMinutesFileController_uploaded_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmMinutesFileDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinutesFileStateDto"];
                 };
             };
             /** @description Error */

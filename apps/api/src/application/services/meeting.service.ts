@@ -105,6 +105,15 @@ export type PostedMinutesListener = (
  */
 export type MinutesLinkedListener = (meeting: Meeting) => Promise<void>;
 
+/**
+ * What a feature does once minutes are deleted: what the database's cascade
+ * can't reach, such as a stored file (uploaded minutes, #6313).
+ */
+export type MinutesDeletedListener = (deleted: {
+  chapterId: string;
+  meetingId: string;
+}) => Promise<void>;
+
 /** The most minutes the list reads; a chapter meets about weekly. */
 const MEETING_LIST_LIMIT = 500;
 
@@ -193,6 +202,7 @@ export class MeetingService {
   private readonly logger = new Logger(MeetingService.name);
   private readonly postedListeners: PostedMinutesListener[] = [];
   private readonly linkedListeners: MinutesLinkedListener[] = [];
+  private readonly deletedListeners: MinutesDeletedListener[] = [];
 
   constructor(
     @Inject(MEETING_REPOSITORY)
@@ -223,6 +233,32 @@ export class MeetingService {
    */
   onMinutesLinked(listener: MinutesLinkedListener): void {
     this.linkedListeners.push(listener);
+  }
+
+  /**
+   * Runs `listener` after minutes are deleted. Like the others, a failure is
+   * reported and never fails the delete, which has already happened.
+   */
+  onMinutesDeleted(listener: MinutesDeletedListener): void {
+    this.deletedListeners.push(listener);
+  }
+
+  private async tellDeletedListeners(
+    chapterId: string,
+    meetingId: string,
+  ): Promise<void> {
+    for (const listener of this.deletedListeners) {
+      try {
+        await listener({ chapterId, meetingId });
+      } catch (error) {
+        reportCaughtFailure(this.logger, {
+          level: 'warning',
+          site: 'meeting-deleted-listener',
+          message: `a follow-up to deleting minutes ${meetingId} failed`,
+          error,
+        });
+      }
+    }
   }
 
   private async tellPostedListeners(
@@ -883,15 +919,14 @@ export class MeetingService {
       }
       const ownDraft =
         meeting.status === 'draft' && meeting.created_by === userId;
-      if (ownDraft) {
-        await this.meetingRepo.delete(chapterId, id);
-        return;
+      if (!ownDraft) {
+        throw new ForbiddenException(
+          'Only someone who can delete minutes can delete these.',
+        );
       }
-      throw new ForbiddenException(
-        'Only someone who can delete minutes can delete these.',
-      );
     }
     await this.meetingRepo.delete(chapterId, id);
+    await this.tellDeletedListeners(chapterId, id);
   }
 
   async getTemplate(chapterId: string): Promise<MeetingSectionKey[]> {

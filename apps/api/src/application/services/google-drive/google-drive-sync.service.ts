@@ -34,7 +34,7 @@ import type {
 import type { ChapterDriveConnection } from '#domain/entities/chapter-drive-connection.entity';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import { listNoWiderThan } from '#domain/utils/document-access';
-import { DOCUMENTS_BUCKET } from '../chapter-document.service';
+import { DOCUMENTS_BUCKET } from '#domain/constants/storage';
 import { chapterUploadKey } from '../chapter-upload';
 import { toReportableError } from '../../../infrastructure/observability/reportable-error';
 
