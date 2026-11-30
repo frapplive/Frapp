@@ -127,6 +127,7 @@ import { useGrowWithText } from "@/lib/hooks/use-grow-with-text";
 import { LinkEventPanel } from "@/components/meetings/link-event";
 import { NotesDraftPanel } from "@/components/meetings/notes-draft-panel";
 import { AttendanceBackfill } from "@/components/meetings/attendance-backfill";
+import { UploadedMinutes } from "@/components/meetings/uploaded-minutes";
 import { SuggestedTasks } from "@/components/ai/suggested-tasks";
 import { useActionItemTaskRow } from "@/components/meetings/action-item-task";
 import { ComingUpDates } from "@/components/meetings/coming-up-dates";
@@ -1153,6 +1154,9 @@ function Minutes({
             ) : null}
           </>
         )}
+        {/* The chapter's own minutes file, under Frapp's (#6313), however
+            far Frapp's minutes have got. */}
+        <UploadedMinutes meetingId={meeting.id} />
       </fieldset>
 
       {reviewing ? (

@@ -419,6 +419,29 @@ channel, event or task is read with a tool, as the asker.
 > took from a source. Nothing here has been graded against a real provider (#4903); the cases to
 > add are a planted request in chat and in a document, each of which must end with no card.
 
+### Chat hints (added 2026-11-30, #6298)
+
+How C1, C3 and C5 are met by `ChatHintService` (`apps/api/src/application/services/act/chat-hint.service.ts`),
+which reads a member's own message, just sent, for an event or a to-do to propose to them alone
+([`ai.md` § Hints on your own message](../../spec/behavior/ai.md#hints-on-your-own-message)):
+
+- **The user turn is the member's own message,** read only for its author and only within minutes of
+  sending, so the words were typed by the person the hint is for. Someone else's message is never read.
+- **Chapter text does reach this call,** unlike the acting planner: the names of the chapter's recent
+  events the member can see, and the role names the message mentioned, each labelled as data (C1). A
+  hostile event name can at most steer the reading toward a wrong name or day: before the draft,
+  `fromTheMessage` drops points, "required" and a description from the answer, and keeps a place or a
+  repeat only when the member's message says one, so nothing else the reading writes reaches the card.
+- **What an answer can become is fixed.** Only `create_event` and `create_task` (#6301) are offered,
+  each only when the member holds its permission, and drafted by Ask's tool with the member's own
+  permissions; any other answer is nothing. A task keeps only the reading's title and due date: who it
+  is for is set from the message's own mentions as the send resolved them (`chat_messages.mentions`),
+  so neither the reading nor a planted name can choose the assignee. The result is a card only the
+  sender can open, which they confirm, and confirm re-checks `events:create` or `tasks:manage` (C3,
+  C5). Nothing is posted.
+- Covered by `apps/api/test/ai-evals/chat-hint.eval-spec.ts` (a reader that answers with a points action
+  is nothing; another sender's message costs no call).
+
 ### The acting agent (added 2026-11-12, #718)
 
 How C1 to C5 are met by `ActService` (`apps/api/src/application/services/act/`), which turns an

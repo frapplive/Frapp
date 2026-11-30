@@ -48,8 +48,7 @@ import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
  */
 const SCHEDULED_TITLE = "Scheduled messages";
 const SCHEDULED_EMPTY = "Nothing scheduled here.";
-const SCHEDULED_NOTE =
-  "Only you see these. Each posts as you at its time.";
+const SCHEDULED_NOTE = "Only you see these. Each posts as you at its time.";
 
 export const ScheduledMessagesSheet = forwardRef<
   BottomSheetModal,

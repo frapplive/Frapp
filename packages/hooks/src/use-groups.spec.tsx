@@ -14,7 +14,7 @@ describe("useChapterMajors (#5778)", () => {
   it("offers the majors someone has, and no other kind of group", async () => {
     const GET = vi.fn().mockResolvedValue({
       data: [
-        group("g-1", "Third floor", "manual", ["u1"]),
+        group("g-1", "Beta", "pledge_class", ["u2"]),
         group("g-2", "Alpha", "pledge_class", ["u1"]),
         group("g-3", "Class of 2027", "class_year", ["u1"]),
         group("g-4", "Mechanical Engineering", "major", ["u1", "u2"]),

@@ -122,9 +122,9 @@ describe("searchDateLabel", () => {
         from: "2026-11-01",
         to: "2026-11-05",
       }),
-    ).toBe("2026-11-01 to 2026-11-05");
+    ).toBe("Nov 1, 2026 to Nov 5, 2026");
     expect(searchDateLabel({ preset: "custom", to: "2026-11-05" })).toBe(
-      "Until 2026-11-05",
+      "Until Nov 5, 2026",
     );
     // Backwards ends are named in the order they are searched.
     expect(
@@ -133,7 +133,7 @@ describe("searchDateLabel", () => {
         from: "2026-11-09",
         to: "2026-11-01",
       }),
-    ).toBe("2026-11-01 to 2026-11-09");
+    ).toBe("Nov 1, 2026 to Nov 9, 2026");
   });
 });
 

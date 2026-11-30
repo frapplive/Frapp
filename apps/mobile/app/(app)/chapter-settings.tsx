@@ -110,11 +110,11 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * Then the rest:
  *
  * - **Chat**: New channel.
- * - **People**: Roles and groups, the chapter's tiers and their roles, then
- *   its groups (`app/(app)/chapter-roles.tsx`); Pledge class
+ * - **People**: Roles, the chapter's tiers and their roles
+ *   (`app/(app)/chapter-roles.tsx`); Pledge class
  *   (`pledge-classes.tsx`) and Member fields (`member-fields.tsx`), each
- *   with web's page's rows (#6029). Adding a role sits in its tier on Roles
- *   and groups, as on web, so New role is no longer a row here.
+ *   with web's page's rows (#6029). Adding a role sits in its tier on Roles,
+ *   as on web, so New role is no longer a row here.
  *
  * - **Modules** (#6030): a row per module, in web's rail order, each pushing
  *   the module's screen (`app/(app)/module-settings.tsx`) with web's module
@@ -590,7 +590,7 @@ function ChatSection({ searching }: { searching: boolean }) {
 
 const NEW_CHANNEL_MODE: ChannelFormMode = { kind: "create", categoryId: null };
 
-/** "1 role", "12 roles": the Roles and groups row's value. */
+/** "1 role", "12 roles": the Roles row's value. */
 function roleCountLabel(count: number): string {
   return count === 1 ? "1 role" : `${count} roles`;
 }
@@ -602,7 +602,7 @@ function fieldCountLabel(count: number): string {
 }
 
 /**
- * People (#6029), in web's rail order: Roles and groups, Pledge class (titled
+ * People (#6029), in web's rail order: Roles, Pledge class (titled
  * with the chapter's own word) and Member fields, each a pushed page with
  * its count, each shown only to whoever web's tab shows to.
  */
@@ -611,7 +611,7 @@ function PeopleSection({
   pledgeClasses,
   memberFields,
 }: {
-  /** Roles are read for a roles manager or config viewer, not a groups-only one. */
+  /** Roles are read for a roles manager or config viewer. */
   canSeeRoles: boolean;
   pledgeClasses: boolean;
   memberFields: boolean;
@@ -632,7 +632,7 @@ function PeopleSection({
           leading={<ShieldGlyph color={glyphColor} />}
           label={PEOPLE_SETTINGS_COPY.pageTitle}
           value={roleCount === undefined ? null : roleCountLabel(roleCount)}
-          accessibilityHint="Opens the chapter's tiers, roles and groups."
+          accessibilityHint="Opens the chapter's tiers and roles."
           onPress={() => router.push("/chapter-roles")}
         />
         {pledgeClasses ? <PledgeClassRow glyphColor={glyphColor} /> : null}

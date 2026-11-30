@@ -3,10 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, StyleSheet, Text, View } from "react-native";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
+  ownServiceStats,
+  ownServiceTotals,
   useActiveChapterId,
   useCurrentUser,
   usePermissionList,
   useServiceEntries,
+  useSemesters,
+  useServiceSemesterStart,
   useViewerUserId,
 } from "@repo/hooks";
 import { can, statusLabel } from "@repo/validation";
@@ -23,23 +27,25 @@ import { ErrorState, SkeletonRegion } from "@/components/state-block";
 import {
   selectServiceEntryRows,
   serviceStatusHue,
-  summarizeServiceEntries,
 } from "@/lib/more/service-hours";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { pageSurfaces } from "@/lib/surfaces";
 
 /**
- * Service hours: the member's approved total, their history, and the s20 "Log
- * service hours" sheet (`components/service-hours/log-hours-sheet.tsx`).
+ * Service hours: the member's approved hours this semester and all time with
+ * what is pending beside them, their history, and the s20 "Log service hours"
+ * sheet (`components/service-hours/log-hours-sheet.tsx`). The three stats are
+ * web's Service hours panel's, from one shared model (`ownServiceStats`,
+ * #5579), so the same entries read the same on both apps.
  *
  * The list is the member's own history: `GET /v1/service-entries` pins a
  * non-admin's read to their own id server-side, so no client-side filter makes
  * that true and none pretends to.
  *
- * Drawn like its sibling "my numbers" screens, s10 Study and s11 Dues: a
- * sentence-case caption over a display-role figure, with a status chip on the
- * caption row, then the board's unboxed history rows (`HistoryRow`). The board
- * never drew this screen, so the siblings are the reference.
+ * Drawn like its sibling "my numbers" screens, s10 Study and s11 Dues: each
+ * stat a sentence-case caption over its figure, in one edged card, then the
+ * board's unboxed history rows (`HistoryRow`). The board never drew this
+ * screen, so the siblings are the reference.
  */
 export default function ServiceHoursScreen() {
   const canLog = can("service:log", usePermissionList());
@@ -66,14 +72,34 @@ export default function ServiceHoursScreen() {
   });
   // The pull skips the entries while they wait on the id, as the read
   // itself does: unscoped, it is the chapter-wide list above.
-  const refresh = useRefetchAll([viewerQuery, entriesQuery]);
+  // This semester's first day (`useServiceSemesterStart` reads the same
+  // archives), so a pull retries "This semester" after a failed read too.
+  const semestersQuery = useSemesters();
+  const refresh = useRefetchAll([viewerQuery, entriesQuery, semestersQuery]);
 
   const rows = useMemo(
     () => selectServiceEntryRows(entriesQuery.data),
     [entriesQuery.data],
   );
-  const summary = useMemo(() => summarizeServiceEntries(rows), [rows]);
-  const hasEntries = entriesQuery.isSuccess;
+  const semester = useServiceSemesterStart();
+  const stats = useMemo(
+    () =>
+      ownServiceStats(
+        ownServiceTotals(
+          rows.map((row) => ({
+            status: row.status,
+            date: row.date,
+            duration_minutes: row.durationMinutes,
+          })),
+          semester.start,
+        ),
+        // Only stated once the entries are in hand: `rows` is empty while
+        // the read is pending or failed, and a "0" then would be a lie to a
+        // member with hours banked.
+        { ready: entriesQuery.isSuccess, semesterUnreadable: semester.isError },
+      ),
+    [rows, semester.start, semester.isError, entriesQuery.isSuccess],
+  );
 
   // The clock the sheet's date chips read. Re-read each time the sheet opens,
   // and when the app comes back to the foreground: a tab screen is never
@@ -169,30 +195,23 @@ export default function ServiceHoursScreen() {
         canLog ? { label: "Log service hours", onPress: openSheet } : undefined
       }
     >
-      {/* Only stated once the entries are actually in hand. `summary` derives
-          from `rows`, which is empty while the query is pending or errored — so
-          rendering it unconditionally would headline "0" to a member with
-          hours banked. */}
       <View style={styles.summaryCard}>
-        <View style={styles.summaryLabelRow}>
-          <Text style={styles.summaryLabel}>Approved hours</Text>
-          {hasEntries && summary.pendingCount > 0 ? (
-            <StatusChip
-              label={`${summary.pendingCount} pending`}
-              hue={tokens.color.semantic.warning}
-            />
-          ) : null}
-        </View>
-        <Text
-          style={styles.summaryValue}
-          accessibilityLabel={
-            hasEntries
-              ? `${summary.approvedHours} approved hours`
-              : "Approved hours not available yet"
-          }
-        >
-          {hasEntries ? summary.approvedHours : "—"}
-        </Text>
+        {stats.map((stat) => (
+          <View
+            key={stat.label}
+            style={styles.stat}
+            accessible
+            accessibilityLabel={stat.spoken}
+          >
+            <Text style={styles.statLabel}>{stat.label}</Text>
+            <Text style={styles.statValue} numberOfLines={1}>
+              {stat.value ?? "–"}
+            </Text>
+            <Text style={styles.statDetail} numberOfLines={1}>
+              {stat.detail ?? " "}
+            </Text>
+          </View>
+        ))}
       </View>
 
       <SectionHeader>History</SectionHeader>
@@ -217,27 +236,33 @@ function createStyles(tokens: SignetTokens) {
   const surfaces = pageSurfaces(tokens);
   return StyleSheet.create({
     summaryCard: {
+      flexDirection: "row",
+      gap: tokens.spacing.md,
       borderRadius: tokens.radius.cardLarge,
       borderWidth: 1,
       borderColor: tokens.color.border.hairline,
       backgroundColor: surfaces.card,
       padding: tokens.spacing.lg,
     },
-    summaryLabelRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: tokens.spacing.sm,
-    },
-    summaryLabel: {
+    stat: {
       flex: 1,
+      minWidth: 0,
+      gap: tokens.spacing.xs,
+    },
+    statLabel: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
     },
-    summaryValue: {
-      ...typeRole(tokens.typography.role.display),
-      letterSpacing: -0.8,
+    // Title, not headline: three across a 375pt phone leave each figure about
+    // 95pt, and "12h 30m" at the 24pt headline is about 101pt.
+    statValue: {
+      ...typeRole(tokens.typography.role.title),
       color: tokens.color.text.foreground,
-      marginTop: tokens.spacing.sm,
+      fontVariant: ["tabular-nums"],
+    },
+    statDetail: {
+      ...typeRole(tokens.typography.role.caption),
+      color: tokens.color.text.mutedForeground,
     },
   });
 }

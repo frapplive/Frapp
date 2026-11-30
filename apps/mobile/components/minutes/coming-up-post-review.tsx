@@ -21,6 +21,7 @@ import {
   SheetScrim,
   useSheetBackgroundStyle,
   useSheetVisit,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { selectionHaptic, successHaptic } from "@/lib/haptics";
@@ -92,6 +93,7 @@ function ReviewSheet({
   const { accent, accentOnPrimary } = useChapterBranding();
   const styles = createStyles(tokens);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const ref = useRef<BottomSheetModal>(null);
   const { onAnimate, markClosed, dismiss } = useSheetVisit(ref);
   const names = useMemberDisplayNames();
@@ -136,6 +138,7 @@ function ReviewSheet({
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}

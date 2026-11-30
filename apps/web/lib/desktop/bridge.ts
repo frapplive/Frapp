@@ -52,11 +52,43 @@ export const DESKTOP_FLOW_PARAM = "flow";
 export const DESKTOP_AUTH_ERROR_PARAM = "authError";
 
 /**
+ * The link scheme each desktop app answers to. There are two apps, as on the
+ * phone: Frapp opens production and Frapp Staging opens staging
+ * (`apps/desktop/src/shared/variant.ts`, which a test there holds to this
+ * table's values). Each claims only its own scheme, so with both installed a
+ * staging sign-in can't open the production app.
+ */
+export const DESKTOP_AUTH_SCHEMES = {
+  production: "frapp-desktop",
+  staging: "frapp-desktop-staging",
+} as const;
+
+const STAGING_WEB_HOST = "app.staging.frapp.live";
+
+/**
+ * The scheme of the desktop app that opens this web origin. The sign-in page
+ * runs on the origin the app loaded, so the host says which app started it.
+ * Anything but the staging host gets the production scheme: that is
+ * production itself, and a developer's local web app, which the unpackaged
+ * shell opens as the production variant.
+ */
+export function desktopAuthScheme(hostname: string): string {
+  return hostname === STAGING_WEB_HOST
+    ? DESKTOP_AUTH_SCHEMES.staging
+    : DESKTOP_AUTH_SCHEMES.production;
+}
+
+/** That app's name, for the page that sends the member back to it. */
+export function desktopAppName(hostname: string): string {
+  return hostname === STAGING_WEB_HOST ? "Frapp Staging" : "Frapp";
+}
+
+/**
  * The link that opens the desktop app to finish a sign-in, or `null` when the
  * page was reached without a code. Only the code, where to land and the flow
- * cross into the app; the shell accepts exactly this shape.
+ * cross into the app; the shell accepts exactly this shape, on its own scheme.
  */
-export function desktopAuthLink(params: URLSearchParams): string | null {
+export function desktopAuthLink(params: URLSearchParams, hostname: string): string | null {
   const code = params.get(DESKTOP_CODE_PARAM);
   if (!code) return null;
   const handedBack = new URLSearchParams({ code });
@@ -64,5 +96,5 @@ export function desktopAuthLink(params: URLSearchParams): string | null {
     const value = params.get(name);
     if (value) handedBack.set(name, value);
   }
-  return `frapp-desktop://auth/callback?${handedBack.toString()}`;
+  return `${desktopAuthScheme(hostname)}://auth/callback?${handedBack.toString()}`;
 }

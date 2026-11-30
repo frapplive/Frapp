@@ -40,6 +40,7 @@ import {
   assertUploadedPathUnder,
   assertUploadRequestAllowed,
   mintChapterUpload,
+  mintedUploadId,
 } from './chapter-upload';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import {
@@ -569,9 +570,7 @@ export class PhotoAlbumService {
     }
     const prefix = albumUploadPrefix(chapterId);
     for (const path of paths) {
-      const rest = path.startsWith(prefix) ? path.slice(prefix.length) : '';
-      const [uploadId, file, ...more] = rest.split('/');
-      if (!UUID.test(uploadId ?? '') || !file || more.length > 0) {
+      if (mintedUploadId(prefix, path) === null) {
         throw new BadRequestException(
           "storage_path must be a path from this chapter's album upload URLs",
         );

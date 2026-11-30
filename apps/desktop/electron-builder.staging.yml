@@ -1,0 +1,45 @@
+# Packaging for Frapp Staging, the desktop app that opens staging (ADR-29,
+# note of 2026-11-30; src/shared/variant.ts). Everything both apps share is in
+# electron-builder.base.yml. What is here is what lets the two install side by
+# side: the name, the id, the sign-in link and the file names.
+#
+# Package it with `npm run dist:staging`, which first builds the staging
+# variant (`build:staging`). That build is what makes the app inside open
+# staging; this file only names the package.
+# src/shared/variant.spec.ts holds this file, electron-builder.yml and the
+# variant table together.
+extends: ./electron-builder.base.yml
+
+appId: live.frapp.desktop.staging
+productName: Frapp Staging
+
+# The package's own name (`desktop`, from package.json) is what electron-builder
+# names two shared things after: the folder a one-click Windows install goes
+# into, and the folder downloaded updates wait in. Left alone, Frapp would
+# install over this app and the two would trade update files.
+extraMetadata:
+  name: frapp-staging
+
+# Only its own scheme, so a production sign-in never opens this app.
+protocols:
+  - name: Frapp Staging sign-in
+    schemes:
+      - frapp-desktop-staging
+
+# File names carry no space: the update route serves only names shaped like
+# `Frapp-...` with no space in them (`SERVED_FILE` in
+# scripts/ci/desktop-publish.mjs), and electron-builder's default names would
+# put the product name's space in.
+mac:
+  artifactName: Frapp-Staging-${version}-${arch}-mac.${ext}
+
+dmg:
+  title: Frapp Staging
+  artifactName: Frapp-Staging-${version}-${arch}.${ext}
+
+nsis:
+  artifactName: Frapp-Staging-Setup-${version}.${ext}
+
+linux:
+  executableName: frapp-staging
+  artifactName: Frapp-Staging-${version}.${ext}

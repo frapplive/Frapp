@@ -32,6 +32,7 @@ import { DevLogController } from '../controllers/dev-log.controller';
 import { InviteController } from '../controllers/invite.controller';
 import { InviteDetailsController } from '../controllers/invite-details.controller';
 import { ActController } from '../controllers/act.controller';
+import { ChatHintController } from '../controllers/chat-hint.controller';
 import { EventController } from '../controllers/event.controller';
 import { AskController } from '../controllers/ask.controller';
 import { ChatCatchUpController } from '../controllers/chat-catch-up.controller';
@@ -1258,6 +1259,13 @@ describe('CustomThrottlerGuard', () => {
         10,
       ),
       route('POST /ai/act', ActController, ActController.prototype.act, 10),
+      route(
+        'POST /ai/chat-hints',
+        ChatHintController,
+        ChatHintController.prototype.hint,
+        20,
+        60 * 60_000,
+      ),
       route(
         'POST /ai/act/event-audience',
         ActController,

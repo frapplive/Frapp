@@ -64,7 +64,10 @@ type SheetProps = {
   onDismiss: () => void;
   directory: WhoDirectory;
   people: "loading" | "ready" | "error";
-  peopleNote?: { text: string; action?: { label: string; onPress: () => void } };
+  peopleNote?: {
+    text: string;
+    action?: { label: string; onPress: () => void };
+  };
   add: {
     label: (count: number) => string;
     limit: number;

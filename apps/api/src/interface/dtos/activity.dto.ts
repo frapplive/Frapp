@@ -1358,6 +1358,12 @@ export class StandingPointsDto implements StandingPoints {
   })
   rank: number | null;
 
+  @ApiProperty({
+    description:
+      'How many members share that place, the caller included: 1 when they hold it alone, 0 when they are not on the board (#5579).',
+  })
+  tied: number;
+
   @ApiProperty({ description: 'How many members the board ranks.' })
   ranked: number;
 

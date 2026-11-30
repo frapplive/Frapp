@@ -60,7 +60,7 @@ export type ChatLevelSource =
   | 'channel'
   /** The member's per-kind override. */
   | 'kind'
-  /** The member's chapter-wide chat level (#3840), "Mentions and DMs only". */
+  /** The member's chapter-wide chat level (#3840, #6372). */
   | 'chapter'
   /** Nobody chose: the officer's or the built-in channel default. */
   | 'default';
@@ -80,12 +80,17 @@ export type ChatLevelSource =
  * `system_audit` opt-in keeps reaching system messages posted into DMs (the
  * invite-accept notice, a DM poll's expiry), as it did before.
  *
- * **The chapter-wide row only ever lowers an ordinary channel's default**
- * (#3840). "Mentions and DMs only" means every channel acts as `mentions`,
- * while DMs, group DMs and the announcements channel (URGENT) keep notifying.
- * So it never reaches a DM or the announcements channel, and it never raises a
- * channel whose default is already quieter (`#chapter-audit`, an officer's
- * `off`, the `system_audit` kind's `off`).
+ * **The chapter-wide row** (#3840) speaks only for ordinary channels: it never
+ * reaches a DM, a group DM or the announcements channel, which already notify
+ * every message (the announcements channel at URGENT).
+ *
+ * - `mentions` ("Mentions and DMs only") only ever lowers: it never raises a
+ *   channel whose default is already quieter (an officer's `off`, the
+ *   `system_audit` kind's `off`).
+ * - `all` ("Every message", #6372) raises every ordinary channel to `all`,
+ *   above an officer's default, as a member's own choice outranks an
+ *   officer's (#2771). The kinds that are off by design (`system_audit`,
+ *   `imported`, `ask_answer`) stay off: they are not chat a member reads.
  */
 export function resolveLevel(
   channel: PushRuleChannel,
@@ -116,15 +121,26 @@ export function resolveLevelWithSource(
   }
   if (kindPref) return { level: kindPref.level, source: 'kind' };
   const chapterPref = preferences.find((p) => p.scope === 'chapter');
-  if (
-    chapterPref &&
-    !isAnnouncementChannel(channel) &&
-    LOUDNESS[chapterPref.level] < LOUDNESS[fallback]
-  ) {
-    return { level: chapterPref.level, source: 'chapter' };
+  if (chapterPref && !isAnnouncementChannel(channel)) {
+    const applies =
+      chapterPref.level === 'all'
+        ? !OFF_BY_DESIGN_KINDS.has(messageKind)
+        : LOUDNESS[chapterPref.level] < LOUDNESS[fallback];
+    if (applies) return { level: chapterPref.level, source: 'chapter' };
   }
   return { level: fallback, source: 'default' };
 }
+
+/**
+ * The kinds that are `off` whatever the channel says, so "Every message"
+ * (#6372) leaves them off too. `defaultLevelFor` says why each is off; a
+ * member's own kind row still opts in to `system_audit`.
+ */
+const OFF_BY_DESIGN_KINDS: ReadonlySet<string> = new Set([
+  'system_audit',
+  'imported',
+  'ask_answer',
+]);
 
 /** How much each level lets through, for comparing two of them. */
 const LOUDNESS: Record<ChatNotificationLevel, number> = {
@@ -138,9 +154,10 @@ const LOUDNESS: Record<ChatNotificationLevel, number> = {
  *
  * Kind first, then the channel:
  *
- * 1. `system_audit` and `imported` are `off` whatever the channel says. The
- *    owner's decision on #2771 left both as they were, so an officer's `all`
- *    on `#chapter-audit` does not start paging people with audit rows.
+ * 1. `system_audit`, `imported` and `ask_answer` (`OFF_BY_DESIGN_KINDS`) are
+ *    `off` whatever the channel says. The owner's decision on #2771 left the
+ *    first two as they were, so an officer's `all` on `#chapter-audit` does
+ *    not start paging people with audit rows; `ask_answer` is #4713.
  * 2. A DM or group DM is `all`. Its messages are addressed to its members, as
  *    Discord's and every messenger's DMs are, and it has no officer to choose
  *    otherwise. Until #2771 this came from a second push path in `ChatService`
@@ -155,16 +172,13 @@ export function defaultLevelFor(
   channel: PushRuleChannel,
   messageKind: string,
 ): ChatNotificationLevel {
-  if (messageKind === 'system_audit') return 'off';
-  // An imported archive message is history, not news. Unlike `system_audit`,
-  // whose `off` is a default a member can opt out of, this one is absolute —
-  // `decidePush` refuses the kind outright before any preference is consulted.
-  // The level is still stated here so anything reading a level directly agrees
-  // with the decision the chain makes.
-  if (messageKind === 'imported') return 'off';
-  // A Frapp Intelligence answer posted to the channel (#4713) is absolute the same
-  // way: it notifies nobody, whatever the channel or the member chose.
-  if (messageKind === 'ask_answer') return 'off';
+  // `system_audit` is a default a member can opt out of with a kind row.
+  // `imported` (archive history, not news) and `ask_answer` (a Frapp
+  // Intelligence answer posted to the channel, #4713) are absolute:
+  // `decidePush` refuses both outright before any preference is consulted.
+  // Their level is still stated here so anything reading a level directly
+  // agrees with the decision the chain makes.
+  if (OFF_BY_DESIGN_KINDS.has(messageKind)) return 'off';
   if (isDirectChannel(channel)) return 'all';
   if (channel.default_notification_level) {
     return channel.default_notification_level;

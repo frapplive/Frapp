@@ -41,10 +41,10 @@ describe("isSettingsTabVisible", () => {
     expect(isSettingsTabVisible("logs", ["*"])).toBe(true);
   });
 
-  // #4076: a chair who keeps groups current needs no chapter config. Groups
-  // share the Roles and groups tab since 2026-11-19, which opens for them.
-  it("shows Roles and groups to a groups:manage holder with nothing else", () => {
-    expect(isSettingsTabVisible("roles", ["groups:manage"])).toBe(true);
+  // Groups are gone (#6290), so `groups:manage` no longer opens Roles.
+  it("keeps Roles from a groups:manage holder with nothing else", () => {
+    expect(isSettingsTabVisible("roles", ["groups:manage"])).toBe(false);
+    expect(isSettingsTabVisible("roles", ["roles:manage"])).toBe(true);
     expect(isSettingsTabVisible("roles", ["*"])).toBe(true);
   });
 

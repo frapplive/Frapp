@@ -7,9 +7,9 @@ import {
   permissionLabel,
   roleColorOrNull,
   tierPositionsOf,
+  classYearLabel,
 } from "@repo/validation";
 import { matchesWordStarts, normalizeWords } from "./fuzzy-match";
-import type { ChapterGroup } from "./use-groups";
 import {
   assignsRole,
   isWildcardRole,
@@ -22,22 +22,17 @@ import {
 } from "./role-tiers";
 
 /*
- * What a member's profile offers under "+ Add" (Paul, 2026-11-19: roles and
- * groups are set from one place, and from the person, not only from the
- * role's or group's own page). One list on both apps: the roles under their
- * tiers, then the chapter's own groups, each a row the viewer ticks to give
- * or take away. Each tick saves at once.
+ * What a member's profile offers under "+ Add role" (Paul, 2026-11-19: roles
+ * are set from the person, not only from the role's own page). One list on
+ * both apps: the roles under their tiers, each a row the viewer ticks to give
+ * or take away. Each tick saves at once. Manual groups, once beside them,
+ * are gone (Paul, 2026-11-30, #6290): a role with no permissions does the
+ * same job.
  *
  * Roles follow the rank rules (`role-tiers.ts`, #4071) so a row the API
  * would refuse is shown, disabled, with the reason, rather than hidden: a
  * chair sees the officer roles exist and why they can't hand them out. The
  * API stays the authority, and a refusal it sends still lands as a toast.
- *
- * Groups grant nothing, so any `groups:manage` holder may tick any of the
- * chapter's own groups. A pledge class's, class year's or major's group follows the
- * member's own details and is never offered. A group a channel's access list
- * names also needs `channels:manage`; the client can't see which lists name
- * which groups, so that refusal comes back from the API.
  */
 
 /** Why a role row is shown but can't be ticked. */
@@ -48,7 +43,6 @@ export const ASSIGN_CAPTIONS = {
   outsideTiers: "Your role isn't in any tier",
   takesAwayAbove: "Would take away a base role ranked at or above yours",
   noRoles: "Your role can't give roles",
-  noGroups: "Your role can't change groups",
 } as const;
 
 /**
@@ -64,27 +58,15 @@ export function permissionNotHeldCaption(missing: readonly string[]): string {
 }
 
 /**
- * The words both apps use when a role or group change from a member goes
- * wrong, so the web card and the phone sheet say the same.
+ * The words both apps use when a role change from a member goes wrong, so
+ * the web card and the phone sheet say the same.
  */
 export const ASSIGN_COPY = {
   rolesFailed: "Couldn't save roles",
-  groupAddFailed: "Couldn't add to that group",
-  groupRemoveFailed: "Couldn't take out of that group",
 } as const;
 
-/** What an automatic group follows, said beside it on both apps. */
-export function groupFollowsLabel(
-  group: Pick<ChapterGroup, "kind">,
-): string | null {
-  if (group.kind === "pledge_class") return "Follows pledge class";
-  if (group.kind === "class_year") return "Follows graduation year";
-  if (group.kind === "major") return "Follows major";
-  return null;
-}
-
 export type AssignmentRow = {
-  kind: "role" | "group";
+  kind: "role";
   id: string;
   name: string;
   /** A paintable color (`roleColorOrNull`), or `null` for none. */
@@ -102,7 +84,7 @@ export type AssignmentRow = {
 };
 
 export type AssignmentSection = {
-  /** Stable key: `base`, a tier id, `outside`, or `groups`. */
+  /** Stable key: `base`, a tier id, or `outside`. */
   key: string;
   title: string;
   rows: AssignmentRow[];
@@ -111,13 +93,11 @@ export type AssignmentSection = {
 export type AssignmentInputs = {
   roles: readonly TieredRole[];
   tiers: readonly TierRow[];
-  groups: readonly ChapterGroup[];
   reach: Reach;
   canManageRoles: boolean;
-  canManageGroups: boolean;
   /** The member's role ids now. */
   heldRoleIds: readonly string[];
-  /** The member's `users.id`, which group membership is keyed by. */
+  /** The member's `users.id`, which the rank rules place them by. */
   userId: string;
   /** The chapter's plural word for roles outside the tiers' heading. */
   outsideTitle?: string;
@@ -170,7 +150,7 @@ function standingOf(inputs: {
  * The "+ Add" list for one member: their base role first (New Member,
  * Actives, Alumni, one of which an officer gives each member; Paul,
  * 2026-11-21), then a section per tier (highest first) with its other roles,
- * then roles outside the tiers, then the chapter's own groups. The Everyone
+ * then roles outside the tiers. The Everyone
  * role, which every member holds, is never a row. Sections a search empties
  * are left out.
  */
@@ -252,19 +232,6 @@ export function memberAssignmentSections(
     });
   }
 
-  const groupRows = inputs.groups
-    .filter((group) => group.kind === "manual" && matches(group.name))
-    .map<AssignmentRow>((group) => ({
-      kind: "group",
-      id: group.id,
-      name: group.name,
-      color: roleColorOrNull(group.color),
-      held: group.member_ids.includes(inputs.userId),
-      disabledReason: inputs.canManageGroups ? null : ASSIGN_CAPTIONS.noGroups,
-    }));
-  if (groupRows.length > 0) {
-    sections.push({ key: "groups", title: "Groups", rows: groupRows });
-  }
   return sections;
 }
 
@@ -310,39 +277,49 @@ export function matchesRoleFilter(
   return heldRoleIds.includes(roleFilter);
 }
 
-/** A chip on the profile: a role or group the member has. */
+/**
+ * A chip on the profile: a role the member has, or one of the facts the
+ * About row shows (`memberAboutChips`).
+ */
 export type AssignmentChip = {
-  kind: "role" | "group";
+  kind: "role" | "about";
   id: string;
   name: string;
   color: string | null;
   /**
    * Whether the viewer can take it away from the chip itself: a role they
-   * may give, or one of the chapter's own groups they may change. A pledge
-   * class's, class year's or major's group never can.
+   * may give. An About chip never can; it changes with the member's details.
    */
   removable: boolean;
 };
 
 /**
- * The member's groups as chips, the chapter's own first, then the ones that
- * follow their pledge class and graduation year.
+ * The member's About row, under Roles on both apps' profile (Shawn,
+ * 2026-11-30, #6290): their pledge class, class year (with its standing,
+ * "Sophomores · Class of 2029") and major, read from their own details.
+ * These were the automatic groups' chips until Groups went; they show the
+ * same facts, apart from roles, under a name that isn't "Groups". A fact the
+ * member doesn't have is left out, so a member with none shows no row.
  */
-export function memberGroupChips(
-  groups: readonly ChapterGroup[],
-  userId: string,
-  canManageGroups: boolean,
+export function memberAboutChips(
+  details: {
+    pledgeClassName: string | null;
+    graduationYear: number | null;
+    major: string | null;
+  },
+  now: Date = new Date(),
 ): AssignmentChip[] {
-  const theirs = groups.filter((group) => group.member_ids.includes(userId));
-  const manual = theirs.filter((group) => group.kind === "manual");
-  const automatic = theirs.filter((group) => group.kind !== "manual");
-  return [...manual, ...automatic].map((group) => ({
-    kind: "group",
-    id: group.id,
-    name: group.name,
-    color: roleColorOrNull(group.color),
-    removable: canManageGroups && group.kind === "manual",
-  }));
+  const chips: AssignmentChip[] = [];
+  const about = (id: string, name: string) =>
+    chips.push({ kind: "about", id, name, color: null, removable: false });
+  const pledgeClass = details.pledgeClassName?.trim();
+  if (pledgeClass) about("pledge-class", pledgeClass);
+  if (details.graduationYear != null) {
+    about("class-year", classYearLabel(details.graduationYear, now));
+  }
+  const major = details.major?.replace(/\s+/g, " ").trim();
+  if (major) about("major", major);
+  return chips;
 }
 
 /**
@@ -379,7 +356,7 @@ export function memberRoleChips(inputs: {
 }
 
 /**
- * How many chips a profile's roles or groups row shows before it folds the
+ * How many chips a profile's Roles or About row shows before it folds the
  * rest behind "+N more" (Shawn, 2026-11-20, #5783: a member holding a
  * position, a floor, a tree and majors had a wall of chips). Discord's
  * profile lists every role; this keeps the top three, in rank order, and
@@ -400,7 +377,7 @@ export type ChipCut<T> = {
 };
 
 /**
- * The cut one roles or groups row makes, the same on web and phone. Chips
+ * The cut one Roles or About row makes, the same on web and phone. Chips
  * arrive in their order (`memberRoleChips` ranks them), so the first three
  * are the member's highest. A row that would fold away only one chip shows
  * it instead: "+1 more" takes about the room of the chip it hides.
@@ -429,12 +406,12 @@ export function cutChips<T>(
 
 /**
  * The toggle's accessible name on both apps: its visible words first, so a
- * voice-control "Tap Show less" still finds it, then which row it opens,
- * since the Roles and Groups rows can each show one ("+5 more roles").
+ * voice-control "Tap Show less" still finds it, then which row it opens
+ * ("+5 more roles").
  */
 export function chipToggleName(
   toggle: { label: string },
-  noun: "roles" | "groups",
+  noun: "roles",
 ): string {
   return `${toggle.label} ${noun}`;
 }

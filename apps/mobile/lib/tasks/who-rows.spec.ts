@@ -52,10 +52,9 @@ const directory = buildWhoDirectory({
     {
       id: "g-phil",
       name: "Philanthropy",
-      kind: "manual",
+      kind: "pledge_class",
       member_ids: ["u-sam", "u-old"],
     },
-    { id: "g-empty", name: "Formal planning", kind: "manual", member_ids: [] },
     {
       id: "g-auto",
       name: "Class of 2030",
@@ -107,7 +106,6 @@ describe("whoRows", () => {
       "Historian",
       `# ${GROUPS_HEADING}`,
       "Philanthropy",
-      "Formal planning",
     ]);
   });
 
@@ -137,7 +135,6 @@ describe("whoRows", () => {
       `# ${WHO_PICKER_COPY.rolesAndGroups}`,
       "President",
       "Philanthropy",
-      "Formal planning",
     ]);
     expect(
       labels(whoRows(directory, { ...base, tab: "sets", search: "sam" })),

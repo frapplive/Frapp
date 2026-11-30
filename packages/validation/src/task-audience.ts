@@ -95,6 +95,11 @@ export const TASK_AUDIENCE_COPY = {
   release: "Give it back",
   /** An officer hands an open task to one member. */
   assignToSomeone: "Assign to someone",
+  /** A posting's Who row, on both apps (#6302). */
+  whoCanClaim: "Who can claim",
+  /** A posting's Who picked as a copy each, which it can't be (#6302). */
+  postingTakesOne:
+    "Up for grabs is one task for one person. Pick Someone takes it, or one member.",
   /** Refused claim: another member got there first (the API's 409). */
   alreadyClaimed: "Someone already claimed this",
   /** Refused: the role, group or chapter has nobody in it to give it to. */
@@ -400,6 +405,36 @@ export function sameTaskWho(a: TaskWho | null, b: TaskWho | null): boolean {
     return `${picked.kind}:${target.kind}:${on}`;
   };
   return key(a) === key(b);
+}
+
+/**
+ * What a new answer to Who? does to a task up for grabs (#6302), on both
+ * apps: one person is handing it to them (`POST /v1/open-tasks/:id/assign`,
+ * as if they had claimed it); "Someone takes it" for a role, group, tier,
+ * the chapter or several people changes who may claim it (`claim_scope` on
+ * `PATCH /v1/open-tasks/:id`); a copy each is something a posting can't be,
+ * one task with one taker, so it is `each` for the caller to say so. Null
+ * for nobody picked, or the posting's own answer sent back unchanged.
+ */
+export type OpenTaskWhoEdit =
+  | { kind: "assign"; userId: string }
+  | { kind: "scope"; claimScope: TaskWhoOpenTaskFields }
+  | { kind: "each" };
+
+export function openTaskWhoEdit(
+  posting: TaskWhoOpenTaskSource,
+  who: TaskWho | null,
+): OpenTaskWhoEdit | null {
+  const picked = who ? normalizeTaskWho(who) : null;
+  // Unchanged first: a posting only one person may claim reads back as
+  // that person, and sending it back untouched must not hand it to them.
+  if (!picked || sameTaskWho(picked, taskWhoOf(posting))) return null;
+  if (picked.kind === "person") return { kind: "assign", userId: picked.userId };
+  if (picked.kind === "each") return { kind: "each" };
+  const request = taskWhoRequest(picked);
+  return request?.endpoint === "/v1/open-tasks"
+    ? { kind: "scope", claimScope: request.fields }
+    : null;
 }
 
 /** A task up for grabs, as `GET /v1/open-tasks` reads it. */

@@ -224,6 +224,19 @@ describe("the chapter-wide level (#3840)", () => {
       ).props.accessibilityState.selected,
     ).toBe(true);
   });
+
+  it('marks Every message "your default" when Chat messages raised it (#6372)', () => {
+    const tree = renderControl({ level: "all", fromChapterLevel: true });
+    press(
+      byLabel(tree, "Notifications: every message. Change notification level"),
+    );
+    expect(
+      byLabel(
+        tree,
+        "Every message (your default). Notify me whenever anyone posts here.",
+      ).props.accessibilityState.selected,
+    ).toBe(true);
+  });
 });
 
 describe("NotificationLevelControl", () => {

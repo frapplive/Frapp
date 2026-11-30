@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import * as Sentry from "@sentry/react-native";
+import { useAutoplayGifs } from "@repo/hooks";
 import { gifBoxSize, type MessageGif } from "@repo/chat-core/types";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-import { useReduceMotion } from "@/lib/use-reduce-motion";
 
 /**
  * A play or pause the native side refused. The call looks the view up by tag
@@ -30,10 +30,11 @@ const GIF_MAX = { width: 240, height: 180 };
  * platforms) from its disk cache after the first load. A long press opens the
  * row's actions, as on a photo.
  *
- * With Reduce Motion on (#4657) the GIF holds its first frame with a "GIF"
- * badge, and a tap plays it until the next tap, as iMessage and Slack do for
- * a member who asked for less motion. Turning the setting on while a GIF
- * plays stops it.
+ * It plays on sight whatever iOS Reduce Motion or Android Remove animations
+ * says, as Discord's "Automatically play GIFs" does (Winston, 2026-11-30).
+ * With Play GIFs automatically off (`useAutoplayGifs`, #4657) it holds its
+ * first frame with a "GIF" badge, and a tap plays it until the next tap, as
+ * iMessage and Slack do. Turning the switch off while a GIF plays stops it.
  */
 export function MessageGifImage({
   gif,
@@ -44,20 +45,20 @@ export function MessageGifImage({
 }) {
   const { tokens } = useFrappTheme();
   const size = gifBoxSize(gif, GIF_MAX);
-  const reduceMotion = useReduceMotion();
+  const still = !useAutoplayGifs();
   const [played, setPlayed] = useState(false);
-  // A tap's play lasts while Reduce Motion stays on: turned off and on
-  // again, the GIF starts still. Reset during render, not in an effect.
-  const [playedUnder, setPlayedUnder] = useState(reduceMotion);
-  if (playedUnder !== reduceMotion) {
-    setPlayedUnder(reduceMotion);
+  // A tap's play lasts while the switch stays off: turned on and off again,
+  // the GIF starts still. Reset during render, not in an effect.
+  const [playedUnder, setPlayedUnder] = useState(still);
+  if (playedUnder !== still) {
+    setPlayedUnder(still);
     if (played) setPlayed(false);
   }
-  const playing = !reduceMotion || played;
+  const playing = !still || played;
   const image = useRef<Image>(null);
   // The first render's state needs no call: expo-image applies `autoplay`
-  // when the image loads. Only a later change (a tap, or Reduce Motion
-  // switching) goes through the handle (FRAPP-MOBILE-14).
+  // when the image loads. Only a later change (a tap, or the switch
+  // flipping) goes through the handle (FRAPP-MOBILE-14).
   const applied = useRef(playing);
   useEffect(() => {
     if (applied.current === playing) return;
@@ -72,12 +73,12 @@ export function MessageGifImage({
   const label = gif.title ? `GIF: ${gif.title}` : "GIF";
   return (
     <Pressable
-      accessibilityRole={reduceMotion ? "button" : "image"}
+      accessibilityRole={still ? "button" : "image"}
       accessibilityLabel={label}
       accessibilityHint={
-        reduceMotion ? (played ? "Pauses the GIF" : "Plays the GIF") : undefined
+        still ? (played ? "Pauses the GIF" : "Plays the GIF") : undefined
       }
-      onPress={reduceMotion ? () => setPlayed((now) => !now) : undefined}
+      onPress={still ? () => setPlayed((now) => !now) : undefined}
       onLongPress={onLongPress}
       style={[
         styles.frame,
@@ -98,7 +99,7 @@ export function MessageGifImage({
         autoplay={playing}
         accessible={false}
       />
-      {reduceMotion && !played ? (
+      {still && !played ? (
         <View
           testID="message-gif-paused"
           pointerEvents="none"

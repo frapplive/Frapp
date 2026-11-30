@@ -13,7 +13,10 @@ import { cn } from "@/lib/utils";
  * first one the line names (`releaseNoteArea` in `@repo/validation`), and the
  * glyph is that place's silhouette from the shared nav set, so a Tasks change
  * wears the sidebar's Tasks shape. The phone draws the same card
- * (`apps/mobile/components/whats-new/release-note-change-card.tsx`).
+ * (`apps/mobile/components/whats-new/release-note-change-card.tsx`), and so
+ * does the landing's public changelog
+ * (`apps/landing/components/changelog/release-note-change-card.tsx`): a
+ * change to the card's shape changes all three.
  *
  * `fresh` sets the line in semibold with a "New:" for screen readers, the
  * mark an entry gives the lines its latest deploy brought. `showPlace` adds

@@ -128,7 +128,7 @@ export interface WhoMemberSource {
 export interface WhoGroupSource {
   id: string;
   name: string;
-  /** `manual`, or an automatic kind (a class year…). */
+  /** A pledge class, class year or major (`ChapterGroupDto.kind`). */
   kind?: string | null;
   member_ids: readonly string[];
 }
@@ -144,7 +144,7 @@ export const ROLES_HEADING = "Roles";
 export const GROUPS_HEADING = "Groups";
 /** The row at the top of the tree. */
 export const EVERYONE_IN_CHAPTER = TASK_AUDIENCE_COPY.everyoneIn("the chapter");
-/** A role or group nobody active holds, greyed. */
+/** A role nobody active holds, greyed. */
 export const NOBODY_YET = "Nobody yet";
 
 /** The words on the picker's controls, beside `TASK_AUDIENCE_COPY`'s. */
@@ -174,9 +174,9 @@ export const TIERS_FOLD_FROM = 12;
  * the roster stands in for the people, and roles count nobody. The Everyone
  * role is the chapter row, so it is left out of the roles; the Alumni role is
  * too, since alumni never get a task. A role or group keeps only its active
- * members, and an automatic group nobody is in is left out (the API's rule),
- * while an empty manual one shows, greyed, so it doesn't silently make
- * nothing.
+ * members, and a group nobody active is in is left out (the API's rule; the
+ * groups are pledge classes, class years and majors since manual groups went,
+ * #6290).
  */
 export function buildWhoDirectory(input: {
   members?: readonly WhoMemberSource[] | null;
@@ -291,7 +291,7 @@ export function buildWhoDirectory(input: {
     const memberIds = activeIds.filter((userId) =>
       group.member_ids.includes(userId),
     );
-    if (memberIds.length === 0 && group.kind && group.kind !== "manual") {
+    if (memberIds.length === 0) {
       return [];
     }
     const set: WhoSet = {

@@ -5,13 +5,16 @@ import {
   IsDateString,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   OPEN_TASK_SCOPES,
@@ -33,11 +36,58 @@ import type { AssertNever } from './drift-guard';
 const OPEN_TASK_STATUSES = ['open', 'claimed'] as const;
 
 /**
- * `POST /v1/open-tasks` (2026-11-18): a task up for grabs. The task's own
- * fields are a task's; who may claim it is `role_id`, `group_id` or
- * `user_ids`, at most one, or none for anyone in the chapter.
+ * Who may claim a posting: `role_id`, `group_id`, `tier_id` or `user_ids`,
+ * at most one, or none for anyone in the chapter. A new posting's body
+ * carries these; an edit sends them as `claim_scope`.
  */
-export class CreateOpenTaskDto {
+export class OpenTaskClaimScopeDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 ("Nobody holds that role yet").',
+  })
+  @IsOptional()
+  @IsUUID()
+  role_id?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Only this chapter group’s active members (a pledge class, class year or major) may claim it. An empty group is a 400.',
+  })
+  @IsOptional()
+  @IsUUID()
+  group_id?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Only the active members holding a role in this tier may claim it (#5473). A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400.',
+  })
+  @IsOptional()
+  @IsUUID()
+  tier_id?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    minItems: 1,
+    maxItems: TASK_PEOPLE_MAX,
+    description:
+      'Only these people may claim it. Each must be an active member of the chapter (alumni refused).',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(TASK_PEOPLE_MAX)
+  @IsUUID(undefined, { each: true })
+  user_ids?: string[];
+}
+
+/**
+ * `POST /v1/open-tasks` (2026-11-18): a task up for grabs. The task's own
+ * fields are a task's; who may claim it is {@link OpenTaskClaimScopeDto}'s.
+ */
+export class CreateOpenTaskDto extends OpenTaskClaimScopeDto {
   @ApiProperty({ maxLength: TASK_TITLE_MAX_LENGTH })
   @IsString()
   @MaxLength(TASK_TITLE_MAX_LENGTH)
@@ -92,53 +142,12 @@ export class CreateOpenTaskDto {
   @IsString({ each: true })
   @MaxLength(TASK_SUBTASK_TITLE_MAX_LENGTH, { each: true })
   subtasks?: string[];
-
-  @ApiPropertyOptional({
-    format: 'uuid',
-    description:
-      'Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 ("Nobody holds that role yet").',
-  })
-  @IsOptional()
-  @IsUUID()
-  role_id?: string;
-
-  @ApiPropertyOptional({
-    format: 'uuid',
-    description:
-      'Only this chapter group’s active members (manual, pledge class, class year or major) may claim it. An empty group is a 400.',
-  })
-  @IsOptional()
-  @IsUUID()
-  group_id?: string;
-
-  @ApiPropertyOptional({
-    format: 'uuid',
-    description:
-      'Only the active members holding a role in this tier may claim it (#5473). A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400.',
-  })
-  @IsOptional()
-  @IsUUID()
-  tier_id?: string;
-
-  @ApiPropertyOptional({
-    type: [String],
-    minItems: 1,
-    maxItems: TASK_PEOPLE_MAX,
-    description:
-      'Only these people may claim it. Each must be an active member of the chapter (alumni refused).',
-  })
-  @IsOptional()
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(TASK_PEOPLE_MAX)
-  @IsUUID(undefined, { each: true })
-  user_ids?: string[];
 }
 
 /**
  * `PATCH /v1/open-tasks/:id`: an officer's edit while it is open. Omitted
- * fields stay; `null` clears `description`, `due_at` and `point_reward`. Who
- * may claim it doesn't change here: delete the posting and post it again.
+ * fields stay; `null` clears `description`, `due_at` and `point_reward`.
+ * `claim_scope` changes who may claim it (#6302).
  */
 export class UpdateOpenTaskDto {
   @ApiPropertyOptional({ maxLength: TASK_TITLE_MAX_LENGTH })
@@ -196,6 +205,17 @@ export class UpdateOpenTaskDto {
   @IsString({ each: true })
   @MaxLength(TASK_SUBTASK_TITLE_MAX_LENGTH, { each: true })
   subtasks?: string[];
+
+  @ApiPropertyOptional({
+    type: () => OpenTaskClaimScopeDto,
+    description:
+      'Who may claim it from now on (#6302), checked as a new posting’s is; `{}` is anyone in the chapter. Members who may claim it now and couldn’t before, the editor aside, get the "Up for grabs" push.',
+  })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => OpenTaskClaimScopeDto)
+  claim_scope?: OpenTaskClaimScopeDto;
 }
 
 /** `POST /v1/open-tasks/:id/assign`. */

@@ -85,10 +85,10 @@ export interface IInterestFormRepository {
   removeLabel(formId: string, labelId: string): Promise<boolean>;
 
   /**
-   * The recruitment contacts Group from the Recruitment settings
-   * (`rush_settings.contacts_group_id`, #5973), or null for none.
+   * The recruitment contacts role from the Recruitment settings
+   * (`rush_settings.contacts_role_id`, #6293), or null for none.
    */
-  findContactsGroupId(chapterId: string): Promise<string | null>;
+  findContactsRoleId(chapterId: string): Promise<string | null>;
 
   findPlace(chapterId: string): Promise<InterestFormPlace>;
 

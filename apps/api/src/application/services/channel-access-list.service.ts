@@ -85,8 +85,8 @@ const LISTED_TYPES: ReadonlySet<ChannelType> = new Set([
  * hold (#3722), and the check every write of one goes through.
  *
  * The options are tiers first (highest first), then roles in the chapter's
- * role order, then groups (#4076): manual ones and pledge classes (class
- * years and majors never go on a list).
+ * role order, then pledge classes' groups (#4076; class years and majors
+ * never go on a list, and manual groups are gone, #6290).
  * The editor groups by `kind`.
  */
 @Injectable()
@@ -327,7 +327,7 @@ export class ChannelAccessListService {
         color: group.color ?? null,
         tier_id: null,
         user_ids: userIds,
-        hidden: group.kind !== 'manual' && userIds.length === 0,
+        hidden: userIds.length === 0,
       };
     });
     return [...tierOptions, ...roleOptions, ...groupOptions];

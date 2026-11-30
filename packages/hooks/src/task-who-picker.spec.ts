@@ -79,10 +79,9 @@ const directory = buildWhoDirectory({
     {
       id: "g-phil",
       name: "Philanthropy",
-      kind: "manual",
+      kind: "pledge_class",
       member_ids: ["u-sam", "u-old"],
     },
-    { id: "g-empty", name: "Formal planning", kind: "manual", member_ids: [] },
     {
       id: "g-auto",
       name: "Class of 2030",
@@ -95,7 +94,6 @@ const directory = buildWhoDirectory({
 const RECRUIT = directory.sets.get("recruit")!;
 const EMPTY_ROLE = directory.sets.get("empty")!;
 const PHIL = directory.sets.get("g-phil")!;
-const EMPTY_GROUP = directory.sets.get("g-empty")!;
 const CHAPTER: TaskWho = { kind: "each", target: { kind: "chapter" } };
 const ROLE: TaskWho = { kind: "each", target: { kind: "role", id: "recruit" } };
 
@@ -154,11 +152,8 @@ describe("buildWhoDirectory", () => {
     expect(EMPTY_ROLE.memberIds).toEqual([]);
   });
 
-  it("keeps an empty manual group, greyed, and drops an empty automatic one", () => {
-    expect(directory.groups.map((group) => group.id)).toEqual([
-      "g-phil",
-      "g-empty",
-    ]);
+  it("drops a group nobody active is in", () => {
+    expect(directory.groups.map((group) => group.id)).toEqual(["g-phil"]);
   });
 
   it("stands the roster in for the people while members are out", () => {
@@ -286,11 +281,10 @@ describe("ticking a role or group", () => {
     expect(toggleSet(ROLE, RECRUIT, "each", directory)).toBeNull();
   });
 
-  it("does nothing for a role or group nobody holds", () => {
+  it("does nothing for a role nobody holds", () => {
     const who: TaskWho = { kind: "person", userId: "u-sam" };
-    expect(toggleSet(who, EMPTY_GROUP, "each", directory)).toBe(who);
     expect(toggleSet(CHAPTER, EMPTY_ROLE, "each", directory)).toBe(CHAPTER);
-    expect(setTick(who, EMPTY_GROUP, directory)).toBe("none");
+    expect(setTick(who, EMPTY_ROLE, directory)).toBe("none");
   });
 });
 

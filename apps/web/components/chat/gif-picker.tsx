@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  useAutoplayGifs,
   useGifFavorites,
   useGifSearch,
   useToggleGifFavorite,
@@ -18,9 +19,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { compactControlClassName } from "@/components/shared/table-controls";
-import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
-import { GifFrame, REDUCED_MOTION } from "./message-gif";
+import { GifFrame } from "./message-gif";
 
 /**
  * The composer's GIF button and picker (#4631): Discord's layout, a "GIF"
@@ -137,7 +137,7 @@ export function GifPickerPanel({
   const favorites = useGifFavorites();
   const toggle = useToggleGifFavorite();
   const { toast } = useToast();
-  const reduceMotion = useMediaQuery(REDUCED_MOTION);
+  const autoplay = useAutoplayGifs();
   const viewport = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const {
@@ -269,7 +269,7 @@ export function GifPickerPanel({
             results={results}
             loading={isLoading}
             dimmed={onSearch && search.isSearching}
-            reduceMotion={reduceMotion}
+            autoplay={autoplay}
             isStarred={favorites.isStarred}
             onStar={star}
             onPick={onPick}
@@ -297,7 +297,7 @@ function GifGrid({
   results,
   loading,
   dimmed,
-  reduceMotion,
+  autoplay,
   isStarred,
   onStar,
   onPick,
@@ -305,7 +305,7 @@ function GifGrid({
   results: readonly GifResult[];
   loading: boolean;
   dimmed: boolean;
-  reduceMotion: boolean;
+  autoplay: boolean;
   isStarred: (id: string) => boolean;
   onStar: (gif: GifResult) => void;
   onPick: (gif: GifResult) => void;
@@ -349,7 +349,7 @@ function GifGrid({
                 <li key={gif.id}>
                   <GifTile
                     gif={gif}
-                    reduceMotion={reduceMotion}
+                    autoplay={autoplay}
                     starred={isStarred(gif.id)}
                     onStar={onStar}
                     onPick={onPick}
@@ -363,18 +363,19 @@ function GifGrid({
 }
 
 /**
- * One picker result. With reduced motion (#4657) it holds its first frame
- * and plays while hovered or focused, as a GIF in the thread does.
+ * One picker result. It plays on sight; with Play GIFs automatically off
+ * (#4657) it holds its first frame and plays while hovered or focused, as a
+ * GIF in the thread does.
  */
 function GifTile({
   gif,
-  reduceMotion,
+  autoplay,
   starred,
   onStar,
   onPick,
 }: {
   gif: GifResult;
-  reduceMotion: boolean;
+  autoplay: boolean;
   starred: boolean;
   onStar: (gif: GifResult) => void;
   onPick: (gif: GifResult) => void;
@@ -399,7 +400,7 @@ function GifTile({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
       >
-        {reduceMotion ? (
+        {!autoplay ? (
           <GifFrame
             url={gif.preview.url}
             width={Math.round(TILE_WIDTH)}

@@ -22,7 +22,7 @@ import { COUNCIL_HOME_COPY } from "@/components/councils/council-copy";
  *
  * Under that, the first two things its officers do, each opening where the
  * work is done: Invite delegates opens the Directory's own invite panel in
- * place, and Edit titles opens Roles and groups in Council settings, where
+ * place, and Edit titles opens Roles in Council settings, where
  * every seeded title renames. Each shows only to a role that can do it, so a
  * delegate's home is the council's identity alone. A Discord server's "Invite
  * your friends" and "Personalize your server" checklist, without the

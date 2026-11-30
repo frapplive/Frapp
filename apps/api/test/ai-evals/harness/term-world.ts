@@ -270,6 +270,35 @@ export function createTermWorld(
     permission_overrides: {},
     created_at: stamp,
   }));
+  // The committees are roles with no permissions, as a chapter makes them
+  // since Groups went (#6290): a role says who is on what.
+  const committeeOf = (entry: SyntheticMember): string[] =>
+    [
+      PHILANTHROPY_COMMITTEE.has(entry.id) ? 'Philanthropy committee' : null,
+      entry.socialCommittee ? 'Social committee' : null,
+    ].filter((name): name is string => name !== null);
+  const committeeNames = [...new Set(chapter.members.flatMap(committeeOf))];
+  roles.push(
+    ...committeeNames.map((name, index): Role => ({
+      id: roleId(name),
+      chapter_id: chapterId,
+      name,
+      system_key: null,
+      permissions: [],
+      is_system: false,
+      display_order: roleNames.length + index,
+      color: null,
+      mentionable: true,
+      self_assignable: false,
+      tier_id: null,
+      permission_overrides: {},
+      created_at: stamp,
+    })),
+  );
+  const roleIdsFor = (entry: SyntheticMember): string[] => [
+    roleId(entry.role),
+    ...committeeOf(entry).map(roleId),
+  ];
   const alumniRoleId = roleNames.includes('Alumni') ? roleId('Alumni') : null;
   // The tiers (#5853): every role of the chapter in its tier.
   const tierId = (name: string) => termId(`tier:${name}`);
@@ -329,7 +358,7 @@ export function createTermWorld(
     id: termId(`member:${entry.id}`),
     user_id: termId(entry.id),
     chapter_id: chapterId,
-    role_ids: [roleId(entry.role)],
+    role_ids: roleIdsFor(entry),
     custom_role_ids: [],
     has_completed_onboarding: true,
     dismissed_ops_nudges: [],
@@ -343,7 +372,7 @@ export function createTermWorld(
     id: termId(`member:${entry.id}`),
     user_id: termId(entry.id),
     chapter_id: chapterId,
-    role_ids: [roleId(entry.role)],
+    role_ids: roleIdsFor(entry),
     custom_role_ids: [],
     has_completed_onboarding: true,
     created_at: stamp,
@@ -390,39 +419,9 @@ export function createTermWorld(
     // The asker's own, as the invocation gives them. Nobody else asks.
     getEffectivePermissions: () => quietly(caller.permissions),
   };
-  const group = (name: string, ids: readonly string[]): ChapterGroupView => ({
-    id: termId(`group:${name}`),
-    chapter_id: chapterId,
-    kind: 'manual',
-    name,
-    color: null,
-    mentionable: true,
-    pledge_class_id: null,
-    class_year: null,
-    major_key: null,
-    created_at: stamp,
-    updated_at: stamp,
-    member_ids: ids.map(termId),
-  });
-  const onRoster = (id: string) =>
-    chapter.members.some((entry) => entry.id === id);
-  const groups = {
-    list: () =>
-      quietly(
-        [
-          group(
-            'Philanthropy committee',
-            [...PHILANTHROPY_COMMITTEE].filter(onRoster),
-          ),
-          group(
-            'Social committee',
-            chapter.members
-              .filter((entry) => entry.socialCommittee)
-              .map((entry) => entry.id),
-          ),
-        ].filter((entry) => entry.member_ids.length > 0),
-      ),
-  };
+  // Pledge classes, class years and majors are all a chapter's groups now
+  // (#6290), and the term chapter keeps none of them.
+  const groups = { list: () => quietly([] as ChapterGroupView[]) };
 
   // ------------------------------------------------------------ the tasks
   const taskRow = (task: TermTask): TaskView => {
@@ -584,6 +583,7 @@ export function createTermWorld(
           : new Date(termEvent.start).toISOString(),
         excuse_reason: null,
         marked_by: null,
+        checked_in_by: null,
         created_at: new Date(termEvent.start).toISOString(),
       }));
     },
@@ -782,6 +782,9 @@ export function createTermWorld(
           ? {
               total: pointsOf(asker),
               rank: rank < 0 ? null : rank + 1,
+              tied: own
+                ? board.filter((row) => row.total === own.total).length
+                : 0,
               ranked: board.length,
               goal: chapter.requirement.points,
             }

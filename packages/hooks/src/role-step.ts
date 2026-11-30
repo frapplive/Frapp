@@ -12,7 +12,7 @@ import { byDisplayOrder, type TieredRole } from "./role-tiers";
 export type RoleStepWrite = { id: string; display_order: number };
 
 /**
- * The list a role sits in, as Roles and groups draws it: its tier, or, when
+ * The list a role sits in, as Roles draws it: its tier, or, when
  * it has none or names a tier this chapter doesn't have, outside the tiers,
  * where the roles members pick themselves (Non-chapter business) are a list
  * of their own.

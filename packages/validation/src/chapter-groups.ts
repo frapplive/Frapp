@@ -3,9 +3,11 @@
  * kinds can open a channel. One copy for the API and both apps.
  */
 
-/** Every kind of group `GET /v1/groups` returns. */
+/**
+ * Every kind a `chapter_groups` row can hold: the groups Frapp keeps from
+ * member details. Manual groups were removed (#6290, 20261130163446).
+ */
 export const CHAPTER_GROUP_KINDS = [
-  "manual",
   "pledge_class",
   "class_year",
   "major",
@@ -17,12 +19,12 @@ export type ChapterGroupKind = (typeof CHAPTER_GROUP_KINDS)[number];
  * Whether a group of this kind can open a channel that lists it, or be what
  * a task is "From". A class year or a major can't: members set their own,
  * so a list naming one would let anyone in by changing theirs. Both are for
- * `@`-mentions and task audiences only (`can_read_chat_channel` in
- * `20261121173330_major_groups.sql` holds the same rule). A kind this build
- * doesn't know opens nothing.
+ * `@`-mentions and task audiences only. `can_read_chat_channel`
+ * (`20261130163446_remove_manual_group_schema.sql`) holds the same rule.
+ * A kind this build doesn't know opens nothing.
  */
 export function groupKindOpensChannels(kind: string): boolean {
-  return kind === "manual" || kind === "pledge_class";
+  return kind === "pledge_class";
 }
 
 /**
@@ -111,15 +113,15 @@ export function classStanding(
 }
 
 /**
- * A group's name as the Groups settings lists it: a class year with a
- * standing reads "Sophomores · Class of 2029"
- * (in 2026-27), anything else its own name.
+ * A graduation year as a member's profile shows it (#6290): "Class of 2029",
+ * led by its standing while it has one, "Sophomores · Class of 2029"
+ * (in 2026-27).
  */
-export function groupDisplayName(
-  group: { kind: string; name: string; class_year?: number | null },
+export function classYearLabel(
+  classYear: number,
   now: Date = new Date(),
 ): string {
-  if (group.kind !== "class_year") return group.name;
-  const standing = classStanding(group.class_year, now);
-  return standing ? `${standing} · ${group.name}` : group.name;
+  const standing = classStanding(classYear, now);
+  const name = `Class of ${classYear}`;
+  return standing ? `${standing} · ${name}` : name;
 }

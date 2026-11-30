@@ -5,7 +5,12 @@ import {
   markFilterValue,
 } from "./document-filter-rows";
 import { NO_MARK_FILTER } from "./document-library";
-import { ANY_FILTER, clearFilters, filtersOn } from "./filter-rows";
+import {
+  ANY_FILTER,
+  clearFilters,
+  filterValueLabel,
+  filtersOn,
+} from "./filter-rows";
 
 const noop = () => {};
 
@@ -78,6 +83,46 @@ describe("documentFilterRows (#5569)", () => {
       "Last 30 days",
     ]);
     expect(date(false).value).toBe(ANY_FILTER);
+  });
+
+  it("offers web's Custom range… and hands its pick to the screen (#6272)", () => {
+    const onChange = vi.fn();
+    const onPick = vi.fn();
+    const date = (label: string | null) =>
+      rows({
+        date: {
+          value: label ? "custom" : null,
+          semesterKnown: true,
+          onChange,
+          custom: { label, onPick },
+        },
+      }).find((row) => row.key === "date")!;
+
+    const unset = date(null);
+    expect(unset.options.map((o) => o.label)).toEqual([
+      "Any time",
+      "This semester",
+      "Last 30 days",
+      "Custom range…",
+    ]);
+    expect(unset.value).toBe(ANY_FILTER);
+    unset.onChange("custom");
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+
+    const set = date("Since Sep 1, 2026");
+    expect(set.value).toBe("custom");
+    expect(filterValueLabel(set)).toBe("Since Sep 1, 2026");
+    expect(filtersOn([set])).toHaveLength(1);
+    set.onChange(ANY_FILTER);
+    expect(onChange).toHaveBeenLastCalledWith(null);
+
+    // The phone leaves it out: presets only.
+    expect(
+      rows()
+        .find((row) => row.key === "date")!
+        .options.map((o) => o.value),
+    ).not.toContain("custom");
   });
 
   it("reads Pinned and Starred as one row, both on meaning either", () => {

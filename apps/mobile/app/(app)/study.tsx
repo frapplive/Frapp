@@ -68,7 +68,6 @@ import {
 } from "@/lib/study/session";
 import {
   findZone,
-  graceWindowCopy,
   selectActiveZones,
   selectZoneNames,
   type StudyZoneModel,
@@ -181,7 +180,7 @@ export default function StudyScreen() {
   );
   const zonesQuery = useGeofences();
   const sessionsQuery = useStudySessions();
-  // The week's goal (#1062): This week draws "of 6.0 hrs" and a meter when
+  // The week's goal (#1062): This week draws "of 6h" and a meter when
   // the chapter sets the member one. The minutes stay this screen's own, so a
   // failed read only drops the goal.
   const myGoals = useMyGoals();
@@ -519,7 +518,10 @@ export default function StudyScreen() {
           apply(null);
           return;
         }
-        const fix = await readForegroundFix("balanced", PROXIMITY_FIX_TIMEOUT_MS);
+        const fix = await readForegroundFix(
+          "balanced",
+          PROXIMITY_FIX_TIMEOUT_MS,
+        );
         const next = measureZones(zonesRef.current, fix);
         apply(next);
         if ([...next.values()].some((p) => p.inside)) {
@@ -546,7 +548,9 @@ export default function StudyScreen() {
    */
   useEffect(() => {
     if (!proximity || pickedByHandRef.current) return;
-    setSelectedZoneId((current) => bestZoneId(zones, proximity, current) ?? current);
+    setSelectedZoneId(
+      (current) => bestZoneId(zones, proximity, current) ?? current,
+    );
   }, [proximity, zones]);
 
   /**
@@ -837,9 +841,7 @@ export default function StudyScreen() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the timer belongs to the session it was started in
     if (!session) setFocusStartedAt(null);
   }, [session]);
-  const breakMinutes = breakMinutesFor(
-    activeZone?.pauseGraceMinutes ?? 5,
-  );
+  const breakMinutes = breakMinutesFor(activeZone?.pauseGraceMinutes ?? 5);
   const focusReading =
     focusStartedAt === null
       ? null
@@ -851,7 +853,11 @@ export default function StudyScreen() {
   const lastPhaseRef = useRef<string | null>(null);
   useEffect(() => {
     const key = focusPhase === null ? null : `${focusRound}:${focusPhase}`;
-    if (lastPhaseRef.current !== null && key !== null && key !== lastPhaseRef.current) {
+    if (
+      lastPhaseRef.current !== null &&
+      key !== null &&
+      key !== lastPhaseRef.current
+    ) {
       successHaptic();
     }
     lastPhaseRef.current = key;
@@ -1130,7 +1136,6 @@ export default function StudyScreen() {
             zoneName={activeZone?.name ?? "Study zone"}
             isPaused={paused}
             isReportingStale={reportingStale}
-            graceCopy={graceWindowCopy(activeZone)}
             isEnding={isEnding}
             notice={notice}
             failure={failure}
@@ -1161,7 +1166,6 @@ export default function StudyScreen() {
             canChooseZone={zones.length > 1}
             isStarting={isStarting}
             isBlocked={writeRefused}
-            graceCopy={graceWindowCopy(selectedZone)}
             notice={notice}
             failure={failure}
             onChooseZone={() => {

@@ -6,7 +6,11 @@ import type {
   TablesUpdate,
 } from '../database.types';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
-import { escapeFilterValue, omitColumns } from '../supabase.utils';
+import {
+  escapeFilterValue,
+  fetchCountedPages,
+  omitColumns,
+} from '../supabase.utils';
 import type {
   CreateChatReportInput,
   CreateChatReportResult,
@@ -151,24 +155,43 @@ export class SupabaseChatMessageReportRepository implements IChatMessageReportRe
     return data ? stripReportRow(data) : null;
   }
 
+  /**
+   * Paged: PostgREST caps a response at 1000 rows with no error, and the
+   * resolved statuses are a chapter's whole moderation history, so an unpaged
+   * read silently dropped the oldest reports past the cap. The route returns
+   * the whole list (the queue has no paging contract), so this reads every
+   * page. `id` breaks a `created_at` tie, so the order is total and a tied
+   * report neither repeats nor vanishes at a page boundary.
+   *
+   * Counted, as `SupabaseChatChannelRepository.findByChapterQuery` is, so a
+   * queue under one page stays one request with no empty page after. A read
+   * of several pages is offset paging, so a report resolved ahead of the
+   * window between two pages shifts it and one report is missed until the
+   * next load; the queue is a list an officer reloads.
+   */
   async findByChapterAndStatus(
     chapterId: string,
     status: ChatReportStatus,
     reviewerUserId: string,
     channelId?: string,
   ): Promise<ChatMessageReportView[]> {
-    let query = this.supabase
-      .from('chat_message_reports')
-      .select()
-      .eq('chapter_id', chapterId)
-      .eq('status', status)
-      .or(notAbout(reviewerUserId));
-    if (channelId) query = query.eq('channel_id', channelId);
-    const { data, error } = await query.order('created_at', {
-      ascending: false,
-    });
-    if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).map(stripReportRow);
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) => {
+        let query = this.supabase
+          .from('chat_message_reports')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .eq('chapter_id', chapterId)
+          .eq('status', status)
+          .or(notAbout(reviewerUserId));
+        if (channelId) query = query.eq('channel_id', channelId);
+        return query
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to);
+      },
+      { pageSize: 1000 },
+    );
+    return rows.map(stripReportRow);
   }
 
   /**

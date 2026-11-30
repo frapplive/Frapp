@@ -96,4 +96,7 @@ export const EMPTY_STATE_HUE = {
   messages: roleColor("periwinkle"),
   notifications: roleColor("orange"),
   search: roleColor("sky"),
+  // Documents opened on Minutes (#6281): rose, the hue Minutes wore while it
+  // was its own You row, so the place reads as minutes rather than files.
+  minutes: roleColor("rose"),
 } as const satisfies Record<string, RoleColorHex>;

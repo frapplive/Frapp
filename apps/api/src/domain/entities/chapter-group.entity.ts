@@ -10,8 +10,6 @@ export type { ChapterGroupKind };
  * permissions and sits in no tier. It can be `@`-mentioned and named in a
  * channel's who-can-see and who-can-post lists (`group:<id>`).
  *
- * - `manual`: an officer named it and picks its members
- *   (`chapter_group_members`).
  * - `pledge_class`: one per pledge class; its members are the members in it.
  * - `class_year`: one per graduation year a member of the chapter has; its
  *   members are the members graduating that year.
@@ -20,8 +18,10 @@ export type { ChapterGroupKind };
  *
  * An automatic group's name follows its class's or year's, and its members
  * follow the members' own data; only its color and ping switch are the
- * chapter's to change. Migrations `20261113040007_chapter_groups.sql` and
- * `20261121173330_major_groups.sql`.
+ * chapter's to change. Migrations `20261113040007_chapter_groups.sql`,
+ * `20261121173330_major_groups.sql` and
+ * `20261130163446_remove_manual_group_schema.sql` (manual groups removed,
+ * #6290).
  */
 
 export interface ChapterGroup {
@@ -64,17 +64,9 @@ export interface ChapterGroupMembership {
 /**
  * Whether a group of this kind can open a channel that lists it. A class year
  * or a major can't: members set their own, so they are for `@`-mentions and
- * task audiences only (`can_read_chat_channel` holds the same rule). The one
+ * task audiences only (`can_read_chat_channel` holds the same rule since 20261130163446). The one
  * copy is `@repo/validation`'s, which the apps read too.
  */
 export function groupKindOpensChannels(kind: ChapterGroupKind): boolean {
   return kindOpensChannels(kind);
-}
-
-/** A manual group's hand-picked member (`chapter_group_members`). */
-export interface ChapterGroupMember {
-  group_id: string;
-  chapter_id: string;
-  user_id: string;
-  created_at: string;
 }

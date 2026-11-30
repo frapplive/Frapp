@@ -1,19 +1,42 @@
 /**
- * Where the desktop app's releases are kept (#4843, ADR-29 decision 8): one
- * private Google Cloud Storage bucket in the production project, written by
- * the `Desktop release` workflow (`scripts/ci/desktop-publish.mjs`, which
- * names the same bucket and prefix) and read only through
- * `GET /v1/desktop/updates/:file`.
+ * Where the desktop apps' releases are kept (#4843, ADR-29 decision 8). There
+ * are two apps, Frapp and Frapp Staging (ADR-29, note of 2026-11-30), and
+ * each environment keeps its own app's releases in its own private Google
+ * Cloud Storage bucket, in its own project: the `Desktop release` workflow
+ * writes it (`scripts/ci/desktop-publish.mjs`, which names the same buckets
+ * and prefix) and it is read only through that environment's
+ * `GET /v1/desktop/updates/:file`. So the staging API can hand out nothing
+ * from production's bucket, and the reverse.
  */
-export const DESKTOP_RELEASES_BUCKET = 'frapp-live-downloads';
+export const DESKTOP_RELEASES_BUCKETS = {
+  production: 'frapp-live-downloads',
+  staging: 'frapp-live-downloads-staging',
+} as const;
+
+/**
+ * The bucket this deployment serves. Anything that isn't production reads
+ * staging's: a laptop or a CI runner has no Google identity, so it reaches
+ * neither bucket and the route answers 503 there, and the one name it must
+ * never hold is production's.
+ */
+export function desktopReleasesBucket(
+  environment: 'production' | 'staging' | 'local',
+): string {
+  return environment === 'production'
+    ? DESKTOP_RELEASES_BUCKETS.production
+    : DESKTOP_RELEASES_BUCKETS.staging;
+}
+
 export const DESKTOP_RELEASES_PREFIX = 'desktop';
 
 /** What an installed app reads to learn the newest version, per channel and OS. */
 const FEED = /^(latest|beta)(-mac)?\.yml$/;
 /**
- * A release's own files, as `apps/desktop/electron-builder.yml` names them:
+ * A release's own files, as the packaging files in `apps/desktop` name them:
  * `Frapp-Setup-0.2.0.exe`, `Frapp-0.2.0-universal.dmg` and
- * `Frapp-0.2.0-universal-mac.zip`. A release whose files are named otherwise
+ * `Frapp-0.2.0-universal-mac.zip`, and Frapp Staging's
+ * `Frapp-Staging-Setup-0.2.0.exe` and the like. A release whose files are
+ * named otherwise
  * is refused before it uploads (`SERVED_FILE` in
  * `scripts/ci/desktop-publish.mjs`, which a test holds equal to this).
  */

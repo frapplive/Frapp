@@ -60,7 +60,11 @@ import {
 import { assertSafeStoragePath } from '#domain/utils/storage-path';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { isObjectKeySegment, storedFilename } from '#domain/constants/storage';
+import {
+  DOCUMENTS_BUCKET,
+  isObjectKeySegment,
+  storedFilename,
+} from '#domain/constants/storage';
 
 import { ChapterDocumentTypeService } from './chapter-document-type.service';
 import {
@@ -74,8 +78,6 @@ import {
   assertUploadedPathUnder,
   mintChapterUpload,
 } from './chapter-upload';
-
-export const DOCUMENTS_BUCKET = 'documents';
 
 /** Ids one `GET /documents/previews` may sign (#4647). */
 const MAX_PREVIEW_IDS = 100;

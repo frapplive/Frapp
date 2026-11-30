@@ -198,6 +198,7 @@ vi.mock("@/components/sheet-scaffold", () => ({
   SheetScrim: () => null,
   useSheetBackgroundStyle: () => ({}),
   useSheetClose: () => data.sheetClose,
+  useSheetTopInset: () => 0,
   // Record leads where the phone can record; Start minutes otherwise.
   SheetPrimaryButton: (props: {
     label: string;
@@ -557,5 +558,28 @@ describe("New minutes", () => {
     expect(data.startButton?.disabled).toBeFalsy();
     await act(async () => data.startButton?.onPress());
     expect(data.start).toHaveBeenCalledWith({ meeting_type: "other" });
+  });
+});
+
+/**
+ * `canStart` (#6281): Documents' empty Minutes view offers New minutes only
+ * where the + would, so the button is never one that opens no sheet.
+ */
+describe("canStart", () => {
+  it("is true with the module on and meetings:record", () => {
+    render();
+    expect(latest.canStart).toBe(true);
+  });
+
+  it("is false without meetings:record", () => {
+    data.permissions = ["chapter_docs:upload"];
+    render();
+    expect(latest.canStart).toBe(false);
+  });
+
+  it("is false with the meetings module off, even for a recorder", () => {
+    data.meetingsOn = false;
+    render();
+    expect(latest.canStart).toBe(false);
   });
 });

@@ -93,8 +93,8 @@ export interface RushSettingsRow {
   bid_expiry_days: number;
   /** The role an accepted PNM's invite carries; null means the default. */
   new_member_role_id: string | null;
-  /** The recruitment contacts Group (#5973). */
-  contacts_group_id: string | null;
+  /** The recruitment contacts role (#6293; a Group until then, #5973). */
+  contacts_role_id: string | null;
   /** Where an interest-form submission's card is posted; null posts none. */
   card_channel_id: string | null;
   updated_at: string;
@@ -105,11 +105,11 @@ export interface RushSettingsPatch {
   stale_days?: number;
   bid_expiry_days?: number;
   new_member_role_id?: string | null;
-  contacts_group_id?: string | null;
+  contacts_role_id?: string | null;
   card_channel_id?: string | null;
 }
 
-/** A member of the contacts Group who can't open recruitment. */
+/** A member holding the contacts role who can't open recruitment. */
 export interface RushSettingsSkippedMember {
   user_id: string;
   display_name: string;
@@ -126,12 +126,20 @@ export interface RushSettings {
    * when it has no such tier or the tier holds no role.
    */
   default_new_member_role_id: string | null;
-  contacts_group_id: string | null;
   /**
-   * Members of the contacts Group who lack `rush:view`, and so are skipped
-   * when the Group is told. Empty with no Group.
+   * Retired with manual groups (#6293), kept for phone builds already in
+   * stores, which read it: always null.
    */
+  contacts_group_id: null;
+  /** Retired with `contacts_group_id`: always empty. */
   contacts_group_skipped: RushSettingsSkippedMember[];
+  /** The recruitment contacts role, or null for none. */
+  contacts_role_id: string | null;
+  /**
+   * Members holding the contacts role who lack `rush:view`, and so are
+   * skipped when the role is told. Empty with no role.
+   */
+  contacts_role_skipped: RushSettingsSkippedMember[];
   card_channel_id: string | null;
 }
 

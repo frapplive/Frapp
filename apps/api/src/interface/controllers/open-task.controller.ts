@@ -36,13 +36,14 @@ import {
 import {
   AssignOpenTaskDto,
   CreateOpenTaskDto,
+  OpenTaskClaimScopeDto,
   OpenTaskDto,
   UpdateOpenTaskDto,
 } from '../dtos/open-task.dto';
 import { SystemPermissions } from '#domain/constants/permissions';
 
-/** Who may claim a new posting, from the body's scope fields. */
-function targetOf(dto: CreateOpenTaskDto): TaskAudienceTarget {
+/** Who may claim a posting, from a body's scope fields. */
+function targetOf(dto: OpenTaskClaimScopeDto): TaskAudienceTarget {
   const given = [dto.role_id, dto.group_id, dto.tier_id, dto.user_ids].filter(
     (value) => value != null,
   );
@@ -138,6 +139,8 @@ export class OpenTaskController {
   @RequirePermissions(SystemPermissions.TASKS_MANAGE)
   @ApiOperation({
     summary: 'Edit a task up for grabs while it is open (409 once claimed)',
+    description:
+      'Its task fields, and who may claim it (`claim_scope`, #6302). Members who may claim it now and couldn’t before, the editor aside, get the "Up for grabs" push.',
   })
   @ApiOkResponse({ type: OpenTaskDto })
   async update(
@@ -146,7 +149,11 @@ export class OpenTaskController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateOpenTaskDto,
   ): Promise<OpenTaskDto> {
-    return this.openTasks.update(chapterId, id, userId, dto);
+    const { claim_scope, ...fields } = dto;
+    return this.openTasks.update(chapterId, id, userId, {
+      ...fields,
+      ...(claim_scope ? { target: targetOf(claim_scope) } : {}),
+    });
   }
 
   @Delete(':id')

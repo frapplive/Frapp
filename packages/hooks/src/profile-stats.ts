@@ -10,6 +10,7 @@
  * `reports:export`, its rows carry no `user_id`, and there is no denominator of
  * events a member owed. Two true numbers beat three with one invented.
  */
+import { formatMinutesRounded } from "@repo/formatting";
 import { can } from "@repo/validation";
 import { useCurrentChapter } from "./use-chapters";
 import { useActiveChapterId } from "./use-frapp-client";
@@ -59,12 +60,6 @@ export function sumApprovedServiceMinutes(data: unknown): number | null {
     }
   }
   return total;
-}
-
-/** Minutes to an hour count, e.g. `1110` → `"18.5"`; a whole hour drops the decimal. */
-export function formatServiceHours(minutes: number): string {
-  const hours = minutes / 60;
-  return Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
 }
 
 /** `2027` → `"'27"`, the form the reference draws. */
@@ -183,7 +178,7 @@ export function useMyProfileStats(
   const minutes = sumApprovedServiceMinutes(serviceQuery.data);
   return {
     points: selectPointsBalance(pointsQuery.data),
-    serviceHours: minutes === null ? null : formatServiceHours(minutes),
+    serviceHours: minutes === null ? null : formatMinutesRounded(minutes),
     serviceMinutes: minutes,
     hasChapter: !!chapterId,
     visible: !permissionsKnown || canView,

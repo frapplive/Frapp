@@ -73,6 +73,8 @@ export class SupabaseUserSettingsRepository implements IUserSettingsRepository {
       'custom_status_expires_at',
       // The Read receipts switch (#5519).
       'read_receipts',
+      // Play GIFs automatically.
+      'autoplay_gifs',
     ] as const) {
       if (data[key] !== undefined) {
         Object.assign(row, { [key]: data[key] });

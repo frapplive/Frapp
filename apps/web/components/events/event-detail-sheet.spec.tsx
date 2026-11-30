@@ -789,6 +789,7 @@ describe("EventDetailSheet for a live event, by role (#3855)", () => {
     // Mounted, the roster's `events:update` read 403s into "Your role can't
     // do this" on the member's sheet.
     expect(screen.queryByTestId("attendance-roster")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Take roll call" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit event" })).toBeNull();
     // Delete lives in the header's ⋯, which only an `events:delete`
     // holder gets.
@@ -961,6 +962,10 @@ describe("EventDetailSheet for a live event, by role (#3855)", () => {
 
     expect(screen.getByTestId("attendance-roster")).toBeInTheDocument();
     expect(screen.getByTestId("my-check-in")).toBeInTheDocument();
+    // `baseEvent` is long over: the roll call is still there (#6288).
+    expect(
+      screen.getByRole("button", { name: "Take roll call" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Edit event" }),
     ).toBeInTheDocument();
@@ -992,6 +997,10 @@ describe("EventDetailSheet for a live event, by role (#3855)", () => {
 
     expect(screen.getByTestId("attendance-roster")).toBeInTheDocument();
     const checkIn = screen.getByTestId("my-check-in");
+    // The roll call (#6288) sits where the check-in control does.
+    expect(
+      screen.getByRole("button", { name: "Take roll call" }),
+    ).toBeInTheDocument();
     const when = screen.getByText("When");
     expect(
       Boolean(

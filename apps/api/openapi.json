@@ -4851,7 +4851,7 @@
             "bearer": []
           }
         ],
-        "summary": "The caller's chapter-wide chat level: all (each channel at its default) or mentions (Mentions and DMs only)",
+        "summary": "The caller's chapter-wide chat level: every (Every message), all (each channel at its default) or mentions (Mentions and DMs only)",
         "tags": [
           "Chat"
         ]
@@ -9671,7 +9671,7 @@
     },
     "/v1/events/{eventId}/attendance/by-hand": {
       "post": {
-        "description": "Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark.",
+        "description": "Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark but the roll call's tick.",
         "operationId": "AttendanceController_markByHand_v1",
         "parameters": [
           {
@@ -9721,6 +9721,107 @@
           }
         ],
         "summary": "Mark members who were there, after the fact",
+        "tags": [
+          "Attendance"
+        ]
+      }
+    },
+    "/v1/events/{eventId}/attendance/roll-call/{userId}": {
+      "post": {
+        "description": "Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.",
+        "operationId": "AttendanceController_rollCallCheckIn_v1",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventAttendanceDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tick a member off in the roll call",
+        "tags": [
+          "Attendance"
+        ]
+      },
+      "delete": {
+        "description": "Undoes a roll-call tick while check-in is open: the row goes and its points are offset in the ledger. 409 for any row a tick didn't make, one an officer has changed since, or once check-in has closed.",
+        "operationId": "AttendanceController_undoRollCallCheckIn_v1",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Untick a member in the roll call",
         "tags": [
           "Attendance"
         ]
@@ -11991,7 +12092,7 @@
             }
           },
           "400": {
-            "description": "A field is invalid; the chapter requires proof and none was sent (code `service_entry.receipt_required`); or `proof_path` is outside the chapter's service-proof folder, names no uploaded file, or is already on another member's entry. A client holding a refused `proof_path` drops it and uploads the file again."
+            "description": "A field is invalid; the chapter requires proof and none was sent (code `service_entry.receipt_required`); or `proof_path` is outside the caller's own folder of the chapter's service-proof folder, names no uploaded file, or is already on another member's entry. A client holding a refused `proof_path` drops it and uploads the file again."
           },
           "default": {
             "description": "Error",
@@ -13546,6 +13647,7 @@
     },
     "/v1/open-tasks/{id}": {
       "patch": {
+        "description": "Its task fields, and who may claim it (`claim_scope`, #6302). Members who may claim it now and couldn’t before, the editor aside, get the \"Up for grabs\" push.",
         "operationId": "OpenTaskController_update_v1",
         "parameters": [
           {
@@ -14865,7 +14967,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the chapter's groups with their members: manual ones, then pledge classes, class years and majors that have members",
+        "summary": "List the chapter's pledge classes, class years and majors that have members, with their members",
         "tags": [
           "Groups"
         ]
@@ -14894,6 +14996,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -14910,7 +15015,7 @@
             "bearer": []
           }
         ],
-        "summary": "Make a group and, optionally, pick its members",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -14950,6 +15055,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -14966,7 +15074,7 @@
             "bearer": []
           }
         ],
-        "summary": "Rename a group, recolor it, or switch whether anyone can ping it. An automatic group's name can't change.",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -14985,7 +15093,10 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Never sent since #6293."
+          },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
           },
           "default": {
             "description": "Error",
@@ -15003,7 +15114,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete a manual group; channel lists that named it lose the entry",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -15043,6 +15154,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -15059,7 +15173,7 @@
             "bearer": []
           }
         ],
-        "summary": "Set a manual group's whole member list",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -15097,6 +15211,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -15113,7 +15230,7 @@
             "bearer": []
           }
         ],
-        "summary": "Put one member in a manual group",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -15149,6 +15266,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -15165,7 +15285,7 @@
             "bearer": []
           }
         ],
-        "summary": "Take one member out of a manual group",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -24041,6 +24161,60 @@
         ]
       }
     },
+    "/v1/ai/chat-hints": {
+      "post": {
+        "description": "Reads the caller’s own message, sent in the last few minutes, for an event it names (checking the calendar) or a to-do it asks of someone. Answers `proposed` with a card only the caller can open, `on_calendar` with the event already there, or `none`. Nothing is made, and nothing is posted into chat. A message is read once: asking again returns the same card. A member who has not said yes to Frapp Intelligence, or whose chapter has Ask off, gets `none`.",
+        "operationId": "ChatHintController_hint_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatHintRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatHintResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold `ai:use` and `members:view`."
+          },
+          "404": {
+            "description": "AI is off on this server (`ai.not_available`), or the message is not one the caller can read in this chapter."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A hint for a message the caller just sent",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
     "/v1/ai/catch-up": {
       "post": {
         "description": "Runs only when a member asks, for that member, and is not stored. Reads only messages whose authors agreed to AI reading their messages while the chapter has channel messages turned on as a source; `left_out_messages` counts the rest. Every point names the message it rests on with a quote the server found in it. Never reads a direct message or a group DM.",
@@ -26025,6 +26199,201 @@
           }
         ],
         "summary": "Whether this server can write a recording out, why the caller can’t send one yet, and its limits, before any minutes exist",
+        "tags": [
+          "Meetings"
+        ]
+      }
+    },
+    "/v1/meetings/{id}/minutes-file": {
+      "get": {
+        "operationId": "MeetingMinutesFileController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinutesFileStateDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The uploaded minutes file, with links to open and save it, and whether the reader may change it. 404 when the reader may not read these minutes",
+        "tags": [
+          "Meetings"
+        ]
+      },
+      "delete": {
+        "operationId": "MeetingMinutesFileController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove the uploaded minutes file. For whoever may edit the minutes, or the member who uploaded it",
+        "tags": [
+          "Meetings"
+        ]
+      }
+    },
+    "/v1/meetings/{id}/minutes-file/upload-url": {
+      "post": {
+        "operationId": "MeetingMinutesFileController_uploadUrl_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MinutesFileUploadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinutesFileUploadUrlDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sign an upload of a minutes file (a Documents type, up to 25 MB). Nothing is stored until `uploaded`. 403 or 404 unless the caller may edit the minutes",
+        "tags": [
+          "Meetings"
+        ]
+      }
+    },
+    "/v1/meetings/{id}/minutes-file/uploaded": {
+      "post": {
+        "operationId": "MeetingMinutesFileController_uploaded_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmMinutesFileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinutesFileStateDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The file is in storage: make it the minutes’ uploaded file, replacing an earlier one. 400 when the upload is missing",
         "tags": [
           "Meetings"
         ]
@@ -30493,6 +30862,10 @@
           "read_receipts": {
             "type": "boolean",
             "description": "Read receipts on direct messages (#5519). `true` until the member turns them off."
+          },
+          "autoplay_gifs": {
+            "type": "boolean",
+            "description": "Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped."
           }
         },
         "required": [
@@ -30504,7 +30877,8 @@
           "status_expires_at",
           "custom_status",
           "custom_status_expires_at",
-          "read_receipts"
+          "read_receipts",
+          "autoplay_gifs"
         ]
       },
       "UpdateUserSettingsDto": {
@@ -30567,6 +30941,10 @@
           "read_receipts": {
             "type": "boolean",
             "description": "Read receipts on direct messages (#5519). Off is two-way: the member's reads are not reported to anyone, and they are told about no one's. Null or absent leaves it as it is."
+          },
+          "autoplay_gifs": {
+            "type": "boolean",
+            "description": "Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is."
           }
         }
       },
@@ -30827,6 +31205,27 @@
               "type": "string"
             }
           },
+          "required_user_ids": {
+            "description": "Members required one by one (#6304); beats every role list.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optional_user_ids": {
+            "description": "Members invited, not required, one by one (#6304).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excluded_user_ids": {
+            "description": "Members left out one by one (#6304).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "others_invited": {
             "type": "boolean",
             "nullable": true,
@@ -30915,6 +31314,9 @@
           "required_role_ids",
           "optional_role_ids",
           "excluded_role_ids",
+          "required_user_ids",
+          "optional_user_ids",
+          "excluded_user_ids",
           "others_invited",
           "attendance_picks",
           "notes",
@@ -31023,6 +31425,27 @@
               "type": "string"
             }
           },
+          "required_user_ids": {
+            "description": "Members required one by one (#6304); beats every role list.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optional_user_ids": {
+            "description": "Members invited, not required, one by one (#6304).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excluded_user_ids": {
+            "description": "Members left out one by one (#6304).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "others_invited": {
             "type": "boolean",
             "nullable": true,
@@ -31115,6 +31538,9 @@
           "required_role_ids",
           "optional_role_ids",
           "excluded_role_ids",
+          "required_user_ids",
+          "optional_user_ids",
+          "excluded_user_ids",
           "others_invited",
           "attendance_picks",
           "notes",
@@ -31215,6 +31641,30 @@
           "excluded_role_ids": {
             "maxItems": 200,
             "description": "Roles not invited, each a role id or a tier as `tier:<role tier id>`: their holders do not see the event and cannot check in, unless another role of theirs is listed as required or optional.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "required_user_ids": {
+            "maxItems": 500,
+            "description": "Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, nobody is named.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optional_user_ids": {
+            "maxItems": 500,
+            "description": "Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, nobody is named.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excluded_user_ids": {
+            "maxItems": 500,
+            "description": "Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, nobody is named.",
             "type": "array",
             "items": {
               "type": "string"
@@ -31373,6 +31823,27 @@
               "type": "string"
             }
           },
+          "required_user_ids": {
+            "description": "Members required one by one (#6304); beats every role list.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optional_user_ids": {
+            "description": "Members invited, not required, one by one (#6304).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excluded_user_ids": {
+            "description": "Members left out one by one (#6304).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "others_invited": {
             "type": "boolean",
             "nullable": true,
@@ -31465,6 +31936,9 @@
           "required_role_ids",
           "optional_role_ids",
           "excluded_role_ids",
+          "required_user_ids",
+          "optional_user_ids",
+          "excluded_user_ids",
           "others_invited",
           "attendance_picks",
           "notes",
@@ -31556,6 +32030,30 @@
           "excluded_role_ids": {
             "maxItems": 200,
             "description": "Roles not invited, each a role id or a tier as `tier:<role tier id>`: their holders do not see the event and cannot check in, unless another role of theirs is listed as required or optional.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "required_user_ids": {
+            "maxItems": 500,
+            "description": "Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, it is left as stored; `[]` clears it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optional_user_ids": {
+            "maxItems": 500,
+            "description": "Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, it is left as stored; `[]` clears it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excluded_user_ids": {
+            "maxItems": 500,
+            "description": "Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, it is left as stored; `[]` clears it.",
             "type": "array",
             "items": {
               "type": "string"
@@ -32137,6 +32635,7 @@
           "level": {
             "type": "string",
             "enum": [
+              "every",
               "all",
               "mentions"
             ]
@@ -32152,10 +32651,11 @@
           "level": {
             "type": "string",
             "enum": [
+              "every",
               "all",
               "mentions"
             ],
-            "description": "all = each channel at its own default; mentions = \"Mentions and DMs only\": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins."
+            "description": "every = \"Every message\": every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = \"Each channel's default\": each channel at its own default. mentions = \"Mentions and DMs only\": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins."
           }
         },
         "required": [
@@ -35552,6 +36052,12 @@
             "format": "uuid",
             "nullable": true
           },
+          "checked_in_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The officer whose roll-call tick made this row, or null for a member's own check-in and every other mark. Only such a row can be unticked."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -35565,6 +36071,7 @@
           "check_in_time",
           "excuse_reason",
           "marked_by",
+          "checked_in_by",
           "created_at"
         ]
       },
@@ -37108,7 +37615,7 @@
           "audience_group_id": {
             "type": "string",
             "format": "uuid",
-            "description": "With `audience: \"everyone\"` only (2026-11-18): just the active members of this chapter group (manual, pledge class, class year or major) get a copy. An empty group is a 400. Not with `audience_role_id`."
+            "description": "With `audience: \"everyone\"` only (2026-11-18): just the active members of this chapter group (a pledge class, class year or major) get a copy. An empty group is a 400. Not with `audience_role_id`."
           },
           "audience_tier_id": {
             "type": "string",
@@ -38159,6 +38666,30 @@
       "CreateOpenTaskDto": {
         "type": "object",
         "properties": {
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 (\"Nobody holds that role yet\")."
+          },
+          "group_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only this chapter group’s active members (a pledge class, class year or major) may claim it. An empty group is a 400."
+          },
+          "tier_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only the active members holding a role in this tier may claim it (#5473). A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400."
+          },
+          "user_ids": {
+            "minItems": 1,
+            "maxItems": 500,
+            "description": "Only these people may claim it. Each must be an active member of the chapter (alumni refused).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "title": {
             "type": "string",
             "maxLength": 255
@@ -38197,7 +38728,16 @@
             "items": {
               "type": "string"
             }
-          },
+          }
+        },
+        "required": [
+          "title",
+          "due_date"
+        ]
+      },
+      "OpenTaskClaimScopeDto": {
+        "type": "object",
+        "properties": {
           "role_id": {
             "type": "string",
             "format": "uuid",
@@ -38206,7 +38746,7 @@
           "group_id": {
             "type": "string",
             "format": "uuid",
-            "description": "Only this chapter group’s active members (manual, pledge class, class year or major) may claim it. An empty group is a 400."
+            "description": "Only this chapter group’s active members (a pledge class, class year or major) may claim it. An empty group is a 400."
           },
           "tier_id": {
             "type": "string",
@@ -38222,11 +38762,7 @@
               "type": "string"
             }
           }
-        },
-        "required": [
-          "title",
-          "due_date"
-        ]
+        }
       },
       "UpdateOpenTaskDto": {
         "type": "object",
@@ -38270,6 +38806,14 @@
             "items": {
               "type": "string"
             }
+          },
+          "claim_scope": {
+            "description": "Who may claim it from now on (#6302), checked as a new posting’s is; `{}` is anyone in the chapter. Members who may claim it now and couldn’t before, the editor aside, get the \"Up for grabs\" push.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenTaskClaimScopeDto"
+              }
+            ]
           }
         }
       },
@@ -39877,12 +40421,11 @@
           "kind": {
             "type": "string",
             "enum": [
-              "manual",
               "pledge_class",
               "class_year",
               "major"
             ],
-            "description": "`manual`: an officer picks its members. `pledge_class`, `class_year` and `major`: Frapp keeps one per pledge class, per graduation year and per major (matched ignoring case and spacing), and its members follow the members’ own data; only its color and ping switch can change. A `class_year` or `major` group can’t go on a channel list or be what a task is from: members set their own."
+            "description": "`pledge_class`, `class_year` and `major`: Frapp keeps one per pledge class, per graduation year and per major (matched ignoring case and spacing), and its members follow the members’ own data. A `class_year` or `major` group can’t go on a channel list or be what a task is from: members set their own. Manual groups were removed (#6290)."
           },
           "name": {
             "type": "string",
@@ -41403,10 +41946,25 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "The recruitment contacts Group, told about each interest-form submission."
+            "deprecated": true,
+            "description": "Retired with manual groups (#6293): always null. Phone builds already in stores read it; use `contacts_role_id`."
           },
           "contacts_group_skipped": {
-            "description": "Members of the contacts Group who lack `rush:view` and so are skipped.",
+            "deprecated": true,
+            "description": "Retired with `contacts_group_id` (#6293): always empty. Use `contacts_role_skipped`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushSettingsSkippedMemberDto"
+            }
+          },
+          "contacts_role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The recruitment contacts role: its members who hold `rush:view` are told about each interest-form submission, with `rush:manage` holders."
+          },
+          "contacts_role_skipped": {
+            "description": "Members holding the contacts role who lack `rush:view` and so are skipped.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RushSettingsSkippedMemberDto"
@@ -41426,6 +41984,8 @@
           "default_new_member_role_id",
           "contacts_group_id",
           "contacts_group_skipped",
+          "contacts_role_id",
+          "contacts_role_skipped",
           "card_channel_id"
         ]
       },
@@ -41451,7 +42011,15 @@
           "contacts_group_id": {
             "type": "string",
             "format": "uuid",
-            "nullable": true
+            "nullable": true,
+            "deprecated": true,
+            "description": "Retired with manual groups (#6293). Null is accepted and changes nothing, for phone builds already in stores; a group is refused with 410."
+          },
+          "contacts_role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "A role of this chapter whose members are told about each sign-up; null for none. A role holding everything (`*`) can't be picked."
           },
           "card_channel_id": {
             "type": "string",
@@ -45540,6 +46108,10 @@
             "nullable": true,
             "description": "Place on this semester’s board, equal totals sharing a place. Null when the caller is not on the board."
           },
+          "tied": {
+            "type": "number",
+            "description": "How many members share that place, the caller included: 1 when they hold it alone, 0 when they are not on the board (#5579)."
+          },
           "ranked": {
             "type": "number",
             "description": "How many members the board ranks."
@@ -45553,6 +46125,7 @@
         "required": [
           "total",
           "rank",
+          "tied",
           "ranked",
           "goal"
         ]
@@ -47369,6 +47942,15 @@
           "ota_update": {
             "type": "boolean",
             "description": "update_pushed: that run also published an over-the-air update."
+          },
+          "whats_new_date": {
+            "type": "string",
+            "example": "2026-11-24",
+            "description": "update_pushed: the date of the newest What's new entry at the commit that run shipped. The post quotes this deployment's entry of that date; omitted, or a date it doesn't hold, the post has no What's new lines."
+          },
+          "whats_new_lines": {
+            "type": "number",
+            "description": "update_pushed: how many lines that entry had at the shipped commit. A same-day entry grows, so when this deployment's copy has another count, the post names the entry without quoting its lines."
           }
         },
         "required": [
@@ -47801,6 +48383,90 @@
         "required": [
           "event_id",
           "amount"
+        ]
+      },
+      "ChatHintRequestDto": {
+        "type": "object",
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A message the caller sent in the last few minutes, as the send answered it."
+          }
+        },
+        "required": [
+          "message_id"
+        ]
+      },
+      "ChatHintEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "start_time",
+          "end_time"
+        ]
+      },
+      "ChatHintResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "`proposed` (an event or task card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know."
+          },
+          "suggestion": {
+            "nullable": true,
+            "description": "The proposal, when `proposed`. Only the caller can open it. Confirm it with `POST /v1/ai/suggestions/{id}/accept`, or drop it with `.../dismiss`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiSuggestionDto"
+              }
+            ]
+          },
+          "weekly_suggestion": {
+            "nullable": true,
+            "description": "When `proposed` and the chapter has met weekly under this name with no series: a second card, the same meeting repeating weekly. Only the caller can open it. Accepting either card leaves the other for the caller to dismiss; the clients dismiss it.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiSuggestionDto"
+              }
+            ]
+          },
+          "event": {
+            "nullable": true,
+            "description": "The event already on the calendar, when `on_calendar`: near the time the message names, or of the same name on that day at another time.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatHintEventDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "suggestion",
+          "weekly_suggestion",
+          "event"
         ]
       },
       "ChatCatchUpUnreadDto": {
@@ -49511,6 +50177,151 @@
           "blocked",
           "max_bytes",
           "max_seconds"
+        ]
+      },
+      "MinutesFileDto": {
+        "type": "object",
+        "properties": {
+          "file_name": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "number"
+          },
+          "uploaded_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who uploaded it. A deleted account keeps its id, named Deleted User in `uploaded_by_name`."
+          },
+          "uploaded_by_name": {
+            "type": "string"
+          },
+          "uploaded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string",
+            "description": "Serves the file as stored, for an hour. For a viewer that draws it (pdf.js, an image), never for loading it as a page."
+          },
+          "download_url": {
+            "type": "string",
+            "description": "The same file saved under its name, for an hour."
+          }
+        },
+        "required": [
+          "file_name",
+          "content_type",
+          "size_bytes",
+          "uploaded_by",
+          "uploaded_by_name",
+          "uploaded_at",
+          "url",
+          "download_url"
+        ]
+      },
+      "MinutesFileStateDto": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MinutesFileDto"
+              }
+            ]
+          },
+          "can_manage": {
+            "type": "boolean",
+            "description": "Whether the reader may upload, replace or remove it: whoever may edit the minutes."
+          },
+          "can_remove": {
+            "type": "boolean",
+            "description": "Whether the reader may remove it: whoever may edit the minutes, or the member who uploaded it."
+          }
+        },
+        "required": [
+          "file",
+          "can_manage",
+          "can_remove"
+        ]
+      },
+      "MinutesFileUploadDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The file’s own name. Its extension must be one Documents takes."
+          },
+          "content_type": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The file’s type, one Documents takes."
+          },
+          "size_bytes": {
+            "type": "number",
+            "maximum": 26214400,
+            "description": "The file’s size in bytes."
+          }
+        },
+        "required": [
+          "filename",
+          "content_type",
+          "size_bytes"
+        ]
+      },
+      "MinutesFileUploadUrlDto": {
+        "type": "object",
+        "properties": {
+          "upload_url": {
+            "type": "string",
+            "description": "PUT the file’s bytes here, with its content type."
+          },
+          "storage_path": {
+            "type": "string",
+            "description": "Send it back once the upload finishes."
+          }
+        },
+        "required": [
+          "upload_url",
+          "storage_path"
+        ]
+      },
+      "ConfirmMinutesFileDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The file’s own name. Its extension must be one Documents takes."
+          },
+          "content_type": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The file’s type, one Documents takes."
+          },
+          "size_bytes": {
+            "type": "number",
+            "maximum": 26214400,
+            "description": "The file’s size in bytes."
+          },
+          "storage_path": {
+            "type": "string",
+            "maxLength": 400,
+            "description": "The `storage_path` the upload URL came with."
+          }
+        },
+        "required": [
+          "filename",
+          "content_type",
+          "size_bytes",
+          "storage_path"
         ]
       },
       "MinutesRequestStateDto": {
