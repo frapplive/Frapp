@@ -14,6 +14,7 @@ const type = (overrides: Partial<EventType> = {}): EventType => ({
   name: 'Chapter meeting',
   point_value: 10,
   is_mandatory: true,
+  color: null,
   position: 1,
   created_at: '2026-11-11T00:00:00.000Z',
   updated_at: '2026-11-11T00:00:00.000Z',
@@ -50,8 +51,17 @@ describe('EventTypeService', () => {
         name: 'Work party',
         point_value: 0,
         is_mandatory: false,
+        color: null,
         position: 8,
       });
+    });
+
+    it('stores a picked hue as the list spells it', async () => {
+      repo.create.mockImplementation(async (data) => type(data));
+      await service.create('ch-1', { name: 'Formal', color: '#f2994a' });
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ color: '#F2994A' }),
+      );
     });
 
     it('refuses a name the chapter already has', async () => {
@@ -80,6 +90,18 @@ describe('EventTypeService', () => {
       await service.update('type-1', 'ch-1', { point_value: 15 });
       expect(repo.update).toHaveBeenCalledWith('type-1', 'ch-1', {
         point_value: 15,
+      });
+    });
+
+    it('writes a picked hue, and null to go back to the derived one', async () => {
+      repo.update.mockResolvedValue(type());
+      await service.update('type-1', 'ch-1', { color: '#3DD6C4' });
+      expect(repo.update).toHaveBeenLastCalledWith('type-1', 'ch-1', {
+        color: '#3DD6C4',
+      });
+      await service.update('type-1', 'ch-1', { color: null });
+      expect(repo.update).toHaveBeenLastCalledWith('type-1', 'ch-1', {
+        color: null,
       });
     });
 

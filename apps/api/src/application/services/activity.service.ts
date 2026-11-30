@@ -341,6 +341,11 @@ export interface ActivityCard {
 export interface ActivityEvent {
   id: string;
   name: string;
+  /**
+   * The chapter's event type it was made as, or null (#3730). A client draws
+   * the row in that type's hue (#5311, `eventTypeHues`).
+   */
+  event_type_id: string | null;
   location: string | null;
   start_time: string;
   end_time: string;
@@ -875,6 +880,7 @@ function activityEventRow(
   return {
     id: event.id,
     name: event.name,
+    event_type_id: event.event_type_id,
     location: event.location,
     start_time: event.start_time,
     end_time: event.end_time,

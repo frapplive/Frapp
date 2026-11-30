@@ -10073,6 +10073,11 @@ export interface components {
             point_value: number;
             /** @description Whether everyone must attend, copied onto an event made as this type. */
             is_mandatory: boolean;
+            /**
+             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order.
+             * @enum {string|null}
+             */
+            color: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
             /** @description The type's place in the chapter's list, lowest first. */
             position: number;
             /** Format: date-time */
@@ -10087,11 +10092,21 @@ export interface components {
             point_value: number;
             /** @default false */
             is_mandatory: boolean;
+            /**
+             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order.
+             * @enum {string|null}
+             */
+            color?: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
         };
         UpdateEventTypeDto: {
             name?: string;
             point_value?: number;
             is_mandatory?: boolean;
+            /**
+             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order. Send null to go back to the derived hue.
+             * @enum {string|null}
+             */
+            color?: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
         };
         ChannelUnreadCountDto: {
             /** Format: uuid */
@@ -14776,6 +14791,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /**
+             * Format: uuid
+             * @description The chapter’s event type it was made as (`GET /v1/event-types`), or null. Clients draw the row in that type’s hue.
+             */
+            event_type_id: string | null;
             location: string | null;
             /** Format: date-time */
             start_time: string;

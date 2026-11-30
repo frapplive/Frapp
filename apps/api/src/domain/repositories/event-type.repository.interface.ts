@@ -18,7 +18,9 @@ export interface IEventTypeRepository {
   update(
     id: string,
     chapterId: string,
-    data: Partial<Pick<EventType, 'name' | 'point_value' | 'is_mandatory'>>,
+    data: Partial<
+      Pick<EventType, 'name' | 'point_value' | 'is_mandatory' | 'color'>
+    >,
   ): Promise<EventType | null | undefined>;
   /** Its events keep their points and attendance and lose the type. */
   delete(id: string, chapterId: string): Promise<void>;
