@@ -67,21 +67,20 @@ export interface ChannelAccessRecord {
  * - `read`: see the channel.
  * - `post`: write in the timeline (who can post decides).
  * - `vote`: take part in something already readable (a poll). Who can post
- *   decides it as for `post`, but the Alumni rule does not apply: alumni are
- *   restricted from posting, not from a poll they can read.
+ *   decides it as for `post`.
  * - `thread`: write inside a message thread (#3785). Authored content, so
- *   archive, the audit log and the Alumni rule apply as for `post`, but not
- *   who can post: any member who can read an announcement may thread under it
+ *   archive and the audit log apply as for `post`, but not who can post: any
+ *   member who can read an announcement may thread under it
  *   (Winston, 2026-11-10; spec/behavior/chat/README.md § Message threads).
  * - `close`: end something already readable (a poll, #4046). Archive and the
- *   audit log apply, but not who can post nor the Alumni rule: the caller
+ *   audit log apply, but not who can post: the caller
  *   decides who may close (the poll's creator, or `channels:manage`), and a
  *   creator dropped from a read-only channel's posters must still be able to
  *   end their own poll.
  * - `answer`: fill in something already readable that every reader may
  *   answer (a form card's answers, #3926; a chat card's poll vote and a
  *   sign-up claim, #4695). Archive and the audit log apply,
- *   as for `close`, but not who can post nor the Alumni rule: a form posted
+ *   as for `close`, but not who can post: a form posted
  *   in an announcement channel is for everyone who can read it.
  * - `modify`: change a message already in the channel without writing new
  *   content: delete it, flag or unflag it, pin or unpin it. Who may do it to
@@ -109,13 +108,15 @@ export interface ChannelAccessHolder {
   entries: ReadonlySet<string>;
   /**
    * Holds `*` (the President). Passes every list, so a chapter can't lock
-   * itself out, and the Alumni rule.
+   * itself out.
    */
   wildcard: boolean;
   /**
    * The entries that come from the Alumni role (`role:<id>`, and its tier's
-   * when it sits in one) when they hold it, else `null`. Holding the role is
-   * what restricts, whatever else they hold (`spec/behavior/alumni.md`).
+   * when it sits in one) when they hold it, else `null`. Chat ignores it: a
+   * channel's lists decide an alumnus's reads and posts as anyone's (Paul,
+   * 2026-11-30). Task audiences read it to leave alumni out
+   * (`TaskAudienceService`).
    */
   alumniEntries: ReadonlySet<string> | null;
   /**
@@ -208,10 +209,6 @@ export interface ChannelAccessInput {
   operation?: ChannelOperation;
 }
 
-const DIRECT_TYPES: ReadonlySet<string> = new Set<ChannelType>([
-  'DM',
-  'GROUP_DM',
-]);
 const MEMBER_LIST_TYPES: ReadonlySet<string> = new Set<ChannelType>([
   'PRIVATE',
   'DM',
@@ -233,25 +230,6 @@ export function listAdmits(
   if (list === null) return true;
   if (holder.wildcard) return true;
   return list.some((entry) => holder.entries.has(entry));
-}
-
-/**
- * Whether someone holding the Alumni role may author content in `channel`
- * (`spec/behavior/alumni.md`). Alumni read everywhere they can see, but write
- * only in direct conversations and in a channel that names the Alumni role
- * (or its tier): in who can post, or in who can see when anyone who can see
- * may post. "Everyone" names nobody, so `#general` stays closed to them, and
- * a seeded `#alumni`, whose who can see lists the Alumni role, is open.
- */
-export function isAlumniPostableChannel(
-  channel: ChannelAccessRecord,
-  alumniEntries: ReadonlySet<string>,
-): boolean {
-  if (DIRECT_TYPES.has(channel.type)) return true;
-  if (!LIST_TYPES.has(channel.type)) return false;
-  const named = channel.who_can_post ?? channel.who_can_see;
-  if (named === null) return false;
-  return named.some((entry) => alumniEntries.has(entry));
 }
 
 /**
@@ -297,11 +275,11 @@ export function channelAllowsThreads(
  * read, and is refused in an archived channel and in the audit log whatever
  * the caller holds. `modify` must pass the read, and nothing else here: in
  * the audit log, the change and the line decide it (`ChannelAccessService`).
- * Then:
+ * Holding the Alumni role changes nothing here: until 2026-11-30 a hidden
+ * rule let alumni post only in DMs and channels naming them, which no
+ * setting showed, so a grad could read every open channel and post in none
+ * (Paul picked "the channel's settings decide"). Then:
  *
- * - The Alumni rule, for `post` and `thread`: a holder of the Alumni role
- *   writes only where {@link isAlumniPostableChannel} says, unless they hold
- *   `*`. `vote` is exempt: a poll they can read is participation.
  * - `thread` stops there: any reader may write in a message thread.
  * - `post` and `vote`: who can post decides, as who can see does for a read.
  *   A quote reply is a post, so whoever may post may quote (#3722).
@@ -340,15 +318,6 @@ export function canAccessChannel(input: ChannelAccessInput): boolean {
   // An archived channel (#348) is frozen: no further writes from anyone.
   // There is no "unarchive" flow, so there is no override either.
   if (channel.archived_at) return false;
-
-  if (
-    (operation === 'post' || operation === 'thread') &&
-    holder.alumniEntries !== null &&
-    !holder.wildcard &&
-    !isAlumniPostableChannel(channel, holder.alumniEntries)
-  ) {
-    return false;
-  }
 
   // A thread reply is open to every reader. The timeline of an announcement
   // stays with who can post; its threads do not.

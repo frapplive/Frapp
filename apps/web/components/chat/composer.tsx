@@ -1755,18 +1755,14 @@ export function Composer({
   // channel). `isReadOnly` on its own used to gate the whole composer
   // unconditionally, which meant nobody — not even the President — could
   // ever get a live composer in `#announcements`, regardless of permission.
-  // `isReadOnly` is read here only to pick which explanation applies.
+  // `isReadOnly` is not read here: every refusal it could explain says the same.
   // Read access is already proven by the channel being in the caller's list,
-  // and past that `canAccessChannel` refuses a post for three reasons: an
-  // archived channel (#348), the alumni lifecycle restriction
-  // (`spec/behavior/alumni.md`), and the read-only case (the caller is not
-  // on the who-can-post list). The first never reaches this composer: the
-  // list leaves archived channels out (`filterAccessibleChannels`), and this
-  // renders only for a channel in it. Of the other two, the alumni rule is
-  // checked first, which `isReadOnly` can't see: an alumnus on the
-  // who-can-post list is refused in a read-only channel as an alumnus but
-  // shown the read-only sentence, until the row says which rule refused
-  // (#3074).
+  // and past that `canAccessChannel` refuses a post for two reasons here: an
+  // archived channel (#348) and the read-only case (the caller is not on the
+  // who-can-post list). The first never reaches this composer: the list
+  // leaves archived channels out (`filterAccessibleChannels`), and this
+  // renders only for a channel in it. Alumni have no rule of their own since
+  // 2026-11-30: the channel's lists decide for them as for anyone.
   //
   // `canPost` defaults to `!isReadOnly`, not to `true` unconditionally: a
   // caller that only passes `isReadOnly` (predating this prop, or a channel
@@ -1781,13 +1777,8 @@ export function Composer({
         <p className="min-w-0 flex-1 text-caption text-muted-foreground">
           {isAuditLog ? (
             <>{AUDIT_LOG_COMPOSER_NOTE}</>
-          ) : isReadOnly ? (
-            <>This channel is read-only for your role.</>
           ) : (
-            <>
-              Alumni can read this channel but not post. Alumni may post in{" "}
-              <code className="font-mono">#alumni</code> and direct messages.
-            </>
+            <>This channel is read-only for your role.</>
           )}
         </p>
       </div>

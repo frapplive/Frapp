@@ -1165,27 +1165,6 @@ describe('ChatAttachmentService', () => {
 
         expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
       });
-
-      it('denies an alumni member in an operational channel', async () => {
-        const alumni = 'role:00000000-0000-4000-8000-0000000a1a11';
-        mockRbac.getChannelAccessHolder.mockResolvedValue({
-          entries: new Set([alumni]),
-          wildcard: false,
-          alumniEntries: new Set([alumni]),
-        });
-
-        await expect(
-          attachments.requestChatUploadUrl(
-            'ch-chan-1',
-            'ch-1',
-            'user-1',
-            'photo.png',
-            'image/png',
-          ),
-        ).rejects.toThrow(ForbiddenException);
-
-        expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
-      });
     });
   });
 

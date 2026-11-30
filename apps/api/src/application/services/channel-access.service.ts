@@ -351,7 +351,7 @@ export class ChannelAccessService {
     );
     const isChapterMember = Boolean(member);
 
-    // What the caller holds (roles, tiers, `*`, Alumni, `members:view`):
+    // What the caller holds (roles, tiers, `*`, `members:view`):
     // every channel needs it, since `members:view` decides every read
     // (#5643). Reuses the member row already fetched above.
     const predicateChannel = toPredicateChannel(channel);
@@ -523,7 +523,7 @@ export class ChannelAccessService {
    * sign-up claim, a form's answers) passes `'answer'`, so an archived channel
    * and the audit log refuse it (#4695). Pass `'post'` for anything that
    * writes member-authored content into the channel — otherwise the post-side
-   * gates (read-only channels, the Alumni lifecycle rule) are bypassed by
+   * gate (the who-can-post list) is bypassed by
    * editing an existing message instead of sending a new one. A change to the
    * message itself names which (`'delete'`, `'pin'`, `'unpin'`, `'flag'`,
    * `'unflag'`): it authorizes as a `modify`, then meets the audit log's rule
@@ -736,9 +736,9 @@ export class ChannelAccessService {
    * Annotate already-readable channels with `can_post`, decided by the same
    * `canAccessChannel` predicate the write path (`assertChannelAccess`)
    * enforces — so a client's composer state and the server's actual gate
-   * cannot drift. #704: surfaces the alumni-post restriction (and a caller
-   * not on the channel's who-can-post list, #3722) as one capability
-   * flag instead of shipping the caller's raw alumni status.
+   * cannot drift. #704: surfaces a caller not on the channel's who-can-post
+   * list (#3722), an archived group DM and the audit log as one capability
+   * flag.
    *
    * Callers must have already filtered to channels the caller may `read`
    * (`filterAccessibleChannels` / `assertChannelAccess`) — this only adds the

@@ -1778,7 +1778,7 @@ export class ChatService {
     // A thread reply re-authorizes as `thread`, the operation it was written
     // under (#3785): a member may reply in a thread under an announcement, so
     // `post`'s read-only gate would let them write a reply they can never
-    // fix. Read first to learn which; the archive, audit-log and alumni rules
+    // fix. Read first to learn which; the archive and audit-log rules
     // apply to both.
     const seen = await this.assertMessageAccess(messageId, chapterId, senderId);
     const message = await this.assertMessageAccess(

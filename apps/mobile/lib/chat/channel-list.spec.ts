@@ -503,12 +503,14 @@ describe("postRefusalHint", () => {
     );
   });
 
-  it("keeps the read-only and alumni sentences", () => {
+  // No alumni sentence since 2026-11-30: alumni have no rule of their own,
+  // so every refusal past archived is a who-can-post list.
+  it("explains every other refusal as read-only", () => {
     expect(postRefusalHint(capability({ isReadOnly: true }))).toBe(
       "This channel is read-only for your role.",
     );
     expect(postRefusalHint(capability({}))).toBe(
-      "Alumni can read this channel but not post. Alumni may post in #alumni and direct messages.",
+      "This channel is read-only for your role.",
     );
   });
 });
