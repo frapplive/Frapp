@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   clearFilters,
   filterValueLabel,
@@ -10,9 +10,10 @@ import {
   searchFilterOptions,
   type FilterRow,
 } from "@repo/hooks/filter-rows";
-import { ListFilter, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ListFilter, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { FOCUS_RING } from "@/components/ui/focus";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,16 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+
+/**
+ * Below this viewport a filter's options open inside the menu, in place of
+ * its rows, with a Back row at the top (#6350), as Linear and Slack do on a
+ * phone. A submenu beside a 240px menu needs about twice that, and at 375px
+ * neither side has it: Radix flips a submenu left or right but never below,
+ * so it opened half off the edge. The viewport, not the pane, decides,
+ * because the submenu is placed against the viewport.
+ */
+const IN_PLACE_OPTIONS_QUERY = "(max-width: 639px)";
 
 /**
  * The one way to filter a list on web (rulebook § 9,
@@ -83,9 +94,42 @@ export function FilterMenu({
     ) : null;
 
   const [open, setOpen] = useState(false);
+  const inPlace = useMediaQuery(IN_PLACE_OPTIONS_QUERY);
+  // The filter whose options fill the menu, at phone widths only.
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const openFilter = inPlace
+    ? (filters.find((filter) => filter.key === openKey) ?? null)
+    : null;
+  const contentRef = useRef<HTMLDivElement>(null);
+  // The panel swaps under the focused row, so focus follows it: the first
+  // option going in, the row it came from coming back.
+  const focusAfterSwap = (selector: string) =>
+    requestAnimationFrame(() => {
+      contentRef.current?.querySelector<HTMLElement>(selector)?.focus();
+    });
+  const drillInto = (key: string) => {
+    setQuery("");
+    setOpenKey(key);
+    focusAfterSwap(
+      '[data-filter-search], [role="menuitemradio"][data-state="checked"], [role="menuitemradio"]',
+    );
+  };
+  const back = () => {
+    const from = openKey;
+    setOpenKey(null);
+    setQuery("");
+    if (from) focusAfterSwap(`[data-filter-row="${CSS.escape(from)}"]`);
+  };
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setOpenKey(null);
+      }}
+    >
       <DropdownMenuTrigger asChild>
         {narrow ? (
           <IconButton
@@ -114,36 +158,76 @@ export function FilterMenu({
           </Button>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-60">
-        {filters.map((filter) => (
-          <FilterSubmenu
-            key={filter.key}
-            filter={filter}
+      <DropdownMenuContent
+        ref={contentRef}
+        align="end"
+        className="min-w-60"
+        onEscapeKeyDown={(event) => {
+          // Escape clears a query, then steps back to the rows, before it
+          // closes, as a submenu's does.
+          if (!openFilter) return;
+          event.preventDefault();
+          if (query) setQuery("");
+          else back();
+        }}
+      >
+        {openFilter ? (
+          <FilterOptionsInPlace
+            filter={openFilter}
+            query={query}
+            setQuery={setQuery}
+            back={back}
             close={() => setOpen(false)}
           />
-        ))}
-        {on.length > 0 ? (
+        ) : (
           <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => clearFilters(filters)}>
-              Clear all
-            </DropdownMenuItem>
+            {filters.map((filter) =>
+              inPlace ? (
+                <DropdownMenuItem
+                  key={filter.key}
+                  data-filter-row={filter.key}
+                  className="gap-6"
+                  onSelect={(event) => {
+                    event.preventDefault();
+                    drillInto(filter.key);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "ArrowRight") {
+                      event.preventDefault();
+                      drillInto(filter.key);
+                    }
+                  }}
+                >
+                  <FilterRowLabel filter={filter} />
+                  <ChevronRight
+                    className="ml-auto text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                </DropdownMenuItem>
+              ) : (
+                <FilterSubmenu
+                  key={filter.key}
+                  filter={filter}
+                  close={() => setOpen(false)}
+                />
+              ),
+            )}
+            {on.length > 0 ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => clearFilters(filters)}>
+                  Clear all
+                </DropdownMenuItem>
+              </>
+            ) : null}
           </>
-        ) : null}
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-/**
- * One filter's row and its options. Past `FILTER_SEARCH_THRESHOLD` options
- * (the "any" row not counted) the list gets a type-to-filter field (#3970: a
- * chapter imported from Discord can carry 100+ roles, and scrolling for one
- * is slow). It searches as the phone's `FilterSheet` does, by the shared
- * `searchFilterOptions`: word starts, and the "any" row steps aside while a
- * query is typed. Enter picks the first match; Escape clears a query before
- * it closes.
- */
+/** One filter's row and its options in a submenu beside the menu. */
 function FilterSubmenu({
   filter,
   close,
@@ -152,16 +236,10 @@ function FilterSubmenu({
   close: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const searchable = isFilterSearchable(filter);
-  const typed = hasFilterQuery(query);
-  const shown = searchFilterOptions(filter, query);
   return (
     <DropdownMenuSub onOpenChange={(open) => !open && setQuery("")}>
       <DropdownMenuSubTrigger className="gap-6">
-        <span className="flex-1">{filter.label}</span>
-        <span className="text-muted-foreground">
-          {filterValueLabel(filter)}
-        </span>
+        <FilterRowLabel filter={filter} />
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent
         className="max-h-80 overflow-y-auto"
@@ -171,49 +249,144 @@ function FilterSubmenu({
           setQuery("");
         }}
       >
-        {searchable ? (
-          <Input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            // The menu's typeahead would take these keys; arrows and Escape
-            // still reach it.
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                const first = shown[0];
-                if (typed && first) {
-                  filter.onChange(first.value);
-                  close();
-                }
-              }
-              if (
-                !["ArrowDown", "ArrowUp", "Escape", "Tab"].includes(event.key)
-              ) {
-                event.stopPropagation();
-              }
-            }}
-            placeholder={`Search ${filter.label.toLowerCase()}`}
-            aria-label={`Search ${filter.label.toLowerCase()}`}
-            className="mb-1 h-control-row"
-          />
-        ) : null}
-        <DropdownMenuRadioGroup
-          value={filter.value}
-          onValueChange={filter.onChange}
-        >
-          {shown.map((option) => (
-            <DropdownMenuRadioItem key={option.value} value={option.value}>
-              {option.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        {searchable && shown.length === 0 ? (
-          <p className="px-2 py-1.5 text-sm text-muted-foreground">
-            No matches
-          </p>
-        ) : null}
+        <FilterOptions
+          filter={filter}
+          query={query}
+          setQuery={setQuery}
+          close={close}
+        />
       </DropdownMenuSubContent>
     </DropdownMenuSub>
+  );
+}
+
+/**
+ * A filter's options in the menu itself, at phone widths: a Back row named
+ * for the filter, then the same options its submenu holds. Escape clears a
+ * query, then goes back; Left arrow goes back from any row but the search
+ * field. The menu holds the query, as its Escape handler reads it.
+ */
+function FilterOptionsInPlace({
+  filter,
+  query,
+  setQuery,
+  back,
+  close,
+}: {
+  filter: FilterRow;
+  query: string;
+  setQuery: (query: string) => void;
+  back: () => void;
+  close: () => void;
+}) {
+  return (
+    <div
+      className="max-h-80 overflow-y-auto"
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          back();
+        }
+      }}
+    >
+      <DropdownMenuItem
+        className="font-medium"
+        aria-label={`Back to filters from ${filter.label}`}
+        onSelect={(event) => {
+          event.preventDefault();
+          back();
+        }}
+      >
+        <ChevronLeft className="text-muted-foreground" aria-hidden="true" />
+        {filter.label}
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <FilterOptions
+        filter={filter}
+        query={query}
+        setQuery={setQuery}
+        close={close}
+      />
+    </div>
+  );
+}
+
+/** A filter's row: its name, and the value it holds. */
+function FilterRowLabel({ filter }: { filter: FilterRow }) {
+  return (
+    <>
+      <span className="flex-1">{filter.label}</span>
+      <span className="text-muted-foreground">{filterValueLabel(filter)}</span>
+    </>
+  );
+}
+
+/**
+ * One filter's options, in its submenu or in place. Past
+ * `FILTER_SEARCH_THRESHOLD` options (the "any" row not counted) the list gets
+ * a type-to-filter field (#3970: a chapter imported from Discord can carry
+ * 100+ roles, and scrolling for one is slow). It searches as the phone's
+ * `FilterSheet` does, by the shared `searchFilterOptions`: word starts, and
+ * the "any" row steps aside while a query is typed. Enter picks the first
+ * match; Escape clears a query before it closes.
+ */
+function FilterOptions({
+  filter,
+  query,
+  setQuery,
+  close,
+}: {
+  filter: FilterRow;
+  query: string;
+  setQuery: (query: string) => void;
+  close: () => void;
+}) {
+  const searchable = isFilterSearchable(filter);
+  const typed = hasFilterQuery(query);
+  const shown = searchFilterOptions(filter, query);
+  return (
+    <>
+      {searchable ? (
+        <Input
+          data-filter-search=""
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          // The menu's typeahead would take these keys; arrows and Escape
+          // still reach it.
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              const first = shown[0];
+              if (typed && first) {
+                filter.onChange(first.value);
+                close();
+              }
+            }
+            if (
+              !["ArrowDown", "ArrowUp", "Escape", "Tab"].includes(event.key)
+            ) {
+              event.stopPropagation();
+            }
+          }}
+          placeholder={`Search ${filter.label.toLowerCase()}`}
+          aria-label={`Search ${filter.label.toLowerCase()}`}
+          className="mb-1 h-control-row"
+        />
+      ) : null}
+      <DropdownMenuRadioGroup
+        value={filter.value}
+        onValueChange={filter.onChange}
+      >
+        {shown.map((option) => (
+          <DropdownMenuRadioItem key={option.value} value={option.value}>
+            {option.label}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+      {searchable && shown.length === 0 ? (
+        <p className="px-2 py-1.5 text-sm text-muted-foreground">No matches</p>
+      ) : null}
+    </>
   );
 }
 

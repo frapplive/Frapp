@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type FilterRow } from "@repo/hooks/filter-rows";
@@ -232,5 +232,82 @@ describe("FilterMenu", () => {
       screen.getByRole("button", { name: "Remove filter Role: Treasurer" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+});
+
+/*
+ * At phone widths (#6350) a filter's options open inside the menu, in place
+ * of its rows, with a Back row, so nothing opens past the screen's edge.
+ */
+describe("FilterMenu at phone width", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "matchMedia",
+      (query: string) =>
+        ({
+          matches: query === "(max-width: 639px)",
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("opens a filter's options in place, with a Back row, and picks one", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "Filter members" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Status/ }));
+
+    // The rows give way to Status's options, in the same menu: no submenu.
+    expect(screen.getAllByRole("menu")).toHaveLength(1);
+    expect(
+      screen.queryByRole("menuitem", { name: /^Role/ }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole("menuitem", { name: "Back to filters from Status" }),
+    );
+    expect(screen.getByRole("menuitem", { name: /^Role/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("menuitem", { name: /^Status/ }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Active" }));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Remove filter Status: Active" }),
+    ).toBeInTheDocument();
+  });
+
+  it("goes back on Escape, clearing a query first, then closes", async () => {
+    const user = userEvent.setup();
+    render(<Harness manyRoles />);
+    await user.click(screen.getByRole("button", { name: "Filter members" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Role/ }));
+    const field = screen.getByLabelText("Search role");
+    await user.type(field, "role 1");
+
+    await user.keyboard("{Escape}");
+    expect(field).toHaveValue("");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByLabelText("Search role")).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /^Role/ })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("starts from the rows each time it opens", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "Filter members" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Status/ }));
+    await user.keyboard("{Escape}{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Filter members" }));
+    expect(
+      screen.getByRole("menuitem", { name: /^Status/ }),
+    ).toBeInTheDocument();
   });
 });
