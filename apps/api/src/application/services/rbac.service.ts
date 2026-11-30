@@ -503,6 +503,9 @@ export class RbacService {
             from: join ? null : member.id,
             to: join ? member.id : null,
           },
+          // The role's name as it was, so Logs can name it after the role is
+          // renamed or deleted (#5817).
+          role_name: role.name,
         },
         memberVisible: false,
       });
@@ -856,7 +859,9 @@ export class RbacService {
         action: 'role_updated',
         targetType: AUDIT_TARGET_TYPE,
         targetId: roleId,
-        diff,
+        // The role's name after the edit, so Logs names the role when the
+        // edit left its name alone (#5817).
+        diff: { ...diff, role_name: updated.name },
       });
     }
     return updated;
@@ -967,8 +972,13 @@ export class RbacService {
       targetType: 'chapter',
       targetId: chapterId,
       diff: {
-        president_member_id: { from: currentMember.id, to: targetMember.id },
-      } satisfies AuditDiff,
+        ...({
+          president_member_id: { from: currentMember.id, to: targetMember.id },
+        } satisfies AuditDiff),
+        // The new President's `users.id`, so Logs can name who took over
+        // (#5817): a member id resolves to no one once they leave.
+        user_id: targetMember.user_id,
+      },
     });
   }
 

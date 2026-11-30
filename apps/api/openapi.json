@@ -28412,6 +28412,11 @@
           "member_visible": {
             "type": "boolean"
           },
+          "target_label": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of the member or role the entry is about, resolved when read (#5817): a member's display name, or a role's current name (else the name the row recorded). `null` when the row is about neither, about its own actor, or about a member who has since left."
+          },
           "created_at": {
             "type": "string"
           }
@@ -28426,6 +28431,7 @@
           "scope",
           "diff",
           "member_visible",
+          "target_label",
           "created_at"
         ]
       },

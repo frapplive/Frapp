@@ -23,6 +23,7 @@ function entry(over: Partial<ChapterLogEntry>): ChapterLogEntry {
     diff: {},
     member_visible: true,
     created_at: "2026-11-21T14:32:00.000Z",
+    target_label: null,
     ...over,
   } as ChapterLogEntry;
 }
@@ -48,7 +49,7 @@ describe("chapterLogRow", () => {
       }),
       nameFor,
     );
-    expect(row.phrase).toBe("removed a member");
+    expect(row.phrase).toBe("removed");
     expect(row.subject).toBe("Ethan");
     expect(row.changes).toEqual([]);
   });
@@ -71,6 +72,102 @@ describe("chapterLogRow", () => {
       nameFor,
     );
     expect(added.subject).toBe("On Campus");
+  });
+
+  // #5817: each id-only action names who or what it was about.
+  it("names the subject the API resolved, for rows that record only an id", () => {
+    const edited = chapterLogRow(
+      entry({
+        action: "member_profile_corrected",
+        target_type: "member",
+        target_id: "m2",
+        diff: { display_name: { from: "Etan", to: "Ethan" } },
+        target_label: "Ethan",
+      }),
+      nameFor,
+    );
+    expect([edited.actor, edited.phrase, edited.subject]).toEqual([
+      "Paul",
+      "edited the profile of",
+      "Ethan",
+    ]);
+    const joined = chapterLogRow(
+      entry({
+        actor_user_id: ETHAN,
+        action: "role_self_joined",
+        target_type: "role",
+        diff: { member_id: { from: null, to: "m2" } },
+        target_label: "Intramurals",
+      }),
+      nameFor,
+    );
+    expect([joined.phrase, joined.subject]).toEqual([
+      "joined a role",
+      "Intramurals",
+    ]);
+    const handed = chapterLogRow(
+      entry({
+        action: "presidency_transferred",
+        diff: { president_member_id: { from: "m1", to: "m2" } },
+        target_label: "Ethan",
+      }),
+      nameFor,
+    );
+    expect([handed.phrase, handed.subject, handed.changes]).toEqual([
+      "handed the presidency to",
+      "Ethan",
+      [],
+    ]);
+    const edit = chapterLogRow(
+      entry({
+        action: "role_updated",
+        target_type: "role",
+        diff: { color: { from: "#112233", to: "#445566" } },
+        target_label: "Social",
+      }),
+      nameFor,
+    );
+    expect([edit.subject, edit.changes]).toEqual([
+      "Social",
+      ["color: #112233 → #445566"],
+    ]);
+  });
+
+  it("falls back to the names a row records, and reads plainly with none", () => {
+    const handed = chapterLogRow(
+      entry({
+        action: "presidency_transferred",
+        diff: {
+          president_member_id: { from: "m1", to: "m2" },
+          user_id: ETHAN,
+        },
+      }),
+      nameFor,
+    );
+    expect([handed.phrase, handed.subject]).toEqual([
+      "handed the presidency to",
+      "Ethan",
+    ]);
+    const left = chapterLogRow(
+      entry({
+        action: "role_self_left",
+        target_type: "role",
+        diff: { member_id: { from: "m2", to: null }, role_name: "Intramurals" },
+      }),
+      nameFor,
+    );
+    expect(left.subject).toBe("Intramurals");
+    const unnamed = chapterLogRow(
+      entry({
+        action: "presidency_transferred",
+        diff: { president_member_id: { from: "m1", to: "m9" } },
+      }),
+      nameFor,
+    );
+    expect([unnamed.phrase, unnamed.subject]).toEqual([
+      "handed over the presidency",
+      null,
+    ]);
   });
 });
 

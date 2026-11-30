@@ -137,6 +137,14 @@ export class ChapterAuditLogEntryDto {
   @ApiProperty()
   member_visible: boolean;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The name of the member or role the entry is about, resolved when read (#5817): a member's display name, or a role's current name (else the name the row recorded). `null` when the row is about neither, about its own actor, or about a member who has since left.",
+  })
+  target_label: string | null;
+
   @ApiProperty()
   created_at: string;
 }
