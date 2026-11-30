@@ -16,7 +16,10 @@ import { db, miss } from "../harness.mjs";
 //
 //   - the manual group goes; the pledge class's stays;
 //   - a channel list that named only it falls back to the top tier, never
-//     everyone (null); one naming a role too keeps the role;
+//     everyone (null); one naming a role too keeps the role; one naming the
+//     pledge class is untouched;
+//   - a folder's list loses the entry, left `{}` (the President only), never
+//     null; a Drive connection's keeps its other entries;
 //   - a task from it follows nothing; one from the pledge class keeps it;
 //   - a manual group is refused afterwards, the member table, its RPC and
 //     `rush_settings.contacts_group_id` are gone;
@@ -38,6 +41,9 @@ console.log(
   const MIXED = ID(8);
   const TASK_MANUAL = ID(9);
   const TASK_CLASS = ID(10);
+  const CLASS_CH = ID(11);
+  const FOLDER = ID(12);
+  const DRIVE = ID(13);
   const sql = readFileSync(
     join(
       process.cwd(),
@@ -60,12 +66,9 @@ console.log(
       return true;
     }
   };
-  const list = async (id, column = "who_can_see") =>
-    (
-      await rows(`select ${column} as v from chat_channels where id = $1`, [
-        id,
-      ])
-    )[0]?.v;
+  const list = async (id, column = "who_can_see", table = "chat_channels") =>
+    (await rows(`select ${column} as v from ${table} where id = $1`, [id]))[0]
+      ?.v;
 
   try {
     await db.exec(`
@@ -96,14 +99,26 @@ console.log(
     await db.query(
       `insert into chat_channels (id, chapter_id, name, type, who_can_see, who_can_post, is_read_only) values
          ($1, $3, 'floor', 'ROLE_GATED', $4, null, false),
-         ($2, $3, 'mixed', 'ROLE_GATED', $5, null, false)`,
+         ($2, $3, 'mixed', 'ROLE_GATED', $5, null, false),
+         ($6, $3, 'alpha', 'ROLE_GATED', $7, null, false)`,
       [
         ONLY,
         MIXED,
         CH,
         [`group:${MANUAL}`],
         [`role:${ROLE}`, `group:${MANUAL}`],
+        CLASS_CH,
+        [`group:${pledgeGroup}`],
       ],
+    );
+    await db.query(
+      `insert into chapter_document_folders (id, chapter_id, name, who_can_see) values ($1, $2, 'Floor', $3)`,
+      [FOLDER, CH, [`group:${MANUAL}`]],
+    );
+    await db.query(
+      `insert into chapter_drive_connections (id, chapter_id, folder_id, folder_name, connected_by, who_can_see)
+       values ($1, $2, 'drive-folder', 'Floor', $3, $4)`,
+      [DRIVE, CH, U, [`role:${ROLE}`, `group:${MANUAL}`]],
     );
     await db.query(
       `insert into tasks (id, chapter_id, title, assignee_id, created_by, due_date, followed_by) values
@@ -131,10 +146,30 @@ console.log(
       groups,
     );
     check(
-      "a channel list that named only it falls back to the top tier; one naming a role too keeps the role",
+      "a channel list that named only it falls back to the top tier; one naming a role too keeps the role; one naming the pledge class is untouched",
       same(await list(ONLY), [`tier:${TIER}`]) &&
-        same(await list(MIXED), [`role:${ROLE}`]),
-      { only: await list(ONLY), mixed: await list(MIXED) },
+        same(await list(MIXED), [`role:${ROLE}`]) &&
+        same(await list(CLASS_CH), [`group:${pledgeGroup}`]),
+      {
+        only: await list(ONLY),
+        mixed: await list(MIXED),
+        alpha: await list(CLASS_CH),
+      },
+    );
+    const folder = await list(
+      FOLDER,
+      "who_can_see",
+      "chapter_document_folders",
+    );
+    const drive = await list(
+      DRIVE,
+      "who_can_see",
+      "chapter_drive_connections",
+    );
+    check(
+      "a folder's list loses the entry, left {} (the President only), never null; a Drive connection's keeps the rest",
+      same(folder, []) && same(drive, [`role:${ROLE}`]),
+      { folder, drive },
     );
     const followed = await rows(
       `select id, followed_by from tasks where id = any ($1) order by id`,
@@ -154,6 +189,7 @@ console.log(
         `insert into chapter_groups (chapter_id, kind, name) values ($1, 'manual', 'Fourth floor')`,
         [CH],
       ),
+      {},
     );
     const gone = (
       await rows(

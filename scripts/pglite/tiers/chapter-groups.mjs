@@ -195,17 +195,25 @@ console.log("\n=== Functional: groups and pingable tiers (20261113040007) ===");
         `insert into chapter_groups (chapter_id, kind, name) values ($1, 'manual', 'Third floor')`,
         [CH],
       ),
+      {},
     );
     check(
       "a group carries only its own kind's source",
       (await refused(
-        `insert into chapter_groups (chapter_id, kind, name, class_year, pledge_class_id) values ($1, 'pledge_class', 'Odd', 2030, $2)`,
+        // A class year that also names a pledge class (no group holds
+        // 2030 yet, so only the source rule can refuse it).
+        `insert into chapter_groups (chapter_id, kind, name, class_year, pledge_class_id) values ($1, 'class_year', 'Class of 2030', 2030, $2)`,
         [CH, PC_ALPHA],
       )) &&
+        (await refused(
+          `insert into chapter_groups (chapter_id, kind, name, major_key, class_year) values ($1, 'major', 'Odd', 'odd', 2030)`,
+          [CH],
+        )) &&
         (await refused(
           `insert into chapter_groups (chapter_id, kind, name) values ($1, 'class_year', 'Class of ?')`,
           [CH],
         )),
+      {},
     );
 
     // A channel only Alpha sees: U1 and U2 are in it, U3 isn't.
