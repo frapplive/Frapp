@@ -8,18 +8,10 @@ import { networkMock } from "@/tests/network";
  * OFFLINE, per `spec/ui/resilience/connection-state.md` (OFFLINE ⇒ Read Actions "Enabled
  * (from cache)").
  *
- * The first test file this component has had. It exists mainly for the Retry
- * path, which on this surface does more than the bare `refetch()` most of the
- * `isOffline && anyReadUncached` gates pass — `members-directory.tsx` (clears
- * the search) shares that. (No count here, because a hand-kept one drifted
- * twice. To list them, search multiline: a Prettier-wrapped gate spans
- * several lines, so a one-line grep misses it.) `useAlumni`
- * sets `placeholderData: keepPreviousData`, so committing a filter offline
- * keys the query to something never fetched and hands back the *previous*
- * key's rows as placeholder data. The gate counts that as uncached and
- * replaces the whole directory — including the filter form and its Clear
- * button — so Retry is the only control the member has left, and what it
- * resets is the whole of their escape.
+ * Since #6265 the surface reads one list, keyed by the chapter alone, and
+ * filters it on the device, so going offline keeps the cached rows and the
+ * filters keep narrowing them. The card replaces the list only when nothing
+ * was ever read for this chapter.
  */
 
 const { mockOffline } = vi.hoisted(() => ({ mockOffline: { value: false } }));
@@ -45,15 +37,7 @@ function read(): AlumniQuery {
   };
 }
 
-/**
- * Two reads, keyed the way TanStack keys them, because the Retry escape *is* a
- * per-key distinction: the filtered key holds placeholder rows while the base
- * key still holds real cached ones. One global fixture cannot express that,
- * and a test built on one can never show the card actually clearing — only
- * which filters were committed.
- */
 const baseRead = read();
-const filteredRead = read();
 
 const ALUMNI = [
   {
@@ -69,16 +53,6 @@ const ALUMNI = [
   },
 ];
 
-type Filters = Record<string, string | undefined> | undefined;
-
-/** `{ a: undefined }` and `{}` hash to the same TanStack key. */
-function isBaseKey(filters: Filters) {
-  return !filters || Object.values(filters).every((v) => v === undefined);
-}
-
-/** The filters the component committed, newest last. */
-const committedFilters: Array<Filters> = [];
-
 vi.mock("next/navigation", async () => ({
   useSearchParams: (await import("@/tests/address-search-params"))
     .useAddressSearchParams,
@@ -89,10 +63,7 @@ vi.mock("@repo/hooks", () => ({
   useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
   // The List/Grid pick is kept per viewer (#4175).
   useViewerUserId: () => "viewer-1",
-  useAlumni: (filters: Filters) => {
-    committedFilters.push(filters);
-    return isBaseKey(filters) ? baseRead : filteredRead;
-  },
+  useAlumni: () => baseRead,
 }));
 
 vi.mock("@/lib/providers/network-provider", () => networkMock(mockOffline));
@@ -114,10 +85,8 @@ import { AlumniDirectory } from "./alumni-directory";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  committedFilters.length = 0;
   mockOffline.value = false;
   Object.assign(baseRead, read());
-  Object.assign(filteredRead, read());
 });
 
 // Shortened by the greenfield Directory lane (#2146) from "Alumni directory
@@ -131,20 +100,6 @@ const OFFLINE_COPY = "Alumni unavailable offline";
 // whole-screen `OfflineState` (which paints `--card`, the fill the lane just
 // deleted from this route) onto `NestedOffline`, whose button reads "Retry".
 // The cases care that the control exists and what it resets, not its label.
-
-function lastCommitted() {
-  return committedFilters[committedFilters.length - 1];
-}
-
-/** Type all three filters and commit them, moving the query onto a new key. */
-async function applyFilters(user: ReturnType<typeof userEvent.setup>) {
-  // The form waits behind the header's Filter button (#5577).
-  await user.click(screen.getByRole("button", { name: "Filter alumni" }));
-  await user.type(screen.getByLabelText("Graduation year"), "2018");
-  await user.type(screen.getByLabelText("City"), "Austin");
-  await user.type(screen.getByLabelText("Company"), "Analytical Engines");
-  await user.click(screen.getByRole("button", { name: /apply filters/i }));
-}
 
 describe("AlumniDirectory offline read path (#1621)", () => {
   it("keeps rendering cached alumni when it goes offline", () => {
@@ -166,69 +121,30 @@ describe("AlumniDirectory offline read path (#1621)", () => {
     expect(screen.getByText(OFFLINE_COPY)).toBeInTheDocument();
   });
 
-  it("treats another key's rows held as placeholder data as uncached", () => {
-    // `keepPreviousData` means `data === undefined` can never fire here after
-    // the first load, so without the `isPlaceholderData` clause this surface
-    // would render the previous filter's alumni under the new filter's chips.
+  it("keeps filtering the cached alumni offline (#6265)", async () => {
+    const user = userEvent.setup();
     mockOffline.value = true;
-    baseRead.data = ALUMNI;
-    baseRead.isPlaceholderData = true;
+    baseRead.data = [
+      ...ALUMNI,
+      {
+        ...ALUMNI[0]!,
+        id: "al-2",
+        user_id: "u-2",
+        display_name: "Grace Hopper",
+        current_city: "Arlington",
+      },
+    ];
 
     render(<AlumniDirectory />);
+    await user.click(screen.getByRole("button", { name: /^Filter alumni/ }));
+    screen.getByRole("menuitem", { name: /^City/ }).focus();
+    await user.keyboard("{ArrowRight}");
+    await user.click(
+      await screen.findByRole("menuitemradio", { name: "Austin" }),
+    );
 
-    expect(screen.getByText(OFFLINE_COPY)).toBeInTheDocument();
-    expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument();
-  });
-
-  it("dismisses the card on Retry while still offline", async () => {
-    // The point of the escape, and the case a single-read fixture cannot
-    // state: the member never regains the network here. Retry has to move the
-    // surface back onto a key that is cached, or the card that replaced the
-    // whole directory — Clear button included — stays up until the connection
-    // returns on its own.
-    const user = userEvent.setup();
-    baseRead.data = ALUMNI;
-    filteredRead.data = ALUMNI;
-    filteredRead.isPlaceholderData = true;
-
-    const { rerender } = render(<AlumniDirectory />);
-
-    await applyFilters(user);
-
-    // `rerender` rather than a fresh `render`: the committed filters are
-    // component state, so remounting would reset the thing under test.
-    mockOffline.value = true;
-    rerender(<AlumniDirectory />);
-    expect(screen.getByText(OFFLINE_COPY)).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: /^retry/i }));
-
-    expect(mockOffline.value).toBe(true);
     expect(screen.queryByText(OFFLINE_COPY)).not.toBeInTheDocument();
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
-    expect(isBaseKey(lastCommitted())).toBe(true);
-  });
-
-  it("clears the filter form along with the committed filters on Retry", async () => {
-    // The inputs reset with the key, not independently. Dropping `committed`
-    // alone would leave the member on the *unfiltered* cached roster with
-    // "Austin" still in the City box — a list labelled by a filter it is not
-    // under. Retyping is the cheaper loss; see the comment on that handler.
-    const user = userEvent.setup();
-    baseRead.data = ALUMNI;
-    filteredRead.data = ALUMNI;
-    filteredRead.isPlaceholderData = true;
-
-    const { rerender } = render(<AlumniDirectory />);
-
-    await applyFilters(user);
-
-    mockOffline.value = true;
-    rerender(<AlumniDirectory />);
-    await user.click(screen.getByRole("button", { name: /^retry/i }));
-
-    expect(screen.getByLabelText("Graduation year")).toHaveValue("");
-    expect(screen.getByLabelText("City")).toHaveValue("");
-    expect(screen.getByLabelText("Company")).toHaveValue("");
+    expect(screen.queryByText("Grace Hopper")).not.toBeInTheDocument();
   });
 });

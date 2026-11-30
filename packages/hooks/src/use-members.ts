@@ -8,12 +8,7 @@ import {
   useMemo,
   useRef,
 } from "react";
-import {
-  useQuery,
-  useMutation,
-  useQueryClient,
-  keepPreviousData,
-} from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { statusOf, type components } from "@repo/api-sdk";
 import {
   roleColorOrNull,
@@ -427,33 +422,24 @@ export function useMemberSearch(query: string) {
   });
 }
 
-export function useAlumni(
-  filters?: {
-    graduation_year?: string;
-    city?: string;
-    company?: string;
-  },
-  options?: { enabled?: boolean },
-) {
+/**
+ * The chapter's alumni, whole. The Directory filters them on the device
+ * (`@repo/hooks/alumni-filter-rows`, #6265), so the read takes none of the
+ * endpoint's free-text filters, which stay for app builds from before then.
+ */
+export function useAlumni(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: ["alumni", chapterId, filters],
+    queryKey: ["alumni", chapterId],
     queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/alumni", {
-        signal,
-        params: { query: filters },
-      });
+      const { data, error } = await client.GET("/v1/alumni", { signal });
       if (error) throw error;
       return data;
     },
     staleTime: 60_000,
     // A council has no alumni (#5933); its Directory passes `false`.
     enabled: (options?.enabled ?? true) && !!chapterId,
-    // Filters change the query key on every keystroke; keeping the previous
-    // page's rows on screen until the new ones land avoids a full-list flash
-    // to the loading skeleton for what's really a live-narrowing search.
-    placeholderData: keepPreviousData,
   });
 }
 
