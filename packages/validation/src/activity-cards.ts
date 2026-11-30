@@ -14,7 +14,11 @@
  */
 
 /** Every card a member may move or hide, in no particular order. */
-export const ACTIVITY_CARD_KEYS = ["nudge", "todo", "running"] as const;
+export const ACTIVITY_CARD_KEYS = [
+  "nudge",
+  "todo",
+  "running",
+] as const;
 
 export type ActivityCardKey = (typeof ACTIVITY_CARD_KEYS)[number];
 

@@ -4,6 +4,7 @@ import {
   attendanceUpdate,
   calendarOnlyRolesProblem,
   normalizePeople,
+  peopleUpdate,
 } from './event-input';
 
 /**
@@ -144,5 +145,32 @@ describe('normalizePeople (#6304)', () => {
       /people/,
     );
     expect(calendarOnlyRolesProblem({ required_user_ids: [] })).toBeNull();
+  });
+});
+
+describe('peopleUpdate (#6304)', () => {
+  it('moves a person out of the stored lists the request left out', () => {
+    expect(
+      peopleUpdate(
+        { excluded_user_ids: ['x'] },
+        { required_user_ids: ['x', 'y'], optional_user_ids: ['z'] },
+      ),
+    ).toEqual({
+      required_user_ids: ['y'],
+      optional_user_ids: ['z'],
+      excluded_user_ids: ['x'],
+    });
+  });
+
+  it('writes nothing when the request sent no list', () => {
+    expect(peopleUpdate({}, { required_user_ids: ['x'] })).toEqual({});
+  });
+
+  it('reads a null list as a clear', () => {
+    expect(
+      normalizePeople({
+        required_user_ids: null as unknown as string[],
+      }),
+    ).toEqual({ required_user_ids: [] });
   });
 });

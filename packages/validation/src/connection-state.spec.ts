@@ -109,12 +109,7 @@ describe("connectionIndicator (one indicator for the app and the open chat)", ()
   });
 
   it("lets the app's slow connection speak over the transport's symptoms", () => {
-    for (const transport of [
-      null,
-      "live",
-      "reconnecting",
-      "polling",
-    ] as const) {
+    for (const transport of [null, "live", "reconnecting", "polling"] as const) {
       expect(connectionIndicator("DEGRADED", transport)).toEqual({
         tone: "warning",
         label: "Slow connection",

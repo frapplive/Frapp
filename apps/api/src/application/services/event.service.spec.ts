@@ -573,6 +573,54 @@ describe('EventService', () => {
       );
     });
 
+    it('moves a person on a partial update, and lets a departed one stay', async () => {
+      // The event names user-gone (left the chapter since) and user-a.
+      mockEventRepo.findById.mockResolvedValue({
+        ...baseEvent,
+        required_user_ids: ['user-a', 'user-gone'],
+        optional_user_ids: [],
+        excluded_user_ids: [],
+      });
+      mockEventRepo.update.mockResolvedValue(baseEvent);
+
+      await service.update('evt-1', 'ch-1', { excluded_user_ids: ['user-a'] });
+
+      expect(mockEventRepo.update).toHaveBeenCalledWith(
+        'evt-1',
+        'ch-1',
+        expect.objectContaining({
+          required_user_ids: ['user-gone'],
+          optional_user_ids: [],
+          excluded_user_ids: ['user-a'],
+        }),
+      );
+    });
+
+    it('refuses a newly named non-member on update', async () => {
+      mockEventRepo.findById.mockResolvedValue({
+        ...baseEvent,
+        required_user_ids: [],
+        optional_user_ids: [],
+        excluded_user_ids: [],
+      });
+      await expect(
+        service.update('evt-1', 'ch-1', {
+          optional_user_ids: ['user-stranger'],
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockEventRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses Required people on an event on the calendar only', async () => {
+      mockEventRepo.findById.mockResolvedValue({
+        ...baseEvent,
+        calendar_only: true,
+      });
+      await expect(
+        service.update('evt-1', 'ch-1', { required_user_ids: ['user-a'] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
     it('refuses a chat card for an event that leaves a person out', async () => {
       mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
       await expect(

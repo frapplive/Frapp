@@ -32,9 +32,7 @@ export type AssignmentType = (typeof ASSIGNMENT_TYPES)[number];
  * The tests people grade by take the strongest, furthest-apart hues; the two
  * quiet swatches go to Notes (sand) and Other (slate).
  */
-export const BACKWORK_TYPE_COLOR: Readonly<
-  Record<AssignmentType, RoleColorKey>
-> = {
+export const BACKWORK_TYPE_COLOR: Readonly<Record<AssignmentType, RoleColorKey>> = {
   Exam: "rose",
   Midterm: "orange",
   "Final Exam": "violet",
@@ -74,9 +72,7 @@ export function backworkCourseCode(
   courseNumber: string | null | undefined,
 ): string | null {
   const number =
-    courseNumber == null
-      ? null
-      : backworkCourseNumber(departmentCode, courseNumber);
+    courseNumber == null ? null : backworkCourseNumber(departmentCode, courseNumber);
   const repeatsCode =
     !!departmentCode?.trim() &&
     !!number &&

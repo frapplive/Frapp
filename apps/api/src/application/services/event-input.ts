@@ -415,21 +415,25 @@ export type PeopleLists = Pick<
   'required_user_ids' | 'optional_user_ids' | 'excluded_user_ids'
 >;
 
+const PEOPLE_KEYS = [
+  'required_user_ids',
+  'optional_user_ids',
+  'excluded_user_ids',
+] as const;
+
 /**
  * The people lists a request sent, each without repeats, or `{}` when it sent
- * none. One person in two lists is a 400: each person has one answer.
+ * none. A `null` list (the DTO's `@IsOptional` lets one through, as it does
+ * for the role lists) reads as `[]`, a clear. One person in two lists is a
+ * 400: each person has one answer.
  */
 export function normalizePeople(input: PeopleLists): PeopleLists {
   const out: PeopleLists = {};
   const seen = new Set<string>();
-  for (const key of [
-    'required_user_ids',
-    'optional_user_ids',
-    'excluded_user_ids',
-  ] as const) {
-    const list = input[key];
+  for (const key of PEOPLE_KEYS) {
+    const list = input[key] as readonly string[] | null | undefined;
     if (list === undefined) continue;
-    const ids = [...new Set(list.map((id) => id.toLowerCase()))];
+    const ids = [...new Set((list ?? []).map((id) => id.toLowerCase()))];
     for (const id of ids) {
       if (seen.has(id)) {
         throw new BadRequestException(
@@ -439,6 +443,28 @@ export function normalizePeople(input: PeopleLists): PeopleLists {
       seen.add(id);
     }
     out[key] = ids;
+  }
+  return out;
+}
+
+/**
+ * An update's people lists against what the event stores (#6304). Sending
+ * any list writes all three: a list the request left out keeps what is
+ * stored, less anyone the request put in another list, so a PATCH that sends
+ * only `excluded_user_ids: [X]` moves X out of Required rather than leaving
+ * them in both. `{}` when the request sent none.
+ */
+export function peopleUpdate(
+  sent: PeopleLists,
+  stored: PeopleLists,
+): PeopleLists {
+  if (PEOPLE_KEYS.every((key) => sent[key] === undefined)) return {};
+  const moved = new Set(peopleNamed(sent));
+  const out: PeopleLists = {};
+  for (const key of PEOPLE_KEYS) {
+    out[key] =
+      sent[key] ??
+      (stored[key] ?? []).filter((id) => !moved.has(id.toLowerCase()));
   }
   return out;
 }

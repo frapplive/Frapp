@@ -110,10 +110,7 @@ export const APP_LINK_PATHS = ["/join", "/check-in"] as const;
  * agree on which links are the app's own. An origin that doesn't parse
  * matches nothing.
  */
-export function isOnOneOfOrigins(
-  url: URL,
-  origins: readonly string[],
-): boolean {
+export function isOnOneOfOrigins(url: URL, origins: readonly string[]): boolean {
   return origins.some((origin) => {
     try {
       return new URL(origin).origin === url.origin;

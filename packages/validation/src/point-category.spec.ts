@@ -3,9 +3,7 @@ import { POINT_CATEGORIES, pointCategoryLabel } from "./point-category";
 
 describe("pointCategoryLabel", () => {
   it("labels every category the ledger enum carries in sentence case", () => {
-    expect(
-      POINT_CATEGORIES.map((category) => pointCategoryLabel(category)),
-    ).toEqual([
+    expect(POINT_CATEGORIES.map((category) => pointCategoryLabel(category))).toEqual([
       "Attendance",
       "Academic",
       "Study",

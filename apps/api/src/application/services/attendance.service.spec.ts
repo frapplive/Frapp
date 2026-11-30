@@ -2317,4 +2317,117 @@ describe('AttendanceService', () => {
       });
     });
   });
+
+  // #6304: a person named one by one answers for themselves, whatever their
+  // roles say, at check-in, the roll call and by hand, the sweep, and excuses.
+  describe('people one by one (#6304)', () => {
+    const onePerson = (userId: string, roleIds: string[]): Member =>
+      memberFixture({
+        id: `member-${userId}`,
+        user_id: userId,
+        role_ids: roleIds,
+        has_completed_onboarding: true,
+        created_at: '2026-02-01T00:00:00.000Z',
+        updated_at: '2026-02-01T00:00:00.000Z',
+      });
+
+    afterEach(() => jest.useRealTimers());
+
+    it('admits a guest named outside the invited roles to check-in', async () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-02-26T18:30:00.000Z'));
+      mockEventRepo.findById.mockResolvedValue({
+        ...baseEvent,
+        others_invited: false,
+        required_role_ids: ['role-exec'],
+        optional_user_ids: ['user-1'],
+      });
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(
+        onePerson('user-1', ['role-member']),
+      );
+      mockAttendanceRepo.findByEventAndUser.mockResolvedValue(null);
+      mockAttendanceRepo.checkInAtomic.mockResolvedValue(baseAttendance);
+
+      await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).resolves.toEqual(
+        baseAttendance,
+      );
+    });
+
+    it('refuses check-in to a member of an invited role who is left out', async () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-02-26T18:30:00.000Z'));
+      mockEventRepo.findById.mockResolvedValue({
+        ...baseEvent,
+        required_role_ids: ['role-member'],
+        excluded_user_ids: ['user-1'],
+      });
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(
+        onePerson('user-1', ['role-member']),
+      );
+
+      await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
+    });
+
+    it('holds only the people the event requires, not the ones it leaves out', async () => {
+      mockMemberRepo.findByChapter.mockResolvedValue([
+        onePerson('user-a', ['role-cabinet']),
+        onePerson('user-b', ['role-cabinet']),
+        onePerson('user-c', ['role-cabinet']),
+      ]);
+      mockRbac.getAlumniRoleId.mockResolvedValue(null);
+
+      const members = await service.resolveRequiredMembers('ch-1', {
+        is_mandatory: false,
+        others_invited: false,
+        required_role_ids: ['role-cabinet'],
+        optional_user_ids: ['user-b'],
+        excluded_user_ids: ['user-c'],
+      });
+
+      expect(members.map((m) => m.user_id)).toEqual(['user-a']);
+    });
+
+    it('requires a person named Required even when their role is optional', async () => {
+      await expect(
+        service.requiresMember(
+          'ch-1',
+          {
+            ...baseEvent,
+            optional_role_ids: ['role-cabinet'],
+            others_invited: false,
+            required_user_ids: ['user-1'],
+          },
+          ['role-cabinet'],
+          'user-1',
+        ),
+      ).resolves.toBe(true);
+    });
+
+    it('marks by hand a guest the event names, and nobody it leaves out', async () => {
+      mockEventRepo.findById.mockResolvedValue({
+        ...baseEvent,
+        others_invited: false,
+        optional_role_ids: ['role-exec'],
+        optional_user_ids: ['guest'],
+        excluded_user_ids: ['exec-out'],
+      });
+      mockMemberRepo.findByChapter.mockResolvedValue([
+        onePerson('guest', ['role-new']),
+        onePerson('exec-out', ['role-exec']),
+      ]);
+      mockAttendanceRepo.findByEvent.mockResolvedValue([]);
+
+      const result = await service.markByHand(
+        'evt-1',
+        'ch-1',
+        ['guest', 'exec-out'],
+        'PRESENT',
+        'admin-1',
+      );
+      expect(result).toMatchObject({ marked: ['guest'], not_invited: 1 });
+    });
+  });
 });

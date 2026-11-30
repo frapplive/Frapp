@@ -136,9 +136,6 @@ describe("validateEventEdit", () => {
       required_role_ids: ["role-nm"],
       optional_role_ids: [],
       excluded_role_ids: [],
-      required_user_ids: [],
-      optional_user_ids: [],
-      excluded_user_ids: [],
     });
   });
 

@@ -12,15 +12,14 @@
  */
 import { PLACEHOLDER_DISPLAY_NAME } from "./onboarding-you";
 
+
 /**
  * A member's first name: the first word of their display name. `null` when
  * the name is the API's placeholder, or reads as the email address it was
  * made from ("marcus.ellison", "jlee42"), which a greeting would get wrong:
  * the greeting then goes without a name.
  */
-export function askFirstName(
-  displayName: string | null | undefined,
-): string | null {
+export function askFirstName(displayName: string | null | undefined): string | null {
   const name = displayName?.trim() ?? "";
   if (name.length === 0 || name === PLACEHOLDER_DISPLAY_NAME) return null;
   const first = name.split(/\s+/)[0] ?? name;

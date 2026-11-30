@@ -21,25 +21,25 @@
  * substitute for authors choosing behavioral properties.
  */
 export const FORBIDDEN_ANALYTICS_PROPERTY_KEYS = [
-  "content",
-  "body",
-  "message",
-  "text",
-  "transcript",
-  "email",
-  "name",
-  "displayname",
-  "phone",
-  "address",
-  "password",
-  "token",
-  "document",
-  "attachment",
+  'content',
+  'body',
+  'message',
+  'text',
+  'transcript',
+  'email',
+  'name',
+  'displayname',
+  'phone',
+  'address',
+  'password',
+  'token',
+  'document',
+  'attachment',
 ] as const;
 
 /** Normalize a property key for comparison: lowercase, strip spaces/_/-. */
 function normalizeKey(key: string): string {
-  return key.toLowerCase().replace(/[\s_-]/g, "");
+  return key.toLowerCase().replace(/[\s_-]/g, '');
 }
 
 const FORBIDDEN_KEY_SET = new Set<string>(
@@ -57,11 +57,11 @@ export type AnalyticsProperties = Record<
  * itself with one of {@link CLIENT_ANALYTICS_APPS}; `api` marks events the
  * API originates.
  */
-export const ANALYTICS_APPS = ["web", "mobile", "api"] as const;
+export const ANALYTICS_APPS = ['web', 'mobile', 'api'] as const;
 export type AnalyticsApp = (typeof ANALYTICS_APPS)[number];
 
 /** The apps a client may name itself as on `POST /v1/analytics/events`. */
-export const CLIENT_ANALYTICS_APPS = ["web", "mobile"] as const;
+export const CLIENT_ANALYTICS_APPS = ['web', 'mobile'] as const;
 export type ClientAnalyticsApp = (typeof CLIENT_ANALYTICS_APPS)[number];
 
 /**
@@ -69,7 +69,7 @@ export type ClientAnalyticsApp = (typeof CLIENT_ANALYTICS_APPS)[number];
  * carry them: `app`, and anything starting with `$`, which is PostHog's
  * namespace (`$groups`, `$set`, `$process_person_profile` and the rest).
  */
-const RESERVED_ANALYTICS_PROPERTY_KEYS = ["app"] as const;
+const RESERVED_ANALYTICS_PROPERTY_KEYS = ['app'] as const;
 
 export interface AnalyticsEvent {
   /** Behavioral event name in kebab-case, e.g. "search-completed", "task-created". */
@@ -94,7 +94,7 @@ export interface AnalyticsEvent {
 export class ContentFreePropertyError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "ContentFreePropertyError";
+    this.name = 'ContentFreePropertyError';
   }
 }
 
@@ -102,10 +102,10 @@ const RESERVED_KEY_SET = new Set<string>(RESERVED_ANALYTICS_PROPERTY_KEYS);
 
 /** The reserved keys as prose, e.g. "`app`", for messages and descriptions. */
 export const RESERVED_ANALYTICS_PROPERTY_KEYS_TEXT =
-  RESERVED_ANALYTICS_PROPERTY_KEYS.map((key) => `\`${key}\``).join(", ");
+  RESERVED_ANALYTICS_PROPERTY_KEYS.map((key) => `\`${key}\``).join(', ');
 
 function isReservedKey(key: string): boolean {
-  return key.startsWith("$") || RESERVED_KEY_SET.has(key);
+  return key.startsWith('$') || RESERVED_KEY_SET.has(key);
 }
 
 /**
@@ -118,7 +118,7 @@ function isReservedKey(key: string): boolean {
  * exists.
  */
 export function assertContentFreeProperties<
-  E extends Pick<AnalyticsEvent, "name" | "properties">,
+  E extends Pick<AnalyticsEvent, 'name' | 'properties'>,
 >(event: E): E {
   const properties = event.properties ?? {};
 
@@ -126,8 +126,8 @@ export function assertContentFreeProperties<
   if (reservedKeys.length > 0) {
     throw new ContentFreePropertyError(
       `Analytics event "${event.name}" sets reserved propert${
-        reservedKeys.length === 1 ? "y" : "ies"
-      }: ${reservedKeys.join(", ")}. The API sets ${RESERVED_ANALYTICS_PROPERTY_KEYS_TEXT} itself, and \`$\`-prefixed keys belong to PostHog.`,
+        reservedKeys.length === 1 ? 'y' : 'ies'
+      }: ${reservedKeys.join(', ')}. The API sets ${RESERVED_ANALYTICS_PROPERTY_KEYS_TEXT} itself, and \`$\`-prefixed keys belong to PostHog.`,
     );
   }
 
@@ -137,19 +137,19 @@ export function assertContentFreeProperties<
   if (forbiddenKeys.length > 0) {
     throw new ContentFreePropertyError(
       `Analytics event "${event.name}" carries forbidden content/PII propert${
-        forbiddenKeys.length === 1 ? "y" : "ies"
-      }: ${forbiddenKeys.join(", ")}. Event properties must describe behavior, not content.`,
+        forbiddenKeys.length === 1 ? 'y' : 'ies'
+      }: ${forbiddenKeys.join(', ')}. Event properties must describe behavior, not content.`,
     );
   }
 
   const nonScalarKeys = Object.entries(properties)
-    .filter(([, value]) => value !== null && typeof value === "object")
+    .filter(([, value]) => value !== null && typeof value === 'object')
     .map(([key]) => key);
   if (nonScalarKeys.length > 0) {
     throw new ContentFreePropertyError(
       `Analytics event "${event.name}" has non-scalar propert${
-        nonScalarKeys.length === 1 ? "y" : "ies"
-      }: ${nonScalarKeys.join(", ")}. Properties must be a string, number, boolean, or null — nested objects/arrays can smuggle content.`,
+        nonScalarKeys.length === 1 ? 'y' : 'ies'
+      }: ${nonScalarKeys.join(', ')}. Properties must be a string, number, boolean, or null — nested objects/arrays can smuggle content.`,
     );
   }
 

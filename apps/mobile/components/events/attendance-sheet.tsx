@@ -4,6 +4,7 @@ import { BottomSheetModal, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { SignetTokens } from "@repo/theme/signet";
 import { useMembers, useRoleTiers, useRoles } from "@repo/hooks";
 import {
+  attendancePeopleMatching,
   attendancePeopleRows,
   attendancePeopleToAdd,
   attendancePersonName,
@@ -179,9 +180,10 @@ function AttendanceBody({
   );
   const needle = personQuery.trim().toLowerCase();
   const matches = needle
-    ? toAdd
-        .filter((member) => member.name.toLowerCase().includes(needle))
-        .slice(0, PEOPLE_MATCHES_SHOWN)
+    ? attendancePeopleMatching(toAdd, personQuery).slice(
+        0,
+        PEOPLE_MATCHES_SHOWN,
+      )
     : [];
   // The tiers and roles set apart as the sheet opens lead the list for this
   // visit.

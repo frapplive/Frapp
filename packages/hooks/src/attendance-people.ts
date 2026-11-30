@@ -3,6 +3,7 @@ import type {
   EventAttendanceStatus,
 } from "@repo/validation";
 import { memberFallbackLabel, memberLabel } from "./display-names";
+import { matchesWordStarts } from "./fuzzy-match";
 
 /*
  * Who's coming, one person at a time (#6304; `spec/behavior/events.md`
@@ -40,22 +41,22 @@ export function attendancePeopleRows(
   draft: EventAttendanceDraft,
   members: readonly AttendancePersonMember[] | undefined,
 ): AttendancePersonRow[] {
-  const names = new Map<string, string>();
-  for (const member of members ?? []) {
-    if (member.user_id) {
-      names.set(
-        member.user_id,
-        memberLabel(member.display_name, member.user_id),
-      );
-    }
-  }
+  const nameOf = attendancePersonName(members);
   return Object.entries(draft.people ?? {})
-    .map(([userId, status]) => ({
-      userId,
-      name: names.get(userId) ?? memberFallbackLabel(userId),
-      status,
-    }))
+    .map(([userId, status]) => ({ userId, name: nameOf(userId), status }))
     .sort(byName);
+}
+
+/**
+ * The members "Add a person" lists for `query`, matching the start of any
+ * word as web's picker does (`matchesWordStarts`), so both apps find the
+ * same people for the same typing.
+ */
+export function attendancePeopleMatching<T extends { name: string }>(
+  candidates: readonly T[],
+  query: string,
+): T[] {
+  return candidates.filter((member) => matchesWordStarts(member.name, query));
 }
 
 /** The members a draft doesn't name yet, by name: who "Add a person" offers. */

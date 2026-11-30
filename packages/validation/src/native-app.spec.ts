@@ -94,8 +94,6 @@ describe("nativeAppForOrigin (2026-11-17)", () => {
 
 describe("the production origin nativeAppForOrigin checks", () => {
   it("is the invite link's production origin", () => {
-    expect(nativeAppForOrigin(PRODUCTION_APP_ORIGIN)).toBe(
-      PRODUCTION_NATIVE_APP,
-    );
+    expect(nativeAppForOrigin(PRODUCTION_APP_ORIGIN)).toBe(PRODUCTION_NATIVE_APP);
   });
 });

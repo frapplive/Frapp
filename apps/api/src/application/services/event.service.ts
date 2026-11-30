@@ -54,6 +54,7 @@ import {
   calendarOnlyShape,
   normalizePeople,
   peopleNamed,
+  peopleUpdate,
   type PeopleLists,
   keepAgendaTabledFrom,
   normalizeAgenda,
@@ -588,26 +589,20 @@ export class EventService {
   }
 
   /**
-   * `spec/behavior/events.md` § Event Creation (#3709): any member with
-   * `events:create` makes an event, but only an `events:update` holder (the
-   * officers who edit any event and take attendance, and the President's
-   * `*`) makes anyone required or attaches points. Editing an event already
-   * takes `events:update`, so what a create may set never exceeds what its
-   * maker could later edit in.
-   *
-   * A create with no maker (no caller passes none today) is held to the
-   * member rule, so a new internal caller can't grant points by omission.
-   */
-  /**
    * Every person a request names (#6304) is a member of the chapter, else a
    * 400 naming the field, so an event never lists someone who can't see it.
-   * Reads the roster only when someone is named.
+   * Reads the roster only when someone new is named; one the event already
+   * names passes, even after leaving the chapter.
    */
   private async assertPeopleAreMembers(
     chapterId: string,
     people: PeopleLists,
+    stored?: PeopleLists,
   ): Promise<void> {
-    const named = peopleNamed(people);
+    const already = new Set(
+      peopleNamed(stored ?? {}).map((id) => id.toLowerCase()),
+    );
+    const named = peopleNamed(people).filter((id) => !already.has(id));
     if (named.length === 0) return;
     const members = new Set(
       (await this.memberRepo.findByChapter(chapterId)).map((member) =>
@@ -621,6 +616,17 @@ export class EventService {
     }
   }
 
+  /**
+   * `spec/behavior/events.md` § Event Creation (#3709): any member with
+   * `events:create` makes an event, but only an `events:update` holder (the
+   * officers who edit any event and take attendance, and the President's
+   * `*`) makes anyone required or attaches points. Editing an event already
+   * takes `events:update`, so what a create may set never exceeds what its
+   * maker could later edit in.
+   *
+   * A create with no maker (no caller passes none today) is held to the
+   * member rule, so a new internal caller can't grant points by omission.
+   */
   private async canSetRequirements(input: CreateEventInput): Promise<boolean> {
     if (!input.created_by) return false;
     return this.rbac.memberHasAnyPermission(
@@ -721,9 +727,13 @@ export class EventService {
               ? input.optional_role_ids
               : existing.optional_role_ids,
           required_user_ids:
-            input.required_user_ids ?? existing.required_user_ids,
+            input.required_user_ids !== undefined
+              ? input.required_user_ids
+              : existing.required_user_ids,
           optional_user_ids:
-            input.optional_user_ids ?? existing.optional_user_ids,
+            input.optional_user_ids !== undefined
+              ? input.optional_user_ids
+              : existing.optional_user_ids,
         });
         if (problem) throw new BadRequestException(problem);
         input = { ...input, point_value: 0, is_mandatory: false };
@@ -731,9 +741,15 @@ export class EventService {
     }
 
     await this.eventTypes.assertBelongs(input.event_type_id, chapterId);
-    const people = normalizePeople(input);
-    await this.assertPeopleAreMembers(chapterId, people);
-    input = { ...input, ...people };
+    const sentPeople = normalizePeople(input);
+    if (Object.keys(sentPeople).length > 0) {
+      existing ??= await this.findById(id, chapterId);
+      const people = peopleUpdate(sentPeople, existing);
+      // Someone the event already names passes even after leaving the
+      // chapter, so a role edit never 400s on a person nobody touched.
+      await this.assertPeopleAreMembers(chapterId, people, existing);
+      input = { ...input, ...people };
+    }
 
     // A list that names a tier keeps the picks beside the role lists; a
     // series edit then carries both to every meeting it rewrites.

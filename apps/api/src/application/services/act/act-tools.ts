@@ -164,7 +164,12 @@ function withoutRequired(draft: EventAttendanceDraft): EventAttendanceDraft {
   for (const [key, status] of Object.entries(draft.roles)) {
     roles[key] = soften(status);
   }
-  return { everyone: soften(draft.everyone), roles };
+  // A person named Required is invited, never held to it (#6304).
+  const people: Record<string, EventAttendanceStatus> = {};
+  for (const [key, status] of Object.entries(draft.people ?? {})) {
+    people[key] = soften(status);
+  }
+  return { everyone: soften(draft.everyone), roles, people };
 }
 
 interface ActDraftInvite {
@@ -218,7 +223,8 @@ export function attendanceByRole(
     if (key.startsWith('tier:')) continue;
     if (status === draft.everyone || !knownRoles.has(key)) delete roles[key];
   }
-  return { everyone: draft.everyone, roles };
+  // People named one by one (#6304) pass through as they are.
+  return { everyone: draft.everyone, roles, people: draft.people ?? {} };
 }
 
 /**
@@ -230,8 +236,13 @@ function attendanceLine(
   draft: EventAttendanceDraft,
   tierRoles: ReadonlyMap<string, readonly string[]>,
   names: ReadonlyMap<string, string>,
+  personNames: ReadonlyMap<string, string> = new Map(),
 ): string {
-  const line = describeAttendance(draft, (id) => names.get(id));
+  const line = describeAttendance(
+    draft,
+    (id) => names.get(id),
+    (id) => personNames.get(id),
+  );
   const inTiers = new Set(
     Object.keys(draft.roles).flatMap((key) => tierRoles.get(key) ?? []),
   );
@@ -797,12 +808,38 @@ export class CreateEventActTool implements ActTool {
     if (attendanceInvitesNobody(attendanceToWire(attendance))) {
       return { status: 'unclear', missing: 'invitees' };
     }
-    let line = describeAttendance(attendance, () => undefined);
+    // People copied from an earlier event read by name (#6304).
+    const personNames =
+      Object.keys(attendance.people ?? {}).length > 0
+        ? await this.audience.memberNames(context.chapterId)
+        : new Map<string, string>();
+    if (attendance.people) {
+      // Someone who has left since isn't carried over: the create would
+      // refuse a name that is no longer a member.
+      attendance = {
+        ...attendance,
+        people: Object.fromEntries(
+          Object.entries(attendance.people).filter(([id]) =>
+            personNames.has(id),
+          ),
+        ),
+      };
+    }
+    let line = describeAttendance(
+      attendance,
+      () => undefined,
+      (id) => personNames.get(id),
+    );
     if (Object.keys(attendance.roles).length > 0) {
       // A failed read fails the card rather than telling the loop that a
       // name it read from chapter_roles is wrong.
       const read = await this.entryNames(context);
-      line = attendanceLine(attendance, read.tierRoles, read.names);
+      line = attendanceLine(
+        attendance,
+        read.tierRoles,
+        read.names,
+        personNames,
+      );
       const byRole = attendanceByRole(
         attendance,
         read.tierRoles,

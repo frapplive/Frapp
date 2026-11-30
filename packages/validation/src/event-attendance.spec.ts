@@ -28,6 +28,7 @@ import {
   withRoleAnswer,
   withPerson,
   personAnswerChoices,
+  peopleForCreate,
 } from "./event-attendance";
 
 describe("eventAttendanceFor", () => {
@@ -751,5 +752,17 @@ describe("people one by one (#6304)", () => {
         excluded_user_ids: null,
       }),
     ).toMatchObject({ required_user_ids: ["alex"], excluded_user_ids: null });
+  });
+});
+
+describe("peopleForCreate (#6304)", () => {
+  it("sends only the lists that name someone", () => {
+    const wire = attendanceToWire(
+      withPerson(emptyAttendanceDraft(), "alex", "required"),
+    );
+    expect(peopleForCreate(wire)).toEqual({ required_user_ids: ["alex"] });
+    expect(peopleForCreate(attendanceToWire(emptyAttendanceDraft()))).toEqual(
+      {},
+    );
   });
 });

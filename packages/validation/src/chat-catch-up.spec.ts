@@ -18,8 +18,7 @@ describe("ChatCatchUpRequestSchema", () => {
   it("takes exactly one of a thread, a moment and an unread stretch", () => {
     const since = "2026-11-12T10:00:00.000Z";
     expect(
-      ChatCatchUpRequestSchema.safeParse({ channel_id: CHANNEL, since })
-        .success,
+      ChatCatchUpRequestSchema.safeParse({ channel_id: CHANNEL, since }).success,
     ).toBe(true);
     expect(
       ChatCatchUpRequestSchema.safeParse({
@@ -91,9 +90,7 @@ describe("catch-up copy", () => {
     ).toBe("None of the messages here can be summarized.");
     expect(
       chatCatchUpTooLittleLine({ messages_read: 2, left_out_messages: 9 }),
-    ).toBe(
-      "Only 2 messages here can be summarized, which is too few to shorten.",
-    );
+    ).toBe("Only 2 messages here can be summarized, which is too few to shorten.");
     expect(
       chatCatchUpTooLittleLine({ messages_read: 1, left_out_messages: 0 }),
     ).toBe("There is only 1 message here, so there is nothing to shorten.");
@@ -139,15 +136,15 @@ describe("catch-up copy", () => {
 
   it("writes a message's time out in full", () => {
     const now = new Date(2026, 10, 12, 18, 0);
-    expect(
-      chatCatchUpWhen(new Date(2026, 10, 12, 9, 5).toISOString(), now),
-    ).toBe("Today, 9:05 AM");
-    expect(
-      chatCatchUpWhen(new Date(2026, 10, 10, 17, 0).toISOString(), now),
-    ).toBe("Tuesday, November 10, 5:00 PM");
-    expect(
-      chatCatchUpWhen(new Date(2025, 11, 31, 17, 0).toISOString(), now),
-    ).toBe("Wednesday, December 31, 2025, 5:00 PM");
+    expect(chatCatchUpWhen(new Date(2026, 10, 12, 9, 5).toISOString(), now)).toBe(
+      "Today, 9:05 AM",
+    );
+    expect(chatCatchUpWhen(new Date(2026, 10, 10, 17, 0).toISOString(), now)).toBe(
+      "Tuesday, November 10, 5:00 PM",
+    );
+    expect(chatCatchUpWhen(new Date(2025, 11, 31, 17, 0).toISOString(), now)).toBe(
+      "Wednesday, December 31, 2025, 5:00 PM",
+    );
     expect(chatCatchUpWhen("not a date", now)).toBe("");
   });
 });

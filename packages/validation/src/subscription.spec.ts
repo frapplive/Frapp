@@ -15,8 +15,7 @@ import {
 
 // A fixed "now" so grace-window cases are deterministic.
 const NOW = Date.parse("2026-08-15T12:00:00.000Z");
-const hoursAgo = (h: number) =>
-  new Date(NOW - h * 60 * 60 * 1000).toISOString();
+const hoursAgo = (h: number) => new Date(NOW - h * 60 * 60 * 1000).toISOString();
 
 describe("isWithinSubscriptionGrace", () => {
   it("fails open when the lapse timestamp is missing or unparseable", () => {

@@ -86,11 +86,7 @@ export const RELEASE_NOTE_AREAS: readonly AreaRule[] = Object.freeze([
     label: "Recruitment",
     words: /\b(rush|recruitment|recruiting|prospects?|bids?)\b/i,
   },
-  {
-    area: "points",
-    label: "Points",
-    words: /\b(points?(?! (you|to|at)\b)|leaderboard)\b/i,
-  },
+  { area: "points", label: "Points", words: /\b(points?(?! (you|to|at)\b)|leaderboard)\b/i },
   {
     area: "billing",
     label: "Dues",

@@ -11,12 +11,8 @@ const at = (hour: number) => new Date(2026, 10, 17, hour, 30);
 describe("Ask's greeting (#4904)", () => {
   it("says morning before noon, afternoon before 5pm and evening after, with the first name", () => {
     expect(askGreeting(at(9), "Marcus Ellison")).toBe("Good morning, Marcus.");
-    expect(askGreeting(at(12), "Marcus Ellison")).toBe(
-      "Good afternoon, Marcus.",
-    );
-    expect(askGreeting(at(16), "Marcus Ellison")).toBe(
-      "Good afternoon, Marcus.",
-    );
+    expect(askGreeting(at(12), "Marcus Ellison")).toBe("Good afternoon, Marcus.");
+    expect(askGreeting(at(16), "Marcus Ellison")).toBe("Good afternoon, Marcus.");
     expect(askGreeting(at(17), "Marcus Ellison")).toBe("Good evening, Marcus.");
     expect(askGreeting(at(0), "Marcus Ellison")).toBe("Good morning, Marcus.");
   });

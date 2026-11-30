@@ -126,9 +126,33 @@ describe("eventEditPatch", () => {
 
   it("sends all five attendance fields together when one changed", () => {
     const attendance = { ...UNCHANGED.attendance, is_mandatory: false };
+    // Nobody named before or after: the people lists stay off the patch, so a
+    // role edit saves against an API that predates them (#6304).
+    const roleRule = {
+      is_mandatory: attendance.is_mandatory,
+      others_invited: attendance.others_invited,
+      required_role_ids: attendance.required_role_ids,
+      optional_role_ids: attendance.optional_role_ids,
+      excluded_role_ids: attendance.excluded_role_ids,
+    };
     expect(
       eventEditPatch(STORED, "WEEKLY", { ...UNCHANGED, attendance }),
-    ).toEqual(attendance);
+    ).toEqual(roleRule);
+  });
+
+  it("sends the people lists whenever the form or the event names someone (#6304)", () => {
+    const named = { ...UNCHANGED.attendance, required_user_ids: ["u-alex"] };
+    expect(
+      eventEditPatch(STORED, "WEEKLY", { ...UNCHANGED, attendance: named }),
+    ).toEqual(named);
+    // Taking the last person off clears the stored list.
+    const stored = {
+      ...STORED,
+      attendance: { ...STORED.attendance, required_user_ids: ["u-alex"] },
+    };
+    expect(eventEditPatch(stored, "WEEKLY", UNCHANGED)).toMatchObject({
+      required_user_ids: [],
+    });
   });
 
   it("reads a reordered zone as a change and an emptied one as a clear", () => {

@@ -99,12 +99,7 @@ describe("tabled items (#5522)", () => {
             first_start_time: null,
             times: 1,
           },
-          {
-            text: "",
-            first_meeting_id: null,
-            first_start_time: null,
-            times: 1,
-          },
+          { text: "", first_meeting_id: null, first_start_time: null, times: 1 },
           { text: "No count" },
         ],
       }).tabled.map((item) => item.text),
@@ -115,7 +110,10 @@ describe("tabled items (#5522)", () => {
     const now = new Date(2026, 10, 20, 12);
     const from = new Date(2026, 10, 11, 19).toISOString();
     expect(
-      meetingTabledFromLabel({ first_start_time: from, times: 2 }, now),
+      meetingTabledFromLabel(
+        { first_start_time: from, times: 2 },
+        now,
+      ),
     ).toBe(`Tabled from ${meetingDayLabel(from, now)} · 2nd time`);
     expect(
       meetingTabledFromLabel({ first_start_time: null, times: 1 }, now),

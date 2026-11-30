@@ -46,9 +46,8 @@ describe("OPS_NUDGE_MODULES", () => {
         /\bSignet\b/i,
       );
     }
-    expect(
-      OPS_NUDGE_MODULES.find((module) => module.key === "dues")?.headline,
-    ).toBe("Collect dues in Frapp");
+    expect(OPS_NUDGE_MODULES.find((module) => module.key === "dues")?.headline)
+      .toBe("Collect dues in Frapp");
     expect(
       OPS_NUDGE_MODULES.find((module) => module.key === "events")?.headline,
     ).toBe("Run your calendar in Frapp");
@@ -111,12 +110,11 @@ describe("selectOpsNudge", () => {
   });
 
   it("skips a dismissed module and offers the next one down", () => {
-    expect(selectOpsNudge({ dues: false, events: false }, ["dues"])?.key).toBe(
-      "events",
-    );
     expect(
-      selectOpsNudge({ dues: false, events: false }, ["dues", "events"]),
-    ).toBeNull();
+      selectOpsNudge({ dues: false, events: false }, ["dues"])?.key,
+    ).toBe("events");
+    expect(selectOpsNudge({ dues: false, events: false }, ["dues", "events"]))
+      .toBeNull();
   });
 
   // The load-bearing one. `enabled_modules[key] !== false` is the repo-wide
@@ -135,9 +133,7 @@ describe("selectOpsNudge", () => {
   // A module the catalog does not nudge for must not become a nudge just by
   // being off — `hours`, `polls`, `rush` and the rest are all switchable.
   it("ignores disabled modules that have no nudge", () => {
-    expect(
-      selectOpsNudge({ hours: false, polls: false, rush: false }),
-    ).toBeNull();
+    expect(selectOpsNudge({ hours: false, polls: false, rush: false })).toBeNull();
   });
 
   // Config in flight. Returning a nudge here would flash a card in and out on
