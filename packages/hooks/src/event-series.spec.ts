@@ -109,7 +109,7 @@ describe("seriesCadenceLabel", () => {
         // Noon in New York: the same day on the test device's calendar.
         "2027-01-04T17:00:00Z",
       ),
-    ).toBe("Every Mon and Thu");
+    ).toBe("Every Monday and Thursday");
     expect(
       seriesCadenceLabel(
         "FREQ=MONTHLY;INTERVAL=1;BYDAY=-1FR;COUNT=4;TZID=America/New_York",

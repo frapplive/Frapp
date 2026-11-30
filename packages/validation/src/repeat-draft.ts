@@ -565,8 +565,8 @@ export function repeatCaption(
 }
 
 /**
- * The cadence in a few words, for the "More options" summary: "Every Mon
- * and Thu", "Every month on the 12th", "Doesn't repeat".
+ * The cadence in a few words, for the "More options" summary: "Every Monday
+ * and Thursday", "Every month on the 12th", "Doesn't repeat".
  */
 export function repeatSummary(
   draft: RepeatDraft,

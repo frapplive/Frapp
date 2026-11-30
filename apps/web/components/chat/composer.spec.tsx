@@ -369,12 +369,12 @@ describe("Composer asks which one when a command names several", () => {
           options: [
             {
               label: "Jake Smith",
-              detail: "New · added Nov 2",
+              detail: "New · added November 2",
               args: "vote id-1",
             },
             {
               label: "Jake Smith",
-              detail: "Met · added Nov 20",
+              detail: "Met · added November 20",
               args: "vote id-2",
             },
           ],
@@ -397,7 +397,7 @@ describe("Composer asks which one when a command names several", () => {
     });
     expect(mockToast).not.toHaveBeenCalled();
     fireEvent.click(
-      within(picker).getByRole("button", { name: /Met · added Nov 20/ }),
+      within(picker).getByRole("button", { name: /Met · added November 20/ }),
     );
 
     await waitFor(() => expect(onSlashDispatch).toHaveBeenCalledTimes(2));

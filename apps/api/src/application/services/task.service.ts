@@ -1932,7 +1932,7 @@ export class TaskService {
       task.chapter_id,
       {
         // Named for the task, like every task push (notifications.md § What
-        // a push says): "Book the venue" / "From Paul · due Fri, Nov 14".
+        // a push says): "Book the venue" / "From Paul · due Friday, November 14".
         title: task.title,
         body: body(creatorZone, true),
         personalize: (recipient) => ({

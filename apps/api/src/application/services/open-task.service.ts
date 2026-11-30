@@ -200,7 +200,7 @@ export class OpenTaskService {
 
   /**
    * Tell who may claim a new posting that it's up: "Up for grabs: Drive to
-   * the store" / "10 points · Due Fri, Nov 21", a few at a time. One push
+   * the store" / "10 points · Due Friday, November 21", a few at a time. One push
    * failing doesn't stop the rest.
    */
   private async notifyPosted(

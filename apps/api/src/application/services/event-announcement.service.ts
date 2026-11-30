@@ -135,7 +135,7 @@ export class EventAnnouncementService {
    *
    * Each member reads the event's own name as the title and, in the body,
    * whether it is required of *them*, when it is in their own zone, and where:
-   * "Chapter" / "Required · Mon, Nov 9, 8–9 PM · The Lodge"
+   * "Chapter" / "Required · Monday, November 9, 8–9 PM · The Lodge"
    * (`spec/behavior/notifications.md` § What a push says).
    */
   async notifyEventCreated(
@@ -283,8 +283,8 @@ export class EventAnnouncementService {
    * cosmetic edits, and best-effort: the row is the source of truth, so a
    * failed push never rolls the update back.
    *
-   * "Chapter rescheduled" / "Now Tue, Nov 10, 8–9 PM · Required", or
-   * "Chapter moved" / "Now at The Lodge · Mon, Nov 9, 8–9 PM". A series edit
+   * "Chapter rescheduled" / "Now Tuesday, November 10, 8–9 PM · Required", or
+   * "Chapter moved" / "Now at The Lodge · Monday, November 9, 8–9 PM". A series edit
    * is one push naming the new pattern.
    */
   async notifyEventUpdated(
@@ -434,7 +434,7 @@ function attendanceLabel(attendance: EventAttendance): string | null {
   }
 }
 
-/** "Mon, Nov 9" stays; "Every Mon" reads "every Mon" after "Now". */
+/** "Monday, November 9" stays; "Every Monday" reads "every Monday" after "Now". */
 function lowerFirst(text: string): string {
   return text.startsWith('Every') || text.startsWith('Monthly')
     ? text.charAt(0).toLowerCase() + text.slice(1)

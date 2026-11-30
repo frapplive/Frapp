@@ -437,12 +437,12 @@ describe("describeRepeatPattern", () => {
   const start = new Date("2027-01-13T00:00:00Z"); // Tue January 12, 19:00 NY
 
   it.each([
-    [rule({ byDay: ["MO", "TH"] }), "Every Mon and Thu"],
+    [rule({ byDay: ["MO", "TH"] }), "Every Monday and Thursday"],
     [rule({ byDay: ["TU"] }), "Every Tuesday"],
     [rule({ byDay: ["TU"], interval: 2 }), "Every other Tuesday"],
     [
       rule({ byDay: ["MO", "WE", "FR"], interval: 3 }),
-      "Every 3 weeks on Mon, Wed and Fri",
+      "Every 3 weeks on Monday, Wednesday and Friday",
     ],
     [rule({ byDay: ["MO", "TU", "WE", "TH", "FR"] }), "Every weekday"],
     [
@@ -482,12 +482,12 @@ describe("describeRepeatPattern", () => {
       describeRepeatPattern(rule({ byDay: ["MO", "TH"] }), late, {
         timeZone: BERLIN,
       }),
-    ).toBe("Every Tue and Fri");
+    ).toBe("Every Tuesday and Friday");
     expect(
       describeRepeatPattern(rule({ byDay: ["MO", "TH"] }), late, {
         timeZone: NY,
       }),
-    ).toBe("Every Mon and Thu");
+    ).toBe("Every Monday and Thursday");
   });
 
   it("names a monthly rule's first meeting as a reader in another zone sees it", () => {

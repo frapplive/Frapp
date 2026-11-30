@@ -473,7 +473,9 @@ describe("the recorder on the minutes screen", () => {
       } as RecorderState);
       await press(tree, MEETING_RECORDER_COPY.stopControl);
       expect(confirm).toHaveBeenCalledWith(
-        expect.objectContaining({ body: MEETING_RECORDER_COPY.stopBodyOnPhone }),
+        expect.objectContaining({
+          body: MEETING_RECORDER_COPY.stopBodyOnPhone,
+        }),
       );
       expect(session.recorder.stop).toHaveBeenCalled();
     });
@@ -485,7 +487,7 @@ describe("the recorder on the minutes screen", () => {
       });
       const tree = render(KEPT, null);
       const text = screenText(tree);
-      expect(text).toContain("On this phone until Sat, Dec 5.");
+      expect(text).toContain("On this phone until Saturday, December 5.");
       expect(text).toContain("0:00 / 42:00");
       expect(button(tree, MEETING_RECORDER_COPY.writeOut)).toBeUndefined();
       await press(tree, MEETING_RECORDER_COPY.delete);

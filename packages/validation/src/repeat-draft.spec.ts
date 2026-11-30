@@ -82,7 +82,7 @@ describe("repeat draft", () => {
     let draft = pickRepeatPreset(noRepeatDraft(NY), "WEEKLY");
     draft = toggleRepeatDay(draft, "MO", START);
     expect(ruleOf(draft)).toContain("BYDAY=MO,TU");
-    expect(repeatSummary(draft, START)).toBe("Every Mon and Tue");
+    expect(repeatSummary(draft, START)).toBe("Every Monday and Tuesday");
   });
 
   it("keeps the last weekday chip on", () => {
