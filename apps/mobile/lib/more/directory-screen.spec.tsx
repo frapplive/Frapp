@@ -630,7 +630,8 @@ describe("s13 Directory on a chapter with alumni (#2484)", () => {
       current_city: null,
       current_company: null,
     }));
-    ALUMNI.splice(0, ALUMNI.length, ...bare);
+    // The fixture's type pins a year on each alumnus; this case needs none.
+    ALUMNI.splice(0, ALUMNI.length, ...(bare as unknown as typeof ALUMNI));
     try {
       const tree = render();
       act(() => chips(tree).onSelect("alumni"));
