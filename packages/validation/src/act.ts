@@ -201,7 +201,7 @@ export const ACT_COPY = {
       "That is more members than one points change can hold. Split it up.",
     invitees: "Say which roles or tiers are invited.",
     event_type: "Say which event type it is.",
-    audience: "Say which role, tier or group it is for.",
+    audience: "Say which role, tier, class or major it is for.",
     request:
       "I couldn't work out what to do from that. Try saying it another way.",
   } satisfies Record<ActMissing, string>,

@@ -42,6 +42,8 @@ export interface MentionRoleRow {
   mentionable: boolean;
   /** `role`, `tier` or `group` (#4076); none from an older API, a role. */
   kind?: string;
+  /** A group's kind: `pledge_class`, `class_year` or `major` (#6317). */
+  group_kind?: string | null;
 }
 
 export type PickerEntry = MentionPickerRow<MentionCandidate, MentionRoleRow>;
@@ -231,7 +233,7 @@ export function MentionPicker({
             ? `Mention ${name}`
             : reservedMentionName(name) !== null
               ? `Mention @${name}. ${mentionRoleHint(name)}`
-              : `Mention everyone in the ${name} ${mentionRoleHint(name, entry.role.kind).toLowerCase()}`
+              : `Mention everyone in the ${name} ${mentionRoleHint(name, entry.role.kind, entry.role.group_kind).toLowerCase()}`
         }
         onPress={() => onPick(entry)}
         style={({ pressed }) => [
@@ -263,10 +265,11 @@ export function MentionPicker({
           {name}
         </Text>
         {entry.kind === "role" ? (
-          // "Role", "Tier" or "Group", or who `@everyone` and `@here`
+          // "Role", "Tier", "Pledge class", "Class year" or "Major", or who
+          // `@everyone` and `@here`
           // reach (shared with web).
           <Text style={styles.mentionKind}>
-            {mentionRoleHint(name, entry.role.kind)}
+            {mentionRoleHint(name, entry.role.kind, entry.role.group_kind)}
           </Text>
         ) : null}
       </Pressable>

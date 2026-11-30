@@ -31,6 +31,8 @@ const mockReorder = vi.fn();
 const mockDelete = vi.fn();
 const mockAssign = vi.fn();
 const mockToast = vi.fn();
+const mockGroups = vi.fn();
+const mockSetMentionable = vi.fn();
 
 // Opens and closes go through the address (#6049); these record them.
 vi.mock("@/lib/address/address", async (importOriginal) => ({
@@ -58,6 +60,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useDeletePledgeClass: () => ({ mutateAsync: mockDelete, isPending: false }),
   useAssignPledgeClasses: () => ({ mutateAsync: mockAssign, isPending: false }),
+  useGroups: () => ({ data: mockGroups() }),
+  useSetGroupMentionable: () => ({
+    mutateAsync: mockSetMentionable,
+    isPending: false,
+  }),
 }));
 
 vi.mock("@/lib/hooks/use-toast", () => ({
@@ -160,6 +167,8 @@ function resetMocks() {
   mockRename.mockResolvedValue(undefined);
   mockCreate.mockResolvedValue(undefined);
   mockDelete.mockResolvedValue(undefined);
+  mockGroups.mockReturnValue([]);
+  mockSetMentionable.mockResolvedValue(undefined);
 }
 
 describe("SettingsClassesTab", () => {
@@ -710,6 +719,86 @@ describe("SettingsClassesTab", () => {
         { member_id: "m1", pledge_class_id: null, order_number: 2 },
       ]);
     });
+  });
+});
+
+/**
+ * Who can @mention a pledge class, class year or major (#6317): its switch
+ * lost its screen with the Groups tab (#6290) and lives here now.
+ */
+describe("SettingsClassesTab's @mention switches (#6317)", () => {
+  beforeEach(resetMocks);
+
+  const autoGroup = (
+    id: string,
+    name: string,
+    kind: string,
+    extra: Record<string, unknown> = {},
+  ) => ({
+    id,
+    name,
+    kind,
+    mentionable: true,
+    pledge_class_id: null,
+    member_ids: ["u-m1"],
+    ...extra,
+  });
+
+  it("puts the class's switch on its page and saves it on the flip", async () => {
+    mockGroups.mockReturnValue([
+      autoGroup("g-alpha", "Alpha", "pledge_class", {
+        pledge_class_id: "alpha",
+      }),
+    ]);
+    renderClassPage("alpha");
+    const toggle = screen.getByRole("switch", {
+      name: "Anyone can @mention this class",
+    });
+    expect(toggle).toBeChecked();
+    await userEvent.click(toggle);
+    expect(mockSetMentionable).toHaveBeenCalledWith({
+      id: "g-alpha",
+      mentionable: false,
+    });
+  });
+
+  it("shows no switch for a class nobody is in yet", () => {
+    renderClassPage("beta");
+    expect(
+      screen.queryByRole("switch", { name: "Anyone can @mention this class" }),
+    ).toBeNull();
+  });
+
+  it("lists class years and majors under the classes, each with its switch, never called a group", async () => {
+    mockGroups.mockReturnValue([
+      autoGroup("g-2027", "Class of 2027", "class_year"),
+      autoGroup("g-econ", "Economics", "major", { mentionable: false }),
+      autoGroup("g-empty", "History", "major", { member_ids: [] }),
+    ]);
+    renderTab();
+    const years = screen.getByRole("list", { name: "Class years" });
+    const majors = screen.getByRole("list", { name: "Majors" });
+    expect(
+      within(years).getByRole("switch", { name: "Class of 2027" }),
+    ).toBeChecked();
+    expect(
+      within(majors).getByRole("switch", { name: "Economics" }),
+    ).not.toBeChecked();
+    expect(screen.queryByText("History")).toBeNull();
+    expect(screen.queryByText(/group/i)).toBeNull();
+    await userEvent.click(
+      within(majors).getByRole("switch", { name: "Economics" }),
+    );
+    expect(mockSetMentionable).toHaveBeenCalledWith({
+      id: "g-econ",
+      mentionable: true,
+    });
+  });
+
+  it("shows the switches read-only to a viewer without roles:manage", () => {
+    mockGroups.mockReturnValue([autoGroup("g-econ", "Economics", "major")]);
+    renderTab(false);
+    expect(screen.getByRole("switch", { name: "Economics" })).toBeDisabled();
   });
 });
 

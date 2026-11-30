@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CLASS_MENTION_COPY } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /**
@@ -34,6 +35,98 @@ export function useGroups(options?: { enabled?: boolean }) {
     staleTime: 60_000,
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
+}
+
+/**
+ * Switch whether anyone can `@` a pledge class, class year or major
+ * (`PATCH /v1/groups/{id}`, #6317), saved on the flip as a role's and a
+ * tier's switch are. Needs `roles:manage`. Settles after the chapter's
+ * roles, groups and mention list are re-read (all under `["roles",
+ * chapterId]`), so the switch never flips back for a frame.
+ */
+export function useSetGroupMentionable() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useMutation({
+    mutationKey: ["roles", "group-mentionable"],
+    mutationFn: async ({
+      id,
+      mentionable,
+    }: {
+      id: string;
+      mentionable: boolean;
+    }) => {
+      const { data, error } = await client.PATCH("/v1/groups/{id}", {
+        params: { path: { id } },
+        body: { mentionable },
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["roles", chapterId] }),
+  });
+}
+
+/**
+ * The groups of one kind with someone in them, in the API's order (class
+ * years by year, majors by name): the Directory's Major filter and the
+ * settings lists of class years and majors (#6317).
+ */
+export function groupsOfKind<
+  G extends { kind: string; member_ids: readonly string[] },
+>(
+  groups: readonly G[] | null | undefined,
+  kind: "pledge_class" | "class_year" | "major",
+): G[] {
+  return (groups ?? []).filter(
+    (group) => group.kind === kind && group.member_ids.length > 0,
+  );
+}
+
+/**
+ * A pledge class's own group, with someone in it: what its @mention switch
+ * flips (#6317). `undefined` while the groups load, or for a class nobody is
+ * in yet (there is no one to ping).
+ */
+export function pledgeClassGroup<
+  G extends {
+    kind: string;
+    member_ids: readonly string[];
+    pledge_class_id?: string | null;
+  },
+>(
+  groups: readonly G[] | null | undefined,
+  pledgeClassId: string,
+): G | undefined {
+  return groupsOfKind(groups, "pledge_class").find(
+    (group) => group.pledge_class_id === pledgeClassId,
+  );
+}
+
+/**
+ * The Class years and Majors lists under the pledge classes on web and the
+ * phone (#6317), each with its heading, in that order; a list nobody is in
+ * is left out, so a chapter with neither gets an empty array.
+ */
+export function classMentionLists<
+  G extends { kind: string; member_ids: readonly string[] },
+>(
+  groups: readonly G[] | null | undefined,
+): { key: "class-years" | "majors"; heading: string; groups: G[] }[] {
+  return [
+    {
+      key: "class-years" as const,
+      heading: CLASS_MENTION_COPY.classYearsHeading,
+      groups: groupsOfKind(groups, "class_year"),
+    },
+    {
+      key: "majors" as const,
+      heading: CLASS_MENTION_COPY.majorsHeading,
+      groups: groupsOfKind(groups, "major"),
+    },
+  ].filter((list) => list.groups.length > 0);
 }
 
 /**

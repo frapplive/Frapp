@@ -1402,7 +1402,7 @@ describe("New task's From (#5473)", () => {
     failure = FAILED;
     const tree = renderDuplicate("group:0d9e8f7a-6b5c-4d3e-9f21-0a1b2c3d4e5f");
     expect(screenText(tree)).toContain("Just you");
-    expect(screenText(tree)).not.toContain("a deleted group");
+    expect(screenText(tree)).not.toContain("something since deleted");
     act(() => createButton(tree).props.onPress());
     expect(mutate.mock.calls.at(-1)![0]).not.toHaveProperty("followed_by");
     act(() => tree.unmount());
@@ -1431,7 +1431,7 @@ describe("New task's From (#5473)", () => {
         .props.onSelect("WEEKLY"),
     );
     expect(screenText(tree)).toContain(
-      "A repeating task can't be from a group yet.",
+      "A repeating task can't be from a tier, role or pledge class yet.",
     );
     expect(
       tree.root.findAll((node) => node.props.title === "From"),

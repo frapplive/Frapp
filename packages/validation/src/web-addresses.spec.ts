@@ -95,6 +95,21 @@ describe("web addresses", () => {
     ).toEqual({ pathname: "/rush-prospect", params: { candidateId: "p1" } });
   });
 
+  it("maps an album and the Photos page (#6263)", () => {
+    expect(phoneAddressFor("/photos", "?album=a1")).toEqual({
+      pathname: "/photo-album",
+      params: { id: "a1" },
+    });
+    expect(phoneAddressFor("/photos", "?album=a1&panel=add")).toEqual({
+      pathname: "/photo-album",
+      params: { id: "a1" },
+    });
+    expect(phoneAddressFor("/photos", "")).toEqual({
+      pathname: "/photos",
+      params: {},
+    });
+  });
+
   it("opens a role or a tier of Chapter settings on the phone's own screen (#6049)", () => {
     expect(phoneAddressFor("/settings", "?tab=roles&role=r1")).toEqual({
       pathname: "/role",

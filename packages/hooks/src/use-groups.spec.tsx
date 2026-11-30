@@ -1,6 +1,12 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { useChapterMajors } from "./use-groups";
+import { CLASS_MENTION_COPY } from "@repo/validation";
+import {
+  classMentionLists,
+  pledgeClassGroup,
+  useChapterMajors,
+  useSetGroupMentionable,
+} from "./use-groups";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const group = (
@@ -48,5 +54,103 @@ describe("useChapterMajors (#5778)", () => {
     });
     expect(result.current).toEqual([]);
     expect(GET).not.toHaveBeenCalled();
+  });
+});
+
+function kindGroup(
+  id: string,
+  kind: "pledge_class" | "class_year" | "major",
+  members: string[] = ["u1"],
+  pledgeClassId: string | null = null,
+) {
+  return {
+    id,
+    kind,
+    member_ids: members,
+    pledge_class_id: pledgeClassId,
+  };
+}
+
+describe("useSetGroupMentionable (#6317)", () => {
+  it("patches the group's mentionable alone, then re-reads the chapter's roles, groups and mention list", async () => {
+    const saved = { id: "g1", mentionable: false };
+    const PATCH = vi.fn(async () => ({ data: saved }));
+    const queryClient = createTestQueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const wrapper = createHookWrapper({
+      client: { PATCH },
+      queryClient,
+      chapterId: "ch-1",
+    });
+    const { result } = renderHook(() => useSetGroupMentionable(), { wrapper });
+
+    let answer: unknown;
+    await act(async () => {
+      answer = await result.current.mutateAsync({
+        id: "g1",
+        mentionable: false,
+      });
+    });
+
+    expect(answer).toEqual(saved);
+    expect(PATCH).toHaveBeenCalledWith("/v1/groups/{id}", {
+      params: { path: { id: "g1" } },
+      body: { mentionable: false },
+    });
+    // `["roles", chapterId]` covers `["roles", chapterId, "groups"]` and the
+    // mention list, so the switch never flips back for a frame.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["roles", "ch-1"] });
+  });
+
+  it("throws the API's error and re-reads nothing", async () => {
+    const PATCH = vi.fn(async () => ({ error: { message: "nope" } }));
+    const queryClient = createTestQueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const wrapper = createHookWrapper({
+      client: { PATCH },
+      queryClient,
+      chapterId: "ch-1",
+    });
+    const { result } = renderHook(() => useSetGroupMentionable(), { wrapper });
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ id: "g1", mentionable: true }),
+      ).rejects.toEqual({ message: "nope" });
+    });
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+});
+
+describe("pledgeClassGroup and classMentionLists (#6317)", () => {
+  const groups = [
+    kindGroup("gp", "pledge_class", ["u1"], "pc-1"),
+    kindGroup("ge", "pledge_class", [], "pc-2"),
+    kindGroup("gy", "class_year"),
+    kindGroup("gm", "major"),
+    kindGroup("gx", "major", []),
+  ];
+
+  it("finds a pledge class's own group, while someone is in it", () => {
+    expect(pledgeClassGroup(groups, "pc-1")?.id).toBe("gp");
+    expect(pledgeClassGroup(groups, "pc-2")).toBeUndefined();
+    expect(pledgeClassGroup(undefined, "pc-1")).toBeUndefined();
+  });
+
+  it("lists class years then majors with someone in them, leaving out an empty list", () => {
+    expect(
+      classMentionLists(groups).map((list) => [
+        list.key,
+        list.heading,
+        list.groups.map((g) => g.id),
+      ]),
+    ).toEqual([
+      ["class-years", CLASS_MENTION_COPY.classYearsHeading, ["gy"]],
+      ["majors", CLASS_MENTION_COPY.majorsHeading, ["gm"]],
+    ]);
+    expect(
+      classMentionLists([kindGroup("gm", "major")]).map((l) => l.key),
+    ).toEqual(["majors"]);
+    expect(classMentionLists(null)).toEqual([]);
   });
 });

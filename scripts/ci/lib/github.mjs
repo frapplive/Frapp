@@ -142,7 +142,7 @@ export async function ghRequest({
  * `fallbackToken` when GitHub refuses the first token (401/403) and the
  * fallback is a different token.
  *
- * Both backup-freshness watchdogs read Actions this way, and an unreadable
+ * All four backup-freshness watchdogs read Actions this way, and an unreadable
  * read there is FAIL, so one blip would file a P1 against a healthy backup.
  * That is why both reads retry: a 429, a 5xx, a network error, and a response
  * that doesn't arrive before its timeout. A body that stalls after its headers

@@ -47,48 +47,16 @@ export function AccentSwatches({
   );
 
   function swatchButton(swatch: AccentSwatch, labelled: boolean) {
-    const selected = sameHex(value, swatch.hex);
     return (
-      <button
+      <ColorSwatchButton
         key={`${swatch.name}-${swatch.hex}`}
-        type="button"
-        aria-pressed={selected}
-        aria-label={swatch.name}
-        title={labelled ? undefined : swatch.name}
+        hex={swatch.hex}
+        label={swatch.name}
+        selected={sameHex(value, swatch.hex)}
+        labelled={labelled}
         disabled={disabled}
-        onClick={() => onPick(swatch.hex)}
-        className={cn(
-          "group flex min-h-control-list-row items-center gap-2 rounded-full pointer-coarse:min-h-11 disabled:cursor-not-allowed disabled:opacity-60",
-          labelled ? "pr-3" : "",
-          FOCUS_RING,
-        )}
-      >
-        <span
-          className={cn(
-            "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-            selected
-              ? "border-foreground"
-              : "border-transparent group-hover:border-input",
-          )}
-        >
-          <span
-            className="flex h-6 w-6 items-center justify-center rounded-full"
-            style={{ backgroundColor: swatch.hex }}
-          >
-            {selected ? (
-              <Check
-                className="h-3.5 w-3.5 text-white mix-blend-difference"
-                aria-hidden
-              />
-            ) : null}
-          </span>
-        </span>
-        {labelled ? (
-          <span className="text-sm font-semibold text-foreground">
-            {swatch.name}
-          </span>
-        ) : null}
-      </button>
+        onPick={() => onPick(swatch.hex)}
+      />
     );
   }
 
@@ -115,5 +83,82 @@ export function AccentSwatches({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * One colour swatch: a filled dot in a ring that turns foreground when it is
+ * the pick, with a check on it. The accent picker draws it at `default`, and
+ * an event type's colour row (`event-type-picker.tsx`, #5311) at `small`, the
+ * size a menu pane fits. `labelled` writes the name beside the dot; otherwise
+ * the name is the button's label and tooltip.
+ */
+export function ColorSwatchButton({
+  hex,
+  label,
+  selected,
+  onPick,
+  labelled = false,
+  size = "default",
+  disabled = false,
+}: {
+  hex: string;
+  label: string;
+  selected: boolean;
+  onPick: () => void;
+  labelled?: boolean;
+  size?: "default" | "small";
+  disabled?: boolean;
+}) {
+  const small = size === "small";
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      aria-label={label}
+      title={labelled ? undefined : label}
+      data-hue={hex}
+      disabled={disabled}
+      onClick={onPick}
+      className={cn(
+        "group flex items-center gap-2 rounded-full disabled:cursor-not-allowed disabled:opacity-60",
+        small
+          ? "size-control-row justify-center pointer-coarse:size-11"
+          : "min-h-control-list-row pointer-coarse:min-h-11",
+        labelled ? "pr-3" : "",
+        FOCUS_RING,
+      )}
+    >
+      <span
+        className={cn(
+          "flex shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+          small ? "h-6 w-6" : "h-8 w-8",
+          selected
+            ? "border-foreground"
+            : "border-transparent group-hover:border-input",
+        )}
+      >
+        <span
+          className={cn(
+            "flex items-center justify-center rounded-full",
+            small ? "h-4 w-4" : "h-6 w-6",
+          )}
+          style={{ backgroundColor: hex }}
+        >
+          {selected ? (
+            <Check
+              className={cn(
+                "text-white mix-blend-difference",
+                small ? "h-3 w-3" : "h-3.5 w-3.5",
+              )}
+              aria-hidden
+            />
+          ) : null}
+        </span>
+      </span>
+      {labelled ? (
+        <span className="text-sm font-semibold text-foreground">{label}</span>
+      ) : null}
+    </button>
   );
 }

@@ -15055,6 +15055,9 @@
               }
             }
           },
+          "404": {
+            "description": "That pledge class, class year or major no longer exists."
+          },
           "410": {
             "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
           },
@@ -15074,7 +15077,7 @@
             "bearer": []
           }
         ],
-        "summary": "Gone (#6290): groups are made as roles now",
+        "summary": "Switch whether anyone can @mention a pledge class, class year or major, or recolor it. A name change is Gone (#6290).",
         "tags": [
           "Groups"
         ]
@@ -32389,6 +32392,19 @@
             "type": "boolean",
             "description": "Whether everyone must attend, copied onto an event made as this type."
           },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "#F2994A",
+              "#8FA8FF",
+              "#3DD6C4",
+              "#C5E06A",
+              "#D9B99B",
+              "#A9B4C2"
+            ],
+            "description": "The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order."
+          },
           "position": {
             "type": "number",
             "description": "The type's place in the chapter's list, lowest first."
@@ -32408,6 +32424,7 @@
           "name",
           "point_value",
           "is_mandatory",
+          "color",
           "position",
           "created_at",
           "updated_at"
@@ -32430,6 +32447,19 @@
           "is_mandatory": {
             "type": "boolean",
             "default": false
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "#F2994A",
+              "#8FA8FF",
+              "#3DD6C4",
+              "#C5E06A",
+              "#D9B99B",
+              "#A9B4C2"
+            ],
+            "description": "The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order."
           }
         },
         "required": [
@@ -32450,6 +32480,19 @@
           },
           "is_mandatory": {
             "type": "boolean"
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "#F2994A",
+              "#8FA8FF",
+              "#3DD6C4",
+              "#C5E06A",
+              "#D9B99B",
+              "#A9B4C2"
+            ],
+            "description": "The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order. Send null to go back to the derived hue."
           }
         }
       },
@@ -32732,6 +32775,15 @@
               "group"
             ],
             "description": "What it is (#4076): a role, a tier (reaching everyone holding a role in it) or a group. A picker labels its row by it, so a tier and a role sharing a name read apart; a mention of a name several share reaches all of them."
+          },
+          "group_kind": {
+            "type": "string",
+            "enum": [
+              "pledge_class",
+              "class_year",
+              "major"
+            ],
+            "description": "A group's kind (#6317), which the picker names it by (\"Pledge class\", \"Class year\", \"Major\"). Absent on a role or tier."
           },
           "name": {
             "type": "string",
@@ -40772,7 +40824,7 @@
           "name": {
             "type": "string",
             "maxLength": 80,
-            "description": "A manual group's new name, under the same rules as a new one. An automatic group's name follows its class, year or major and is refused here."
+            "description": "Kept for phone builds in stores (#6290): a pledge class's, class year's or major's name follows its class, year or major, so any other name answers 410 Gone. The same name sent back is no change."
           },
           "color": {
             "type": "string",
@@ -40781,7 +40833,7 @@
           },
           "mentionable": {
             "type": "boolean",
-            "description": "Whether any member may `@` it."
+            "description": "Whether any member may `@` it (#6317). Off, only a member who can manage channels or roles can."
           }
         }
       },
@@ -40860,6 +40912,12 @@
               }
             ]
           },
+          "cover_photo_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The photo `cover` shows, so a client can key its cached image by it: the cover changes when this does."
+          },
           "created_by": {
             "type": "string",
             "format": "uuid",
@@ -40883,6 +40941,7 @@
           "title",
           "photo_count",
           "cover",
+          "cover_photo_id",
           "created_by",
           "can_edit",
           "created_at",
@@ -45622,6 +45681,12 @@
           "name": {
             "type": "string"
           },
+          "event_type_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The chapter’s event type it was made as (`GET /v1/event-types`), or null. Clients draw the row in that type’s hue."
+          },
           "location": {
             "type": "string",
             "nullable": true
@@ -45734,6 +45799,7 @@
         "required": [
           "id",
           "name",
+          "event_type_id",
           "location",
           "start_time",
           "end_time",

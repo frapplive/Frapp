@@ -36,11 +36,15 @@ export interface FollowerChoice {
   count: number;
 }
 
-/** Each kind's heading, in the order the choices list them. */
+/**
+ * Each kind's heading, in the order the choices list them. A group here is
+ * only ever a pledge class: a class year or a major is left out (above), and
+ * manual groups are gone (#6290, #6317).
+ */
 export const FOLLOWER_HEADINGS: Readonly<Record<TaskFollowerKind, string>> = {
   tier: "Tiers",
   role: "Roles",
-  group: "Groups",
+  group: "Pledge classes",
 };
 
 /** The viewer's choices: their tiers, then roles, then groups. */

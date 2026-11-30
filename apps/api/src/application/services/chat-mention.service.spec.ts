@@ -9,6 +9,7 @@ import {
   canPingAnyRole,
   mentionRoleViews,
   standingMentionId,
+  toMentionRoleEntry,
 } from './chat-mention.service';
 import { resolveMentions } from '@repo/validation';
 import type { RbacService } from './rbac.service';
@@ -202,6 +203,41 @@ describe('mentionRoleViews', () => {
       expect(
         views.filter((view) => view.kind === 'group').map((v) => v.role_id),
       ).toEqual(['g-floor', 'm-music']);
+    });
+
+    it('names each group row by its kind, a class standing included, and the route keeps it (#6317)', () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-11-20T12:00:00Z'));
+      try {
+        const groups = [
+          group('p', 'Alpha'),
+          { ...group('y27', 'Class of 2027', 'class_year'), class_year: 2027 },
+          group('m', 'Music', 'major'),
+        ];
+        const views = mentionRoleViews(roles, members, {
+          groups,
+          memberships: groups.map((g) => ({
+            chapter_id: 'ch-1',
+            group_id: g.id,
+            user_id: 'u3',
+            kind: g.kind,
+          })),
+        });
+        const rows = views
+          .filter((view) => view.kind === 'group')
+          .map(toMentionRoleEntry);
+        expect(rows.map((row) => [row.name, row.group_kind])).toEqual([
+          ['Alpha', 'pledge_class'],
+          ['Seniors', 'class_year'],
+          ['Class of 2027', 'class_year'],
+          ['Music', 'major'],
+        ]);
+        // A role's row carries none.
+        expect(
+          toMentionRoleEntry(views.find((view) => view.kind === 'role')!),
+        ).not.toHaveProperty('group_kind');
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     describe('class standings (#5786)', () => {

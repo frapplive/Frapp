@@ -61,7 +61,18 @@ describe("channelAccessSummaryLine", () => {
       "Everyone in the chapter can see it.",
     );
     expect(channelAccessSummaryLine("post", [], options, true)).toBe(
-      "Pick a tier, role or group. Until you do, only the President can post.",
+      "Pick a tier or role. Until you do, only the President can post.",
+    );
+    // Names a pledge class only where the chapter has one to pick.
+    expect(
+      channelAccessSummaryLine(
+        "see",
+        [],
+        [...options, option("group:p", "Fall 2025", ["u4"])],
+        true,
+      ),
+    ).toBe(
+      "Pick a tier, role or pledge class. Until you do, only the President can see it.",
     );
     expect(
       channelAccessSummaryLine("see", ["tier:exec", "role:b"], options, true),

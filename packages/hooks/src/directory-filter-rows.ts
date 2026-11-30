@@ -7,11 +7,15 @@ import {
 /**
  * The Directory's filter rows, built once for both apps (#5739): web's
  * `FilterMenu` and the phone's `FilterSheet` list the same rows, in the same
- * order, with the same words. Role, Group, Graduation year, the chapter's
- * pledge class, Status, Phone app, then Sort and, under a standing, Period.
+ * order, with the same words. Role, Graduation year, the chapter's pledge
+ * class, Major, Status, Phone app, then Sort and, under a standing, Period.
  *
- * A filter with nothing to offer is left out: Group while no group has
- * members, Graduation year while no member has one, the class while the
+ * Major was "Group" until #6317: with manual groups gone (#6290) the groups
+ * left were the pledge classes, class years and majors, and the first two
+ * already have their own rows, so the row became the one fact it added.
+ *
+ * A filter with nothing to offer is left out: Major while nobody has one,
+ * Graduation year while no member has one, the class while the
  * chapter keeps none, Phone app for a viewer without the chapter's reach, and
  * Sort while it has one order. Each app keeps its own state and option lists
  * (web's sorts carry a direction, the phone's don't); this owns the rows.
@@ -35,7 +39,8 @@ type AnyFilter = {
 
 export function directoryFilterRows(input: {
   role: AnyFilter;
-  group: AnyFilter;
+  /** The chapter's majors with someone in them (`groupsOfKind`), by group id. */
+  major: AnyFilter;
   year: AnyFilter;
   /** The chapter's word for a pledge class ("Pledge class", "Line"). */
   pledgeClass: AnyFilter & { label: string };
@@ -56,20 +61,10 @@ export function directoryFilterRows(input: {
     onChange: (value: string) => void;
   } | null;
 }): FilterRow[] {
-  const { role, group, year, pledgeClass, status, phoneReach, sort, period } =
+  const { role, major, year, pledgeClass, status, phoneReach, sort, period } =
     input;
   return [
     anyFilterRow({ key: "role", label: "Role", anyLabel: "Any role", ...role }),
-    ...(group.options.length > 0
-      ? [
-          anyFilterRow({
-            key: "group",
-            label: "Group",
-            anyLabel: "Any group",
-            ...group,
-          }),
-        ]
-      : []),
     ...(year.options.length > 0
       ? [
           anyFilterRow({
@@ -84,6 +79,16 @@ export function directoryFilterRows(input: {
     // (#3939, #3941).
     ...(pledgeClass.options.length > 0
       ? [anyFilterRow({ key: "class", anyLabel: "Any", ...pledgeClass })]
+      : []),
+    ...(major.options.length > 0
+      ? [
+          anyFilterRow({
+            key: "major",
+            label: "Major",
+            anyLabel: "Any major",
+            ...major,
+          }),
+        ]
       : []),
     anyFilterRow({
       key: "status",

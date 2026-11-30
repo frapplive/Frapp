@@ -120,6 +120,8 @@ export * from "./event-page";
 // All-day, multi-day and time-TBD events, tentative, and on the calendar only
 // (#6098): the shapes and the rules both apps and the API read.
 export * from "./event-timing";
+// The hues an event type may wear, and each type's derived hue (#5311).
+export * from "./event-type-hues";
 // The chapter's Everyone role, the floor every member holds, and the three
 // base roles an officer gives (Paul, 2026-11-21).
 export {

@@ -49,7 +49,8 @@ export type YouDestination =
   | "chapter"
   | "invite"
   | "hostCheckIn"
-  | "recruitment";
+  | "recruitment"
+  | "photos";
 
 export const YOU_DESTINATION_HUE: Record<YouDestination, RoleColorHex> = {
   study: roleColor("periwinkle"),
@@ -64,6 +65,9 @@ export const YOU_DESTINATION_HUE: Record<YouDestination, RoleColorHex> = {
   invite: roleColor("lime"),
   hostCheckIn: NOTIFICATION_TILE_HUE.events,
   recruitment: roleColor("green"),
+  // Photos (#6263) takes rose, the one hue no other You place wears (Minutes
+  // had it while it was its own row).
+  photos: roleColor("rose"),
 };
 
 /**

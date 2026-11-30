@@ -36,7 +36,7 @@ export interface SheetOption {
   detail?: ReactNode;
   /**
    * A heading drawn above this row, starting a section of the list: the
-   * task form's From splits Tiers, Roles and Groups (#5473), as a select
+   * task form's From splits Tiers, Roles and Pledge classes (#5473), as a select
    * splits two kinds (`components.md` § select).
    */
   heading?: string;

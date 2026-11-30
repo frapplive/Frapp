@@ -473,10 +473,10 @@ describe("resolveMentions with roles", () => {
     );
   });
 
-  it("reaches two groups sharing a name together, as a pledge class can take a group's name (#4076)", () => {
-    const manual: MentionRole = {
+  it("reaches two groups sharing a name together, as a pledge class can share a major's name (#4076)", () => {
+    const major: MentionRole = {
       ...OFFICERS,
-      role_id: "group-manual",
+      role_id: "group-major",
       kind: "group",
       member_ids: [JANE.user_id],
     };
@@ -487,7 +487,7 @@ describe("resolveMentions with roles", () => {
       member_ids: [BOB.user_id],
     };
     expect(
-      resolveMentions("@Officers", roster, [manual, pledgeClass]).sort(),
+      resolveMentions("@Officers", roster, [major, pledgeClass]).sort(),
     ).toEqual([BOB.user_id, JANE.user_id].sort());
   });
 

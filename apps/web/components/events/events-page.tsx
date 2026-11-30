@@ -34,6 +34,7 @@ import {
 import { addDays } from "@repo/hooks/calendar-time-grid";
 import { consecutiveDays, startOfDay } from "@repo/hooks/calendar-time-grid";
 import { calendarKindOf } from "@repo/hooks/calendar-tasks";
+import { useEventHue } from "@repo/hooks/use-event-types";
 import { memberLabel } from "@repo/hooks/display-names";
 import {
   AGENDA_ROW_CLASS,
@@ -50,11 +51,7 @@ import {
   calendarEventFacts,
   EventsTimeGrid,
 } from "@/components/events/events-time-grid";
-import {
-  EVENT_HUE,
-  eventIdOf,
-  eventKindStyle,
-} from "@/components/events/event-kind";
+import { eventIdOf, eventKindStyle } from "@/components/events/event-kind";
 // A subpath, like `error-copy`: pure functions a test's `@repo/hooks` mock
 // must not swallow.
 import {
@@ -529,6 +526,7 @@ function AddressedEventsPage() {
   }, [rosterQuery.data, userId]);
 
   const requiredOf = useRequiredOfViewer();
+  const eventHue = useEventHue();
 
   // Search text, attendance policy, cadence. Time (upcoming/past/all) is
   // not here: the navigator's dots and the hour grid show every day's
@@ -1239,13 +1237,15 @@ function AddressedEventsPage() {
     ]
       .filter(Boolean)
       .join(" · ");
-    const hue = EVENT_HUE;
+    const hue = eventHue(
+      typeof event.event_type_id === "string" ? event.event_type_id : null,
+    );
     return (
       <li
         key={`event:${eventId}`}
         // The wash and a required event's edge span the whole row, its
         // selection slot inside the box.
-        style={isSelected ? undefined : eventKindStyle(isRequired)}
+        style={isSelected ? undefined : eventKindStyle(isRequired, hue)}
         className={cn(
           "flex items-center gap-1 rounded-md border border-transparent transition-[filter] hover:brightness-125",
           // Fill means state, never striping.
@@ -1255,8 +1255,9 @@ function AddressedEventsPage() {
         {/*
           The row is the control: it opens the event's details. Its accessible
           name is its own text, so it always says exactly what the row shows.
-          Its kind is its colour: a sky bar and wash, as the navigator's dot
-          and the colour key draw events.
+          Its colour is its event type's: a bar and wash in the type's hue,
+          sky with no type (#5311). The navigator's dot and the colour key
+          name the Events kind in sky; they don't repeat each type.
         */}
         <button
           type="button"
@@ -1587,7 +1588,9 @@ function AddressedEventsPage() {
                 events={hiddenKinds.has("events") ? [] : calendarEvents}
                 tasksByDay={gridItemsByDay}
                 nameOf={nameOf}
-                factsOf={(event) => calendarEventFacts(event, requiredOf)}
+                factsOf={(event) =>
+                  calendarEventFacts(event, requiredOf, eventHue)
+                }
                 onSelectEvent={(event) => openDetails(event)}
                 // A column's heading opens that day alone, whose hours are
                 // the keyboard's way to make an event at one.

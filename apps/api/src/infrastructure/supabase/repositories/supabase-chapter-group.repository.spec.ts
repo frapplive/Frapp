@@ -95,6 +95,18 @@ describe('SupabaseChapterGroupRepository — tenant scope', () => {
     expect(found).toBeNull();
   });
 
+  it("update misses another chapter's group and changes the caller's (#6317)", async () => {
+    const missed = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.update(GROUP_A, CHAPTER_B, { mentionable: false }),
+    );
+    expect(missed).toBeNull();
+
+    const saved = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.update(GROUP_B, CHAPTER_B, { mentionable: false }),
+    );
+    expect(saved).toMatchObject({ id: GROUP_B, mentionable: false });
+  });
+
   it("findMemberships returns only the caller chapter's rows", async () => {
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findMemberships(CHAPTER_B),

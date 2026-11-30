@@ -273,7 +273,9 @@ These cause most of the iterations, so they come first.
   sheet commits are the floating glass action bar since Paul's call of 11-20 (§ 9). "Not a big huge
   button guy." (11-20, #5708)
 - **Near-black neutral surfaces**, no warm yellow. On the phone every card sits one surface step down;
-  tinted tiles only on You. (11-05, 11-11, 11-13)
+  tinted tiles only on You. (11-05, 11-11, 11-13) *Changed 11-30 in #5311 by shawnatomklein-eng, from Paul's
+  "there's just a lot of lack of color on the activity page" (11-17): Activity's and the Calendar's lead tiles
+  wear their kind's hue (an event its type's), never the state; `foundations.md` § A place's hue.*
 - **Every pane and every section has a hairline edge.** The sidebar, the page and chat each meet at a
   full-height `border` line; a page's sections (a summary card, then To do, then a list) are split by a
   hairline or sit in a bordered group, never by a heading and a gap alone. The fill steps stay soft; the

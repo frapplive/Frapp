@@ -4541,7 +4541,7 @@ export interface paths {
         delete: operations["ChapterGroupController_remove_v1"];
         options?: never;
         head?: never;
-        /** Gone (#6290): groups are made as roles now */
+        /** Switch whether anyone can @mention a pledge class, class year or major, or recolor it. A name change is Gone (#6290). */
         patch: operations["ChapterGroupController_update_v1"];
         trace?: never;
     };
@@ -10122,6 +10122,11 @@ export interface components {
             point_value: number;
             /** @description Whether everyone must attend, copied onto an event made as this type. */
             is_mandatory: boolean;
+            /**
+             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order.
+             * @enum {string|null}
+             */
+            color: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
             /** @description The type's place in the chapter's list, lowest first. */
             position: number;
             /** Format: date-time */
@@ -10136,11 +10141,21 @@ export interface components {
             point_value: number;
             /** @default false */
             is_mandatory: boolean;
+            /**
+             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order.
+             * @enum {string|null}
+             */
+            color?: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
         };
         UpdateEventTypeDto: {
             name?: string;
             point_value?: number;
             is_mandatory?: boolean;
+            /**
+             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order. Send null to go back to the derived hue.
+             * @enum {string|null}
+             */
+            color?: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
         };
         ChannelUnreadCountDto: {
             /** Format: uuid */
@@ -10259,6 +10274,11 @@ export interface components {
              * @enum {string}
              */
             kind: "role" | "tier" | "group";
+            /**
+             * @description A group's kind (#6317), which the picker names it by ("Pledge class", "Class year", "Major"). Absent on a role or tier.
+             * @enum {string}
+             */
+            group_kind?: "pledge_class" | "class_year" | "major";
             /** @description The name; the picker inserts it folded. */
             name: string;
             /** @description The role’s color (a palette color or a readable custom `#RRGGBB`, `isPaintableRoleColor`), or null. */
@@ -13096,11 +13116,11 @@ export interface components {
             member_ids?: string[];
         };
         UpdateChapterGroupDto: {
-            /** @description A manual group's new name, under the same rules as a new one. An automatic group's name follows its class, year or major and is refused here. */
+            /** @description Kept for phone builds in stores (#6290): a pledge class's, class year's or major's name follows its class, year or major, so any other name answers 410 Gone. The same name sent back is no change. */
             name?: string;
             /** @description A role palette color (`ROLE_COLOR_PALETTE` in `@repo/validation`), or any custom `#RRGGBB` that reads at WCAG AA on every dark surface and is not red or gold (`isPaintableRoleColor`), in any letter case. A palette color is stored as listed, a custom one in uppercase; any other value is refused (`400`). Null clears the color. */
             color?: string | null;
-            /** @description Whether any member may `@` it. */
+            /** @description Whether any member may `@` it (#6317). Off, only a member who can manage channels or roles can. */
             mentionable?: boolean;
         };
         SetChapterGroupMembersDto: {
@@ -13125,6 +13145,11 @@ export interface components {
             photo_count: number;
             /** @description The cover: the photo chosen as cover while it shows, else the first one added. Null for an album with nothing to show. */
             cover: components["schemas"]["AlbumPhotoImageDto"] | null;
+            /**
+             * Format: uuid
+             * @description The photo `cover` shows, so a client can key its cached image by it: the cover changes when this does.
+             */
+            cover_photo_id: string | null;
             /** Format: uuid */
             created_by: string | null;
             /** @description Whether the caller may rename it, change its cover, remove its photos and delete it: its creator, or a holder of `albums:manage`. */
@@ -14843,6 +14868,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /**
+             * Format: uuid
+             * @description The chapter’s event type it was made as (`GET /v1/event-types`), or null. Clients draw the row in that type’s hue.
+             */
+            event_type_id: string | null;
             location: string | null;
             /** Format: date-time */
             start_time: string;
@@ -27201,6 +27231,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
+            };
+            /** @description That pledge class, class year or major no longer exists. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
             410: {

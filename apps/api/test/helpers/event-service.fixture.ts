@@ -125,6 +125,7 @@ export async function createEventServiceFixture() {
       name: 'Chapter meeting',
       point_value: 10,
       is_mandatory: true,
+      color: null,
       position: 1,
       created_at: '2026-11-11T00:00:00.000Z',
       updated_at: '2026-11-11T00:00:00.000Z',

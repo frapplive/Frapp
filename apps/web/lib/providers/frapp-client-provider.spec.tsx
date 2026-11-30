@@ -18,6 +18,9 @@ vi.mock("@repo/api-sdk", () => ({
 // context is already re-scoped at the moment the cache is dropped.
 const seen: Array<string | null> = [];
 vi.mock("@repo/hooks", () => ({
+  EventHueProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
   PermissionPreviewProvider: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>
   ),

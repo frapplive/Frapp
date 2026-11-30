@@ -4,7 +4,7 @@ import {
   formatEventRowTime,
   formatPoints,
 } from "@repo/formatting";
-import { useRequiredOfViewer } from "@repo/hooks";
+import { useEventHue, useRequiredOfViewer } from "@repo/hooks";
 import {
   CHECK_IN_OPEN_LABEL,
   EVENT_PAGE_COPY,
@@ -161,7 +161,7 @@ export function EventRowFlat({
       {...itemMenuAccessibility(menu)}
       style={[styles.leadRow, isFirst ? null : styles.flatDivider]}
     >
-      <EventLeadTile />
+      <EventLeadTile eventTypeId={event.event_type_id} />
       <View style={styles.body}>
         <EventName
           event={event}
@@ -192,19 +192,18 @@ export function EventRowFlat({
 }
 
 /**
- * What leads an event's row under a day heading: the Events glyph, neutral,
- * as Activity's row leads one (`ACTIVITY_GLYPH_NAV.event`). Not the date
- * block: the heading above the row already says the day.
+ * What leads an event's row under a day heading: the Events glyph, as
+ * Activity's row leads one (`ACTIVITY_GLYPH_NAV.event`), on a tile in the
+ * event type's hue, or sky for an event with no type (#5311, Paul: "events
+ * also could like inherit some color"). Painted at avatar strength, as
+ * Notifications' tiles are (`LeadTile`'s `hue`). Not the date block: the
+ * heading above the row already says the day.
  */
-function EventLeadTile() {
-  const { tokens } = useFrappTheme();
+function EventLeadTile({ eventTypeId }: { eventTypeId: string | null }) {
+  const hue = useEventHue()(eventTypeId);
   return (
-    <LeadTile size="lead" testID="event-lead-tile">
-      <NavGlyph
-        paths={NAV_GLYPHS.events}
-        color={tokens.color.text.mutedForeground}
-        size={LEAD_TILE_GLYPH}
-      />
+    <LeadTile size="lead" hue={hue} testID="event-lead-tile">
+      <NavGlyph paths={NAV_GLYPHS.events} color={hue} size={LEAD_TILE_GLYPH} />
     </LeadTile>
   );
 }

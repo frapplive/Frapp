@@ -15,6 +15,10 @@ import {
   EVENT_FORM_PLACEHOLDERS,
   EVENT_FORM_ROW_LABELS,
   EVENT_TYPE_DELETE_CONSEQUENCE,
+  EVENT_TYPE_HUES,
+  eventTypeHueLabel,
+  eventTypeHues,
+  type EventTypeHue,
   EVENT_TYPE_NAME_MAX_LENGTH,
   EVENT_TYPE_POINTS_INVALID,
   EVENT_TYPES_MAX,
@@ -32,6 +36,7 @@ import {
 } from "@/components/events/event-form-rows";
 import { Label } from "@/components/ui/label";
 import { SegmentedChoice } from "@/components/ui/segmented";
+import { ColorSwatchButton } from "@/components/settings/accent-swatches";
 import { guardIntDraft } from "@/lib/utils";
 
 /**
@@ -87,6 +92,7 @@ export function EventTypeRow({
   // A chapter with no types and nobody to make them sees no row at all.
   if (!canManage && types.length === 0) return null;
   const held = types.find((type) => type.id === value) ?? null;
+  const hues = eventTypeHues(types);
 
   return (
     <PropertyRow glyph="type" label={EVENT_FORM_ROW_LABELS.type}>
@@ -121,6 +127,7 @@ export function EventTypeRow({
                 <EventTypeEdit
                   key={type.id}
                   type={type}
+                  hue={hues.get(type.id) ?? null}
                   handle={handle}
                   held={type.id === value}
                   onDeleted={() => onPick(null)}
@@ -156,11 +163,14 @@ const ATTENDANCE_OPTIONS = [
  */
 function EventTypeEdit({
   type,
+  hue,
   handle,
   held,
   onDeleted,
 }: {
   type: EventType;
+  /** The hue it wears now: picked, or the chapter's next unused (#5311). */
+  hue: EventTypeHue | null;
   handle: TypeEditorHandle;
   /** Whether the form holds this type. */
   held: boolean;
@@ -171,20 +181,32 @@ function EventTypeEdit({
   const [name, setName] = useState(type.name);
   const [points, setPoints] = useState(String(type.point_value));
   const [required, setRequired] = useState(type.is_mandatory);
+  // Unchanged until the officer picks one, so a derived hue isn't stored by
+  // a save of the name alone. A pick is stored whenever it differs from what
+  // the type stores, even when it equals the derived hue it already wears:
+  // that pins it, so a later delete or pick elsewhere can't shift it.
+  const [color, setColor] = useState<EventTypeHue | null>(null);
+  const colorChanged = color !== null && color !== type.color;
   const tidy = tidyTypeName(name);
   const editor = useTypeEditor({
     handle,
     changed:
       tidy !== type.name ||
       points.trim() !== String(type.point_value) ||
-      required !== type.is_mandatory,
+      required !== type.is_mandatory ||
+      colorChanged,
     save: async () => {
       if (!tidy) return TYPE_NAME_REQUIRED;
       const pointValue = eventTypePoints(points);
       if (pointValue === undefined) return EVENT_TYPE_POINTS_INVALID;
       await updateType.mutateAsync({
         id: type.id,
-        body: { name: tidy, point_value: pointValue, is_mandatory: required },
+        body: {
+          name: tidy,
+          point_value: pointValue,
+          is_mandatory: required,
+          ...(colorChanged ? { color } : {}),
+        },
       });
       return null;
     },
@@ -238,6 +260,54 @@ function EventTypeEdit({
         onChange={(next) => setRequired(next === "required")}
         fill
       />
+      <EventTypeHueSwatches
+        idBase={idBase}
+        value={color ?? hue}
+        onPick={(next) => {
+          editor.clearError();
+          setColor(next);
+        }}
+      />
     </TypeEditPane>
+  );
+}
+
+/**
+ * The type's hue (#5311): the six event-type hues as swatches, the one it
+ * wears ringed. Its events lead with it on Activity and the Calendar. The
+ * swatch is the accent picker's (`ColorSwatchButton`), at the small size a
+ * menu pane fits.
+ */
+function EventTypeHueSwatches({
+  idBase,
+  value,
+  onPick,
+}: {
+  idBase: string;
+  value: string | null;
+  onPick: (hex: EventTypeHue) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <span id={`${idBase}-hue`} className="w-16 shrink-0 text-sm font-semibold leading-none">
+        Color
+      </span>
+      <div
+        role="group"
+        aria-labelledby={`${idBase}-hue`}
+        className="flex flex-wrap gap-1"
+      >
+        {EVENT_TYPE_HUES.map((hex) => (
+          <ColorSwatchButton
+            key={hex}
+            hex={hex}
+            label={eventTypeHueLabel(hex) ?? hex}
+            selected={value?.toUpperCase() === hex.toUpperCase()}
+            size="small"
+            onPick={() => onPick(hex)}
+          />
+        ))}
+      </div>
+    </div>
   );
 }

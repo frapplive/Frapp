@@ -4,7 +4,11 @@ import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import React, { useEffect, useMemo, useRef } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { createFrappClient } from "@repo/api-sdk";
-import { FrappClientProvider, PermissionPreviewProvider } from "@repo/hooks";
+import {
+  EventHueProvider,
+  FrappClientProvider,
+  PermissionPreviewProvider,
+} from "@repo/hooks";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   readRequestToken,
@@ -236,7 +240,8 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
           authUserId={authUserId ?? null}
           chapterId={activeChapterId}
         >
-          {children}
+          {/* Each event's type hue, read once for every row (#5311). */}
+          <EventHueProvider>{children}</EventHueProvider>
         </ShellCacheSync>
       </PermissionPreviewProvider>
     </FrappClientProvider>

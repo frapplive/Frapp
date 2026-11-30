@@ -46,16 +46,13 @@ import {
 import { shareAttachment } from "@/lib/chat/share-attachment";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { CloseGlyph, ShareGlyph } from "@/components/control-glyphs";
-import { ChevronGlyph, VIEWER_GLYPH_SIZE } from "./viewer-glyphs";
-
-/**
- * The backdrop is black in both themes, so its controls are white rather than
- * a theme text role (and never the chapter accent): at 80%, so nothing in the
- * corner draws the eye before the image does.
- */
-const BACKDROP = "rgba(0,0,0,0.92)";
-const CONTROL_COLOR = "rgba(255,255,255,0.8)";
-const COUNTER_COLOR = "rgba(255,255,255,0.6)";
+import {
+  ChevronGlyph,
+  VIEWER_BACKDROP,
+  VIEWER_CONTROL_COLOR,
+  VIEWER_COUNTER_COLOR,
+  VIEWER_GLYPH_SIZE,
+} from "./viewer-glyphs";
 
 /**
  * The chat thread's image viewer (#2874): tapping an image in a message opens
@@ -311,9 +308,12 @@ function ViewerBody({
             ]}
           >
             {isSharing ? (
-              <ActivityIndicator size="small" color={CONTROL_COLOR} />
+              <ActivityIndicator size="small" color={VIEWER_CONTROL_COLOR} />
             ) : (
-              <ShareGlyph color={CONTROL_COLOR} size={VIEWER_GLYPH_SIZE} />
+              <ShareGlyph
+                color={VIEWER_CONTROL_COLOR}
+                size={VIEWER_GLYPH_SIZE}
+              />
             )}
           </Pressable>
           <Pressable
@@ -326,7 +326,7 @@ function ViewerBody({
               pressed ? styles.pressed : null,
             ]}
           >
-            <CloseGlyph color={CONTROL_COLOR} size={VIEWER_GLYPH_SIZE} />
+            <CloseGlyph color={VIEWER_CONTROL_COLOR} size={VIEWER_GLYPH_SIZE} />
           </Pressable>
         </View>
 
@@ -351,7 +351,7 @@ function ViewerBody({
                 pressed ? styles.pressed : null,
               ]}
             >
-              <ChevronGlyph color={CONTROL_COLOR} direction="left" />
+              <ChevronGlyph color={VIEWER_CONTROL_COLOR} direction="left" />
             </Pressable>
             <Text style={styles.counter}>
               {index + 1} of {total}
@@ -366,7 +366,7 @@ function ViewerBody({
                 pressed ? styles.pressed : null,
               ]}
             >
-              <ChevronGlyph color={CONTROL_COLOR} direction="right" />
+              <ChevronGlyph color={VIEWER_CONTROL_COLOR} direction="right" />
             </Pressable>
           </View>
         ) : null}
@@ -555,7 +555,7 @@ function createStyles(tokens: SignetTokens) {
       right: 0,
       bottom: 0,
       left: 0,
-      backgroundColor: BACKDROP,
+      backgroundColor: VIEWER_BACKDROP,
     },
     safe: {
       flex: 1,
@@ -593,7 +593,7 @@ function createStyles(tokens: SignetTokens) {
     },
     counter: {
       ...typeRole(tokens.typography.role.caption),
-      color: COUNTER_COLOR,
+      color: VIEWER_COUNTER_COLOR,
       fontVariant: ["tabular-nums"],
     },
     error: {

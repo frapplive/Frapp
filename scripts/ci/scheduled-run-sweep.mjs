@@ -91,6 +91,8 @@ export const WATCHED_WORKFLOWS = [
   "production-release-pin.yml",
   "production-uptime.yml",
   "routine-heartbeat.yml",
+  "staging-backup-freshness.yml",
+  "staging-backup-storage-freshness.yml",
   "staging-conformance.yml",
   "supabase-quota.yml",
 ];

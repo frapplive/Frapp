@@ -1,4 +1,4 @@
-import { sameChannelAccessList } from "@repo/validation";
+import { CHANNEL_SETTINGS_COPY, sameChannelAccessList } from "@repo/validation";
 
 /**
  * Reading a channel's who-can-see and who-can-post lists (#3722), shared by
@@ -27,11 +27,58 @@ export type ChannelAccessOption = {
 /** The two questions a channel answers. */
 export type ChannelAccessQuestion = "see" | "post";
 
+/**
+ * Only a pledge class's automatic list can open a channel (a class year or a
+ * major never does, `groupKindOpensChannels`), and manual groups are gone
+ * (#6290), so the `group` kind reads as what it is now (#6317).
+ */
 const KIND_HEADINGS: Record<string, string> = {
   tier: "Tiers",
   role: "Roles",
-  group: "Groups",
+  group: "Pledge classes",
 };
+
+const KIND_WORDS: Record<string, string> = {
+  tier: "tier",
+  role: "role",
+  group: "pledge class",
+};
+
+/**
+ * One of a kind, in a sentence: "Find a tier, role or pledge class". A kind
+ * this build doesn't know reads as its own name.
+ */
+export function channelAccessKindWord(kind: string): string {
+  return KIND_WORDS[kind] ?? kind.toLowerCase();
+}
+
+/** "tier, role or pledge class": kinds read as alternatives, in list order. */
+export function channelAccessKindsPhrase(kinds: readonly string[]): string {
+  const words = [...new Set(kinds)]
+    .sort(compareChannelAccessKinds)
+    .map(channelAccessKindWord);
+  if (words.length <= 1) return words[0] ?? "tier or role";
+  return `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`;
+}
+
+/**
+ * "tier, role or pledge class": the kinds these options hold, for a sentence
+ * that asks for one, so a chapter with no pledge classes reads "tier or role".
+ */
+export function channelAccessOptionsPhrase(
+  options: readonly Pick<ChannelAccessOption, "kind">[],
+): string {
+  return channelAccessKindsPhrase(options.map((option) => option.kind));
+}
+
+/** Why an empty chosen list is refused, naming what the lists can hold. */
+export function channelAccessIncompleteLine(
+  options: readonly Pick<ChannelAccessOption, "kind">[],
+): string {
+  return CHANNEL_SETTINGS_COPY.accessIncomplete(
+    channelAccessOptionsPhrase(options),
+  );
+}
 
 const KIND_ORDER = ["tier", "role", "group"];
 

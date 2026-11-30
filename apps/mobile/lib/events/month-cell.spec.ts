@@ -15,6 +15,7 @@ function event(id: string, name: string, hour: number, required = false) {
     attendance: { required } as unknown as EventRow["attendance"],
     recurrence_rule: null,
     parent_event_id: null,
+    event_type_id: null,
   } satisfies EventRow;
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { memberFallbackLabel } from "@repo/hooks/display-names";
 import {
   buildWhoDirectory,
-  GROUPS_HEADING,
+  CLASSES_HEADING,
   initialOpenTiers,
   OTHER_ROLES_HEADING,
   WHO_PICKER_COPY,
@@ -104,7 +104,7 @@ describe("whoRows", () => {
       "Recruitment Committee",
       `# ${OTHER_ROLES_HEADING}`,
       "Historian",
-      `# ${GROUPS_HEADING}`,
+      `# ${CLASSES_HEADING}`,
       "Philanthropy",
     ]);
   });
@@ -132,7 +132,7 @@ describe("whoRows", () => {
     ).toEqual([
       `# ${WHO_PICKER_COPY.people}`,
       "Paul Carlson",
-      `# ${WHO_PICKER_COPY.rolesAndGroups}`,
+      `# ${WHO_PICKER_COPY.rolesAndClasses}`,
       "President",
       "Philanthropy",
     ]);
@@ -205,7 +205,7 @@ describe("whoRows: a tier picked whole (#5473)", () => {
     expect(
       labels(whoRows(tiered, { ...base, tab: "people", search: "exec" })),
     ).toEqual([
-      `# ${WHO_PICKER_COPY.rolesAndGroups}`,
+      `# ${WHO_PICKER_COPY.rolesAndClasses}`,
       "Everyone in Exec board (tier)",
     ]);
   });

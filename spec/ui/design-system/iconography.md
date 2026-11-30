@@ -359,6 +359,7 @@ This table is the intent → glyph map; it MUST change in the same PR as
 | Documents | `DocumentsGlyph` | `documents`, `file-text` |
 | Backwork | `BackworkGlyph` | `backwork`, `books` |
 | Directory | `DirectoryGlyph` | `directory`, `users-three` |
+| Photos ([#6263](https://github.com/pdcarlson/Frapp/issues/6263)) | `PhotosGlyph` | `photos`, `images`; also an album with no photo to show on the Photos grid |
 | Billing | `BillingGlyph` | `billing`, `credit-card` |
 | Settings | `SettingsGlyph` | `settings`, `gear-six` |
 | Roles (in-screen) | `RolesGlyph` | `roles`, `shield-check` |
@@ -648,8 +649,10 @@ Two of the swaps were corrections rather than a pack change, in §6.2.4's sense:
 
 ### 6.2.5a Activity rows (Signet duotone)
 
-Since #4173 (2026-11-11) every `/activity` row leads with a 40px neutral tile
-holding its kind's glyph at 20px in `--muted-foreground`
+Since #4173 (2026-11-11) every `/activity` row leads with a 40px tile
+holding its kind's glyph at 20px (neutral, in `--muted-foreground`, until
+#5311; since then an event, task, poll, sign-up or form tile wears its kind's
+hue, `activityRowHue`, and the glyph that hue)
 ([`apps/web/components/activity/activity-row-lead.tsx`](../../../apps/web/components/activity/activity-row-lead.tsx)),
 or, for an event, its month and day in place of a glyph. The phone's Activity
 rows draw the same lead at the same sizes in `text.mutedForeground`

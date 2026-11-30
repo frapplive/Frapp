@@ -1,4 +1,5 @@
 import {
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -9,9 +10,13 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  EVENT_TYPE_HUES,
   EVENT_TYPE_NAME_MAX_LENGTH,
   POINTS_ADJUSTMENT_MAX,
 } from '@repo/validation';
+
+const COLOR_DESCRIPTION =
+  'The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order.';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import type { EventType } from '#domain/entities/event-type.entity';
 
@@ -38,6 +43,14 @@ export class EventTypeDto implements EventType {
       'Whether everyone must attend, copied onto an event made as this type.',
   })
   is_mandatory: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: EVENT_TYPE_HUES,
+    description: COLOR_DESCRIPTION,
+  })
+  color: string | null;
 
   @ApiProperty({
     description: "The type's place in the chapter's list, lowest first.",
@@ -80,6 +93,16 @@ export class CreateEventTypeDto {
   @IsOptional()
   @IsStrictBoolean()
   is_mandatory?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    enum: EVENT_TYPE_HUES,
+    description: COLOR_DESCRIPTION,
+  })
+  @IsOptional()
+  @IsIn(EVENT_TYPE_HUES)
+  color?: string | null;
 }
 
 export class UpdateEventTypeDto {
@@ -101,4 +124,14 @@ export class UpdateEventTypeDto {
   @IsOptional()
   @IsStrictBoolean()
   is_mandatory?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    enum: EVENT_TYPE_HUES,
+    description: `${COLOR_DESCRIPTION} Send null to go back to the derived hue.`,
+  })
+  @IsOptional()
+  @IsIn(EVENT_TYPE_HUES)
+  color?: string | null;
 }

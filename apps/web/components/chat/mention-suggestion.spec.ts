@@ -167,6 +167,36 @@ describe("createMentionSuggestion — roles", () => {
       },
     ]);
   });
+
+  it("carries a group's kind onto the pick, which its badge names it by (#6317)", () => {
+    const suggestion = createMentionSuggestion(
+      { current: roster },
+      {
+        current: [
+          {
+            role_id: "g1",
+            name: "Economics",
+            mentionable: true,
+            kind: "group",
+            group_kind: "major",
+          },
+        ],
+      },
+    );
+    const items = suggestion.items!({
+      query: "eco",
+      editor: {} as never,
+      signal: new AbortController().signal,
+    }) as MentionSuggestionItem[];
+    expect(items).toEqual([
+      expect.objectContaining({
+        kind: "role",
+        id: "g1",
+        roleKind: "group",
+        groupKind: "major",
+      }),
+    ]);
+  });
 });
 
 describe("createMentionSuggestion — Frapp's own row (#4713)", () => {

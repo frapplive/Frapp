@@ -151,7 +151,7 @@ describe("taskHistory: a task a group follows (#5473)", () => {
       nameOf,
       NOW,
     );
-    expect(gone.at(-1)!.meta).toContain("Submitted to a deleted group");
+    expect(gone.at(-1)!.meta).toContain("Submitted to something since deleted");
   });
 
   it("says nothing more on a task from its creator alone", () => {

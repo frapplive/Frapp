@@ -617,11 +617,7 @@ describe("An officer on a task for everyone: a lot", () => {
     press(tree, "More");
     // Their own copy, still To do: Start leads, the deletes last and red. An
     // officer who can edit it moves its due themselves, so no Ask (#6096).
-    expect(moreRowLabels()).toEqual([
-      "Start",
-      "Delete",
-      "Delete for everyone",
-    ]);
+    expect(moreRowLabels()).toEqual(["Start", "Delete", "Delete for everyone"]);
     expect(moreMenu().actions.map((action) => !!action.destructive)).toEqual([
       false,
       true,
@@ -1516,10 +1512,10 @@ describe("A task a group follows (#5613)", () => {
     act(() => tree.unmount());
   });
 
-  it("says a deleted group when the follower is gone", () => {
+  it("says something since deleted when the follower is gone", () => {
     task = { ...PLAIN, followed_by: EXEC, followed_by_name: null };
     const tree = render();
-    expect(screenText(tree)).toContain("A deleted group");
+    expect(screenText(tree)).toContain("Something since deleted");
     act(() => tree.unmount());
   });
 
@@ -1564,7 +1560,7 @@ describe("A task a group follows (#5613)", () => {
     const tree = render();
     press(tree, "Edit task");
     expect(screenText(tree)).toContain(
-      "A repeating task can't be from a group yet.",
+      "A repeating task can't be from a tier, role or pledge class yet.",
     );
     expect(
       tree.root.findAll((node) => node.props.title === "From"),
