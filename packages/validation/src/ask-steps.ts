@@ -33,7 +33,10 @@ export const ASK_STEP_KINDS = [
 ] as const;
 export type AskStepKind = (typeof ASK_STEP_KINDS)[number];
 
-/** How many things a step names as chips. */
+/**
+ * How many things a step names: the names the read rows count and the
+ * channels a conversation row shows (`askReadRows`).
+ */
 export const ASK_STEP_NAMES_MAX = 3;
 
 /**
@@ -317,12 +320,12 @@ export interface AskReadRow {
   /** "Minutes". */
   title: string;
   /**
-   * "4 meetings", "#exec-board", or "Couldn't read this" when every read of
-   * the kind failed. Null while it is still reading, or when the server never
+   * "4 meetings", "#exec-board", or "Couldn't read this" when no read of the
+   * kind found anything and at least one failed. Null while it is still reading, or when the server never
    * counted (the one-shot path's live reads).
    */
   detail: string | null;
-  /** Every read of this kind failed: the row is drawn quieter. */
+  /** Nothing of this kind was read and a read failed: the row is drawn quieter. */
   failed: boolean;
 }
 
@@ -335,6 +338,9 @@ export function askReadRows(steps: readonly AskWorkStep[]): AskReadRow[] {
   const byKind = new Map<AskStepKind, AskWorkStep[]>();
   for (const step of steps) {
     if (step.key === PROPOSE_KEY) continue;
+    // The search every turn opens with is a placeholder until it ends: the
+    // tool loop's first read replaces it.
+    if (step.key === SEARCH_KEY && step.state === "working") continue;
     if (step.kind === "channels") continue;
     if (step.tool !== undefined && LOOKUPS.has(step.tool)) continue;
     byKind.set(step.kind, [...(byKind.get(step.kind) ?? []), step]);
@@ -351,18 +357,27 @@ export function askReadRows(steps: readonly AskWorkStep[]): AskReadRow[] {
       continue;
     }
     const counted = found.filter((step) => step.found !== null);
-    const total = counted.reduce((sum, step) => sum + (step.found ?? 0), 0);
+    // Two reads of the same thing (events, then that one event) are one
+    // thing: when every read named all it found, count the names once each.
+    const named = counted.every((step) => step.found === step.names.length);
+    const total = named
+      ? new Set(counted.flatMap((step) => step.names)).size
+      : counted.reduce((sum, step) => sum + (step.found ?? 0), 0);
     let detail: string | null = null;
     if (kind === "chat") {
+      // Names are channels, at most three a read: past two, the count of
+      // messages says it without undercounting the channels.
       const channels = [...new Set(found.flatMap((step) => step.names))];
+      const messages = counted.reduce(
+        (sum, step) => sum + (step.found ?? 0),
+        0,
+      );
       detail =
-        channels.length === 0
-          ? total > 0
-            ? plural(total, one, many)
-            : null
-          : channels.length <= 2
-            ? joinNames(channels)
-            : plural(channels.length, "channel", "channels");
+        channels.length > 0 && channels.length <= 2
+          ? joinNames(channels)
+          : messages > 0
+            ? plural(messages, one, many)
+            : null;
     } else if (total > 0) {
       detail = plural(total, one, many);
     }

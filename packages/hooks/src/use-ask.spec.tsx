@@ -306,6 +306,8 @@ describe("the Ask hooks", () => {
       phase: "done",
       answer: ANSWER,
     });
+    // The clock starts when it is sent, so the answer says how long (#6287).
+    expect(result.current.exchanges[0]!.thoughtMs).toEqual(expect.any(Number));
     expect(result.current.working).toBe(false);
   });
 
@@ -614,6 +616,7 @@ describe("the Ask hooks", () => {
       expect(result.current.exchanges[0]).toMatchObject({
         phase: "working",
         step: "searching",
+        startedAt: expect.any(Number),
       });
       act(() => {
         void result.current.ask("And to expel a member?");
@@ -621,6 +624,7 @@ describe("the Ask hooks", () => {
       expect(result.current.exchanges.at(-1)).toMatchObject({
         phase: "working",
         step: "searching",
+        startedAt: expect.any(Number),
       });
     });
 

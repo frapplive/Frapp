@@ -162,6 +162,10 @@ describe("askStepsOn: the tool loop (#5427)", () => {
     ]);
   });
 
+  it("gives the opening search no row until it ends", () => {
+    expect(askReadRows(play([status({ step: "searching" })]))).toEqual([]);
+  });
+
   it("shows no list for a turn that read nothing", () => {
     expect(play([status({ step: "searching" }), DONE])).toEqual([]);
   });
@@ -323,6 +327,57 @@ describe("the wire", () => {
     ]);
     expect(step!.names).toEqual(["A", "B", "C"]);
     expect(askReadRows([step!])[0]!.detail).toBe("5 results");
+  });
+
+  it("counts a thing read twice once, and a busy chat by its messages", () => {
+    const steps = play([
+      status({
+        step: "reading",
+        tool: "events",
+        label: "e",
+        call: 1,
+        kind: "events",
+      }),
+      status({
+        step: "reading",
+        tool: "open_event",
+        label: "o",
+        call: 2,
+        kind: "events",
+      }),
+      status({
+        step: "reading",
+        tool: "search_messages",
+        label: "m",
+        call: 3,
+        kind: "chat",
+      }),
+      ended({
+        call: 1,
+        tool: "events",
+        outcome: "found",
+        found: 2,
+        names: ["Formal", "Rush"],
+      }),
+      ended({
+        call: 2,
+        tool: "open_event",
+        outcome: "found",
+        found: 1,
+        names: ["Formal"],
+      }),
+      ended({
+        call: 3,
+        tool: "search_messages",
+        outcome: "found",
+        found: 9,
+        names: ["#a", "#b", "#c"],
+      }),
+    ]);
+    expect(askReadRows(steps).map(askReadRowSpoken)).toEqual([
+      "Events, 2 events",
+      "Conversations, 9 messages",
+    ]);
   });
 });
 
