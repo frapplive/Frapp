@@ -144,3 +144,36 @@ describe("an event row's lead tile (#5311)", () => {
     expect(tileOf(tree).props.hue).toBe("#5CC8F0");
   });
 });
+
+describe("the Now pill on a Calendar row (#5781)", () => {
+  it("wears it while the event is on, as web's row does", () => {
+    const tree = renderRow({
+      ...BASE,
+      start_time: new Date(2026, 10, 5, 13, 30).toISOString(),
+      end_time: new Date(2026, 10, 5, 15, 0).toISOString(),
+    });
+    expect(tree.root.findAllByProps({ testID: "event-now-pill" })).toHaveLength(
+      1,
+    );
+    expect(screenText(tree)).toMatch(/Now · until 3(:00)? PM/);
+    act(() => tree.unmount());
+  });
+
+  it("never says Ended, and shows nothing before it starts", () => {
+    for (const [start, end] of [
+      [new Date(2026, 10, 5, 11), new Date(2026, 10, 5, 12)],
+      [new Date(2026, 10, 9, 19), new Date(2026, 10, 9, 21)],
+    ] as const) {
+      const tree = renderRow({
+        ...BASE,
+        start_time: start.toISOString(),
+        end_time: end.toISOString(),
+      });
+      expect(
+        tree.root.findAllByProps({ testID: "event-now-pill" }),
+      ).toHaveLength(0);
+      expect(screenText(tree)).not.toContain("Ended");
+      act(() => tree.unmount());
+    }
+  });
+});

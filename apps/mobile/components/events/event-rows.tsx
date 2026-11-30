@@ -4,7 +4,11 @@ import {
   formatEventRowTime,
   formatPoints,
 } from "@repo/formatting";
-import { useEventHue, useRequiredOfViewer } from "@repo/hooks";
+import {
+  eventNowPill,
+  useEventHue,
+  useRequiredOfViewer,
+} from "@repo/hooks";
 import {
   CHECK_IN_OPEN_LABEL,
   EVENT_PAGE_COPY,
@@ -28,6 +32,7 @@ import {
 import { NavGlyph } from "@/components/nav-glyph";
 import { HairlineChip } from "@/components/status-chip";
 import { checkInOpenFor } from "@/lib/events/format";
+import { EventNowPill } from "@/components/now-card";
 import type { EventRow } from "@/lib/events/select";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
@@ -150,6 +155,8 @@ export function EventRowFlat({
     .filter(Boolean)
     .join(" · ");
   const isOpen = useCheckInOpen(event, now);
+  // Never "Ended" here: the day and time already say when it was.
+  const live = eventNowPill(event, now)?.live === true;
 
   return (
     <PressableRow
@@ -176,6 +183,13 @@ export function EventRowFlat({
         ) : null}
         {isOpen ? (
           <Text style={styles.openNow}>{CHECK_IN_OPEN_LABEL}</Text>
+        ) : null}
+        {/* On right now (#5781): the event page's "Now · until 10:25 PM"
+            pill, as web's Calendar row wears it. */}
+        {live ? (
+          <View style={styles.nowPill}>
+            <EventNowPill event={event} now={now} />
+          </View>
         ) : null}
       </View>
       {/* Tentative is a status, not an alarm (#6098): the same neutral
@@ -246,6 +260,11 @@ export function createEventRowStyles(tokens: SignetTokens) {
     meta: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
+    },
+    // The pill sizes to its words, not the text column.
+    nowPill: {
+      alignSelf: "flex-start",
+      marginTop: tokens.spacing.xs,
     },
     openNow: {
       ...typeRole({

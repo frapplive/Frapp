@@ -70,9 +70,7 @@ const shape = (result: ReturnType<typeof agenda>) =>
   result.blocks.map((block) =>
     block.type === "day"
       ? `${block.day.key}:${block.day.rows.map((row) => row.kind).join(",")}`
-      : block.type === "overdue"
-        ? `overdue:${block.rows.length}`
-        : "quiet-week",
+      : "quiet-week",
   );
 
 describe("buildAgenda (#5560)", () => {
@@ -159,31 +157,19 @@ describe("buildAgenda (#5560)", () => {
     expect(result.counts.events).toBe(1);
   });
 
-  it("gathers unfinished tasks due before today under Overdue, first, counted as Tasks", () => {
+  it("keeps a task due before today on its own day, off Upcoming, not counted (#5781)", () => {
     const result = agenda(
       [{ id: "a", start_time: at(1) }],
       [task(-3), task(-2, "COMPLETED"), task(-1, "OVERDUE"), task(1)],
-      { overdueBefore: key(0) },
     );
-    expect(shape(result)).toEqual([
-      "overdue:2",
-      `${key(0)}:`,
-      `${key(1)}:events,tasks`,
-    ]);
-    expect(result.counts.tasks).toBe(3);
-  });
-
-  it("hides Overdue with the Tasks key, and keeps it out of Past and All", () => {
-    const items = [task(-3)];
+    expect(shape(result)).toEqual([`${key(0)}:`, `${key(1)}:events,tasks`]);
+    expect(result.counts.tasks).toBe(1);
+    // Past lists it on its due day.
     expect(
       shape(
-        agenda([], items, {
-          overdueBefore: key(0),
-          hidden: new Set(["tasks"]),
-        }),
-      )[0],
-    ).toBe(`${key(0)}:`);
-    expect(shape(agenda([], items))[0]).toBe(`${key(0)}:`);
+        agenda([], [task(-3)], { direction: -1, forceAnchor: false }),
+      ),
+    ).toEqual([`${key(-3)}:tasks`]);
   });
 
   it("lists Past back from the anchor, newest first, with no forced day", () => {

@@ -275,7 +275,7 @@ function EventPanel({ row }: { row: Extract<ActivityRow, { kind: "event" }> }) {
           href={eventDeepLink(row.event.id)}
           className={buttonVariants({ variant: "secondary", size: "sm" })}
         >
-          Open in Events
+          Open in Calendar
         </Link>
       </div>
     </>

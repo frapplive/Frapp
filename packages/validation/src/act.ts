@@ -245,7 +245,7 @@ export const ACT_COPY = {
   done_event: "Event created.",
   /** A created task's link: Activity, where tasks live since #5948. */
   open_activity: "Open Activity",
-  open_events: "Open Events",
+  open_events: "Open Calendar",
   /**
    * After points are given: the chapter ledger for a role that reads it,
    * else Directory's standings (Points has no page of its own since #5950).
