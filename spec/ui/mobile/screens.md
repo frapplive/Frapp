@@ -449,11 +449,13 @@ Tap to try again." in the destructive hue, which reopens s21 on the kept draft (
 
 Route: `(app)/directory.tsx`.
 
-Live — actives + alumni chips and member search ([`../../behavior/members.md`](../../behavior/members.md)).
-The Actives chip and list leave out every member flagged `is_alumni`, so no member is counted on both chips ([`../../behavior/alumni.md`](../../behavior/alumni.md#alumni-directory), #2484).
+Live — Actives and Alumni views and member search ([`../../behavior/members.md`](../../behavior/members.md)).
+**Two lines over the first member** (#5577, as web's Directory): the title with Actives and Alumni beside it as view words (`ViewLabels`, after the title's hairline, as `ScreenShell`'s `views` draws them; none for a council or while a search is typed), then the search with the list's one Filters chip at its end.
+_(Changed in #5577, 2026-11-29: Actives and Alumni were chips with counts on their own row under the search, the Filters chip at its end.)_
+The Actives list leaves out every member flagged `is_alumni`, so no member is on both lists ([`../../behavior/alumni.md`](../../behavior/alumni.md#alumni-directory), #2484).
 Search spans both lists.
 A member's pledge class leads their row's meta line when they have one.
-**Filters, sort and a standing are one sheet** ([`components.md` § 13 Filter bar](../design-system/components.md#filter-bar), #5739): the Actives tab's chip row ends with one Filters chip, counting the filters set, that opens `FilterSheet` (`components/filter-sheet.tsx`), titled "Filter actives", with web's Directory rows in web's order, each showing its value: Role, Group (when a group has members), Graduation year, the chapter's pledge class (under its own word, when it keeps any), Status, Phone app (officers with the chapter's reach), then, apart, **Sort** (Name, the chapter's word for a member's order number, Most points, Most service hours; not drawn when Name is the only one) and, under a standing, **Period**.
+**Filters, sort and a standing are one sheet** ([`components.md` § 13 Filter bar](../design-system/components.md#filter-bar), #5739): the Actives view's search line ends with one Filters chip, counting the filters set, that opens `FilterSheet` (`components/filter-sheet.tsx`), titled "Filter actives", with web's Directory rows in web's order, each showing its value: Role, Group (when a group has members), Graduation year, the chapter's pledge class (under its own word, when it keeps any), Status, Phone app (officers with the chapter's reach), then, apart, **Sort** (Name, the chapter's word for a member's order number, Most points, Most service hours; not drawn when Name is the only one) and, under a standing, **Period**.
 A row opens its options in the same sheet with a back row; Role lists every role but Alumni with its colour dot, searched by word start past 8, for a chapter with 100+ roles. A pick applies at once and returns to the rows; Clear all is last while a filter is on (never the sort), and the sheet ends in one pill, "Show 23 members", that closes it.
 The filters that are on show under the search as removable chips ("Role: Treasurer ×"), with Clear all once two are; a standing keeps its order and period in sight on one line there ("Most points · This semester"), as web's count line does.
 Canvas draws no sort here, and [`members.md` § Directory](../../behavior/members.md#directory) owns which orders are offered and when the class appears (#3939, #5950).
@@ -462,12 +464,12 @@ _(Changed in #5739 by shawnatomklein-eng, 2026-11-28: a **Sort:** chip and, unde
 Each row then leads with `#rank` in a mono caption, the viewer's row carries `You` after the name, and the period's total ("45 points", "2.5 hours") ends the row; a screen reader hears "Ranked 3", the name (", you" on the viewer's own) and the total with its period.
 The list waits for the board rather than drawing rows at 0 first, and a board that fails is the error block "Couldn't load the standings" with Try again.
 `/directory?sort=points` opens on the points standing (the Points screen's Standings row).
-One value per filter; the Actives count stays the chapter's total, and a miss says "No actives match these filters." with Clear filters ([`members.md` § Directory](../../behavior/members.md#directory) owns the rules, #3971).
-The Alumni tab also filters by self-reported graduation year, city, and company, behind a Filters chip at the end of the chip row that opens the fields and counts the ones set; the "Alumni · N" chip omits its count while any of those filters are set, since the badge's job is the chapter's total and a filtered number would misread as one after switching tabs.
+One value per filter; a miss says "No actives match these filters." with Clear filters ([`members.md` § Directory](../../behavior/members.md#directory) owns the rules, #3971).
+The Alumni view also filters by self-reported graduation year, city, and company, behind its Filters chip at the search line's end, which opens the fields and counts the ones set.
 Opts out of `ScreenShell` for a `FlatList`, because nothing here paginates.
 One layout, rows (#5568, Paul 2026-11-19, against iOS Contacts and Slack's member directory): the List / Grid round of #4175 came out under the ban on view switchers ([`README.md` § 2](../design-system/README.md), 2026-11-17).
 _(Changed 2026-11-19, #5568: a List / Grid round at the title row's end laid the rows out as two-to-a-line tiles.)_
-The chips above the list (Actives, Alumni, Filters, the applied filters, Add roles) draw their quiet selected state, a neutral step up with the control edge and foreground text rather than the accent fill, so the member rows (faces, initials in role colour) read louder than the filter; `Chip`'s `quiet` in `components/filter-chips.tsx`. A chip that picks a value in a form keeps the accent.
+The chips above the list (Filters, the applied filters, Add roles) draw their quiet selected state, a neutral step up with the control edge and foreground text rather than the accent fill, so the member rows (faces, initials in role colour) read louder than the filter; `Chip`'s `quiet` in `components/filter-chips.tsx`. A chip that picks a value in a form keeps the accent.
 _(Changed 2026-11-19, #5568: the selected Actives chip was the chapter's solid accent, the loudest mark on the screen.)_
 
 **Member profile.** Route: `(app)/member.tsx` (`/member?userId=`, screen in `components/directory/member-profile-screen.tsx`).

@@ -138,6 +138,8 @@ function lastCommitted() {
 
 /** Type all three filters and commit them, moving the query onto a new key. */
 async function applyFilters(user: ReturnType<typeof userEvent.setup>) {
+  // The form waits behind the header's Filter button (#5577).
+  await user.click(screen.getByRole("button", { name: "Filter alumni" }));
   await user.type(screen.getByLabelText("Graduation year"), "2018");
   await user.type(screen.getByLabelText("City"), "Austin");
   await user.type(screen.getByLabelText("Company"), "Analytical Engines");
