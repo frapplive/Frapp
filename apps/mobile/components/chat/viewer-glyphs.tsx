@@ -12,6 +12,17 @@ import { Frame, paint } from "@/components/glyph-recipe";
  * them too.
  */
 
+/**
+ * A full-screen photo viewer's backdrop and ink, shared by chat's
+ * (`image-viewer.tsx`) and an album's (`components/photos/album-photo-viewer.tsx`).
+ * The backdrop is black in both themes, so its controls are white rather than
+ * a theme text role (and never the chapter accent): at 80%, so nothing in the
+ * corner draws the eye before the image does.
+ */
+export const VIEWER_BACKDROP = "rgba(0,0,0,0.92)";
+export const VIEWER_CONTROL_COLOR = "rgba(255,255,255,0.8)";
+export const VIEWER_COUNTER_COLOR = "rgba(255,255,255,0.6)";
+
 /** Every viewer control draws at this size, the close × included. */
 export const VIEWER_GLYPH_SIZE = 24;
 const SIZE = VIEWER_GLYPH_SIZE;

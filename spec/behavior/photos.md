@@ -33,12 +33,12 @@ Comparables: GroupMe's albums (a group's shared albums, each a title and a cover
 
 ## Screens
 
-A new **Photos** page: in the web sidebar and in the phone's More menu (the sidebar rethink, #5943, may move it). Web and phone have the same structure and words.
+A new **Photos** page: in the web sidebar and as a row on the phone's You tab, which took the More menu's place in #3839 (the sidebar rethink, #5943, may move it). Web and phone have the same structure and words.
 
 - **Photos:** a scrollable grid of album covers, each with its title and photo count ("12 photos"), and **New album** in the header.
 - **New album:** a title, then **Add photos** with two sources: **Upload** (several at once) and **From a channel** (pick a channel, then tap photos to select them).
 - **Album:** the cover, the title, and a grid of the photos. A photo opens full screen and swipes to the next. **Add photos** is there for every member; the creator and officers get the rest in the album's `⋯` (Rename, Change cover, Delete album) and on a photo (Make cover, Remove from album).
-- **States:** loading draws the grid's shape; an empty chapter reads "No albums yet" with New album where the first album would be; an error says what failed in plain words; offline uses the app's one connection indicator.
+- **States:** loading draws the grid's shape; an empty chapter reads "No albums yet" and an empty album "No photos yet", one line where the grid would be, with New album and Add photos staying where they always are (the header on web, the floating + on the phone, which the line points to); an error says what failed in plain words; offline uses the app's one connection indicator.
 
 The screens ship in the second step of #6263; the first step is the API and schema below.
 

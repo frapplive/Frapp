@@ -28,6 +28,7 @@ the app it touches, that part's name, and the line. So a line is:
 | Meetings | meeting, minutes, agenda, recording |
 | Events | event, calendar, check-in, RSVP, attendance |
 | Polls | poll |
+| Photos | album, photos page |
 | Chat | chat, channel, message, thread, reply, reaction, mention, Catch me up |
 | Documents | document, file, folder, Resources, upload |
 | Backwork | backwork, course |

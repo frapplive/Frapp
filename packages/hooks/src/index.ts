@@ -165,6 +165,7 @@ export * from "./use-now";
 export * from "./use-open-tasks";
 export * from "./use-org-config";
 export * from "./use-own-status-at";
+export * from "./use-photo-albums";
 export * from "./use-pledge-classes";
 export * from "./use-points";
 export * from "./use-query-online";

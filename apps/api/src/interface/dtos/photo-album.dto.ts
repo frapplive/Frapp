@@ -74,6 +74,15 @@ export class PhotoAlbumSummaryDto {
   })
   cover: AlbumPhotoImageDto | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The photo `cover` shows, so a client can key its cached image by it: the cover changes when this does.',
+  })
+  cover_photo_id: string | null;
+
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   created_by: string | null;
 
