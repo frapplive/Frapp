@@ -4848,6 +4848,33 @@ describe('TaskService', () => {
         expect(mockTaskRepo.updateIfMatches).not.toHaveBeenCalled();
       });
 
+      it("checks an officer's Mark done against the officer's folder, not the assignee's", async () => {
+        const officers = 'chapters/ch-1/tasks/admin-1/p6/done.jpg';
+        mockTaskRepo.findById.mockResolvedValue(
+          inProgress({ proof_kind: 'photo' }),
+        ); // assigned to user-1
+        uploaded(officers, PROOF);
+        const officerMarksDone = (path: string) =>
+          service.updateStatus(
+            'task-1',
+            'ch-1',
+            'admin-1',
+            true,
+            TaskStatus.COMPLETED,
+            { proof_photo_paths: [path] },
+          );
+        // The assignee's uploaded, unsaved photo is not the officer's.
+        await expect(officerMarksDone(PROOF)).rejects.toThrow(
+          'must be a photo you uploaded in this chapter',
+        );
+        expect(mockTaskRepo.createPhotos).not.toHaveBeenCalled();
+        mockTaskRepo.createPhotos.mockResolvedValue([]);
+        await officerMarksDone(officers).catch(() => undefined);
+        expect(mockTaskRepo.createPhotos).toHaveBeenCalledWith([
+          expect.objectContaining({ storage_path: officers }),
+        ]);
+      });
+
       it('refuses as proof a photo another task holds', async () => {
         mockTaskRepo.findById.mockResolvedValue(inProgress());
         uploaded(PROOF);
@@ -5301,6 +5328,26 @@ describe('TaskService', () => {
           }),
         ).rejects.toThrow('must be a photo you uploaded in this chapter');
         expect(mockTaskRepo.createPhotos).not.toHaveBeenCalled();
+      });
+
+      it("checks a new photo against the editor's folder, not the creator's", async () => {
+        const mine = 'chapters/ch-1/tasks/admin-2/p7/mine.jpg';
+        mockTaskRepo.findById.mockResolvedValue(baseTask); // created by admin-1
+        mockTaskRepo.findPhotos.mockResolvedValue([]);
+        mockTaskRepo.updateUnconfirmed.mockResolvedValue(baseTask);
+        uploaded(mine, NEW);
+        await service.update('task-1', 'ch-1', 'admin-2', {
+          reference_photo_paths: [mine],
+        });
+        expect(mockTaskRepo.createPhotos).toHaveBeenCalledWith([
+          expect.objectContaining({ storage_path: mine }),
+        ]);
+        // The creator's uploaded, unsaved photo is not the editor's.
+        await expect(
+          service.update('task-1', 'ch-1', 'admin-2', {
+            reference_photo_paths: [NEW],
+          }),
+        ).rejects.toThrow('must be a photo you uploaded in this chapter');
       });
 
       it("keeps a held photo another officer uploaded, untouched by the caller's folder check", async () => {
