@@ -335,10 +335,10 @@ describe('BootstrapService reads (#5755)', () => {
     );
   });
 
-  it('still finds a channel the shared list was cut short of', async () => {
-    // PostgREST caps an unpaged read; with a cap of 1, the channel list holds
-    // only the oldest channel, and the newer one with unread messages has to
-    // be read by id rather than dropped.
+  it('still finds a channel past the row cap', async () => {
+    // PostgREST answers at most `max_rows` a request with no error; with a cap
+    // of 1, the newer channel with unread messages is on the channel list's
+    // second page, and must not be dropped (#6269).
     const capped = await boot({
       maxRows: 1,
       rpc: {

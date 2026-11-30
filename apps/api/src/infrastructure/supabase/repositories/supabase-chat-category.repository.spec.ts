@@ -105,19 +105,32 @@ describe('SupabaseChatCategoryRepository — ordering', () => {
   let harness: TenantHarness;
   let repo: SupabaseChatCategoryRepository;
 
+  const tables = () => ({
+    chat_channel_categories: ROWS.flatMap(({ id, created_at, ...rest }) => {
+      const row = { ...rest, created_at: `${created_at}T00:00:00.000Z` };
+      return [
+        inA({ ...row, id: id.replace(/^0b/, '0a') }),
+        inB({ ...row, id }),
+      ];
+    }),
+  });
+
   beforeEach(() => {
-    harness = createTenantHarness({
-      tables: {
-        chat_channel_categories: ROWS.flatMap(({ id, created_at, ...rest }) => {
-          const row = { ...rest, created_at: `${created_at}T00:00:00.000Z` };
-          return [
-            inA({ ...row, id: id.replace(/^0b/, '0a') }),
-            inB({ ...row, id }),
-          ];
-        }),
-      },
-    });
+    harness = createTenantHarness({ tables: tables() });
     repo = new SupabaseChatCategoryRepository(harness.client);
+  });
+
+  it('reads every category, in order, past a row cap smaller than the list (#6269)', async () => {
+    // PostgREST answers at most `max_rows` a request with no error; a cap of
+    // 1 makes each category its own page.
+    const capped = createTenantHarness({ tables: tables(), maxRows: 1 });
+    const categories = await capped.expectTenantScoped(CHAPTER_B, () =>
+      new SupabaseChatCategoryRepository(capped.client).findByChapter(
+        CHAPTER_B,
+      ),
+    );
+
+    expect(categories.map((c) => c.id)).toEqual([AHEAD, FIRST, SECOND]);
   });
 
   it('orders by display_order first', async () => {
