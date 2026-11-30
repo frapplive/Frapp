@@ -933,6 +933,13 @@ export class RbacService {
     const updatable = { ...data };
     delete updatable.system_key;
 
+    // Nothing to write (FRAPP-API-1T): the web role page's Save role sends
+    // only the fields that changed, so an untouched save arrives as `{}`.
+    // PostgREST answers an empty PATCH with no rows, which `.single()` turns
+    // into a 500; the role is already as asked, so it comes back as it is,
+    // with no audit row, as `RoleTierService.update` does for a tier.
+    if (Object.keys(updatable).length === 0) return role;
+
     let updated: Role;
     try {
       updated = await this.roleRepo.update(roleId, updatable);

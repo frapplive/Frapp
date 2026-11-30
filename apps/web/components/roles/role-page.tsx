@@ -254,28 +254,24 @@ function RoleBody({
           ),
   });
 
+  // Only what changed is sent, so re-saving an untouched role writes no audit
+  // row for it; `null` clears the color. Save role stays greyed until
+  // something here changed, as on the phone (FRAPP-API-1T).
+  const changes = {
+    name: name.trim() && name.trim() !== role.name ? name.trim() : undefined,
+    color: colorTouched && color !== (role.color ?? null) ? color : undefined,
+    mentionable: mentionable !== role.mentionable ? mentionable : undefined,
+    self_assignable: pickable !== role.self_assignable ? pickable : undefined,
+    tier_id: draftTierId !== role.tier_id ? draftTierId : undefined,
+  };
+  const dirty = Object.values(changes).some((value) => value !== undefined);
+
   async function save() {
-    const nextTier = placement === OUTSIDE ? null : placement;
+    if (!dirty) return;
     try {
-      await updateRole.mutateAsync({
-        id: role.id,
-        body: {
-          name:
-            name.trim() && name.trim() !== role.name ? name.trim() : undefined,
-          // Sent only when changed, so re-saving an untouched role writes no
-          // audit row for it; `null` clears the color.
-          color:
-            colorTouched && color !== (role.color ?? null) ? color : undefined,
-          mentionable:
-            mentionable !== role.mentionable ? mentionable : undefined,
-          self_assignable:
-            pickable !== role.self_assignable ? pickable : undefined,
-          tier_id: nextTier !== role.tier_id ? nextTier : undefined,
-          // **No `permissions` key.** The rows below save on their own;
-          // sending a list here would roll back a pick made since this page
-          // opened.
-        },
-      });
+      // **No `permissions` key.** The rows below save on their own; sending
+      // a list here would roll back a pick made since this page opened.
+      await updateRole.mutateAsync({ id: role.id, body: changes });
       setColorTouched(false);
       toast({
         title: "Role saved",
@@ -575,7 +571,7 @@ function RoleBody({
             <Button
               type="button"
               onClick={() => void save()}
-              disabled={updateRole.isPending}
+              disabled={!dirty || updateRole.isPending}
             >
               {updateRole.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
