@@ -506,6 +506,26 @@ export class AiSuggestionService {
   }
 
   /**
+   * The proposal a member's own request source already holds under one key,
+   * whatever became of it, or null. A chat hint (#6296) reads it so a message
+   * is read once: asking again returns the first proposal, and one already
+   * decided means the hint is over.
+   */
+  async findRequestKeyed(
+    chapterId: string,
+    userId: string,
+    kind: AiSuggestionKind,
+    dedupeKey: string,
+  ): Promise<AiSuggestion | null> {
+    const rows = await this.repo.listKeyedForSource(
+      chapterId,
+      { type: 'request', id: userId },
+      kind,
+    );
+    return rows.find((row) => row.dedupe_key === dedupeKey) ?? null;
+  }
+
+  /**
    * Takes back every waiting suggestion drawn from one source. For a source
    * that holds one live proposal at a time: a member's request to the acting
    * agent (#718), where asking again replaces what they asked before. One

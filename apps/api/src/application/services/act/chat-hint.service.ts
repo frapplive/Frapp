@@ -1,0 +1,422 @@
+import { Injectable, Logger } from '@nestjs/common';
+import {
+  CHAT_HINT_MAX_AGE_MINUTES,
+  chatHintGate,
+  extractMentionTokens,
+} from '@repo/validation';
+import { LanguageModelError } from '#domain/adapters/language-model.interface';
+import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
+import type { ChatMessage } from '#domain/entities/chat.entity';
+import type { Event } from '#domain/entities/event.entity';
+import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
+import { localDateIn } from '#domain/utils/zoned-time';
+import { AiGatewayService } from '../ai/ai-gateway.service';
+import { AiSuggestionService } from '../ai-suggestion.service';
+import { longDate } from '../ask/ask.service';
+import { ChannelAccessService } from '../channel-access.service';
+import { EventService } from '../event.service';
+import { ActAudienceResolver, type AudienceOptions } from './act-audience';
+import { ActPlanSchema } from './act-prompt';
+import { ActService, type ActMember } from './act.service';
+import {
+  CHAT_HINT_EVENT_NAMES_MAX,
+  CHAT_HINT_NO_EVENT,
+  CHAT_HINT_PROMPT_VERSION,
+  chatHintMessage,
+  chatHintSystem,
+} from './chat-hint-prompt';
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+/** How far from the proposed start an event counts as the same one. */
+const SAME_TIME_WINDOW_MS = 2 * HOUR_MS;
+/** How far back the chapter's event names are read for the model. */
+const EVENT_NAMES_BACK_DAYS = 120;
+/** And how far ahead. */
+const EVENT_NAMES_AHEAD_DAYS = 60;
+/** Message kinds a hint reads: a member's own words, plain or announced. */
+const READ_KINDS = new Set<string | null | undefined>([
+  undefined,
+  null,
+  'text',
+  'announcement',
+]);
+
+/** An event already on the calendar, as the hint names it. */
+export interface ChatHintEvent {
+  id: string;
+  name: string;
+  start_time: string;
+  end_time: string;
+}
+
+export type ChatHintResult =
+  | { status: 'proposed'; suggestion: AiSuggestion }
+  | { status: 'on_calendar'; event: ChatHintEvent }
+  | { status: 'none' };
+
+const NONE: ChatHintResult = { status: 'none' };
+
+/**
+ * Chat hints (#6296, `spec/behavior/ai.md` § Hints on your own message).
+ *
+ * A member sends a message that names a day or a time; their client, once
+ * the send is confirmed, asks here whether Frapp has a hint for them. The
+ * answer is for them alone, and nothing is made until they confirm:
+ *
+ * 1. **Their own message, just sent.** The caller wrote it, it is plain text
+ *    in a channel they can read in this chapter, it was sent in the last few
+ *    minutes, and it passes the shared gate. Anything else is "none", with
+ *    no model call.
+ * 2. **Read once.** A message already read returns what it made; one whose
+ *    proposal was decided has no hint left.
+ * 3. **Only what they could make by hand.** No `events:create`, no hint, and
+ *    no model call (`ActService.chatHintOffer`).
+ * 4. **One small call.** The message, the roles it mentions and the
+ *    chapter's recent event names go to `chat.hint` through the gateway,
+ *    which checks the chapter's Ask switch, the member's yes and the spend
+ *    caps first. Its answer is Ask's plan, drafted by Ask's `create_event`.
+ * 5. **The calendar first.** An event the member can see near that time
+ *    whose name, or invited role, matches is "on the calendar"; nothing is
+ *    proposed.
+ * 6. **A card only they can open,** keyed to the message, gone in a day.
+ *    It is never posted into chat.
+ */
+@Injectable()
+export class ChatHintService {
+  private readonly logger = new Logger(ChatHintService.name);
+
+  constructor(
+    private readonly channelAccess: ChannelAccessService,
+    private readonly act: ActService,
+    private readonly gateway: AiGatewayService,
+    private readonly suggestions: AiSuggestionService,
+    private readonly events: EventService,
+    private readonly audience: ActAudienceResolver,
+  ) {}
+
+  async hint(
+    member: ActMember & { messageId: string },
+    now: Date = new Date(),
+  ): Promise<ChatHintResult> {
+    const message = await this.channelAccess.assertMessageAccess(
+      member.messageId,
+      member.chapterId,
+      member.userId,
+    );
+    if (!this.isReadable(message, member.userId, now)) return NONE;
+
+    const key = chatHintKey(message.id);
+    const earlier = await this.suggestions.findRequestKeyed(
+      member.chapterId,
+      member.userId,
+      'new_event',
+      key,
+    );
+    if (earlier) {
+      return earlier.status === 'pending'
+        ? { status: 'proposed', suggestion: earlier }
+        : NONE;
+    }
+
+    const offer = await this.act.chatHintOffer(member);
+    if (!offer) return NONE;
+
+    const options = await this.audience.options(member.chapterId, {
+      groups: false,
+    });
+    const mentioned = mentionedAudience(message.content, options);
+    const eventNames = await this.recentEventNames(member, now);
+    const plan = await this.read(member, message.content, mentioned, eventNames, now);
+    if (!plan || plan.action !== 'create_event') return NONE;
+
+    // Who the meeting is for, when the message named a role and nothing
+    // the chapter did before says otherwise: the first draft copies the
+    // latest event of the same name; with none to copy, the mention invites.
+    let draft = await this.act.draftChatHint(member, offer, plan, now);
+    if (
+      draft.status === 'draft' &&
+      mentioned.length > 0 &&
+      readAttendanceFrom(draft.payload) === null
+    ) {
+      const invited = await this.act.draftChatHint(
+        member,
+        offer,
+        {
+          ...plan,
+          invite: {
+            required: mentioned.map((entry) => entry.name),
+            optional: [],
+            not_invited: [],
+            everyone_else: 'not_invited',
+          },
+        },
+        now,
+      );
+      if (invited.status === 'draft') draft = invited;
+    }
+    if (draft.status !== 'draft') return NONE;
+
+    const start = readStart(draft.payload);
+    if (!start) return NONE;
+    const existing = await this.onCalendar(
+      member,
+      start,
+      readName(draft.payload),
+      mentioned,
+    );
+    if (existing) {
+      return {
+        status: 'on_calendar',
+        event: {
+          id: existing.id,
+          name: existing.name,
+          start_time: existing.start_time,
+          end_time: existing.end_time,
+        },
+      };
+    }
+
+    try {
+      const outcome = await this.act.proposeChatHint(
+        offer.tool,
+        draft,
+        member,
+        key,
+      );
+      return outcome.status === 'proposed'
+        ? { status: 'proposed', suggestion: outcome.suggestion }
+        : NONE;
+    } catch (error) {
+      // Two asks for one message at once: the second finds the first's card.
+      if (!isUniqueViolation(error)) throw error;
+      const first = await this.suggestions.findRequestKeyed(
+        member.chapterId,
+        member.userId,
+        'new_event',
+        key,
+      );
+      return first?.status === 'pending'
+        ? { status: 'proposed', suggestion: first }
+        : NONE;
+    }
+  }
+
+  private isReadable(message: ChatMessage, userId: string, now: Date) {
+    if (message.sender_id !== userId || message.is_deleted) return false;
+    if (message.type !== 'TEXT' || !READ_KINDS.has(message.kind)) return false;
+    if (message.forwarded_from || message.metadata?.gif) return false;
+    const sent = Date.parse(message.created_at);
+    if (
+      !Number.isFinite(sent) ||
+      now.getTime() - sent > CHAT_HINT_MAX_AGE_MINUTES * MINUTE_MS
+    ) {
+      return false;
+    }
+    return chatHintGate(message.content ?? '');
+  }
+
+  /** The names of events the member can see, most recent first, once each. */
+  private async recentEventNames(
+    member: ActMember,
+    now: Date,
+  ): Promise<string[]> {
+    const events = await this.events.findByChapter(
+      member.chapterId,
+      member.userId,
+      {
+        endsAfter: new Date(
+          now.getTime() - EVENT_NAMES_BACK_DAYS * DAY_MS,
+        ).toISOString(),
+        startsBefore: new Date(
+          now.getTime() + EVENT_NAMES_AHEAD_DAYS * DAY_MS,
+        ).toISOString(),
+      },
+    );
+    const seen = new Set<string>();
+    const names: string[] = [];
+    for (const event of [...events].sort(
+      (a, b) => Date.parse(b.start_time) - Date.parse(a.start_time),
+    )) {
+      const key = sameName(event.name);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      names.push(event.name);
+      if (names.length >= CHAT_HINT_EVENT_NAMES_MAX) break;
+    }
+    return names;
+  }
+
+  /**
+   * The one model call. A provider that fails, or a gateway that refuses
+   * (the chapter's switch, the member's answer, a spend cap), is no hint:
+   * the member sent a chat message and is owed nothing about AI.
+   */
+  private async read(
+    member: ActMember,
+    content: string,
+    mentioned: readonly MentionedEntry[],
+    eventNames: readonly string[],
+    now: Date,
+  ) {
+    try {
+      const result = await this.gateway.generateObject(
+        'chat.hint',
+        {
+          promptVersion: CHAT_HINT_PROMPT_VERSION,
+          system: chatHintSystem(
+            longDate(now, member.timeZone),
+            localDateIn(now, member.timeZone),
+            member.timeZone,
+          ),
+          messages: [
+            {
+              role: 'user',
+              content: chatHintMessage(
+                content,
+                mentioned.map((entry) => entry.name),
+                eventNames,
+              ),
+            },
+          ],
+          schema: ActPlanSchema,
+          ...(member.signal === undefined ? {} : { signal: member.signal }),
+        },
+        { chapterId: member.chapterId, actingUserId: member.userId },
+      );
+      if (result.status !== 'ok') return null;
+      return result.value.action === CHAT_HINT_NO_EVENT ? null : result.value;
+    } catch (error) {
+      if (!(error instanceof LanguageModelError) || error.kind === 'aborted') {
+        throw error;
+      }
+      this.logger.warn(`Chat hint: the reading failed (${error.kind})`);
+      return null;
+    }
+  }
+
+  /**
+   * An event the member can see within two hours of `start` that is this
+   * one: the same name (or one holding the other), or one that invites a
+   * role the message mentioned, or one whose name holds that role's name.
+   */
+  private async onCalendar(
+    member: ActMember,
+    start: Date,
+    name: string | null,
+    mentioned: readonly MentionedEntry[],
+  ): Promise<Event | null> {
+    const nearby = await this.events.findByChapter(
+      member.chapterId,
+      member.userId,
+      {
+        endsAfter: new Date(
+          start.getTime() - SAME_TIME_WINDOW_MS,
+        ).toISOString(),
+        startsBefore: new Date(
+          start.getTime() + SAME_TIME_WINDOW_MS,
+        ).toISOString(),
+      },
+    );
+    const roleIds = new Set(mentioned.flatMap((entry) => entry.roleIds));
+    const roleNames = mentioned
+      .map((entry) => sameName(entry.name))
+      .filter(Boolean);
+    const wanted = name ? sameName(name) : '';
+    const matches = nearby.filter((event) => {
+      if (Math.abs(Date.parse(event.start_time) - start.getTime()) > SAME_TIME_WINDOW_MS) {
+        return false;
+      }
+      const theirs = sameName(event.name);
+      if (wanted && theirs && namesOverlap(wanted, theirs)) return true;
+      if (roleNames.some((role) => theirs.includes(role))) return true;
+      return [
+        ...(event.required_role_ids ?? []),
+        ...(event.optional_role_ids ?? []),
+      ].some((id) => roleIds.has(id));
+    });
+    return (
+      matches.sort(
+        (a, b) =>
+          Math.abs(Date.parse(a.start_time) - start.getTime()) -
+          Math.abs(Date.parse(b.start_time) - start.getTime()),
+      )[0] ?? null
+    );
+  }
+}
+
+/** What in the source a hint was made from: the message. */
+export function chatHintKey(messageId: string): string {
+  return `chat-hint:${messageId}`;
+}
+
+/** A role or tier the message mentioned, with the role ids it stands for. */
+export interface MentionedEntry {
+  name: string;
+  roleIds: string[];
+}
+
+/**
+ * The roles and tiers a message `@`-mentions, by the chapter's names for
+ * them, read with the same tokenizer the send used (a spaced name is one
+ * mention). A member's name is not one: a hint invites by role.
+ */
+export function mentionedAudience(
+  content: string,
+  options: AudienceOptions,
+): MentionedEntry[] {
+  const roles = [
+    ...options.tiers.flatMap((tier) => tier.roles),
+    ...options.untiered,
+  ];
+  const candidates: MentionedEntry[] = [
+    ...options.tiers.map((tier) => ({
+      name: tier.name,
+      roleIds: tier.roles.map((role) => role.id),
+    })),
+    ...roles.map((role) => ({ name: role.name, roleIds: [role.id] })),
+  ];
+  const spaced = candidates
+    .map((entry) => entry.name)
+    .filter((name) => /\s/.test(name))
+    .sort((a, b) => b.length - a.length);
+  const found: MentionedEntry[] = [];
+  for (const token of extractMentionTokens(content, { names: spaced })) {
+    const lower = token.toLowerCase();
+    const entry = candidates.find((item) => item.name.toLowerCase() === lower);
+    if (entry && !found.includes(entry)) found.push(entry);
+  }
+  return found;
+}
+
+/** A name as compared: lower case, letters and digits, single spaces. */
+function sameName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+/** "cabinet meeting" and "cabinet" are the same gathering; "chapter" and "cabinet" are not. */
+function namesOverlap(a: string, b: string): boolean {
+  if (a === b) return true;
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  return short.length >= 4 && ` ${long} `.includes(` ${short} `);
+}
+
+function readStart(payload: unknown): Date | null {
+  const value = (payload as { start_time?: unknown } | null)?.start_time;
+  if (typeof value !== 'string') return null;
+  const at = new Date(value);
+  return Number.isNaN(at.getTime()) ? null : at;
+}
+
+function readName(payload: unknown): string | null {
+  const value = (payload as { name?: unknown } | null)?.name;
+  return typeof value === 'string' ? value : null;
+}
+
+function readAttendanceFrom(payload: unknown): unknown {
+  return (payload as { attendance_from?: unknown } | null)?.attendance_from ?? null;
+}
