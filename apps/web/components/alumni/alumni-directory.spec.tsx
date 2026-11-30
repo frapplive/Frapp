@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { networkMock } from "@/tests/network";
 
 /**
@@ -136,30 +136,29 @@ describe("AlumniDirectory rows (#2484)", () => {
   });
 });
 
-describe("AlumniDirectory as a grid (#4175)", () => {
-  beforeEach(() => {
-    window.localStorage.setItem("frapp.directory.layout.viewer-1", "grid");
-  });
-  afterEach(() => {
-    window.localStorage.clear();
-  });
-
-  it("draws tiles named for everything the row shows, opening the sheet", async () => {
+describe("AlumniDirectory's filters (#5577)", () => {
+  it("keeps the form behind the header's Filter button, which counts what is on", async () => {
     const user = userEvent.setup();
-    const { container } = render(<AlumniDirectory />);
+    render(<AlumniDirectory />);
 
-    expect(container.querySelector("ul")?.className).toContain("grid");
-    const tile = screen.getByRole("button", {
-      name: "Charles Whitmore III, Class of 2019 · Acme · Boston, Still reads the minutes.",
-    });
-    // Every fact the row shows, on screen and not only in the name.
-    expect(tile).toHaveTextContent("Class of 2019 · Acme · Boston");
-    expect(tile).toHaveTextContent("Still reads the minutes.");
+    // At rest the alumni start right under the header.
+    expect(screen.queryByRole("form", { name: "Filter alumni" })).toBeNull();
+    const toggle = screen.getByRole("button", { name: "Filter alumni" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
 
-    await user.click(tile);
-    expect(screen.getByTestId("detail-sheet")).toHaveAttribute(
-      "data-user-id",
-      "u-1",
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await user.type(screen.getByLabelText("City"), "Boston");
+    await user.type(screen.getByLabelText("Company"), "Acme");
+    await user.click(screen.getByRole("button", { name: /apply filters/i }));
+
+    // Folded away, the filters still apply and the button says so.
+    await user.click(
+      screen.getByRole("button", { name: "Filter alumni, 2 on" }),
     );
+    expect(screen.queryByRole("form", { name: "Filter alumni" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Filter alumni, 2 on" }),
+    ).toHaveTextContent("Filter · 2");
   });
 });

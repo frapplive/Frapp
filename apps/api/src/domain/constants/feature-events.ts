@@ -48,6 +48,11 @@ export const FEATURE_EVENTS = {
     feature: 'events',
     properties: ['status', 'count'],
   },
+  // The roll call (#6288): a tick, or an untick.
+  'attendance-roll-call': {
+    feature: 'events',
+    properties: ['ticked'],
+  },
   // Absence excuses (#3735): never the reason a member wrote.
   'event-excuse-sent': {
     feature: 'events',

@@ -22,7 +22,7 @@ describe("isCouncilSettingsTabVisible", () => {
     expect(visible(undefined)).toEqual([]);
   });
 
-  it("gives a roles manager Roles and groups alone", () => {
+  it("gives a roles manager Roles alone", () => {
     expect(visible(["members:view", "roles:manage"])).toEqual(["roles"]);
   });
 });

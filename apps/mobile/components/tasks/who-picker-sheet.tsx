@@ -27,6 +27,7 @@ import { DisclosureGlyph, PlusGlyph } from "@/components/control-glyphs";
 import { InlineNote } from "@/components/inline-note";
 import { TaskBarPill } from "@/components/tasks/task-action-bar";
 import { CheckGlyph } from "@/components/tasks/task-glyphs";
+import { TICK_BOX_SIZE, TickBox } from "@/components/tick-box";
 import { BottomSheetFlatList } from "@/lib/sheet-scrollables";
 import {
   EVERYONE_IN_CHAPTER,
@@ -91,7 +92,10 @@ export interface WhoPickerSheetProps {
    * loading and failure lines, with an action such as Try again: New message
    * says it is checking the block list, or waiting for the network.
    */
-  peopleNote?: { text: string; action?: { label: string; onPress: () => void } };
+  peopleNote?: {
+    text: string;
+    action?: { label: string; onPress: () => void };
+  };
   /** Fired once the sheet has closed, however it closed. */
   onDismiss?: () => void;
 }
@@ -515,7 +519,9 @@ export function WhoPickerBody({
       ListEmptyComponent={
         peopleNote && onPeople && state !== "ready" ? (
           <View style={styles.emptyNote}>
-            <InlineNote action={peopleNote.action}>{peopleNote.text}</InlineNote>
+            <InlineNote action={peopleNote.action}>
+              {peopleNote.text}
+            </InlineNote>
           </View>
         ) : (
           <Text style={styles.empty}>{empty}</Text>
@@ -527,34 +533,6 @@ export function WhoPickerBody({
 }
 
 type Styles = ReturnType<typeof createStyles>;
-
-/** A tick box: on, partly on (a role some of whose members are in), off. */
-function TickBox({ tick, disabled }: { tick: Tick; disabled?: boolean }) {
-  const { tokens } = useFrappTheme();
-  const brand = useChapterBranding();
-  const styles = createStyles(tokens, brand.accent);
-  return (
-    <View
-      style={[
-        styles.box,
-        tick !== "none"
-          ? { backgroundColor: brand.accent, borderColor: brand.accent }
-          : null,
-        disabled ? styles.boxDisabled : null,
-      ]}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      {tick === "all" ? (
-        <CheckGlyph color={brand.accentOnPrimary} size={13} />
-      ) : tick === "some" ? (
-        <View
-          style={[styles.dash, { backgroundColor: brand.accentOnPrimary }]}
-        />
-      ) : null}
-    </View>
-  );
-}
 
 function TickRow({
   label,
@@ -630,7 +608,6 @@ const FOOTER_ROOM = 176;
 
 function createStyles(tokens: SignetTokens, accent: string) {
   const fieldStyles = sheetFieldStyles(tokens, accent);
-  const boxSize = 20;
   const captionLine =
     tokens.typography.role.caption.lineHeight ??
     tokens.typography.role.caption.size * 1.5;
@@ -682,7 +659,7 @@ function createStyles(tokens: SignetTokens, accent: string) {
       borderBottomColor: tokens.color.border.hairline,
     },
     nested: {
-      paddingLeft: tokens.spacing.lg + boxSize + tokens.spacing.sm,
+      paddingLeft: tokens.spacing.lg + TICK_BOX_SIZE + tokens.spacing.sm,
     },
     tickTarget: {
       flex: 1,
@@ -693,23 +670,6 @@ function createStyles(tokens: SignetTokens, accent: string) {
     },
     rowPressed: {
       opacity: 0.6,
-    },
-    box: {
-      width: boxSize,
-      height: boxSize,
-      borderRadius: 6,
-      borderWidth: 1.5,
-      borderColor: tokens.color.border.input,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    boxDisabled: {
-      opacity: 0.4,
-    },
-    dash: {
-      width: 10,
-      height: 2,
-      borderRadius: 1,
     },
     name: {
       flex: 1,

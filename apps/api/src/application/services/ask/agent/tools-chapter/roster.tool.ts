@@ -44,7 +44,7 @@ type Args = z.infer<typeof input>;
 export class RosterAgentTool implements AgentReadTool<Args> {
   readonly name = 'roster';
   readonly description =
-    'Who is in the chapter and which roles and offices each member holds. Give a role to find who holds it (who is the treasurer, who is on a committee), or a group to list a class, a class year or a named group. With neither it lists every member. Never gives contact details.';
+    'Who is in the chapter and which roles and offices each member holds. Give a role to find who holds it (who is the treasurer, who is on a committee), or a group to list a pledge class, a class year or a major. With neither it lists every member. Never gives contact details.';
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   readonly module = null;
   readonly effect = 'read' as const;

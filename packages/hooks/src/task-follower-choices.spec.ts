@@ -28,13 +28,13 @@ const groups = [
   {
     id: "g-phil",
     name: "Philanthropy",
-    kind: "manual",
+    kind: "pledge_class",
     member_ids: ["u-viewer", "u-sam"],
   },
   {
     id: "g-formal",
     name: "Formal planning",
-    kind: "manual",
+    kind: "pledge_class",
     member_ids: ["u-sam"],
   },
   {
