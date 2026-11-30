@@ -64,7 +64,7 @@ export type RolesLinks = {
   role: (roleId: string) => string;
 };
 
-/** A role's or group's colour, as the dot that leads its row. */
+/** A role's colour, as the dot that leads its row. */
 export function ColorDot({ color }: { color: string | null | undefined }) {
   const hex = roleColorOrNull(color);
   return (
@@ -78,7 +78,7 @@ export function ColorDot({ color }: { color: string | null | undefined }) {
 }
 
 /**
- * Chapter settings → Roles and groups, its roles (#3990; in the settings
+ * Chapter settings → Roles, its roles (#3990; in the settings
  * shape since #6029): one group per tier in rank order, then the roles
  * outside the tiers, then Non-chapter business.
  *

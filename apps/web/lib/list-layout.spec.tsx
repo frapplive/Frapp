@@ -7,11 +7,11 @@ vi.mock("@repo/hooks", () => ({ useViewerUserId: () => viewer.id }));
 
 import {
   listLayoutStorageKey,
+  useListLayout,
   readListLayout,
   resetListLayoutForTests,
   writeListLayout,
 } from "@/lib/list-layout";
-import { ListLayoutToggle } from "@/components/shared/list-layout-toggle";
 
 afterEach(() => {
   window.localStorage.clear();
@@ -22,36 +22,32 @@ afterEach(() => {
 
 describe("list-layout (#4175)", () => {
   it("keeps the pick per screen and per viewer", () => {
-    writeListLayout("directory", "viewer-1", "grid");
+    writeListLayout("tasks", "viewer-1", "grid");
     expect(
-      window.localStorage.getItem(
-        listLayoutStorageKey("directory", "viewer-1"),
-      ),
+      window.localStorage.getItem(listLayoutStorageKey("tasks", "viewer-1")),
     ).toBe("grid");
-    expect(readListLayout("directory", "viewer-1")).toBe("grid");
-    expect(readListLayout("directory", "viewer-2")).toBeNull();
-    expect(readListLayout("directory", null)).toBeNull();
+    expect(readListLayout("tasks", "viewer-1")).toBe("grid");
+    expect(readListLayout("tasks", "viewer-2")).toBeNull();
+    expect(readListLayout("tasks", null)).toBeNull();
   });
 
   it("reads an unknown stored value as nothing stored", () => {
     window.localStorage.setItem(
-      listLayoutStorageKey("directory", "viewer-1"),
+      listLayoutStorageKey("tasks", "viewer-1"),
       "calendar",
     );
-    expect(readListLayout("directory", "viewer-1")).toBeNull();
+    expect(readListLayout("tasks", "viewer-1")).toBeNull();
   });
 
   it("still switches before the viewer is known, and stores it once they are", () => {
-    writeListLayout("directory", null, "grid");
-    expect(readListLayout("directory", null)).toBe("grid");
+    writeListLayout("tasks", null, "grid");
+    expect(readListLayout("tasks", null)).toBe("grid");
     // Nothing stored for them yet, so the early pick stands.
-    expect(readListLayout("directory", "viewer-1")).toBe("grid");
-    writeListLayout("directory", "viewer-1", "list");
-    expect(readListLayout("directory", "viewer-1")).toBe("list");
+    expect(readListLayout("tasks", "viewer-1")).toBe("grid");
+    writeListLayout("tasks", "viewer-1", "list");
+    expect(readListLayout("tasks", "viewer-1")).toBe("list");
     expect(
-      window.localStorage.getItem(
-        listLayoutStorageKey("directory", "viewer-1"),
-      ),
+      window.localStorage.getItem(listLayoutStorageKey("tasks", "viewer-1")),
     ).toBe("list");
   });
 
@@ -59,46 +55,52 @@ describe("list-layout (#4175)", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("QuotaExceededError");
     });
-    writeListLayout("directory", "viewer-1", "grid");
-    expect(readListLayout("directory", "viewer-1")).toBe("grid");
+    writeListLayout("tasks", "viewer-1", "grid");
+    expect(readListLayout("tasks", "viewer-1")).toBe("grid");
   });
 });
 
-describe("ListLayoutToggle", () => {
-  it("opens on List, and remembers Grid once picked", async () => {
+/** The hook as a screen uses it: the layout, and a way to pick Grid. */
+function Probe() {
+  const [layout, setLayout] = useListLayout("tasks");
+  return (
+    <button type="button" onClick={() => setLayout("grid")}>
+      {layout}
+    </button>
+  );
+}
+
+describe("useListLayout", () => {
+  it("opens on the screen's default, and remembers Grid once picked", async () => {
     const user = userEvent.setup();
-    const { unmount } = render(<ListLayoutToggle screen="directory" />);
+    const { unmount } = render(<Probe />);
+    expect(screen.getByRole("button")).toHaveTextContent("list");
 
-    expect(
-      screen.getByRole("radiogroup", { name: "Layout" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "List" })).toBeChecked();
-
-    await user.click(screen.getByRole("radio", { name: "Grid" }));
-    expect(screen.getByRole("radio", { name: "Grid" })).toBeChecked();
+    await user.click(screen.getByRole("button"));
+    expect(screen.getByRole("button")).toHaveTextContent("grid");
     unmount();
 
-    render(<ListLayoutToggle screen="directory" />);
-    expect(screen.getByRole("radio", { name: "Grid" })).toBeChecked();
+    render(<Probe />);
+    expect(screen.getByRole("button")).toHaveTextContent("grid");
   });
 
   it("switches while the viewer's id hasn't loaded", async () => {
     viewer.id = null;
     const user = userEvent.setup();
-    render(<ListLayoutToggle screen="directory" />);
-    await user.click(screen.getByRole("radio", { name: "Grid" }));
-    expect(screen.getByRole("radio", { name: "Grid" })).toBeChecked();
+    render(<Probe />);
+    await user.click(screen.getByRole("button"));
+    expect(screen.getByRole("button")).toHaveTextContent("grid");
   });
 
   it("follows a pick made in another tab", () => {
-    render(<ListLayoutToggle screen="directory" />);
+    render(<Probe />);
     act(() => {
       window.localStorage.setItem(
-        listLayoutStorageKey("directory", "viewer-1"),
+        listLayoutStorageKey("tasks", "viewer-1"),
         "grid",
       );
       window.dispatchEvent(new StorageEvent("storage"));
     });
-    expect(screen.getByRole("radio", { name: "Grid" })).toBeChecked();
+    expect(screen.getByRole("button")).toHaveTextContent("grid");
   });
 });

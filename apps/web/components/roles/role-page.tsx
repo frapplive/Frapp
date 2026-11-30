@@ -109,7 +109,7 @@ export function RolePage({
   onDeleted,
 }: {
   roleId: string;
-  /** Roles and groups, where the back line and a deletion return. */
+  /** Roles, where the back line and a deletion return. */
   backHref: string;
   /** The page of the role's tier, linked from its Tier row. */
   tierHref?: (tierId: string) => string;

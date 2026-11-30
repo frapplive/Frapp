@@ -26,6 +26,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   useSheetVisit,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { OptionSheet } from "@/components/option-sheet";
 import { ForwardGlyph } from "@/components/control-glyphs";
@@ -113,6 +114,7 @@ export const ChannelFormSheet = forwardRef<
   const brand = useChapterBranding();
   const styles = createStyles(tokens, brand);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   const { onAnimate, markClosed, dismiss, visit, isSameVisit } =
     useSheetVisit(ref);
@@ -268,6 +270,7 @@ export const ChannelFormSheet = forwardRef<
       <BottomSheetModal
         ref={ref}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         enableDynamicSizing
         keyboardBehavior="interactive"
         backgroundStyle={backgroundStyle}

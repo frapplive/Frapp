@@ -506,22 +506,48 @@ export class AiSuggestionService {
   }
 
   /**
+   * The proposal a member's own request source already holds under one key,
+   * whatever became of it, or null. A chat hint (#6296) reads it so a message
+   * is read once: asking again returns the first proposal, and one already
+   * decided means the hint is over.
+   */
+  async findRequestKeyed(
+    chapterId: string,
+    userId: string,
+    kind: AiSuggestionKind,
+    dedupeKey: string,
+  ): Promise<AiSuggestion | null> {
+    return this.repo.findKeyed(
+      chapterId,
+      { type: 'request', id: userId },
+      kind,
+      dedupeKey,
+    );
+  }
+
+  /**
    * Takes back every waiting suggestion drawn from one source. For a source
    * that holds one live proposal at a time: a member's request to the acting
    * agent (#718), where asking again replaces what they asked before. One
-   * being accepted at that moment is left alone. Returns how many went.
+   * being accepted at that moment is left alone, and so is a keyed one (a
+   * chat hint under its message). Returns how many went.
    */
   async withdrawSource(
     chapterId: string,
     source: { type: AiSuggestionSourceType; id: string },
   ): Promise<number> {
-    const rows = await this.repo.listPending(chapterId, {
-      permissions: null,
-      source,
-      now: this.now().toISOString(),
-      offset: 0,
-      limit: AI_SUGGESTION_LIST_LIMIT,
-    });
+    // A keyed proposal belongs to the thing it was made from, not to the
+    // member's one live request: a chat hint (#6298) stays under its message
+    // when the member asks Frapp for something else.
+    const rows = (
+      await this.repo.listPending(chapterId, {
+        permissions: null,
+        source,
+        now: this.now().toISOString(),
+        offset: 0,
+        limit: AI_SUGGESTION_LIST_LIMIT,
+      })
+    ).filter((row) => row.dedupe_key === null || row.dedupe_key === undefined);
     if (rows.length === 0) return 0;
     const withdrawn = await this.repo.deletePending(
       chapterId,

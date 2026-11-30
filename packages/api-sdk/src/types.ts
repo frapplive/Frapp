@@ -4131,7 +4131,10 @@ export interface paths {
         delete: operations["OpenTaskController_delete_v1"];
         options?: never;
         head?: never;
-        /** Edit a task up for grabs while it is open (409 once claimed) */
+        /**
+         * Edit a task up for grabs while it is open (409 once claimed)
+         * @description Its task fields, and who may claim it (`claim_scope`, #6302). Members who may claim it now and couldn’t before, the editor aside, get the "Up for grabs" push.
+         */
         patch: operations["OpenTaskController_update_v1"];
         trace?: never;
     };
@@ -4513,10 +4516,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the chapter's groups with their members: manual ones, then pledge classes, class years and majors that have members */
+        /** List the chapter's pledge classes, class years and majors that have members, with their members */
         get: operations["ChapterGroupController_list_v1"];
         put?: never;
-        /** Make a group and, optionally, pick its members */
+        /** Gone (#6290): groups are made as roles now */
         post: operations["ChapterGroupController_create_v1"];
         delete?: never;
         options?: never;
@@ -4534,11 +4537,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a manual group; channel lists that named it lose the entry */
+        /** Gone (#6290): groups are made as roles now */
         delete: operations["ChapterGroupController_remove_v1"];
         options?: never;
         head?: never;
-        /** Rename a group, recolor it, or switch whether anyone can ping it. An automatic group's name can't change. */
+        /** Gone (#6290): groups are made as roles now */
         patch: operations["ChapterGroupController_update_v1"];
         trace?: never;
     };
@@ -4550,7 +4553,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set a manual group's whole member list */
+        /** Gone (#6290): groups are made as roles now */
         put: operations["ChapterGroupController_setMembers_v1"];
         post?: never;
         delete?: never;
@@ -4568,9 +4571,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Put one member in a manual group */
+        /** Gone (#6290): groups are made as roles now */
         post: operations["ChapterGroupController_addMember_v1"];
-        /** Take one member out of a manual group */
+        /** Gone (#6290): groups are made as roles now */
         delete: operations["ChapterGroupController_removeMember_v1"];
         options?: never;
         head?: never;
@@ -7286,6 +7289,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai/chat-hints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A hint for a message the caller just sent
+         * @description Reads the caller’s own message, sent in the last few minutes, for an event it names, and checks the calendar. Answers `proposed` with a card only the caller can open, `on_calendar` with the event already there, or `none`. Nothing is made, and nothing is posted into chat. A message is read once: asking again returns the same card. A member who has not said yes to Frapp Intelligence, or whose chapter has Ask off, gets `none`.
+         */
+        post: operations["ChatHintController_hint_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/catch-up": {
         parameters: {
             query?: never;
@@ -9526,6 +9549,8 @@ export interface components {
             custom_status_expires_at: string | null;
             /** @description Read receipts on direct messages (#5519). `true` until the member turns them off. */
             read_receipts: boolean;
+            /** @description Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped. */
+            autoplay_gifs: boolean;
         };
         UpdateUserSettingsDto: {
             /** @description Quiet hours start (HH:mm format, e.g. 22:00). Pass null or an empty string to clear. */
@@ -9558,6 +9583,8 @@ export interface components {
             custom_status_expires_at?: string | null;
             /** @description Read receipts on direct messages (#5519). Off is two-way: the member's reads are not reported to anyone, and they are told about no one's. Null or absent leaves it as it is. */
             read_receipts?: boolean;
+            /** @description Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is. */
+            autoplay_gifs?: boolean;
         };
         EventAttendancePicksDto: {
             /** @description Role ids and `tier:<role tier id>` entries that must attend. */
@@ -12274,6 +12301,23 @@ export interface components {
             group: components["schemas"]["TaskGroupSummaryDto"];
         };
         CreateOpenTaskDto: {
+            /**
+             * Format: uuid
+             * @description Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 ("Nobody holds that role yet").
+             */
+            role_id?: string;
+            /**
+             * Format: uuid
+             * @description Only this chapter group’s active members (manual, pledge class, class year or major) may claim it. An empty group is a 400.
+             */
+            group_id?: string;
+            /**
+             * Format: uuid
+             * @description Only the active members holding a role in this tier may claim it (#5473). A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400.
+             */
+            tier_id?: string;
+            /** @description Only these people may claim it. Each must be an active member of the chapter (alumni refused). */
+            user_ids?: string[];
             title: string;
             description?: string;
             /** @description Due date (YYYY-MM-DD) */
@@ -12292,6 +12336,8 @@ export interface components {
             proof_kind?: "none" | "photo" | "link";
             /** @description The checklist the claimed task starts with, in order. Blank lines are dropped. */
             subtasks?: string[];
+        };
+        OpenTaskClaimScopeDto: {
             /**
              * Format: uuid
              * @description Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 ("Nobody holds that role yet").
@@ -12325,6 +12371,8 @@ export interface components {
             proof_kind?: "none" | "photo" | "link";
             /** @description The whole checklist as it should stand, in order. */
             subtasks?: string[];
+            /** @description Who may claim it from now on (#6302), checked as a new posting’s is; `{}` is anyone in the chapter. Members who may claim it now and couldn’t before, the editor aside, get the "Up for grabs" push. */
+            claim_scope?: components["schemas"]["OpenTaskClaimScopeDto"];
         };
         AssignOpenTaskDto: {
             /**
@@ -13458,11 +13506,22 @@ export interface components {
             default_new_member_role_id: string | null;
             /**
              * Format: uuid
-             * @description The recruitment contacts Group, told about each interest-form submission.
+             * @deprecated
+             * @description Retired with manual groups (#6293): always null. Phone builds already in stores read it; use `contacts_role_id`.
              */
             contacts_group_id: string | null;
-            /** @description Members of the contacts Group who lack `rush:view` and so are skipped. */
+            /**
+             * @deprecated
+             * @description Retired with `contacts_group_id` (#6293): always empty. Use `contacts_role_skipped`.
+             */
             contacts_group_skipped: components["schemas"]["RushSettingsSkippedMemberDto"][];
+            /**
+             * Format: uuid
+             * @description The recruitment contacts role: its members who hold `rush:view` are told about each interest-form submission, with `rush:manage` holders.
+             */
+            contacts_role_id: string | null;
+            /** @description Members holding the contacts role who lack `rush:view` and so are skipped. */
+            contacts_role_skipped: components["schemas"]["RushSettingsSkippedMemberDto"][];
             /**
              * Format: uuid
              * @description Where an interest-form submission’s candidate card is posted. Null posts none.
@@ -13477,8 +13536,17 @@ export interface components {
              * @description A role of this chapter that the caller could invite someone into; null goes back to the default.
              */
             new_member_role_id?: string | null;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @deprecated
+             * @description Retired with manual groups (#6293). Null is accepted and changes nothing, for phone builds already in stores; a group is refused with 410.
+             */
             contacts_group_id?: string | null;
+            /**
+             * Format: uuid
+             * @description A role of this chapter whose members are told about each sign-up; null for none. A role holding everything (`*`) can't be picked.
+             */
+            contacts_role_id?: string | null;
             /**
              * Format: uuid
              * @description A channel everyone who can read holds `rush:view`; null posts no card.
@@ -15793,6 +15861,30 @@ export interface components {
             reason?: string;
             /** @description True from a client that shows a conversation, where each proposal stays on screen as its own card: the caller’s earlier unconfirmed proposals are left waiting. Otherwise this proposal replaces them. */
             keep_earlier?: boolean;
+        };
+        ChatHintRequestDto: {
+            /**
+             * Format: uuid
+             * @description A message the caller sent in the last few minutes, as the send answered it.
+             */
+            message_id: string;
+        };
+        ChatHintEventDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date-time */
+            start_time: string;
+            /** Format: date-time */
+            end_time: string;
+        };
+        ChatHintResponseDto: {
+            /** @description `proposed` (an event card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know. */
+            status: string;
+            /** @description The proposal, when `proposed`. Only the caller can open it. Confirm it with `POST /v1/ai/suggestions/{id}/accept`, or drop it with `.../dismiss`. */
+            suggestion: components["schemas"]["AiSuggestionDto"] | null;
+            /** @description The event already on the calendar, when `on_calendar`. */
+            event: components["schemas"]["ChatHintEventDto"] | null;
         };
         ChatCatchUpUnreadDto: {
             /** @description How many messages were new to the member when they opened the channel, as its unread badge counted them. */
@@ -26855,6 +26947,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26877,7 +26976,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Never sent since #6293. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26917,6 +27024,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26951,6 +27065,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26982,6 +27103,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -27012,6 +27140,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
+            };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -33091,6 +33226,52 @@ export interface operations {
                 content?: never;
             };
             /** @description AI is off (`ai.not_available`), or the event was not found for this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatHintController_hint_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatHintRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatHintResponseDto"];
+                };
+            };
+            /** @description The caller does not hold `ai:use` and `members:view`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AI is off on this server (`ai.not_available`), or the message is not one the caller can read in this chapter. */
             404: {
                 headers: {
                     [name: string]: unknown;

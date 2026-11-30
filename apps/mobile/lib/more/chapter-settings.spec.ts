@@ -56,15 +56,16 @@ describe("chapterSettingsAccess", () => {
     });
   });
 
-  it("opens Roles and groups to a groups:manage holder alone", () => {
+  // #6290: Roles holds no groups now, so groups:manage alone opens nothing.
+  it("doesn't open Roles to a groups:manage holder alone", () => {
     expect(chapterSettingsAccess(["groups:manage"])).toEqual({
       chapter: false,
-      roles: true,
+      roles: false,
       logs: false,
       newChannel: false,
       pledgeClasses: false,
       memberFields: false,
-      any: true,
+      any: false,
     });
   });
 

@@ -13647,6 +13647,7 @@
     },
     "/v1/open-tasks/{id}": {
       "patch": {
+        "description": "Its task fields, and who may claim it (`claim_scope`, #6302). Members who may claim it now and couldn’t before, the editor aside, get the \"Up for grabs\" push.",
         "operationId": "OpenTaskController_update_v1",
         "parameters": [
           {
@@ -14966,7 +14967,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the chapter's groups with their members: manual ones, then pledge classes, class years and majors that have members",
+        "summary": "List the chapter's pledge classes, class years and majors that have members, with their members",
         "tags": [
           "Groups"
         ]
@@ -14995,6 +14996,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -15011,7 +15015,7 @@
             "bearer": []
           }
         ],
-        "summary": "Make a group and, optionally, pick its members",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -15051,6 +15055,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -15067,7 +15074,7 @@
             "bearer": []
           }
         ],
-        "summary": "Rename a group, recolor it, or switch whether anyone can ping it. An automatic group's name can't change.",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -15086,7 +15093,10 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Never sent since #6293."
+          },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
           },
           "default": {
             "description": "Error",
@@ -15104,7 +15114,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete a manual group; channel lists that named it lose the entry",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -15144,6 +15154,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -15160,7 +15173,7 @@
             "bearer": []
           }
         ],
-        "summary": "Set a manual group's whole member list",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -15198,6 +15211,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -15214,7 +15230,7 @@
             "bearer": []
           }
         ],
-        "summary": "Put one member in a manual group",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -15250,6 +15266,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -15266,7 +15285,7 @@
             "bearer": []
           }
         ],
-        "summary": "Take one member out of a manual group",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -24142,6 +24161,60 @@
         ]
       }
     },
+    "/v1/ai/chat-hints": {
+      "post": {
+        "description": "Reads the caller’s own message, sent in the last few minutes, for an event it names, and checks the calendar. Answers `proposed` with a card only the caller can open, `on_calendar` with the event already there, or `none`. Nothing is made, and nothing is posted into chat. A message is read once: asking again returns the same card. A member who has not said yes to Frapp Intelligence, or whose chapter has Ask off, gets `none`.",
+        "operationId": "ChatHintController_hint_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatHintRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatHintResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold `ai:use` and `members:view`."
+          },
+          "404": {
+            "description": "AI is off on this server (`ai.not_available`), or the message is not one the caller can read in this chapter."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A hint for a message the caller just sent",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
     "/v1/ai/catch-up": {
       "post": {
         "description": "Runs only when a member asks, for that member, and is not stored. Reads only messages whose authors agreed to AI reading their messages while the chapter has channel messages turned on as a source; `left_out_messages` counts the rest. Every point names the message it rests on with a quote the server found in it. Never reads a direct message or a group DM.",
@@ -30594,6 +30667,10 @@
           "read_receipts": {
             "type": "boolean",
             "description": "Read receipts on direct messages (#5519). `true` until the member turns them off."
+          },
+          "autoplay_gifs": {
+            "type": "boolean",
+            "description": "Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped."
           }
         },
         "required": [
@@ -30605,7 +30682,8 @@
           "status_expires_at",
           "custom_status",
           "custom_status_expires_at",
-          "read_receipts"
+          "read_receipts",
+          "autoplay_gifs"
         ]
       },
       "UpdateUserSettingsDto": {
@@ -30668,6 +30746,10 @@
           "read_receipts": {
             "type": "boolean",
             "description": "Read receipts on direct messages (#5519). Off is two-way: the member's reads are not reported to anyone, and they are told about no one's. Null or absent leaves it as it is."
+          },
+          "autoplay_gifs": {
+            "type": "boolean",
+            "description": "Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is."
           }
         }
       },
@@ -38387,6 +38469,30 @@
       "CreateOpenTaskDto": {
         "type": "object",
         "properties": {
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 (\"Nobody holds that role yet\")."
+          },
+          "group_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only this chapter group’s active members (manual, pledge class, class year or major) may claim it. An empty group is a 400."
+          },
+          "tier_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only the active members holding a role in this tier may claim it (#5473). A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400."
+          },
+          "user_ids": {
+            "minItems": 1,
+            "maxItems": 500,
+            "description": "Only these people may claim it. Each must be an active member of the chapter (alumni refused).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "title": {
             "type": "string",
             "maxLength": 255
@@ -38425,7 +38531,16 @@
             "items": {
               "type": "string"
             }
-          },
+          }
+        },
+        "required": [
+          "title",
+          "due_date"
+        ]
+      },
+      "OpenTaskClaimScopeDto": {
+        "type": "object",
+        "properties": {
           "role_id": {
             "type": "string",
             "format": "uuid",
@@ -38450,11 +38565,7 @@
               "type": "string"
             }
           }
-        },
-        "required": [
-          "title",
-          "due_date"
-        ]
+        }
       },
       "UpdateOpenTaskDto": {
         "type": "object",
@@ -38498,6 +38609,14 @@
             "items": {
               "type": "string"
             }
+          },
+          "claim_scope": {
+            "description": "Who may claim it from now on (#6302), checked as a new posting’s is; `{}` is anyone in the chapter. Members who may claim it now and couldn’t before, the editor aside, get the \"Up for grabs\" push.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenTaskClaimScopeDto"
+              }
+            ]
           }
         }
       },
@@ -41624,10 +41743,25 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "The recruitment contacts Group, told about each interest-form submission."
+            "deprecated": true,
+            "description": "Retired with manual groups (#6293): always null. Phone builds already in stores read it; use `contacts_role_id`."
           },
           "contacts_group_skipped": {
-            "description": "Members of the contacts Group who lack `rush:view` and so are skipped.",
+            "deprecated": true,
+            "description": "Retired with `contacts_group_id` (#6293): always empty. Use `contacts_role_skipped`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushSettingsSkippedMemberDto"
+            }
+          },
+          "contacts_role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The recruitment contacts role: its members who hold `rush:view` are told about each interest-form submission, with `rush:manage` holders."
+          },
+          "contacts_role_skipped": {
+            "description": "Members holding the contacts role who lack `rush:view` and so are skipped.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RushSettingsSkippedMemberDto"
@@ -41647,6 +41781,8 @@
           "default_new_member_role_id",
           "contacts_group_id",
           "contacts_group_skipped",
+          "contacts_role_id",
+          "contacts_role_skipped",
           "card_channel_id"
         ]
       },
@@ -41672,7 +41808,15 @@
           "contacts_group_id": {
             "type": "string",
             "format": "uuid",
-            "nullable": true
+            "nullable": true,
+            "deprecated": true,
+            "description": "Retired with manual groups (#6293). Null is accepted and changes nothing, for phone builds already in stores; a group is refused with 410."
+          },
+          "contacts_role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "A role of this chapter whose members are told about each sign-up; null for none. A role holding everything (`*`) can't be picked."
           },
           "card_channel_id": {
             "type": "string",
@@ -48022,6 +48166,79 @@
         "required": [
           "event_id",
           "amount"
+        ]
+      },
+      "ChatHintRequestDto": {
+        "type": "object",
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A message the caller sent in the last few minutes, as the send answered it."
+          }
+        },
+        "required": [
+          "message_id"
+        ]
+      },
+      "ChatHintEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "start_time",
+          "end_time"
+        ]
+      },
+      "ChatHintResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "`proposed` (an event card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know."
+          },
+          "suggestion": {
+            "nullable": true,
+            "description": "The proposal, when `proposed`. Only the caller can open it. Confirm it with `POST /v1/ai/suggestions/{id}/accept`, or drop it with `.../dismiss`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiSuggestionDto"
+              }
+            ]
+          },
+          "event": {
+            "nullable": true,
+            "description": "The event already on the calendar, when `on_calendar`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatHintEventDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "suggestion",
+          "event"
         ]
       },
       "ChatCatchUpUnreadDto": {

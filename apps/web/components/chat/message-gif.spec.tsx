@@ -1,7 +1,10 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MessageGif } from "@repo/chat-core/types";
 import { MessageGifImage } from "./message-gif";
+
+const autoplay = vi.hoisted(() => ({ on: true }));
+vi.mock("@repo/hooks", () => ({ useAutoplayGifs: () => autoplay.on }));
 
 const GIF: MessageGif = {
   provider: "klipy",
@@ -12,46 +15,38 @@ const GIF: MessageGif = {
   height: 150,
 };
 
-/** A `matchMedia` whose reduced-motion answer the test can change. */
-function mockReducedMotion(initial: boolean) {
-  let matches = initial;
-  const listeners = new Set<() => void>();
+/** Stubs `matchMedia`, so a test can prove the system setting is not read. */
+function stubReducedMotion(matches: boolean) {
   vi.stubGlobal(
     "matchMedia",
     vi.fn(() => ({
-      get matches() {
-        return matches;
-      },
-      addEventListener: (_: string, listener: () => void) =>
-        listeners.add(listener),
-      removeEventListener: (_: string, listener: () => void) =>
-        listeners.delete(listener),
+      matches,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
     })),
   );
-  return (next: boolean) => {
-    matches = next;
-    act(() => listeners.forEach((listener) => listener()));
-  };
 }
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  autoplay.on = true;
 });
 
-describe("MessageGifImage (#4657)", () => {
-  it("plays the GIF for a member with no motion preference", () => {
-    mockReducedMotion(false);
+describe("MessageGifImage (Play GIFs automatically)", () => {
+  it("plays on sight with the switch on, even when the system asks for reduced motion", () => {
+    stubReducedMotion(true);
     render(<MessageGifImage gif={GIF} />);
     expect(screen.getByRole("img", { name: "GIF: wave" })).toHaveAttribute(
       "src",
       GIF.url,
     );
     expect(screen.queryByTestId("message-gif-still")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("holds a still with reduced motion, and plays while hovered or focused", () => {
-    mockReducedMotion(true);
+  it("holds a still with the switch off, and plays while hovered or focused (#4657)", () => {
+    autoplay.on = false;
     render(<MessageGifImage gif={GIF} />);
     const gif = screen.getByRole("button", { name: "GIF: wave" });
     expect(screen.getByTestId("message-gif-still")).toBeInTheDocument();
@@ -70,10 +65,11 @@ describe("MessageGifImage (#4657)", () => {
     expect(screen.getByTestId("message-gif-still")).toBeInTheDocument();
   });
 
-  it("stills a playing GIF when the member turns reduced motion on", () => {
-    const setReduced = mockReducedMotion(false);
-    render(<MessageGifImage gif={GIF} />);
-    setReduced(true);
+  it("stills a playing GIF when the member turns the switch off", () => {
+    const { rerender } = render(<MessageGifImage gif={GIF} />);
+    expect(screen.queryByTestId("message-gif-still")).toBeNull();
+    autoplay.on = false;
+    rerender(<MessageGifImage gif={GIF} />);
     expect(screen.getByTestId("message-gif-still")).toBeInTheDocument();
   });
 });

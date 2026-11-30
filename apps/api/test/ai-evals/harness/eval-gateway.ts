@@ -22,11 +22,18 @@ export interface EvalGateway {
 
 export function createEvalGateway(
   registry: ILanguageModelRegistry,
+  options: {
+    /**
+     * The consent seam's answer; allowed unless a case says otherwise, so a
+     * case can prove a refusal stops the call before any model is reached.
+     */
+    consent?: { allowed: true } | { allowed: false; reason: 'member_declined' };
+  } = {},
 ): EvalGateway {
   const usage: AiUsageRecord[] = [];
   const gateway = new AiGatewayService(
     registry,
-    { check: () => Promise.resolve({ allowed: true }) },
+    { check: () => Promise.resolve(options.consent ?? { allowed: true }) },
     { reserve: () => Promise.resolve({ granted: true, reservationId: null }) },
     {
       record: (record) => {

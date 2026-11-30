@@ -219,43 +219,23 @@ describe("AskTurn", () => {
     ).not.toContain("the card");
   });
 
-  it("lists each step while it works: what it did, its state and what it found (#5427)", () => {
+  it("says Thinking while it works, with a caret that opens what it read so far (#6287)", () => {
     const tree = render(
       exchange({ phase: "working", step: "reading", steps: stepsAfter(READS) }),
     );
-    expect(
-      byLabel(tree, "Searched messages, done, 3 messages in #exec-board"),
-    ).toHaveLength(1);
-    expect(
-      byLabel(tree, "Reading the events calendar, in progress"),
-    ).toHaveLength(1);
-    expect(screenText(tree)).toContain("3 messages in #exec-board");
+    const [line] = byLabel(tree, ASK_COPY.thinking);
+    expect(line!.props.accessibilityState).toEqual({ expanded: false });
+    expect(line!.props.accessibilityHint).toBe(ASK_COPY.steps_show);
+    expect(byLabel(tree, "Conversations, #exec-board")).toHaveLength(0);
+    act(() => line!.props.onPress());
+    expect(byLabel(tree, "Conversations, #exec-board")).toHaveLength(1);
+    expect(byLabel(tree, "Events")).toHaveLength(1);
   });
 
-  it("folds the steps at the answer's first word, and opens them on a press", () => {
-    const tree = render(
-      exchange({
-        phase: "working",
-        step: "writing",
-        preview: "Dues are",
-        steps: stepsAfter([
-          ...READS,
-          { v: 1, type: "status", step: "writing" },
-        ]),
-      }),
-    );
-    expect(screenText(tree)).toContain("Dues are");
-    expect(screenText(tree)).not.toContain("3 messages in #exec-board");
-    const [row] = byLabel(tree, "Worked through 2 steps");
-    expect(row!.props.accessibilityState).toEqual({ expanded: false });
-    act(() => row!.props.onPress());
-    expect(screenText(tree)).toContain("3 messages in #exec-board");
-  });
-
-  it("draws no steps for a turn that has not been sent yet", () => {
+  it("draws no line for a turn that has not been sent yet", () => {
     // The AI question is still open: no search has started.
     const tree = render(exchange({ phase: "working", step: null, steps: [] }));
-    expect(screenText(tree)).not.toContain(ASK_COPY.steps.searching);
+    expect(screenText(tree)).not.toContain(ASK_COPY.thinking);
   });
 
   it("offers Try again only for a failure that may not repeat", () => {
@@ -704,11 +684,12 @@ describe("under an answer", () => {
     expect(byLabel(miss, ASK_COPY.copy_answer)).toHaveLength(0);
   });
 
-  it("keeps the folded steps above a finished answer, and no read line", () => {
+  it("says how long it thought above a finished answer, and no read line", () => {
     const tree = render(
       exchange({
         answer: answer(),
         askId: "ask-1",
+        thoughtMs: 12_000,
         steps: stepsAfter([
           ...READS,
           { v: 1, type: "status", step: "writing" },
@@ -716,7 +697,7 @@ describe("under an answer", () => {
       }),
     );
     const text = screenText(tree);
-    expect(text.indexOf("Worked through 2 steps")).toBeLessThan(
+    expect(text.indexOf("Thought for 12 seconds")).toBeLessThan(
       text.indexOf("Ana is treasurer"),
     );
     expect(text).not.toMatch(/Read the /);

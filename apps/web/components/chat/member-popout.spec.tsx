@@ -46,7 +46,7 @@ vi.mock("@/lib/hooks/use-toast", () => ({
   useToast: () => ({ toast: mockToast }),
 }));
 
-// Roles and groups on the card have their own spec
+// Roles on the card have their own spec
 // (`member-assignments.spec.tsx`); here they only have to get the member.
 vi.mock("@/components/members/member-assignments", () => ({
   MemberAssignments: (props: { roleIds: string[] }) => {
@@ -141,7 +141,7 @@ describe("MemberPopout", () => {
     );
   });
 
-  it("hands the card's roles and groups the member, editable once read", () => {
+  it("hands the card's roles and About row the member, editable once read", () => {
     renderPopout();
     expect(assignmentProps.current).toMatchObject({
       memberId: "m1",
@@ -149,10 +149,16 @@ describe("MemberPopout", () => {
       roleIds: ["r-pres", "r-rush"],
       editable: true,
       compact: true,
+      // The About row's facts, from the member's own details (#6290).
+      about: {
+        pledgeClassId: null,
+        graduationYear: 2027,
+        major: "Economics",
+      },
     });
   });
 
-  it("draws no roles and groups until the profile read lands", () => {
+  it("draws no roles or About row until the profile read lands", () => {
     memberState.data = undefined;
     memberState.isPending = true;
     renderPopout();

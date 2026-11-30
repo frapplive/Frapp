@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { useChapterMajors } from "./use-groups";
+import { useChapterMajors, useGroups } from "./use-groups";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const group = (
@@ -48,5 +48,31 @@ describe("useChapterMajors (#5778)", () => {
     });
     expect(result.current).toEqual([]);
     expect(GET).not.toHaveBeenCalled();
+  });
+});
+
+describe("useGroups without manual groups (#6290)", () => {
+  const data = [
+    group("g-1", "Third floor", "manual", ["u1"]),
+    group("g-2", "Alpha", "pledge_class", ["u1"]),
+    group("g-3", "Music", "major", ["u3"]),
+  ];
+
+  function render() {
+    const GET = vi.fn().mockResolvedValue({ data, error: null });
+    return renderHook(() => useGroups(), {
+      wrapper: createHookWrapper({
+        queryClient: createTestQueryClient(),
+        client: { GET },
+        chapterId: "chapter-abc",
+      }),
+    });
+  }
+
+  it("leaves out a group an older API still serves as made by hand", async () => {
+    const { result } = render();
+    await waitFor(() =>
+      expect(result.current.data?.map((g) => g.id)).toEqual(["g-2", "g-3"]),
+    );
   });
 });
