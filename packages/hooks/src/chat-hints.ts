@@ -3,13 +3,13 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { components } from "@repo/api-sdk";
 import { formatClockShort, formatDayWords } from "@repo/formatting";
-import { chatHintFact, chatHintGate } from "@repo/validation";
+import { chatHintFact, chatHintGate, chatHintTodoFact } from "@repo/validation";
 import { useFrappClient } from "./use-frapp-client";
 
 /**
  * Chat hints (#6296, `spec/behavior/ai.md` § Hints on your own message): the
  * quiet line under a message its sender just sent, offering to put the event
- * it names on the calendar.
+ * it names on the calendar, or to make the to-do it asks a task (#6301).
  *
  * The hint lives on this device, for this session: it is asked for once a
  * send is confirmed live, and kept here by message id so the timeline can
@@ -21,7 +21,15 @@ type AiSuggestion = components["schemas"]["AiSuggestionDto"];
 type ChatHintEvent = components["schemas"]["ChatHintEventDto"];
 
 export type ChatHint =
-  | { status: "proposed"; suggestion: AiSuggestion }
+  | {
+      status: "proposed";
+      suggestion: AiSuggestion;
+      /**
+       * The same meeting repeating weekly, offered beside it when the chapter
+       * has met weekly under its name with no series (#6300).
+       */
+      weekly?: AiSuggestion | null;
+    }
   | { status: "on_calendar"; event: ChatHintEvent };
 
 export interface ChatHintState {
@@ -78,7 +86,11 @@ export async function askChatHint(
     if (!data) return;
     if (data.status === "proposed" && data.suggestion) {
       hints.set(message.id, {
-        hint: { status: "proposed", suggestion: data.suggestion },
+        hint: {
+          status: "proposed",
+          suggestion: data.suggestion,
+          weekly: data.weekly_suggestion ?? null,
+        },
         open: false,
       });
       emit();
@@ -103,12 +115,42 @@ export function useChatHint(messageId: string): ChatHintState | null {
   );
 }
 
-/** The hint's action: draw its card in place. */
-export function openChatHint(messageId: string): void {
-  const state = hints.get(messageId);
-  if (!state || state.open) return;
-  hints.set(messageId, { ...state, open: true });
-  emit();
+/** Takes back a hint's card that will not be opened. */
+function dismissCard(client: Client, card: AiSuggestion): void {
+  void client
+    .POST("/v1/ai/suggestions/{id}/dismiss", {
+      params: { path: { id: card.id } },
+      body: {},
+    })
+    .catch(() => undefined);
+}
+
+/**
+ * The hint's action: draw its card in place. With two on offer, the one
+ * picked becomes the hint's card and the other is dismissed, so a member
+ * can't make the meeting twice from its requests.
+ */
+export function useOpenChatHint(): (
+  messageId: string,
+  which?: "event" | "weekly",
+) => void {
+  const client = useFrappClient();
+  return useCallback(
+    (messageId: string, which: "event" | "weekly" = "event") => {
+      const state = hints.get(messageId);
+      if (!state || state.open || state.hint.status !== "proposed") return;
+      const { suggestion, weekly } = state.hint;
+      const picked = which === "weekly" && weekly ? weekly : suggestion;
+      const other = picked === suggestion ? weekly : suggestion;
+      hints.set(messageId, {
+        hint: { status: "proposed", suggestion: picked, weekly: null },
+        open: true,
+      });
+      emit();
+      if (other) dismissCard(client, other);
+    },
+    [client],
+  );
 }
 
 /** Keeps how the hint's card ended. */
@@ -132,16 +174,26 @@ export function useDismissChatHint(): (messageId: string) => void {
       hints.delete(messageId);
       emit();
       if (state.hint.status === "proposed" && !state.open) {
-        void client
-          .POST("/v1/ai/suggestions/{id}/dismiss", {
-            params: { path: { id: state.hint.suggestion.id } },
-            body: {},
-          })
-          .catch(() => undefined);
+        dismissCard(client, state.hint.suggestion);
+        if (state.hint.weekly) dismissCard(client, state.hint.weekly);
       }
     },
     [client],
   );
+}
+
+/** Whether a hint offers a task (#6301) rather than an event. */
+export function isTaskHint(hint: ChatHint): boolean {
+  return hint.status === "proposed" && hint.suggestion.kind === "task";
+}
+
+/** "tomorrow at 9 PM", "Friday", "on Dec 12": how a hint says a moment. */
+function spokenWhen(at: string, now: Date, withClock: boolean): string | null {
+  const day = formatDayWords(at, now);
+  if (!day) return null;
+  if (!withClock) return day;
+  const clock = formatClockShort(at);
+  return clock ? `${day} at ${clock}` : null;
 }
 
 /** The hint's line: its fact, in words both apps share. */
@@ -149,6 +201,17 @@ export function chatHintLine(
   hint: ChatHint,
   now: Date = new Date(),
 ): string | null {
+  if (hint.status === "proposed" && hint.suggestion.kind === "task") {
+    const task = hint.suggestion.task;
+    if (!task?.title) return null;
+    // A due day alone is read at noon, so no zone moves it to another day.
+    const due = task.due_at
+      ? spokenWhen(task.due_at, now, true)
+      : task.due_date
+        ? spokenWhen(`${task.due_date}T12:00:00`, now, false)
+        : null;
+    return chatHintTodoFact(task.title, due);
+  }
   const name =
     hint.status === "proposed"
       ? hint.suggestion.new_event?.name
@@ -170,6 +233,13 @@ export function seedChatHintForTest(messageId: string, hint: ChatHint): void {
   hints.set(messageId, { hint, open: false });
   asked.add(messageId);
   emit();
+}
+
+/** For specs: the hint kept under a message. */
+export function chatHintStateForTest(
+  messageId: string,
+): ChatHintState | undefined {
+  return hints.get(messageId);
 }
 
 /** For specs: forget every hint. */

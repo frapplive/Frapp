@@ -552,6 +552,51 @@ describe('ChatNotificationPreferenceService', () => {
       ).resolves.toEqual({ level: 'mentions' });
     });
 
+    it('reads a stored all row as every (#6372)', async () => {
+      mockChatNotificationPrefs.findChapterPreferencesForUser.mockResolvedValue(
+        [{ ...chapterRow, level: 'all' as const }],
+      );
+      await expect(
+        notificationPreferences.getChapterChatLevel('chapter-1', 'user-1'),
+      ).resolves.toEqual({ level: 'every' });
+    });
+
+    it('stores every as an all row (#6372)', async () => {
+      await expect(
+        notificationPreferences.setChapterChatLevel(
+          'chapter-1',
+          'user-1',
+          'every',
+        ),
+      ).resolves.toEqual({ level: 'every' });
+      expect(mockChatNotificationPrefs.upsertChapterLevel).toHaveBeenCalledWith(
+        'user-1',
+        'chapter-1',
+        'all',
+      );
+      expect(
+        mockChatNotificationPrefs.deleteChapterLevel,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('marks a channel Every message raised (#6372)', async () => {
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([
+        { ...chapterRow, level: 'all' as const },
+      ]);
+      mockChannelRepo.findByChapter.mockResolvedValue([
+        { ...baseChannel, name: 'rush' },
+      ]);
+
+      await expect(
+        notificationPreferences.getChannelNotificationPreferences(
+          'ch-1',
+          'user-1',
+        ),
+      ).resolves.toEqual([
+        { channel_id: baseChannel.id, level: 'all', from_chapter_level: true },
+      ]);
+    });
+
     it('refuses to report a stored off as all', async () => {
       mockChatNotificationPrefs.findChapterPreferencesForUser.mockResolvedValue(
         [{ ...chapterRow, level: 'off' as never }],

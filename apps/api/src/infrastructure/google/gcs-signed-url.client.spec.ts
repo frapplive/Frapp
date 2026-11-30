@@ -6,6 +6,8 @@ import {
   signedUrlParts,
 } from './gcs-signed-url.client';
 
+const BUCKET = 'frapp-live-downloads';
+
 // Links Google's own client library (@google-cloud/storage 7, getSignedUrl
 // v4) signed for these objects on 2026-11-25, with a key pair made for the
 // purpose whose private half was thrown away. The public half checks that the
@@ -90,7 +92,7 @@ describe('GcsSignedUrlClient', () => {
     jest.useFakeTimers({ now: new Date('2026-11-25T03:04:05.000Z') });
     const fetchMock = respond(healthy);
 
-    const link = await new GcsSignedUrlClient().signedReadUrl(
+    const link = await new GcsSignedUrlClient(BUCKET).signedReadUrl(
       'desktop/latest.yml',
     );
 
@@ -116,9 +118,21 @@ describe('GcsSignedUrlClient', () => {
     );
   });
 
+  it('signs links into the bucket it was built for', async () => {
+    respond(healthy);
+
+    const link = await new GcsSignedUrlClient(
+      'frapp-live-downloads-staging',
+    ).signedReadUrl('desktop/latest.yml');
+
+    expect(link.url).toMatch(
+      /^https:\/\/storage\.googleapis\.com\/frapp-live-downloads-staging\/desktop\/latest\.yml\?/,
+    );
+  });
+
   it('asks the metadata server once for the identity and reuses its token', async () => {
     const fetchMock = respond(healthy);
-    const client = new GcsSignedUrlClient();
+    const client = new GcsSignedUrlClient(BUCKET);
 
     await client.signedReadUrl('desktop/latest.yml');
     await client.signedReadUrl('desktop/beta.yml');
@@ -132,7 +146,7 @@ describe('GcsSignedUrlClient', () => {
   it('fetches a new token once the held one is within five minutes of expiring', async () => {
     jest.useFakeTimers({ now: new Date('2026-11-25T03:00:00.000Z') });
     const fetchMock = respond(healthy);
-    const client = new GcsSignedUrlClient();
+    const client = new GcsSignedUrlClient(BUCKET);
     const tokenCalls = () =>
       fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/token'))
         .length;
@@ -152,7 +166,7 @@ describe('GcsSignedUrlClient', () => {
       ...healthy,
       '/default/token': () => Response.json({ access_token: 'runtime-token' }),
     });
-    const client = new GcsSignedUrlClient();
+    const client = new GcsSignedUrlClient(BUCKET);
 
     await client.signedReadUrl('desktop/latest.yml');
     await client.signedReadUrl('desktop/latest.yml');
@@ -164,7 +178,7 @@ describe('GcsSignedUrlClient', () => {
 
   it('shares one token request between calls that arrive together', async () => {
     const fetchMock = respond(healthy);
-    const client = new GcsSignedUrlClient();
+    const client = new GcsSignedUrlClient(BUCKET);
 
     await Promise.all([
       client.publishedObjects().catch(() => null),
@@ -190,7 +204,7 @@ describe('GcsSignedUrlClient', () => {
       '/storage/v1/b/': () => Response.json(pages.shift()),
     });
 
-    const names = await new GcsSignedUrlClient().publishedObjects();
+    const names = await new GcsSignedUrlClient(BUCKET).publishedObjects();
 
     expect([...names]).toEqual([
       'desktop/latest.yml',
@@ -211,9 +225,9 @@ describe('GcsSignedUrlClient', () => {
 
   it('answers an empty set for a bucket no release has reached', async () => {
     respond({ ...healthy, '/storage/v1/b/': () => Response.json({}) });
-    await expect(new GcsSignedUrlClient().publishedObjects()).resolves.toEqual(
-      new Set(),
-    );
+    await expect(
+      new GcsSignedUrlClient(BUCKET).publishedObjects(),
+    ).resolves.toEqual(new Set());
   });
 
   it('fails the listing with a named reason when Google refuses it', async () => {
@@ -221,7 +235,7 @@ describe('GcsSignedUrlClient', () => {
       ...healthy,
       '/storage/v1/b/': () => new Response('{}', { status: 403 }),
     });
-    const failure = await new GcsSignedUrlClient()
+    const failure = await new GcsSignedUrlClient(BUCKET)
       .publishedObjects()
       .catch((error: unknown) => error);
     expect((failure as DesktopReleaseStoreError).reason).toBe('list_403');
@@ -256,7 +270,7 @@ describe('GcsSignedUrlClient', () => {
     ],
   ])('fails with a named reason when %s', async (_name, routes, reason) => {
     respond(routes);
-    const failure = await new GcsSignedUrlClient()
+    const failure = await new GcsSignedUrlClient(BUCKET)
       .signedReadUrl('desktop/latest.yml')
       .catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(DesktopReleaseStoreError);

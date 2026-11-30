@@ -23,6 +23,9 @@ import {
   useUpdateMemberRoles,
   useViewerUserId,
   DEFAULT_STANDINGS_WINDOW,
+  drawsRank,
+  rankSpoken,
+  tieWords,
   useStandings,
   type StandingsMetric,
   useAlumni,
@@ -83,6 +86,7 @@ import {
   MemberPopout,
   type MemberPopoutAnchor,
 } from "@/components/chat/member-popout";
+import { ADDRESSED_ROW } from "@/components/shared/addressed-row";
 import { useNetwork } from "@/lib/providers/network-provider";
 import {
   AvatarPresenceDot,
@@ -970,6 +974,7 @@ export function MembersDirectory() {
     // in the period has a place.
     const standing = standingsMetric !== null;
     const rank = standing ? standings.rankOf(member.user_id) : null;
+    const tied = standing ? standings.tiedOf(member.user_id) : 0;
     const figure = standingsMetric
       ? standings.figure(standingTotalOf(member))
       : pointsOn
@@ -987,7 +992,7 @@ export function MembersDirectory() {
     const reachText = reach ? phoneReachStateLabel(reach.state) : null;
     const reachNote = reach ? phoneReachStaleNote(reach) : null;
     const label = [
-      rank === null ? null : `ranked ${rank}`,
+      rankSpoken(rank, tied),
       isViewer && standing ? `${name}, you` : name,
       roleName,
       className,
@@ -1010,8 +1015,12 @@ export function MembersDirectory() {
       className,
       figure,
       rank,
+      tied,
       standing,
       isViewer,
+      // Your own row on a standing wears the accent (`ADDRESSED_ROW`,
+      // `foundations.md` § Where the accent goes, 8): your place at a glance.
+      ownStanding: isViewer && standing,
       status,
       customLine,
       reachText,
@@ -1400,8 +1409,10 @@ export function MembersDirectory() {
             </p>
           ) : null}
           <ul ref={listRef} role="list" className={denseListClassName}>
-            {pageMembers.map((member) => {
+            {pageMembers.map((member, index) => {
               const id = memberId(member);
+              const previous = pageMembers[index - 1];
+              const previousRank = previous ? factsOf(previous).rank : null;
               const {
                 name,
                 roleName,
@@ -1409,8 +1420,10 @@ export function MembersDirectory() {
                 className,
                 figure,
                 rank,
+                tied,
                 standing,
                 isViewer,
+                ownStanding,
                 status,
                 customLine,
                 reach,
@@ -1431,6 +1444,7 @@ export function MembersDirectory() {
                     // lifts, with the checked box and the "N selected" bar
                     // carrying the selection.
                     selected && "bg-popover",
+                    !selected && ownStanding && ADDRESSED_ROW,
                   )}
                 >
                   <label
@@ -1482,14 +1496,20 @@ export function MembersDirectory() {
                       checkbox and the selected row would stop reading as
                       one row.
                     */
-                      !selected && "hover:bg-card-hover hover:text-foreground",
+                      !selected &&
+                        !ownStanding &&
+                        "hover:bg-card-hover hover:text-foreground",
                       FOCUS_RING_OFFSET,
                     )}
                   >
-                    {/* The member's place leads the row on a standing. */}
+                    {/* The member's place leads the row on a standing, drawn
+                        once for a tie: the first of them carries "#3" and
+                        the rest leave it blank, as a golf or Strava board
+                        does, so eleven members on 0 never read as eleven
+                        "#3"s (#5579). Each still says it to a screen reader. */}
                     {standing ? (
                       <span className="w-8 shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
-                        {rank === null ? null : `#${rank}`}
+                        {drawsRank(rank, previousRank) ? `#${rank}` : null}
                       </span>
                     ) : null}
                     <div className="relative shrink-0">
@@ -1582,6 +1602,11 @@ export function MembersDirectory() {
                         )}
                       >
                         {figure}
+                        {/* The tie once, on the row that carries its
+                            place (#5579). */}
+                        {drawsRank(rank, previousRank) && tieWords(tied)
+                          ? ` · ${tieWords(tied)}`
+                          : null}
                       </span>
                     ) : null}
                   </button>

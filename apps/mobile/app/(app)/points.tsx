@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
+  standingPlace,
   useActivityStanding,
   useMyPoints,
   usePermissionList,
@@ -83,6 +84,7 @@ export default function PointsScreen() {
   );
   const balance = typeof summary?.balance === "number" ? summary.balance : null;
   const place = standingQuery.data?.points ?? null;
+  const placed = place ? standingPlace(place) : null;
 
   function renderList() {
     if (pointsQuery.isPending) {
@@ -144,11 +146,14 @@ export default function PointsScreen() {
         >
           {balance === null ? "—" : balance.toLocaleString()}
         </Text>
-        {/* A place only once there is something to place: "#24 of 24" for a
-            new member at zero says nothing they can act on. */}
-        {place && place.rank !== null && place.total > 0 ? (
-          <Text style={styles.summaryDetail}>
-            {`#${place.rank} of ${place.ranked} this semester`}
+        {/* A place only once there is something to place (`standingPlace`):
+            "#24 of 24" for a new member at zero says nothing they can act on. */}
+        {placed ? (
+          <Text
+            style={styles.summaryDetail}
+            accessibilityLabel={`This semester, ${placed.spoken}`}
+          >
+            {`${placed.text} this semester`}
           </Text>
         ) : null}
       </View>
@@ -165,7 +170,10 @@ export default function PointsScreen() {
             label="Standings"
             accessibilityHint="Opens the Directory sorted by points."
             onPress={() =>
-              router.push({ pathname: "/directory", params: { sort: "points" } })
+              router.push({
+                pathname: "/directory",
+                params: { sort: "points" },
+              })
             }
           />
         ) : null}

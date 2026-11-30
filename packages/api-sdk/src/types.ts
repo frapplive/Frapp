@@ -1588,7 +1588,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's chapter-wide chat level: all (each channel at its default) or mentions (Mentions and DMs only) */
+        /** The caller's chapter-wide chat level: every (Every message), all (each channel at its default) or mentions (Mentions and DMs only) */
         get: operations["ChatController_getChapterChatLevel_v1"];
         /** Set the caller's chapter-wide chat level */
         put: operations["ChatController_setChapterChatLevel_v1"];
@@ -7336,7 +7336,7 @@ export interface paths {
         put?: never;
         /**
          * A hint for a message the caller just sent
-         * @description Reads the caller’s own message, sent in the last few minutes, for an event it names, and checks the calendar. Answers `proposed` with a card only the caller can open, `on_calendar` with the event already there, or `none`. Nothing is made, and nothing is posted into chat. A message is read once: asking again returns the same card. A member who has not said yes to Frapp Intelligence, or whose chapter has Ask off, gets `none`.
+         * @description Reads the caller’s own message, sent in the last few minutes, for an event it names (checking the calendar) or a to-do it asks of someone. Answers `proposed` with a card only the caller can open, `on_calendar` with the event already there, or `none`. Nothing is made, and nothing is posted into chat. A message is read once: asking again returns the same card. A member who has not said yes to Frapp Intelligence, or whose chapter has Ask off, gets `none`.
          */
         post: operations["ChatHintController_hint_v1"];
         delete?: never;
@@ -10307,14 +10307,14 @@ export interface components {
         };
         ChapterChatLevelDto: {
             /** @enum {string} */
-            level: "all" | "mentions";
+            level: "every" | "all" | "mentions";
         };
         SetChapterChatLevelDto: {
             /**
-             * @description all = each channel at its own default; mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
+             * @description every = "Every message": every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel's default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
              * @enum {string}
              */
-            level: "all" | "mentions";
+            level: "every" | "all" | "mentions";
         };
         CreateChannelDto: {
             name: string;
@@ -12004,7 +12004,7 @@ export interface components {
             audience_role_id?: string;
             /**
              * Format: uuid
-             * @description With `audience: "everyone"` only (2026-11-18): just the active members of this chapter group (manual, pledge class, class year or major) get a copy. An empty group is a 400. Not with `audience_role_id`.
+             * @description With `audience: "everyone"` only (2026-11-18): just the active members of this chapter group (a pledge class, class year or major) get a copy. An empty group is a 400. Not with `audience_role_id`.
              */
             audience_group_id?: string;
             /**
@@ -12409,7 +12409,7 @@ export interface components {
             role_id?: string;
             /**
              * Format: uuid
-             * @description Only this chapter group’s active members (manual, pledge class, class year or major) may claim it. An empty group is a 400.
+             * @description Only this chapter group’s active members (a pledge class, class year or major) may claim it. An empty group is a 400.
              */
             group_id?: string;
             /**
@@ -12446,7 +12446,7 @@ export interface components {
             role_id?: string;
             /**
              * Format: uuid
-             * @description Only this chapter group’s active members (manual, pledge class, class year or major) may claim it. An empty group is a 400.
+             * @description Only this chapter group’s active members (a pledge class, class year or major) may claim it. An empty group is a 400.
              */
             group_id?: string;
             /**
@@ -13059,10 +13059,10 @@ export interface components {
             /** Format: uuid */
             chapter_id: string;
             /**
-             * @description `manual`: an officer picks its members. `pledge_class`, `class_year` and `major`: Frapp keeps one per pledge class, per graduation year and per major (matched ignoring case and spacing), and its members follow the members’ own data; only its color and ping switch can change. A `class_year` or `major` group can’t go on a channel list or be what a task is from: members set their own.
+             * @description `pledge_class`, `class_year` and `major`: Frapp keeps one per pledge class, per graduation year and per major (matched ignoring case and spacing), and its members follow the members’ own data. A `class_year` or `major` group can’t go on a channel list or be what a task is from: members set their own. Manual groups were removed (#6290).
              * @enum {string}
              */
-            kind: "manual" | "pledge_class" | "class_year" | "major";
+            kind: "pledge_class" | "class_year" | "major";
             /** @description The group's name, which `@` mentions it. An automatic group's is its pledge class's, "Class of" and the year, or the major as most of its members write it. */
             name: string;
             /** @description A palette color, or a custom `#RRGGBB` that reads on every surface (`isPaintableRoleColor` in `@repo/validation`), or null. */
@@ -15136,6 +15136,8 @@ export interface components {
             total: number;
             /** @description Place on this semester’s board, equal totals sharing a place. Null when the caller is not on the board. */
             rank: number | null;
+            /** @description How many members share that place, the caller included: 1 when they hold it alone, 0 when they are not on the board (#5579). */
+            tied: number;
             /** @description How many members the board ranks. */
             ranked: number;
             /** @description The caller’s points goal this semester (#1062), or null when the chapter sets none for them. */
@@ -16005,11 +16007,13 @@ export interface components {
             end_time: string;
         };
         ChatHintResponseDto: {
-            /** @description `proposed` (an event card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know. */
+            /** @description `proposed` (an event or task card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know. */
             status: string;
             /** @description The proposal, when `proposed`. Only the caller can open it. Confirm it with `POST /v1/ai/suggestions/{id}/accept`, or drop it with `.../dismiss`. */
             suggestion: components["schemas"]["AiSuggestionDto"] | null;
-            /** @description The event already on the calendar, when `on_calendar`. */
+            /** @description When `proposed` and the chapter has met weekly under this name with no series: a second card, the same meeting repeating weekly. Only the caller can open it. Accepting either card leaves the other for the caller to dismiss; the clients dismiss it. */
+            weekly_suggestion: components["schemas"]["AiSuggestionDto"] | null;
+            /** @description The event already on the calendar, when `on_calendar`: near the time the message names, or of the same name on that day at another time. */
             event: components["schemas"]["ChatHintEventDto"] | null;
         };
         ChatCatchUpUnreadDto: {

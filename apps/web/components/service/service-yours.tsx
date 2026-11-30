@@ -9,10 +9,7 @@ import { SectionLabel } from "@/components/shared/section-label";
 import { denseListClassName } from "@/components/shared/table-controls";
 import { ServiceEntryRow } from "@/components/service/service-entry-row";
 import { StandingStat } from "@/components/standing/standing-panel-frame";
-import {
-  hoursLabel,
-  type OwnServiceTotals,
-} from "@/components/service/service-summary";
+import { ownServiceStats, type OwnServiceTotals } from "@repo/hooks";
 
 type ServiceEntry = components["schemas"]["ServiceEntryResponseDto"];
 
@@ -74,37 +71,16 @@ export function ServiceYours({
           <p className="text-sm text-muted-foreground">{notice}</p>
         ) : null}
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-4">
-          <StandingStat
-            label="This semester"
-            value={
-              !ready || totals.semesterMinutes === null
-                ? "–"
-                : hoursLabel(totals.semesterMinutes)
-            }
-            detail={
-              !ready
-                ? null
-                : totals.semesterMinutes === null
-                  ? semesterUnreadable
-                    ? "Couldn't load"
-                    : null
-                  : "approved"
-            }
-          />
-          <StandingStat
-            label="All time"
-            value={ready ? hoursLabel(totals.allTimeMinutes) : "–"}
-            detail={ready ? "approved" : null}
-          />
-          <StandingStat
-            label="Pending"
-            value={ready ? hoursLabel(totals.pendingMinutes) : "–"}
-            detail={
-              ready
-                ? `${totals.pendingCount} ${totals.pendingCount === 1 ? "entry" : "entries"}`
-                : null
-            }
-          />
+          {ownServiceStats(totals, { ready, semesterUnreadable }).map(
+            (stat) => (
+              <StandingStat
+                key={stat.label}
+                label={stat.label}
+                value={stat.value ?? "–"}
+                detail={stat.detail}
+              />
+            ),
+          )}
         </dl>
       </div>
 

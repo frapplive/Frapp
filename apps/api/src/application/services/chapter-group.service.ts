@@ -47,7 +47,8 @@ export type ChapterGroupView = ChapterGroup & { member_ids: string[] };
  *
  * Manual groups are gone (Paul, 2026-11-30, #6290): a role with no
  * permissions does the same job. `20261130024358_remove_manual_groups.sql`
- * deletes them, and the repository never reads one.
+ * deleted them, and `20261130163446_remove_manual_group_schema.sql` dropped
+ * the kind.
  */
 @Injectable()
 export class ChapterGroupService {
@@ -84,10 +85,9 @@ export function withMembers(
     members.set(group_id, set);
   }
   const order: Record<ChapterGroup['kind'], number> = {
-    manual: 0,
-    pledge_class: 1,
-    class_year: 2,
-    major: 3,
+    pledge_class: 0,
+    class_year: 1,
+    major: 2,
   };
   return [...groups]
     .sort(

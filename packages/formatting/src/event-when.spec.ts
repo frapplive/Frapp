@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   allDayCheckInWords,
   eventChipWords,
+  eventRunsIntoToday,
+  formatContinuingRowTime,
   formatEventDayTime,
   formatEventRelativeWhen,
   formatEventRowTime,
@@ -94,6 +96,64 @@ describe("formatEventRowTime", () => {
     expect(formatEventRowTime(allDay("2026-12-01", "2026-12-04"), now)).toBe(
       "All day · December 1 – December 4",
     );
+  });
+});
+
+describe("an event running past midnight (#5879)", () => {
+  // 12:02 AM on Wednesday, November 25, 2026.
+  const justAfterMidnight = new Date(2026, 10, 25, 0, 2);
+  const overnight = {
+    start_time: new Date(2026, 10, 24, 22, 0).toISOString(),
+    end_time: new Date(2026, 10, 25, 1, 0).toISOString(),
+  };
+
+  it("runs into today while it lasts, and says since when and until when", () => {
+    expect(eventRunsIntoToday(overnight, justAfterMidnight)).toBe(true);
+    expect(formatContinuingRowTime(overnight, justAfterMidnight)).toBe(
+      "Started yesterday · until 1:00 AM",
+    );
+  });
+
+  it("names the end's day when it lets out after today", () => {
+    const retreat = {
+      start_time: new Date(2026, 10, 23, 18, 0).toISOString(),
+      end_time: new Date(2026, 10, 26, 12, 0).toISOString(),
+    };
+    expect(formatContinuingRowTime(retreat, justAfterMidnight)).toBe(
+      "Started Monday, November 23 · until tomorrow at 12:00 PM",
+    );
+  });
+
+  it("stays carried through check-in's grace after it ends, saying it ended", () => {
+    // Ended at 1:00 AM; check-in takes 15 minutes' grace.
+    const grace = new Date(2026, 10, 25, 1, 10);
+    expect(formatContinuingRowTime(overnight, grace)).toBe(
+      "Started yesterday · ended 1:00 AM",
+    );
+    // An event that takes no attendance has no grace.
+    expect(
+      eventRunsIntoToday({ ...overnight, calendar_only: true }, grace),
+    ).toBe(false);
+  });
+
+  it("is not carried once check-in closes, when it started today, or when dated", () => {
+    const over = new Date(2026, 10, 25, 1, 16);
+    expect(eventRunsIntoToday(overnight, over)).toBe(false);
+    expect(formatContinuingRowTime(overnight, over)).toBeNull();
+    const today = {
+      start_time: new Date(2026, 10, 25, 0, 0).toISOString(),
+      end_time: new Date(2026, 10, 25, 2, 0).toISOString(),
+    };
+    expect(eventRunsIntoToday(today, justAfterMidnight)).toBe(false);
+    expect(
+      eventRunsIntoToday(allDay("2026-11-24", "2026-11-26"), justAfterMidnight),
+    ).toBe(false);
+    expect(
+      eventRunsIntoToday(
+        { start_time: overnight.start_time, end_time: null },
+        justAfterMidnight,
+      ),
+    ).toBe(false);
   });
 });
 

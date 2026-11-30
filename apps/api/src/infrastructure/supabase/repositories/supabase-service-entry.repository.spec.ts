@@ -9,6 +9,7 @@ import {
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import { pagedAt, pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for `service_entries` (backs `use-service-entries`).
@@ -287,5 +288,30 @@ describe('SupabaseServiceEntryRepository — create when the proof path is taken
       new SupabaseServiceEntryRepository(client).create(insert),
     ).rejects.toMatchObject({ code: '23503' });
     expect(filters).toEqual([]);
+  });
+});
+
+describe('SupabaseServiceEntryRepository — findByChapterFiltered across pages', () => {
+  it('reads every entry past the server cap, newest first', async () => {
+    const harness = createTenantHarness({
+      tables: {
+        service_entries: pagedRows(
+          (n) => ({
+            user_id: USER_SHARED,
+            status: 'APPROVED',
+            created_at: pagedAt(n),
+          }),
+          'descending',
+        ),
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseServiceEntryRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findByChapterFiltered(CHAPTER_A, {}),
+    );
+
+    expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
   });
 });

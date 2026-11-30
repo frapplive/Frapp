@@ -9,11 +9,12 @@
 import { app, BrowserWindow, ipcMain, nativeImage, session, shell } from "electron";
 import path from "node:path";
 import { resolveAppOrigin } from "../shared/app-url";
-import { AUTH_LINK_SCHEME, createAuthLinkGate, findAuthLink } from "../shared/auth-link";
+import { createAuthLinkGate, findAuthLink } from "../shared/auth-link";
 import { badgeDescription, badgeDotPng } from "../shared/badge-overlay";
 import { IPC, parseBadgeCount, parseExternalUrl } from "../shared/bridge";
 import { decideNavigation, isPermissionAllowed } from "../shared/navigation";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "../shared/offline-page";
+import { variantNamed } from "../shared/variant";
 import { MIN_SIZE } from "../shared/window-state";
 import { installContextMenu } from "./context-menu";
 import { installAppMenu, launchedHidden } from "./menu";
@@ -21,7 +22,17 @@ import { createTray } from "./tray";
 import { startUpdater } from "./updater";
 import { loadWindowState, trackWindowState } from "./window-state-store";
 
+// Which Frapp this is. `scripts/bundle.mjs` replaces the expression with the
+// build's value, so an installed app can't be switched from outside.
+const variant = variantNamed(process.env.FRAPP_DESKTOP_VARIANT);
+// Before anything reads a path: the name decides the settings folder, and so
+// the session, the window position and the one-instance lock. Frapp and
+// Frapp Staging each get their own, and run side by side.
+app.setName(variant.appName);
+app.setPath("userData", path.join(app.getPath("appData"), variant.appName));
+
 const { origin: appOrigin, rejected } = resolveAppOrigin({
+  variant,
   argv: process.argv,
   env: process.env,
   isPackaged: app.isPackaged,
@@ -32,11 +43,11 @@ let mainWindow: BrowserWindow | null = null;
 /** Set when the member chose Quit, so closing the window really quits. */
 let quitting = false;
 /**
- * Which `frapp-desktop://` sign-in link is taken: only the one answering the
+ * Which sign-in link (`variant.authScheme`) is taken: only the one answering the
  * Google or Apple sign-in the member last started here. Any web page can open
  * the scheme, so every other link is ignored and doesn't raise the window.
  */
-const authLinks = createAuthLinkGate();
+const authLinks = createAuthLinkGate(variant.authScheme);
 
 if (!app.requestSingleInstanceLock()) {
   // A second launch (double-clicking the icon again) hands over to the first.
@@ -45,7 +56,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on("second-instance", (_event, argv) => {
     // Windows and Linux deliver a sign-in link as a second launch.
     // An ordinary second launch (the icon again) brings the window forward.
-    const link = findAuthLink(argv);
+    const link = findAuthLink(argv, variant.authScheme);
     if (link === null || openAuthLink(link)) showWindow();
   });
   // macOS delivers it here, to the running app.
@@ -86,8 +97,9 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     // Windows files a notification under this id; it must match the
-    // installer's (`appId` in electron-builder.yml) or toasts show no app name.
-    if (process.platform === "win32") app.setAppUserModelId("live.frapp.desktop");
+    // installer's (`appId` in the variant's electron-builder file) or toasts
+    // show no app name.
+    if (process.platform === "win32") app.setAppUserModelId(variant.appId);
     registerAuthLinkScheme();
     installPermissionHandlers();
     installBridge();
@@ -123,7 +135,7 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
     minWidth: MIN_SIZE.width,
     minHeight: MIN_SIZE.height,
     show: false,
-    title: "Frapp",
+    title: variant.appName,
     backgroundColor: WINDOW_BACKGROUND,
     autoHideMenuBar: true,
     webPreferences: {
@@ -166,7 +178,7 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
     // -3 is ERR_ABORTED: a navigation the page or we cancelled, not a failure.
     if (!isMainFrame || code === -3 || url.startsWith("data:")) return;
     win
-      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(offlinePageHtml(appOrigin))}`)
+      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(offlinePageHtml(appOrigin, variant.appName))}`)
       .catch(ignoreLoadFailure);
   });
 
@@ -266,16 +278,16 @@ function setUnreadBadge(count: number): void {
 }
 
 /**
- * Claim `frapp-desktop://` for this app. A packaged app registers itself; an
+ * Claim the sign-in link scheme for this app. A packaged app registers itself; an
  * unpackaged `npm start` has to name its entry script, or the link would
  * start a bare Electron.
  */
 function registerAuthLinkScheme(): void {
   const entry = process.argv[1];
   if (process.defaultApp && entry) {
-    app.setAsDefaultProtocolClient(AUTH_LINK_SCHEME, process.execPath, [path.resolve(entry)]);
+    app.setAsDefaultProtocolClient(variant.authScheme, process.execPath, [path.resolve(entry)]);
   } else {
-    app.setAsDefaultProtocolClient(AUTH_LINK_SCHEME);
+    app.setAsDefaultProtocolClient(variant.authScheme);
   }
 }
 

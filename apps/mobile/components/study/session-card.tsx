@@ -39,8 +39,6 @@ export interface SessionCardProps {
   isPaused: boolean;
   /** The server has not heard a heartbeat in a while — see `isReportingStale`. */
   isReportingStale: boolean;
-  /** e.g. `Leaving the zone pauses with a 5-min grace window.` */
-  graceCopy: string;
   isEnding: boolean;
   /**
    * The screen's notice and failure lines (a picked-up session, a refused or
@@ -65,7 +63,6 @@ export function SessionCard({
   zoneName,
   isPaused,
   isReportingStale,
-  graceCopy,
   isEnding,
   notice = null,
   failure = null,
@@ -122,22 +119,13 @@ export function SessionCard({
         </View>
       ) : null}
 
-      {isPaused ? (
-        <Text style={styles.pausedNote}>
-          Paused while Frapp was in the background. It resumes on its own — your
-          credited time is safe until the grace window runs out.
-        </Text>
-      ) : null}
-
       {/* Without this the clock keeps climbing while the server hears nothing,
           and a member in a basement watches 47 minutes accumulate that will be
           voided the moment they stop. The number itself is clamped
           (`creditedSeconds`); this is what says so. */}
       {!isPaused && isReportingStale ? (
         <Text style={styles.staleNote}>
-          Frapp hasn&apos;t been able to confirm your location for a few minutes.
-          Move somewhere with signal — sessions that stop reporting for 10
-          minutes are closed without points.
+          Location unconfirmed · closes without points after 10 minutes
         </Text>
       ) : null}
 
@@ -186,8 +174,6 @@ export function SessionCard({
       </Pressable>
 
       <CardMessages notice={notice} failure={failure} align="center" />
-
-      <Text style={styles.grace}>{graceCopy}</Text>
     </View>
   );
 }
@@ -260,13 +246,6 @@ function createStyles(tokens: SignetTokens) {
       gap: tokens.spacing.sm,
       marginTop: tokens.spacing.lg,
     },
-    pausedNote: {
-      ...typeRole(tokens.typography.role.caption),
-      color: tokens.color.text.mutedForeground,
-      textAlign: "center",
-      marginTop: tokens.spacing.sm,
-      maxWidth: 260,
-    },
     staleNote: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.semantic.warning,
@@ -298,12 +277,6 @@ function createStyles(tokens: SignetTokens) {
     endLabel: {
       ...typeRole(tokens.typography.role.label),
       color: tokens.color.text.foreground,
-    },
-    grace: {
-      ...typeRole(tokens.typography.role.caption),
-      color: tokens.color.text.muted,
-      textAlign: "center",
-      marginTop: tokens.spacing.md,
     },
   });
 }

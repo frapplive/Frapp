@@ -8,6 +8,7 @@ import { SupabaseQueryError } from '../supabase-query-error';
 import { ID_CHUNK_SIZE } from '#domain/utils/chunk-ids';
 import type { FrappSupabaseClient } from '../database.types';
 import {
+  CHAPTER_A,
   CHAPTER_B,
   USER_SHARED,
   createTenantHarness,
@@ -15,6 +16,7 @@ import {
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import { pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for the global-search reads, then the query shapes that decide
@@ -246,6 +248,7 @@ describe('SupabaseSearchRepository — query shape', () => {
         'or',
         'textSearch',
         'limit',
+        'range',
         'order',
       ]) {
         chain[method] = jest.fn(() => chain);
@@ -909,5 +912,30 @@ describe('SupabaseSearchRepository — message search over many channels (#3265)
     await expect(
       repo.searchMessages(allChannels, 'budget', 10),
     ).rejects.toBeInstanceOf(SupabaseQueryError);
+  });
+});
+
+describe('SupabaseSearchRepository — findChannelsForAccess across pages', () => {
+  it('reads every channel in the chapter past the server cap', async () => {
+    const harness = createTenantHarness({
+      tables: {
+        chat_channels: pagedRows(
+          () => ({
+            type: 'DM',
+            member_ids: [USER_SHARED],
+            who_can_see: null,
+          }),
+          'ascending',
+        ),
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseSearchRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findChannelsForAccess(CHAPTER_A),
+    );
+
+    expect(rows.map((r) => r.id)).toEqual(pagedIds('ascending'));
   });
 });

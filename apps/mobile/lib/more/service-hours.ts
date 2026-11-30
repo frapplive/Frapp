@@ -15,7 +15,6 @@ import type { ServiceEntryStatus } from "@repo/hooks";
 import { awardedPointsLabel } from "@repo/validation";
 import type { SignetTokens } from "@repo/theme/signet";
 import { metaLine, num, records, str } from "./narrow";
-import { formatServiceHours } from "@repo/hooks";
 import { addDays } from "@/lib/tasks/create-task";
 
 export interface ServiceEntryRow {
@@ -29,13 +28,6 @@ export interface ServiceEntryRow {
    */
   meta: string | null;
   date: string;
-}
-
-export interface ServiceSummary {
-  approvedMinutes: number;
-  /** Approved hours, one decimal — the number the summary card leads with. */
-  approvedHours: string;
-  pendingCount: number;
 }
 
 const STATUSES: ReadonlySet<string> = new Set<ServiceEntryStatus>([
@@ -118,27 +110,6 @@ export function selectServiceEntryRows(data: unknown): ServiceEntryRow[] {
     .map(toRow)
     .filter((row): row is ServiceEntryRow => !!row)
     .sort((a, b) => b.date.localeCompare(a.date));
-}
-
-/**
- * The summary card's numbers.
- *
- * Approved only, matching how the chapter leaderboard counts: pending time is
- * not yet credited, so banking it here would overstate what the member has.
- * Pending is surfaced as a count instead, which is what they can act on.
- */
-export function summarizeServiceEntries(
-  rows: ServiceEntryRow[],
-): ServiceSummary {
-  const approvedMinutes = rows
-    .filter((row) => row.status === "APPROVED")
-    .reduce((total, row) => total + row.durationMinutes, 0);
-
-  return {
-    approvedMinutes,
-    approvedHours: formatServiceHours(approvedMinutes),
-    pendingCount: rows.filter((row) => row.status === "PENDING").length,
-  };
 }
 
 /** The stepper's increment, and its floor: the board steps in half hours. */

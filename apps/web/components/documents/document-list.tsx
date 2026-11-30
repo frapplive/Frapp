@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
+import { MINUTES_EMPTY_COPY, NEW_ACTION_LABELS } from "@repo/validation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NestedError, NestedOffline } from "@/components/shared/nested-states";
@@ -361,12 +362,12 @@ export function DocumentList({
               to whoever records minutes, how to start them.
             */
             <InlineNote>
-              No minutes yet. Posted minutes are filed here.
+              {`${MINUTES_EMPTY_COPY.title}. ${MINUTES_EMPTY_COPY.body}`}
               {onNewMinutes ? (
                 <>
                   {" "}
                   <InlineNoteAction onClick={onNewMinutes}>
-                    New minutes
+                    {NEW_ACTION_LABELS.newMinutes}
                   </InlineNoteAction>
                 </>
               ) : null}

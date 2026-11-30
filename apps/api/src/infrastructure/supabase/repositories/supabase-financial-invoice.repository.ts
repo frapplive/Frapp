@@ -8,6 +8,7 @@ import type {
 import { IFinancialInvoiceRepository } from '#domain/repositories/financial-invoice.repository.interface';
 import { FinancialInvoice } from '#domain/entities/financial-invoice.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchCountedPages } from '../supabase.utils';
 
 @Injectable()
 export class SupabaseFinancialInvoiceRepository implements IFinancialInvoiceRepository {
@@ -31,13 +32,21 @@ export class SupabaseFinancialInvoiceRepository implements IFinancialInvoiceRepo
   }
 
   async findByChapter(chapterId: string): Promise<FinancialInvoice[]> {
-    const { data, error } = await this.supabase
-      .from('financial_invoices')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .order('created_at', { ascending: false });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+    // Paged: PostgREST caps a response at 1000 rows with no error, and dues
+    // invoice every member every term, so the oldest invoices dropped off.
+    // `id` breaks a `created_at` tie, so the order is total across pages.
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('financial_invoices')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .eq('chapter_id', chapterId)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
+    return rows;
   }
 
   async findByUser(

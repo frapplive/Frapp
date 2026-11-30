@@ -5,9 +5,8 @@ import {
   BottomSheetTextInput,
   BottomSheetView,
 } from "@gorhom/bottom-sheet";
-import { formatBytes } from "@repo/formatting";
+import { formatBytes, formatMinutesRounded } from "@repo/formatting";
 import {
-  formatServiceHours,
   useCreateServiceEntry,
   useRequestServiceProofUploadUrl,
 } from "@repo/hooks";
@@ -68,8 +67,10 @@ import { tint, typeRole, useFrappTheme } from "@/lib/theme";
  *
  * ## What the board draws, and what this draws instead
  *
- * - The −/3.5 hrs/+ stepper is drawn as is, in half hours from half an hour to
- *   a day (`stepDuration`). Duration needs no keyboard at all.
+ * - The −/3.5 hrs/+ stepper steps in half hours from half an hour to a day
+ *   (`stepDuration`), and reads its value in the shared duration format,
+ *   "3h 30m", as every other hours figure does (#5579). Duration needs no
+ *   keyboard at all.
  * - The board's date row ("Highway cleanup · Aug 16") becomes the description
  *   field and a row of date chips, Today back to three days ago
  *   (`serviceDatePresets`): there is no date-picker dependency, the same call
@@ -439,7 +440,7 @@ export const LogHoursSheet = forwardRef<BottomSheetModal, LogHoursSheetProps>(
       });
     };
 
-    const hours = formatServiceHours(minutes);
+    const hours = formatMinutesRounded(minutes);
     const canDecrease = !pending && minutes > DURATION_STEP_MINUTES;
     const canIncrease = !pending && minutes < MAX_DURATION_MINUTES;
     const step = (direction: 1 | -1) =>
@@ -481,7 +482,7 @@ export const LogHoursSheet = forwardRef<BottomSheetModal, LogHoursSheetProps>(
               accessibilityRole="adjustable"
               accessibilityLabel="Hours"
               accessibilityValue={{
-                text: `${hours} ${minutes === 60 ? "hour" : "hours"}`,
+                text: hours,
               }}
               accessibilityActions={[
                 { name: "increment" },
@@ -496,7 +497,6 @@ export const LogHoursSheet = forwardRef<BottomSheetModal, LogHoursSheetProps>(
               style={styles.stepperValue}
             >
               <Text style={styles.hours}>{hours}</Text>
-              <Text style={styles.hoursUnit}>hrs</Text>
             </View>
             <StepButton
               glyph="+"
@@ -762,8 +762,8 @@ function createStyles(tokens: SignetTokens, accent: string) {
       flexDirection: "row",
       alignItems: "baseline",
       gap: tokens.spacing.xs,
-      // Wide enough for "23.5" so the buttons don't shift as the value grows.
-      minWidth: 112,
+      // Wide enough for "23h 30m" so the buttons don't shift as the value grows.
+      minWidth: 168,
       justifyContent: "center",
     },
     hours: {
@@ -772,10 +772,6 @@ function createStyles(tokens: SignetTokens, accent: string) {
       ...typeRole(tokens.typography.role.display),
       letterSpacing: -0.8,
       color: tokens.color.text.foreground,
-    },
-    hoursUnit: {
-      ...typeRole(tokens.typography.role.label),
-      color: tokens.color.text.muted,
     },
     ring: fieldStyles.ring,
     ringActive: fieldStyles.ringActive,

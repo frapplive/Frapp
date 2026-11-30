@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, X } from "lucide-react";
+import { CalendarDays, ListChecks, X } from "lucide-react";
 import {
   chatHintLine,
   endChatHint,
-  openChatHint,
+  isTaskHint,
   useChatHint,
   useDismissChatHint,
+  useOpenChatHint,
   useNowDate,
   type AskCardEnd,
   type ChatHintState,
@@ -55,6 +56,10 @@ export function ChatHintLine({
  */
 const HINT_CARD_EDITS: AskCardEditsStore = new Map();
 
+/** A text action on the line: neutral, bold, underlined on hover. */
+const ACTION =
+  "ml-1.5 font-semibold text-foreground hover:underline focus-visible:underline pointer-coarse:min-h-11";
+
 function HintLine({
   messageId,
   state,
@@ -63,6 +68,7 @@ function HintLine({
   state: ChatHintState;
 }) {
   const dismiss = useDismissChatHint();
+  const open = useOpenChatHint();
   const now = useNowDate();
   const { hint } = state;
 
@@ -86,6 +92,8 @@ function HintLine({
 
   const fact = chatHintLine(hint, now);
   if (!fact) return null;
+  const task = isTaskHint(hint);
+  const Glyph = task ? ListChecks : CalendarDays;
   return (
     <p
       className="mt-0.5 text-caption text-muted-foreground"
@@ -93,25 +101,33 @@ function HintLine({
     >
       {/* One run of text, so a narrow row wraps the words, not the parts:
           the glyph stays on the fact's first line and the actions follow it. */}
-      <CalendarDays
+      <Glyph
         className="mr-1.5 inline-block h-3 w-3 align-[-2px]"
         aria-hidden="true"
       />
       <span>{fact}</span>
       <span className="sr-only">{CHAT_HINT_COPY.onlyYou}</span>
       {hint.status === "proposed" ? (
-        <button
-          type="button"
-          className="ml-1.5 font-semibold text-foreground hover:underline focus-visible:underline pointer-coarse:min-h-11"
-          onClick={() => openChatHint(messageId)}
-        >
-          {CHAT_HINT_COPY.makeEvent}
-        </button>
+        <>
+          <button
+            type="button"
+            className={ACTION}
+            onClick={() => open(messageId)}
+          >
+            {task ? CHAT_HINT_COPY.makeTask : CHAT_HINT_COPY.makeEvent}
+          </button>
+          {hint.weekly ? (
+            <button
+              type="button"
+              className={ACTION}
+              onClick={() => open(messageId, "weekly")}
+            >
+              {CHAT_HINT_COPY.makeWeekly}
+            </button>
+          ) : null}
+        </>
       ) : (
-        <Link
-          href={eventDeepLink(hint.event.id)}
-          className="ml-1.5 font-semibold text-foreground hover:underline focus-visible:underline pointer-coarse:min-h-11"
-        >
+        <Link href={eventDeepLink(hint.event.id)} className={ACTION}>
           {CHAT_HINT_COPY.openEvent}
         </Link>
       )}

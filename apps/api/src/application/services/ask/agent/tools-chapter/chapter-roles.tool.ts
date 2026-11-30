@@ -45,7 +45,7 @@ const input = z.object({
     .enum(['event', 'task', 'none'])
     .default('none')
     .describe(
-      'event: also the event types and who recent events invited. task: also the groups, classes and class years a task can be for. none: tiers and roles only.',
+      'event: also the event types and who recent events invited. task: also the pledge classes and class years a task can be for. none: tiers and roles only.',
     ),
 });
 type Args = z.infer<typeof input>;
@@ -57,7 +57,7 @@ function roleLine(role: AudienceRole): string {
 /**
  * Who the chapter can invite or assign by (#5853): its tiers of roles, each
  * role with how many hold it, and, for an event, its event types and the
- * invite lists of recent events; for a task, its groups. What a model needs
+ * invite lists of recent events; for a task, its pledge classes and class years. What a model needs
  * before it prepares a card for some members only: the names to use are
  * the chapter's own (`GET /v1/roles`, `GET /v1/role-tiers`, `GET
  * /v1/groups`, `GET /v1/event-types`, `GET /v1/events` as the asker).
@@ -66,7 +66,7 @@ function roleLine(role: AudienceRole): string {
 export class ChapterRolesAgentTool implements AgentReadTool<Args> {
   readonly name = 'chapter_roles';
   readonly description =
-    "The chapter's tiers of roles (such as its executive board or cabinet), each role in them with how many members hold it, and the roles in no tier. With for_card event, also the chapter's event types and who recent events invited; with for_card task, also its groups. Read it before preparing a card for some members only, and use its names exactly.";
+    "The chapter's tiers of roles (such as its executive board or cabinet), each role in them with how many members hold it, and the roles in no tier. With for_card event, also the chapter's event types and who recent events invited; with for_card task, also its pledge classes and class years. Read it before preparing a card for some members only, and use its names exactly.";
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   readonly module = null;
   readonly effect = 'read' as const;
@@ -125,8 +125,8 @@ export class ChapterRolesAgentTool implements AgentReadTool<Args> {
     if (args.for_card === 'task') {
       rows.push(
         options.groups.length > 0
-          ? `Groups, classes and class years: ${options.groups.map((group) => `${group.name} (${count(group.members, 'member')})`).join(', ')}`
-          : 'The chapter has no groups.',
+          ? `Pledge classes and class years: ${options.groups.map((group) => `${group.name} (${count(group.members, 'member')})`).join(', ')}`
+          : 'The chapter has no pledge classes or class years.',
       );
     }
     if (forEvent) {

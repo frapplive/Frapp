@@ -230,7 +230,7 @@ export const AI_MODEL_CATALOG = {
   },
   /**
    * Chat hints (#6296): the member's own message, just sent, read for an
-   * event it names, into the acting agent's plan. Runs only on a message the
+   * event it names or a to-do it asks of someone (#6301), into the acting agent's plan. Runs only on a message the
    * shared gate passed (`chatHintGate`), for its author, so it is small and
    * cheap on purpose.
    */

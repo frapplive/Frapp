@@ -3,9 +3,10 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   chatHintLine,
   endChatHint,
-  openChatHint,
+  isTaskHint,
   useChatHint,
   useDismissChatHint,
+  useOpenChatHint,
   useNowDate,
   type AskCardEnd,
   type ChatHintState,
@@ -58,6 +59,7 @@ function HintLine({
   state: ChatHintState;
 }) {
   const dismiss = useDismissChatHint();
+  const open = useOpenChatHint();
   const router = useRouter();
   const { tokens } = useFrappTheme();
   const now = useNowDate();
@@ -73,7 +75,11 @@ function HintLine({
   const muted = tokens.color.text.mutedForeground;
   return (
     <View style={styles.row} testID="chat-hint">
-      <AskCardGlyph name="event" color={muted} size={12} />
+      <AskCardGlyph
+        name={isTaskHint(hint) ? "task" : "event"}
+        color={muted}
+        size={12}
+      />
       <Text
         style={styles.fact}
         accessibilityLabel={`${fact}. ${CHAT_HINT_COPY.onlyYou}`}
@@ -85,7 +91,7 @@ function HintLine({
         hitSlop={ACTION_SLOP}
         onPress={() =>
           hint.status === "proposed"
-            ? openChatHint(messageId)
+            ? open(messageId)
             : openHref(
                 router,
                 asRoute(
@@ -95,11 +101,22 @@ function HintLine({
         }
       >
         <Text style={styles.action}>
-          {hint.status === "proposed"
-            ? CHAT_HINT_COPY.makeEvent
-            : CHAT_HINT_COPY.openEvent}
+          {hint.status !== "proposed"
+            ? CHAT_HINT_COPY.openEvent
+            : isTaskHint(hint)
+              ? CHAT_HINT_COPY.makeTask
+              : CHAT_HINT_COPY.makeEvent}
         </Text>
       </Pressable>
+      {hint.status === "proposed" && hint.weekly ? (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={ACTION_SLOP}
+          onPress={() => open(messageId, "weekly")}
+        >
+          <Text style={styles.action}>{CHAT_HINT_COPY.makeWeekly}</Text>
+        </Pressable>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={CHAT_HINT_COPY.dismiss}

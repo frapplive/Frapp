@@ -58,7 +58,6 @@ const baseProps = {
   seconds: 5076,
   zoneName: "Folsom Library",
   isReportingStale: false,
-  graceCopy: "Leaving the zone pauses with a 5-min grace window.",
   isEnding: false,
   onEnd: () => {},
 };
@@ -75,7 +74,9 @@ describe("SessionCard", () => {
   it("never states the status by colour alone", () => {
     // iconography.md: "Never encode status with icon color alone — always pair
     // with a text label." The dot and the label must move together.
-    const running = texts(render(<SessionCard {...baseProps} isPaused={false} />));
+    const running = texts(
+      render(<SessionCard {...baseProps} isPaused={false} />),
+    );
     const paused = texts(render(<SessionCard {...baseProps} isPaused />));
     expect(running.some((line) => line.includes("inside zone"))).toBe(true);
     expect(paused.some((line) => line.includes("paused"))).toBe(true);
@@ -88,20 +89,22 @@ describe("SessionCard", () => {
         .map((node) => flatten(node.props.style))
         .find((style) => style.width === 9);
 
-    expect(dotStyle(render(<SessionCard {...baseProps} isPaused={false} />))).
-      toMatchObject({ backgroundColor: signetDarkTokens.color.semantic.success });
-    expect(dotStyle(render(<SessionCard {...baseProps} isPaused />))).toMatchObject(
-      { backgroundColor: signetDarkTokens.color.semantic.warning },
-    );
+    expect(
+      dotStyle(render(<SessionCard {...baseProps} isPaused={false} />)),
+    ).toMatchObject({
+      backgroundColor: signetDarkTokens.color.semantic.success,
+    });
+    expect(
+      dotStyle(render(<SessionCard {...baseProps} isPaused />)),
+    ).toMatchObject({
+      backgroundColor: signetDarkTokens.color.semantic.warning,
+    });
   });
 
-  it("explains the pause rather than leaving a stopped clock unexplained", () => {
+  it("says a pause in its status line, with no helper caption under it (#5579)", () => {
     const rendered = texts(render(<SessionCard {...baseProps} isPaused />));
-    expect(
-      rendered.some((line) =>
-        line.includes("Paused while Frapp was in the background"),
-      ),
-    ).toBe(true);
+    expect(rendered.some((line) => line.includes("paused"))).toBe(true);
+    expect(rendered.some((line) => line.includes("grace window"))).toBe(false);
   });
 
   it("warns when the server has stopped hearing heartbeats", () => {
@@ -111,11 +114,9 @@ describe("SessionCard", () => {
     const rendered = texts(
       render(<SessionCard {...baseProps} isPaused={false} isReportingStale />),
     );
-    expect(
-      rendered.some((line) =>
-        line.includes("Frapp hasn't been able to confirm your location"),
-      ),
-    ).toBe(true);
+    expect(rendered.some((line) => line.includes("Location unconfirmed"))).toBe(
+      true,
+    );
     expect(rendered.some((line) => line.includes("without points"))).toBe(true);
   });
 
@@ -123,11 +124,15 @@ describe("SessionCard", () => {
     const rendered = texts(
       render(<SessionCard {...baseProps} isPaused isReportingStale />),
     );
-    expect(rendered.some((line) => line.includes("without points"))).toBe(false);
+    expect(rendered.some((line) => line.includes("without points"))).toBe(
+      false,
+    );
   });
 
   it("keeps the End control at the button height and disables it mid-stop", () => {
-    const tree = render(<SessionCard {...baseProps} isPaused={false} isEnding />);
+    const tree = render(
+      <SessionCard {...baseProps} isPaused={false} isEnding />,
+    );
     const button = tree.root.findByType(
       "Pressable" as unknown as React.ComponentType,
     );
@@ -139,7 +144,9 @@ describe("SessionCard", () => {
   });
 });
 
-function session(overrides: Partial<StudySessionModel> = {}): StudySessionModel {
+function session(
+  overrides: Partial<StudySessionModel> = {},
+): StudySessionModel {
   return {
     id: "ss-1",
     geofenceId: "gf-1",

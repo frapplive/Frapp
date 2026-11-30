@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
-import type { PagedQueryResult } from '../supabase.utils';
+import { fetchCountedPages, type PagedQueryResult } from '../supabase.utils';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { chunkIds } from '#domain/utils/chunk-ids';
 import type {
@@ -379,23 +379,36 @@ export class SupabaseSearchRepository implements ISearchRepository {
     chapterId: string,
     onlyChannelId?: string,
   ): Promise<SearchChannelAccessRow[]> {
-    const channelQuery = this.supabase
-      .from('chat_channels')
-      .select('id, type, member_ids, who_can_see')
-      .eq('chapter_id', chapterId);
     // Only push the id down when it could actually BE one. `chat_channels.id`
     // is a `uuid` column, so PostgREST rejects a malformed value with 22P02,
-    // thrown below as a `SupabaseQueryError` and so a 500 — which would make
+    // thrown as a `SupabaseQueryError` and so a 500 — which would make
     // `?channelId=general` an error instead of the empty result search's
     // caller documents and the spec promises. A non-uuid simply skips the
     // narrowing, and the caller's own intersection matches nothing and returns
     // empty. The filter is an optimisation; it must never be the thing that
     // decides whether the request succeeds.
-    const { data, error } = (await (onlyChannelId &&
-    UUID_PATTERN.test(onlyChannelId)
-      ? channelQuery.eq('id', onlyChannelId)
-      : channelQuery)) as QueryResult<SearchChannelAccessRow>;
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    const narrowTo =
+      onlyChannelId && UUID_PATTERN.test(onlyChannelId) ? onlyChannelId : null;
+    // Paged, like the channel list (#6269): DMs and group DMs are channels, so
+    // a chapter passes PostgREST's 1000-row cap sooner than its channel list
+    // suggests, and an unpaged read left every channel past the cap out of
+    // search with no error. `id` is unique, so the order is total.
+    const channelQuery = (from: number, to: number, withCount: boolean) => {
+      const query = this.supabase
+        .from('chat_channels')
+        .select(
+          'id, type, member_ids, who_can_see',
+          withCount ? { count: 'exact' } : undefined,
+        )
+        .eq('chapter_id', chapterId);
+      return (narrowTo ? query.eq('id', narrowTo) : query)
+        .order('id', { ascending: true })
+        .range(from, to);
+    };
+    const { rows } = await fetchCountedPages<SearchChannelAccessRow>(
+      channelQuery,
+      { pageSize: 1000 },
+    );
+    return rows;
   }
 }

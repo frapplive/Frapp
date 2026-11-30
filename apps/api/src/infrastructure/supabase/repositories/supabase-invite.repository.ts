@@ -12,7 +12,7 @@ import type {
 } from '#domain/repositories/invite.repository.interface';
 import { Invite } from '#domain/entities/invite.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { escapeLikePattern } from '../supabase.utils';
+import { escapeLikePattern, fetchCountedPages } from '../supabase.utils';
 
 @Injectable()
 export class SupabaseInviteRepository implements IInviteRepository {
@@ -51,13 +51,20 @@ export class SupabaseInviteRepository implements IInviteRepository {
   }
 
   async findByChapter(chapterId: string): Promise<Invite[]> {
-    const { data, error } = await this.supabase
-      .from('invites')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .order('created_at', { ascending: false });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+    // Paged: PostgREST caps a response at 1000 rows with no error, and every
+    // invite a chapter ever sent stays a row. `id` breaks a `created_at` tie.
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('invites')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .eq('chapter_id', chapterId)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
+    return rows;
   }
 
   async findChapterLinks(chapterId: string): Promise<Invite[]> {

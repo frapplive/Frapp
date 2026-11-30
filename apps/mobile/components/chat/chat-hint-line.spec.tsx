@@ -121,6 +121,46 @@ describe("ChatHintLine (phone)", () => {
     );
   });
 
+  it("opens the weekly card when offered, and dismisses the one-time card (#6300)", () => {
+    seedChatHintForTest("m1", {
+      ...proposed,
+      weekly: {
+        id: "s2",
+        new_event: { name: "Cabinet Meeting", start_time: TOMORROW_9PM },
+      } as never,
+    });
+    const tree = render();
+
+    act(() => pressable(tree, "Make it weekly").props.onPress());
+
+    expect(tree.root.findByProps({ testID: "hint-card" }).props.children).toBe(
+      "s2",
+    );
+    expect(client.POST).toHaveBeenCalledWith(
+      "/v1/ai/suggestions/{id}/dismiss",
+      { params: { path: { id: "s1" } }, body: {} },
+    );
+  });
+
+  it("offers a to-do as a task (#6301)", () => {
+    seedChatHintForTest("m1", {
+      status: "proposed",
+      suggestion: {
+        id: "t1",
+        kind: "task",
+        task: { title: "Book the bus", due_date: null, due_at: null },
+      } as never,
+    });
+    const tree = render();
+
+    expect(screenText(tree)).toContain("To-do: Book the bus");
+    act(() => pressable(tree, "Make it a task").props.onPress());
+
+    expect(tree.root.findByProps({ testID: "hint-card" }).props.children).toBe(
+      "t1",
+    );
+  });
+
   it("opens an event already on the calendar", () => {
     const router = useRouter();
     seedChatHintForTest("m1", {

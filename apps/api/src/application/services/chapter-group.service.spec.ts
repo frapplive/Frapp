@@ -15,7 +15,7 @@ function group(
   return {
     id,
     chapter_id: CHAPTER,
-    kind: 'manual',
+    kind: 'pledge_class',
     name,
     color: null,
     mentionable: true,

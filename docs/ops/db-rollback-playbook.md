@@ -3520,7 +3520,9 @@ Widens two CHECKs on `chat_notification_preferences` to admit `scope = 'chapter'
 
 **Revert the API forward, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). The push worker reads every row for a member, so a reverted `resolveLevel` simply ignores `scope = 'chapter'` rows (it matches only `channel` and `kind`), and those members get each channel's default again.
 
-**To remove the schema**, in a later forward migration after the code revert has shipped. Deleting the rows loses each member's "Mentions and DMs only" choice; nothing else depends on them:
+Since [#6372](https://github.com/frapplive/Frapp/issues/6372) (no migration of its own) a chapter row can also hold `level = 'all'`, "Every message". An API reverted to before #6372 ignores those rows in the push worker, and its `GET /v1/channels/notification-preferences/chapter` throws (a 500, "Couldn't load this setting") for each member who holds one. Rolling the API back past #6372 alone therefore needs `delete from public.chat_notification_preferences where scope = 'chapter' and level = 'all';`, which returns those members to "Each channel's default".
+
+**To remove the schema**, in a later forward migration after the code revert has shipped. Deleting the rows loses each member's "Mentions and DMs only" and "Every message" choices; nothing else depends on them:
 
 ```sql
 delete from public.chat_notification_preferences where scope = 'chapter';

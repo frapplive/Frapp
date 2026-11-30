@@ -26,6 +26,7 @@ import {
   type MentionPick,
 } from "@repo/validation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { ADDRESSED_ROW } from "@/components/shared/addressed-row";
 import {
   HollySprig,
   SantaHat,
@@ -1608,7 +1609,7 @@ export function MessageItem({
           importantRow
             ? IMPORTANT_ROW
             : mentionsViewer
-              ? "bg-accent-subtle shadow-[inset_2px_0_0_var(--primary)] hover:bg-accent-subtle-hover has-[:focus-visible]:bg-accent-subtle-hover"
+              ? ADDRESSED_ROW
               : "hover:bg-surface-1 has-[:focus-visible]:bg-surface-1",
           isTapRevealed && rowTapClass(importantRow, mentionsViewer),
         )}
@@ -1801,7 +1802,7 @@ export function MessageItem({
               // way Discord marks one (§11): the accent-subtle fill with a 2px
               // accent bar on its leading edge. It is information, so it stays
               // on under a pointer instead of giving way to the surface lift.
-              "bg-accent-subtle shadow-[inset_2px_0_0_var(--primary)] hover:bg-accent-subtle-hover has-[:focus-visible]:bg-accent-subtle-hover"
+              ADDRESSED_ROW
             : // `:focus-visible`, not `:focus-within`: a mouse click on a control
               // in the row leaves focus there, and must not hold the lift on after
               // the pointer has gone (the action bar's note below).

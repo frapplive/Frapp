@@ -43,15 +43,15 @@ describe("SettingsAddRow", () => {
     render(
       <ul>
         <SettingsAddRow
-          label="New group"
-          inputLabel="New group name"
+          label="Add tier"
+          inputLabel="Tier name"
           maxLength={40}
-          full="This chapter has 50 groups, the most it can hold."
+          full="This chapter has 10 tiers, the most it can hold."
           onAdd={vi.fn()}
         />
       </ul>,
     );
-    expect(screen.getByRole("button", { name: /New group/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Add tier/ })).toBeDisabled();
     expect(screen.getByText(/the most it can hold/)).toBeInTheDocument();
   });
 });

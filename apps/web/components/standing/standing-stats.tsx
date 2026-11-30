@@ -2,11 +2,8 @@
 
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import {
-  formatServiceHours,
-  profileStatsErrorNote,
-  useMyProfileStats,
-} from "@repo/hooks";
+import { formatMinutesRounded } from "@repo/formatting";
+import { profileStatsErrorNote, useMyProfileStats } from "@repo/hooks";
 import { SectionLabel } from "@/components/shared/section-label";
 import { FOCUS_RING } from "@/components/ui/focus";
 import { useChapterModuleGateState } from "@/lib/hooks/use-chapter-module-gate";
@@ -76,7 +73,7 @@ export function StandingStats() {
     cells.push({
       door: "study",
       label: "Study hours",
-      value: formatServiceHours(study.totalMinutes),
+      value: formatMinutesRounded(study.totalMinutes),
       opens: "your study sessions",
     });
   }

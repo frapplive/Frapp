@@ -1,3 +1,4 @@
+import { errorCopy } from "@repo/hooks/error-copy";
 import {
   forwardRef,
   useCallback,
@@ -90,14 +91,23 @@ const REQUEST_LIVES_MS = 8000;
  * While the phone holds a recording, Record isn't offered, so a second
  * recording is never started from here; the recording's own pill opens it
  * (one kept on the phone keeps a pill too, saying so).
+ *
+ * Documents' empty Minutes view offers the same New minutes (#6281,
+ * `components/minutes/minutes-empty-state.tsx`), from this hook, so both
+ * read one gate (`canStart`) and open the same sheets.
  */
 export function useMeetingQuickActions({
   confirm,
 }: {
-  /** Says something above the bar for a few seconds (the host's notice). */
+  /**
+   * Says something for a few seconds: above the bar on the +, under the
+   * empty state on Documents. It can be called after the minutes have opened.
+   */
   confirm: (text: string) => void;
 }): {
   newMinutes: () => void;
+  /** Whether this member can start minutes here: the module on and `meetings:record`. */
+  canStart: boolean;
   sheets: ReactNode;
 } {
   const router = useRouter();
@@ -317,7 +327,13 @@ export function useMeetingQuickActions({
           subject={pick}
           onPhone={onPhone}
           onStart={() => {
-            if (choice) void startRecording(choice);
+            // Reading the draft's recording or starting the recorder can
+            // reject offline; say so rather than leave the tap doing nothing.
+            if (choice) {
+              startRecording(choice).catch((error: unknown) =>
+                confirm(errorCopy(error)),
+              );
+            }
           }}
         />
       ) : null}
@@ -333,7 +349,7 @@ export function useMeetingQuickActions({
     </>
   );
 
-  return { newMinutes, sheets };
+  return { newMinutes, canStart: mayStart, sheets };
 }
 
 /**

@@ -91,7 +91,8 @@ export function NotificationLevelPanel({
   /**
    * The level came from the member's chapter-wide "Chat messages" setting
    * (#3840, `from_chapter_level`), not from this channel, so the checked
-   * option reads "Only @mentions (your default)", as on the phone (#4124).
+   * option reads "Only @mentions (your default)" or "Every message (your
+   * default)", as on the phone (#4124, #6372).
    */
   fromChapterLevel?: boolean;
   onChange: (level: ChatNotificationLevel) => void;

@@ -53,8 +53,8 @@ export function installAppMenu(options: {
       submenu: [
         { role: "minimize" },
         ...(isMac ? [{ role: "zoom" } as const] : []),
-        { label: "Show Frapp", click: () => options.showWindow() },
-        // Cmd+W / Ctrl+W: the window hides and Frapp keeps running.
+        { label: `Show ${app.getName()}`, click: () => options.showWindow() },
+        // Cmd+W / Ctrl+W: the window hides and the app keeps running.
         { role: "close" },
         ...(isMac ? [{ type: "separator" } as const, { role: "front" } as const] : []),
       ],
@@ -85,7 +85,7 @@ export function launchedHidden(): boolean {
 export function openAtLoginItem(onChange: () => void): MenuItemConstructorOptions | null {
   if (process.platform !== "darwin" && process.platform !== "win32") return null;
   return {
-    label: process.platform === "darwin" ? "Open at Login" : "Start Frapp when you sign in",
+    label: process.platform === "darwin" ? "Open at Login" : `Start ${app.getName()} when you sign in`,
     type: "checkbox",
     checked: app.getLoginItemSettings(LOGIN_ITEM).openAtLogin,
     click: (item) => {

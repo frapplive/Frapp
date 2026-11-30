@@ -10,11 +10,19 @@ vi.mock("next/navigation", () => ({
 import DesktopSignInPage from "./page";
 
 const assign = vi.fn();
-vi.stubGlobal("location", { ...window.location, assign });
+let hostname = "app.frapp.live";
+vi.stubGlobal("location", {
+  ...window.location,
+  assign,
+  get hostname() {
+    return hostname;
+  },
+});
 
 afterEach(() => {
   cleanup();
   assign.mockReset();
+  hostname = "app.frapp.live";
 });
 
 describe("/desktop-sign-in", () => {
@@ -26,6 +34,24 @@ describe("/desktop-sign-in", () => {
     expect(assign).toHaveBeenCalledWith(link);
     expect(screen.getByRole("heading", { name: "Opening Frapp" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open Frapp" }).getAttribute("href")).toBe(link);
+  });
+
+  // A member may have both apps: the staging origin opens Frapp Staging and
+  // says so, on the page and in the advice when a sign-in fails.
+  it("opens and names Frapp Staging on the staging origin", () => {
+    hostname = "app.staging.frapp.live";
+    search = "flow=f-1&handoff=abc-123";
+    render(<DesktopSignInPage />);
+
+    const link = "frapp-desktop-staging://auth/callback?code=abc-123&flow=f-1";
+    expect(assign).toHaveBeenCalledWith(link);
+    expect(screen.getByRole("heading", { name: "Opening Frapp Staging" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Frapp Staging" }).getAttribute("href")).toBe(link);
+
+    cleanup();
+    search = "authError=access_denied";
+    render(<DesktopSignInPage />);
+    expect(screen.getByText("Go back to the Frapp Staging app and try again.")).toBeTruthy();
   });
 
   it("says the sign-in didn't finish when the provider returned no code", () => {

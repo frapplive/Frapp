@@ -75,7 +75,7 @@ describe("MyStudyPanel: your study sessions on your Profile (#5950)", () => {
       session("s-new", 90, "COMPLETED", "2026-11-20T18:00:00Z"),
     ];
     render(<MyStudyPanel onClose={() => {}} />);
-    expect(screen.getByText("2.5")).toBeInTheDocument();
+    expect(screen.getByText("2h 30m")).toBeInTheDocument();
     const rows = screen.getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("Library, 3rd floor");
@@ -86,7 +86,8 @@ describe("MyStudyPanel: your study sessions on your Profile (#5950)", () => {
   it("leaves a running session out of the total until it ends", () => {
     mocks.sessions.data = [session("s-1", 60), session("s-2", 30, "ACTIVE")];
     render(<MyStudyPanel onClose={() => {}} />);
-    expect(screen.getByText("1")).toBeInTheDocument();
+    expect(screen.getAllByText("1h")[0]).toBeInTheDocument();
+    expect(screen.queryByText("1h 30m")).toBeNull();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 

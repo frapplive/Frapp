@@ -138,12 +138,19 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Meetings: upload the chapter's own minutes file beside Frapp's minutes.",
       "Send a chat message with a day and time, and Frapp offers to put it on the calendar, just for you.",
       "Who's coming can name people now: add anyone to an event, leave one person out, or make a few members Required while the rest of their role stays Optional.",
+      "Chat hints spot a meeting you hold every week and offer to make it repeat.",
+      "Service hours read the same everywhere, \"1h 30m\", and the phone shows this semester, all time and pending.",
+      "Points standings show a tie once and mark your own row.",
+      "Chat hints offer to make a task when you ask someone in a message to do something.",
+      "An event that runs past midnight stays on today's events list while its check-in is open.",
+      "Chat notifications can now ring for every message in every channel, set once in Settings.",
     ],
     web: [
       "Hover a chat message's time to see its full date and time.",
     ],
     phone: [
       "The event editor's Save and Discard now sit below the status bar, where you can tap them.",
+      "Minutes with nothing posted yet now say where they'll be filed, with New minutes for whoever records them.",
     ],
   },
   {
