@@ -18,6 +18,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useUpdatePhotoAlbum: () => ({ mutateAsync: state.update, isPending: false }),
   useRemoveAlbumPhoto: () => ({ mutateAsync: state.remove, isPending: false }),
+  useAlbumUploadTickets: () => ({ mutateAsync: vi.fn() }),
+  useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
+  useAddAlbumPhotos: () => ({ mutateAsync: vi.fn() }),
 }));
 
 const { AlbumPanel } = await import("./album-panel");
@@ -54,6 +57,7 @@ function albumWith(canEdit: boolean) {
 const handlers = {
   onClose: vi.fn(),
   onAdd: vi.fn(),
+  onCloseAdd: vi.fn(),
   onRename: vi.fn(),
   onDelete: vi.fn(),
 };
@@ -76,6 +80,34 @@ describe("an album", () => {
     renderPanel();
     expect(screen.getByText("Spring formal")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Loading album");
+  });
+
+  it("says an empty album once, with Add photos where the first photo goes", async () => {
+    state.album = { ...albumWith(false), cover_photo_id: null, photos: [] };
+    renderPanel();
+    expect(screen.getByText("No photos yet")).toBeInTheDocument();
+    expect(screen.queryByText("0 photos")).toBeNull();
+    const [first] = screen.getAllByRole("listitem");
+    await userEvent.click(
+      within(first!).getByRole("button", { name: "Add photos" }),
+    );
+    expect(handlers.onAdd).toHaveBeenCalled();
+  });
+
+  it("turns into Add photos in the same panel, and Escape goes back to the album", async () => {
+    state.album = albumWith(false);
+    render(
+      <AlbumPanel
+        heading={{ id: "a", title: "Spring formal" }}
+        adding
+        {...handlers}
+      />,
+    );
+    expect(screen.getByRole("radio", { name: "Upload" })).toBeInTheDocument();
+    expect(screen.queryByText("3 photos")).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    expect(handlers.onCloseAdd).toHaveBeenCalled();
+    expect(handlers.onClose).not.toHaveBeenCalled();
   });
 
   it("gives a member Add photos and nothing else", async () => {

@@ -39,9 +39,16 @@ import { Button } from "@/components/ui/button";
 import { FOCUS_RING } from "@/components/ui/focus";
 import { toast } from "@/lib/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { PhotoSquare } from "./photo-tile";
+import { AddPhotosView } from "./add-photos-panel";
+import { AddPhotoSquare, PhotoSquare } from "./photo-tile";
 import { PhotoViewer } from "./photo-viewer";
-import { AlbumBodySkeleton, PHOTO_GRID_CLASS } from "./photos-skeleton";
+import {
+  ALBUM_COVER_CLASS,
+  AlbumBodySkeleton,
+  PANEL_BODY_TOP_CLASS,
+  PHOTO_GRID_CLASS,
+  PHOTO_TILE_RADIUS,
+} from "./photos-skeleton";
 
 /** What the page knows of the album before its own read lands. */
 export interface AlbumHeading {
@@ -59,41 +66,63 @@ export interface AlbumHeading {
  * order they were added, each opening the viewer; for `can_edit` a photo's
  * own menu has Make cover and Remove from album.
  *
+ * **Add photos is the same panel turning** (`&panel=add`): its header reads
+ * "Add photos" and its back arrow and Escape go back to the album. It is never a second docked
+ * panel over the first: a docked panel covers whatever else is in the tool
+ * column, so two of them would each hide the other.
+ *
  * Change cover is a pick, as Google Photos' "Set album cover" is: the count
  * line becomes "Pick a photo for the cover." with Cancel, and the next photo
  * pressed is the cover.
  */
 export function AlbumPanel({
   heading,
+  adding = false,
   onClose,
   onAdd,
+  onCloseAdd,
   onRename,
   onDelete,
 }: {
   heading: AlbumHeading | null;
+  /** The album's Add photos is open (`&panel=add`). */
+  adding?: boolean;
   onClose: () => void;
   onAdd: () => void;
+  /** Back from Add photos to the album. */
+  onCloseAdd: () => void;
   onRename: (album: PhotoAlbum) => void;
   onDelete: (album: PhotoAlbum) => void;
 }) {
+  const inAdd = adding && heading !== null;
   return (
     <Panel
       open={heading !== null}
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (next) return;
+        if (inAdd) onCloseAdd();
+        else onClose();
       }}
       docked
-      backLabel="Back to photos"
+      backLabel={inAdd ? `Back to ${heading.title}` : "Back to photos"}
     >
       {heading ? (
         <PanelContent aria-describedby={undefined}>
-          <AlbumView
-            key={heading.id}
-            heading={heading}
-            onAdd={onAdd}
-            onRename={onRename}
-            onDelete={onDelete}
-          />
+          {inAdd ? (
+            <AddPhotosView
+              key={`add-${heading.id}`}
+              albumId={heading.id}
+              onDone={onCloseAdd}
+            />
+          ) : (
+            <AlbumView
+              key={heading.id}
+              heading={heading}
+              onAdd={onAdd}
+              onRename={onRename}
+              onDelete={onDelete}
+            />
+          )}
         </PanelContent>
       ) : null}
     </Panel>
@@ -202,12 +231,13 @@ function AlbumView({
   } else if (album) {
     const cover =
       album.photos.find((photo) => photo.id === album.cover_photo_id) ?? null;
+    const empty = album.photos.length === 0;
     body = (
       <div className="space-y-4">
         {cover ? (
-          <div className="max-w-md">
-            <PhotoSquare photo={cover} className="aspect-[4/3] rounded-lg" />
-          </div>
+          // The grid's full width, so the cover and the photos under it
+          // share both edges, as the phone's album draws it.
+          <PhotoSquare photo={cover} className={ALBUM_COVER_CLASS} />
         ) : null}
         {pickingCover ? (
           <p role="status" className="flex items-center gap-2 text-sm">
@@ -221,15 +251,20 @@ function AlbumView({
               Cancel
             </Button>
           </p>
+        ) : empty ? (
+          // One line for an empty album, not "0 photos" over it as well.
+          <InlineNote>{PHOTOS_COPY.emptyAlbum}</InlineNote>
         ) : (
           <p className="text-sm tabular-nums text-muted-foreground">
             {photoCountLabel(album.photos.length)}
           </p>
         )}
         <ul role="list" className={PHOTO_GRID_CLASS}>
-          {album.photos.length === 0 ? (
-            <li className="col-span-full">
-              <InlineNote>{PHOTOS_COPY.emptyAlbum}</InlineNote>
+          {empty ? (
+            // Where the first photo would be (rulebook § 5), as the Photos
+            // page puts New album where the first cover would be.
+            <li>
+              <AddPhotoSquare label={PHOTOS_COPY.addPhotos} onClick={onAdd} />
             </li>
           ) : null}
           {album.photos.map((photo, index) => (
@@ -289,7 +324,7 @@ function AlbumView({
       >
         {title}
       </PanelHeader>
-      <PanelBody>{body}</PanelBody>
+      <PanelBody className={PANEL_BODY_TOP_CLASS}>{body}</PanelBody>
       {confirmDialog}
     </>
   );
@@ -332,12 +367,13 @@ function AlbumPhotoCell({
         aria-label={name}
         onClick={onOpen}
         className={cn(
-          "block w-full rounded-md",
+          "block w-full",
+          PHOTO_TILE_RADIUS,
           FOCUS_RING,
           picking && "hover:opacity-80",
         )}
       >
-        <PhotoSquare photo={photo} />
+        <PhotoSquare photo={photo} className={PHOTO_TILE_RADIUS} />
       </button>
       {menuButton ? (
         <span

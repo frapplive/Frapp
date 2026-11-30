@@ -7,7 +7,7 @@ import {
   useState,
   type DragEvent,
 } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import {
   useAlbumSourceChannels,
   useChannelPhotos,
@@ -24,12 +24,7 @@ import {
   inspectUploadFile,
   photosFailure,
 } from "@repo/validation";
-import {
-  Panel,
-  PanelBody,
-  PanelContent,
-  PanelHeader,
-} from "@/components/shared/panel";
+import { PanelBody, PanelHeader } from "@/components/shared/panel";
 import { InlineNote } from "@/components/shared/inline-note";
 import { MoreRowsSentinel } from "@/components/shared/more-rows-sentinel";
 import { SearchablePicker } from "@/components/shared/searchable-picker";
@@ -39,8 +34,13 @@ import { FOCUS_RING } from "@/components/ui/focus";
 import { IconButton } from "@/components/ui/icon-button";
 import { SegmentedChoice } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
-import { PhotoSquare } from "./photo-tile";
-import { PHOTO_GRID_CLASS, PhotoSquaresSkeleton } from "./photos-skeleton";
+import { AddPhotoSquare, PhotoSquare } from "./photo-tile";
+import {
+  PANEL_BODY_TOP_CLASS,
+  PHOTO_GRID_CLASS,
+  PHOTO_TILE_RADIUS,
+  PhotoSquaresSkeleton,
+} from "./photos-skeleton";
 import { useAddToAlbum, type PickedUpload } from "./use-add-to-album";
 
 type Source = "upload" | "channel";
@@ -56,46 +56,21 @@ type LocalUpload = PickedUpload & { key: string; previewUrl: string };
 let uploadKeys = 0;
 
 /**
- * Add photos to an album (`spec/behavior/photos.md` § Screens): docked in
- * place of the album with a back arrow to it, since it holds a growing grid
- * (rulebook § 2, "Big things are big"). Two sources, as GroupMe's album and
- * Google Photos' shared album offer them: **Upload** (several at once, or
- * dropped onto the panel) and **From a channel** (a channel the whole
- * chapter reads, then its photos newest first, tapped to select). Picks from
- * both are kept while the member switches between them, and the header's
- * one button adds them all, naming how many ("Add 12 photos").
+ * Add photos to an album (`spec/behavior/photos.md` § Screens): the album's
+ * docked panel turned to the add flow (`AlbumPanel`), its back arrow going
+ * back to the album, since it holds a growing grid (rulebook § 2, "Big
+ * things are big"). Render it inside that panel's `PanelContent`. Two
+ * sources, as GroupMe's album and Google Photos' shared album offer them:
+ * **Upload** (several at once, or dropped onto the panel) and **From a
+ * channel** (a channel the whole chapter reads, then its photos newest
+ * first, tapped to select). Picks from both are kept while the member
+ * switches between them, and the header's one button adds them all, naming
+ * how many ("Add 12 photos").
  *
  * While it sends, the picks dim in place and the button reads Uploading; a
  * refusal is said in one line at the top and the picks stay to try again.
  */
-export function AddPhotosPanel({
-  album,
-  open,
-  onClose,
-}: {
-  album: { id: string; title: string } | null;
-  open: boolean;
-  onClose: () => void;
-}) {
-  return (
-    <Panel
-      open={open && album !== null}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-      docked
-      backLabel={album ? `Back to ${album.title}` : "Back"}
-    >
-      {album ? (
-        <PanelContent aria-describedby={undefined}>
-          <AddPhotosForm key={album.id} albumId={album.id} onDone={onClose} />
-        </PanelContent>
-      ) : null}
-    </Panel>
-  );
-}
-
-function AddPhotosForm({
+export function AddPhotosView({
   albumId,
   onDone,
 }: {
@@ -216,6 +191,7 @@ function AddPhotosForm({
         {PHOTOS_COPY.addPhotos}
       </PanelHeader>
       <PanelBody
+        className={PANEL_BODY_TOP_CLASS}
         aria-busy={busy || undefined}
         onDragOver={(event: DragEvent<HTMLDivElement>) => {
           if (event.dataTransfer.types.includes("Files"))
@@ -272,17 +248,10 @@ function UploadPicks({
   return (
     <ul role="list" className={PHOTO_GRID_CLASS}>
       <li>
-        <button
-          type="button"
+        <AddPhotoSquare
+          label={PHOTOS_COPY.upload}
           onClick={() => input.current?.click()}
-          className={cn(
-            "flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-control-edge text-sm font-semibold text-muted-foreground transition-colors hover:bg-card-hover hover:text-foreground",
-            FOCUS_RING,
-          )}
-        >
-          <Plus className="h-5 w-5" aria-hidden="true" />
-          {PHOTOS_COPY.upload}
-        </button>
+        />
         <input
           ref={input}
           type="file"
@@ -306,6 +275,7 @@ function UploadPicks({
               preview_url: null,
               thumbhash: null,
             }}
+            className={PHOTO_TILE_RADIUS}
           />
           <IconButton
             label={`Remove ${upload.file.name}`}
@@ -423,12 +393,13 @@ function ChannelPhotoGrid({
                 aria-pressed={picked}
                 aria-label={`Photo ${index + 1}`}
                 onClick={() => onToggle(photo)}
-                className={cn("block w-full rounded-md", FOCUS_RING)}
+                className={cn("block w-full", PHOTO_TILE_RADIUS, FOCUS_RING)}
               >
                 <PhotoSquare
                   photo={photo}
                   className={cn(
                     "transition-[outline-color,opacity]",
+                    PHOTO_TILE_RADIUS,
                     picked
                       ? "outline outline-2 -outline-offset-2 outline-primary"
                       : "hover:opacity-90",
@@ -455,7 +426,12 @@ function ChannelPhotoGrid({
         {isFetchingNextPage
           ? Array.from({ length: 6 }, (_, index) => (
               <li key={`more-${index}`} aria-hidden="true">
-                <span className="block aspect-square w-full rounded-md bg-surface-1" />
+                <span
+                  className={cn(
+                    "block aspect-square w-full bg-surface-1",
+                    PHOTO_TILE_RADIUS,
+                  )}
+                />
               </li>
             ))
           : null}

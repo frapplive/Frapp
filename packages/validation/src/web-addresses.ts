@@ -62,8 +62,8 @@ export const WEB_ADDRESS_PARAMS = {
   },
   members: { tab: "tab", member: "member", sort: "sort" },
   rush: { view: "view", prospect: "prospect" },
-  // Photos (#6263): the album open in place of the grid, and its docked Add
-  // photos panel (`panel=add`, `DOCKED_PANELS.photos`).
+  // Photos (#6263): the album open in place of the grid, and its Add photos
+  // view in the album's panel (`panel=add`, `DOCKED_PANELS.photos`).
   photos: { album: "album", panel: "panel" },
   profile: { open: "open" },
   preferences: { section: "section" },

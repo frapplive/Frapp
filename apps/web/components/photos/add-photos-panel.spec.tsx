@@ -38,17 +38,18 @@ vi.mock("@/lib/chat/photo-preview", () => ({
   thumbhashPlaceholderUrl: () => null,
 }));
 
-const { AddPhotosPanel } = await import("./add-photos-panel");
+const { AddPhotosView } = await import("./add-photos-panel");
+const { Panel, PanelContent } = await import("@/components/shared/panel");
 
 const onClose = vi.fn();
 
 function renderPanel() {
   return render(
-    <AddPhotosPanel
-      album={{ id: "a", title: "Spring formal" }}
-      open
-      onClose={onClose}
-    />,
+    <Panel open onOpenChange={() => undefined}>
+      <PanelContent aria-describedby={undefined}>
+        <AddPhotosView albumId="a" onDone={onClose} />
+      </PanelContent>
+    </Panel>,
   );
 }
 

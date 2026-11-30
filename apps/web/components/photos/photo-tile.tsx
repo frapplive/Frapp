@@ -1,8 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Plus } from "lucide-react";
+import { FOCUS_RING } from "@/components/ui/focus";
 import { blurStyle, usePhotoSource } from "@/lib/photo-image";
 import { cn } from "@/lib/utils";
+import { PHOTO_TILE_RADIUS } from "./photos-skeleton";
 
 /** What a square tile draws: a stored photo's URLs and its ThumbHash. */
 export interface TilePhoto {
@@ -56,5 +59,32 @@ export function PhotoSquare({
       />
       {children}
     </span>
+  );
+}
+
+/**
+ * The dashed square in a photo grid's first slot that adds to it: an empty
+ * album's Add photos, and Add photos' Upload.
+ */
+export function AddPhotoSquare({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex aspect-square w-full flex-col items-center justify-center gap-1.5 border border-dashed border-control-edge text-sm font-semibold text-muted-foreground transition-colors hover:bg-card-hover hover:text-foreground",
+        PHOTO_TILE_RADIUS,
+        FOCUS_RING,
+      )}
+    >
+      <Plus className="h-5 w-5" aria-hidden="true" />
+      {label}
+    </button>
   );
 }

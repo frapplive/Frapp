@@ -36,6 +36,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: vi.fn(),
   }),
   useRemoveAlbumPhoto: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useAlbumUploadTickets: () => ({ mutateAsync: vi.fn() }),
+  useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
+  useAddAlbumPhotos: () => ({ mutateAsync: vi.fn() }),
 }));
 
 vi.mock("next/navigation", async () => ({
@@ -182,6 +185,30 @@ describe("the Photos page", () => {
       screen.getByRole("button", { name: /Spring formal/ }),
     );
     expect(window.location.search).toBe("?album=a");
+  });
+
+  it("opens Add photos in the album's own docked panel, never a second one over it", () => {
+    // The shell's tool column, where docked panels land: two docked panels
+    // there each hid the other (#6263).
+    const column = document.createElement("div");
+    column.setAttribute("data-tool-column", "");
+    document.body.append(column);
+    try {
+      setAddress("/photos?album=a&panel=add");
+      renderPage();
+      const docked = column.querySelectorAll("[data-docked-panel]");
+      expect(docked).toHaveLength(1);
+      const panel = docked[0] as HTMLElement;
+      expect(panel.style.visibility).toBe("");
+      expect(
+        within(panel).getByRole("heading", { name: "Add photos" }),
+      ).toBeInTheDocument();
+      expect(
+        within(panel).getByRole("button", { name: "Back to Spring formal" }),
+      ).toBeInTheDocument();
+    } finally {
+      column.remove();
+    }
   });
 
   it("says an album the address names is gone, and drops it from the address", async () => {

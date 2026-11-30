@@ -41,7 +41,6 @@ import {
 import { useTenantKind } from "@/lib/hooks/use-tenant-kind";
 import { toast } from "@/lib/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { AddPhotosPanel } from "./add-photos-panel";
 import { AlbumPanel } from "./album-panel";
 import { AlbumTitleDialog, type AlbumTitleAsk } from "./album-title-dialog";
 import { PhotoSquare } from "./photo-tile";
@@ -59,8 +58,8 @@ const ADD_PANEL = DOCKED_PANELS.photos.add;
  * as a grid of covers, newest first, each with its title and photo count,
  * the way Google Photos' Albums and GroupMe's albums lay them out. **New
  * album** sits in the header; an album opens docked in place of the grid
- * (`/photos?album=<id>`), and its Add photos docks over it (`&panel=add`), so
- * Back walks out of each.
+ * (`/photos?album=<id>`), and its Add photos turns that same panel to the
+ * add flow (`&panel=add`), so Back walks out of each.
  *
  * Every member reads every album and may make one; the creator or an officer
  * (`can_edit`) gets a cover's menu, right-click or its `⋯`: Rename, then
@@ -89,7 +88,7 @@ function AddressedPhotosPage() {
   /*
     The address (spec § Addresses): `album=<id>` is the album open in place
     of the grid, pushed, its back arrow closing by the address's rule;
-    `panel=add` is its Add photos, pushed over it.
+    `panel=add` is its Add photos, pushed, the album's panel turned to it.
   */
   const address = useAddressParams([A.album, A.panel]);
   const openId = address.values[A.album];
@@ -201,8 +200,10 @@ function AddressedPhotosPage() {
             ? null
             : { id: openId, title: opened?.title ?? PHOTOS_COPY.title }
         }
+        adding={adding}
         onClose={closeAlbum}
         onAdd={() => address.open({ [A.panel]: ADD_PANEL })}
+        onCloseAdd={() => address.close([A.panel])}
         onRename={(album) =>
           setAsking({
             kind: "rename",
@@ -210,15 +211,6 @@ function AddressedPhotosPage() {
           })
         }
         onDelete={(album) => void removeAlbum(album)}
-      />
-      <AddPhotosPanel
-        album={
-          openId === null
-            ? null
-            : { id: openId, title: opened?.title ?? PHOTOS_COPY.title }
-        }
-        open={adding}
-        onClose={() => address.close([A.panel])}
       />
       <AlbumTitleDialog
         ask={asking}
