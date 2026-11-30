@@ -1,5 +1,6 @@
 import type { useUpdatePhotoAlbum } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { PHOTOS_WRITE_FAILED, photosFailure } from "@repo/validation";
 
 /**
  * Rename an album, for the name sheet (`components/roles/name-sheet.tsx`):
@@ -15,6 +16,9 @@ export async function renameAlbum(
     await update.mutateAsync({ id, title });
     return null;
   } catch (error) {
-    return `Couldn't rename it. ${errorCopy(error, "Try again in a moment.", { serverWritesForMembers: true })}`;
+    return photosFailure(
+      PHOTOS_WRITE_FAILED.rename,
+      errorCopy(error, undefined, { serverWritesForMembers: true }),
+    );
   }
 }

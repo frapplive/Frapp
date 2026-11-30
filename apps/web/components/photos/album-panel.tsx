@@ -12,7 +12,9 @@ import {
 import { describeLoadFailure, errorCopy } from "@repo/hooks/error-copy";
 import {
   PHOTOS_COPY,
+  PHOTOS_WRITE_FAILED,
   photoCountLabel,
+  photosFailure,
   removeAlbumPhotoConfirm,
 } from "@repo/validation";
 import { ErrorState } from "@/components/shared/async-states";
@@ -40,7 +42,6 @@ import { cn } from "@/lib/utils";
 import { PhotoSquare } from "./photo-tile";
 import { PhotoViewer } from "./photo-viewer";
 import { AlbumBodySkeleton, PHOTO_GRID_CLASS } from "./photos-skeleton";
-import { PHOTOS_WEB_COPY } from "./photos-words";
 
 /** What the page knows of the album before its own read lands. */
 export interface AlbumHeading {
@@ -129,9 +130,10 @@ function AlbumView({
     } catch (error) {
       toast({
         variant: "destructive",
-        title: errorCopy(error, PHOTOS_WEB_COPY.coverFailed, {
-          serverWritesForMembers: true,
-        }),
+        title: photosFailure(
+          PHOTOS_WRITE_FAILED.cover,
+          errorCopy(error, undefined, { serverWritesForMembers: true }),
+        ),
       });
     } finally {
       setBusyPhoto(null);
@@ -150,9 +152,10 @@ function AlbumView({
     } catch (error) {
       toast({
         variant: "destructive",
-        title: errorCopy(error, PHOTOS_WEB_COPY.removeFailed, {
-          serverWritesForMembers: true,
-        }),
+        title: photosFailure(
+          PHOTOS_WRITE_FAILED.remove,
+          errorCopy(error, undefined, { serverWritesForMembers: true }),
+        ),
       });
     } finally {
       setBusyPhoto(null);
@@ -208,14 +211,14 @@ function AlbumView({
         ) : null}
         {pickingCover ? (
           <p role="status" className="flex items-center gap-2 text-sm">
-            <span className="text-foreground">{PHOTOS_WEB_COPY.pickCover}</span>
+            <span className="text-foreground">{PHOTOS_COPY.pickCover}</span>
             <Button
               type="button"
               variant="link"
               className="h-auto px-0"
               onClick={() => setPickingCover(false)}
             >
-              {PHOTOS_WEB_COPY.cancel}
+              Cancel
             </Button>
           </p>
         ) : (

@@ -3,7 +3,7 @@ import type {
   AlbumUploadFile,
   AlbumUploadTicket,
 } from "@repo/hooks";
-import { ALBUM_ADD_MAX, MAX_UPLOAD_LABEL } from "@repo/validation";
+import { ALBUM_ADD_MAX, PHOTOS_COPY } from "@repo/validation";
 import {
   pickImages,
   uploadPickedImage,
@@ -29,13 +29,16 @@ import {
  * photos picked beside them.
  */
 
-/** The library's refusals, in an album's words. */
+/**
+ * The library's refusals, in an album's words. A refused type or size says
+ * what web says for a skipped file (`PHOTOS_COPY.skipped`).
+ */
 const PICK_COPY = {
   askAccess: "Frapp needs access to your photos to add them to an album.",
   settingsAccess:
     "Allow photo access for Frapp in Settings to add photos to an album.",
-  type: "Use a JPEG, PNG, GIF or WebP photo.",
-  size: `That photo is over ${MAX_UPLOAD_LABEL}.`,
+  type: PHOTOS_COPY.skipped,
+  size: PHOTOS_COPY.skipped,
 };
 
 /** How many more one add takes beside the `held` already picked. */

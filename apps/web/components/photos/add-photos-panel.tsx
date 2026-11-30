@@ -18,9 +18,11 @@ import { describeLoadFailure, errorCopy } from "@repo/hooks/error-copy";
 import {
   ALBUM_ADD_MAX,
   PHOTOS_COPY,
+  PHOTOS_WRITE_FAILED,
   acceptAttribute,
   addPickedPhotosLabel,
   inspectUploadFile,
+  photosFailure,
 } from "@repo/validation";
 import {
   Panel,
@@ -39,7 +41,6 @@ import { SegmentedChoice } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 import { PhotoSquare } from "./photo-tile";
 import { PHOTO_GRID_CLASS, PhotoSquaresSkeleton } from "./photos-skeleton";
-import { PHOTOS_WEB_COPY } from "./photos-words";
 import { useAddToAlbum, type PickedUpload } from "./use-add-to-album";
 
 type Source = "upload" | "channel";
@@ -149,8 +150,8 @@ function AddPhotosForm({
       });
     }
     if (accepted.length > 0) setUploads((current) => [...current, ...accepted]);
-    if (over) setProblem(PHOTOS_WEB_COPY.tooMany);
-    else if (skipped) setProblem(PHOTOS_WEB_COPY.skipped);
+    if (over) setProblem(PHOTOS_COPY.tooMany);
+    else if (skipped) setProblem(PHOTOS_COPY.skipped);
   }
 
   function removeUpload(key: string) {
@@ -167,7 +168,7 @@ function AddPhotosForm({
     if (busy) return;
     setProblem(null);
     if (!picks.has(photo.attachment_id) && count >= ALBUM_ADD_MAX) {
-      setProblem(PHOTOS_WEB_COPY.tooMany);
+      setProblem(PHOTOS_COPY.tooMany);
       return;
     }
     setPicks((current) => {
@@ -190,9 +191,10 @@ function AddPhotosForm({
       onDone();
     } catch (error) {
       setProblem(
-        errorCopy(error, PHOTOS_WEB_COPY.addFailed, {
-          serverWritesForMembers: true,
-        }),
+        photosFailure(
+          PHOTOS_WRITE_FAILED.add,
+          errorCopy(error, undefined, { serverWritesForMembers: true }),
+        ),
       );
     }
   }
@@ -345,7 +347,7 @@ function ChannelPicks({
       <SearchablePicker<AlbumSourceChannel>
         align="start"
         label={PHOTOS_COPY.pickChannel}
-        placeholder={PHOTOS_COPY.pickChannel}
+        placeholder={PHOTOS_COPY.findChannel}
         items={items}
         nameOf={(item) => item.name}
         keyOf={(item) => item.id}
@@ -396,7 +398,14 @@ function ChannelPhotoGrid({
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
   if (photosQuery.isPending) return <PhotoSquaresSkeleton />;
   if (photosQuery.isError && !photosQuery.data) {
-    return <InlineNote>{describeLoadFailure(photosQuery.error)}</InlineNote>;
+    return (
+      <InlineNote>
+        {photosFailure(
+          PHOTOS_COPY.channelPhotosLoadFailed,
+          errorCopy(photosQuery.error),
+        )}
+      </InlineNote>
+    );
   }
   const photos = photosQuery.data.pages.flatMap((page) => page.photos);
   if (photos.length === 0) {

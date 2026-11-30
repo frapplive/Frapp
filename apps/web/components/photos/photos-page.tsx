@@ -12,9 +12,11 @@ import { describeLoadFailure, errorCopy } from "@repo/hooks/error-copy";
 import {
   DOCKED_PANELS,
   PHOTOS_COPY,
+  PHOTOS_WRITE_FAILED,
   WEB_ADDRESS_PARAMS,
   deleteAlbumConfirm,
   photoCountLabel,
+  photosFailure,
 } from "@repo/validation";
 import { PhotosGlyph } from "@/components/layout/nav-glyphs";
 import { PageActions } from "@/components/layout/page-actions";
@@ -48,7 +50,6 @@ import {
   AlbumsSectionSkeleton,
   PhotosPageSkeleton,
 } from "./photos-skeleton";
-import { PHOTOS_WEB_COPY } from "./photos-words";
 
 const A = WEB_ADDRESS_PARAMS.photos;
 const ADD_PANEL = DOCKED_PANELS.photos.add;
@@ -117,9 +118,10 @@ function AddressedPhotosPage() {
     } catch (error) {
       toast({
         variant: "destructive",
-        title: errorCopy(error, PHOTOS_WEB_COPY.deleteFailed, {
-          serverWritesForMembers: true,
-        }),
+        title: photosFailure(
+          PHOTOS_WRITE_FAILED.delete,
+          errorCopy(error, undefined, { serverWritesForMembers: true }),
+        ),
       });
     } finally {
       setBusyId(null);

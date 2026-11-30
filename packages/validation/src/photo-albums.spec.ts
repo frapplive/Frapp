@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   addPickedPhotosLabel,
   deleteAlbumConfirm,
+  PHOTOS_COPY,
+  PHOTOS_WRITE_FAILED,
   photoCountLabel,
+  photosFailure,
   removeAlbumPhotoConfirm,
 } from "./photo-albums";
 
@@ -26,5 +29,18 @@ describe("Photos' words (#6263)", () => {
     });
     expect(removeAlbumPhotoConfirm(true).body).toBe("It stays in chat.");
     expect(removeAlbumPhotoConfirm(false).body).toMatch(/deleted/);
+  });
+
+  it("says what failed, then why", () => {
+    expect(
+      photosFailure(PHOTOS_WRITE_FAILED.create, "Try again in a moment."),
+    ).toBe("Couldn't create the album. Try again in a moment.");
+  });
+
+  it("builds the add's limits from the shared numbers", () => {
+    expect(PHOTOS_COPY.tooMany).toBe("Up to 50 photos at a time.");
+    expect(PHOTOS_COPY.skipped).toBe(
+      "Some photos weren't added. Photos can be JPEG, PNG, GIF or WebP, up to 25 MB.",
+    );
   });
 });

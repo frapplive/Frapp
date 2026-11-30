@@ -19,6 +19,8 @@ import {
   deleteAlbumConfirm,
   photoCountLabel,
   PHOTOS_COPY,
+  PHOTOS_WRITE_FAILED,
+  photosFailure,
   removeAlbumPhotoConfirm,
 } from "@repo/validation";
 import { ScreenShell } from "@/components/screen-shell";
@@ -168,7 +170,10 @@ function AlbumPage({
       await update.mutateAsync({ id: album.id, cover_photo_id: photo.id });
     } catch (error) {
       setFailure(
-        `Couldn't change the cover. ${errorCopy(error, "Try again in a moment.", { serverWritesForMembers: true })}`,
+        photosFailure(
+          PHOTOS_WRITE_FAILED.cover,
+          errorCopy(error, undefined, { serverWritesForMembers: true }),
+        ),
       );
     }
   }
@@ -187,7 +192,10 @@ function AlbumPage({
       await removePhoto.mutateAsync({ albumId: album.id, photoId: photo.id });
     } catch (error) {
       setFailure(
-        `Couldn't remove the photo. ${errorCopy(error, "Try again in a moment.", { serverWritesForMembers: true })}`,
+        photosFailure(
+          PHOTOS_WRITE_FAILED.remove,
+          errorCopy(error, undefined, { serverWritesForMembers: true }),
+        ),
       );
     }
   }
@@ -207,7 +215,10 @@ function AlbumPage({
       leaveScreen(router, "/photos");
     } catch (error) {
       setFailure(
-        `Couldn't delete ${album.title}. ${errorCopy(error, "Try again in a moment.", { serverWritesForMembers: true })}`,
+        photosFailure(
+          PHOTOS_WRITE_FAILED.delete,
+          errorCopy(error, undefined, { serverWritesForMembers: true }),
+        ),
       );
     }
   }

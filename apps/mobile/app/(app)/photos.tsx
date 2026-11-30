@@ -15,6 +15,8 @@ import {
   ALBUM_TITLE_MAX_LENGTH,
   deleteAlbumConfirm,
   PHOTOS_COPY,
+  PHOTOS_WRITE_FAILED,
+  photosFailure,
 } from "@repo/validation";
 import { ScreenShell } from "@/components/screen-shell";
 import { BACK_TO_YOU } from "@/components/back-row";
@@ -79,7 +81,10 @@ export default function PhotosScreen() {
       await remove.mutateAsync(album.id);
     } catch (error) {
       setFailure(
-        `Couldn't delete ${album.title}. ${errorCopy(error, "Try again in a moment.", { serverWritesForMembers: true })}`,
+        photosFailure(
+          PHOTOS_WRITE_FAILED.delete,
+          errorCopy(error, undefined, { serverWritesForMembers: true }),
+        ),
       );
     }
   }
@@ -160,7 +165,10 @@ export default function PhotosScreen() {
             open(album);
             return null;
           } catch (error) {
-            return `Couldn't make ${title}. ${errorCopy(error, "Try again in a moment.", { serverWritesForMembers: true })}`;
+            return photosFailure(
+              PHOTOS_WRITE_FAILED.create,
+              errorCopy(error, undefined, { serverWritesForMembers: true }),
+            );
           }
         }}
       />

@@ -7,7 +7,12 @@ import {
   type PhotoAlbum,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { ALBUM_TITLE_MAX_LENGTH, PHOTOS_COPY } from "@repo/validation";
+import {
+  ALBUM_TITLE_MAX_LENGTH,
+  PHOTOS_COPY,
+  PHOTOS_WRITE_FAILED,
+  photosFailure,
+} from "@repo/validation";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,7 +24,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/shared/short-form";
-import { PHOTOS_WEB_COPY } from "./photos-words";
 
 /** What the dialog asks: a new album's title, or an album's new one. */
 export type AlbumTitleAsk =
@@ -97,12 +101,9 @@ function AlbumTitleForm({
       }
     } catch (error) {
       setProblem(
-        errorCopy(
-          error,
-          ask.kind === "create"
-            ? PHOTOS_WEB_COPY.createFailed
-            : PHOTOS_WEB_COPY.renameFailed,
-          { serverWritesForMembers: true },
+        photosFailure(
+          PHOTOS_WRITE_FAILED[ask.kind === "create" ? "create" : "rename"],
+          errorCopy(error, undefined, { serverWritesForMembers: true }),
         ),
       );
     }
@@ -145,7 +146,7 @@ function AlbumTitleForm({
             onClick={onClose}
             disabled={busy}
           >
-            {PHOTOS_WEB_COPY.cancel}
+            Cancel
           </Button>
           <Button
             type="submit"

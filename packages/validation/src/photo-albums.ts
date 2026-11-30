@@ -1,3 +1,5 @@
+import { MAX_UPLOAD_LABEL } from "./upload-allowlists";
+
 /**
  * Photos (#6263, `spec/behavior/photos.md`): the limits the API enforces on
  * albums and the clients check first. The API's DTOs are the enforcement; a
@@ -44,7 +46,36 @@ export const PHOTOS_COPY = {
   albumLoadFailed: "Couldn't load this album",
   albumGone: "This album was deleted.",
   uploading: "Uploading",
+  findChannel: "Find a channel",
+  pickCover: "Pick a photo for the cover.",
+  channelPhotosLoadFailed: "Couldn't load this channel's photos.",
+  tooMany: `Up to ${ALBUM_ADD_MAX} photos at a time.`,
+  skipped: `Some photos weren't added. Photos can be JPEG, PNG, GIF or WebP, up to ${MAX_UPLOAD_LABEL}.`,
 } as const;
+
+/**
+ * What failed, per write, the same on both apps. Each is the first half of
+ * the line: {@link photosFailure} adds `errorCopy`'s why and what next.
+ */
+export const PHOTOS_WRITE_FAILED = {
+  create: "Couldn't create the album.",
+  rename: "Couldn't rename the album.",
+  delete: "Couldn't delete the album.",
+  cover: "Couldn't change the cover.",
+  remove: "Couldn't remove the photo.",
+  add: "Couldn't add the photos.",
+} as const;
+
+export type PhotosWrite = keyof typeof PHOTOS_WRITE_FAILED;
+
+/**
+ * A Photos failure line: what failed, then the why and what next
+ * (`errorCopy(error)` from `@repo/hooks/error-copy`, whose own fallback is
+ * "Try again in a moment.", so the line never says "try again" twice).
+ */
+export function photosFailure(what: string, detail: string): string {
+  return `${what} ${detail}`;
+}
 
 /** "1 photo", "12 photos". */
 export function photoCountLabel(count: number): string {

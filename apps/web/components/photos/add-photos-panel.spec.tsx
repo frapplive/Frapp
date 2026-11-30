@@ -197,7 +197,9 @@ describe("Add photos", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add 1 photo" }));
     expect(state.add).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Couldn't add the photos.",
+    );
     expect(screen.getByRole("button", { name: "Add 1 photo" })).toBeEnabled();
   });
 
@@ -205,7 +207,7 @@ describe("Add photos", () => {
     renderPanel();
     pick(new File(["x"], "notes.pdf", { type: "application/pdf" }));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Some files weren't added.",
+      "Some photos weren't added.",
     );
     expect(screen.getByRole("button", { name: "Add photos" })).toBeDisabled();
   });

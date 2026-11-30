@@ -19,6 +19,8 @@ import {
   addPickedPhotosLabel,
   ALBUM_ADD_MAX,
   PHOTOS_COPY,
+  PHOTOS_WRITE_FAILED,
+  photosFailure,
 } from "@repo/validation";
 import {
   CheckGlyph,
@@ -111,6 +113,8 @@ export const AddPhotosSheet = forwardRef<
 
   const count = picked.length + chatPicks.length;
   const room = addRoom(count);
+  // At the limit the unpicked tiles dim; this line says why.
+  const shownFailure = failure ?? (room === 0 ? PHOTOS_COPY.tooMany : null);
   const chosen = new Set(chatPicks.map((photo) => photo.attachment_id));
   const channelList = channels.data ?? [];
   const channelName =
@@ -173,9 +177,10 @@ export const AddPhotosSheet = forwardRef<
       if (result.count > 0) onAdded?.(result.count);
     } catch (error) {
       setFailure(
-        errorCopy(error, "Couldn't add the photos. Try again.", {
-          serverWritesForMembers: true,
-        }),
+        photosFailure(
+          PHOTOS_WRITE_FAILED.add,
+          errorCopy(error, undefined, { serverWritesForMembers: true }),
+        ),
       );
     } finally {
       sendingRef.current = false;
@@ -223,9 +228,9 @@ export const AddPhotosSheet = forwardRef<
           onPress={() => channelSheet.current?.present()}
         />
       </ListSection>
-      {failure ? (
+      {shownFailure ? (
         <Text accessibilityLiveRegion="polite" style={styles.failure}>
-          {failure}
+          {shownFailure}
         </Text>
       ) : null}
       {channelId && channelPhotos.isSuccess && fromChannel.length === 0 ? (
@@ -239,9 +244,9 @@ export const AddPhotosSheet = forwardRef<
             onPress: () => void channelPhotos.refetch(),
           }}
         >
-          {errorCopy(
-            channelPhotos.error,
-            "Couldn't load this channel's photos.",
+          {photosFailure(
+            PHOTOS_COPY.channelPhotosLoadFailed,
+            errorCopy(channelPhotos.error),
           )}
         </InlineNote>
       ) : null}
@@ -356,7 +361,7 @@ export const AddPhotosSheet = forwardRef<
           label: `#${channel.name}`,
         }))}
         selected={channelId}
-        searchPlaceholder="Find a channel"
+        searchPlaceholder={PHOTOS_COPY.findChannel}
         onSelect={(value) => {
           setFailure(null);
           setChannelId(value);
