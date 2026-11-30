@@ -85,7 +85,7 @@ const ALERTS = [
     script: "mobile-release-alert",
     alert: config.alert,
   })),
-  // One alert per backup job: the dump and the Storage mirror (#2328).
+  // One alert per backup job: each environment's dump and Storage mirror (#2328).
   ...Object.entries(productionBackupFreshness.WATCHES).map(([key, watch]) => ({
     name: `production-backup-freshness:${key}`,
     script: "production-backup-freshness",

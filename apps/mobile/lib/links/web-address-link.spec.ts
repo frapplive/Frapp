@@ -101,6 +101,16 @@ describe("a web address opens its phone screen (#6050)", () => {
     }
   });
 
+  it("opens an album, and the album web lands on after New album (#6263)", () => {
+    expect(systemPathForWebLink(`${ORIGIN}/photos?album=a1`, [ORIGIN])).toBe(
+      "/photo-album?id=a1",
+    );
+    expect(
+      systemPathForWebLink(`${ORIGIN}/photos?album=a1&panel=add`, [ORIGIN]),
+    ).toBe("/photo-album?id=a1");
+    expect(systemPathForWebLink(`${ORIGIN}/photos`, [ORIGIN])).toBe("/photos");
+  });
+
   it("trims ids, and treats an empty one as absent", () => {
     expect(
       systemPathForWebLink(`${ORIGIN}/chat?channel=%20c1%20`, [ORIGIN]),
