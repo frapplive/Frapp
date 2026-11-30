@@ -3,7 +3,6 @@ import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
   rushPipelineAccess,
   useChannels,
-  useGroups,
   useInterestFormSettings,
   useRoles,
   useRushPipeline,
@@ -199,7 +198,7 @@ type ChannelRow = {
 };
 type Pick = "role" | "contacts" | "card";
 
-/** The "no pick" value: the default role, no Group, no card. */
+/** The "no pick" value: the default role, no contacts, no card. */
 const NONE = "__none";
 
 /**
@@ -218,7 +217,6 @@ function RushRecruitmentPicks({
   canSeeRoles: boolean;
 }) {
   const rolesQuery = useRoles({ enabled: canSeeRoles });
-  const groupsQuery = useGroups({ enabled: canSeeRoles });
   const channelsQuery = useChannels();
   const save = useSaveRushSettings();
   const roleSheet = useRef<BottomSheetModal>(null);
@@ -246,9 +244,9 @@ function RushRecruitmentPicks({
         ? COPY.joining.rolesFailed
         : COPY.joining.pick;
 
-  const groups = groupsQuery.data ?? [];
-  const group = groups.find((each) => each.id === settings.contacts_group_id);
-  const skipped = settings.contacts_group_skipped.map((m) => m.display_name);
+  const contactsRole =
+    roles.find((role) => role.id === settings.contacts_role_id) ?? null;
+  const skipped = settings.contacts_role_skipped.map((m) => m.display_name);
 
   const channels = (
     Array.isArray(channelsQuery.data)
@@ -313,7 +311,14 @@ function RushRecruitmentPicks({
       <ListSection footnote={COPY.signUps.footnote}>
         <ListRow
           label={COPY.signUps.contacts}
-          value={group?.name ?? COPY.signUps.noGroup}
+          // "No role" only when none is set: a saved role this list can't
+          // show (still loading, or now holding everything) is still told,
+          // so it reads as a pick to make, as on web.
+          value={
+            settings.contacts_role_id === null
+              ? COPY.signUps.noContacts
+              : (contactsRole?.name ?? COPY.signUps.pickContacts)
+          }
           description={line(
             "contacts",
             skipped.length > 0
@@ -322,7 +327,7 @@ function RushRecruitmentPicks({
           )}
           descriptionTone={tone("contacts")}
           onPress={
-            opens(groupsQuery.isSuccess)
+            opens(rolesQuery.isSuccess)
               ? () => contactsSheet.current?.present()
               : undefined
           }
@@ -360,15 +365,15 @@ function RushRecruitmentPicks({
             ref={contactsSheet}
             title={COPY.signUps.contacts}
             options={[
-              { value: NONE, label: COPY.signUps.noGroup },
-              ...groups.map((each) => ({ value: each.id, label: each.name })),
+              { value: NONE, label: COPY.signUps.noContacts },
+              ...roles.map((each) => ({ value: each.id, label: each.name })),
             ]}
-            selected={settings.contacts_group_id ?? NONE}
-            searchPlaceholder="Find a Group"
+            selected={settings.contacts_role_id ?? NONE}
+            searchPlaceholder="Find a role"
             onSelect={(value) =>
               pick(
                 "contacts",
-                { contacts_group_id: value === NONE ? null : value },
+                { contacts_role_id: value === NONE ? null : value },
                 "the recruitment contacts",
               )
             }

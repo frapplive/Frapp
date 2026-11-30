@@ -2,7 +2,6 @@
 
 import {
   useChannels,
-  useGroups,
   useRoles,
   useRushSettings,
   useSaveRushSettings,
@@ -28,7 +27,7 @@ import {
 
 const COPY = RUSH_SETTINGS_COPY;
 
-/** The menu value for "no pick": the default role, no Group, no card. */
+/** The menu value for "no pick": the default role, no contacts, no card. */
 const NONE = "__none";
 
 type RoleOption = { id: string; name: string; permissions: string[] };
@@ -48,7 +47,8 @@ const TRIGGER = "w-56 max-w-[50vw]";
  * how long a bid stays open (Winston, 2026-11-24: a chapter setting until
  * councils land), the role an accepted prospect joins with, and, for
  * interest-form sign-ups,
- * the recruitment contacts Group and the channel their card goes to. Each is a
+ * the recruitment contacts role (a Group until Groups went, #6293) and the
+ * channel their card goes to. Each is a
  * settings row whose value opens its menu and saves on pick (rulebook § 9);
  * a holder of `rush:manage` changes them, everyone else reads them.
  *
@@ -61,12 +61,11 @@ export function RushRecruitmentPicks({
   canSeeRoles,
 }: {
   canEdit: boolean;
-  /** `members:view`, which reading the roles and Groups needs. */
+  /** `members:view`, which reading the roles needs. */
   canSeeRoles: boolean;
 }) {
   const settingsQuery = useRushSettings();
   const rolesQuery = useRoles({ enabled: canSeeRoles });
-  const groupsQuery = useGroups({ enabled: canSeeRoles });
   const channelsQuery = useChannels();
   const save = useSaveRushSettings();
   const settings = settingsQuery.data;
@@ -92,11 +91,10 @@ export function RushRecruitmentPicks({
         : "";
   const noRole = picked === null && !defaultRole && rolesQuery.isSuccess;
 
-  const groups = groupsQuery.data ?? [];
-  const groupKnown =
-    settings.contacts_group_id === null ||
-    groups.some((group) => group.id === settings.contacts_group_id);
-  const skipped = settings.contacts_group_skipped.map((m) => m.display_name);
+  const contactsKnown =
+    settings.contacts_role_id === null ||
+    roles.some((role) => role.id === settings.contacts_role_id);
+  const skipped = settings.contacts_role_skipped.map((m) => m.display_name);
 
   const channels = asArray<ChannelOption>(channelsQuery.data).filter(
     (channel) =>
@@ -193,11 +191,11 @@ export function RushRecruitmentPicks({
           }
           control={
             <Select
-              value={groupKnown ? (settings.contacts_group_id ?? NONE) : ""}
-              disabled={locked || !groupsQuery.isSuccess}
+              value={contactsKnown ? (settings.contacts_role_id ?? NONE) : ""}
+              disabled={locked || !rolesQuery.isSuccess}
               onValueChange={(next) =>
                 pick(
-                  { contacts_group_id: next === NONE ? null : next },
+                  { contacts_role_id: next === NONE ? null : next },
                   "the recruitment contacts",
                 )
               }
@@ -206,13 +204,13 @@ export function RushRecruitmentPicks({
                 className={TRIGGER}
                 aria-label={COPY.signUps.contacts}
               >
-                <SelectValue placeholder={COPY.signUps.pickGroup} />
+                <SelectValue placeholder={COPY.signUps.pickContacts} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NONE}>{COPY.signUps.noGroup}</SelectItem>
-                {groups.map((group) => (
-                  <SelectItem key={group.id} value={group.id}>
-                    {group.name}
+                <SelectItem value={NONE}>{COPY.signUps.noContacts}</SelectItem>
+                {roles.map((role) => (
+                  <SelectItem key={role.id} value={role.id}>
+                    {role.name}
                   </SelectItem>
                 ))}
               </SelectContent>

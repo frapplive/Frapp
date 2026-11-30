@@ -11,16 +11,9 @@ import { Search, UserPlus } from "lucide-react";
 import { defaultInviteRoleChoices } from "@repo/hooks/chapter-roles";
 import { parseChapterRoles } from "@repo/hooks/chapter-roles";
 import { matchesWordStarts, normalizeWords } from "@repo/hooks/fuzzy-match";
+import { useInvitableRoleIds, useMyPermissions, useRoles } from "@repo/hooks";
 import {
-  useGroups,
-  useInvitableRoleIds,
-  useMyPermissions,
-  useRoles,
-} from "@repo/hooks";
-import {
-  can,
   canAny,
-  groupDisplayName,
   INVITES_FOOTNOTE,
   PEOPLE_SETTINGS_COPY,
 } from "@repo/validation";
@@ -44,11 +37,6 @@ import {
 import { RolesOverview } from "@/components/roles/roles-overview";
 import { TierPermissionsPage } from "@/components/roles/tier-permissions-page";
 import { RolePage } from "@/components/roles/role-page";
-import {
-  AutomaticGroupsPage,
-  GroupPage,
-  GroupsGroup,
-} from "@/components/roles/groups-section";
 import { useRolesData } from "@/components/roles/use-roles-data";
 
 type Props = {
@@ -68,15 +56,15 @@ type Props = {
 };
 
 const BASE = "/settings?tab=roles";
-const AUTOMATIC = "automatic";
 
 /**
- * Chapter settings → Roles and groups (#3990; groups joined it 2026-11-19;
- * in the settings shape since #6029, Paul's Discord channel-settings ruling).
+ * Chapter settings → Roles (#3990; in the settings shape since #6029, Paul's
+ * Discord channel-settings ruling). Groups sat here from 2026-11-19 until
+ * Paul removed them on 2026-11-30 (#6290).
  *
  * One page, as Paul ruled: a group per tier (its Permissions row, its roles,
  * Add role), Add tier, the roles outside the tiers, Non-chapter business,
- * Groups, then Invites and presidency. Every form of its own opens as a page
+ * then Invites and presidency. Every form of its own opens as a page
  * addressed by the URL, so Back and a shared link work, with the
  * `SettingsSubpage` back line to this page:
  *
@@ -85,8 +73,6 @@ const AUTOMATIC = "automatic";
  * | `?tab=roles` | This page |
  * | `?tab=roles&tier=<id>` | A tier: its name, @mention switch, roles and switches (`TierPermissionsPage`) |
  * | `?tab=roles&role=<id>` | A role: name, the Role group, its permissions (`RolePage`) |
- * | `?tab=roles&group=<id>` | A group: name, color, @mention switch, members (`GroupPage`) |
- * | `?tab=roles&groups=automatic` | The groups Frapp keeps from member details (`AutomaticGroupsPage`) |
  *
  * The phone draws the same page (`apps/mobile/app/(app)/chapter-roles.tsx`)
  * with the same rows, order and words (`@repo/validation`'s
@@ -106,26 +92,21 @@ export function SettingsRolesTab({
   const { data: permissionsPayload } = useMyPermissions();
   const permissions = permissionsPayload?.permissions;
   const [query, setQuery] = useState("");
-  // A `groups:manage` holder without `roles:manage` or config access reaches
-  // this tab for its groups only (`settings-access.ts`).
+  // The tab admits `roles:manage` without config access, and config access
+  // without `roles:manage` (`settings-access.ts`); nothing shows until the
+  // permissions are in.
   const canSeeRoles = canAny(
     ["roles:manage", "chapter-config:view"],
     permissions,
   );
-  const canManageGroups = can("groups:manage", permissions);
   const isPresident = permissions?.includes("*") ?? false;
   const tierId = searchParams.get("tier");
   const roleId = searchParams.get("role");
-  const groupId = searchParams.get("group");
-  const groupsPage = searchParams.get("groups");
-  const fromAutomatic = searchParams.get("from") === AUTOMATIC;
 
   const links = useMemo(
     () => ({
       tier: (id: string) => `${BASE}&tier=${encodeURIComponent(id)}`,
       role: (id: string) => `${BASE}&role=${encodeURIComponent(id)}`,
-      group: (id: string) => `${BASE}&group=${encodeURIComponent(id)}`,
-      automatic: `${BASE}&groups=${AUTOMATIC}`,
     }),
     [],
   );
@@ -133,10 +114,9 @@ export function SettingsRolesTab({
   // it, else a replace. A row opens its page with a marked push.
   const backToRoles = () => closeToAddress(BASE);
 
-  // A tier's or role's page is the roles part of this row, which the
-  // overview shows only to `roles:manage` or `chapter-config:view`. A
-  // `groups:manage` holder reaching the row for its groups gets neither
-  // page from a link: the address is put back to the row (#6049).
+  // A tier's or role's page shows only to `roles:manage` or
+  // `chapter-config:view`. A member without either who follows a link gets
+  // neither page: the address is put back to the list (#6049).
   const rolesHidden = permissions !== undefined && !canSeeRoles;
   const roleAddressed = tierId !== null || roleId !== null;
   useEffect(() => {
@@ -165,31 +145,6 @@ export function SettingsRolesTab({
       />
     );
   }
-  if (groupId) {
-    const backHref = fromAutomatic ? links.automatic : BASE;
-    return (
-      <GroupPage
-        groupId={groupId}
-        canManage={canManageGroups}
-        backHref={backHref}
-        backLabel={
-          fromAutomatic
-            ? PEOPLE_SETTINGS_COPY.autoGroupsRow
-            : PEOPLE_SETTINGS_COPY.pageTitle
-        }
-        onDone={() => closeToAddress(backHref)}
-      />
-    );
-  }
-  if (groupsPage === AUTOMATIC) {
-    return (
-      <AutomaticGroupsPage
-        backHref={BASE}
-        groupHref={(id) => `${links.group(id)}&from=${AUTOMATIC}`}
-      />
-    );
-  }
-
   return (
     <div className="space-y-8">
       {/*
@@ -206,17 +161,6 @@ export function SettingsRolesTab({
           onOpenRole={(id) => pushAddressHref(links.role(id))}
         />
       ) : null}
-      {/*
-        Groups on the same page as the roles (Paul, 2026-11-19): one place
-        for who is what, roles for what someone can do, groups for who they
-        belong with.
-      */}
-      <GroupsGroup
-        canManage={canManageGroups}
-        query={query}
-        links={links}
-        onCreated={(id) => pushAddressHref(links.group(id))}
-      />
       {normalizeWords(query).length === 0 &&
       (!configUnavailable || isPresident) ? (
         <SettingsGroup
@@ -239,9 +183,9 @@ export function SettingsRolesTab({
 }
 
 /**
- * The page's title, how many roles it holds, and its search: past 8 roles and
- * groups, as Discord's role list gains a search at a hundred roles. The
- * search reaches roles and groups alike, the same on the phone.
+ * The page's title, how many roles it holds, and its search: past 8 roles,
+ * as Discord's role list gains a search at a hundred roles. The same on the
+ * phone.
  */
 function PageHead({
   canSeeRoles,
@@ -253,16 +197,11 @@ function PageHead({
   onQuery: (next: string) => void;
 }) {
   const { rolesQuery, tiersQuery, roles, tiers, words } = useRolesData();
-  const groupsQuery = useGroups();
-  const groups = groupsQuery.data ?? [];
-  const searchable = (canSeeRoles ? roles.length : 0) + groups.length > 8;
+  const searchable = canSeeRoles && roles.length > 8;
   const filtering = normalizeWords(query).length > 0;
   const nothingMatches =
     filtering &&
-    !(
-      canSeeRoles && roles.some((role) => matchesWordStarts(role.name, query))
-    ) &&
-    !groups.some((group) => matchesWordStarts(groupDisplayName(group), query));
+    !(canSeeRoles && roles.some((role) => matchesWordStarts(role.name, query)));
 
   return (
     <div className="space-y-4">

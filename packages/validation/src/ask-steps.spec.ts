@@ -2,15 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { parseAskStreamEvent, type AskStreamEvent } from "./ask";
 import {
-  askStepChips,
-  askStepFoundLine,
+  askReadRowSpoken,
+  askReadRows,
   askStepKind,
-  askStepKinds,
-  askStepLabel,
-  askStepPast,
   askStepsOn,
-  askStepSpoken,
-  askStepsSummary,
+  askThinkingLine,
+  askThoughtFor,
   type AskWorkStep,
 } from "./ask-steps";
 
@@ -77,16 +74,13 @@ describe("askStepsOn: the tool loop (#5427)", () => {
       }),
     ]);
     expect(steps.map((step) => step.state)).toEqual(["working", "done"]);
-    expect(askStepLabel(steps[1]!)).toBe("Searched documents and minutes");
-    expect(askStepChips(steps[1]!)).toEqual([
-      "Budget 2026",
-      "Chapter meeting, Mar 3",
+    expect(askReadRows(steps)).toEqual([
+      { kind: "chat", title: "Conversations", detail: null, failed: false },
+      { kind: "records", title: "Search", detail: "2 results", failed: false },
     ]);
-    expect(askStepFoundLine(steps[1]!)).toBeNull();
-    expect(askStepLabel(steps[0]!)).toBe("Searching messages");
   });
 
-  it("writes a chat read as a count of messages and where, with no chips", () => {
+  it("names a chat read by its channel", () => {
     const [chat] = play([
       ...slow,
       ended({
@@ -97,14 +91,12 @@ describe("askStepsOn: the tool loop (#5427)", () => {
         names: ["#exec-board"],
       }),
     ]);
-    expect(askStepFoundLine(chat!)).toBe("3 messages in #exec-board");
-    expect(askStepChips(chat!)).toEqual([]);
-    expect(askStepSpoken(chat!)).toBe(
-      "Searched messages, done, 3 messages in #exec-board",
-    );
+    const [row] = askReadRows([chat!]);
+    expect(row!.detail).toBe("#exec-board");
+    expect(askReadRowSpoken(row!)).toBe("Conversations, #exec-board");
   });
 
-  it("says when a read found nothing or failed", () => {
+  it("gives nothing found no row, and a failed read a quiet one", () => {
     const steps = play([
       ...slow,
       ended({
@@ -123,24 +115,62 @@ describe("askStepsOn: the tool loop (#5427)", () => {
       }),
     ]);
     expect(steps.map((step) => step.state)).toEqual(["nothing", "failed"]);
-    expect(steps.map(askStepFoundLine)).toEqual([
-      "Nothing found",
-      "Couldn't read this",
+    expect(askReadRows(steps)).toEqual([
+      {
+        kind: "records",
+        title: "Search",
+        detail: "Couldn't read this",
+        failed: true,
+      },
     ]);
   });
 
-  it("folds at the first word: everything still working is over", () => {
+  it("ends every read still working at the first word", () => {
     const steps = play([...slow, status({ step: "writing" })]);
     expect(steps.map((step) => step.state)).toEqual(["done", "done"]);
-    expect(askStepsSummary(steps)).toBe("Worked through 2 steps");
-    expect(askStepKinds(steps)).toEqual(["chat", "records"]);
+  });
+
+  it("gives one row per kind, adding up its reads, with no row for lookups", () => {
+    const read = (call: number, tool: string, kind: string) =>
+      status({ step: "reading", tool, label: tool, call, kind });
+    const back = (call: number, tool: string, found: number, names: string[]) =>
+      ended({
+        call,
+        tool,
+        outcome: found > 0 ? "found" : "nothing",
+        found,
+        names,
+      });
+    const steps = play([
+      read(1, "list_meetings", "minutes"),
+      read(2, "list_channels", "channels"),
+      read(3, "read_minutes", "minutes"),
+      read(4, "read_minutes", "minutes"),
+      read(5, "read_channel", "chat"),
+      read(6, "events", "events"),
+      back(1, "list_meetings", 9, ["A", "B", "C"]),
+      back(2, "list_channels", 30, ["#a"]),
+      back(3, "read_minutes", 1, ["March 3"]),
+      back(4, "read_minutes", 1, ["March 10"]),
+      back(5, "read_channel", 12, ["#chapter-agenda"]),
+      back(6, "events", 0, []),
+      DONE,
+    ]);
+    expect(askReadRows(steps).map(askReadRowSpoken)).toEqual([
+      "Minutes, 2 meetings",
+      "Conversations, #chapter-agenda",
+    ]);
+  });
+
+  it("gives the opening search no row until it ends", () => {
+    expect(askReadRows(play([status({ step: "searching" })]))).toEqual([]);
   });
 
   it("shows no list for a turn that read nothing", () => {
     expect(play([status({ step: "searching" }), DONE])).toEqual([]);
   });
 
-  it("names a single step by its own words", () => {
+  it("shows a kind still being read with no count", () => {
     const steps = play([
       status({ step: "searching" }),
       status({
@@ -149,9 +179,10 @@ describe("askStepsOn: the tool loop (#5427)", () => {
         label: "Reading the events calendar",
         call: 1,
       }),
-      DONE,
     ]);
-    expect(askStepsSummary(steps)).toBe("Read the events calendar");
+    expect(askReadRows(steps)).toEqual([
+      { kind: "events", title: "Events", detail: null, failed: false },
+    ]);
   });
 
   it("draws a kind it does not know as the plain mark", () => {
@@ -169,7 +200,7 @@ describe("askStepsOn: the tool loop (#5427)", () => {
 });
 
 describe("steps the server never counted, and turns that broke", () => {
-  it("settles a one-shot live read and a card with a tick and no count", () => {
+  it("settles a one-shot live read and a card, with a row for the reads only", () => {
     const steps = play([
       status({ step: "searching" }),
       status({ step: "reading", reads: ["events"], found: 3 }),
@@ -181,9 +212,10 @@ describe("steps the server never counted, and turns that broke", () => {
       ["read:events", "done"],
       ["propose", "done"],
     ]);
-    expect(steps.map(askStepFoundLine)).toEqual(["3 sources", null, null]);
-    expect(askStepLabel(steps[2]!)).toBe("Worked out what that would change");
-    expect(askStepSpoken(steps[1]!)).toBe("Read the events calendar, done");
+    expect(askReadRows(steps).map(askReadRowSpoken)).toEqual([
+      "Search, 3 results",
+      "Events",
+    ]);
   });
 
   it("draws no list once the stream broke", () => {
@@ -220,7 +252,10 @@ describe("steps the server never counted, and turns that broke", () => {
       ["tool:1", "chat", "done"],
       ["tool:2", "events", "done"],
     ]);
-    expect(steps.map(askStepFoundLine)).toEqual([null, null]);
+    expect(askReadRows(steps).map(askReadRowSpoken)).toEqual([
+      "Conversations",
+      "Events",
+    ]);
   });
 });
 
@@ -230,13 +265,14 @@ describe("askStepsOn: the one-shot path", () => {
       status({ step: "searching" }),
       status({ step: "reading", reads: ["events", "unknown_read"], found: 3 }),
     ]);
-    expect(
-      steps.map((step) => [askStepLabel(step), step.state, step.kind]),
-    ).toEqual([
-      ["Searched your chapter's sources", "done", "records"],
-      ["Reading the events calendar", "working", "events"],
+    expect(steps.map((step) => [step.key, step.state, step.kind])).toEqual([
+      ["search", "done", "records"],
+      ["read:events", "working", "events"],
     ]);
-    expect(askStepFoundLine(steps[0]!)).toBe("3 sources");
+    expect(askReadRows(steps).map(askReadRowSpoken)).toEqual([
+      "Search, 3 results",
+      "Events",
+    ]);
   });
 
   it("says the search found nothing", () => {
@@ -290,22 +326,94 @@ describe("the wire", () => {
       }),
     ]);
     expect(step!.names).toEqual(["A", "B", "C"]);
-    expect(askStepFoundLine(step!)).toBe("5 found");
+    expect(askReadRows([step!])[0]!.detail).toBe("5 results");
+  });
+
+  it("counts a thing read twice once, and a busy chat by its messages", () => {
+    const steps = play([
+      status({
+        step: "reading",
+        tool: "events",
+        label: "e",
+        call: 1,
+        kind: "events",
+      }),
+      status({
+        step: "reading",
+        tool: "open_event",
+        label: "o",
+        call: 2,
+        kind: "events",
+      }),
+      status({
+        step: "reading",
+        tool: "search_messages",
+        label: "m",
+        call: 3,
+        kind: "chat",
+      }),
+      ended({
+        call: 1,
+        tool: "events",
+        outcome: "found",
+        found: 2,
+        names: ["Formal", "Rush"],
+      }),
+      ended({
+        call: 2,
+        tool: "open_event",
+        outcome: "found",
+        found: 1,
+        names: ["Formal"],
+      }),
+      ended({
+        call: 3,
+        tool: "search_messages",
+        outcome: "found",
+        found: 9,
+        names: ["#a", "#b", "#c"],
+      }),
+    ]);
+    expect(askReadRows(steps).map(askReadRowSpoken)).toEqual([
+      "Events, 2 events",
+      "Conversations, 9 messages",
+    ]);
   });
 });
 
-describe("words", () => {
+describe("the thinking line (#6287)", () => {
   it.each([
-    ["Searching messages", "Searched messages"],
-    ["Reading the roster", "Read the roster"],
-    ["Looking at your channels", "Looked at your channels"],
-    ["Looking up a member", "Looked up a member"],
-    ["Looking through backwork", "Looked through backwork"],
-    ["Adding up attendance", "Added up attendance"],
-    ["Opening an event", "Opened an event"],
-    ["Something new", "Something new"],
-  ])("%s becomes %s", (now, then) => {
-    expect(askStepPast(now)).toBe(then);
+    [300, "Thought for 1 second"],
+    [12_400, "Thought for 12 seconds"],
+    [60_000, "Thought for 1 minute"],
+    [65_000, "Thought for 1 minute 5 seconds"],
+    [181_000, "Thought for 3 minutes 1 second"],
+  ])("%d ms reads %s", (ms, words) => {
+    expect(askThoughtFor(ms)).toBe(words);
+  });
+
+  it("says Thinking until the answer begins, then how long", () => {
+    expect(askThinkingLine({ phase: "working", answer: null })).toEqual({
+      words: "Thinking",
+      thinking: true,
+    });
+    expect(
+      askThinkingLine({ phase: "done", thoughtMs: 12_000, answer: null }),
+    ).toEqual({ words: "Thought for 12 seconds", thinking: false });
+  });
+
+  it("has no line for a turn that failed or was never attempted", () => {
+    expect(
+      askThinkingLine({ phase: "failed", thoughtMs: 5_000, answer: null }),
+    ).toBeNull();
+    expect(
+      askThinkingLine({
+        phase: "done",
+        thoughtMs: 5_000,
+        answer: { status: "unavailable" },
+      }),
+    ).toBeNull();
+    expect(askThinkingLine({ phase: "done", answer: null })).toBeNull();
   });
 
   it("knows no kind for an inherited key", () => {

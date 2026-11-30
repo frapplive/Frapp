@@ -10,7 +10,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { Check, ChevronRight, Minus, Search, Users } from "lucide-react";
+import { ChevronRight, Search, Users } from "lucide-react";
 import {
   useCurrentUser,
   useGroups,
@@ -30,6 +30,7 @@ import { SegmentedChoice } from "@/components/ui/segmented";
 import { ViewLabels } from "@/components/shared/view-labels";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { FOCUS_RING } from "@/components/ui/focus";
+import { TickBox } from "@/components/ui/tick-box";
 import { propertyChipClass } from "./property-chip";
 import { cn, initials } from "@/lib/utils";
 import {
@@ -775,37 +776,6 @@ function PickRow({
       </button>
       {after}
     </div>
-  );
-}
-
-function TickBox({
-  tick,
-  kind,
-  disabled,
-}: {
-  tick: boolean | "mixed";
-  kind: "checkbox" | "radio";
-  disabled: boolean;
-}) {
-  const on = tick !== false;
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "flex h-4 w-4 shrink-0 items-center justify-center border",
-        kind === "radio" ? "rounded-full" : "rounded",
-        on
-          ? "border-primary bg-primary text-primary-foreground"
-          : "border-control-edge",
-        disabled && "border-border",
-      )}
-    >
-      {tick === "mixed" ? (
-        <Minus className="h-3 w-3" />
-      ) : tick ? (
-        <Check className="h-3 w-3" />
-      ) : null}
-    </span>
   );
 }
 

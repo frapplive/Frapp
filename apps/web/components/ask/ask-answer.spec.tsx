@@ -598,7 +598,7 @@ describe("AskTurn", () => {
     ).toBeInTheDocument();
   });
 
-  it("lists each step while it works: what it did, its state and what it found (#5427)", () => {
+  it("says Thinking while it works, with a caret that opens what it read so far (#6287)", async () => {
     show(
       exchange({
         phase: "working",
@@ -607,62 +607,54 @@ describe("AskTurn", () => {
         answer: null,
       }),
     );
-    const rows = screen.getAllByRole("listitem");
-    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
-      "Searched messages, done, 3 messages in #exec-board",
-      "Reading the events calendar, in progress",
-    ]);
-    expect(screen.queryByRole("button", { expanded: false })).toBeNull();
-  });
-
-  it("folds the steps at the answer's first word, and opens them on a tap", async () => {
-    show(
-      exchange({
-        phase: "working",
-        step: "writing",
-        steps: stepsAfter([
-          ...READS,
-          { v: 1, type: "status", step: "writing" },
-        ]),
-        preview: "Quorum is",
-        answer: null,
-      }),
-    );
-    expect(screen.getByText("Quorum is")).toBeInTheDocument();
-    expect(screen.queryAllByRole("listitem")).toEqual([]);
-    const row = screen.getByRole("button", {
-      name: `Worked through 2 steps. ${ASK_COPY.steps_show}`,
+    const line = screen.getByRole("button", {
+      name: `Thinking. ${ASK_COPY.steps_show}`,
     });
-    expect(row).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(row);
-    expect(row).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(line).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryAllByRole("listitem")).toEqual([]);
+    await userEvent.click(line);
+    expect(
+      screen
+        .getAllByRole("listitem")
+        .map((row) => row.getAttribute("aria-label")),
+    ).toEqual(["Conversations, #exec-board", "Events"]);
   });
 
-  it("keeps the folded steps above a finished answer, and no read line under it", () => {
+  it("says how long it thought above a finished answer, and no read line under it", async () => {
     show(
       exchange({
         askId: "a-1",
+        thoughtMs: 12_000,
         steps: stepsAfter([
           ...READS,
           { v: 1, type: "done", answer: ANSWER } as AskStreamEvent,
         ]),
       }),
     );
-    const row = screen.getByRole("button", { name: /^Worked through 2 steps/ });
+    const line = screen.getByRole("button", {
+      name: `Thought for 12 seconds. ${ASK_COPY.steps_show}`,
+    });
     const sources = screen.getByRole("list", { name: ASK_COPY.sources });
     expect(
-      row.compareDocumentPosition(sources) & Node.DOCUMENT_POSITION_FOLLOWING,
+      line.compareDocumentPosition(sources) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.queryByText(/^Read /)).toBeNull();
+    await userEvent.click(line);
+    expect(line).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByRole("button", {
+        name: `Thought for 12 seconds. ${ASK_COPY.steps_hide}`,
+      }),
+    ).toBe(line);
   });
 
-  it("draws no steps for a turn that has not been sent yet, or read nothing", () => {
+  it("draws no line for a turn not sent yet, and no caret when nothing was read", () => {
     show(exchange({ phase: "working", step: null, steps: [], answer: null }));
-    expect(screen.queryByText(ASK_COPY.steps.searching)).toBeNull();
+    expect(screen.queryByText(ASK_COPY.thinking)).toBeNull();
     cleanup();
-    show(exchange({ askId: "a-1" }));
-    expect(screen.queryByRole("button", { name: /Worked through/ })).toBeNull();
+    show(exchange({ askId: "a-1", thoughtMs: 2_000, steps: [] }));
+    expect(screen.getByText("Thought for 2 seconds")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Thought for/ })).toBeNull();
   });
 
   it("offers the AI sheet when the member has not answered it", async () => {

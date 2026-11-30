@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, ListChecks, X } from "lucide-react";
+import { ChevronDown, ListChecks, X } from "lucide-react";
+import { TickBox } from "@/components/ui/tick-box";
 import {
   subtaskProgress,
   useAddSubtask,
@@ -136,14 +137,9 @@ export function TaskSubtaskList({
                     { onError: fail("Couldn't update that subtask") },
                   )
                 }
-                className={cn(
-                  "flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors disabled:cursor-default",
-                  done
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-input hover:border-foreground/60",
-                )}
+                className="flex shrink-0 items-center justify-center rounded-[4px] disabled:cursor-default"
               >
-                {done ? <Check className="size-3" aria-hidden="true" /> : null}
+                <TickBox tick={done} />
               </button>
               <span
                 className={cn(

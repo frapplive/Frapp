@@ -73,7 +73,7 @@ describe("module page words (#6030)", () => {
     });
   });
 
-  it("names who in the contacts Group isn't told", () => {
+  it("names who holding the contacts role isn't told", () => {
     expect(rushContactsSkippedLine(["Ana"])).toBe(
       "Ana can't open recruitment, so isn't told.",
     );

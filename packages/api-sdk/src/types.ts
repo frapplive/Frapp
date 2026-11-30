@@ -2958,10 +2958,34 @@ export interface paths {
         put?: never;
         /**
          * Mark members who were there, after the fact
-         * @description Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark.
+         * @description Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark but the roll call's tick.
          */
         post: operations["AttendanceController_markByHand_v1"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/attendance/roll-call/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tick a member off in the roll call
+         * @description Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.
+         */
+        post: operations["AttendanceController_rollCallCheckIn_v1"];
+        /**
+         * Untick a member in the roll call
+         * @description Undoes a roll-call tick while check-in is open: the row goes and its points are offset in the ledger. 409 for any row a tick didn't make, one an officer has changed since, or once check-in has closed.
+         */
+        delete: operations["AttendanceController_undoRollCallCheckIn_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4489,10 +4513,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the chapter's groups with their members: manual ones, then pledge classes, class years and majors that have members */
+        /** List the chapter's pledge classes, class years and majors that have members, with their members */
         get: operations["ChapterGroupController_list_v1"];
         put?: never;
-        /** Make a group and, optionally, pick its members */
+        /** Gone (#6290): groups are made as roles now */
         post: operations["ChapterGroupController_create_v1"];
         delete?: never;
         options?: never;
@@ -4510,11 +4534,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a manual group; channel lists that named it lose the entry */
+        /** Gone (#6290): groups are made as roles now */
         delete: operations["ChapterGroupController_remove_v1"];
         options?: never;
         head?: never;
-        /** Rename a group, recolor it, or switch whether anyone can ping it. An automatic group's name can't change. */
+        /** Gone (#6290): groups are made as roles now */
         patch: operations["ChapterGroupController_update_v1"];
         trace?: never;
     };
@@ -4526,7 +4550,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set a manual group's whole member list */
+        /** Gone (#6290): groups are made as roles now */
         put: operations["ChapterGroupController_setMembers_v1"];
         post?: never;
         delete?: never;
@@ -4544,9 +4568,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Put one member in a manual group */
+        /** Gone (#6290): groups are made as roles now */
         post: operations["ChapterGroupController_addMember_v1"];
-        /** Take one member out of a manual group */
+        /** Gone (#6290): groups are made as roles now */
         delete: operations["ChapterGroupController_removeMember_v1"];
         options?: never;
         head?: never;
@@ -11295,6 +11319,11 @@ export interface components {
             excuse_reason: string | null;
             /** Format: uuid */
             marked_by: string | null;
+            /**
+             * Format: uuid
+             * @description The officer whose roll-call tick made this row, or null for a member's own check-in and every other mark. Only such a row can be unticked.
+             */
+            checked_in_by: string | null;
             /** Format: date-time */
             created_at: string;
         };
@@ -13419,11 +13448,22 @@ export interface components {
             default_new_member_role_id: string | null;
             /**
              * Format: uuid
-             * @description The recruitment contacts Group, told about each interest-form submission.
+             * @deprecated
+             * @description Retired with manual groups (#6293): always null. Phone builds already in stores read it; use `contacts_role_id`.
              */
             contacts_group_id: string | null;
-            /** @description Members of the contacts Group who lack `rush:view` and so are skipped. */
+            /**
+             * @deprecated
+             * @description Retired with `contacts_group_id` (#6293): always empty. Use `contacts_role_skipped`.
+             */
             contacts_group_skipped: components["schemas"]["RushSettingsSkippedMemberDto"][];
+            /**
+             * Format: uuid
+             * @description The recruitment contacts role: its members who hold `rush:view` are told about each interest-form submission, with `rush:manage` holders.
+             */
+            contacts_role_id: string | null;
+            /** @description Members holding the contacts role who lack `rush:view` and so are skipped. */
+            contacts_role_skipped: components["schemas"]["RushSettingsSkippedMemberDto"][];
             /**
              * Format: uuid
              * @description Where an interest-form submission’s candidate card is posted. Null posts none.
@@ -13438,8 +13478,17 @@ export interface components {
              * @description A role of this chapter that the caller could invite someone into; null goes back to the default.
              */
             new_member_role_id?: string | null;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @deprecated
+             * @description Retired with manual groups (#6293). Null is accepted and changes nothing, for phone builds already in stores; a group is refused with 410.
+             */
             contacts_group_id?: string | null;
+            /**
+             * Format: uuid
+             * @description A role of this chapter whose members are told about each sign-up; null for none. A role holding everything (`*`) can't be picked.
+             */
+            contacts_role_id?: string | null;
             /**
              * Format: uuid
              * @description A channel everyone who can read holds `rush:view`; null posts no card.
@@ -23398,6 +23447,66 @@ export interface operations {
             };
         };
     };
+    AttendanceController_rollCallCheckIn_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventAttendanceDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AttendanceController_undoRollCallCheckIn_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     AttendanceController_markAutoAbsent_v1: {
         parameters: {
             query?: never;
@@ -26782,6 +26891,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26804,7 +26920,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Never sent since #6293. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26844,6 +26968,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26878,6 +27009,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26909,6 +27047,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26939,6 +27084,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
+            };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

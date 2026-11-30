@@ -9671,7 +9671,7 @@
     },
     "/v1/events/{eventId}/attendance/by-hand": {
       "post": {
-        "description": "Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark.",
+        "description": "Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark but the roll call's tick.",
         "operationId": "AttendanceController_markByHand_v1",
         "parameters": [
           {
@@ -9721,6 +9721,107 @@
           }
         ],
         "summary": "Mark members who were there, after the fact",
+        "tags": [
+          "Attendance"
+        ]
+      }
+    },
+    "/v1/events/{eventId}/attendance/roll-call/{userId}": {
+      "post": {
+        "description": "Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.",
+        "operationId": "AttendanceController_rollCallCheckIn_v1",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventAttendanceDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tick a member off in the roll call",
+        "tags": [
+          "Attendance"
+        ]
+      },
+      "delete": {
+        "description": "Undoes a roll-call tick while check-in is open: the row goes and its points are offset in the ledger. 409 for any row a tick didn't make, one an officer has changed since, or once check-in has closed.",
+        "operationId": "AttendanceController_undoRollCallCheckIn_v1",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Untick a member in the roll call",
         "tags": [
           "Attendance"
         ]
@@ -14865,7 +14966,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the chapter's groups with their members: manual ones, then pledge classes, class years and majors that have members",
+        "summary": "List the chapter's pledge classes, class years and majors that have members, with their members",
         "tags": [
           "Groups"
         ]
@@ -14894,6 +14995,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -14910,7 +15014,7 @@
             "bearer": []
           }
         ],
-        "summary": "Make a group and, optionally, pick its members",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -14950,6 +15054,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -14966,7 +15073,7 @@
             "bearer": []
           }
         ],
-        "summary": "Rename a group, recolor it, or switch whether anyone can ping it. An automatic group's name can't change.",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -14985,7 +15092,10 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Never sent since #6293."
+          },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
           },
           "default": {
             "description": "Error",
@@ -15003,7 +15113,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete a manual group; channel lists that named it lose the entry",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -15043,6 +15153,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -15059,7 +15172,7 @@
             "bearer": []
           }
         ],
-        "summary": "Set a manual group's whole member list",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -15097,6 +15210,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -15113,7 +15229,7 @@
             "bearer": []
           }
         ],
-        "summary": "Put one member in a manual group",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -15149,6 +15265,9 @@
               }
             }
           },
+          "410": {
+            "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -15165,7 +15284,7 @@
             "bearer": []
           }
         ],
-        "summary": "Take one member out of a manual group",
+        "summary": "Gone (#6290): groups are made as roles now",
         "tags": [
           "Groups"
         ]
@@ -35606,6 +35725,12 @@
             "format": "uuid",
             "nullable": true
           },
+          "checked_in_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The officer whose roll-call tick made this row, or null for a member's own check-in and every other mark. Only such a row can be unticked."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -35619,6 +35744,7 @@
           "check_in_time",
           "excuse_reason",
           "marked_by",
+          "checked_in_by",
           "created_at"
         ]
       },
@@ -41450,10 +41576,25 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "The recruitment contacts Group, told about each interest-form submission."
+            "deprecated": true,
+            "description": "Retired with manual groups (#6293): always null. Phone builds already in stores read it; use `contacts_role_id`."
           },
           "contacts_group_skipped": {
-            "description": "Members of the contacts Group who lack `rush:view` and so are skipped.",
+            "deprecated": true,
+            "description": "Retired with `contacts_group_id` (#6293): always empty. Use `contacts_role_skipped`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushSettingsSkippedMemberDto"
+            }
+          },
+          "contacts_role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The recruitment contacts role: its members who hold `rush:view` are told about each interest-form submission, with `rush:manage` holders."
+          },
+          "contacts_role_skipped": {
+            "description": "Members holding the contacts role who lack `rush:view` and so are skipped.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RushSettingsSkippedMemberDto"
@@ -41473,6 +41614,8 @@
           "default_new_member_role_id",
           "contacts_group_id",
           "contacts_group_skipped",
+          "contacts_role_id",
+          "contacts_role_skipped",
           "card_channel_id"
         ]
       },
@@ -41498,7 +41641,15 @@
           "contacts_group_id": {
             "type": "string",
             "format": "uuid",
-            "nullable": true
+            "nullable": true,
+            "deprecated": true,
+            "description": "Retired with manual groups (#6293). Null is accepted and changes nothing, for phone builds already in stores; a group is refused with 410."
+          },
+          "contacts_role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "A role of this chapter whose members are told about each sign-up; null for none. A role holding everything (`*`) can't be picked."
           },
           "card_channel_id": {
             "type": "string",

@@ -170,9 +170,9 @@ const seed = () => ({
     // A direct message with the other member.
     ...channel('dm', { type: 'DM', member_ids: [ME, OTHER] }),
   ],
-  chapter_groups: twin({ name: 'Crew', kind: 'manual' }, GROUP),
+  chapter_groups: twin({ name: 'Crew', kind: 'pledge_class' }, GROUP),
   chapter_group_memberships: twin(
-    { group_id: GROUP, user_id: ME, kind: 'manual' },
+    { group_id: GROUP, user_id: ME, kind: 'pledge_class' },
     'membership',
   ),
   // The caller pinned the group's channel.
