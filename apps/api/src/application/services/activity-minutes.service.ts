@@ -101,22 +101,24 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  *   `EventService.activityReads`) that ended in the last
  *   `NEEDS_MINUTES_DAYS` days and whose name reads as a meeting
  *   (`minutesToWrite`), less those with minutes by anyone, a draft the
- *   caller can't read included (`MeetingService.eventIdsWithMinutes`), and
+ *   caller can't read included (`MeetingService.activityReads`), and
  *   those marked "No minutes" (`meeting_no_minutes`; the events are already
  *   the caller's, so the marks need no read rule of their own).
  * - **Drafts**: the caller's own unposted minutes they may still read
- *   (`MeetingService.ownDrafts`).
+ *   (`MeetingService.activityReads`).
  * - **Taking notes**: other officers' drafts the caller is a note-taker on,
  *   added or joined, by note-taking's own rule (`noteTakingRows`, which
  *   `MeetingNotesService.listForUser` applies too), on a server with AI on,
  *   where note-taking's routes exist.
  *
- * The meetings tables are read in one round trip
- * (`MeetingService.activityReads`, #6061 step 2), after To write's events,
- * which Activity reads with its other event lists: which of those have
- * minutes or are marked "No minutes", the caller's drafts with their facts,
- * and the caller's note-taker rows. Who may read which draft is still
- * `MeetingService`'s rule. The members table is read through its repository,
+ * Most of it is one round trip (`MeetingService.activityReads`, #6061
+ * step 2), after To write's events, which Activity reads with its other event
+ * lists: which of those have minutes or are marked "No minutes", the caller's
+ * drafts with their facts, and the caller's note-taker rows. Who may read
+ * which draft is still `MeetingService`'s rule, which reads the drafts'
+ * events when there are any. A recorder's name is read when someone else is
+ * recording, and Taking notes reads the drafts and the roster when the caller
+ * has note rows (`draftsVisibleTo`). The members table is read through its repository,
  * as this module does the chat ones, rather than importing its feature
  * module: an import would move that module's routes in the OpenAPI document.
  * The caller's module check is `ActivityService`'s: it asks only while the

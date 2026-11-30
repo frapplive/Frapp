@@ -1,8 +1,8 @@
 -- Activity's Minutes reads in one round trip (#6061 step 2, after
 -- `activity_event_reads`).
 --
--- `GET /v1/activity` read Minutes (#5949) as three to seven PostgREST
--- requests: which of the meetings that ended in To write's window have
+-- `GET /v1/activity` read Minutes (#5949) from the meetings tables in one to
+-- seven PostgREST requests, by role and by what the member had waiting: which of the meetings that ended in To write's window have
 -- minutes, which are marked "No minutes", the caller's own drafts, and, when
 -- there were drafts, which of them have a recording, which have notes and who
 -- is recording each right now; on a server with AI on, the caller's own
@@ -17,6 +17,12 @@
 -- read rule (`MeetingService.readable`) to the drafts before any of it is
 -- served. Service role only, and `security invoker`: it needs no privilege
 -- its caller lacks.
+--
+-- Each fact restates a repository read's rule, which the Minutes list still
+-- uses, and changes with it: `recorded` is `findRecordedIds`, `with_notes`
+-- `findWithNotesIds`, `live_recorders` `findLiveRecorders`
+-- (`SupabaseMeetingRepository`), and `notes` is
+-- `SupabaseMeetingNotesRepository.findByUser`.
 --
 -- Keys:
 --   with_minutes    a JSON array of the ids in `p_ended_event_ids` that have

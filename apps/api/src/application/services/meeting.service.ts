@@ -347,34 +347,52 @@ export class MeetingService {
     viewerId: string,
     rows: readonly Meeting[],
     known: ReadonlyMap<string, Event> = new Map(),
-    /** The drafts' facts, when they were read already (`activityReads`). */
-    draftFacts?: DraftFactReads,
+    options: {
+      /** The drafts' facts, when they were read already (`activityReads`). */
+      draftFacts?: DraftFactReads;
+      /**
+       * `false` reads no events for the series facts and serves them null:
+       * for a caller that draws none (Activity's Drafts, #6061 step 2).
+       */
+      series?: boolean;
+    } = {},
   ): Promise<Map<string, MeetingListFacts>> {
+    const series = options.series !== false;
     const events = new Map(known);
-    const unread = rows.flatMap((row) =>
-      row.event_id && !events.has(row.event_id) ? [row.event_id] : [],
-    );
-    for (const event of await this.visibleEvents(chapterId, viewerId, unread)) {
-      events.set(event.id, event);
-    }
-    const headIds = [...events.values()].flatMap((event) =>
-      event.parent_event_id && !events.has(event.parent_event_id)
-        ? [event.parent_event_id]
-        : [],
-    );
-    for (const head of await this.visibleEvents(chapterId, viewerId, headIds)) {
-      events.set(head.id, head);
+    if (series) {
+      const unread = rows.flatMap((row) =>
+        row.event_id && !events.has(row.event_id) ? [row.event_id] : [],
+      );
+      for (const event of await this.visibleEvents(
+        chapterId,
+        viewerId,
+        unread,
+      )) {
+        events.set(event.id, event);
+      }
+      const headIds = [...events.values()].flatMap((event) =>
+        event.parent_event_id && !events.has(event.parent_event_id)
+          ? [event.parent_event_id]
+          : [],
+      );
+      for (const head of await this.visibleEvents(
+        chapterId,
+        viewerId,
+        headIds,
+      )) {
+        events.set(head.id, head);
+      }
     }
     const drafts = rows.flatMap((row) =>
       row.status === 'draft' ? [row.id] : [],
     );
     const { recorded, withNotes, recorders } =
-      draftFacts ?? (await this.readDraftFacts(chapterId, drafts));
+      options.draftFacts ?? (await this.readDraftFacts(chapterId, drafts));
 
     const facts = new Map<string, MeetingListFacts>();
     for (const row of rows) {
       const event = row.event_id ? events.get(row.event_id) : undefined;
-      const seriesKey = event ? eventSeriesKey(event) : null;
+      const seriesKey = series && event ? eventSeriesKey(event) : null;
       const content = readMeetingContent(row.content);
       facts.set(row.id, {
         series_key: seriesKey,
@@ -454,8 +472,11 @@ export class MeetingService {
   }
 
   /**
-   * Activity's Minutes reads (#5949; one round trip since #6061 step 2,
-   * `IMeetingRepository.readActivityMinutes`):
+   * Activity's Minutes reads (#5949). The meetings tables are read in one
+   * round trip (#6061 step 2, `IMeetingRepository.readActivityMinutes`);
+   * deciding which drafts the viewer may still read then reads their events
+   * (`readableWithEvents`) when there are drafts. Their series facts are
+   * served null, since Activity draws none:
    *
    * - `withMinutes`: of `endedEventIds`, the events that already have
    *   minutes, posted or a draft, whoever started them. Activity's Write
@@ -465,7 +486,8 @@ export class MeetingService {
    *   never what they hold.
    * - `noMinutes`: of `endedEventIds`, those marked "No minutes".
    * - `drafts`: the viewer's own unposted minutes they may still read, newest
-   *   meeting first, at most `draftLimit`, with each one's list facts: a draft
+   *   meeting first, at most `draftLimit`, with each one's list facts (the
+   *   series ones null): a draft
    *   whose event no longer shows itself to its author is left out, as
    *   `readable` leaves it out of the Minutes list.
    * - `notes`: the viewer's own note-taker rows, when `notes` asks for them.
@@ -492,12 +514,17 @@ export class MeetingService {
       viewerId,
       read.drafts,
     );
+    // Activity draws a draft's state, never its series, so no event is read
+    // for it.
     const facts = await this.listFacts(chapterId, viewerId, rows, events, {
-      recorded: new Set(read.recorded),
-      withNotes: new Set(read.with_notes),
-      recorders: new Map(
-        read.live_recorders.map((row) => [row.meeting_id, row.user_id]),
-      ),
+      draftFacts: {
+        recorded: new Set(read.recorded),
+        withNotes: new Set(read.with_notes),
+        recorders: new Map(
+          read.live_recorders.map((row) => [row.meeting_id, row.user_id]),
+        ),
+      },
+      series: false,
     });
     return {
       withMinutes: new Set(read.with_minutes),

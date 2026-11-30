@@ -12,7 +12,10 @@ import type {
 } from '#domain/repositories/meeting.repository.interface';
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
-import type { Meeting } from '#domain/entities/meeting.entity';
+import {
+  LIVE_RECORDING_STALE_MS,
+  type Meeting,
+} from '#domain/entities/meeting.entity';
 import type { Event } from '#domain/entities/event.entity';
 import type { Member } from '#domain/entities/member.entity';
 import { MeetingService } from './meeting.service';
@@ -576,6 +579,120 @@ describe('MeetingService', () => {
       expect(repo.findRecordedIds).not.toHaveBeenCalled();
       expect(repo.findWithNotesIds).not.toHaveBeenCalled();
       expect(repo.findLiveRecorders).not.toHaveBeenCalled();
+    });
+
+    it('activityReads serves each key the one read returned: marks, facts and note rows', async () => {
+      const recorded = meeting({ id: 'mtg-recorded' });
+      const noted = meeting({ id: 'mtg-noted' });
+      const bare = meeting({ id: 'mtg-bare' });
+      const note = {
+        meeting_id: 'mtg-theirs',
+        chapter_id: CHAPTER,
+        user_id: SECRETARY,
+        notes: 'mine',
+        added_by: VP,
+        created_at: '2026-11-01T00:00:00.000Z',
+        updated_at: '2026-11-01T00:00:00.000Z',
+      };
+      repo.readActivityMinutes.mockResolvedValueOnce({
+        with_minutes: [CHAPTER_EVENT.id],
+        no_minutes: [EXEC_EVENT.id],
+        drafts: [recorded, noted, bare],
+        recorded: ['mtg-recorded'],
+        with_notes: ['mtg-noted'],
+        live_recorders: [],
+        notes: [note],
+      });
+
+      const reads = await service.activityReads(CHAPTER, SECRETARY, {
+        endedEventIds: [CHAPTER_EVENT.id, EXEC_EVENT.id],
+        draftLimit: 10,
+        notes: true,
+      });
+
+      expect([...reads.withMinutes]).toEqual([CHAPTER_EVENT.id]);
+      expect([...reads.noMinutes]).toEqual([EXEC_EVENT.id]);
+      expect(
+        reads.drafts.rows.map((row) => [
+          row.id,
+          reads.drafts.facts.get(row.id)?.started,
+          reads.drafts.facts.get(row.id)?.recorded,
+        ]),
+      ).toEqual([
+        ['mtg-recorded', true, true],
+        ['mtg-noted', true, false],
+        ['mtg-bare', false, false],
+      ]);
+      expect(reads.notes).toEqual([note]);
+    });
+
+    it('activityReads asks only for recordings heard from within the stale window', async () => {
+      rows.set('mtg-live', meeting({ id: 'mtg-live' }));
+      rows.set('mtg-stale', meeting({ id: 'mtg-stale' }));
+      liveRecorders.set('mtg-live', {
+        userId: VP,
+        seenAt: new Date().toISOString(),
+      });
+      // A phone that stopped beating a minute past the window is no longer
+      // recording.
+      liveRecorders.set('mtg-stale', {
+        userId: VP,
+        seenAt: new Date(
+          Date.now() - LIVE_RECORDING_STALE_MS - 60_000,
+        ).toISOString(),
+      });
+      const before = Date.now();
+
+      const reads = await service.activityReads(CHAPTER, SECRETARY, {
+        endedEventIds: [],
+        draftLimit: 10,
+        notes: false,
+      });
+
+      const { liveSince } = repo.readActivityMinutes.mock.calls[0][2];
+      expect(Date.parse(liveSince)).toBeGreaterThanOrEqual(
+        before - LIVE_RECORDING_STALE_MS,
+      );
+      expect(Date.parse(liveSince)).toBeLessThanOrEqual(
+        Date.now() - LIVE_RECORDING_STALE_MS,
+      );
+      expect(reads.drafts.facts.get('mtg-live')?.recording_by).toBe(VP);
+      expect(reads.drafts.facts.get('mtg-stale')?.recording_by).toBeNull();
+    });
+
+    it('activityReads reads no events for series facts Activity never draws', async () => {
+      // An editor reads every draft without asking about its event, and this
+      // one is an occurrence of a series whose first event isn't read.
+      events.set(
+        'evt-head',
+        event({ id: 'evt-head', recurrence_rule: 'WEEKLY' }),
+      );
+      events.set(
+        'evt-child',
+        event({ id: 'evt-child', parent_event_id: 'evt-head' }),
+      );
+      rows.set(
+        'mtg-child',
+        meeting({
+          id: 'mtg-child',
+          event_id: 'evt-child',
+          created_by: PRESIDENT,
+        }),
+      );
+      eventService.findVisibleByIds.mockClear();
+
+      const reads = await service.activityReads(CHAPTER, PRESIDENT, {
+        endedEventIds: [],
+        draftLimit: 10,
+        notes: false,
+      });
+
+      expect(reads.drafts.rows.map((row) => row.id)).toEqual(['mtg-child']);
+      expect(reads.drafts.facts.get('mtg-child')).toMatchObject({
+        series_key: null,
+        series_rule: null,
+      });
+      expect(eventService.findVisibleByIds).not.toHaveBeenCalled();
     });
   });
 

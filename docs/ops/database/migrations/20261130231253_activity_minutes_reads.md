@@ -5,7 +5,7 @@
      lives in ../promotion.md and ../../db-rollback-playbook.md; link to it,
      don't copy it. -->
 
-Adds `activity_minutes_reads`, one function that returns what Activity's Minutes section reads: which of the meetings that ended in To write's window have minutes or are marked "No minutes", the member's own drafts with whether each was recorded, has notes or is being recorded now, and the member's own note-taker rows. They were three to seven requests and are now one (#6061 step 2, after [`activity_event_reads`](20261129193915_activity_event_reads.md)).
+Adds `activity_minutes_reads`, one function that returns most of what Activity's Minutes section reads from the meetings tables: which of the meetings that ended in To write's window have minutes or are marked "No minutes", the member's own drafts with whether each was recorded, has notes or is being recorded now, and the member's own note-taker rows. Those were one to seven requests, by role and by what the member has waiting, and are now one (#6061 step 2, after [`activity_event_reads`](20261129193915_activity_event_reads.md)). The API still reads the drafts' events to apply the minutes read rule, and Taking notes still reads the chapter's drafts when the member has note rows.
 
 ## Promotion
 

@@ -109,19 +109,25 @@ export interface IMeetingRepository {
    * Of `meetingIds`, the minutes a recording was used for: a recording row
    * that hasn't failed. A recording that went to posted minutes leaves its
    * transcript on them; this covers drafts, whose recording is its own row.
+   * Restated in SQL by `activity_minutes_reads` (`recorded`), and changes
+   * with it.
    */
   findRecordedIds(
     chapterId: string,
     meetingIds: readonly string[],
   ): Promise<Set<string>>;
-  /** Of `meetingIds`, the minutes someone has written notes on. */
+  /**
+   * Of `meetingIds`, the minutes someone has written notes on. Restated in
+   * SQL by `activity_minutes_reads` (`with_notes`), and changes with it.
+   */
   findWithNotesIds(
     chapterId: string,
     meetingIds: readonly string[],
   ): Promise<Set<string>>;
   /**
    * Who is recording each of `meetingIds` right now, by meeting id: rows
-   * seen at or after `seenSince`.
+   * seen at or after `seenSince`. Restated in SQL by `activity_minutes_reads`
+   * (`live_recorders`), and changes with it.
    */
   findLiveRecorders(
     chapterId: string,
