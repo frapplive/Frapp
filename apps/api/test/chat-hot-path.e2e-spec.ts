@@ -242,7 +242,7 @@ describe('Chat hot path (e2e)', () => {
   };
   const activationServiceMock = { record: jest.fn() };
   const chatNotificationPrefsMock = {
-    findChannelPreferencesForUser: jest.fn(),
+    findPreferencesForUser: jest.fn(),
     upsertChannelLevel: jest.fn(),
   };
   const channelCacheMock = {
@@ -342,9 +342,7 @@ describe('Chat hot path (e2e)', () => {
     attachmentRepoMock.findByMessage.mockResolvedValue([]);
     readReceiptRepoMock.getUnreadCounts.mockResolvedValue([]);
     readReceiptRepoMock.findHiddenChannelIds.mockResolvedValue(new Set());
-    chatNotificationPrefsMock.findChannelPreferencesForUser.mockResolvedValue(
-      [],
-    );
+    chatNotificationPrefsMock.findPreferencesForUser.mockResolvedValue([]);
     activationServiceMock.record.mockResolvedValue(true);
     notificationServiceMock.notifyUser.mockResolvedValue(undefined);
     notificationServiceMock.notifyChapter.mockResolvedValue(undefined);

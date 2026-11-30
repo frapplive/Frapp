@@ -519,16 +519,58 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
    * pinned on both — a `chapter_id` filter dropped from one would not be caught
    * by the other's test.
    */
-  it('findChannelPreferencesForUser binds chapter_id too', async () => {
+  it('findPreferencesForUser binds chapter_id too', async () => {
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findChannelPreferencesForUser(USER_SHARED, CHAPTER_B),
+      repo.findPreferencesForUser(USER_SHARED, CHAPTER_B),
     );
 
     expect(idsOf(rows)).toEqual([PREF_B]);
   });
 
   /**
-   * The kind arm's read (#500). Same reasoning as the channel read above: a
+   * The mute UI resolves a channel's level from all three scopes (#500,
+   * #3840), so this one read must not filter on `scope` (#5755): a kind
+   * override or a chapter-wide level it dropped would show channels louder
+   * than the member set them.
+   */
+  it('findPreferencesForUser returns every scope the caller holds', async () => {
+    const base = seed().chat_notification_preferences;
+    const extra = (scope: 'kind' | 'chapter', n: string) => {
+      const columns = {
+        user_id: USER_SHARED,
+        scope,
+        scope_id: null,
+        scope_kind: scope === 'kind' ? 'text' : null,
+        level: 'mentions',
+        updated_at: '2026-01-01T00:00:00.000Z',
+      };
+      return [
+        inA({ id: `0a000000-0000-4000-8000-00000000030${n}`, ...columns }),
+        inB({ id: `0b000000-0000-4000-8000-00000000030${n}`, ...columns }),
+      ];
+    };
+    const all = createTenantHarness({
+      tables: {
+        chat_notification_preferences: [
+          ...base,
+          ...extra('kind', '1'),
+          ...extra('chapter', '2'),
+        ],
+      },
+    });
+    const rows = await new SupabaseChatNotificationPreferenceRepository(
+      all.client,
+    ).findPreferencesForUser(USER_SHARED, CHAPTER_B);
+
+    expect(rows.map((row) => row.scope).sort()).toEqual([
+      'channel',
+      'chapter',
+      'kind',
+    ]);
+  });
+
+  /**
+   * The kind arm's read (#500). Same reasoning as the mute UI's read above: a
    * `chapter_id` filter dropped from this one would be caught by neither of
    * the other two tests.
    */
@@ -539,8 +581,9 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
 
     // The seed holds only channel-scoped rows, so the scope filter must
     // exclude both of them — an assertion that would fail if this method
-    // stopped filtering on `scope`, which is what keeps the two UI reads from
-    // reporting each other's rows.
+    // stopped filtering on `scope`, which is what keeps the per-kind settings
+    // UI from reporting channel rows as kind overrides. (The mute UI's read,
+    // `findPreferencesForUser`, returns every scope on purpose.)
     expect(rows).toEqual([]);
   });
 
@@ -623,7 +666,7 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
    *
    * `findForUsers` swallows: a failed preference lookup must not stop the
    * worker deciding a push at all, and a missed mute beats a dropped
-   * notification. `findChannelPreferencesForUser` throws: there the array IS
+   * notification. `findPreferencesForUser` throws: there the array IS
    * the answer, so an empty list on a database error would render every channel
    * as unmuted — indistinguishable from the user having muted nothing, and the
    * UI would silently misreport their own settings back to them.
@@ -633,14 +676,14 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
     const failure = { data: null, error: { message: 'boom' } };
     // Chainable AND thenable, so the same failure lands whatever the builder
     // depth or call order. That generality is the point: an earlier fixed-depth
-    // mock terminated after exactly three `.eq()` calls, so
-    // `findChannelPreferencesForUser` (which makes exactly three) saw the error
+    // mock terminated after exactly three `.eq()` calls, so the UI read of
+    // the time (which made exactly three) saw the error
     // while a method with any other builder shape sailed past it, awaited a
     // plain object, read `error` as `undefined`, and returned through the happy
     // path — leaving the assertion on it vacuous.
     //
     // The two methods asserted below have different chain shapes —
-    // `findChannelPreferencesForUser` is `select` + three `eq`,
+    // `findPreferencesForUser` is `select` + two `eq`,
     // `findForUsers` is `select` + `in` + `eq` + `order` + `range` — so a
     // depth-sensitive stub would silently stop testing one of them.
     const chain: Record<string, unknown> = {
@@ -660,7 +703,7 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
     );
 
     await expect(
-      failingRepo.findChannelPreferencesForUser(USER_SHARED, CHAPTER_B),
+      failingRepo.findPreferencesForUser(USER_SHARED, CHAPTER_B),
     ).rejects.toBeDefined();
 
     // The other half of the same contract, which this test asserted only in

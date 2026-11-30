@@ -225,7 +225,7 @@ export async function createChatServiceFixture() {
   };
 
   const mockChatNotificationPrefs = {
-    findChannelPreferencesForUser: jest.fn().mockResolvedValue([]),
+    findPreferencesForUser: jest.fn().mockResolvedValue([]),
     upsertChannelLevel: jest.fn(),
     findKindPreferencesForUser: jest.fn().mockResolvedValue([]),
     upsertKindLevel: jest.fn(),

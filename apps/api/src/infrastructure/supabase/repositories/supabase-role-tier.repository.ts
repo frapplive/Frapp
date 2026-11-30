@@ -4,6 +4,7 @@ import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
 import { RoleTier } from '#domain/entities/role.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
 import {
   PG_CHECK_VIOLATION,
   PG_FOREIGN_KEY_VIOLATION,
@@ -18,7 +19,14 @@ export class SupabaseRoleTierRepository implements IRoleTierRepository {
     private readonly supabase: FrappSupabaseClient,
   ) {}
 
-  async findByChapter(chapterId: string): Promise<RoleTier[]> {
+  /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
+  findByChapter(chapterId: string): Promise<RoleTier[]> {
+    return readOnceShared(`role_tiers:chapter:${chapterId}`, () =>
+      this.findByChapterQuery(chapterId),
+    );
+  }
+
+  private async findByChapterQuery(chapterId: string): Promise<RoleTier[]> {
     const { data, error } = await this.supabase
       .from('role_tiers')
       .select('*')
