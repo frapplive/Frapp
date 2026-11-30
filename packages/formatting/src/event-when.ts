@@ -3,12 +3,16 @@ import {
   EVENT_TENTATIVE_LABEL,
   EVENT_TIME_TBD_LABEL,
   eventDaySpan,
+  checkInWindowBounds,
   eventLastDay,
+  eventTakesAttendance,
   eventTiming,
   type EventTimingFields,
 } from "@repo/validation";
 import { parseBareDateLocalNoon } from "./bare-date";
 import { dayDelta } from "./calendar-days";
+import { parseInstant } from "./instant";
+import { formatTimeOfDay } from "./locale";
 import {
   formatDay,
   formatDayTimeRange,
@@ -34,6 +38,8 @@ import {
 export interface EventWhenFields extends EventTimingFields {
   start_time?: unknown;
   end_time?: unknown;
+  /** How early check-in opens; only the window's bounds read it. */
+  check_in_opens_minutes?: unknown;
 }
 
 function dayOf(value: string | null | undefined): Date | null {
@@ -105,10 +111,7 @@ export function allDayCheckInWords(
   );
   const opens =
     window.opensAt && window.opensAt.getTime() <= firstStart.getTime()
-      ? relativeDay(first, now).replace(
-          /^(Today|Tomorrow|Yesterday)\b/,
-          (word) => word.toLowerCase(),
-        )
+      ? midLineDay(first, now)
       : null;
   return {
     opens,
@@ -185,6 +188,70 @@ export function formatEventRowTime(
     return `${EVENT_ALL_DAY_LABEL} · ${daySpan(first, last, now)}`;
   }
   return eventDatedWord(event);
+}
+
+/** Until when an event that started earlier is carried onto today. */
+function carriedUntil(event: EventWhenFields, end: Date): number {
+  if (!eventTakesAttendance(event)) return end.getTime();
+  const start = parseInstant(event.start_time) ?? end;
+  return checkInWindowBounds(
+    start,
+    end,
+    event.check_in_opens_minutes,
+  ).closesAt.getTime();
+}
+
+/**
+ * Whether a timed event began before `now`'s local midnight and is still on
+ * at `now`, or still takes check-ins (the grace after its end, #5879): a
+ * late meeting or an overnight event past midnight. The day lists list it
+ * under today too, where its check-in is, as well as on the day it started:
+ * Google Calendar and Apple Calendar list an event that runs past midnight
+ * on each day it touches. Never an all-day or time-TBD event, which sits on
+ * its own days, nor one with no readable end.
+ */
+export function eventRunsIntoToday(event: EventWhenFields, now: Date): boolean {
+  if (eventTiming(event) !== "timed") return false;
+  const start = parseInstant(event.start_time);
+  const end = parseInstant(event.end_time);
+  if (!start || !end) return false;
+  return dayDelta(now, start) < 0 && carriedUntil(event, end) >= now.getTime();
+}
+
+const RELATIVE_WORDS = new Set(["Today", "Tomorrow", "Yesterday"]);
+
+/** "yesterday" and "tomorrow" mid-line; a weekday or date as it is. */
+function midLineDay(at: Date, now: Date): string {
+  const word = relativeDay(at, now);
+  return RELATIVE_WORDS.has(word) ? word.toLowerCase() : word;
+}
+
+/** "1:00 AM" today, otherwise "tomorrow at 1:00 AM". */
+function clockFromToday(at: Date, now: Date): string {
+  return dayDelta(now, at) === 0
+    ? formatTimeOfDay(at)
+    : `${midLineDay(at, now)} at ${formatTimeOfDay(at)}`;
+}
+
+/**
+ * The row's time for an event {@link eventRunsIntoToday} lists under today:
+ * when it began and when it lets out, "Started yesterday · until 1:00 AM"
+ * ("until tomorrow at 1:00 AM" past today), or "Started yesterday · ended
+ * yesterday at 11:55 PM" in its check-in's grace. Null for any other event,
+ * which reads {@link formatEventRowTime}.
+ */
+export function formatContinuingRowTime(
+  event: EventWhenFields,
+  now: Date,
+): string | null {
+  if (!eventRunsIntoToday(event, now)) return null;
+  const start = parseInstant(event.start_time)!;
+  const end = parseInstant(event.end_time)!;
+  const close =
+    end.getTime() > now.getTime()
+      ? `until ${clockFromToday(end, now)}`
+      : `ended ${clockFromToday(end, now)}`;
+  return `Started ${midLineDay(start, now)} · ${close}`;
 }
 
 /**

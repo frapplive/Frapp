@@ -45,6 +45,11 @@ on:
         type: choice
         options: [release, point]
         default: release
+      platforms:
+        description: "Which computers: all, or one OS on its own (mac ships while the Windows certificate is pending)"
+        type: choice
+        options: [all, mac, windows]
+        default: all
       channel:
         description: "point only: the channel to move (latest is everyone)"
         type: choice
@@ -128,7 +133,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        # One OS on its own when the run names it: its job needs only its own
+        # signing secrets, so the Mac app does not wait on the Windows ones.
+        os: ${{ fromJSON(inputs.platforms == 'mac' && '["macos-latest"]' || inputs.platforms == 'windows' && '["windows-latest"]' || '["macos-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     environment:
       name: automation
@@ -371,7 +378,8 @@ jobs:
           DESKTOP_RELEASE_DIR: ${{ runner.temp }}/desktop-release
           CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
           CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
-        run: node scripts/ci/desktop-publish.mjs release
+          PLATFORMS: ${{ inputs.platforms }}
+        run: node scripts/ci/desktop-publish.mjs release --platforms "$PLATFORMS"
 
   point:
     name: point ${{ inputs.channel }} at ${{ inputs.version }}
@@ -397,6 +405,7 @@ jobs:
           CHANNEL: ${{ inputs.channel }}
           VERSION: ${{ inputs.version }}
           PERCENT: ${{ inputs.percent }}
+          PLATFORMS: ${{ inputs.platforms }}
           CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
           CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
-        run: node scripts/ci/desktop-publish.mjs point --channel "$CHANNEL" --version "$VERSION" --percent "$PERCENT"
+        run: node scripts/ci/desktop-publish.mjs point --channel "$CHANNEL" --version "$VERSION" --percent "$PERCENT" --platforms "$PLATFORMS"

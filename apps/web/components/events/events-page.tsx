@@ -135,6 +135,8 @@ import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
 import {
   allDayCheckInWords,
   formatDayHeading,
+  eventRunsIntoToday,
+  formatContinuingRowTime,
   formatEventRowTime,
   formatRelativeDayTime,
   localIsoDate,
@@ -487,6 +489,9 @@ function AddressedEventsPage() {
   const todayStart = startOfDay(new Date(nowTick));
   const todayKey = localIsoDate(todayStart);
   const anchor = (anchorKey ? dateOfKey(anchorKey) : null) ?? todayStart;
+  // A timed event that started before today and is still on is listed under
+  // Today too, where its check-in is (#5879), while the agenda starts today.
+  const carriesToToday = anchorKey === null || anchorKey === todayKey;
   const calendarBirthdays = useCalendarBirthdays(anchor);
   // The colour key's kinds switched off, remembered per user on this
   // browser (#5560); `null` until read or never set, which hides Tasks
@@ -621,7 +626,12 @@ function AddressedEventsPage() {
       // hidden under "past": it may still be ahead, and hiding it everywhere
       // would lose the row rather than mis-sort it.
       if (start === null) return timeFilter === "upcoming";
-      if (timeFilter === "upcoming") return start >= anchorMs;
+      if (timeFilter === "upcoming") {
+        return (
+          start >= anchorMs ||
+          (carriesToToday && eventRunsIntoToday(event, new Date(now)))
+        );
+      }
       return start < Math.min(now, dayAfterAnchorMs);
     });
     const direction = timeFilter === "past" ? -1 : 1;
@@ -632,7 +642,14 @@ function AddressedEventsPage() {
       if (bStart === null) return -1;
       return (aStart - bStart) * direction;
     });
-  }, [calendarEvents, timeFilter, nowTick, anchorMs, dayAfterAnchorMs]);
+  }, [
+    calendarEvents,
+    timeFilter,
+    nowTick,
+    anchorMs,
+    dayAfterAnchorMs,
+    carriesToToday,
+  ]);
 
   // One row per repeating series, its next meeting (#3707); meetings that
   // already happened stay rows of their own.
@@ -649,6 +666,9 @@ function AddressedEventsPage() {
         startOf: (event: EventRow) => event.start_time,
         daysOf: datedEventDays,
         keyOf: eventIdOf,
+        carryToAnchor: carriesToToday
+          ? (event: EventRow) => eventRunsIntoToday(event, new Date(nowTick))
+          : undefined,
         anchor,
         direction: timeFilter === "past" ? -1 : 1,
         spanDays,
@@ -665,6 +685,7 @@ function AddressedEventsPage() {
       agendaItems,
       anchorKey,
       todayKey,
+      nowTick,
       timeFilter,
       spanDays,
       hiddenKinds,
@@ -691,8 +712,13 @@ function AddressedEventsPage() {
         agendaItems,
         hiddenKinds,
         datedEventDays,
+        {
+          todayKey,
+          carries: (event: EventRow) =>
+            eventRunsIntoToday(event, new Date(nowTick)),
+        },
       ),
-    [calendarEvents, agendaItems, hiddenKinds],
+    [calendarEvents, agendaItems, hiddenKinds, todayKey, nowTick],
   );
 
   /*
@@ -1162,7 +1188,7 @@ function AddressedEventsPage() {
     setDetailSheetOpen(true);
   }
 
-  function renderEventRow(entry: Entry): ReactNode {
+  function renderEventRow(entry: Entry, continuing = false): ReactNode {
     const { event, series } = entry;
     const eventId = eventIdOf(event);
     const eventName = String(event.name ?? "Untitled event");
@@ -1182,7 +1208,11 @@ function AddressedEventsPage() {
     // its days ("All day · December 1 – December 4"), never its midnights (#6098).
     const shape = eventTimingFieldsOf(event);
     const takesAttendance = eventTakesAttendance(shape);
-    const time = formatEventRowTime(event, nowDate);
+    // Carried onto Today from the day it started (#5879): since when, and
+    // until when.
+    const time =
+      (continuing ? formatContinuingRowTime(event, nowDate) : null) ??
+      formatEventRowTime(event, nowDate);
     // Said on the row while it lasts, as the phone's row says it, so a member
     // walking in sees where to check in without opening the event. Never on
     // an event that takes no attendance.
@@ -1319,7 +1349,9 @@ function AddressedEventsPage() {
   }
 
   function renderAgendaRow(row: AgendaRow<EventRow>): ReactNode {
-    if (row.kind === "events") return renderEventRow(row.entry);
+    if (row.kind === "events") {
+      return renderEventRow(row.entry, row.continuing);
+    }
     return (
       <li key={row.key} className="flex items-center gap-1">
         <div className="min-w-0 flex-1">

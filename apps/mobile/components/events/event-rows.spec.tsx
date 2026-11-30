@@ -30,7 +30,10 @@ const BASE: EventRow = {
   timing: "timed",
 };
 
-function renderRow(event: EventRow): ReactTestRenderer {
+function renderRow(
+  event: EventRow,
+  { now = NOW, continuing = false }: { now?: Date; continuing?: boolean } = {},
+): ReactTestRenderer {
   let tree!: ReactTestRenderer;
   act(() => {
     tree = create(
@@ -38,7 +41,8 @@ function renderRow(event: EventRow): ReactTestRenderer {
         <EventRowFlat
           event={event}
           cadence={null}
-          now={NOW}
+          now={now}
+          continuing={continuing}
           isFirst
           onPress={() => undefined}
         />
@@ -47,6 +51,31 @@ function renderRow(event: EventRow): ReactTestRenderer {
   });
   return tree;
 }
+
+describe("an event listed under today while it runs past midnight (#5879)", () => {
+  // 12:02 AM; the event began at 11:57 PM and runs to 12:57.
+  const justAfterMidnight = new Date(2026, 10, 6, 0, 2);
+  const overnight = {
+    ...BASE,
+    start_time: new Date(2026, 10, 5, 23, 57).toISOString(),
+    end_time: new Date(2026, 10, 6, 0, 57).toISOString(),
+  };
+
+  it("says since when and until when, as web's row does", () => {
+    const tree = renderRow(overnight, {
+      now: justAfterMidnight,
+      continuing: true,
+    });
+    expect(screenText(tree)).toContain("Started yesterday · until 12:57 AM");
+    act(() => tree.unmount());
+  });
+
+  it("reads its plain times on the day it started", () => {
+    const tree = renderRow(overnight, { now: justAfterMidnight });
+    expect(screenText(tree)).not.toContain("Started");
+    act(() => tree.unmount());
+  });
+});
 
 describe("an event's row under its day (#6098)", () => {
   it("says an all-day event is all day, never its stored midnight", () => {

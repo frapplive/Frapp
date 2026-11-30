@@ -9,8 +9,9 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * A screen with nothing in it yet, said by what will be there (#5574, Paul's
  * "Design for a little info and a lot"): the place's glyph on a tile in its
  * hue, what will show up, and the one action that starts it. Messages,
- * Notifications and Search draw it where their first row would go, in place
- * of the one grey sentence each drew on black.
+ * Notifications, Search and Documents opened on Minutes (#6281) draw it where
+ * their first row would go, in place of the one grey sentence each drew on
+ * black.
  *
  * It is a page element, not a card: `rulebook.md` § States keeps the card for
  * errors (`state-block.tsx` `ErrorState`), and an empty screen keeps its real

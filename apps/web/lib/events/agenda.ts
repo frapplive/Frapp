@@ -37,7 +37,17 @@ export function datedEventDays(event: unknown): string[] | null {
 
 /** One row of a day, by kind. */
 export type AgendaRow<E> =
-  | { kind: "events"; key: string; entry: EventListEntry<E> }
+  | {
+      kind: "events";
+      key: string;
+      entry: EventListEntry<E>;
+      /**
+       * Listed under the anchor as well as the earlier day it started on,
+       * because it is still on (`carryToAnchor`, #5879): its row says when
+       * it started.
+       */
+      continuing?: boolean;
+    }
   | { kind: "tasks"; key: string; task: CalendarTask }
   | { kind: "birthdays"; key: string; birthday: CalendarBirthday };
 
@@ -102,6 +112,14 @@ export interface AgendaInput<E> {
    */
   daysOf?: (event: E) => readonly string[] | null;
   keyOf: (event: E) => string;
+  /**
+   * A timed event that started before the anchor but is still on (#5879):
+   * listed under the anchor too, ahead of the day's other timed events,
+   * since it began first, as well as on the day it started (which only All
+   * shows). Forward only. Without it an event running past midnight leaves
+   * the list just as its check-in is open.
+   */
+  carryToAnchor?: (event: E) => boolean;
   /** Local midnight of the day the agenda starts on. */
   anchor: Date;
   /** Forward from the anchor (Upcoming, All), or back from it (Past). */
@@ -165,10 +183,19 @@ export function buildAgenda<E>(input: AgendaInput<E>): Agenda<E> {
   for (const entry of input.entries) {
     const days = input.daysOf?.(entry.event) ?? null;
     const start = days ? null : parseInstant(input.startOf(entry.event));
-    const keys = days ?? [start ? localIsoDate(start) : UNDATED_KEY];
+    const startKey = start ? localIsoDate(start) : UNDATED_KEY;
+    const continuing =
+      forward &&
+      start !== null &&
+      startKey < anchorKey &&
+      Boolean(input.carryToAnchor?.(entry.event));
+    const keys = days ?? (continuing ? [startKey, anchorKey] : [startKey]);
     const rowKey = `event:${input.keyOf(entry.event)}`;
     for (const key of keys) {
-      const row: AgendaRow<E> = { kind: "events", key: rowKey, entry };
+      const row: AgendaRow<E> =
+        continuing && key === anchorKey
+          ? { kind: "events", key: rowKey, entry, continuing }
+          : { kind: "events", key: rowKey, entry };
       if (days) datedRows.add(row);
       bucketOf(key).events.push(row);
       eventKeysByDay.set(key, [...(eventKeysByDay.get(key) ?? []), rowKey]);
@@ -321,6 +348,11 @@ export function kindsByDay<E>(
   items: readonly CalendarItem[],
   hidden: ReadonlySet<CalendarKind>,
   daysOf?: (event: E) => readonly string[] | null,
+  /**
+   * Today's key and the events listed there too while they run on from an
+   * earlier day (#5879), so today's dot agrees with the agenda.
+   */
+  carry?: { todayKey: string; carries: (event: E) => boolean },
 ): Map<string, Set<CalendarKind>> {
   const map = new Map<string, Set<CalendarKind>>();
   const add = (key: string, kind: CalendarKind) => {
@@ -337,6 +369,7 @@ export function kindsByDay<E>(
     }
     const start = parseInstant(startOf(event));
     if (start) add(localIsoDate(start), "events");
+    if (carry?.carries(event)) add(carry.todayKey, "events");
   }
   for (const item of items) add(item.day, calendarKindOf(item));
   return map;
