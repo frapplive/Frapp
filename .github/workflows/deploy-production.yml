@@ -628,6 +628,7 @@ jobs:
 
       - name: Publish the wrapper once the deploy succeeds
         env:
+          SHA: ${{ needs.validate.outputs.sha }}
           TREE: shipped
           DESKTOP_BUCKET: frapp-live-downloads
           CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}

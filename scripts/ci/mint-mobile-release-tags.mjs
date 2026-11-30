@@ -30,20 +30,12 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
 import { parseRegistry } from "./lib/shipped-builds-registry.mjs";
+import { compareVersions } from "./lib/versions.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 export const TAG_PREFIX = "mobile-v";
 const PLATFORM_NAMES = { ios: "iOS", android: "Android" };
 const VERSION_RE = /^\d+\.\d+\.\d+$/;
-
-function compareVersions(a, b) {
-  const pa = a.split(".").map(Number);
-  const pb = b.split(".").map(Number);
-  for (let i = 0; i < 3; i += 1) {
-    if (pa[i] !== pb[i]) return pa[i] - pb[i];
-  }
-  return 0;
-}
 
 /**
  * One entry per store version, oldest first: its tag, the commit the tag goes

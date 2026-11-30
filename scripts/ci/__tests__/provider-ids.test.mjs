@@ -250,6 +250,7 @@ describe("every consumer reads the ids step of its own job", () => {
     ["_deploy.yml/deploy", "${{ inputs.environment }}"],
     ["deploy-staging.yml/prune-vercel-staging", "staging"],
     ["deploy-production.yml/desktop", "production"],
+    ["desktop-release.yml/plan", "staging"],
     ["desktop-release.yml/point", "${{ inputs.environment }}"],
     ["desktop-release.yml/publish", "${{ needs.plan.outputs.publish }}"],
     ["production-guardrails.yml/guardrails", "production"],

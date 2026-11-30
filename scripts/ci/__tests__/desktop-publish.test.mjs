@@ -14,9 +14,12 @@ import {
   feedFiles,
   feedVersion,
   feedsFor,
+  heldWrapper,
+  offeredWrapper,
   parseArgs,
   platformsFound,
   point,
+  readObject,
   release,
   releasePlan,
   withStaging,
@@ -56,19 +59,25 @@ const read = (file) => {
   return file.endsWith("latest-mac.yml") ? MAC_FEED : WIN_FEED;
 };
 
-/** A bucket in memory behind the gcloud calls the script makes. */
+/**
+ * A bucket in memory behind the gcloud calls the script makes. An upload
+ * stores what it sent: a release folder's file through `read`, a temporary
+ * file as it is on disk at that moment.
+ */
 function fakeBucket(objects) {
   const calls = [];
   const gcloud = async (args) => {
     calls.push(args);
+    const key = (url) => url.replace(/^gs:\/\/b\//, "");
     if (args[0] === "cat") {
-      const key = args[1].replace(/^gs:\/\/b\//, "");
-      if (!(key in objects)) throw Object.assign(new Error("Command failed"), { stderr: "ERROR: One or more URLs matched no objects." });
-      return objects[key];
+      if (!(key(args[1]) in objects)) throw Object.assign(new Error("Command failed"), { stderr: "ERROR: One or more URLs matched no objects." });
+      return objects[key(args[1])];
     }
+    if (args[0] === "cp") objects[key(args[2])] = args[1].startsWith("/out/") ? read(args[1]) : readFileSync(args[1], "utf8");
+    if (args[0] === "rm") delete objects[key(args[1])];
     return "";
   };
-  return { calls, gcloud, copies: () => calls.filter((args) => args[0] === "cp").map((args) => args[2]) };
+  return { calls, gcloud, objects, copies: () => calls.filter((args) => args[0] === "cp").map((args) => args[2]) };
 }
 
 test("a feed's version and files are read from its own lines", () => {
@@ -209,22 +218,14 @@ test("Windows can join a version the Mac app already shipped from the same build
     "gs://b/desktop/feeds/0.2.0/wrapper.json",
     "gs://b/desktop/beta.yml",
   ]);
+  assert.equal(bucket.objects["desktop/beta.yml"], WIN_FEED);
 });
 
 test("point for one OS moves only that OS's feed", async () => {
-  const cats = [];
-  const written = [];
-  const gcloud = async (args) => {
-    if (args[0] === "cat") {
-      cats.push(args[1]);
-      return MAC_FEED;
-    }
-    written.push(args[2]);
-    return "";
-  };
-  await point({ bucket: "b", channel: "latest", version: "0.2.0", staging: null, platforms: "mac", gcloud, log: () => {} });
-  assert.deepEqual(cats, ["gs://b/desktop/feeds/0.2.0/latest-mac.yml"]);
-  assert.deepEqual(written, ["gs://b/desktop/latest-mac.yml"]);
+  const bucket = fakeBucket({ "desktop/feeds/0.2.0/latest-mac.yml": MAC_FEED, "desktop/feeds/0.2.0/latest.yml": WIN_FEED });
+  await point({ bucket: "b", channel: "latest", version: "0.2.0", staging: null, platforms: "mac", gcloud: bucket.gcloud, log: () => {} });
+  assert.ok(!bucket.calls.some((args) => args[1].includes("latest.yml") && !args[1].includes("mac")));
+  assert.deepEqual(bucket.copies(), ["gs://b/desktop/latest-mac.yml"]);
 });
 
 // A version is live once a channel names it: installs may hold its
@@ -259,11 +260,17 @@ test("release writes over what a dead run left of a version no channel offers", 
 });
 
 // A retried automatic run whose first attempt moved beta and died before
-// latest: same build, so only latest moves and nothing is uploaded again.
+// latest: same wrapper, so only latest moves and nothing is uploaded again.
+// The retry signed again, so its own feeds carry other checksums: latest
+// gets the kept feed, which matches the files the bucket holds.
 test("a retried run of the same build moves only the channels it hadn't", async () => {
+  const KEPT_WIN = WIN_FEED.replace("sha512: ", "sha512: first-run-");
+  const KEPT_MAC = MAC_FEED.replace("sha512: ", "sha512: first-run-");
   const bucket = fakeBucket({
-    "desktop/beta.yml": WIN_FEED,
-    "desktop/beta-mac.yml": MAC_FEED,
+    "desktop/beta.yml": KEPT_WIN,
+    "desktop/beta-mac.yml": KEPT_MAC,
+    "desktop/feeds/0.2.0/latest.yml": KEPT_WIN,
+    "desktop/feeds/0.2.0/latest-mac.yml": KEPT_MAC,
     "desktop/feeds/0.2.0/wrapper.json": JSON.stringify(RECORD),
   });
   const result = await release({
@@ -277,6 +284,8 @@ test("a retried run of the same build moves only the channels it hadn't", async 
   });
   assert.deepEqual(result.released, ["latest.yml", "latest-mac.yml"]);
   assert.deepEqual(bucket.copies(), ["gs://b/desktop/latest.yml", "gs://b/desktop/latest-mac.yml"]);
+  assert.equal(bucket.objects["desktop/latest.yml"], KEPT_WIN);
+  assert.equal(bucket.objects["desktop/latest-mac.yml"], KEPT_MAC);
 });
 
 // Installs never move to an older version; `point` is how a release is pulled.
@@ -292,10 +301,21 @@ test("release leaves an OS alone when a channel already offers a higher version"
     list: () => [...FILES, "wrapper.json"],
     read,
   });
-  assert.deepEqual(result.skipped, ["latest.yml"]);
-  assert.deepEqual(result.released, ["latest-mac.yml"]);
-  assert.ok(!bucket.copies().some((to) => /Setup|\/latest\.yml|\/beta\.yml/.test(to)));
-  assert.ok(notes.some((line) => line.startsWith("::notice::latest.yml")));
+  assert.deepEqual(result.skipped, [{ feed: "latest.yml", channel: "latest", offered: "0.2.10" }]);
+  // Windows still moves beta, which offers nothing higher; latest stays on 0.2.10.
+  assert.deepEqual(result.released, ["latest.yml", "latest-mac.yml"]);
+  assert.ok(bucket.copies().includes("gs://b/desktop/beta.yml"));
+  assert.ok(!bucket.copies().includes("gs://b/desktop/latest.yml"));
+  assert.equal(bucket.objects["desktop/latest.yml"], WIN_FEED.replaceAll("0.2.0", "0.2.10"));
+  assert.ok(notes.some((line) => line.startsWith("::notice::latest.yml already offers 0.2.10")));
+  // Every channel above it: that OS is left out entirely, files included.
+  const both = fakeBucket({
+    "desktop/latest.yml": WIN_FEED.replaceAll("0.2.0", "0.2.10"),
+    "desktop/beta.yml": WIN_FEED.replaceAll("0.2.0", "0.2.11"),
+  });
+  const out = await release({ bucket: "b", dir: "/out", channels: ["beta", "latest"], gcloud: both.gcloud, log: () => {}, list: () => [...FILES, "wrapper.json"], read });
+  assert.deepEqual(out.released, ["latest-mac.yml"]);
+  assert.ok(!both.copies().some((to) => /Setup|\/feeds\/0\.2\.0\/latest\.yml/.test(to)));
 });
 
 test("release stops when it cannot read the bucket, and uploads nothing", async () => {
@@ -327,9 +347,11 @@ test("release uploads the plan with gcloud into an empty bucket", async () => {
 });
 
 test("versions compare part by part, and a folder's feeds say which OSes signed", () => {
-  assert.equal(compareVersions("0.1.2972", "0.1.1"), 1);
-  assert.equal(compareVersions("0.1.9", "0.1.10"), -1);
+  assert.ok(compareVersions("0.1.2972", "0.1.1") > 0);
+  assert.ok(compareVersions("0.1.9", "0.1.10") < 0);
+  assert.ok(compareVersions("1.0.0", "0.9.99") > 0);
   assert.equal(compareVersions("0.2.0", "0.2.0"), 0);
+  assert.throws(() => compareVersions("0.2.0-beta", "0.2.0"), /plain version/);
   assert.equal(platformsFound(FILES), "all");
   assert.equal(platformsFound(WIN_FILES), "windows");
   assert.equal(platformsFound(MAC_FILES), "mac");
@@ -337,53 +359,81 @@ test("versions compare part by part, and a folder's feeds say which OSes signed"
 });
 
 test("point copies a published version's kept feeds onto a channel, staged when asked", async () => {
-  const written = [];
-  const gcloud = async (args) => {
-    if (args[0] === "cat") return args[1].endsWith("mac.yml") ? MAC_FEED : WIN_FEED;
-    // The staged file is gone once point returns, so read it as it is uploaded.
-    written.push({ to: args[2], text: readFileSync(args[1], "utf8") });
-    return "";
+  const bucket = fakeBucket({ "desktop/feeds/0.2.0/latest-mac.yml": MAC_FEED, "desktop/feeds/0.2.0/latest.yml": WIN_FEED });
+  await point({ bucket: "b", channel: "latest", version: "0.2.0", staging: 20, gcloud: bucket.gcloud, log: () => {} });
+  assert.deepEqual(bucket.copies(), ["gs://b/desktop/latest.yml", "gs://b/desktop/latest-mac.yml"]);
+  assert.equal(bucket.objects["desktop/latest.yml"], `${WIN_FEED}stagingPercentage: 20\n`);
+  assert.equal(bucket.objects["desktop/latest-mac.yml"], `${MAC_FEED}stagingPercentage: 20\n`);
+});
+
+// Pulling latest back must stick: otherwise the next automatic release sees
+// "this wrapper isn't out" and puts the bad one straight back (#6409).
+test("pulling latest back holds the wrapper it moved away from, and pointing at it again lifts the hold", async () => {
+  const BAD = { ...RECORD, fingerprint: "bad0bad0bad0bad0", version: "0.2.5" };
+  const bad = (feed) => feed.replaceAll("0.2.0", "0.2.5");
+  const bucket = fakeBucket({
+    "desktop/latest.yml": bad(WIN_FEED),
+    "desktop/latest-mac.yml": bad(MAC_FEED),
+    "desktop/feeds/0.2.5/latest.yml": bad(WIN_FEED),
+    "desktop/feeds/0.2.5/latest-mac.yml": bad(MAC_FEED),
+    "desktop/feeds/0.2.5/wrapper.json": JSON.stringify(BAD),
+    "desktop/feeds/0.2.0/latest.yml": WIN_FEED,
+    "desktop/feeds/0.2.0/latest-mac.yml": MAC_FEED,
+    "desktop/feeds/0.2.0/wrapper.json": JSON.stringify(RECORD),
+  });
+  const notes = [];
+  await point({ bucket: "b", channel: "latest", version: "0.2.0", staging: null, gcloud: bucket.gcloud, log: (line) => notes.push(line) });
+  assert.equal(await heldWrapper(bucket.gcloud, "b"), BAD.fingerprint);
+  assert.ok(notes.some((line) => line.includes("on hold")));
+  // The hold is written after the feeds, so a run that dies between them holds nothing it didn't pull.
+  assert.equal(bucket.copies().at(-1), "gs://b/desktop/hold.json");
+  // Beta moving holds nothing.
+  await point({ bucket: "b", channel: "beta", version: "0.2.0", staging: null, gcloud: bucket.gcloud, log: () => {} });
+  assert.equal(await heldWrapper(bucket.gcloud, "b"), BAD.fingerprint);
+  // Pointing latest forward at the held wrapper again lifts it.
+  await point({ bucket: "b", channel: "latest", version: "0.2.5", staging: null, gcloud: bucket.gcloud, log: () => {} });
+  assert.equal(await heldWrapper(bucket.gcloud, "b"), null);
+});
+
+test("what latest offers is read from the record kept with its version", async () => {
+  const bucket = fakeBucket({
+    "desktop/latest.yml": WIN_FEED,
+    "desktop/feeds/0.2.0/wrapper.json": JSON.stringify(RECORD),
+    "desktop/latest-mac.yml": MAC_FEED.replaceAll("0.2.0", "0.1.0"),
+  });
+  assert.deepEqual(await offeredWrapper(bucket.gcloud, "b", "latest.yml"), { version: "0.2.0", fingerprint: RECORD.fingerprint });
+  // A release from before records were kept, and no release at all.
+  assert.deepEqual(await offeredWrapper(bucket.gcloud, "b", "latest-mac.yml"), { version: "0.1.0", fingerprint: null });
+  assert.deepEqual(await offeredWrapper(fakeBucket({}).gcloud, "b", "latest.yml"), { version: null, fingerprint: null });
+});
+
+// "Couldn't look" must never read as "nothing there": a missing bucket or a
+// failed sign-in is thrown, even when the key or command line holds "404".
+test("only gcloud's own no-such-object words read as absent", async () => {
+  const failing = (stderr, message = "Command failed: gcloud storage cat gs://b/desktop/feeds/0.1.4041/wrapper.json") => async () => {
+    throw Object.assign(new Error(message), { stderr });
   };
-  await point({ bucket: "b", channel: "latest", version: "0.2.0", staging: 20, gcloud, log: () => {} });
-  assert.deepEqual(
-    written.map((upload) => upload.to),
-    ["gs://b/desktop/latest.yml", "gs://b/desktop/latest-mac.yml"],
-  );
-  assert.equal(written[0].text, `${WIN_FEED}stagingPercentage: 20\n`);
-  assert.equal(written[1].text, `${MAC_FEED}stagingPercentage: 20\n`);
+  assert.equal(await readObject(failing("ERROR: One or more URLs matched no objects."), "b", "k"), null);
+  await assert.rejects(readObject(failing("ERROR: 404 bucket not found"), "b", "k"), /Command failed/);
+  await assert.rejects(readObject(failing("ERROR: Gaia id not found for email"), "b", "k"), /Command failed/);
+  await assert.rejects(readObject(failing("ERROR: network"), "b", "k"), /Command failed/);
 });
 
 test("point at beta writes the beta feeds, whole", async () => {
-  const written = [];
-  const gcloud = async (args) => {
-    if (args[0] === "cat") return args[1].endsWith("mac.yml") ? MAC_FEED : WIN_FEED;
-    written.push({ to: args[2], text: readFileSync(args[1], "utf8") });
-    return "";
-  };
-  await point({ bucket: "b", channel: "beta", version: "0.2.0", staging: null, gcloud, log: () => {} });
-  assert.deepEqual(
-    written.map((upload) => upload.to),
-    ["gs://b/desktop/beta.yml", "gs://b/desktop/beta-mac.yml"],
-  );
-  assert.equal(written[0].text, WIN_FEED);
+  const bucket = fakeBucket({ "desktop/feeds/0.2.0/latest-mac.yml": MAC_FEED, "desktop/feeds/0.2.0/latest.yml": WIN_FEED });
+  await point({ bucket: "b", channel: "beta", version: "0.2.0", staging: null, gcloud: bucket.gcloud, log: () => {} });
+  assert.deepEqual(bucket.copies(), ["gs://b/desktop/beta.yml", "gs://b/desktop/beta-mac.yml"]);
+  assert.equal(bucket.objects["desktop/beta.yml"], WIN_FEED);
 });
 
 // Windows and Mac installs must never end up on different versions.
 test("point writes neither feed when the version lacks one", async () => {
-  const written = [];
-  const gcloud = async (args) => {
-    if (args[0] === "cat") {
-      if (args[1].endsWith("mac.yml")) throw new Error("matched no objects");
-      return WIN_FEED;
-    }
-    written.push(args);
-    return "";
-  };
+  const bucket = fakeBucket({ "desktop/feeds/0.2.0/latest.yml": WIN_FEED });
   await assert.rejects(
-    point({ bucket: "b", channel: "latest", version: "0.2.0", staging: null, gcloud, log: () => {} }),
-    /matched no objects/,
+    point({ bucket: "b", channel: "latest", version: "0.2.0", staging: null, gcloud: bucket.gcloud, log: () => {} }),
+    /Command failed/,
   );
-  assert.equal(written.length, 0);
+  assert.deepEqual(bucket.copies(), []);
 });
 
 test("point refuses a version whose kept feed names another", async () => {

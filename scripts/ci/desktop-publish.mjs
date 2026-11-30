@@ -16,6 +16,7 @@
 //   desktop/feeds/0.2.0/wrapper.json                               which wrapper and commit it is
 //   desktop/beta.yml,   beta-mac.yml                               what beta apps read
 //   desktop/latest.yml, latest-mac.yml                             what every other app reads
+//   desktop/hold.json                                              a wrapper pulled back by hand
 //
 // A feed names its files by bare filename, so it resolves beside itself. Two
 // actions:
@@ -25,11 +26,17 @@
 //            both, which is what the automatic releases do, #6409). A
 //            version's files are never replaced once a channel names it;
 //            until then a run that died partway is run again over them.
+//            Channels are always given the kept feed, never the run's own,
+//            so a channel's checksums are always those of the files in the
+//            bucket.
 //   point    points a channel at a version already published, from its kept
 //            feeds. That is the promotion to everyone (same files, nothing
 //            rebuilt or signed again) and also how a bad release is pulled:
 //            point the channel back at the one before. `--percent` offers it
-//            to that percentage of installs first.
+//            to that percentage of installs first. Moving `latest` back puts
+//            the wrapper it moved away from on hold, so the automatic
+//            releases don't put it straight back (#6409); pointing `latest`
+//            at that wrapper again lifts the hold.
 //
 // `--platforms mac` or `--platforms windows` does either action for one OS
 // only: its files and its feed, leaving the other OS's installs where they
@@ -54,7 +61,7 @@
 // Unit tests: `scripts/ci/__tests__/desktop-publish.test.mjs`.
 
 import { execFile } from "node:child_process";
-import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -62,6 +69,7 @@ import { promisify } from "node:util";
 import { requireEnv } from "./lib/env.mjs";
 import { deployerAccessToken } from "./lib/gcp.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
+import { compareVersions as compareParts } from "./lib/versions.mjs";
 
 export const PREFIX = "desktop";
 /** The channels an installed app can read (apps/desktop/src/shared/update-policy.ts). */
@@ -153,11 +161,9 @@ export function withStaging(text, percentage) {
   return `${without.replace(/\n*$/, "\n")}stagingPercentage: ${percentage}\n`;
 }
 
-/** -1, 0 or 1 as plain version `a` is below, equal to or above `b`. */
+/** Below zero, zero or above as plain version `a` is below, equal to or above `b`. */
 export function compareVersions(a, b) {
-  const [x, y] = [assertVersion(a), assertVersion(b)].map((v) => v.split(".").map(Number));
-  for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
-  return 0;
+  return compareParts(assertVersion(a), assertVersion(b));
 }
 
 /**
@@ -228,12 +234,15 @@ export function releasePlan({ dir, files, read, platforms, channels = ["beta"] }
   if (record) {
     steps.push({ feed: null, from: path.join(dir, "wrapper.json"), to: `${PREFIX}/feeds/${version}/wrapper.json`, cacheControl: FEED_CACHE });
   }
+  // A channel gets the version's kept feed, read back from the bucket. When a
+  // retried run finds the version already out, it skips the files, and its
+  // own feed would carry the checksums of files it never uploaded.
   for (const channel of channels) {
     for (const name of feeds) {
       steps.push({
         feed: name,
         channel,
-        from: path.join(dir, name),
+        kept: `${PREFIX}/feeds/${version}/${name}`,
         to: `${PREFIX}/${channelFeedName(name, channel)}`,
         cacheControl: FEED_CACHE,
       });
@@ -275,8 +284,11 @@ async function upload(gcloud, bucket, step, log) {
   ]);
 }
 
-/** gcloud's words for an object that isn't there. */
-const ABSENT = /matched no objects|No URLs matched|not found|404/i;
+/**
+ * gcloud's words for an object that isn't there, and nothing looser: a
+ * missing bucket or a failed sign-in must not read as "no release yet".
+ */
+const ABSENT = /matched no objects|No URLs matched/i;
 
 /**
  * An object's text, or null when it doesn't exist. Any other failure (sign-in,
@@ -287,7 +299,7 @@ export async function readObject(gcloud, bucket, key) {
   try {
     return await gcloud(["cat", `gs://${bucket}/${key}`]);
   } catch (error) {
-    if (ABSENT.test(`${error.stderr ?? ""} ${error.message ?? ""}`)) return null;
+    if (ABSENT.test(String(error.stderr ?? ""))) return null;
     throw error;
   }
 }
@@ -306,6 +318,26 @@ export async function channelVersions(gcloud, bucket, feeds) {
 }
 
 /**
+ * What `latest` gives everyone on the OS `feed` stands for: `{ version,
+ * fingerprint }`, either null when there is no release, or none recorded (one
+ * from before #6409).
+ */
+export async function offeredWrapper(gcloud, bucket, feed) {
+  const text = await readObject(gcloud, bucket, `${PREFIX}/${channelFeedName(feed, "latest")}`);
+  const version = text === null ? null : feedVersion(text);
+  const kept = version === null ? null : await readObject(gcloud, bucket, `${PREFIX}/feeds/${version}/wrapper.json`);
+  return { version, fingerprint: kept === null ? null : readRecord(kept).fingerprint };
+}
+
+export const HOLD = `${PREFIX}/hold.json`;
+
+/** The wrapper pulled back by hand, which the automatic releases leave alone, or null. */
+export async function heldWrapper(gcloud, bucket) {
+  const text = await readObject(gcloud, bucket, HOLD);
+  return text === null ? null : (JSON.parse(text).fingerprint ?? null);
+}
+
+/**
  * Uploads a release folder and points `channels` (beta unless told) at it.
  *
  * A version's files are in use from the moment a channel names it, and are
@@ -313,14 +345,15 @@ export async function channelVersions(gcloud, bucket, feeds) {
  * so its bytes no longer match the checksums installs hold. Until then
  * nothing points at them, so a run that died partway is simply run again and
  * its leftovers are written over (#6409). When a channel already names this
- * version, the release goes ahead only if it is the same build (its
- * `wrapper.json` matches the one kept with the version): a retried run then
- * moves just the channels it hadn't, and uploads nothing.
+ * version, the release goes ahead only if it is the same wrapper (its
+ * `wrapper.json` matches the one kept with the version): it then uploads
+ * nothing of its own and gives the channels it hadn't moved the kept feed,
+ * whose checksums are those of the files already there.
  *
- * A channel already on a higher version is left alone, and so is that OS:
- * installs never move to an older version, and `point` is how a release is
- * pulled. Returns `{ version, released, skipped }`, the feeds it moved and
- * the ones it left.
+ * A channel already on a higher version is left on it: installs never move to
+ * an older version, and `point` is how a release is pulled. Returns
+ * `{ version, released, skipped }`: the feeds (OSes) a channel now offers this
+ * version on, and `{ feed, channel, offered }` for each channel left alone.
  */
 export async function release({
   bucket,
@@ -331,6 +364,7 @@ export async function release({
   log = console.log,
   list = readdirSync,
   read = readText,
+  temp = tempDir,
 }) {
   const { version, record, feeds, steps } = releasePlan({ dir, files: list(dir), read, platforms, channels });
   const offered = await channelVersions(gcloud, bucket, feeds);
@@ -347,28 +381,54 @@ export async function release({
     }
   }
 
-  const skipped = feeds.filter((feed) =>
-    channels.some((channel) => offered[feed][channel] !== null && compareVersions(offered[feed][channel], version) > 0),
-  );
-  for (const feed of skipped) {
-    log(`::notice::${feed}: a channel already offers a version above ${version}; this release leaves that OS alone.`);
+  const skipped = [];
+  for (const feed of feeds) {
+    for (const channel of channels) {
+      const now = offered[feed][channel];
+      if (now !== null && compareVersions(now, version) > 0) {
+        skipped.push({ feed, channel, offered: now });
+        log(`::notice::${channelFeedName(feed, channel)} already offers ${now}, above ${version}; it stays there.`);
+      }
+    }
   }
-  const released = feeds.filter((feed) => !skipped.includes(feed));
+  const leftAlone = (feed, channel) => skipped.some((s) => s.feed === feed && s.channel === channel);
+  const released = feeds.filter((feed) => channels.some((channel) => !leftAlone(feed, channel)));
   if (released.length === 0) return { version, released, skipped };
 
-  for (const step of steps) {
-    // Another OS's step, or one this OS already did in the run being retried.
-    if (step.feed !== null && !released.includes(step.feed)) continue;
-    if (step.feed === null && released.every((feed) => live.includes(feed))) continue;
-    if (step.channel === undefined && live.includes(step.feed)) continue;
-    if (step.channel !== undefined && offered[step.feed][step.channel] === version) continue;
-    await upload(gcloud, bucket, step, log);
+  const dirForKept = temp();
+  try {
+    for (const step of steps) {
+      // Another OS's step, or one this OS already did in the run being retried.
+      if (step.feed !== null && !released.includes(step.feed)) continue;
+      if (step.feed === null && released.every((feed) => live.includes(feed))) continue;
+      if (step.channel === undefined && live.includes(step.feed)) continue;
+      if (step.channel !== undefined && (offered[step.feed][step.channel] === version || leftAlone(step.feed, step.channel))) continue;
+      if (step.kept) {
+        const text = await readObject(gcloud, bucket, step.kept);
+        if (text === null || feedVersion(text) !== version) throw new Error(`The kept ${step.kept} is missing or names another version.`);
+        const from = path.join(dirForKept, path.basename(step.to));
+        writeFileSync(from, text);
+        await upload(gcloud, bucket, { ...step, from }, log);
+      } else {
+        await upload(gcloud, bucket, step, log);
+      }
+    }
+  } finally {
+    rmSync(dirForKept, { recursive: true, force: true });
   }
-  log(`Frapp ${version} is on ${channels.join(" and ")} for ${released.join(" and ")}.`);
+  log(`Frapp ${version} is on ${channels.join(" and ")} for ${released.join(" and ")}${skipped.length ? " (except where noted)" : ""}.`);
   return { version, released, skipped };
 }
 
-/** Points a channel at a published version, optionally to a share of installs. */
+/**
+ * Points a channel at a published version, optionally to a share of installs.
+ *
+ * Moving `latest` to an older version than it offers is a pull-back: the
+ * wrapper it moved away from goes on hold (`hold.json`), so the automatic
+ * releases, which would otherwise see "this wrapper isn't out" and put it
+ * back, leave it alone until it changes. Pointing `latest` at that wrapper
+ * again lifts the hold.
+ */
 export async function point({
   bucket,
   channel,
@@ -386,9 +446,11 @@ export async function point({
     // so a version missing one never leaves Windows and Mac installs on
     // different versions unless the run asked for one OS by name.
     const steps = [];
+    const before = [];
     for (const name of feedsFor(platforms)) {
       const text = await gcloud(["cat", `gs://${bucket}/${PREFIX}/feeds/${version}/${name}`]);
       if (feedVersion(text) !== version) throw new Error(`The kept ${name} for ${version} names another version.`);
+      if (channel === "latest") before.push(await offeredWrapper(gcloud, bucket, name));
       const file = path.join(dir, name);
       writeFileSync(file, withStaging(text, staging));
       steps.push({
@@ -397,13 +459,41 @@ export async function point({
         cacheControl: FEED_CACHE,
       });
     }
+    const hold = channel === "latest" ? await holdChange({ gcloud, bucket, version, before, dir }) : null;
     for (const step of steps) await upload(gcloud, bucket, step, log);
+    if (hold?.put) {
+      await upload(gcloud, bucket, hold.put, log);
+      log(`::notice::Wrapper ${hold.fingerprint} is on hold: automatic releases leave it alone until it changes, or latest is pointed at it.`);
+    }
+    if (hold?.lift) {
+      log(`rm   gs://${bucket}/${HOLD}`);
+      await gcloud(["rm", `gs://${bucket}/${HOLD}`]);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
   log(
     `The ${channel} channel offers Frapp ${version}${staging && staging !== 100 ? ` to ${staging}% of installs` : ""}${onlyFor(platforms)}.`,
   );
+}
+
+/**
+ * What pointing `latest` at `version` does to the hold: `{ put, fingerprint }`
+ * when it moves back from a recorded wrapper, `{ lift: true }` when it gives
+ * everyone the held wrapper again, otherwise null.
+ */
+async function holdChange({ gcloud, bucket, version, before, dir }) {
+  const back = before.find((now) => now.version !== null && compareVersions(now.version, version) > 0);
+  if (back) {
+    if (back.fingerprint === null) return null;
+    const file = path.join(dir, "hold.json");
+    writeFileSync(file, `${JSON.stringify({ fingerprint: back.fingerprint, version: back.version, pulledBackTo: version })}\n`);
+    return { put: { from: file, to: HOLD, cacheControl: FEED_CACHE }, fingerprint: back.fingerprint };
+  }
+  const held = await heldWrapper(gcloud, bucket);
+  if (held === null) return null;
+  const kept = await readObject(gcloud, bucket, `${PREFIX}/feeds/${version}/wrapper.json`);
+  return kept !== null && readRecord(kept).fingerprint === held ? { lift: true } : null;
 }
 
 const readText = (file) => readFileSync(file, "utf8");
@@ -424,12 +514,7 @@ async function main() {
     const dir = requireEnv("DESKTOP_RELEASE_DIR");
     const platforms = options.platforms === "found" ? platformsFound(readdirSync(dir)) : options.platforms;
     const channels = (options.channels ?? "beta").split(",").filter(Boolean);
-    const { released } = await release({ bucket, dir, platforms, channels, gcloud });
-    if (process.env.GITHUB_OUTPUT) {
-      // Which OSes this run put out, for the markers the workflow keeps.
-      const os = (feed) => (feed === "latest-mac.yml" ? "mac" : "windows");
-      appendFileSync(process.env.GITHUB_OUTPUT, FEED_FILES.map((feed) => `${os(feed)}=${released.includes(feed)}\n`).join(""));
-    }
+    await release({ bucket, dir, platforms, channels, gcloud });
     return;
   }
   const staging = options.percent === undefined || options.percent === "" ? null : Number(options.percent);

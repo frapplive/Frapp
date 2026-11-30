@@ -144,8 +144,8 @@ export const DESKTOP_RELEASE_CONFIG = {
     "leaves the chapter's computers behind; a failed Frapp (production) build leaves Deploy production " +
     "nothing to publish for this wrapper. The web app itself is unaffected.",
   howToFix:
-    `Open the failed step's log from the run link and use "Re-run failed jobs" on the run: a re-run of ` +
-    `one commit keeps its version and writes over files nothing points at yet. A Windows sign-in error is ` +
+    `Open the failed step's log from the run link and re-run the run: a re-run of one commit keeps its ` +
+    `version, and a channel is always given the version's kept feed, so its checksums match the bucket's files. A Windows sign-in error is ` +
     `usually an expired \`AZURE_CLIENT_SECRET\`; a Mac signing error, the Developer ID certificate (${DESKTOP_DOC} § 2).`,
   closesOn: "the next automatic Desktop release run in which every job that ran succeeds",
 };
@@ -170,7 +170,8 @@ export const PRODUCTION_DESKTOP_CONFIG = {
   howToFix:
     `Open the failed step's log. "No signed Frapp build of wrapper ..." means no staging run kept a signed ` +
     `production build of it (expired after 90 days, or never built): run Desktop release by hand with ` +
-    `environment production, then point latest at it (${DESKTOP_DOC}).`,
+    `environment production and commit set to the commit the log names (blank would build main's tip, ` +
+    `which production may not have shipped), then point latest at the version it prints (${DESKTOP_DOC}).`,
   closesOn: "the next Deploy production whose desktop job succeeds",
 };
 

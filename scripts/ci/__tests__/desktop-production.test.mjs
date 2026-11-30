@@ -32,6 +32,7 @@ test("an OS is up to date when latest's kept record names this wrapper", async (
 });
 
 const ENV = {
+  SHA: "a".repeat(40),
   GITHUB_REPOSITORY: "o/r",
   GITHUB_REPOSITORY_ID: "7",
   GITHUB_TOKEN: "t",
@@ -58,6 +59,7 @@ function deps(over = {}) {
       signIn: async () => "token",
       makeGcloud: () => bucket({}),
       find: async ({ name }) => ({ name, workflow_run: { id: 9 } }),
+      count: async () => 3000,
       fetchArtifact: async ({ artifact, dir }) => fetched.push([artifact.name, dir]),
       publish: async ({ platforms, channels }) => {
         published.push([platforms, channels.join(",")]);
@@ -122,4 +124,60 @@ test("waiting for the deploy reads this run's jobs by name, a called job's inclu
   });
   assert.equal(failed.status, "failure");
   assert.match(failed.message, /ended failure/);
+});
+
+// Production's latest offers 0.1.2900 of another wrapper on both OSes.
+const OTHER = "ffffffffffffffff";
+const offering = (extra = {}) =>
+  bucket({
+    "desktop/latest.yml": feed("0.1.2900"),
+    "desktop/latest-mac.yml": feed("0.1.2900"),
+    "desktop/feeds/0.1.2900/wrapper.json": JSON.stringify({ fingerprint: OTHER }),
+    ...extra,
+  });
+
+test("a rollback to a commit older than latest's version publishes nothing, and passes", async () => {
+  const logs = [];
+  const { options, published } = deps({ makeGcloud: () => offering(), count: async () => 2500, log: (line) => logs.push(line) });
+  assert.equal(await ship(options), 0);
+  assert.deepEqual(published, []);
+  assert.match(logs.join("\n"), /rollback/);
+});
+
+test("a wrapper pulled back by hand stays off Frapp", async () => {
+  const hold = { "desktop/hold.json": JSON.stringify({ fingerprint: FP }) };
+  const { options, published } = deps({ makeGcloud: () => offering(hold) });
+  assert.equal(await ship(options), 0);
+  assert.deepEqual(published, []);
+  // Another wrapper's hold changes nothing.
+  const other = deps({ makeGcloud: () => offering({ "desktop/hold.json": JSON.stringify({ fingerprint: OTHER }) }) });
+  assert.equal(await ship(other.options), 0);
+  assert.equal(other.published.length, 2);
+});
+
+// A kept build older than what latest offers can't reach anyone: release() leaves latest on
+// the newer version, and the job must say so rather than pass.
+test("a kept build that latest is already past fails for that OS", async () => {
+  const logs = [];
+  const { options } = deps({
+    makeGcloud: () => offering(),
+    log: (line) => logs.push(line),
+    publish: async ({ platforms }) => ({
+      version: "0.1.2000",
+      released: [],
+      skipped: [{ feed: platforms === "mac" ? "latest-mac.yml" : "latest.yml", channel: "latest", offered: "0.1.2900" }],
+    }),
+  });
+  assert.equal(await ship(options), 1);
+  assert.match(logs.join("\n"), /older than what latest offers/);
+});
+
+test("one OS throwing still ships the other", async () => {
+  const { options, published } = deps({
+    fetchArtifact: async ({ artifact }) => {
+      if (artifact.name.includes("-mac-")) throw new Error("download failed");
+    },
+  });
+  assert.equal(await ship(options), 1);
+  assert.deepEqual(published, [["windows", "beta,latest"]]);
 });
