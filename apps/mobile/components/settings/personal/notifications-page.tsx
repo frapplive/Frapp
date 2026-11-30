@@ -254,7 +254,7 @@ export function NotificationsSettingsPage() {
               value={
                 chatLevel.data ? chatChapterLevelLabel(chatLevel.data) : "—"
               }
-              accessibilityHint="Choose whether every message or only mentions and DMs notify you."
+              accessibilityHint="Choose every message, each channel's default, or only mentions and DMs."
               disabled={!chatLevel.data}
               busy={setChatLevel.isPending}
               onPress={() => chatLevelSheetRef.current?.present()}

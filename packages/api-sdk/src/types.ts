@@ -1588,7 +1588,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's chapter-wide chat level: all (each channel at its default) or mentions (Mentions and DMs only) */
+        /** The caller's chapter-wide chat level: every (Every message), all (each channel at its default) or mentions (Mentions and DMs only) */
         get: operations["ChatController_getChapterChatLevel_v1"];
         /** Set the caller's chapter-wide chat level */
         put: operations["ChatController_setChapterChatLevel_v1"];

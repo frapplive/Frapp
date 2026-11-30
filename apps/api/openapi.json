@@ -4851,7 +4851,7 @@
             "bearer": []
           }
         ],
-        "summary": "The caller's chapter-wide chat level: all (each channel at its default) or mentions (Mentions and DMs only)",
+        "summary": "The caller's chapter-wide chat level: every (Every message), all (each channel at its default) or mentions (Mentions and DMs only)",
         "tags": [
           "Chat"
         ]

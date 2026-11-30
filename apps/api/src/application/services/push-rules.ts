@@ -154,9 +154,10 @@ const LOUDNESS: Record<ChatNotificationLevel, number> = {
  *
  * Kind first, then the channel:
  *
- * 1. `system_audit` and `imported` are `off` whatever the channel says. The
- *    owner's decision on #2771 left both as they were, so an officer's `all`
- *    on `#chapter-audit` does not start paging people with audit rows.
+ * 1. `system_audit`, `imported` and `ask_answer` (`OFF_BY_DESIGN_KINDS`) are
+ *    `off` whatever the channel says. The owner's decision on #2771 left the
+ *    first two as they were, so an officer's `all` on `#chapter-audit` does
+ *    not start paging people with audit rows; `ask_answer` is #4713.
  * 2. A DM or group DM is `all`. Its messages are addressed to its members, as
  *    Discord's and every messenger's DMs are, and it has no officer to choose
  *    otherwise. Until #2771 this came from a second push path in `ChatService`
