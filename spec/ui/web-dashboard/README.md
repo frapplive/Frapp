@@ -255,6 +255,7 @@ The control is gone; the orphaned API field is tracked separately.
   Do Not Disturb says "Only urgent notifications ring" and Invisible "You'll appear offline", each as a caption under its name.
   The current status carries a check.
   Where the window has no room to the right, Radix opens a submenu to the left, over the menu it came from.
+  Below 640px wide Status, and Do Not Disturb inside it, open inside the menu instead, each under a Back row ("‹ Status"), since beside it they ran off a 375px screen ([`components.md` § Action menu](../design-system/components.md#action-menu); #6363).
 - **The custom status row** reads "Set a custom status", or the line itself once there is one, and opens a dialog: one field (placeholder "At practice till 6", a code-point counter to 80, one line), "Clear after" (30 minutes, 1 hour, 4 hours, Today, Don't clear;
   Today the default), and Save, Cancel and, with a line set, Clear status.
   A field inside the menu was the alternative; the dialog is what Discord and Slack do, because a text field fights a menu's typeahead and arrow keys.

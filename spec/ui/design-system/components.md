@@ -785,6 +785,7 @@ _Added 2026-11-22 (Paul, at web's old "Edit types" popover: "yo what is this?").
 | Labelled trigger | `ExportMenu`-style "Label ▾" uses the same menu content                          | Not used                                                    |
 
 - Most used first, at most three groups, one level of submenu at most. Labels start with a verb. Delete is red, last and confirmed (Apple, menus and context menus).
+- A submenu on web opens beside its menu, and below 640px wide inside it instead, in place of the menu's rows under a Back row named for the submenu, because beside a menu it would run off a phone-width screen (Linear and Slack on a phone; #6363). Left arrow, Escape and the Back row step out a level. The shared `ui/dropdown-menu.tsx` and `ui/context-menu.tsx` do this for every menu (`ui/menu-drill.tsx`), so a caller only names each submenu (`label`).
 - Hidden menus are shortcuts. Every entry is one visible ⋯ away, shown on hover, keyboard focus and always on touch (Apple: "always make context menu items available in the main interface, too"; NN/g, contextual menus and kebab icons).
 - The screen's main action is a visible button. A menu of one or two items becomes buttons (Apple, pull-down buttons and toolbars).
 - Exception: a chat message's long-press keeps its sheet with the reaction row.
