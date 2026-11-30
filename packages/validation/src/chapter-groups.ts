@@ -20,10 +20,12 @@ export type ChapterGroupKind = (typeof CHAPTER_GROUP_KINDS)[number];
  * Whether a group of this kind can open a channel that lists it, or be what
  * a task is "From". A class year or a major can't: members set their own,
  * so a list naming one would let anyone in by changing theirs. Both are for
- * `@`-mentions and task audiences only (`can_read_chat_channel` in
- * `20261121173330_major_groups.sql` holds the same rule). A manual group
- * opens nothing either: manual groups are gone (#6290), and one an older API
- * made after `20261130024358_remove_manual_groups.sql` ran is never served.
+ * `@`-mentions and task audiences only. A manual group opens nothing either:
+ * manual groups are gone (#6290), and one an older API made after
+ * `20261130024358_remove_manual_groups.sql` ran is never served.
+ * `can_read_chat_channel` (`20261121173330_major_groups.sql`) still keeps out
+ * only class years and majors, so it would admit such a manual group's
+ * members; step 3 (#6294) makes it allow pledge classes only.
  * A kind this build doesn't know opens nothing.
  */
 export function groupKindOpensChannels(kind: string): boolean {

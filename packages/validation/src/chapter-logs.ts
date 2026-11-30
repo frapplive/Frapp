@@ -102,6 +102,8 @@ export const CHAPTER_LOG_KINDS = [
       "role_tier_updated",
       "role_tier_deleted",
       "role_tiers_reordered",
+      // Manual groups are gone (#6290); their old rows stay findable under
+      // Roles, the page that held them, rather than under "Any kind" only.
       "chapter_group_created",
       "chapter_group_updated",
       "chapter_group_members_set",

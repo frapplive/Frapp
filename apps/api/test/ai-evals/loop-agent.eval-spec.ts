@@ -289,6 +289,19 @@ describe("what the loop's tools do with what a model asks for", () => {
     );
   });
 
+  it('names the committees as roles, which tell the two Jordans apart (#6290)', async () => {
+    const { results } = await askWith(findQuestion('chair-two-jordans'), [
+      { name: 'find_member', input: { name: 'Jordan' } },
+      { name: 'roster', input: { role: 'Philanthropy committee', group: '' } },
+    ]);
+    const found = results[0].sources[0].text;
+    expect(found).toContain(
+      'Jordan Mbeki: holds Member, Philanthropy committee',
+    );
+    expect(found).toContain('Jordan Pike: holds Member, Social committee');
+    expect(results[1].sources.at(-1)!.text).toContain('7 members listed');
+  });
+
   it('never shows a model a phone number or an email, whoever is looked up', async () => {
     const { shown, results } = await askWith(
       findQuestion('exec-tasks-for-me'),

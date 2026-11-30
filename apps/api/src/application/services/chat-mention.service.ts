@@ -626,7 +626,7 @@ const STANDING_NAMES: ReadonlySet<string> = new Set(
 /**
  * Each group as a mention (#4076): it reaches the group's members now, as
  * `chapter_group_memberships` reads them, with the group's own switch.
- * Manual groups first, then pledge classes, class years and majors. A major
+ * Pledge classes, class years and majors (manual groups are gone, #6290). A major
  * named like a role, tier, other group, member or class standing is left out
  * ({@link namesAutomaticGroupsGiveWayTo}).
  *
