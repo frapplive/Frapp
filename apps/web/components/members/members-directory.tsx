@@ -385,7 +385,7 @@ export function MembersDirectory() {
     membersQuery,
     (data, id) => data.some((member) => member.user_id === id),
   );
-  const alumniRead = useAlumni(undefined, {
+  const alumniRead = useAlumni({
     enabled: tenantKind === "chapter" && memberGone,
   });
   const isAlumnus =

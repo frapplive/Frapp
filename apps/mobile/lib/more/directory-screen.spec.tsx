@@ -18,10 +18,8 @@ import type { DirectoryRow } from "@/lib/more/directory";
  * s13 on a chapter with alumni (#2484), rendered.
  *
  * `GET /v1/members` returns the whole chapter and `GET /v1/alumni` the alumni,
- * narrowed by the Alumni tab's class-year, city and company filters. The
- * alumni mock answers those filters, which the members payload can't, so the
- * filtered-alumni case below is what tells the Alumni tab reading `useAlumni`
- * apart from one splitting `useMembers` on the flag.
+ * which the Alumni view narrows on the device by graduation year, city and
+ * company (#6265).
  *
  * It renders `app/(app)/directory.tsx` but lives here: a spec under `app/`
  * ships as a route module (`lib/routes.spec.ts`).
@@ -50,8 +48,17 @@ function profile(userId: string, name: string, isAlumni: boolean) {
 
 const MARCUS = profile("u-1", "Marcus Reid", false);
 const ANDRE = profile("u-2", "Andre Silva", false);
-const CHARLES = profile("u-3", "Charles Whitmore III", true);
-const DANIEL = profile("u-4", "Daniel Kirkpatrick", true);
+const CHARLES = {
+  ...profile("u-3", "Charles Whitmore III", true),
+  graduation_year: 2019,
+  current_city: "Troy",
+  current_company: "Acme",
+};
+const DANIEL = {
+  ...profile("u-4", "Daniel Kirkpatrick", true),
+  graduation_year: 2021,
+  current_city: "Boston",
+};
 
 /** `GET /v1/members`: everyone. */
 const MEMBERS = [MARCUS, CHARLES, ANDRE, DANIEL];
@@ -227,8 +234,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     };
   },
   useViewerUserId: () => "u-1",
-  useAlumni: (filters?: { company?: string }) =>
-    read(filters?.company === "Acme" ? [CHARLES] : ALUMNI, refetches.alumni),
+  // The whole list: the Alumni view filters it on the device (#6265).
+  useAlumni: () => read(ALUMNI, refetches.alumni),
   // Off without a term, as the real query is, so a pull skips it then.
   useMemberSearch: (q: string) => ({
     ...read(q ? state.search : undefined, refetches.search),
@@ -411,10 +418,15 @@ type TrailingChip = React.ReactElement<{
   onPress: () => void;
 }>;
 
-/** The Actives tab's Filters sheet, as the screen built it (#5739). */
-function filterSheet(tree: ReactTestRenderer) {
-  return tree.root.findByType(
-    FilterSheetStandIn as unknown as React.ElementType,
+/** A view's Filters sheet, as the screen built it (#5739, #6265). */
+function filterSheet(
+  tree: ReactTestRenderer,
+  title: "Filter actives" | "Filter alumni" = "Filter actives",
+) {
+  return tree.root.find(
+    (node) =>
+      (node.type as unknown) === FilterSheetStandIn &&
+      node.props.title === title,
   ).props as {
     title: string;
     filters: FilterSheetFilter[];
@@ -463,18 +475,21 @@ function activesFiltersChip(tree: ReactTestRenderer): TrailingChip {
   return chip;
 }
 
-/** The alumni filter field with this label, or `null` while they're folded. */
-function alumniField(tree: ReactTestRenderer, label: string) {
-  try {
-    return inHeader(
-      tree,
-      (element) =>
-        (element.type as unknown) === SearchFieldStandIn &&
-        element.props.accessibilityLabel === label,
-    ) as { onChangeText: (text: string) => void };
-  } catch {
-    return null;
-  }
+/** Whether any field but the search is drawn: the old typed alumni fields. */
+function alumniFieldsDrawn(tree: ReactTestRenderer): boolean {
+  return (
+    tree.root.findAll((node) => (node.type as unknown) === SearchFieldStandIn)
+      .length > 1
+  );
+}
+
+/** Picks an option on the Alumni sheet's row, as a tap on it would. */
+function pickAlumni(tree: ReactTestRenderer, key: string, label: string) {
+  const row = filterSheet(tree, "Filter alumni").filters.find(
+    (r) => r.key === key,
+  )!;
+  const option = row.options.find((o) => o.label === label)!;
+  act(() => row.onChange(option.value));
 }
 
 beforeEach(() => {
@@ -525,15 +540,14 @@ describe("s13 Directory on a chapter with alumni (#2484)", () => {
     );
   });
 
-  it("lists what GET /v1/alumni answers for the Alumni tab's filters", () => {
+  it("narrows the alumni by what the Alumni sheet picks (#6265)", () => {
     const tree = render();
     act(() => chips(tree).onSelect("alumni"));
-    act(() => chips(tree).trailing!.props.onPress());
 
-    const company = alumniField(tree, "Filter alumni by company")!;
-    act(() => company.onChangeText("Acme"));
+    pickAlumni(tree, "company", "Acme");
 
     expect(listed(tree)).toEqual(["Charles Whitmore III"]);
+    expect(filterSheet(tree, "Filter alumni").showLabel).toBe("Show 1 alum");
   });
 
   // #5577: two lines over the first member, as on web. Actives and Alumni
@@ -571,32 +585,42 @@ describe("s13 Directory on a chapter with alumni (#2484)", () => {
     expect(searchLine).not.toBeNull();
   });
 
-  // The owner's design review, 2026-11-04: the three fields used to stack
-  // under the tabs whenever the Alumni tab was up, pushing the list down.
-  it("keeps the alumni fields behind a Filters chip that counts what is set", () => {
+  // #6265: web's Alumni rows in the one Filters sheet, picked from what the
+  // alumni have, with nothing typed and nothing over the list at rest.
+  it("puts the alumni filters in the sheet, with web's rows, and counts them on the chip", () => {
     const tree = render();
-    // The Actives tab's own Filters chip (#3971), not the alumni one.
-    expect(trailingChips(tree).map((c) => c.props.label)).toEqual(["Filters"]);
-
     act(() => chips(tree).onSelect("alumni"));
-    const filters = () => chips(tree).trailing!.props;
-    expect(filters().label).toBe("Filters");
-    expect(filters().accessibilityState).toEqual({ expanded: false });
-    expect(alumniField(tree, "Filter alumni by city")).toBeNull();
+    const chip = () => chips(tree).trailing!.props;
+    expect(chip().label).toBe("Filters");
+    expect(alumniFieldsDrawn(tree)).toBe(false);
 
-    act(() => filters().onPress());
-    expect(filters().on).toBe(true);
-    act(() => alumniField(tree, "Filter alumni by city")!.onChangeText("Troy"));
-    act(() =>
-      alumniField(tree, "Filter alumni by company")!.onChangeText("Acme"),
-    );
-    expect(filters().label).toBe("Filters · 2");
+    const sheet = filterSheet(tree, "Filter alumni");
+    expect(sheet.filters.map((row) => row.label)).toEqual([
+      "Graduation year",
+      "City",
+      "Company",
+    ]);
+    expect(sheet.filters[0]!.options.map((o) => o.label)).toEqual([
+      "Any year",
+      "2021",
+      "2019",
+    ]);
 
-    // Folded away, the filters still apply and the chip still says so.
-    act(() => filters().onPress());
-    expect(alumniField(tree, "Filter alumni by city")).toBeNull();
-    expect(filters().label).toBe("Filters · 2");
+    pickAlumni(tree, "city", "Troy");
+    pickAlumni(tree, "year", "2019");
+    expect(chip().label).toBe("Filters · 2");
+    expect(chip().on).toBe(true);
     expect(listed(tree)).toEqual(["Charles Whitmore III"]);
+    // The chips under the search are the Alumni sheet's own rows.
+    const applied = inHeader(
+      tree,
+      (element) => (element.type as unknown) === ActiveFilterChipsStandIn,
+    ) as { filters: FilterSheetFilter[] };
+    expect(applied.filters.map((row) => row.key)).toEqual([
+      "year",
+      "city",
+      "company",
+    ]);
   });
 
   it("says an empty list or a filter miss in one line, with Clear filters (rule 7)", () => {
@@ -612,17 +636,18 @@ describe("s13 Directory on a chapter with alumni (#2484)", () => {
     expect(body().props.children.props.children).toBe("No actives yet.");
 
     act(() => chips(tree).onSelect("alumni"));
-    act(() => chips(tree).trailing!.props.onPress());
-    act(() => alumniField(tree, "Filter alumni by city")!.onChangeText("Troy"));
+    pickAlumni(tree, "city", "Troy");
+    pickAlumni(tree, "year", "2021");
     expect(body().props.children.props.children).toBe(
       "No alumni match these filters.",
     );
     expect(body().props.children.props.action!.label).toBe("Clear filters");
 
     act(() => body().props.children.props.action!.onPress());
-    expect(body().props.children.props.children).toBe(
-      "No alumni yet. Graduated members appear here.",
-    );
+    expect(listed(tree)).toEqual([
+      "Charles Whitmore III",
+      "Daniel Kirkpatrick",
+    ]);
   });
 
   async function pull(tree: ReturnType<typeof render>) {

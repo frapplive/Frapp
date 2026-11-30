@@ -467,7 +467,8 @@ Each row then leads with `#rank` in a mono caption, drawn once for a tie (the fi
 The list waits for the board rather than drawing rows at 0 first, and a board that fails is the error block "Couldn't load the standings" with Try again.
 `/directory?sort=points` opens on the points standing (the Points screen's Standings row).
 One value per filter; a miss says "No actives match these filters." with Clear filters ([`members.md` § Directory](../../behavior/members.md#directory) owns the rules, #3971).
-The Alumni view also filters by self-reported graduation year, city, and company, behind its Filters chip at the search line's end, which opens the fields and counts the ones set.
+The Alumni view's Filters chip opens the same sheet, "Filter alumni", with web's Alumni rows: Graduation year, City and Company, each picked from what the alumni have reported (newest year first; a place spelt two ways is one option), from `alumniFilterRows` in `@repo/hooks/alumni-filter-rows`. The filters that are on show as chips under the search, the pill reads "Show 4 alumni", and the chip is left out while no alumnus has any of the three.
+_(Changed in [#6265](https://github.com/frapplive/Frapp/issues/6265), 2026-11-30: the chip opened three typed fields over the list.)_
 Opts out of `ScreenShell` for a `FlatList`, because nothing here paginates.
 One layout, rows (#5568, Paul 2026-11-19, against iOS Contacts and Slack's member directory): the List / Grid round of #4175 came out under the ban on view switchers ([`README.md` § 2](../design-system/README.md), 2026-11-17).
 _(Changed 2026-11-19, #5568: a List / Grid round at the title row's end laid the rows out as two-to-a-line tiles.)_
