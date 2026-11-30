@@ -7,7 +7,10 @@ import {
   type UploadKind,
 } from '@repo/validation';
 import type { IStorageProvider } from '#domain/adapters/storage.interface';
-import { safeObjectFilename } from '#domain/constants/storage';
+import {
+  isObjectKeySegment,
+  safeObjectFilename,
+} from '#domain/constants/storage';
 import { isUnsafeStoragePath } from '#domain/utils/storage-path';
 
 /**
@@ -71,6 +74,20 @@ export interface UploadRequestLimits {
 }
 
 /**
+ * One member's folder under a chapter feature's `prefix` (trailing slash
+ * included on both): `{prefix}{user}/`. A feature mints a member's uploads
+ * here and its write accepts a path only from the caller's own folder, so a
+ * member who learns another member's uploaded but unsaved path can't attach
+ * it (#4550 service proofs, #6337 task photos). Lowercased because storage
+ * prefix math is exact-case while the guards' uuid checks are not. Reads and
+ * deletes stay on the feature prefix, so files saved before a feature moved
+ * to member folders keep working.
+ */
+export function memberUploadPrefix(prefix: string, userId: string): string {
+  return `${prefix}${userId.toLowerCase()}/`;
+}
+
+/**
  * Mint a fresh object key under `prefix` (trailing slash included) and a
  * signed upload URL for it. The id is generated before the row exists, since
  * the file is uploaded first and attached on the write.
@@ -105,6 +122,29 @@ export function chapterUploadKey(
     uploadId,
     storagePath: `${prefix}${uploadId}/${safeObjectFilename(filename)}`,
   };
+}
+
+/** The id `chapterUploadKey` mints (`crypto.randomUUID()`). */
+const MINTED_UPLOAD_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The upload id of `path` when it is exactly a key `chapterUploadKey` could
+ * mint under `prefix` (trailing slash included): `{prefix}{upload id}/{file}`,
+ * one uuid folder and one object-key segment. `null` for anything else, so a
+ * confirm can't claim a file beneath it (a photo's preview copy) or beside
+ * it. One copy for every confirm that keys on the upload (Photos' albums,
+ * a meeting's uploaded minutes), so a hardening reaches both. Run
+ * `assertUploadedPathUnder` after it for the object's existence.
+ */
+export function mintedUploadId(prefix: string, path: string): string | null {
+  if (!path.startsWith(prefix)) return null;
+  const parts = path.slice(prefix.length).split('/');
+  if (parts.length !== 2) return null;
+  const [uploadId, file] = parts;
+  return MINTED_UPLOAD_ID.test(uploadId) && isObjectKeySegment(file)
+    ? uploadId
+    : null;
 }
 
 /**

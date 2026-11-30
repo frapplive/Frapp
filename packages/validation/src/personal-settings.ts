@@ -71,6 +71,7 @@ export const PERSONAL_SETTINGS_COPY = {
     "Non-urgent notifications stay silent between these times.",
   activity: "Activity",
   density: "Density",
+  gifs: "GIFs",
   directMessages: "Direct messages",
   signIn: "Sign in",
   session: "Session",

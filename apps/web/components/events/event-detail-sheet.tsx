@@ -1,5 +1,6 @@
 "use client";
 
+import { attendancePersonName } from "@repo/hooks/attendance-people";
 import { EventNowPill } from "./now-card";
 import {
   agendaCheckOffOpen,
@@ -39,6 +40,7 @@ import {
   useRoles,
   useViewerUserId,
   useNow,
+  useMembers,
 } from "@repo/hooks";
 import { statusOf } from "@repo/api-sdk";
 import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
@@ -327,6 +329,11 @@ export function EventDetailSheet({
 
   // A tier's key reads its name (`tier:<id>`, Paul 2026-11-22).
   const tiersQuery = useRoleTiers();
+  const membersForNames = useMembers();
+  const personName = useMemo(
+    () => attendancePersonName(membersForNames.data),
+    [membersForNames.data],
+  );
   const attendanceName = useMemo(
     () =>
       attendanceNamesFrom(rolesQuery.data, tiersQuery.data, {
@@ -676,7 +683,11 @@ export function EventDetailSheet({
                       align="start"
                     >
                       <span>
-                        {describeAttendance(attendance, attendanceName)}
+                        {describeAttendance(
+                          attendance,
+                          attendanceName,
+                          personName,
+                        )}
                       </span>
                       {/*
                         The headcount, then the viewer's own part: "You're

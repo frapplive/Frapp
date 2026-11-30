@@ -18,7 +18,10 @@ import {
 import { isCardClosed } from "@repo/chat-core/card-closing";
 import { SignetTokens } from "@repo/theme/signet";
 import { meterStyles } from "@/components/meter";
-import { useChapterBranding, type ChapterBranding } from "@/lib/chapter-branding";
+import {
+  useChapterBranding,
+  type ChapterBranding,
+} from "@/lib/chapter-branding";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { useMyPermissions, useNow } from "@repo/hooks";
 import { can } from "@repo/validation";

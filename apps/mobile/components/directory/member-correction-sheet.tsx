@@ -24,6 +24,7 @@ import {
   useSheetClose,
   useSheetVisit,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
 
@@ -48,7 +49,11 @@ export interface MemberCorrectionSession {
   graduationYear: number | null;
 }
 
-/** Two fields and a button: a fixed detent tall enough with the keyboard up. */
+/**
+ * Two fields and a button, in a fixed detent. With the keyboard up the body
+ * is what's left between the status bar and the keyboard (#6303), and scrolls
+ * if the button doesn't fit.
+ */
 const SNAP_POINTS = ["60%"];
 
 /** Four digits at the body size, plus padding. */
@@ -62,6 +67,7 @@ export const MemberCorrectionSheet = forwardRef<
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens, accent);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   const correct = useCorrectMemberProfile();
 
@@ -145,6 +151,7 @@ export const MemberCorrectionSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       snapPoints={SNAP_POINTS}
       enableDynamicSizing={false}
       keyboardBehavior="interactive"

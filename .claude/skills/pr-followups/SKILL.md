@@ -22,8 +22,7 @@ lives in a scratch file.
   routine:
   [`routines.md` → Shared ownership boundary](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines).
   Destructive writes only on `suggestion`-labeled issues.
-- GitHub MCP only. If it is unavailable, stop and report; REST and `gh` are not a fallback for
-  tracker work (rule 4 there has the narrow settings-read carve-out).
+- GitHub through the harness's tools ([`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy)).
 - Secrets by name and presence only ([`AGENTS.md` § Credentials and secrets](../../../AGENTS.md#credentials-and-secrets)).
 
 ## Your namespace

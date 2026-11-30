@@ -168,7 +168,7 @@ describe("Last week (#4983)", () => {
 
 describe("This semester (the gauges)", () => {
   const standingRead = {
-    points: { total: 42, rank: 5, ranked: 58, goal: null },
+    points: { total: 42, rank: 5, tied: 1, ranked: 58, goal: null },
     required_events: { required: 8, attended: 6, excused: 0 },
     service: {
       approved_minutes: 270,
@@ -220,7 +220,7 @@ describe("This semester (the gauges)", () => {
     standing.value = {
       ...standing.value,
       data: {
-        points: { total: 0, rank: null, ranked: 0, goal: null },
+        points: { total: 0, rank: null, tied: 0, ranked: 0, goal: null },
         required_events: { required: 0, attended: 0, excused: 0 },
         service: {
           approved_minutes: 0,

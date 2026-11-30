@@ -175,6 +175,10 @@ These cause most of the iterations, so they come first.
   [`chat/README.md` § Sidebar arrangement](../../../spec/behavior/chat/README.md#sidebar-arrangement)).
   (11-25, #6053)
 - **Search results are dated**, and Find is a centred dialog on web. (11-05)
+- **A ranking shows a tie once and marks your own row.** Eleven members on 0 never read as eleven
+  "#3"s: the first of the tied rows carries the place, the rest leave it blank, and each says the tie
+  aloud; your own row wears the accent ([`points.md` § Standings](../../../spec/behavior/points.md#standings)).
+  Your own place reads "#3 of 23 · 11 tied" everywhere, through `standingPlace`. (11-19, #5579)
 - **No made-up school logo.** A school is drawn by its name and short name: no initials on a colored
   tile standing in for its logo, and no real logo either, which is the school's trademark. "Get rid of it
   or make it real." (11-25, #6066)
@@ -231,6 +235,9 @@ These cause most of the iterations, so they come first.
   year only when it differs. Never "tmrw", "Sun" or "Oct 27" on an event, task or channel row. Format
   through `@repo/formatting`. (11-07) The Messages screen's last-sent time is its own format
   (`formatConversationTime`, #5519).
+- **One duration format: "1h 5m".** A study session, a week, service hours and their totals read
+  through `@repo/formatting`'s `formatMinutesRounded` on both apps, never "1.1 hrs" or "1.5 h"
+  ("The same study session reads '1h 5m' on web and '1.1 hrs' on the phone"). (11-19, #5579)
 - **No wall of text.** One line and a Copy button beats a paragraph nobody reads. (11-06, P1)
 - **"Frapp", never "Signet",** anywhere a member can see. FIJI chapters never show Greek letters, system
   posts included. (11-04)

@@ -3,9 +3,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   RELEASE_NOTES,
   formatReleaseNoteDate,
+  releaseNoteArea,
   releaseNoteGroups,
 } from "@repo/validation";
+import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 import { describe, expect, it } from "vitest";
+import { ReleaseNoteChangeCard } from "../components/changelog/release-note-change-card";
 import AboutPage, { metadata as aboutMetadata } from "./about/page";
 import ChangelogPage, { metadata as changelogMetadata } from "./changelog/page";
 import Home from "./page";
@@ -64,6 +67,29 @@ describe("/changelog", () => {
       }
     }
     expect(shown).not.toContain("Nothing here yet.");
+  });
+
+  it("draws each line as a card led by its area, as the apps' What's new does (#6278)", () => {
+    const lines = RELEASE_NOTES.flatMap((note) =>
+      releaseNoteGroups(note).flatMap((group) => group.lines),
+    );
+    const main = changelog.slice(
+      changelog.indexOf("<main"),
+      changelog.indexOf("</main>"),
+    );
+    const cards = main.match(/<li class="[^"]*\bbg-card\b[^"]*">/g) ?? [];
+    expect(cards).toHaveLength(lines.length);
+    expect(main).not.toContain("list-disc");
+    for (const line of lines) {
+      const html = renderToStaticMarkup(
+        createElement(ReleaseNoteChangeCard, { line }),
+      );
+      const { area, label } = releaseNoteArea(line);
+      // The glyph is the area's own, both paths, as the apps draw it.
+      expect(html).toContain(`d="${NAV_GLYPHS[area].back}"`);
+      expect(html).toContain(`d="${NAV_GLYPHS[area].front}"`);
+      expect(text(html)).toContain(`${label} ${line}`);
+    }
   });
 });
 

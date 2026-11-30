@@ -399,12 +399,16 @@ The `system_audit` message pattern is still used, targeted to a DM, for a DM pol
 
 The Frapp team's own chapter has a channel where GitHub Actions posts what is being worked on and what shipped ([#4145](https://github.com/pdcarlson/Frapp/issues/4145), asked for by Shawn, built on Paul's go, 2026-11-11).
 It is a tool for the people who build Frapp, not a product feature: no chapter can turn it on, and a deployment without the token's hash answers `404` on the route.
+Since [#5193](https://github.com/frapplive/Frapp/issues/5193) (Paul, 2026-11-16: "move, not copy") it lives in the team chapter on **staging**, where the team talks and every update lands first; the workflow posts to staging's API, and production's Dev Log keeps its old posts as a read-only record.
 
 - **Four posts.**
   An issue gets the `in-progress` label ("<who> started: <title>", with the issue's area labels and the other in-progress issues that share one, so someone starting work sees who is already there).
   A pull request merges to `main`.
   Once a day: how many pull requests merged in the last day, per person, and what is in progress now.
-  A Deploy production run ships: "Update pushed: please update", with the newest What's new entry of the API that just went live (`RELEASE_NOTES` in `@repo/validation`, the list the apps show), so the channel and the app can't differ.
+  A Deploy production run ships: "Update pushed: please update", with the newest What's new entry at the commit that run shipped (`RELEASE_NOTES` in `@repo/validation`, the list the apps show), so the channel and the app can't differ.
+  Staging runs `main`'s tip, whose newest entry may not have shipped yet, so the workflow reads the entry at the shipped commit (the `sha` in the run's title, or the commit production's `/health` serves when the run picked one itself) and sends its date and line count (`whats_new_date`, `whats_new_lines`); the API quotes its own entry of that date.
+  A same-day entry grows as lines are added, so when the API's copy has another line count it names the entry and quotes none of its lines, rather than lines the update didn't ship.
+  When the workflow can't tell which entry shipped, the post goes out with no What's new lines.
 - **One route, facts only.**
   `POST /v1/integrations/dev-log` takes an event name and its facts (a number, a title, a name).
   The API writes the sentence and builds every link from the number, to this repository only, as `<url>`, the one bare form both clients link.
@@ -424,8 +428,9 @@ It is a tool for the people who build Frapp, not a product feature: no chapter c
   The phone-app lines are added only for a store build its confirm job saw uploaded, and an over-the-air update its publish job sent.
   The post is written when the whole run ends, so on a run that also builds for the stores it arrives when that build is confirmed, which can be hours after the web went live.
 - **What's new on an update.**
-  The newest entry in full when it is at most a few days old.
-  When the update shipped no new entry, one line naming the latest, so an old entry is not announced again as news.
+  The shipped entry in full when it is at most a few days old.
+  When the update shipped no new entry, one line naming the latest it shipped, so an old entry is not announced again as news.
+  An entry the API doesn't hold, or none named, gets no What's new lines at all, rather than some other entry.
 - **Skipped.**
   Anything a bot account did (Dependabot, an App), an issue or pull request labelled `routine-state` or `incident`, a summary with nothing in it, and a Deploy production run that did not ship.
 - **Who.**

@@ -60,6 +60,7 @@ describe('ServiceEntryController', () => {
   // body. These pin the mapping so a dropped field fails the suite.
   describe('requestProofUploadUrl', () => {
     const chapterId = 'chapter-123';
+    const userId = 'user-1';
     const dto: RequestProofUploadUrlDto = {
       filename: 'receipt.pdf',
       content_type: 'application/pdf',
@@ -68,21 +69,26 @@ describe('ServiceEntryController', () => {
     it('maps the camelCase service ticket onto the snake_case wire contract', async () => {
       service.requestProofUploadUrl.mockResolvedValue({
         signedUrl: 'https://storage.example/put',
-        storagePath: 'chapters/chapter-123/service/proof-1/receipt.pdf',
+        storagePath: 'chapters/chapter-123/service/user-1/proof-1/receipt.pdf',
         proofId: 'proof-1',
       });
 
-      const result = await controller.requestProofUploadUrl(chapterId, dto);
+      const result = await controller.requestProofUploadUrl(
+        chapterId,
+        userId,
+        dto,
+      );
 
       expect(service.requestProofUploadUrl).toHaveBeenCalledWith({
         chapterId,
+        userId,
         filename: dto.filename,
         contentType: dto.content_type,
         sizeBytes: undefined,
       });
       expect(result).toEqual({
         upload_url: 'https://storage.example/put',
-        storage_path: 'chapters/chapter-123/service/proof-1/receipt.pdf',
+        storage_path: 'chapters/chapter-123/service/user-1/proof-1/receipt.pdf',
         proof_id: 'proof-1',
       });
     });
@@ -90,12 +96,12 @@ describe('ServiceEntryController', () => {
     it('fails closed when the service omits the signed URL', async () => {
       service.requestProofUploadUrl.mockResolvedValue({
         signedUrl: '',
-        storagePath: 'chapters/chapter-123/service/proof-1/receipt.pdf',
+        storagePath: 'chapters/chapter-123/service/user-1/proof-1/receipt.pdf',
         proofId: 'proof-1',
       });
 
       await expect(
-        controller.requestProofUploadUrl(chapterId, dto),
+        controller.requestProofUploadUrl(chapterId, userId, dto),
       ).rejects.toBeInstanceOf(InternalServerErrorException);
     });
 
@@ -107,7 +113,7 @@ describe('ServiceEntryController', () => {
       });
 
       await expect(
-        controller.requestProofUploadUrl(chapterId, dto),
+        controller.requestProofUploadUrl(chapterId, userId, dto),
       ).rejects.toBeInstanceOf(InternalServerErrorException);
     });
   });

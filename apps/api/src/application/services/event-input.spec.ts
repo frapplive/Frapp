@@ -1,4 +1,11 @@
-import { attendanceCreate, attendanceUpdate } from './event-input';
+import { BadRequestException } from '@nestjs/common';
+import {
+  attendanceCreate,
+  attendanceUpdate,
+  calendarOnlyRolesProblem,
+  normalizePeople,
+  peopleUpdate,
+} from './event-input';
 
 /**
  * Who's coming by tier (Paul, 2026-11-22; `spec/behavior/events.md`
@@ -110,5 +117,60 @@ describe('attendanceUpdate', () => {
         { ...plain, others_invited: null },
       ).others_invited,
     ).toBe(false);
+  });
+});
+
+describe('normalizePeople (#6304)', () => {
+  it('drops repeats and leaves an unsent list out', () => {
+    expect(
+      normalizePeople({
+        required_user_ids: ['A1', 'a1'],
+        excluded_user_ids: [],
+      }),
+    ).toEqual({ required_user_ids: ['a1'], excluded_user_ids: [] });
+    expect(normalizePeople({})).toEqual({});
+  });
+
+  it('refuses one person in two lists', () => {
+    expect(() =>
+      normalizePeople({
+        required_user_ids: ['a1'],
+        excluded_user_ids: ['a1'],
+      }),
+    ).toThrow(BadRequestException);
+  });
+
+  it('keeps a calendar-only event free of Required or Optional people', () => {
+    expect(calendarOnlyRolesProblem({ optional_user_ids: ['a1'] })).toMatch(
+      /people/,
+    );
+    expect(calendarOnlyRolesProblem({ required_user_ids: [] })).toBeNull();
+  });
+});
+
+describe('peopleUpdate (#6304)', () => {
+  it('moves a person out of the stored lists the request left out', () => {
+    expect(
+      peopleUpdate(
+        { excluded_user_ids: ['x'] },
+        { required_user_ids: ['x', 'y'], optional_user_ids: ['z'] },
+      ),
+    ).toEqual({
+      required_user_ids: ['y'],
+      optional_user_ids: ['z'],
+      excluded_user_ids: ['x'],
+    });
+  });
+
+  it('writes nothing when the request sent no list', () => {
+    expect(peopleUpdate({}, { required_user_ids: ['x'] })).toEqual({});
+  });
+
+  it('reads a null list as a clear', () => {
+    expect(
+      normalizePeople({
+        required_user_ids: null as unknown as string[],
+      }),
+    ).toEqual({ required_user_ids: [] });
   });
 });

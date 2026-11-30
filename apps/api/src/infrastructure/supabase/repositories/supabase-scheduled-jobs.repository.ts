@@ -65,6 +65,7 @@ interface EventCandidateRow {
   end_time: string;
   is_mandatory: boolean;
   required_role_ids: string[] | null;
+  required_user_ids?: string[];
   others_invited: boolean | null;
 }
 
@@ -127,11 +128,13 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
         this.supabase
           .from('events')
           .select(
-            'id, chapter_id, end_time, is_mandatory, required_role_ids, others_invited',
+            'id, chapter_id, end_time, is_mandatory, required_role_ids, required_user_ids, others_invited',
           )
           .gte('end_time', endedAfter.toISOString())
           .lte('end_time', endedBefore.toISOString())
-          .or('is_mandatory.eq.true,required_role_ids.not.is.null')
+          .or(
+            'is_mandatory.eq.true,required_role_ids.not.is.null,required_user_ids.neq.{}',
+          )
           // Nobody is held to an event that takes no attendance: one on the
           // calendar only, or one whose time isn't set (#6098).
           .eq('calendar_only', false)
@@ -174,11 +177,13 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
         this.supabase
           .from('events')
           .select(
-            'id, chapter_id, name, start_time, location, is_mandatory, required_role_ids, optional_role_ids, excluded_role_ids, others_invited',
+            'id, chapter_id, name, start_time, location, is_mandatory, required_role_ids, optional_role_ids, excluded_role_ids, required_user_ids, optional_user_ids, excluded_user_ids, others_invited',
           )
           .gt('start_time', startAfter.toISOString())
           .lte('start_time', startOnOrBefore.toISOString())
-          .or('is_mandatory.eq.true,required_role_ids.not.is.null')
+          .or(
+            'is_mandatory.eq.true,required_role_ids.not.is.null,required_user_ids.neq.{}',
+          )
           // "Starts in 30 minutes" only means something with a real start
           // time: a dated event's start is a midnight bound (#6098).
           .eq('timing', 'timed')

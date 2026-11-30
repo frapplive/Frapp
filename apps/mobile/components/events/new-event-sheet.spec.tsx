@@ -7,6 +7,8 @@ import {
   type ReactTestRenderer,
 } from "react-test-renderer";
 import { Alert, BackHandler } from "react-native";
+import * as safeArea from "react-native-safe-area-context";
+import { getSignetTokens } from "@repo/theme/signet";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { moduleDisabledMessage } from "@repo/validation";
@@ -66,6 +68,8 @@ let permissions: string[] = ["*"];
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // The member list Who's coming names people from (#6304).
+  useMembers: () => ({ data: [], isLoading: false, isError: false }),
   useRoleTiers: () => ({ data: [], isSuccess: true }),
   // The chapter, for the Notes field's name (#4934).
   useCurrentChapter: () => ({
@@ -408,6 +412,30 @@ describe("New event", () => {
       ),
     );
     act(() => tree.unmount());
+  });
+
+  it("stops below the status bar, however long the form grows (#6303)", () => {
+    // An iPhone with a Dynamic Island: 59pt of status bar. Sized to its
+    // content with no inset, a long Edit event form reached y=0 and drew its
+    // Discard and Save under the clock.
+    const insets = vi
+      .spyOn(safeArea, "useSafeAreaInsets")
+      .mockReturnValue({ top: 59, right: 0, bottom: 34, left: 0 });
+    const tree = render();
+    try {
+      // The form's own sheet and the ones it opens (Type, Attendance).
+      const sheets = tree.root.findAll(
+        (node) => node.type === ("BottomSheetModal" as never),
+      );
+      expect(sheets.length).toBeGreaterThanOrEqual(2);
+      for (const sheet of sheets) {
+        expect(sheet.props.topInset).toBe(59 + getSignetTokens().spacing.sm);
+      }
+    } finally {
+      // A failed check must not leave the rest of the file on these insets.
+      act(() => tree.unmount());
+      insets.mockRestore();
+    }
   });
 
   it("reads Cancel until something is typed, then Discard", () => {

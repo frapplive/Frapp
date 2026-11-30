@@ -195,6 +195,10 @@ vi.mock("@/components/pull-to-refresh", () => ({
   useRefetchAll: () => undefined,
 }));
 // Each action item's long-press has its own spec (#6051).
+// Its own spec (`uploaded-minutes.spec.tsx`) covers the uploaded file.
+vi.mock("@/components/minutes/uploaded-minutes", () => ({
+  UploadedMinutes: () => null,
+}));
 vi.mock("@/components/minutes/action-item-task", () => ({
   useActionItemTaskMenu: () => ({ menuFor: () => null, sheet: null }),
 }));

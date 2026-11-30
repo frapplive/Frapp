@@ -1,5 +1,6 @@
 import {
   attendanceFromEvent,
+  eventNamesPeople,
   attendanceToWire,
   type EventAttendanceFields,
   type EventAttendanceWire,
@@ -250,6 +251,9 @@ export interface EventEditPatch {
   required_role_ids?: string[];
   optional_role_ids?: string[];
   excluded_role_ids?: string[];
+  required_user_ids?: string[];
+  optional_user_ids?: string[];
+  excluded_user_ids?: string[];
   /** `null` ends the series. */
   recurrence_rule?: string | null;
   check_in_opens_minutes?: number;
@@ -321,7 +325,10 @@ function sameWire(a: EventAttendanceWire, b: EventAttendanceWire): boolean {
     a.others_invited === b.others_invited &&
     sameIds(a.required_role_ids, b.required_role_ids) &&
     sameIds(a.optional_role_ids, b.optional_role_ids) &&
-    sameIds(a.excluded_role_ids, b.excluded_role_ids)
+    sameIds(a.excluded_role_ids, b.excluded_role_ids) &&
+    sameIds(a.required_user_ids, b.required_user_ids) &&
+    sameIds(a.optional_user_ids, b.optional_user_ids) &&
+    sameIds(a.excluded_user_ids, b.excluded_user_ids)
   );
 }
 
@@ -445,8 +452,25 @@ export function eventEditPatch(
       attendanceToWire(attendanceFromEvent(stored.attendance)),
     )
   ) {
-    // All five together: they are one rule, and an emptied list must clear.
-    Object.assign(patch, values.attendance);
+    // The role lists together: they are one rule, and an emptied list must
+    // clear. The people lists (#6304) go too, except while neither the form
+    // nor the event names anyone, so a role edit still saves against an API
+    // that predates them (it refuses a field it doesn't know).
+    const {
+      required_user_ids,
+      optional_user_ids,
+      excluded_user_ids,
+      ...roleRule
+    } = values.attendance;
+    Object.assign(patch, roleRule);
+    const people = {
+      required_user_ids,
+      optional_user_ids,
+      excluded_user_ids,
+    };
+    if (eventNamesPeople(people) || eventNamesPeople(stored.attendance)) {
+      Object.assign(patch, people);
+    }
   }
   if (
     values.event_type_id !== undefined &&

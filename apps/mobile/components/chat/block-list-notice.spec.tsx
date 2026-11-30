@@ -27,7 +27,12 @@ interface NoticeProps {
   onRetry?: () => void;
 }
 
-function element({ status, heldCount, isPaused = false, onRetry }: NoticeProps) {
+function element({
+  status,
+  heldCount,
+  isPaused = false,
+  onRetry,
+}: NoticeProps) {
   return (
     <FrappThemeProvider>
       <BlockListNotice
@@ -105,7 +110,11 @@ describe("BlockListNotice", () => {
   });
 
   it("says it retries once online instead of offering a tap that cannot help while offline", () => {
-    const tree = render({ status: "unavailable", heldCount: 1, isPaused: true });
+    const tree = render({
+      status: "unavailable",
+      heldCount: 1,
+      isPaused: true,
+    });
     expect(retryButton(tree)).toHaveLength(0);
     expect(text(tree)).toContain(BLOCK_LIST_WAITING_FOR_NETWORK);
   });

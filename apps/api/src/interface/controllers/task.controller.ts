@@ -213,10 +213,12 @@ export class TaskController {
   @ApiCreatedResponse({ type: TaskPhotoUploadUrlResponseDto })
   async requestPhotoUploadUrl(
     @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
     @Body() dto: RequestTaskPhotoUploadUrlDto,
   ): Promise<TaskPhotoUploadUrlResponseDto> {
     const ticket = await this.taskService.requestPhotoUploadUrl({
       chapterId,
+      userId,
       filename: dto.filename,
       contentType: dto.content_type,
       sizeBytes: dto.size_bytes,

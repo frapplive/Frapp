@@ -19,6 +19,13 @@ import { EVENT_CALENDAR_ONLY_LABEL } from "./event-timing";
  * member is still required at an officers-only meeting. A listed role always
  * beats the default.
  *
+ * People (#6304): `required_user_ids`, `optional_user_ids` and
+ * `excluded_user_ids` name members one by one. A person's own answer beats
+ * every role's (Paul, 2026-11-30: "even within roles, maybe you want only a
+ * certain set of people to be required"), so Cabinet can be Optional with
+ * three of its members Required, and one member of an invited role can be
+ * left out.
+ *
  * Every check (who sees the event, who may check in, who the auto-absent sweep
  * marks, who is notified) reads through {@link eventAttendanceFor}, in the API
  * and in the apps, so one rule decides them all.
@@ -45,6 +52,10 @@ export interface EventAttendanceFields {
   required_role_ids?: readonly string[] | null;
   optional_role_ids?: readonly string[] | null;
   excluded_role_ids?: readonly string[] | null;
+  /** People named one by one (#6304); each beats every role. */
+  required_user_ids?: readonly string[] | null;
+  optional_user_ids?: readonly string[] | null;
+  excluded_user_ids?: readonly string[] | null;
   /** Absent on a row written before the column: read as `true`. */
   others_invited?: boolean | null;
   /** On the calendar only (#6098): read back into the editor's draft. */
@@ -155,9 +166,10 @@ function readPicks(value: unknown): EventAttendancePicks | null {
 export interface EventAttendance {
   status: EventAttendanceStatus;
   /**
-   * True when a listed role decided the status, false when the default did.
-   * The alumni rule hangs on this: an alumnus is held to a non-targeted event
-   * only when a role names them (`spec/behavior/alumni.md`).
+   * True when a listed role, or the member's own pick, decided the status;
+   * false when the default did. The alumni rule hangs on this: an alumnus is
+   * held to a non-targeted event only when a role or their own name is set
+   * apart (`spec/behavior/alumni.md`).
    */
   byRole: boolean;
 }
@@ -216,11 +228,35 @@ export function eventDefaultAttendance(
   return event.is_mandatory ? "required" : "optional";
 }
 
-/** What `event` asks of a member holding `memberRoleIds`. */
+/**
+ * The member's own pick (#6304), or `null` when the event names them in no
+ * people list. Required beats Optional beats Not invited if a row lists one
+ * person twice.
+ */
+export function eventPersonAttendance(
+  event: EventAttendanceFields,
+  userId: string | null | undefined,
+): EventAttendanceStatus | null {
+  if (!userId) return null;
+  if (event.required_user_ids?.includes(userId)) return "required";
+  if (event.optional_user_ids?.includes(userId)) return "optional";
+  if (event.excluded_user_ids?.includes(userId)) return "not_invited";
+  return null;
+}
+
+/**
+ * What `event` asks of the member `userId`, holding `memberRoleIds`: their own
+ * pick when the event names them, else the strongest listed role, else the
+ * default. `userId` is required so no caller can skip the person lists; pass
+ * `null` only where no member is in hand.
+ */
 export function eventAttendanceFor(
   event: EventAttendanceFields,
   memberRoleIds: readonly string[],
+  userId: string | null,
 ): EventAttendance {
+  const own = eventPersonAttendance(event, userId);
+  if (own) return { status: own, byRole: true };
   if (holdsAny(event.required_role_ids, memberRoleIds)) {
     return { status: "required", byRole: true };
   }
@@ -239,7 +275,9 @@ export function eventAttendanceFor(
  */
 export function eventLimitsAudience(event: EventAttendanceFields): boolean {
   return (
-    !eventOthersInvited(event) || (event.excluded_role_ids?.length ?? 0) > 0
+    !eventOthersInvited(event) ||
+    (event.excluded_role_ids?.length ?? 0) > 0 ||
+    (event.excluded_user_ids?.length ?? 0) > 0
   );
 }
 
@@ -249,7 +287,17 @@ export function eventSetsRolesApart(event: EventAttendanceFields): boolean {
     !eventOthersInvited(event) ||
     (event.required_role_ids?.length ?? 0) > 0 ||
     (event.optional_role_ids?.length ?? 0) > 0 ||
-    (event.excluded_role_ids?.length ?? 0) > 0
+    (event.excluded_role_ids?.length ?? 0) > 0 ||
+    eventNamesPeople(event)
+  );
+}
+
+/** Whether the event names anyone one by one (#6304). */
+export function eventNamesPeople(event: EventAttendanceFields): boolean {
+  return (
+    (event.required_user_ids?.length ?? 0) > 0 ||
+    (event.optional_user_ids?.length ?? 0) > 0 ||
+    (event.excluded_user_ids?.length ?? 0) > 0
   );
 }
 
@@ -270,6 +318,9 @@ export function attendanceFieldsOf(
     required_role_ids: ids(event.required_role_ids),
     optional_role_ids: ids(event.optional_role_ids),
     excluded_role_ids: ids(event.excluded_role_ids),
+    required_user_ids: ids(event.required_user_ids),
+    optional_user_ids: ids(event.optional_user_ids),
+    excluded_user_ids: ids(event.excluded_user_ids),
     others_invited:
       typeof event.others_invited === "boolean" ? event.others_invited : null,
     attendance_picks: readPicks(event.attendance_picks),
@@ -281,6 +332,7 @@ export function attendanceFieldsOf(
 export function eventRequiresAnyone(event: EventAttendanceFields): boolean {
   return (
     (event.required_role_ids?.length ?? 0) > 0 ||
+    (event.required_user_ids?.length ?? 0) > 0 ||
     (eventOthersInvited(event) && Boolean(event.is_mandatory))
   );
 }
@@ -303,6 +355,12 @@ export interface EventAttendanceDraft {
    * whose status equals `everyone` is dropped.
    */
   roles: Record<string, EventAttendanceStatus>;
+  /**
+   * Members named one by one (#6304), user id to their own answer, which
+   * beats every role's. Kept even when it matches what their roles give, since
+   * it still holds after their roles change. Absent reads as none.
+   */
+  people?: Record<string, EventAttendanceStatus>;
 }
 
 export interface EventAttendanceWire {
@@ -311,6 +369,44 @@ export interface EventAttendanceWire {
   required_role_ids: string[];
   optional_role_ids: string[];
   excluded_role_ids: string[];
+  required_user_ids: string[];
+  optional_user_ids: string[];
+  excluded_user_ids: string[];
+}
+
+/** A draft's people as the three request lists. */
+function peopleToWire(
+  people: Record<string, EventAttendanceStatus> | undefined,
+  calendarOnly: boolean,
+): Pick<
+  EventAttendanceWire,
+  "required_user_ids" | "optional_user_ids" | "excluded_user_ids"
+> {
+  const lists = {
+    required_user_ids: [] as string[],
+    optional_user_ids: [] as string[],
+    excluded_user_ids: [] as string[],
+  };
+  for (const [userId, status] of Object.entries(people ?? {})) {
+    if (status === "not_invited") lists.excluded_user_ids.push(userId);
+    else if (calendarOnly) continue;
+    else if (status === "required") lists.required_user_ids.push(userId);
+    else lists.optional_user_ids.push(userId);
+  }
+  return lists;
+}
+
+/** A stored event's people as a draft's (#6304). */
+function peopleFromEvent(
+  event: EventAttendanceFields,
+  calendarOnly: boolean,
+): Record<string, EventAttendanceStatus> {
+  const people: Record<string, EventAttendanceStatus> = {};
+  for (const id of event.excluded_user_ids ?? []) people[id] = "not_invited";
+  if (calendarOnly) return people;
+  for (const id of event.optional_user_ids ?? []) people[id] = "optional";
+  for (const id of event.required_user_ids ?? []) people[id] = "required";
+  return people;
 }
 
 /** The draft as request fields. Every field is sent, so an edit can clear. */
@@ -328,6 +424,7 @@ export function attendanceToWire(
       excluded_role_ids: Object.entries(draft.roles)
         .filter(([, status]) => status === "not_invited")
         .map(([roleId]) => roleId),
+      ...peopleToWire(draft.people, true),
     };
   }
   const byStatus: Record<EventAttendanceStatus, string[]> = {
@@ -345,6 +442,7 @@ export function attendanceToWire(
     required_role_ids: byStatus.required,
     optional_role_ids: byStatus.optional,
     excluded_role_ids: byStatus.not_invited,
+    ...peopleToWire(draft.people, false),
   };
 }
 
@@ -358,7 +456,12 @@ export function attendanceFromEvent(
     for (const id of picks?.not_invited ?? event.excluded_role_ids ?? []) {
       roles[id] = "not_invited";
     }
-    return { calendarOnly: true, everyone: "optional", roles };
+    return {
+      calendarOnly: true,
+      everyone: "optional",
+      roles,
+      people: peopleFromEvent(event, true),
+    };
   }
   const everyone = eventDefaultAttendance(event);
   const roles: Record<string, EventAttendanceStatus> = {};
@@ -378,12 +481,12 @@ export function attendanceFromEvent(
   for (const [id, status] of Object.entries(roles)) {
     if (status === everyone) delete roles[id];
   }
-  return { everyone, roles };
+  return { everyone, roles, people: peopleFromEvent(event, false) };
 }
 
 /** A fresh event's rule: everyone invited, nobody required. */
 export function emptyAttendanceDraft(): EventAttendanceDraft {
-  return { everyone: "optional", roles: {} };
+  return { everyone: "optional", roles: {}, people: {} };
 }
 
 /**
@@ -392,19 +495,30 @@ export function emptyAttendanceDraft(): EventAttendanceDraft {
  * "Optional for everyone", "Officers required, everyone else optional",
  * "Brothers required, New Members optional, nobody else invited". More than
  * two roles in one answer read "A, B +3". `roleName` resolves an id; an
- * unknown id reads as "a role".
+ * unknown id reads as "a role". People named one by one (#6304) read after
+ * the roles in their answer ("Cabinet optional, Alex Kim and Sam Lee
+ * required"), by `personName`; an unknown one reads as "a member".
  */
 export function describeAttendance(
   draft: EventAttendanceDraft,
   roleName: (roleId: string) => string | undefined,
+  personName: (userId: string) => string | undefined = () => undefined,
 ): string {
+  const byName = (a: string, b: string) =>
+    a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
+  const peopleWith = (status: EventAttendanceStatus) =>
+    Object.entries(draft.people ?? {})
+      .filter(([, s]) => s === status)
+      .map(([id]) => personName(id) ?? "a member")
+      .sort(byName);
   if (draft.calendarOnly) {
-    const left = Object.entries(draft.roles)
-      .filter(([, status]) => status === "not_invited")
-      .map(([id]) => roleName(id) ?? "a role")
-      .sort((a, b) =>
-        a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }),
-      );
+    const left = [
+      ...Object.entries(draft.roles)
+        .filter(([, status]) => status === "not_invited")
+        .map(([id]) => roleName(id) ?? "a role")
+        .sort(byName),
+      ...peopleWith("not_invited"),
+    ];
     if (left.length === 0) return `${EVENT_CALENDAR_ONLY_LABEL} for everyone`;
     const names =
       left.length <= 2
@@ -415,7 +529,8 @@ export function describeAttendance(
   const entries = Object.entries(draft.roles).filter(
     ([, status]) => status !== draft.everyone,
   );
-  if (entries.length === 0) {
+  const named = Object.keys(draft.people ?? {}).length > 0;
+  if (entries.length === 0 && !named) {
     if (draft.everyone === "not_invited") return "Nobody invited yet";
     return `${EVENT_ATTENDANCE_LABELS[draft.everyone]} for everyone`;
   }
@@ -425,12 +540,13 @@ export function describeAttendance(
       : `${items.slice(0, 2).join(", ")} +${items.length - 2}`;
   const parts: string[] = [];
   for (const status of EVENT_ATTENDANCE_STATUSES) {
-    const names = entries
-      .filter(([, s]) => s === status)
-      .map(([id]) => roleName(id) ?? "a role")
-      .sort((a, b) =>
-        a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }),
-      );
+    const names = [
+      ...entries
+        .filter(([, s]) => s === status)
+        .map(([id]) => roleName(id) ?? "a role")
+        .sort(byName),
+      ...peopleWith(status),
+    ];
     if (names.length > 0) {
       parts.push(
         `${list(names)} ${EVENT_ATTENDANCE_LABELS[status].toLowerCase()}`,
@@ -517,8 +633,7 @@ export function attendanceAnswerChoices(
       ? ["not_invited"]
       : ["calendar_only", "not_invited"];
   }
-  const current =
-    row.kind === "everyone" ? everyoneAnswer(draft) : row.current;
+  const current = row.kind === "everyone" ? everyoneAnswer(draft) : row.current;
   const statuses = attendanceChoices(
     current === "calendar_only" ? "optional" : current,
     options.allowRequired,
@@ -553,10 +668,24 @@ export function withEveryoneAnswer(
       ),
     );
   if (answer === "calendar_only") {
-    return { calendarOnly: true, everyone: "optional", roles: leftOut() };
+    // Nobody attends, so a person can only be left out.
+    const people = Object.fromEntries(
+      Object.entries(draft.people ?? {}).filter(
+        ([, status]) => status === "not_invited",
+      ),
+    );
+    return {
+      calendarOnly: true,
+      everyone: "optional",
+      roles: leftOut(),
+      people,
+    };
   }
   if (draft.calendarOnly) {
-    return withEveryone({ everyone: "optional", roles: leftOut() }, answer);
+    return withEveryone(
+      { everyone: "optional", roles: leftOut(), people: draft.people },
+      answer,
+    );
   }
   return withEveryone(draft, answer);
 }
@@ -727,7 +856,7 @@ export function withEveryone(
   for (const [id, status] of Object.entries(draft.roles)) {
     if (status !== everyone) roles[id] = status;
   }
-  return { everyone, roles };
+  return { everyone, roles, people: draft.people };
 }
 
 /**
@@ -748,12 +877,43 @@ export function withRole(
   return { ...draft, roles };
 }
 
+/**
+ * The draft after one person's answer changes (#6304); `null` takes them off
+ * the list, so they follow their roles again. On the calendar only a person
+ * can only be left out.
+ */
+export function withPerson(
+  draft: EventAttendanceDraft,
+  userId: string,
+  status: EventAttendanceStatus | null,
+): EventAttendanceDraft {
+  const people = { ...(draft.people ?? {}) };
+  if (status === null || (draft.calendarOnly && status !== "not_invited")) {
+    delete people[userId];
+  } else {
+    people[userId] = status;
+  }
+  return { ...draft, people };
+}
+
+/** The answers a person's row offers (#6304), as {@link attendanceChoices}. */
+export function personAnswerChoices(
+  draft: EventAttendanceDraft,
+  current: EventAttendanceStatus,
+  allowRequired: boolean,
+): EventAttendanceStatus[] {
+  if (draft.calendarOnly) return ["not_invited"];
+  return attendanceChoices(current, allowRequired);
+}
+
 /** Whether a draft's rule invites nobody at all: both editors refuse it. */
 export function attendanceInvitesNobody(wire: EventAttendanceWire): boolean {
   return (
     !wire.others_invited &&
     wire.required_role_ids.length === 0 &&
-    wire.optional_role_ids.length === 0
+    wire.optional_role_ids.length === 0 &&
+    wire.required_user_ids.length === 0 &&
+    wire.optional_user_ids.length === 0
   );
 }
 
@@ -769,4 +929,34 @@ export function othersInvitedForCreate(
 ): boolean | undefined {
   const derived = wire.required_role_ids.length === 0;
   return wire.others_invited === derived ? undefined : wire.others_invited;
+}
+
+/**
+ * The people lists for a create body (#6304), only those that name someone,
+ * so a plain event still creates against an API that predates the fields.
+ */
+export function peopleForCreate(
+  wire: EventAttendanceWire,
+): Partial<
+  Pick<
+    EventAttendanceWire,
+    "required_user_ids" | "optional_user_ids" | "excluded_user_ids"
+  >
+> {
+  const body: Partial<
+    Pick<
+      EventAttendanceWire,
+      "required_user_ids" | "optional_user_ids" | "excluded_user_ids"
+    >
+  > = {};
+  if (wire.required_user_ids.length > 0) {
+    body.required_user_ids = wire.required_user_ids;
+  }
+  if (wire.optional_user_ids.length > 0) {
+    body.optional_user_ids = wire.optional_user_ids;
+  }
+  if (wire.excluded_user_ids.length > 0) {
+    body.excluded_user_ids = wire.excluded_user_ids;
+  }
+  return body;
 }
