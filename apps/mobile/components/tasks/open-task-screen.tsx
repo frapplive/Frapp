@@ -9,6 +9,7 @@ import {
   useDeleteOpenTask,
   useOpenTasks,
   usePermissionList,
+  useUpdateOpenTask,
   useViewerUserId,
   type OpenTask,
 } from "@repo/hooks";
@@ -16,6 +17,7 @@ import {
   TASK_AUDIENCE_COPY,
   TASK_PROOF_KIND_HINTS,
   canAll,
+  type OpenTaskWhoEdit,
 } from "@repo/validation";
 import { TASK_CREATE_PERMISSIONS } from "@repo/chat-core/plus-menu";
 import { SignetTokens } from "@repo/theme/signet";
@@ -26,9 +28,11 @@ import { InlineNote } from "@/components/inline-note";
 import { ErrorState } from "@/components/state-block";
 import {
   CheckGlyph,
+  DisclosureGlyph,
   PersonGlyph,
   TrashGlyph,
 } from "@/components/control-glyphs";
+import { gutterBleed, PressableRow } from "@/components/list-section";
 import {
   TaskActionBar,
   TaskActionBarSpacer,
@@ -36,6 +40,7 @@ import {
   TaskBarPill,
 } from "@/components/tasks/task-action-bar";
 import { OpenTaskAssignPicker } from "@/components/tasks/open-task-picker";
+import { OpenTaskWhoPicker } from "@/components/tasks/open-task-who-picker";
 import {
   createTaskFactStyles,
   TaskDetailSkeleton,
@@ -72,6 +77,8 @@ const POSTING_FAILED = "That didn't go through. Try again.";
  * as Things 3 keeps a to-do's: Claim, the accent pill, for a member who may
  * claim it; Assign to someone and Delete, rounds, for an officer who manages
  * tasks (`tasks:manage` under `members:view`, the quick actions' grant).
+ * For that officer, Who can claim is a row that opens the Who picker on it
+ * (#6302): who may claim it changes in place, or one member gets it.
  *
  * The posting is read off `GET /v1/open-tasks`, which Activity's Up for
  * grabs card that pushed this screen has already read. A claim takes the
@@ -113,11 +120,16 @@ export function OpenTaskScreen({ postingId }: { postingId: string }) {
   const claimOpen = useClaimOpenTask();
   const assignOpen = useAssignOpenTask();
   const deleteOpen = useDeleteOpenTask();
+  const updateOpen = useUpdateOpenTask();
   const busy =
-    claimOpen.isPending || assignOpen.isPending || deleteOpen.isPending;
+    claimOpen.isPending ||
+    assignOpen.isPending ||
+    deleteOpen.isPending ||
+    updateOpen.isPending;
   const posting = found ?? (busy || leaving ? held : null);
   const [problem, setProblem] = useState<string | null>(null);
   const [assigning, setAssigning] = useState(false);
+  const [changingWho, setChangingWho] = useState(false);
   const failed = useCallback((error: unknown) => {
     setProblem(
       claimLost(error)
@@ -163,6 +175,29 @@ export function OpenTaskScreen({ postingId }: { postingId: string }) {
             params: { [ASSIGNED_PARAM]: userId },
           });
         },
+        onError: failed,
+      },
+    );
+  };
+
+  // Who can claim, changed in place (#6302): one person hands it over.
+  const changeWho = (item: OpenTask, edit: OpenTaskWhoEdit) => {
+    setProblem(null);
+    if (edit.kind === "assign") {
+      assign(item, edit.userId);
+      return;
+    }
+    if (edit.kind === "each") {
+      setProblem(TASK_AUDIENCE_COPY.postingTakesOne);
+      return;
+    }
+    updateOpen.mutate(
+      { id: item.id, body: { claim_scope: edit.claimScope } },
+      {
+        onSuccess: () =>
+          AccessibilityInfo.announceForAccessibility(
+            `${TASK_AUDIENCE_COPY.whoCanClaim} changed.`,
+          ),
         onError: failed,
       },
     );
@@ -251,12 +286,38 @@ export function OpenTaskScreen({ postingId }: { postingId: string }) {
           </TaskFacts>
         ) : null}
 
-        <View style={styles.whoFact}>
-          <Text style={factStyles.factLabel}>Who can claim</Text>
-          <Text style={factStyles.factValue}>
-            {openTaskWho(posting, nameOf)}
-          </Text>
-        </View>
+        {canManage ? (
+          <PressableRow
+            accessibilityRole="button"
+            accessibilityLabel={`${TASK_AUDIENCE_COPY.whoCanClaim}: ${openTaskWho(posting, nameOf)}`}
+            accessibilityHint="Changes who may claim it, or gives it to one member."
+            disabled={busy}
+            onPress={() => setChangingWho(true)}
+            style={styles.whoRow}
+          >
+            <View style={styles.whoFact}>
+              <Text style={factStyles.factLabel}>
+                {TASK_AUDIENCE_COPY.whoCanClaim}
+              </Text>
+              <Text style={factStyles.factValue}>
+                {openTaskWho(posting, nameOf)}
+              </Text>
+            </View>
+            <DisclosureGlyph
+              direction="right"
+              color={tokens.color.text.mutedForeground}
+            />
+          </PressableRow>
+        ) : (
+          <View style={styles.whoFact}>
+            <Text style={factStyles.factLabel}>
+              {TASK_AUDIENCE_COPY.whoCanClaim}
+            </Text>
+            <Text style={factStyles.factValue}>
+              {openTaskWho(posting, nameOf)}
+            </Text>
+          </View>
+        )}
 
         {problem ? (
           <Text style={styles.problem} accessibilityLiveRegion="polite">
@@ -325,6 +386,14 @@ export function OpenTaskScreen({ postingId }: { postingId: string }) {
           onClosed={() => setAssigning(false)}
         />
       ) : null}
+
+      {changingWho ? (
+        <OpenTaskWhoPicker
+          posting={posting}
+          onEdit={(edit) => changeWho(posting, edit)}
+          onClosed={() => setChangingWho(false)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -338,7 +407,15 @@ function createStyles(tokens: SignetTokens) {
       flexDirection: "row",
     },
     whoFact: {
+      flex: 1,
       gap: tokens.spacing.xs,
+    },
+    whoRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: tokens.spacing.md,
+      minHeight: tokens.touch.minimum,
+      ...gutterBleed(tokens),
     },
     description: {
       ...typeRole(tokens.typography.role.body),

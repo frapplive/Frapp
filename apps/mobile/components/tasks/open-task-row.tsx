@@ -5,6 +5,11 @@ import { TASK_AUDIENCE_COPY } from "@repo/validation";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { gutterBleed, PressableRow } from "@/components/list-section";
 import { openTaskLine } from "@/lib/tasks/open-tasks";
+import {
+  itemMenuAccessibility,
+  longPressOf,
+  type ItemMenuHandle,
+} from "@/components/item-actions-menu";
 
 /**
  * One task up for grabs on the Tasks screen (tasks.md § Up for grabs): the
@@ -20,6 +25,8 @@ import { openTaskLine } from "@/lib/tasks/open-tasks";
  * notes, steps and proof are read, and an officer hands it over or takes it
  * down. `onClaim` is left out where the viewer may not claim it (an
  * officer seeing a posting for another committee), and the row shows no pill.
+ * An officer's long press opens `menu` (#6302): Assign to someone, Who can
+ * claim and Delete, as a task row's opens Reassign and Delete.
  */
 export function OpenTaskRow({
   posting,
@@ -27,12 +34,14 @@ export function OpenTaskRow({
   onClaim,
   onOpen,
   isFirst = false,
+  menu,
 }: {
   posting: OpenTask;
   now: Date;
   onClaim?: () => void;
   onOpen: () => void;
   isFirst?: boolean;
+  menu?: ItemMenuHandle | null;
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
@@ -43,14 +52,13 @@ export function OpenTaskRow({
       accessibilityRole="button"
       accessibilityLabel={line ? `${posting.title}, ${line}` : posting.title}
       accessibilityHint="Opens the task."
-      accessibilityActions={
+      {...itemMenuAccessibility(
+        menu,
         onClaim
-          ? [{ name: "claim", label: TASK_AUDIENCE_COPY.claim }]
-          : undefined
-      }
-      onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === "claim") onClaim?.();
-      }}
+          ? [{ name: "claim", label: TASK_AUDIENCE_COPY.claim, run: onClaim }]
+          : [],
+      )}
+      onLongPress={longPressOf(menu)}
       onPress={onOpen}
       style={[styles.row, isFirst ? null : styles.rowDivider]}
     >
