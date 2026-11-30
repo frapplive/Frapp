@@ -10,7 +10,8 @@ import { listOr } from "./list-words";
 /**
  * The composer's **+** (#3865): one menu for what a message can carry besides
  * text. The attachment rows (web's Attach a file, the phone's Photo and GIF),
- * then a short row per thing members post most: Poll, Event, Task.
+ * Title (#6415), then a short row per thing members post most: Poll, Event,
+ * Task.
  *
  * Paul cut it to that on 2026-11-20 (#5772): "most of the time I want to add
  * a photo or a GIF", and the rest was "a little overwhelming". Service hours
@@ -19,9 +20,11 @@ import { listOr } from "./list-words";
  * altogether; the cards already posted keep working.
  *
  * Web and the phone draw it differently (a card, a bottom sheet) but offer,
- * grey and explain rows by this one model, so the two can't drift. What a row
- * does with the member's role, the chapter's modules and the moment follows
- * `spec/ui/design-system/README.md` §5, entitlement gating.
+ * grey and explain the form rows by this one model, so the two can't drift.
+ * What a row does with the member's role, the chapter's modules and the moment
+ * follows `spec/ui/design-system/README.md` §5, entitlement gating. The
+ * attachment rows and Title are each host's own: nothing about the role or the
+ * chapter gates them.
  */
 
 /**

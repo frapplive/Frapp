@@ -540,9 +540,10 @@ The client renders this; the server stores raw text.
   Changed in [#6415](https://github.com/frapplive/Frapp/issues/6415) by `gampheadband`, 2026-11-30 (Winston's ask; comparables: Discord's `#` headers, Notion's `#` shortcut, Slack's formatting toolbar):
 - **Titles.** A line starting `# `, `## ` or `### ` is a title, on a line of its own, at three sizes from the type roles: headline, title, then body in bold (`MESSAGE_TITLE_ELEMENTS`).
   `####` and deeper show their text without the marks, as every heading did before.
-  The `#` needs a space after it, CommonMark's rule, so `#general`, `#1` and `\#` stay text.
-  A line underlined with `===` or `---`, which CommonMark also reads as a heading, stays a line of text (`remarkMessageTitles`).
-  `/title <text>` (web's slash palette, and typed on either app; `/title2` and `/title3` for the smaller sizes) and the **Title** row in the composer's + menu write the marks ([`integrations.md` § The composer's + menu](./integrations.md#the-composers--menu)).
+  The `#` needs a space or a tab after it, CommonMark's rule, so `#general`, `#1` and `\#` stay text (`readHeadingLine` in `@repo/validation`).
+  A line underlined with `===` or `---`, which CommonMark also reads as a heading, stays a line of text, `#general` over `---` included (`remarkMessageTitles`).
+  `/title`, `/title2` and `/title3` (web's slash palette, and on the phone a command typed and sent) and the **Title** row in the composer's + menu write the marks ([`integrations.md`](./integrations.md#slash-command-catalog)).
+  Compact density's name goes on a line above a title that opens the body, and the trailing markers on a line under one that ends it, as for a code block.
   Wherever a message reads as one plain line (a push, a reply quote, a search hit, a pin or bookmark row), its titles show their words without the `#`s, by `withoutTitleMarkers` in `@repo/validation`, which the push preview and `flattenMessageMarkdown` both read.
   Ask's answers don't draw titles; an answer's `##` reads as its text, as before.
   Raw HTML shows as the characters typed.

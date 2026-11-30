@@ -168,11 +168,15 @@ export async function dispatchSlashCommand(
       return dispatchHours(ctx, args, channelId);
     case "rush":
       return dispatchRush(ctx, args, channelId, resolveMember);
-    case "title": {
-      // The composers rewrite `/title` before they dispatch
+    case "title":
+    case "title2":
+    case "title3": {
+      // The composers rewrite a title command before they dispatch
       // (`titleCommandText`); this covers a caller that didn't.
-      const content = titleCommandText(`/title ${args}`);
-      if (!content) return { ok: false, error: "Usage: /title <text>" };
+      const content = titleCommandText(`/${command.name} ${args}`);
+      if (!content) {
+        return { ok: false, error: `Usage: /${command.name} <text>` };
+      }
       return sendSimpleCommand(ctx, { channelId, content });
     }
     default:

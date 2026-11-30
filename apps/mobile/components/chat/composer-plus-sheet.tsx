@@ -33,9 +33,10 @@ import { STROKE_WIDTH } from "@/components/glyph-recipe";
 
 /**
  * The composer's **+** on the phone (#3865): Photo, GIF and Title (#6415),
- * then Poll, Event and Task (#5772, Paul's cut on 2026-11-20), in web's + menu order. What it
- * offers, greys and explains is `plusMenuModel` in `@repo/chat-core/plus-menu`,
- * web's own rule, so the two can't drift:
+ * then Poll, Event and Task (#5772, Paul's cut on 2026-11-20), in web's + menu order. Which
+ * form rows it offers, greys and explains is `plusMenuModel` in
+ * `@repo/chat-core/plus-menu`, web's own rule, so the two can't drift (Photo,
+ * GIF and Title are the host's):
  *
  * - a row the role can't use, or whose module the chapter turned off, is left
  *   out, and a line at the bottom says why;

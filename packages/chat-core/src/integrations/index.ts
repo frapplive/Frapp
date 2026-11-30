@@ -168,7 +168,21 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = Object.freeze([
   },
   {
     name: "title",
-    description: "Post your text as a title",
+    description: "Make your text a title",
+    usage: "<text>",
+    requiredModule: null,
+    implemented: true,
+  },
+  {
+    name: "title2",
+    description: "Make your text a medium title",
+    usage: "<text>",
+    requiredModule: null,
+    implemented: true,
+  },
+  {
+    name: "title3",
+    description: "Make your text a small title",
     usage: "<text>",
     requiredModule: null,
     implemented: true,
@@ -390,13 +404,18 @@ export function parseSlashInput(raw: string): ParsedSlashInput {
   return { isSlash: true, command, args: (match[2] ?? "").trim(), raw };
 }
 
-/** `/title`, `/title2` and `/title3`, and the `#`s each one types (#6415). */
-const TITLE_COMMANDS: ReadonlyMap<string, string> = new Map([
-  ["title", "#"],
-  ["title1", "#"],
-  ["title2", "##"],
-  ["title3", "###"],
+/** `/title`, `/title2` and `/title3`, and the title size each one makes (#6415). */
+const TITLE_COMMANDS: ReadonlyMap<string, 1 | 2 | 3> = new Map([
+  ["title", 1],
+  ["title1", 1],
+  ["title2", 2],
+  ["title3", 3],
 ]);
+
+/** The title size a command name makes (`title2` is 2), or `null` for any other command. */
+export function titleCommandLevel(name: string): 1 | 2 | 3 | null {
+  return TITLE_COMMANDS.get(name.trim().toLowerCase()) ?? null;
+}
 
 /**
  * The message a typed title command stands for, or `null` when `raw` isn't
@@ -412,7 +431,7 @@ const TITLE_COMMANDS: ReadonlyMap<string, string> = new Map([
  */
 export function titleCommandText(raw: string): string | null {
   const parsed = parseSlashInput(raw);
-  const marks = parsed.command ? TITLE_COMMANDS.get(parsed.command) : undefined;
-  if (!marks || !parsed.args) return null;
-  return `${marks} ${parsed.args}`;
+  const level = parsed.command ? titleCommandLevel(parsed.command) : null;
+  if (!level || !parsed.args) return null;
+  return `${"#".repeat(level)} ${parsed.args}`;
 }

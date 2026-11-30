@@ -551,6 +551,7 @@ describe("MessageMarkdown: trailing markers", () => {
     ["a list, past a divider", "- a\n\n---", "a"],
     ["a code block, past a divider", "```\ncode\n```\n\n***", "code"],
     ["a list, past an image", "- a\n\n![x](https://x.test/i.png)", "a"],
+    ["a title (#6415)", "# Release notes", "Release notes"],
   ])(
     "take a line of their own after %s, as §11 says",
     (_label, content, body) => {
@@ -560,7 +561,7 @@ describe("MessageMarkdown: trailing markers", () => {
   );
 
   it.each([
-    ["a heading", "# Release notes", "Release notes"],
+    ["a heading deeper than a title", "#### Release notes", "Release notes"],
     ["raw HTML", "<div>x</div>", "<div>x</div>"],
   ])("trail %s on its line, as on web", (_label, content, body) => {
     const tree = render(content, { trailing: " (edited)" });
@@ -613,6 +614,22 @@ describe("MessageMarkdown: titles (#6415)", () => {
       [role.title.size, "Figtree_700Bold", "Dues"],
       [role.body.size, "Figtree_700Bold", "Formal"],
     ]);
+  });
+
+  it("puts compact density's lead on a line of its own above an opening title", () => {
+    expect(parseMessageMarkdown("# Rush\nbody").leadOnOwnLine).toBe(true);
+    expect(parseMessageMarkdown("#### Rush\nbody").leadOnOwnLine).toBe(false);
+  });
+
+  it("draws a title inside a quote, typed after its marker", () => {
+    expect(sized("> # Rush")).toEqual([
+      [role.headline.size, "Figtree_700Bold", "Rush"],
+    ]);
+  });
+
+  it("draws an underlined line that starts with # as text", () => {
+    expect(drawn("#general\n---")).toBe("#general");
+    expect(runs("#general\n---")).toEqual([]);
   });
 
   it("keeps italic inside a title in the bold italic face", () => {

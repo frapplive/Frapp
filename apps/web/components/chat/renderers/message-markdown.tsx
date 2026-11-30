@@ -84,6 +84,9 @@ function chipToken(props: Record<string, unknown>): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
+/** A title's box: its own full-width line, top-aligned like a code block. */
+const TITLE_CLASS = "m-0 inline-block w-full align-top";
+
 /** The formatting set plus the mention chip (`MESSAGE_RENDER_ELEMENTS`). */
 const ALLOWED_ELEMENTS = MESSAGE_RENDER_ELEMENTS;
 
@@ -207,17 +210,19 @@ export const MessageMarkdown = memo(function MessageMarkdown({
       unwrapDisallowed
       components={{
         p: ({ children }) => <p className="m-0 inline">{children}</p>,
-        // Titles (#6415): inline, like a paragraph, since the shared layout
-        // writes the line breaks around them. Sizes are the type roles,
-        // largest to smallest: headline, title, then body at bold.
+        // Titles (#6415): a full-width inline block, as a code block is, so
+        // a title keeps its line to itself (compact's name goes above it, the
+        // trailing markers under it) while the shared layout writes the line
+        // breaks around it. Sizes are the type roles, largest to smallest:
+        // headline, title, then body at bold.
         h1: ({ children }) => (
-          <h1 className="m-0 inline text-headline">{children}</h1>
+          <h1 className={cn(TITLE_CLASS, "text-headline")}>{children}</h1>
         ),
         h2: ({ children }) => (
-          <h2 className="m-0 inline text-title">{children}</h2>
+          <h2 className={cn(TITLE_CLASS, "text-title")}>{children}</h2>
         ),
         h3: ({ children }) => (
-          <h3 className="m-0 inline text-body font-bold">{children}</h3>
+          <h3 className={cn(TITLE_CLASS, "text-body font-bold")}>{children}</h3>
         ),
         a: ({ href, children }) => {
           if (!href || !isSafeHref(href)) {

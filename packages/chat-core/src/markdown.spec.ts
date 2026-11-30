@@ -65,6 +65,12 @@ describe("remarkMessageTitles", () => {
     expect(typed.type).toBe("heading");
   });
 
+  it("turns back an underlined line that starts with #, as #general over ---", () => {
+    const underlined = heading(2, 0);
+    titles({ type: "root", children: [underlined] }, "#general\n---");
+    expect(underlined.type).toBe("paragraph");
+  });
+
   it("finds a heading nested in a container", () => {
     const underlined = heading(1, 2);
     titles(

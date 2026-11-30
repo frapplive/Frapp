@@ -99,6 +99,7 @@ import {
   getSlashCommand,
   paletteCommandArgs,
   parseSlashInput,
+  titleCommandLevel,
   titleCommandText,
   type SlashCommand,
 } from "@repo/chat-core/integrations";
@@ -1693,24 +1694,26 @@ export function Composer({
         paletteCommandArgs(palette.query, command, {
           recruitment: recruitmentVocab,
         }) ?? "";
-      // Title (#6415) writes, it doesn't post: the line becomes `# ` and
-      // whatever was typed after the command, to finish and send as any
-      // message. So none of a dispatch's refusals apply.
-      if (command.name === "title") {
+      // A title command (#6415) writes, it doesn't post, so none of a
+      // dispatch's refusals apply. An empty box (or the `/` that opened the
+      // palette) becomes the title and whatever was typed after the
+      // command; a draft keeps every word, and the cursor's line becomes the
+      // title, with that text added at the line's end.
+      const titleLevel = titleCommandLevel(command.name);
+      if (titleLevel) {
         setPalette({ open: false, query: "" });
         if (!editor) return;
         const current = chatText(editor).trim();
-        if (paletteArgs || current === "" || current.startsWith("/")) {
-          const words = paletteArgs || parseSlashInput(current).args;
+        if (current === "" || isBareSlash(current)) {
           editor
             .chain()
             .clearContent(true)
-            .insertContent(`# ${words}`)
+            .insertContent(`${"#".repeat(titleLevel)} ${paletteArgs}`)
             .focus("end")
             .run();
-        } else {
-          toggleTitleLine(editor);
+          return;
         }
+        toggleTitleLine(editor, titleLevel, paletteArgs);
         return;
       }
       // Implemented commands route through dispatch; unimplemented ones keep

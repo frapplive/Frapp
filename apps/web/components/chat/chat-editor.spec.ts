@@ -37,10 +37,31 @@ describe("toggleTitleLine (#6415)", () => {
     expect(chatText(ed)).toBe("hey all\n# Agenda\ndues");
   });
 
-  it("takes a title's marks off again", () => {
+  it("titles the first line under Select all, inside its paragraph", () => {
+    const ed = editorWith(["hello", "there"]);
+    ed.commands.selectAll();
+    toggleTitleLine(ed);
+    expect(chatText(ed)).toBe("# hello\nthere");
+    ed.commands.selectAll();
+    toggleTitleLine(ed);
+    expect(chatText(ed)).toBe("hello\nthere");
+  });
+
+  it("reads the whole line, so an indented title or a deeper heading toggles right", () => {
+    const ed = editorWith(["  ## Agenda"]);
+    ed.commands.setTextSelection(3);
+    toggleTitleLine(ed);
+    expect(chatText(ed)).toBe("# Agenda");
+    const deeper = editorWith(["#### Small"]);
+    deeper.commands.setTextSelection(3);
+    toggleTitleLine(deeper);
+    expect(chatText(deeper)).toBe("# Small");
+  });
+
+  it("takes a title's marks off when it is already the size asked for", () => {
     const ed = editorWith(["## Agenda"]);
     ed.commands.setTextSelection(5);
-    toggleTitleLine(ed);
+    toggleTitleLine(ed, 2);
     expect(chatText(ed)).toBe("Agenda");
   });
 });

@@ -4,9 +4,11 @@ import Mention from "@tiptap/extension-mention";
 import { Extension, type Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Fragment, Slice } from "@tiptap/pm/model";
+import { Selection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { useChapterRoster, useMentionRoles } from "@repo/hooks";
 import {
+  titleToggleEdit,
   findMentionSpans,
   mentionPicksIn,
   spacedMentionNames,
@@ -115,40 +117,49 @@ export function pasteAsLines(text: string, view: EditorView): Slice {
   );
 }
 
-/** A title's marks at a line's start, as the renderers read one (#6415). */
-const TITLE_MARKS = /^#{1,3} /;
-
 /**
- * Makes the line the cursor is on a title (#6415), or plain again: `# ` goes
- * in at the line's start, or the `#`s already there come off. The Title
- * control and the slash palette's Title row both run it. A line here is the
- * run between hard breaks (Shift+Enter), the line the renderers make a title
- * of; a selection across lines titles the line it starts on.
+ * Makes the line the cursor is on a title (#6415), or plain again, by the
+ * rule the phone's composer applies too (`titleToggleEdit` in
+ * `@repo/validation`): `# ` goes in at the line's start, or a title's `#`s
+ * come off. The Title control and the slash palette's Title row both run it.
+ * A line here is the run between hard breaks (Shift+Enter), the line the
+ * renderers make a title of; a selection across lines titles the line it
+ * starts on, and Select all titles the first. `level` is the size, `#` by
+ * default; `append` is text to add at the line's end (the words typed after
+ * a title command in the palette).
  */
-export function toggleTitleLine(editor: Editor): void {
-  const { $from } = editor.state.selection;
+export function toggleTitleLine(
+  editor: Editor,
+  level: 1 | 2 | 3 = 1,
+  append = "",
+): void {
+  const { state } = editor;
+  // Select all puts `$from` on the document, not in its paragraph.
+  const { $from } = state.selection.$from.parent.isTextblock
+    ? state.selection
+    : Selection.atStart(state.doc);
   const block = $from.parent;
   const blockStart = $from.start();
-  // Where the cursor's line starts: just after the last hard break before it.
+  // The cursor's line: from just after the last hard break before it to the
+  // next hard break or the block's end.
   let lineStart = blockStart;
+  let lineEnd = $from.end();
   block.forEach((child, offset) => {
-    if (child.type.name === "hardBreak" && blockStart + offset < $from.pos) {
-      lineStart = blockStart + offset + child.nodeSize;
-    }
+    if (child.type.name !== "hardBreak") return;
+    const at = blockStart + offset;
+    if (at < $from.pos) lineStart = at + child.nodeSize;
+    else if (at < lineEnd) lineEnd = at;
   });
-  const head = editor.state.doc.textBetween(
-    lineStart,
-    Math.min(lineStart + 4, $from.end()),
-    "\n",
-    "\n",
-  );
-  const marks = TITLE_MARKS.exec(head)?.[0];
+  // A mention or other leaf reads as a character that is neither `#` nor a
+  // blank, so it ends the marks the way its text would.
+  const line = state.doc.textBetween(lineStart, lineEnd, "\n", "\uFFFC");
+  const { remove, insert } = titleToggleEdit(line, level);
   const chain = editor.chain().focus();
-  if (marks) {
-    chain.deleteRange({ from: lineStart, to: lineStart + marks.length });
-  } else {
-    chain.insertContentAt(lineStart, "# ");
-  }
+  // The line's end first, so the edits at its start don't move it.
+  if (append) chain.insertContentAt(lineEnd, append);
+  if (remove > 0)
+    chain.deleteRange({ from: lineStart, to: lineStart + remove });
+  if (insert) chain.insertContentAt(lineStart, insert);
   chain.run();
 }
 

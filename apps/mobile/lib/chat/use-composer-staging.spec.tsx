@@ -183,6 +183,15 @@ describe("useComposerStaging — reply", () => {
     });
   });
 
+  it("sends a typed /title as the title it stands for (#6415)", () => {
+    const { result, input } = setup({ draft: " /title3 Agenda\n- dues " });
+    act(() => result.current.submit());
+    expect(input.send).toHaveBeenCalledWith("### Agenda\n- dues", {
+      mentionPicks: [],
+      replyToId: null,
+    });
+  });
+
   it("belongs to the channel it was staged in", () => {
     const { result, rerender, input } = setup();
     act(() => result.current.startReply("m1"));

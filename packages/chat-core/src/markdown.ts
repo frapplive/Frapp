@@ -11,6 +11,7 @@
  * `markdown-depth-cap.ts` gives.
  */
 
+import { readHeadingLine } from "@repo/validation";
 import { bareUrlEnd, bareUrls, isOpenableHref } from "./links";
 import { opensTooManyContainers } from "./markdown-depth-cap";
 export {
@@ -101,12 +102,22 @@ export function remarkMessageTitles(options: MessageTitlesOptions) {
   };
 }
 
-/** Whether a heading's source starts with `#`, as an ATX heading's does. */
+/**
+ * Whether a heading's source line opens as an ATX heading does
+ * (`readHeadingLine`): `#`s and then a blank or the line's end. A setext
+ * heading whose text happens to start with `#` (`#general` over `---`)
+ * doesn't.
+ */
 function typedWithHashes(node: MdastNode, content: string): boolean {
   const start = node.position?.start?.offset;
+  if (start === undefined) return false;
   // micromark drops a leading byte-order mark before it counts offsets.
   const source = content.startsWith("\uFEFF") ? content.slice(1) : content;
-  return start !== undefined && source[start] === "#";
+  const rest = source.slice(start);
+  const lineEnd = rest.search(/\r|\n/);
+  return (
+    readHeadingLine(lineEnd === -1 ? rest : rest.slice(0, lineEnd)) !== null
+  );
 }
 
 /**
