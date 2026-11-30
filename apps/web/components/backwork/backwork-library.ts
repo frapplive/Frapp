@@ -3,6 +3,7 @@ import {
   ASSIGNMENT_TYPES,
   DOCUMENT_VARIANTS,
   backworkCourseCode,
+  backworkCourseNumber,
   backworkFileTitle,
   backworkTerm,
 } from "@repo/validation";
@@ -157,8 +158,13 @@ const TERM_ORDER: Record<string, number> = {
   Fall: 3,
 };
 
-function courseKey(departmentId: string, courseNumber: string): string {
-  return `${departmentId}:${courseNumber.trim().toLowerCase()}`;
+/**
+ * A course's key, as files join it: the department and the number as the API
+ * stores it (`backworkCourseNumber`, #5580), case-insensitively, so a file
+ * stored as "MATH 2010" before that rule joins the "2010" course.
+ */
+function courseKey(department: BackworkDepartment, courseNumber: string): string {
+  return `${department.id}:${backworkCourseNumber(department.code, courseNumber).toLowerCase()}`;
 }
 
 function phrasesFor(course: BackworkCourse | null): CoursePhrase[] {
@@ -189,9 +195,11 @@ export function toLibraryRows(
 ): LibraryRow[] {
   const departmentById = new Map(departments.map((d) => [d.id, d]));
   const professorById = new Map(professors.map((p) => [p.id, p]));
-  const courseByKey = new Map(
-    courses.map((c) => [courseKey(c.department_id, c.course_number), c]),
-  );
+  const courseByKey = new Map<string, BackworkCourse>();
+  for (const c of courses) {
+    const department = departmentById.get(c.department_id);
+    if (department) courseByKey.set(courseKey(department, c.course_number), c);
+  }
   return resources.map((resource) => {
     const department = resource.department_id
       ? (departmentById.get(resource.department_id) ?? null)
@@ -201,7 +209,7 @@ export function toLibraryRows(
       : null;
     const courseEntry =
       department && resource.course_number?.trim()
-        ? (courseByKey.get(courseKey(department.id, resource.course_number)) ?? null)
+        ? (courseByKey.get(courseKey(department, resource.course_number)) ?? null)
         : null;
     const course = backworkCourseCode(department?.code, resource.course_number);
     const coursePhrases = phrasesFor(courseEntry);

@@ -472,6 +472,15 @@ describe('BackworkService', () => {
         expect(mockCourseRepo.write).toHaveBeenCalledWith('ch-1', fillOnly);
       });
 
+      it('stores the number without its department code typed in again (#5580)', async () => {
+        await service.confirmUpload({ ...upload, course_number: 'cs 101' });
+
+        expect(mockResourceRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({ course_number: '101' }),
+        );
+        expect(mockCourseRepo.write).toHaveBeenCalledWith('ch-1', fillOnly);
+      });
+
       it('ignores a name without a department or number', async () => {
         await service.confirmUpload({ ...upload, course_number: undefined });
 
@@ -1223,6 +1232,24 @@ describe('BackworkService', () => {
       expect(mockCourseRepo.write).toHaveBeenCalledWith(
         'ch-1',
         write({ setName: true, name: 'Intro to CS', add: ['CS1'] }),
+      );
+    });
+
+    it('names the course a file filed under, its code typed in again or not (#5580)', async () => {
+      await service.upsertCourse(
+        'ch-1',
+        { ...input, course_number: 'CS-101', name: 'Intro' },
+        false,
+      );
+
+      expect(mockCourseRepo.findByCourse).toHaveBeenCalledWith(
+        'ch-1',
+        'dept-1',
+        '101',
+      );
+      expect(mockCourseRepo.write).toHaveBeenCalledWith(
+        'ch-1',
+        write({ setName: true, name: 'Intro' }),
       );
     });
 

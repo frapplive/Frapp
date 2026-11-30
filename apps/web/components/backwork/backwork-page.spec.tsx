@@ -1026,6 +1026,27 @@ describe("BackworkPage upload: course name (#3848)", () => {
     expect(within(dialog).getByText(/MATH 1010 ·/)).toBeInTheDocument();
   });
 
+  // #5580: the API stores "MATH 1010" under MATH as "1010", so the sheet
+  // finds that course and labels it with the code once.
+  it("finds a named course when the number repeats the department code", async () => {
+    taxonomyData.courses = [
+      {
+        id: "c1",
+        department_id: "dept-math",
+        course_number: "1010",
+        course_key: "1010",
+        name: "Calculus I",
+        nicknames: [],
+      },
+    ];
+    const dialog = await typeCourse("MATH", "MATH 1010");
+
+    expect(within(dialog).getByText("Calculus I")).toBeInTheDocument();
+    expect(within(dialog).getByText(/MATH 1010 ·/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/MATH MATH/)).toBeNull();
+    expect(within(dialog).queryByLabelText(/course name/i)).toBeNull();
+  });
+
   it("asks for a new course's name and confirms the upload with it", async () => {
     const dialog = await typeCourse("MATH", "1010");
 
