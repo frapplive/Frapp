@@ -1,4 +1,4 @@
-# 20261130042722_event_attendance_people.sql
+# 20261130134748_event_attendance_people.sql
 
 <!-- One page per migration: its promotion entry and its rollback recipe.
      check:migration-safety reads the two headings below. Shared procedure
