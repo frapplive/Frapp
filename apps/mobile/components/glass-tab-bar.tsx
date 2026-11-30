@@ -22,7 +22,7 @@ import { GlassSurface } from "@/components/glass-surface";
 import { QuickActionsPanel } from "@/components/quick-actions/quick-actions-panel";
 import { useQuickActionsHost } from "@/components/quick-actions/quick-actions-host";
 import { useQuickActions } from "@/components/quick-actions/use-quick-actions";
-import { activityCountChip, useActivity } from "@repo/hooks";
+import { useActivityCountChip } from "@repo/hooks";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { MEMBER_STATUS_LABEL } from "@repo/hooks/member-status";
 import { useOwnStatus } from "@/lib/account/own-status";
@@ -85,14 +85,15 @@ export function GlassTabBar({
   const { width } = useWindowDimensions();
   // Activity's tab carries the count of things waiting on the member
   // (`needs_you_count`), which More's Activity row carried before the screen
-  // became a tab (#4610). It is read again on every change of tab, on every
-  // return to the tabs from a pushed screen, on every visit to Activity, and
-  // on every return to the app.
+  // became a tab (#4610). It is a kept copy of the page's read (#6061): a
+  // change of tab, a return to the tabs from a pushed screen or a return to
+  // the app reads it again once it is two minutes old or the member has
+  // written something since, and every visit to Activity reads it.
   // Not in a council, whose Activity tab is its home and reads no Activity
   // route (#5933): it would only be refused.
-  const needsYou = activityCountChip(
-    useActivity({ enabled: useServesChapterFeatures() }).data,
-  );
+  const needsYou = useActivityCountChip({
+    enabled: useServesChapterFeatures(),
+  });
   // Messages' tab carries the count of conversations with anything unread,
   // which Chat home's Messages door carried until the tab replaced it (#5310).
   const unreadConversations = useUnreadConversationCount();
