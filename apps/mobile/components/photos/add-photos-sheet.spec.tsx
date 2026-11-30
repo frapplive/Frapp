@@ -184,6 +184,22 @@ describe("Add photos (#6263)", () => {
     expect(labels).toEqual([PHOTOS_COPY.upload, PHOTOS_COPY.fromChannel]);
   });
 
+  it("sizes itself to its rows, and takes the height once a channel's photos show", () => {
+    const tree = render();
+    const modal = () => tree.root.findByType("BottomSheetModal" as never);
+    const list = () => tree.root.findByType("BottomSheetFlatList" as never);
+    const minHeight = () =>
+      Object.assign(
+        {},
+        ...(list().props.contentContainerStyle as object[]).filter(Boolean),
+      ).minHeight as number | undefined;
+    expect(modal().props.enableDynamicSizing).toBe(true);
+    expect(modal().props.snapPoints).toBeUndefined();
+    expect(minHeight()).toBeUndefined();
+    act(() => h.channelSheet!.onSelect("ch-general"));
+    expect(minHeight()).toBeGreaterThan(0);
+  });
+
   it("adds the photos picked from a channel, in one add", async () => {
     const tree = render();
     act(() => h.channelSheet!.onSelect("ch-general"));

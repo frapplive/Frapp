@@ -34,8 +34,23 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
 export const ALBUM_COLUMNS = 2;
 /** Photos a row in an album, as Google Photos and Apple Photos draw them. */
 export const PHOTO_COLUMNS = 3;
-/** The hairline between photos: the photos are the content, not the gaps. */
-const PHOTO_GAP = 2;
+/**
+ * The gap between an album's photos (`spacing.xs`, 4): each a rounded tile,
+ * as web's album grid draws them, with room enough between that the corners
+ * read. Add photos' pick grid (`add-photos-sheet.tsx`) draws the same.
+ */
+export function photoGap(tokens: SignetTokens): number {
+  return tokens.spacing.xs;
+}
+
+/**
+ * A cover's and a photo's corner: the control radius (12), web's
+ * `rounded-md` on the same tiles, so the two apps' grids match. The album
+ * page's big cover keeps the card radius, as web's `rounded-lg` does.
+ */
+export function tileRadius(tokens: SignetTokens): number {
+  return tokens.radius.control;
+}
 
 /** `items` in rows of `columns`, the last one short. */
 export function gridRows<T>(items: readonly T[], columns: number): T[][] {
@@ -165,7 +180,7 @@ export function AlbumGridSkeleton() {
               <SkeletonBlock
                 width="100%"
                 height={side}
-                radius={tokens.radius.card}
+                radius={tileRadius(tokens)}
               />
               <View style={styles.albumText}>
                 <SkeletonText role={role.label} width="70%" />
@@ -180,7 +195,8 @@ export function AlbumGridSkeleton() {
 }
 
 /**
- * One album's photos, three a row, square and edge to edge. A tap opens the
+ * One album's photos, three a row, square rounded tiles a small gap apart,
+ * as web's album grid draws them. A tap opens the
  * viewer on that photo; `menuFor` gives each its long press (Make cover,
  * Remove from album) for a viewer who may edit the album.
  */
@@ -208,7 +224,7 @@ export function PhotoGrid({
         <GridRow
           key={row[0]!.photo.id}
           columns={PHOTO_COLUMNS}
-          gap={PHOTO_GAP}
+          gap={photoGap(tokens)}
           cells={row.map(({ photo, index }) => {
             const menu = menuFor(photo);
             return (
@@ -240,7 +256,7 @@ export function PhotoGrid({
 export function PhotoGridSkeleton() {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
-  const side = useCellWidth(PHOTO_COLUMNS, PHOTO_GAP);
+  const side = useCellWidth(PHOTO_COLUMNS, photoGap(tokens));
   const body = useCellWidth(1, 0);
   return (
     <SkeletonRegion label="Loading photos" flush style={styles.albumPage}>
@@ -255,9 +271,14 @@ export function PhotoGridSkeleton() {
           <GridRow
             key={row}
             columns={PHOTO_COLUMNS}
-            gap={PHOTO_GAP}
+            gap={photoGap(tokens)}
             cells={[0, 1, 2].map((cell) => (
-              <SkeletonBlock key={cell} width="100%" height={side} radius={0} />
+              <SkeletonBlock
+                key={cell}
+                width="100%"
+                height={side}
+                radius={tileRadius(tokens)}
+              />
             ))}
           />
         ))}
@@ -273,7 +294,7 @@ function createStyles(tokens: SignetTokens) {
     cover: {
       width: "100%",
       aspectRatio: 1,
-      borderRadius: tokens.radius.card,
+      borderRadius: tileRadius(tokens),
       overflow: "hidden",
     },
     albumText: { gap: 2 },
@@ -286,8 +307,13 @@ function createStyles(tokens: SignetTokens) {
       color: tokens.color.text.mutedForeground,
     },
     albumPage: { gap: tokens.spacing.md },
-    photoGrid: { gap: PHOTO_GAP },
-    photo: { width: "100%", aspectRatio: 1 },
+    photoGrid: { gap: photoGap(tokens) },
+    photo: {
+      width: "100%",
+      aspectRatio: 1,
+      borderRadius: tileRadius(tokens),
+      overflow: "hidden",
+    },
     pressed: { opacity: 0.7 },
     dimmed: { opacity: 0.5 },
   });

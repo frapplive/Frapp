@@ -6,7 +6,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PHOTOS_COPY } from "@repo/validation";
 import { FrappThemeProvider } from "@/lib/theme";
-import { screenText } from "@/test/screen-text";
+import { drawnText, screenText } from "@/test/screen-text";
 
 /**
  * Photos on the phone (#6263), rendered: the albums grid's states and its
@@ -121,6 +121,7 @@ import {
   dismissItemMenu,
   ItemActionsMenu,
 } from "@/components/item-actions-menu";
+import { InOverlayLayer } from "@/components/overlay-layer";
 import { PlaceEmptyState } from "@/components/place-empty-state";
 import { ErrorState } from "@/components/state-block";
 import {
@@ -233,13 +234,16 @@ describe("Photos (#6263)", () => {
     expect(tree.root.findAllByType(AlbumGridSkeleton)).toHaveLength(1);
   });
 
-  it("says No albums yet with New album where the first album goes", () => {
+  it("says No albums yet in one line pointing to the +, the screen's one New album", () => {
     h.albums = [];
     const tree = render(<PhotosScreen />);
-    const empty = tree.root.findByType(PlaceEmptyState);
-    expect(empty.props.title).toBe(PHOTOS_COPY.emptyChapter);
-    expect(empty.props.action.label).toBe(PHOTOS_COPY.newAlbum);
-    act(() => empty.props.action.onPress());
+    expect(tree.root.findAllByType(PlaceEmptyState)).toHaveLength(0);
+    expect(screenText(tree)).toContain(
+      `${PHOTOS_COPY.emptyChapter}. Tap + to make the first album.`,
+    );
+    const create = pressables(tree, PHOTOS_COPY.newAlbum);
+    expect(create).toHaveLength(1);
+    act(() => create[0]!.props.onPress());
     expect(h.present).toHaveBeenCalledTimes(1);
   });
 
@@ -345,13 +349,24 @@ describe("an album (#6263)", () => {
     expect(screenText(tree)).not.toContain("Not Found");
   });
 
-  it("offers Add photos to every member, first where the photos go when empty", () => {
+  it("offers Add photos to every member as the +, pointed to when empty", () => {
     h.album = album({ photos: [], cover_photo_id: null });
     const tree = render(<PhotoAlbumScreen />);
-    const empty = tree.root.findByType(PlaceEmptyState);
-    expect(empty.props.title).toBe(PHOTOS_COPY.emptyAlbum);
-    expect(empty.props.action.label).toBe(PHOTOS_COPY.addPhotos);
-    expect(pressables(tree, PHOTOS_COPY.addPhotos)).toHaveLength(2);
+    expect(tree.root.findAllByType(PlaceEmptyState)).toHaveLength(0);
+    expect(screenText(tree)).toContain(
+      `${PHOTOS_COPY.emptyAlbum}. Tap + to add the first.`,
+    );
+    expect(pressables(tree, PHOTOS_COPY.addPhotos)).toHaveLength(1);
+  });
+
+  it("opens a photo full screen in the app's overlay layer, over the +", () => {
+    const tree = render(<PhotoAlbumScreen />);
+    expect(tree.root.findAllByType(InOverlayLayer)).toHaveLength(0);
+    act(() => pressables(tree, "Photo 2 of 3")[0]!.props.onPress());
+    const layer = tree.root.findByType(InOverlayLayer);
+    expect(drawnText(layer)).toContain("2 of 3");
+    act(() => pressables(tree, "Close photo")[0]!.props.onPress());
+    expect(tree.root.findAllByType(InOverlayLayer)).toHaveLength(0);
   });
 
   it("gives a member no ⋯ and no long press on a photo", () => {

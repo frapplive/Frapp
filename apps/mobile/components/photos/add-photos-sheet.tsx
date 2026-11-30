@@ -1,6 +1,13 @@
 import { forwardRef, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { Image } from "expo-image";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   BottomSheetFooter,
   BottomSheetModal,
@@ -31,7 +38,12 @@ import { InlineNote } from "@/components/inline-note";
 import { ListRow, ListSection } from "@/components/list-section";
 import { OptionSheet } from "@/components/option-sheet";
 import { AlbumImage } from "@/components/photos/album-image";
-import { gridRows, PHOTO_COLUMNS } from "@/components/photos/photo-grids";
+import {
+  gridRows,
+  PHOTO_COLUMNS,
+  photoGap,
+  tileRadius,
+} from "@/components/photos/photo-grids";
 import { HashGlyph } from "@/components/settings-glyphs";
 import {
   SheetBackToClose,
@@ -41,7 +53,6 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   useSheetVisit,
-  useTallSheetProps,
   SHEET_STACK_BEHAVIOR,
 } from "@/components/sheet-scaffold";
 import { SkeletonBlock, SkeletonRegion } from "@/components/state-block";
@@ -58,16 +69,14 @@ import {
 import { BottomSheetFlatList } from "@/lib/sheet-scrollables";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
-const TILE_GAP = 2;
-
 /** One cell of the sheet's grid: a photo picked from the library, or a channel's. */
 type Cell =
   | { kind: "upload"; image: PickedImage; at: number }
   | { kind: "channel"; photo: ChannelPhoto };
 
 /**
- * Add photos (#6263, `spec/behavior/photos.md` § Screens): a tall sheet over
- * the album with the two sources, **Upload** (the library, several at once)
+ * Add photos (#6263, `spec/behavior/photos.md` § Screens): a sheet over the
+ * album with the two sources, **Upload** (the library, several at once)
  * and **From a channel** (pick one of the channels the whole chapter reads,
  * then tap its photos), as Google Photos' "Add to album" and Apple Photos'
  * add take a multi-select. What is picked from both stays picked, so a member
@@ -78,6 +87,14 @@ type Cell =
  * the pill's hint says it to a screen reader). The picks outlive a swipe
  * away, not an add. While the add is on its way the grid dims in place and
  * the pill reads "Uploading" (rulebook § 5: pending is a dim in place).
+ *
+ * Sized to what it holds (dynamic sizing, as the short sheets are): the two
+ * sources and the pill while nothing is showing, the picked photos' rows as
+ * they come, and the full height once a channel's photos are up, since that
+ * grid scrolls and pages. It opened full height with two rows in it, mostly
+ * empty. "Pick a channel" is an `OptionSheet` stacked over this one, the
+ * app's pick inside a sheet (the channel form's Category, the new role's
+ * tier).
  */
 export const AddPhotosSheet = forwardRef<
   BottomSheetModal,
@@ -91,7 +108,9 @@ export const AddPhotosSheet = forwardRef<
   const brand = useChapterBranding();
   const styles = createStyles(tokens, brand.accent);
   const backgroundStyle = useSheetBackgroundStyle();
-  const tall = useTallSheetProps();
+  const { height: windowHeight } = useWindowDimensions();
+  // The tall sheet's top: the status bar and a sliver (`useTallSheetProps`).
+  const topInset = useSafeAreaInsets().top + tokens.spacing.sm;
   const close = useSheetClose(ref);
   const { onAnimate, markClosed, dismiss, visit, isSameVisit } =
     useSheetVisit(ref);
@@ -188,6 +207,10 @@ export const AddPhotosSheet = forwardRef<
     }
   }
 
+  // A channel's photos are loading or showing (not its empty or failed line).
+  const channelGrid =
+    channelId !== null && (channelPhotos.isPending || fromChannel.length > 0);
+
   const cells: Cell[] = [
     ...picked.map((image, at) => ({ kind: "upload" as const, image, at })),
     ...fromChannel.map((photo) => ({ kind: "channel" as const, photo })),
@@ -258,7 +281,8 @@ export const AddPhotosSheet = forwardRef<
       <BottomSheetModal
         ref={ref}
         stackBehavior={SHEET_STACK_BEHAVIOR}
-        {...tall}
+        enableDynamicSizing
+        topInset={topInset}
         backgroundStyle={backgroundStyle}
         handleComponent={SheetGrabber}
         backdropComponent={SheetScrim}
@@ -295,7 +319,14 @@ export const AddPhotosSheet = forwardRef<
               <View style={styles.footerRoom} />
             )
           }
-          contentContainerStyle={[styles.body, sending ? styles.dimmed : null]}
+          contentContainerStyle={[
+            styles.body,
+            // A channel's grid takes the whole height at once, rather than
+            // growing a row at a time as its pages land; the sheet stops at
+            // its top inset either way.
+            channelGrid ? { minHeight: windowHeight } : null,
+            sending ? styles.dimmed : null,
+          ]}
           onEndReachedThreshold={0.5}
           onEndReached={() => {
             if (
@@ -433,7 +464,11 @@ function ChannelPhotosSkeleton() {
       <View style={styles.gridRow}>
         {Array.from({ length: PHOTO_COLUMNS }, (_, i) => (
           <View key={i} style={styles.cell}>
-            <SkeletonBlock width="100%" height={TILE_SKELETON} radius={0} />
+            <SkeletonBlock
+              width="100%"
+              height={TILE_SKELETON}
+              radius={tileRadius(tokens)}
+            />
           </View>
         ))}
       </View>
@@ -449,7 +484,7 @@ function createStyles(tokens: SignetTokens, accent: string) {
   return StyleSheet.create({
     body: {
       paddingHorizontal: tokens.spacing.lg,
-      gap: TILE_GAP,
+      gap: photoGap(tokens),
     },
     header: {
       gap: tokens.spacing.md,
@@ -459,9 +494,14 @@ function createStyles(tokens: SignetTokens, accent: string) {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.semantic.destructiveText,
     },
-    gridRow: { flexDirection: "row", gap: TILE_GAP },
+    gridRow: { flexDirection: "row", gap: photoGap(tokens) },
     cell: { flex: 1, minWidth: 0 },
-    tile: { width: "100%", aspectRatio: 1 },
+    tile: {
+      width: "100%",
+      aspectRatio: 1,
+      borderRadius: tileRadius(tokens),
+      overflow: "hidden",
+    },
     check: {
       position: "absolute",
       top: tokens.spacing.xs,
@@ -479,7 +519,7 @@ function createStyles(tokens: SignetTokens, accent: string) {
     },
     dimmed: { opacity: 0.5 },
     pressed: { opacity: 0.7 },
-    skeleton: { paddingTop: TILE_GAP },
+    skeleton: { paddingTop: photoGap(tokens) },
     // Room under the last row for the commit bar floating over it.
     footerRoom: { height: tokens.touch.minimum + tokens.spacing["3xl"] },
     footer: {

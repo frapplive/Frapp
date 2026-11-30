@@ -27,6 +27,7 @@ import { ScreenShell } from "@/components/screen-shell";
 import type { BackTarget } from "@/components/back-row";
 import { CloseGlyph, MoreGlyph } from "@/components/control-glyphs";
 import { HeaderButton } from "@/components/header-button";
+import { InlineNote } from "@/components/inline-note";
 import {
   openItemMenu,
   useItemMenu,
@@ -306,12 +307,10 @@ function AlbumPage({
       }}
     >
       {photos.length === 0 ? (
-        <PlaceEmptyState
-          hue={destinationHue("photos")}
-          glyph={(color) => <PhotosGlyph color={color} size={24} />}
-          title={PHOTOS_COPY.emptyAlbum}
-          action={{ label: PHOTOS_COPY.addPhotos, onPress: addPhotos }}
-        />
+        // One line where the photos go, pointing to the screen's "+", as
+        // every pushed screen with a create action says empty (Documents,
+        // Service hours, Events; writing.md, empty-states plan rule 7).
+        <InlineNote>{`${PHOTOS_COPY.emptyAlbum}. Tap + to add the first.`}</InlineNote>
       ) : (
         <View style={[styles.page, busy ? styles.dimmed : null]}>
           {pickingCover ? null : (

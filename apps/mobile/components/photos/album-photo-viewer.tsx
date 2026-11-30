@@ -13,11 +13,11 @@ import type { AlbumPhoto } from "@repo/hooks";
 import type { SignetTokens } from "@repo/theme/signet";
 import { CloseGlyph } from "@/components/control-glyphs";
 import {
-  VIEWER_BACKDROP,
   VIEWER_CONTROL_COLOR,
   VIEWER_COUNTER_COLOR,
   VIEWER_GLYPH_SIZE,
 } from "@/components/chat/viewer-glyphs";
+import { InOverlayLayer } from "@/components/overlay-layer";
 import { AlbumImage } from "@/components/photos/album-image";
 import { useHoldSwipeBack } from "@/lib/back-target";
 import {
@@ -52,7 +52,7 @@ export function useAlbumViewer(): AlbumViewerState {
     (at: number) => setIndex((current) => (current === null ? null : at)),
     [],
   );
-  useBackToClose(index !== null, close);
+  useBackToClose(index !== null, close, "layer");
   useHoldSwipeBack(index !== null);
   return { index, open, close, show };
 }
@@ -65,10 +65,13 @@ export function useAlbumViewer(): AlbumViewerState {
  * backdrop with chat's white controls (rulebook § 2: "the image viewer is
  * bare and full size"), no title or filename.
  *
- * An overlay in the album screen's own tree (`ScreenShell`'s `overlay`), not
- * a `Modal`, as every overlay is (`spec/ui/mobile/patterns.md` § Overlays).
- * It draws the original over the smaller copy the grid already holds, so it
- * opens on the photo, not a blank.
+ * Drawn in the app's overlay layer (`InOverlayLayer`), not a `Modal`, as
+ * every overlay is (`spec/ui/mobile/patterns.md` § Overlays): it has to cover
+ * the whole window, and from the album screen's own tree the floating "+"
+ * (lifted by `zIndex`) and the pinned back row drew over it. Its ground is
+ * opaque black, not chat's 92% scrim, so no title, grid or back label reads
+ * through around a letterboxed photo. It draws the original over the smaller
+ * copy the grid already holds, so it opens on the photo, not a blank.
  */
 export function AlbumPhotoViewer({
   photos,
@@ -78,7 +81,11 @@ export function AlbumPhotoViewer({
   viewer: AlbumViewerState;
 }) {
   if (viewer.index === null || photos.length === 0) return null;
-  return <ViewerBody photos={photos} viewer={viewer} start={viewer.index} />;
+  return (
+    <InOverlayLayer onError={viewer.close}>
+      <ViewerBody photos={photos} viewer={viewer} start={viewer.index} />
+    </InOverlayLayer>
+  );
 }
 
 function ViewerBody({
@@ -184,6 +191,9 @@ function ViewerBody({
   );
 }
 
+/** The viewer's ground: black in both themes, as chat's viewer is. */
+const VIEWER_GROUND = "#000000";
+
 function createStyles(tokens: SignetTokens) {
   return StyleSheet.create({
     fill: {
@@ -192,7 +202,9 @@ function createStyles(tokens: SignetTokens) {
       right: 0,
       bottom: 0,
       left: 0,
-      backgroundColor: VIEWER_BACKDROP,
+      // Opaque, unlike chat's `VIEWER_BACKDROP`: the album behind is a grid
+      // of photos and a title, which a 92% scrim lets read through.
+      backgroundColor: VIEWER_GROUND,
     },
     safe: { flex: 1 },
     head: {

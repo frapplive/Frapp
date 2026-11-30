@@ -21,13 +21,11 @@ import {
 import { ScreenShell } from "@/components/screen-shell";
 import { BACK_TO_YOU } from "@/components/back-row";
 import { useItemMenu } from "@/components/item-actions-menu";
-import { PhotosGlyph } from "@/components/more/more-glyphs";
-import { PlaceEmptyState } from "@/components/place-empty-state";
+import { InlineNote } from "@/components/inline-note";
 import { AlbumGrid, AlbumGridSkeleton } from "@/components/photos/photo-grids";
 import { NameSheet } from "@/components/roles/name-sheet";
 import { ErrorState } from "@/components/state-block";
 import { useConnection } from "@/lib/connection/use-connection";
-import { destinationHue } from "@/lib/more/destination-hue";
 import { renameAlbum } from "@/lib/photos/album-writes";
 import { confirmAlert } from "@/lib/minutes/meetings-on";
 import { typeRole, useFrappTheme } from "@/lib/theme";
@@ -124,14 +122,11 @@ export default function PhotosScreen() {
   } else if (!albums.isSuccess) {
     body = <AlbumGridSkeleton />;
   } else if (albums.data.length === 0) {
-    const hue = destinationHue("photos");
+    // One line where the albums go, pointing to the screen's "+", as every
+    // pushed screen with a create action says empty (Documents, Service
+    // hours, Events; writing.md, empty-states plan rule 7).
     body = (
-      <PlaceEmptyState
-        hue={hue}
-        glyph={(color) => <PhotosGlyph color={color} size={24} />}
-        title={PHOTOS_COPY.emptyChapter}
-        action={{ label: PHOTOS_COPY.newAlbum, onPress: newAlbum }}
-      />
+      <InlineNote>{`${PHOTOS_COPY.emptyChapter}. Tap + to make the first album.`}</InlineNote>
     );
   } else {
     body = <AlbumGrid albums={albums.data} onOpen={open} menuFor={menuFor} />;
