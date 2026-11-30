@@ -123,6 +123,22 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-11-30",
+    title: "New in this update",
+    changes: [
+      "Frapp Intelligence shows one quiet line while it works, then how long it thought, and a tap on it shows what it read.",
+      "The Directory opens straight on your members, with Actives and Alumni beside its title and select all showing up once you tick someone.",
+      "Officers can take roll call on an event: tick off each person who's there and it counts as their check-in, points included, with the check-in code still a tap away.",
+      "Chat GIFs play on sight, even with reduced motion on; turn off Play GIFs automatically in Settings to still them.",
+      "Groups are gone from Roles: a role with no permissions does the same job, and profiles show class and major under About.",
+      "Tasks up for grabs: an officer can change who may claim one in place, without reposting.",
+      "Recruitment contacts are a role now: pick one in Recruitment settings to be told about each sign-up.",
+    ],
+    phone: [
+      "The event editor's Save and Discard now sit below the status bar, where you can tap them.",
+    ],
+  },
+  {
     date: "2026-11-29",
     title: "New in this update",
     changes: [
