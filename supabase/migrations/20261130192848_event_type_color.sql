@@ -4,7 +4,7 @@
 -- a study night and chapter stop looking alike. An officer with
 -- `events:update` picks it where types are edited. Null means not picked: the
 -- clients then give the type the first hue its chapter isn't using yet, in
--- list order (`eventTypeHues` in @repo/hooks), so no row needs a backfill and
+-- list order (`eventTypeHues` in @repo/validation), so no row needs a backfill and
 -- a new type gets the next unused hue with nothing written.
 --
 -- The API accepts only the six event-type hues (`EVENT_TYPE_HUES` in

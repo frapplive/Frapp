@@ -1,5 +1,5 @@
 import {
-  ROLE_COLOR_PALETTE,
+  roleColorLabel,
   type RoleColorHex,
   type RoleColorKey,
 } from "./role-colors";
@@ -53,9 +53,7 @@ export function eventTypeHueOrNull(value: unknown): EventTypeHue | null {
 /** A hue's name for a label ("Teal"), or null for one off the list. */
 export function eventTypeHueLabel(value: string | null): string | null {
   const hex = eventTypeHueOrNull(value);
-  return hex
-    ? (ROLE_COLOR_PALETTE.find((swatch) => swatch.hex === hex)?.label ?? null)
-    : null;
+  return hex ? roleColorLabel(hex) : null;
 }
 
 /** What a type needs for its hue: its id and the colour it stores. */

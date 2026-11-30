@@ -251,9 +251,11 @@ function EventTypeEdit({
   const [points, setPoints] = useState(String(type.point_value));
   const [required, setRequired] = useState(type.is_mandatory);
   // Unchanged until the officer picks one, so a derived hue isn't stored by
-  // a save of the name alone.
+  // a save of the name alone. A pick is stored whenever it differs from what
+  // the type stores, even when it equals the derived hue it already wears:
+  // that pins it, so a later delete or pick elsewhere can't shift it.
   const [color, setColor] = useState<EventTypeHue | null>(null);
-  const colorChanged = color !== null && color !== hue;
+  const colorChanged = color !== null && color !== type.color;
   const tidy = tidyTypeName(name);
   const editor = useTypeEditor({
     handle,

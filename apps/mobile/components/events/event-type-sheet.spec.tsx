@@ -288,6 +288,25 @@ describe("EventTypeSheet", () => {
     });
   });
 
+  it("stores the derived colour when the officer picks it, so it can't shift later", async () => {
+    const tree = render(vi.fn());
+    act(() => pressable(tree, "Edit Social").props.onPress());
+    act(() =>
+      tree.root
+        .find(
+          (node) =>
+            node.props.accessibilityLabel === "Periwinkle" &&
+            node.props.accessibilityRole === "radio",
+        )
+        .props.onPress(),
+    );
+    await act(async () => pressable(tree, "Back to types").props.onPress());
+    expect(mockUpdate).toHaveBeenCalledWith({
+      id: "t-2",
+      body: expect.objectContaining({ color: "#8FA8FF" }),
+    });
+  });
+
   it("leaves an unchanged type without saving", async () => {
     const tree = render(vi.fn());
     act(() => pressable(tree, "Edit Social").props.onPress());

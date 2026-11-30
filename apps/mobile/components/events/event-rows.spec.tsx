@@ -10,6 +10,9 @@ import type { EventRow } from "@/lib/events/select";
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useRequiredOfViewer: () => () => false,
+  // The chapter's types as `EventHueProvider` resolves them: one teal type.
+  useEventHue: () => (id: string | null | undefined) =>
+    id === "type-teal" ? "#3DD6C4" : "#5CC8F0",
 }));
 
 import { EventRowFlat } from "./event-rows";
@@ -124,5 +127,20 @@ describe("an event's row under its day (#6098)", () => {
     expect(screenText(tree)).not.toContain("Tentative");
     expect(screenText(tree)).toMatch(/7:00/);
     act(() => tree.unmount());
+  });
+});
+
+describe("an event row's lead tile (#5311)", () => {
+  const tileOf = (tree: ReactTestRenderer) =>
+    tree.root.find((node) => node.props.testID === "event-lead-tile");
+
+  it("wears its event type's hue", () => {
+    const tree = renderRow({ ...BASE, event_type_id: "type-teal" });
+    expect(tileOf(tree).props.hue).toBe("#3DD6C4");
+  });
+
+  it("wears sky with no type", () => {
+    const tree = renderRow(BASE);
+    expect(tileOf(tree).props.hue).toBe("#5CC8F0");
   });
 });

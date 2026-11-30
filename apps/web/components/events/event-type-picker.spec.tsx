@@ -202,6 +202,22 @@ describe("EventTypeRow on the shared Type menu", () => {
     );
   });
 
+  it("stores the derived colour when the officer picks it, so it can't shift later", async () => {
+    renderRow();
+    await openMenu();
+    await userEvent.click(screen.getByRole("button", { name: "Edit Social" }));
+    await userEvent.click(screen.getByRole("button", { name: "Periwinkle" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to types" }),
+    );
+    await waitFor(() =>
+      expect(mockUpdate).toHaveBeenCalledWith({
+        id: "t-2",
+        body: expect.objectContaining({ color: "#8FA8FF" }),
+      }),
+    );
+  });
+
   it("leaves an unchanged type without saving", async () => {
     renderRow();
     await openMenu();

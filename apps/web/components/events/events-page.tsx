@@ -1255,9 +1255,9 @@ function AddressedEventsPage() {
         {/*
           The row is the control: it opens the event's details. Its accessible
           name is its own text, so it always says exactly what the row shows.
-          Its kind is its colour: a bar and wash in its type's hue, sky with
-          no type (#5311), as the navigator's dot and the colour key draw
-          events.
+          Its colour is its event type's: a bar and wash in the type's hue,
+          sky with no type (#5311). The navigator's dot and the colour key
+          name the Events kind in sky; they don't repeat each type.
         */}
         <button
           type="button"

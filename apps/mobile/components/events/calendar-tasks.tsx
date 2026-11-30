@@ -17,6 +17,7 @@ import {
   type CalendarTask,
   type CalendarTaskState,
 } from "@repo/hooks/calendar-tasks";
+import { CALENDAR_KIND_HUE } from "@repo/hooks/activity-agenda";
 import { SignetTokens } from "@repo/theme/signet";
 import { DisclosureGlyph, ForwardGlyph } from "@/components/control-glyphs";
 import { LEAD_TILE_SIZE, LeadTile } from "@/components/lead-tile";
@@ -44,9 +45,12 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
 function TaskMark({
   state,
   size = 18,
+  restColor,
 }: {
   state: CalendarTaskState;
   size?: number;
+  /** The ring's colour while it waits: the tasks hue on a hued tile (#5311). */
+  restColor?: string;
 }) {
   const { tokens } = useFrappTheme();
   const ring =
@@ -54,7 +58,7 @@ function TaskMark({
       ? tokens.color.semantic.destructiveText
       : state === "confirmed"
         ? tokens.color.semantic.success
-        : tokens.color.text.mutedForeground;
+        : (restColor ?? tokens.color.text.mutedForeground);
   return (
     <View
       importantForAccessibility="no-hide-descendants"
@@ -126,8 +130,13 @@ function BirthdayRow({
       accessibilityLabel={calendarBirthdayLabel(item)}
       style={[rowStyles.leadRow, isFirst ? null : rowStyles.flatDivider]}
     >
-      <LeadTile size="lead" testID="calendar-birthday-lead">
-        <CakeGlyph color={tokens.color.text.mutedForeground} size={18} />
+      {/* Rose, as web's mark and the colour key draw birthdays (#5311). */}
+      <LeadTile
+        size="lead"
+        hue={CALENDAR_KIND_HUE.birthdays}
+        testID="calendar-birthday-lead"
+      >
+        <CakeGlyph color={CALENDAR_KIND_HUE.birthdays} size={18} />
       </LeadTile>
       <View style={rowStyles.body}>
         <Text numberOfLines={1} style={rowStyles.leadTitle}>
@@ -239,8 +248,14 @@ function TaskRow({
       >
         {/* The mark sits in the event rows' tile, so a day's events and
             tasks share one text column (#4679). */}
-        <LeadTile size="lead" testID="calendar-task-lead">
-          <TaskMark state={item.state} />
+        <LeadTile
+          size="lead"
+          hue={CALENDAR_KIND_HUE.tasks}
+          testID="calendar-task-lead"
+        >
+          {/* On the tasks hue, as Activity's task row (#5311); overdue
+              stays red and confirmed its filled check. */}
+          <TaskMark state={item.state} restColor={CALENDAR_KIND_HUE.tasks} />
         </LeadTile>
         <View style={rowStyles.body}>
           <Text

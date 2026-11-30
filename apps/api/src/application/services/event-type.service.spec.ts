@@ -56,9 +56,10 @@ describe('EventTypeService', () => {
       });
     });
 
-    it('stores a picked hue as the list spells it', async () => {
+    it('stores a picked hue', async () => {
       repo.create.mockImplementation(async (data) => type(data));
-      await service.create('ch-1', { name: 'Formal', color: '#f2994a' });
+      // The DTO admits only the listed spellings (`@IsIn(EVENT_TYPE_HUES)`).
+      await service.create('ch-1', { name: 'Formal', color: '#F2994A' });
       expect(repo.create).toHaveBeenCalledWith(
         expect.objectContaining({ color: '#F2994A' }),
       );
