@@ -16463,10 +16463,10 @@ export interface components {
             size_bytes: number;
         };
         MinutesFileUploadUrlDto: {
-            /** Format: uuid */
-            upload_id: string;
             /** @description PUT the file’s bytes here, with its content type. */
-            signed_url: string;
+            upload_url: string;
+            /** @description Send it back once the upload finishes. */
+            storage_path: string;
         };
         ConfirmMinutesFileDto: {
             /** @description The file’s own name. Its extension must be one Documents takes. */
@@ -16475,11 +16475,8 @@ export interface components {
             content_type: string;
             /** @description The file’s size in bytes. */
             size_bytes: number;
-            /**
-             * Format: uuid
-             * @description The `upload_id` the upload URL came with.
-             */
-            upload_id: string;
+            /** @description The `storage_path` the upload URL came with. */
+            storage_path: string;
         };
         MinutesRequestStateDto: {
             /** Format: uuid */

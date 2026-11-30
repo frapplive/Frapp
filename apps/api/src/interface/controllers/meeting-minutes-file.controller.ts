@@ -95,8 +95,8 @@ export class MeetingMinutesFileController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ConfirmMinutesFileDto,
   ): Promise<MinutesFileStateDto> {
-    const { upload_id, ...file } = dto;
-    return this.files.uploaded(chapterId, id, userId, upload_id, file);
+    const { storage_path, ...file } = dto;
+    return this.files.uploaded(chapterId, id, userId, storage_path, file);
   }
 
   @Delete()

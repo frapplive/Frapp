@@ -2,7 +2,6 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   IsInt,
   IsString,
-  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -43,19 +42,22 @@ export class MinutesFileUploadDto {
 
 export class ConfirmMinutesFileDto extends MinutesFileUploadDto {
   @ApiProperty({
-    format: 'uuid',
-    description: 'The `upload_id` the upload URL came with.',
+    maxLength: 400,
+    description: 'The `storage_path` the upload URL came with.',
   })
-  @IsUUID()
-  upload_id: string;
+  @IsString()
+  @MinLength(1)
+  @MaxLength(400)
+  storage_path: string;
 }
 
 export class MinutesFileUploadUrlDto {
-  @ApiProperty({ format: 'uuid' }) upload_id: string;
   @ApiProperty({
     description: 'PUT the file’s bytes here, with its content type.',
   })
-  signed_url: string;
+  upload_url: string;
+  @ApiProperty({ description: 'Send it back once the upload finishes.' })
+  storage_path: string;
 }
 
 export class MinutesFileDto {

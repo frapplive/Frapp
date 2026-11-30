@@ -103,6 +103,27 @@ export function meetingLocalDay(value: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/**
+ * A meeting's uploaded minutes (#6313): the chapter's own minutes file, kept
+ * under Frapp's on the minutes page, the same words on web and the phone. Its
+ * row's meta line is Documents' `uploadedLine` ("Uploaded November 30 by Eli
+ * Sorensen"), so a file reads the same wherever it is.
+ */
+export const MINUTES_FILE_COPY = {
+  label: "Uploaded minutes",
+  upload: "Upload minutes",
+  uploading: "Uploading",
+  replace: "Replace file",
+  download: "Download",
+  remove: "Remove file",
+  removeTitle: "Remove the uploaded minutes?",
+  removeBody:
+    "The file is deleted for everyone. Frapp's minutes stay as they are.",
+  uploadFailed: "Couldn't upload the minutes. Try again.",
+  removeFailed: "Couldn't remove the file. Try again.",
+  openFailed: "Couldn't open the file. Try again.",
+} as const;
+
 /** The event's way into its minutes: one row, on the event sheet and screen. */
 export const MEETING_ENTRY_COPY = {
   label: "Minutes",

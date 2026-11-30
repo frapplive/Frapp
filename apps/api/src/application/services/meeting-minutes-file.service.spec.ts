@@ -186,10 +186,13 @@ describe('MeetingMinutesFileService', () => {
         'secretary',
         INPUT,
       );
-      expect(result.signed_url).toBe('https://upload');
+      expect(result.upload_url).toBe('https://upload');
       const [bucket, path] = storage.getSignedUploadUrl.mock.calls[0];
       expect(bucket).toBe('documents');
-      expect(path).toBe(`${PREFIX}/${result.upload_id}/Minutes Nov 30.pdf`);
+      expect(path).toBe(result.storage_path);
+      expect(path).toMatch(
+        new RegExp(`^${PREFIX}/[0-9a-f-]{36}/Minutes Nov 30\\.pdf$`),
+      );
     });
 
     it('confirms an upload, replaces the earlier file and deletes its object', async () => {
@@ -203,7 +206,7 @@ describe('MeetingMinutesFileService', () => {
         CHAPTER,
         MEETING,
         'secretary',
-        UPLOAD,
+        PATH,
         INPUT,
       );
       expect(files.replace).toHaveBeenCalledWith(
@@ -222,11 +225,28 @@ describe('MeetingMinutesFileService', () => {
     it('refuses to confirm an upload that is not in storage', async () => {
       const { service, files } = setup({ editors: ['secretary'] });
       await expect(
-        service.uploaded(CHAPTER, MEETING, 'secretary', UPLOAD, {
-          ...INPUT,
-          filename: 'other.pdf',
-        }),
+        service.uploaded(
+          CHAPTER,
+          MEETING,
+          'secretary',
+          `${PREFIX}/${UPLOAD}/other.pdf`,
+          INPUT,
+        ),
       ).rejects.toThrow('The file has not finished uploading');
+      expect(files.replace).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a Documents file', `chapters/${CHAPTER}/documents/${UPLOAD}/bylaws.pdf`],
+      ['another meeting’s file', `chapters/${CHAPTER}/minutes/other/${UPLOAD}/a.pdf`],
+      ['a nested path', `${PREFIX}/${UPLOAD}/x/a.pdf`],
+      ['a path with no upload id', `${PREFIX}/not-an-id/a.pdf`],
+      ['a traversal', `${PREFIX}/${UPLOAD}/..`],
+    ])('refuses to claim %s', async (_label, path) => {
+      const { service, files } = setup({ editors: ['secretary'] });
+      await expect(
+        service.uploaded(CHAPTER, MEETING, 'secretary', path, INPUT),
+      ).rejects.toThrow('That upload is not for these minutes');
       expect(files.replace).not.toHaveBeenCalled();
     });
   });

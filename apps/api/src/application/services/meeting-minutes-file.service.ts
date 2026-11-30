@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -21,8 +22,8 @@ import {
 import type { MeetingMinutesFile } from '#domain/entities/meeting.entity';
 import {
   DOCUMENTS_BUCKET,
+  isObjectKeySegment,
   minutesFilePrefix,
-  safeObjectFilename,
   storedFilename,
 } from '#domain/constants/storage';
 import { MeetingService } from './meeting.service';
@@ -32,6 +33,10 @@ import {
   mintChapterUpload,
 } from './chapter-upload';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+
+/** The id `chapterUploadKey` mints: a v4 UUID. */
+const UPLOAD_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** How long a link to the file works. */
 const LINK_SECONDS = 60 * 60;
@@ -119,32 +124,33 @@ export class MeetingMinutesFileService implements OnModuleInit {
     meetingId: string,
     userId: string,
     input: MinutesFileInput,
-  ): Promise<{ upload_id: string; signed_url: string }> {
+  ): Promise<{ upload_url: string; storage_path: string }> {
     await this.meetings.editableBy(chapterId, meetingId, userId);
     assertUploadRequestAllowed('document', {
       filename: input.filename,
       contentType: input.content_type,
       sizeBytes: input.size_bytes,
     });
-    const { signedUrl, uploadId } = await mintChapterUpload(
+    const { signedUrl, storagePath } = await mintChapterUpload(
       this.storage,
       DOCUMENTS_BUCKET,
       `${minutesFilePrefix(chapterId, meetingId)}/`,
       { filename: input.filename, contentType: input.content_type },
     );
-    return { upload_id: uploadId, signed_url: signedUrl };
+    return { upload_url: signedUrl, storage_path: storagePath };
   }
 
   /**
    * The upload is in storage: make it the meeting's file, replacing an
-   * earlier one, whose object is then deleted. The key is rebuilt from the
-   * upload id and the name, never taken from the client.
+   * earlier one, whose object is then deleted. The path must be exactly one
+   * the mint builds for this meeting (`{prefix}/{upload id}/{file}`), so no
+   * other object, a Documents file included, can be claimed.
    */
   async uploaded(
     chapterId: string,
     meetingId: string,
     userId: string,
-    uploadId: string,
+    storagePath: string,
     input: MinutesFileInput,
   ): Promise<MinutesFileState> {
     await this.meetings.editableBy(chapterId, meetingId, userId);
@@ -154,7 +160,17 @@ export class MeetingMinutesFileService implements OnModuleInit {
       sizeBytes: input.size_bytes,
     });
     const prefix = `${minutesFilePrefix(chapterId, meetingId)}/`;
-    const storagePath = `${prefix}${uploadId}/${safeObjectFilename(input.filename)}`;
+    const rest = storagePath.startsWith(prefix)
+      ? storagePath.slice(prefix.length).split('/')
+      : [];
+    const [uploadId, segment] = rest;
+    if (
+      rest.length !== 2 ||
+      !UPLOAD_ID.test(uploadId) ||
+      !isObjectKeySegment(segment)
+    ) {
+      throw new BadRequestException('That upload is not for these minutes');
+    }
     await assertUploadedPathUnder(
       this.storage,
       DOCUMENTS_BUCKET,
@@ -163,7 +179,7 @@ export class MeetingMinutesFileService implements OnModuleInit {
       {
         outsidePrefix: 'That upload is not for these minutes',
         missing: 'The file has not finished uploading',
-        field: 'upload_id',
+        field: 'storage_path',
       },
     );
     const { saved } = await this.files.replace({

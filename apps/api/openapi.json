@@ -49796,18 +49796,18 @@
       "MinutesFileUploadUrlDto": {
         "type": "object",
         "properties": {
-          "upload_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "signed_url": {
+          "upload_url": {
             "type": "string",
             "description": "PUT the file’s bytes here, with its content type."
+          },
+          "storage_path": {
+            "type": "string",
+            "description": "Send it back once the upload finishes."
           }
         },
         "required": [
-          "upload_id",
-          "signed_url"
+          "upload_url",
+          "storage_path"
         ]
       },
       "ConfirmMinutesFileDto": {
@@ -49828,17 +49828,17 @@
             "maximum": 26214400,
             "description": "The file’s size in bytes."
           },
-          "upload_id": {
+          "storage_path": {
             "type": "string",
-            "format": "uuid",
-            "description": "The `upload_id` the upload URL came with."
+            "maxLength": 400,
+            "description": "The `storage_path` the upload URL came with."
           }
         },
         "required": [
           "filename",
           "content_type",
           "size_bytes",
-          "upload_id"
+          "storage_path"
         ]
       },
       "MinutesRequestStateDto": {
