@@ -1,0 +1,113 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  FrappClientProvider,
+  resetChatHintsForTest,
+  seedChatHintForTest,
+} from "@repo/hooks";
+import { ChatHintLine } from "./chat-hint-line";
+
+// The card's own behaviour is Ask's, covered in `ask-proposal.spec.tsx`.
+vi.mock("@/components/ask/ask-proposal", async () => ({
+  AskCardEditsContext: (await import("react")).createContext(null),
+  AskAnswerCards: ({ ids }: { ids: readonly string[] }) => (
+    <div data-testid="hint-card">{ids.join(",")}</div>
+  ),
+}));
+
+afterEach(() => resetChatHintsForTest());
+
+const TOMORROW_9PM = (() => {
+  const at = new Date();
+  at.setDate(at.getDate() + 1);
+  at.setHours(21, 0, 0, 0);
+  return at.toISOString();
+})();
+
+function renderLine(stale = false) {
+  const POST = vi.fn(async () => ({ data: {} }));
+  render(
+    <FrappClientProvider client={{ POST } as never} chapterId="chapter-1">
+      <ChatHintLine messageId="m1" stale={stale} />
+    </FrappClientProvider>,
+  );
+  return { POST };
+}
+
+const proposed = {
+  status: "proposed" as const,
+  suggestion: {
+    id: "s1",
+    new_event: { name: "Cabinet Meeting", start_time: TOMORROW_9PM },
+  } as never,
+};
+
+describe("ChatHintLine", () => {
+  it("draws nothing under a message with no hint", () => {
+    renderLine();
+
+    expect(screen.queryByTestId("chat-hint")).toBeNull();
+  });
+
+  it("says the event is not on the calendar and offers to make it", () => {
+    seedChatHintForTest("m1", proposed);
+    renderLine();
+
+    expect(screen.getByTestId("chat-hint").textContent).toContain(
+      "No Cabinet Meeting on the calendar tomorrow at 9 PM",
+    );
+    expect(
+      screen.getByRole("button", { name: "Make it an event" }),
+    ).toBeTruthy();
+  });
+
+  it("draws nothing once the message is deleted or edited", () => {
+    seedChatHintForTest("m1", proposed);
+    renderLine(true);
+
+    expect(screen.queryByTestId("chat-hint")).toBeNull();
+  });
+
+  it("draws Ask's card in its place when asked", () => {
+    seedChatHintForTest("m1", proposed);
+    renderLine();
+
+    fireEvent.click(screen.getByRole("button", { name: "Make it an event" }));
+
+    expect(screen.getByTestId("hint-card").textContent).toBe("s1");
+    expect(screen.queryByTestId("chat-hint")).toBeNull();
+  });
+
+  it("dismissing takes the line away and dismisses the waiting card", () => {
+    seedChatHintForTest("m1", proposed);
+    const { POST } = renderLine();
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss hint" }));
+
+    expect(screen.queryByTestId("chat-hint")).toBeNull();
+    expect(POST).toHaveBeenCalledWith("/v1/ai/suggestions/{id}/dismiss", {
+      params: { path: { id: "s1" } },
+      body: {},
+    });
+  });
+
+  it("links an event already on the calendar", () => {
+    seedChatHintForTest("m1", {
+      status: "on_calendar",
+      event: {
+        id: "e1",
+        name: "Cabinet Meeting",
+        start_time: TOMORROW_9PM,
+        end_time: TOMORROW_9PM,
+      },
+    });
+    renderLine();
+
+    expect(screen.getByTestId("chat-hint").textContent).toContain(
+      "Cabinet Meeting is on the calendar tomorrow at 9 PM",
+    );
+    expect(
+      screen.getByRole("link", { name: "Open" }).getAttribute("href"),
+    ).toBe("/events?event=e1");
+  });
+});

@@ -1628,11 +1628,54 @@ describe("MessageTimeline runs and day dividers (#2873)", () => {
 
     const dividers = container.querySelectorAll('[data-slot="day-divider"]');
     expect(dividers).toHaveLength(2);
-    // The only date in the thread: no author line carries one.
+    // The only date the rows print: no author line shows one (its time's
+    // hover title carries the full date, #6325).
     for (const divider of dividers) {
       expect(divider.textContent).toMatch(/16|17/);
     }
     expect(rowOf("early").dataset.run).toBe("start");
+  });
+
+  it("floats the top row's day once its divider scrolls away (#6325)", () => {
+    const frames: FrameRequestCallback[] = [];
+    const raf = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((cb) => {
+        frames.push(cb);
+        return frames.length;
+      });
+    const { container } = renderTimeline([
+      message({
+        id: "a",
+        client_message_id: "a",
+        content: "older",
+        created_at: new Date(2025, 2, 3, 18, 6).toISOString(),
+      }),
+      message({
+        id: "b",
+        client_message_id: "b",
+        content: "newer",
+        created_at: new Date(2025, 2, 4, 9, 0).toISOString(),
+      }),
+    ]);
+    const box = (top: number, height: number) =>
+      ({ top, bottom: top + height, height }) as DOMRect;
+    const scrollerEl = container.firstElementChild as HTMLElement;
+    scrollerEl.getBoundingClientRect = () => box(100, 300);
+    const rows = scrollerEl.querySelectorAll<HTMLElement>("[data-index]");
+    // Row a is cut by the top edge, its divider above it.
+    rows[0]!.getBoundingClientRect = () => box(40, 120);
+    rows[0]!.querySelector<HTMLElement>(
+      '[data-slot="day-divider"]',
+    )!.getBoundingClientRect = () => box(40, 24);
+    rows[1]!.getBoundingClientRect = () => box(160, 80);
+    act(() => virtuosoProps.current.scrollerRef?.(scrollerEl));
+    act(() => frames.splice(0).forEach((cb) => cb(0)));
+
+    expect(
+      container.querySelector('[data-slot="floating-day"]')?.textContent,
+    ).toMatch(/March 3, 2025/);
+    raf.mockRestore();
   });
 
   it("draws one divider for a day's messages, not one per message", () => {

@@ -18,6 +18,7 @@ import {
   useSheetClose,
   useSheetVisit,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import {
   classEditorDraft,
@@ -61,6 +62,7 @@ export const MemberClassSheet = forwardRef<
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens, accent);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   const { classTerm, orderTerm } = usePledgeClassTerms();
   const assign = useAssignPledgeClasses();
@@ -153,6 +155,7 @@ export const MemberClassSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       snapPoints={SNAP_POINTS}
       enableDynamicSizing={false}
       keyboardBehavior="interactive"

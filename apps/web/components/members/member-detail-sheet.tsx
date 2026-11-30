@@ -210,10 +210,11 @@ type MemberDetailSheetProps = {
  * surface's title (`PanelTitle`: the sheet's `SheetTitle`, or the docked
  * region's heading), so it is still announced by it.
  *
- * **Roles and groups** (Paul, 2026-11-19) sit right under Message as two
- * rows of chips, `MemberAssignments`: a viewer who may change them takes one
- * away with its x and gives one from a single "+ Add" list of roles and
- * groups, each saving at once. There is no Edit mode and no Save footer.
+ * **Roles** (Paul, 2026-11-19) sit right under Message as a row of chips,
+ * `MemberAssignments`: a viewer who may change them takes one away with its
+ * x and gives one from the "+ Add role" list, each saving at once. There is
+ * no Edit mode and no Save footer. Under them, apart, the About row shows
+ * the member's pledge class, class year and major (#6290).
  *
  * **Remove from chapter** sits behind the `⋯` beside the close, never on the
  * face of the profile (Paul, 2026-11-11: nobody opens a profile to remove
@@ -618,6 +619,11 @@ export function MemberDetailSheet({
                   userId={userId}
                   roleIds={memberRoleIds}
                   displayName={displayName}
+                  about={{
+                    pledgeClassId: stringField(member, "pledge_class_id"),
+                    graduationYear,
+                    major: stringField(member, "major"),
+                  }}
                   // Waits for the profile read: a write from the directory
                   // row that seeded the sheet could drop a role it lacks.
                   editable={fetched !== null && !memberQuery.isError}

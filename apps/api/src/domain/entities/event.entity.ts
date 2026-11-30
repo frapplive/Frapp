@@ -49,6 +49,14 @@ export interface Event {
   optional_role_ids: string[] | null;
   excluded_role_ids: string[] | null;
   /**
+   * Members named one by one (#6304), `users.id`: required, invited, left
+   * out. A person's own answer beats every role's. Not null on the table;
+   * optional here so a row from before the columns, or a fixture, still fits.
+   */
+  required_user_ids?: string[];
+  optional_user_ids?: string[];
+  excluded_user_ids?: string[];
+  /**
    * Whether a member holding none of the listed roles is invited. When it is,
    * `is_mandatory` says whether they must attend.
    */

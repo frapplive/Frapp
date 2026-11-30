@@ -2,15 +2,13 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { updateRoles, setMembership, permissions, mockToast, baseRoles } =
-  vi.hoisted(() => ({
-    updateRoles: vi.fn(),
-    setMembership: vi.fn(),
-    permissions: { current: ["*"] as string[] },
-    mockToast: vi.fn(),
-    // The chapter's base roles, off unless a test seeds them (#5802).
-    baseRoles: { current: [] as ReturnType<typeof Object>[] },
-  }));
+const { updateRoles, permissions, mockToast, baseRoles } = vi.hoisted(() => ({
+  updateRoles: vi.fn(),
+  permissions: { current: ["*"] as string[] },
+  mockToast: vi.fn(),
+  // The chapter's base roles, off unless a test seeds them (#5802).
+  baseRoles: { current: [] as ReturnType<typeof Object>[] },
+}));
 
 const TIERS = [
   {
@@ -86,38 +84,15 @@ vi.mock("@repo/hooks", async () => {
     chipToggleName: actual.chipToggleName,
     cutChips: actual.cutChips,
     memberAssignmentSections: actual.memberAssignmentSections,
-    memberGroupChips: actual.memberGroupChips,
+    memberAboutChips: actual.memberAboutChips,
     memberRoleChips: actual.memberRoleChips,
     needsBaseRole: actual.needsBaseRole,
     NO_BASE_ROLE_LABEL: actual.NO_BASE_ROLE_LABEL,
-    useGroups: () => ({
-      data: [
-        {
-          id: "g-house",
-          name: "In house",
-          kind: "manual",
-          color: null,
-          member_ids: ["u1"],
-        },
-        {
-          id: "g-campus",
-          name: "On campus",
-          kind: "manual",
-          color: null,
-          member_ids: [],
-        },
-        {
-          id: "g-class",
-          name: "Fall 2025",
-          kind: "pledge_class",
-          color: null,
-          member_ids: ["u1"],
-        },
-      ],
+    usePledgeClasses: () => ({
+      data: [{ id: "pc-1", name: "Fall 2025" }],
     }),
     useMyPermissions: () => ({ data: { permissions: permissions.current } }),
     useUpdateMemberRoles: () => ({ mutateAsync: updateRoles }),
-    useSetGroupMembership: () => ({ mutateAsync: setMembership }),
   };
 });
 
@@ -127,13 +102,26 @@ vi.mock("@/lib/hooks/use-toast", () => ({
 
 import { MemberAssignments } from "./member-assignments";
 
-function renderIt(roleIds = ["r-sec", "r-everyone"]) {
+type About = {
+  pledgeClassId: string | null;
+  graduationYear: number | null;
+  major: string | null;
+};
+
+const ABOUT: About = {
+  pledgeClassId: "pc-1",
+  graduationYear: 2029,
+  major: "Mechanical Engineering",
+};
+
+function renderIt(roleIds = ["r-sec", "r-everyone"], about: About = ABOUT) {
   return render(
     <MemberAssignments
       memberId="m1"
       userId="u1"
       roleIds={roleIds}
       displayName="Jimmy Mitchell"
+      about={about}
     />,
   );
 }
@@ -142,19 +130,33 @@ beforeEach(() => {
   permissions.current = ["*"];
   baseRoles.current = [];
   updateRoles.mockReset().mockResolvedValue({});
-  setMembership.mockReset().mockResolvedValue({});
   mockToast.mockReset();
 });
 
 describe("MemberAssignments (Paul, 2026-11-19)", () => {
-  it("shows roles, then groups, with the Everyone role left out", () => {
+  it("shows roles, with the Everyone role left out, then About apart from them (#6290)", () => {
     renderIt();
     const roles = screen.getByRole("region", { name: "Roles" });
-    const groups = screen.getByRole("region", { name: "Groups" });
+    const about = screen.getByRole("region", { name: "About" });
     expect(roles).toHaveTextContent("Corresponding Secretary");
     expect(roles).not.toHaveTextContent("Everyone");
-    expect(groups).toHaveTextContent("In house");
-    expect(groups).toHaveTextContent("Fall 2025");
+    expect(roles).not.toHaveTextContent("Fall 2025");
+    expect(about).toHaveTextContent("Fall 2025");
+    expect(about).toHaveTextContent(/Class of 2029/);
+    expect(about).toHaveTextContent("Mechanical Engineering");
+    // Read-only: it changes with the member's details.
+    expect(within(about).queryByRole("button", { name: /Remove/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Groups" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add to group" })).toBeNull();
+  });
+
+  it("draws no About row for a member with none of its details", () => {
+    renderIt(undefined, {
+      pledgeClassId: null,
+      graduationYear: null,
+      major: null,
+    });
+    expect(screen.queryByRole("region", { name: "About" })).toBeNull();
   });
 
   it("shows the top three roles by rank, then +N more that opens the rest in place (#5783)", async () => {
@@ -205,20 +207,6 @@ describe("MemberAssignments (Paul, 2026-11-19)", () => {
     expect(chipNames()).toHaveLength(3);
   });
 
-  it("takes a group away from its chip at once, but never a followed one", async () => {
-    const user = userEvent.setup();
-    renderIt();
-    expect(
-      screen.queryByRole("button", { name: "Remove Fall 2025" }),
-    ).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Remove In house" }));
-    expect(setMembership).toHaveBeenCalledWith({
-      groupId: "g-house",
-      userId: "u1",
-      in: false,
-    });
-  });
-
   it("takes away a member's last role at once, leaving them Everyone", async () => {
     const user = userEvent.setup();
     renderIt(["r-sec", "r-everyone"]);
@@ -233,28 +221,27 @@ describe("MemberAssignments (Paul, 2026-11-19)", () => {
     );
   });
 
-  it("gives a role or a group from one list, each saving as it is ticked", async () => {
+  it("gives a role from the list under its tier, saving as it is ticked", async () => {
     const user = userEvent.setup();
     renderIt();
-    await user.click(screen.getByRole("button", { name: "Add to group" }));
+    await user.click(screen.getByRole("button", { name: "Add role" }));
     const list = screen.getByRole("dialog", {
-      name: "Roles and groups for Jimmy Mitchell",
+      name: "Roles for Jimmy Mitchell",
     });
-    // Opened for groups, so groups come first; roles are in the same list.
     const headings = within(list)
       .getAllByRole("group")
       .map((g) => g.getAttribute("aria-label"));
-    expect(headings).toEqual(["Groups", "Exec board", "Chairs"]);
-    expect(within(list).queryByText("Fall 2025")).toBeNull();
+    expect(headings).toEqual(["Exec board", "Chairs"]);
 
     await user.click(
-      within(list).getByRole("menuitemcheckbox", { name: /On campus/ }),
+      within(list).getByRole("menuitemcheckbox", { name: /Social chair/ }),
     );
-    expect(setMembership).toHaveBeenCalledWith({
-      groupId: "g-campus",
-      userId: "u1",
-      in: true,
-    });
+    await waitFor(() =>
+      expect(updateRoles).toHaveBeenCalledWith({
+        id: "m1",
+        role_ids: ["r-sec", "r-social", "r-everyone"],
+      }),
+    );
 
     // The President's role is listed but moves only by Transfer presidency.
     expect(
@@ -269,51 +256,36 @@ describe("MemberAssignments (Paul, 2026-11-19)", () => {
   it("shows a tick at once and keeps the list open for more while it saves", async () => {
     const user = userEvent.setup();
     let finish: () => void = () => {};
-    setMembership.mockImplementationOnce(
+    updateRoles.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           finish = () => resolve({});
         }),
     );
     renderIt();
-    await user.click(screen.getByRole("button", { name: "Add to group" }));
+    await user.click(screen.getByRole("button", { name: "Add role" }));
     const list = screen.getByRole("dialog", {
-      name: "Roles and groups for Jimmy Mitchell",
+      name: "Roles for Jimmy Mitchell",
     });
-    const campus = within(list).getByRole("menuitemcheckbox", {
-      name: /On campus/,
+    const social = within(list).getByRole("menuitemcheckbox", {
+      name: /Social chair/,
     });
-    await user.click(campus);
+    await user.click(social);
 
     // Saving: ticked already, focus kept, waiting without being disabled.
-    expect(campus).toHaveAttribute("aria-checked", "true");
-    expect(campus).toHaveFocus();
-    expect(campus).not.toBeDisabled();
-    expect(campus).toHaveAttribute("aria-disabled", "true");
+    expect(social).toHaveAttribute("aria-checked", "true");
+    expect(social).toHaveFocus();
+    expect(social).not.toBeDisabled();
+    expect(social).toHaveAttribute("aria-disabled", "true");
     // A second press on the same row while it saves does nothing.
-    await user.click(campus);
-    expect(setMembership).toHaveBeenCalledTimes(1);
-
-    // Another row takes its tick now and saves once the first is done.
-    const house = within(list).getByRole("menuitemcheckbox", {
-      name: /In house/,
-    });
-    await user.click(house);
-    expect(house).toHaveAttribute("aria-checked", "false");
-    expect(setMembership).toHaveBeenCalledTimes(1);
+    await user.click(social);
+    expect(updateRoles).toHaveBeenCalledTimes(1);
 
     finish();
-    await waitFor(() =>
-      expect(setMembership).toHaveBeenLastCalledWith({
-        groupId: "g-house",
-        userId: "u1",
-        in: false,
-      }),
-    );
-    await waitFor(() => expect(campus).not.toHaveAttribute("aria-disabled"));
+    await waitFor(() => expect(social).not.toHaveAttribute("aria-disabled"));
     expect(
       screen.getByRole("dialog", {
-        name: "Roles and groups for Jimmy Mitchell",
+        name: "Roles for Jimmy Mitchell",
       }),
     ).toBeInTheDocument();
 
@@ -321,7 +293,7 @@ describe("MemberAssignments (Paul, 2026-11-19)", () => {
     await waitFor(() =>
       expect(
         screen.queryByRole("dialog", {
-          name: "Roles and groups for Jimmy Mitchell",
+          name: "Roles for Jimmy Mitchell",
         }),
       ).toBeNull(),
     );
@@ -339,7 +311,7 @@ describe("MemberAssignments (Paul, 2026-11-19)", () => {
     renderIt(["r-sec", "r-everyone"]);
     await user.click(screen.getByRole("button", { name: "Add role" }));
     const list = screen.getByRole("dialog", {
-      name: "Roles and groups for Jimmy Mitchell",
+      name: "Roles for Jimmy Mitchell",
     });
     await user.click(
       within(list).getByRole("menuitemcheckbox", { name: /Social chair/ }),
@@ -377,14 +349,14 @@ describe("MemberAssignments (Paul, 2026-11-19)", () => {
     await user.click(screen.getByRole("button", { name: "Add role" }));
     expect(
       screen.getByRole("dialog", {
-        name: "Roles and groups for Jimmy Mitchell",
+        name: "Roles for Jimmy Mitchell",
       }),
     ).toBeInTheDocument();
     await user.click(document.body);
     await waitFor(() =>
       expect(
         screen.queryByRole("dialog", {
-          name: "Roles and groups for Jimmy Mitchell",
+          name: "Roles for Jimmy Mitchell",
         }),
       ).toBeNull(),
     );
@@ -407,7 +379,7 @@ describe("MemberAssignments (Paul, 2026-11-19)", () => {
     );
     await user.click(screen.getByRole("button", { name: "Add role" }));
     const list = screen.getByRole("dialog", {
-      name: "Roles and groups for Jimmy Mitchell",
+      name: "Roles for Jimmy Mitchell",
     });
     expect(
       within(list).getByRole("menuitemcheckbox", {
@@ -425,16 +397,14 @@ describe("MemberAssignments (Paul, 2026-11-19)", () => {
 
   it("says what went wrong when a save is refused", async () => {
     const user = userEvent.setup();
-    setMembership.mockRejectedValue(
-      new Error(
-        "Only someone who can manage channels can change who is in it.",
-      ),
-    );
+    updateRoles.mockRejectedValue(new Error("Ranks at or above yours."));
     renderIt();
-    await user.click(screen.getByRole("button", { name: "Remove In house" }));
+    await user.click(
+      screen.getByRole("button", { name: "Remove Corresponding Secretary" }),
+    );
     await waitFor(() =>
       expect(mockToast).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "Couldn't take out of that group" }),
+        expect.objectContaining({ title: "Couldn't save roles" }),
       ),
     );
   });
@@ -473,7 +443,7 @@ describe("base roles (#5802)", () => {
     expect(screen.queryByText("No base role")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Add role" }));
     const list = screen.getByRole("dialog", {
-      name: "Roles and groups for Jimmy Mitchell",
+      name: "Roles for Jimmy Mitchell",
     });
     expect(
       within(list).getByRole("menuitemradio", { name: /Actives/ }),

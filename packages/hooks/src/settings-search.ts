@@ -610,7 +610,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     id: "roles",
     label: "Roles",
     area: "chapter",
-    section: "Roles and groups",
+    section: "Roles",
     keywords: [
       "role",
       "positions",
@@ -627,12 +627,12 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     phone: { screen: "/chapter-roles" },
   },
   {
-    // Both apps add a role in its tier on Roles and groups (#6029; the
+    // Both apps add a role in its tier on Roles (#6029; the
     // phone's Chapter settings row from #5296 is gone).
     id: "new-role",
     label: "New role",
     area: "chapter",
-    section: "Roles and groups",
+    section: "Roles",
     keywords: ["create role", "add role", "make a role", "new position"],
     requires: ["roles:manage"],
     web: { page: "roles" },
@@ -642,7 +642,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     id: "default-invite-role",
     label: "Default invite role",
     area: "chapter",
-    section: "Roles and groups",
+    section: "Roles",
     keywords: [
       "invite",
       "new members join as",
@@ -656,21 +656,10 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     id: "transfer-presidency",
     label: "Transfer presidency",
     area: "chapter",
-    section: "Roles and groups",
+    section: "Roles",
     keywords: ["president", "hand over", "successor", "new president"],
     requires: "president",
     web: { page: "roles", anchor: "settings-transfer-presidency" },
-  },
-  {
-    id: "groups",
-    label: "Groups",
-    area: "chapter",
-    section: "Roles and groups",
-    keywords: ["committees", "committee", "teams", "mention groups"],
-    requires: ["groups:manage"],
-    // One page with the roles since Paul's 2026-11-19 call, on both apps.
-    web: { page: "roles", anchor: "settings-groups" },
-    phone: { screen: "/chapter-roles" },
   },
   {
     id: "pledge-class",
@@ -1015,6 +1004,15 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     keywords: ["compact", "cozy", "spacing", "layout", "dense", "appearance"],
     web: { page: "chat", anchor: "chat-density" },
     phone: { screen: "/preferences", page: "chat", anchor: "chat-density" },
+  },
+  {
+    id: "autoplay-gifs",
+    label: "Play GIFs automatically",
+    area: "personal",
+    section: "Chat",
+    keywords: ["gif", "animation", "autoplay", "motion", "animated"],
+    web: { page: "chat", anchor: "autoplay-gifs" },
+    phone: { screen: "/preferences", page: "chat", anchor: "autoplay-gifs" },
   },
   {
     id: "read-receipts",

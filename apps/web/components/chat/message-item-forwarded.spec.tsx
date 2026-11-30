@@ -18,6 +18,7 @@ const CHANNELS = [
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useAutoplayGifs: () => true,
   useChannels: () => ({ data: CHANNELS, isPending: false }),
 }));
 

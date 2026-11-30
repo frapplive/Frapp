@@ -205,6 +205,15 @@ export class EventAttendanceDto {
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   marked_by: string | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      "The officer whose roll-call tick made this row, or null for a member's own check-in and every other mark. Only such a row can be unticked.",
+  })
+  checked_in_by: string | null;
+
   @ApiProperty({ format: 'date-time' })
   created_at: string;
 }

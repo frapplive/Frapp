@@ -7,7 +7,10 @@ import {
   type UploadKind,
 } from '@repo/validation';
 import type { IStorageProvider } from '#domain/adapters/storage.interface';
-import { safeObjectFilename } from '#domain/constants/storage';
+import {
+  isObjectKeySegment,
+  safeObjectFilename,
+} from '#domain/constants/storage';
 import { isUnsafeStoragePath } from '#domain/utils/storage-path';
 
 /**
@@ -119,6 +122,29 @@ export function chapterUploadKey(
     uploadId,
     storagePath: `${prefix}${uploadId}/${safeObjectFilename(filename)}`,
   };
+}
+
+/** The id `chapterUploadKey` mints (`crypto.randomUUID()`). */
+const MINTED_UPLOAD_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The upload id of `path` when it is exactly a key `chapterUploadKey` could
+ * mint under `prefix` (trailing slash included): `{prefix}{upload id}/{file}`,
+ * one uuid folder and one object-key segment. `null` for anything else, so a
+ * confirm can't claim a file beneath it (a photo's preview copy) or beside
+ * it. One copy for every confirm that keys on the upload (Photos' albums,
+ * a meeting's uploaded minutes), so a hardening reaches both. Run
+ * `assertUploadedPathUnder` after it for the object's existence.
+ */
+export function mintedUploadId(prefix: string, path: string): string | null {
+  if (!path.startsWith(prefix)) return null;
+  const parts = path.slice(prefix.length).split('/');
+  if (parts.length !== 2) return null;
+  const [uploadId, file] = parts;
+  return MINTED_UPLOAD_ID.test(uploadId) && isObjectKeySegment(file)
+    ? uploadId
+    : null;
 }
 
 /**

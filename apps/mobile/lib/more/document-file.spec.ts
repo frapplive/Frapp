@@ -2,7 +2,11 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Platform, Share } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { documentFile, shareDocumentFile } from "./document-file";
+import {
+  documentFile,
+  shareDocumentFile,
+  shareNamedFile,
+} from "./document-file";
 
 /**
  * s12 opens a document by downloading it and presenting the share sheet
@@ -203,5 +207,56 @@ describe("shareDocumentFile", () => {
       false,
     );
     expect(Share.share).not.toHaveBeenCalled();
+  });
+});
+
+describe("shareNamedFile (a meeting's uploaded minutes, #6313)", () => {
+  it("downloads the link and shares the file under its own name and type", async () => {
+    await expect(
+      shareNamedFile(
+        {
+          key: "minutes-m1",
+          url: "https://example.test/signed/minutes?download=x",
+          fileName: "Chapter minutes Nov 24.pdf",
+          contentType: "application/pdf",
+        },
+        () => true,
+      ),
+    ).resolves.toBe(true);
+    expect(fs.downloadAsync).toHaveBeenCalledWith(
+      "https://example.test/signed/minutes?download=x",
+      "file:///cache/documents/minutes-m1/Chapter_minutes_Nov_24.pdf",
+    );
+  });
+
+  it("names the file by its declared type when the name's extension disagrees", async () => {
+    await shareNamedFile(
+      {
+        key: "minutes-m1",
+        url: "https://example.test/signed/minutes",
+        fileName: "minutes.txt",
+        contentType: "application/pdf",
+      },
+      () => true,
+    );
+    expect(fs.downloadAsync).toHaveBeenCalledWith(
+      "https://example.test/signed/minutes",
+      "file:///cache/documents/minutes-m1/minutes.pdf",
+    );
+  });
+
+  it("opens nothing for a type the library doesn't take", async () => {
+    await expect(
+      shareNamedFile(
+        {
+          key: "minutes-m1",
+          url: "https://example.test/signed/minutes",
+          fileName: "page.html",
+          contentType: "text/html",
+        },
+        () => true,
+      ),
+    ).resolves.toBe(false);
+    expect(fs.downloadAsync).not.toHaveBeenCalled();
   });
 });

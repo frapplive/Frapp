@@ -1,5 +1,6 @@
 import { createContext, type ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { resetChatHintsForTest } from "@repo/hooks";
 import {
   onlineManager,
   useQueryClient,
@@ -954,6 +955,71 @@ describe("useChatChannel — a send the outbox refuses rejects (#1728)", () => {
     expect(mocks.clearAfterSend).not.toHaveBeenCalled();
     // `sendMessage` took its optimistic card back out.
     expect(result.current.messages).toHaveLength(0);
+  });
+});
+
+describe("useChatChannel — a confirmed send asks for a hint (#6299)", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    onlineManager.setOnline(true);
+    resetChatHintsForTest();
+    mocks.GET.mockReset();
+    mocks.GET.mockResolvedValue({ data: [], error: undefined });
+    mocks.POST.mockReset();
+    mocks.enqueue.mockReset();
+    mocks.enqueue.mockImplementation(async (row: object) => ({
+      ...row,
+      queuedAt: Date.now(),
+      attempts: 0,
+    }));
+    mocks.POST.mockImplementation(
+      async (path: string, init?: { body?: { content?: string } }) =>
+        path === "/v1/ai/chat-hints"
+          ? { data: { status: "none", suggestion: null, event: null } }
+          : {
+              data: {
+                message: {
+                  id: "server-1",
+                  channel_id: "channel-1",
+                  sender_id: "user-1",
+                  content: init?.body?.content ?? "",
+                  created_at: new Date().toISOString(),
+                },
+                deduplicated: false,
+              },
+              response: { status: 201 },
+            },
+    );
+  });
+
+  afterEach(() => {
+    client?.clear();
+  });
+
+  it("asks once the server has the message", async () => {
+    const { result } = await mountChannel();
+
+    await act(async () => {
+      await result.current.send("Cabinet tomorrow at 9pm");
+    });
+
+    await waitFor(() =>
+      expect(mocks.POST).toHaveBeenCalledWith("/v1/ai/chat-hints", {
+        body: { message_id: "server-1" },
+      }),
+    );
+  });
+
+  it("does not ask about a message the gate rejects", async () => {
+    const { result } = await mountChannel();
+
+    await act(async () => {
+      await result.current.send("lol");
+    });
+
+    expect(
+      mocks.POST.mock.calls.some(([path]) => path === "/v1/ai/chat-hints"),
+    ).toBe(false);
   });
 });
 

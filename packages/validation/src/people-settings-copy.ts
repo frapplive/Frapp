@@ -1,6 +1,6 @@
 /**
- * Words both apps' People settings pages say (Roles and groups, a tier's page,
- * a role's page, a group's page), so web and the phone can't drift
+ * Words both apps' People settings pages say (Roles, a tier's page, a
+ * role's page), so web and the phone can't drift
  * (#6029, the settings-shape epic #5964; `spec/ui/design-system/components.md`
  * § Settings rows). A footnote is the one muted line under a group: what its
  * rows share, never a second copy of a row's own words.
@@ -9,12 +9,9 @@
  * already in the case the sentence needs.
  */
 
-import type {
-  CustomFieldType,
-  CustomFieldVisibility,
-} from "./chapter-config";
+import type { CustomFieldType, CustomFieldVisibility } from "./chapter-config";
 
-/** "1 member", "14 members", "No members": a role's or group's value. */
+/** "1 member", "14 members", "No members": a role's value. */
 export function memberCountLabel(count: number): string {
   if (count === 0) return "No members";
   return count === 1 ? "1 member" : `${count} members`;
@@ -43,13 +40,10 @@ export function mentionTierLabel(tier: string): string {
 }
 
 export const PEOPLE_SETTINGS_COPY = {
-  pageTitle: "Roles and groups",
-  search: "Find a role or group",
+  pageTitle: "Roles",
+  search: "Find a role",
   permissionsRow: "Permissions",
   addRole: "Add role",
-  groupsHeading: "Groups",
-  newGroup: "New group",
-  autoGroupsRow: "Pledge classes, class years and majors",
   invitesHeading: "Invites and presidency",
   defaultInviteRole: "Default invite role",
   noDefaultInviteRole: "No role",
@@ -62,16 +56,10 @@ export const PEOPLE_SETTINGS_COPY = {
   addMember: "Add a member",
   noneYet: "None yet",
   mentionRole: "Anyone can @mention this role",
-  mentionGroup: "Anyone can @mention this group",
   moveUp: "Move up",
   moveDown: "Move down",
   deleteRole: "Delete role",
-  deleteGroup: "Delete group",
 } as const;
-
-/** Under the Groups group, on both apps. */
-export const GROUPS_FOOTNOTE =
-  "For @mentions and who can see a channel. A group gives no permissions.";
 
 /**
  * Under Invites and presidency: both rows write a Logs entry. The same words
@@ -121,16 +109,6 @@ export function overrideChoiceLabels(
   };
 }
 
-/** Under an automatic group's page: its name and members follow a member detail. */
-export const AUTO_GROUP_FOOTNOTE: Record<
-  "pledge_class" | "class_year" | "major",
-  string
-> = {
-  pledge_class: "Follows the pledge class: rename the class to rename it.",
-  class_year: "Follows each member's graduation year.",
-  major: "Follows each member's major.",
-};
-
 /** The confirm for Transfer presidency, naming who gets it. */
 export function transferPresidencyConfirm(name: string): {
   title: string;
@@ -170,19 +148,6 @@ export function deleteTierConfirm(
     title: `Delete ${tierName}?`,
     body: `It has no roles left, so nobody loses anything. The other ${tiers} keep their order.`,
     action: deleteTierLabel(tier),
-  };
-}
-
-/** The confirm for deleting one of the chapter's own groups. */
-export function deleteGroupConfirm(name: string): {
-  title: string;
-  body: string;
-  action: string;
-} {
-  return {
-    title: `Delete ${name}?`,
-    body: "Its members stay in the chapter. A channel that lists it stops letting them in through it.",
-    action: `Delete ${name}`,
   };
 }
 
@@ -231,7 +196,6 @@ export function deletePledgeClassConfirm(
     action: `Delete ${name}`,
   };
 }
-
 
 /**
  * The longest name a member field takes, on both apps. The API sets none;

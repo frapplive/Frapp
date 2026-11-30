@@ -13,6 +13,7 @@ import {
 import { DIRECTORY_COPY, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import { useMemo, useState } from "react";
+import { ListFilter } from "lucide-react";
 import { SearchGlyph } from "@/components/members/directory-glyphs";
 import { useAlumni, useMemberDisplayNames } from "@repo/hooks";
 import { memberLabel } from "@repo/hooks/display-names";
@@ -22,7 +23,9 @@ import { FOCUS_RING_OFFSET } from "@/components/ui/focus";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EYEBROW } from "@/components/ui/typography";
-import { SectionLabel } from "@/components/shared/section-label";
+import { PageActions } from "@/components/layout/page-actions";
+import { HEADER_SEARCH_FOLD_BELOW } from "@/components/shared/header-search";
+import { useIsNarrow } from "@/lib/use-is-narrow";
 import { anyReadUncached } from "@/components/shared/async-states";
 // The nested family for everything that replaces the *list*, on the reasoning
 // `members-directory.tsx` spells out: the whole-screen variants paint `--card`,
@@ -32,16 +35,12 @@ import { NestedError, NestedOffline } from "@/components/shared/nested-states";
 import { InlineNote, InlineNoteAction } from "@/components/shared/inline-note";
 import {
   dashboardToolbarHeightClassName,
-  denseGridClassName,
   denseListClassName,
-  gridTileButtonClassName,
-  gridTileFrameClassName,
 } from "@/components/shared/table-controls";
 import { MemberDetailSheet } from "@/components/members/member-detail-sheet";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { asArray, cn, initials } from "@/lib/utils";
 import { useChapterStore } from "@/lib/stores/chapter-store";
-import { useListLayout } from "@/lib/list-layout";
 import { AlumniRowsSkeleton } from "@/components/members/directory-skeleton";
 
 type AlumniRow = {
@@ -84,8 +83,6 @@ export function AlumniDirectory() {
   const activeChapterId = useChapterStore((s) => s.activeChapterId);
   // An alum's initials wear the color they wear everywhere else (#3860).
   const { avatarTintFor } = useMemberDisplayNames();
-  // List or Grid (#4175), picked in the Directory's tab row.
-  const [layout] = useListLayout("directory");
 
   const [graduationYear, setGraduationYear] = useState("");
   const [cityFilter, setCityFilter] = useState("");
@@ -133,6 +130,17 @@ export function AlumniDirectory() {
   // and "nothing matched what you asked for" — the two states the board draws
   // separately (`3b`), which this screen used to answer with one string.
   const filtered = Object.values(committed).some(Boolean);
+  const filterCount = Object.values(committed).filter(Boolean).length;
+  // The year, city and company form waits behind the header's Filter button,
+  // as the phone's Alumni Filters chip keeps it (#5577), so the alumni start
+  // right under the header. Folded away, the filters still apply and the
+  // button counts them.
+  const [formOpen, setFormOpen] = useState(false);
+  // Below a 52rem page the header's count goes, as on the Actives view.
+  const [pageRef, narrowMeasured] = useIsNarrow<HTMLElement>(
+    HEADER_SEARCH_FOLD_BELOW,
+  );
+  const narrow = narrowMeasured === true;
 
   function applyFilters(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -199,7 +207,7 @@ export function AlumniDirectory() {
   }
 
   return (
-    <section aria-labelledby="alumni-list-label" className="space-y-3">
+    <section ref={pageRef} aria-label="Alumni" className="space-y-3">
       {deadAlumnus !== null ? (
         // An alumnus from the address who isn't here (§ Addresses).
         <p role="status" className="text-sm text-muted-foreground">
@@ -208,8 +216,11 @@ export function AlumniDirectory() {
         </p>
       ) : null}
       {/*
-        One toolbar row: the list's name and count on the left, its filter form
-        on the right, on the page surface. `1f` pin 2.
+        The count and a Filter button sit in the page's header beside the
+        Actives / Alumni views, as the Actives list's do (#5577). The button
+        opens the year, city and company form under the header: `GET
+        /v1/alumni` filters by free text, which the one Filter menu doesn't
+        take yet (#6265, `spec/ui/web-dashboard/README.md` § Directory).
 
         The three fields keep **visible** `EYEBROW` labels, inline rather than
         stacked in a four-column grid. An earlier draft made them `sr-only` and
@@ -220,17 +231,35 @@ export function AlumniDirectory() {
         which is which. The placeholders go back to carrying the format hint,
         which is the job only they can do.
       */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <SectionLabel
-          id="alumni-list-label"
-          count={
-            query.isSuccess
-              ? `${alumni.length} alum${alumni.length === 1 ? "" : "ni"}`
-              : null
+      <PageActions>
+        {query.isSuccess && !narrow ? (
+          <span className="min-w-0 truncate text-sm text-muted-foreground tabular-nums">
+            {`${alumni.length} alum${alumni.length === 1 ? "" : "ni"}`}
+          </span>
+        ) : null}
+        <Button
+          type="button"
+          size="toolbar"
+          variant="secondary"
+          className="shrink-0 gap-2"
+          aria-expanded={formOpen}
+          aria-controls="alumni-filters"
+          aria-label={
+            filterCount > 0
+              ? `Filter alumni, ${filterCount} on`
+              : "Filter alumni"
           }
+          onClick={() => setFormOpen((open) => !open)}
         >
-          Alumni
-        </SectionLabel>
+          <ListFilter className="h-4 w-4" aria-hidden="true" />
+          {filterCount > 0 ? `Filter · ${filterCount}` : "Filter"}
+        </Button>
+      </PageActions>
+      <div
+        id="alumni-filters"
+        hidden={!formOpen}
+        className="flex flex-wrap items-center gap-x-4 gap-y-2"
+      >
         <form
           className="flex flex-wrap items-end gap-2"
           onSubmit={applyFilters}
@@ -276,7 +305,8 @@ export function AlumniDirectory() {
               className={`${dashboardToolbarHeightClassName} w-full @md:w-40`}
             />
           </div>
-          <Button type="submit" size="sm" className="gap-2">
+          {/* Secondary, not the accent: the colour stays on the alumni (#5577). */}
+          <Button type="submit" size="sm" variant="secondary" className="gap-2">
             <SearchGlyph className="h-4 w-4" />
             Apply filters
           </Button>
@@ -323,12 +353,7 @@ export function AlumniDirectory() {
           `role="list"` for the reason `members-directory.tsx` spells out:
           flexing the `<li>` drops the semantics WebKit reads off it.
         */
-        <ul
-          role="list"
-          className={
-            layout === "grid" ? denseGridClassName : denseListClassName
-          }
-        >
+        <ul role="list" className={denseListClassName}>
           {alumni.map((alum) => {
             const id = alum.id ?? alum.user_id;
             const name = memberLabel(alum.display_name, alum.user_id);
@@ -356,55 +381,6 @@ export function AlumniDirectory() {
             const label = [name, meta || null, alum.bio || null]
               .filter(Boolean)
               .join(", ");
-            if (layout === "grid") {
-              /*
-                The grid's tile (#4175), as the actives tab's
-                (`member-grid.tsx`): a hairline-bordered button, the face
-                larger, every fact the row shows. The bio takes two lines
-                here, where the row gives it one.
-              */
-              return (
-                <li key={id} className={gridTileFrameClassName}>
-                  <button
-                    type="button"
-                    onClick={open}
-                    aria-label={label}
-                    className={cn(
-                      gridTileButtonClassName,
-                      "hover:bg-card-hover hover:text-foreground",
-                      FOCUS_RING_OFFSET,
-                    )}
-                  >
-                    <Avatar className="h-14 w-14">
-                      {alum.avatar_url ? (
-                        <AvatarImage src={alum.avatar_url} alt="" />
-                      ) : null}
-                      <AvatarFallback
-                        className="text-base"
-                        tint={alum.user_id ? avatarTintFor(alum.user_id) : null}
-                      >
-                        {initials(alum.display_name)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="flex w-full min-w-0 flex-col items-center">
-                      <span className="w-full truncate text-sm font-semibold">
-                        {name}
-                      </span>
-                      {meta ? (
-                        <span className="line-clamp-2 text-caption text-muted">
-                          {meta}
-                        </span>
-                      ) : null}
-                      {alum.bio ? (
-                        <span className="line-clamp-2 text-caption text-muted">
-                          {alum.bio}
-                        </span>
-                      ) : null}
-                    </span>
-                  </button>
-                </li>
-              );
-            }
             return (
               <li key={id} className="flex">
                 {/*

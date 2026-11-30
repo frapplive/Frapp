@@ -229,6 +229,19 @@ export const AI_MODEL_CATALOG = {
     effort: 'low',
   },
   /**
+   * Chat hints (#6296): the member's own message, just sent, read for an
+   * event it names, into the acting agent's plan. Runs only on a message the
+   * shared gate passed (`chatHintGate`), for its author, so it is small and
+   * cheap on purpose.
+   */
+  'chat.hint': {
+    ...CLAUDE_HAIKU,
+    family: 'ask',
+    kind: 'structured',
+    maxOutputTokens: 500,
+    effort: 'low',
+  },
+  /**
    * Catch me up (#3946): a channel's new messages or one thread in, a few
    * points out, each naming the message it rests on with a quote the caller
    * checks. In the `ask` family: a summary is the member's own use of AI, so

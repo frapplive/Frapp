@@ -144,6 +144,17 @@ export class ActAudienceResolver {
   ) {}
 
   /**
+   * The chapter's members by `users.id`, display name to show: how a card
+   * names the people an invite sets apart one by one (#6304).
+   */
+  async memberNames(chapterId: string): Promise<Map<string, string>> {
+    const profiles = await this.members.findProfilesByChapter(chapterId);
+    return new Map(
+      profiles.map((profile) => [profile.user_id, profile.display_name]),
+    );
+  }
+
+  /**
    * The chapter's tiers, roles and groups; with `holders`, how many members
    * hold each role (0 otherwise).
    */

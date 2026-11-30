@@ -24,6 +24,10 @@ import {
 import { sealAiText } from '#domain/utils/ai-text-cipher';
 import { aiStoredTextKeyRing } from '../../../config/ai-stored-text-config';
 import { ACT_PLAN_PROMPT_VERSION } from '../act/act-prompt';
+import {
+  CHAT_HINT_PROMPT_VERSION,
+  isChatHintKey,
+} from '../act/chat-hint-prompt';
 import { AiSuggestionService } from '../ai-suggestion.service';
 import { MeetingDraftService } from '../meeting-draft.service';
 import type { EnabledModules } from '../module-gate';
@@ -367,6 +371,7 @@ export class AiReportService implements OnModuleInit {
     if (!suggestion) throw notFound();
     if (!keepText) return NOTHING;
     const fromRequest = suggestion.source_type === 'request';
+    const fromHint = fromRequest && isChatHintKey(suggestion.dedupe_key);
     return {
       exchange: {
         kind: suggestion.kind,
@@ -378,9 +383,18 @@ export class AiReportService implements OnModuleInit {
       },
       quoted: suggestion.quote_author_id ? [suggestion.quote_author_id] : [],
       // Suggested tasks are read from posted minutes with no model call; a
-      // proposal a member asked for (#718) came from the acting agent's plan.
-      model: fromRequest ? aiCatalogEntry('act.plan').model : null,
-      promptVersion: fromRequest ? ACT_PLAN_PROMPT_VERSION : null,
+      // proposal a member asked for (#718) came from the acting agent's plan,
+      // and a chat hint (#6298), keyed to its message, from the hint reading.
+      model: fromHint
+        ? aiCatalogEntry('chat.hint').model
+        : fromRequest
+          ? aiCatalogEntry('act.plan').model
+          : null,
+      promptVersion: fromHint
+        ? CHAT_HINT_PROMPT_VERSION
+        : fromRequest
+          ? ACT_PLAN_PROMPT_VERSION
+          : null,
     };
   }
 

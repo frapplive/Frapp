@@ -294,7 +294,7 @@ export class AskSuggestionsService {
       .filter((event) => Date.parse(event.start_time) > now.getTime())
       .sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time))
       .flatMap((event) => {
-        const { status } = eventAttendanceFor(event, roles);
+        const { status } = eventAttendanceFor(event, roles, input.userId);
         const name = askSuggestionName(event.name);
         return name && status !== 'not_invited'
           ? [

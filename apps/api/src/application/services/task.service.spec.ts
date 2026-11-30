@@ -622,7 +622,7 @@ describe('TaskService', () => {
       mockGroupRepo.findById.mockResolvedValue({
         id: GROUP,
         name: 'Social committee',
-        kind: 'manual',
+        kind: 'pledge_class',
       } as never);
       mockGroupRepo.findMemberIds.mockImplementation(() =>
         Promise.resolve([...inGroup]),

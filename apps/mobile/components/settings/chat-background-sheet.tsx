@@ -21,6 +21,7 @@ import {
   useSheetClose,
   useSheetVisit,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { saveChatBackgroundPick } from "@/lib/chat/chat-background-photo";
 import { typeRole, useFrappTheme } from "@/lib/theme";
@@ -45,6 +46,7 @@ export const ChatBackgroundSheet = forwardRef<BottomSheetModal>(
     const { onAnimate, markClosed, dismiss, visit, isSameVisit } =
       useSheetVisit(ref);
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const { tokens } = useFrappTheme();
     const styles = createStyles(tokens);
     const closeAfterSave = useCallback(
@@ -58,6 +60,7 @@ export const ChatBackgroundSheet = forwardRef<BottomSheetModal>(
       <BottomSheetModal
         ref={ref}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         enableDynamicSizing
         backgroundStyle={backgroundStyle}
         handleComponent={SheetGrabber}

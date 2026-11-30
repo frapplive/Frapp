@@ -18,6 +18,7 @@ import {
   useSheetBackgroundStyle,
   useGuardedSheetRef,
   useSheetClose,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import {
   EventsGlyph,
@@ -83,6 +84,7 @@ export const ComposerPlusSheet = forwardRef<
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   // The composer dismisses it on every blur and channel switch, up or not
   // (#5059): the ref it holds only reaches a sheet that is up.
@@ -111,6 +113,7 @@ export const ComposerPlusSheet = forwardRef<
     <BottomSheetModal
       ref={modalRef}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}

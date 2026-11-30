@@ -88,7 +88,12 @@ export class OpenEventAgentTool implements AgentReadTool<Args> {
       this.rbac.getAlumniRoleId(chapterId),
     ]);
     const over = Date.parse(event.end_time) < context.now.getTime();
-    const asked = memberAttendance(event, member.role_ids ?? [], alumniRoleId);
+    const asked = memberAttendance(
+      event,
+      member.role_ids ?? [],
+      alumniRoleId,
+      userId,
+    );
     const lines = [
       todayLine(context),
       `${eventHeadline(event, context)}.`,

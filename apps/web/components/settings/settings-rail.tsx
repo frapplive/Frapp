@@ -107,7 +107,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
     needs looking into, not set up.
   */
   { value: "logs", label: CHAPTER_LOGS_TITLE, group: "chapter" },
-  { value: "roles", label: "Roles and groups", group: "people" },
+  { value: "roles", label: "Roles", group: "people" },
   { value: "classes", label: "Pledge class", group: "people" },
   { value: "fields", label: "Member fields", group: "people" },
   ...MODULE_SETTINGS.map((module): SettingsTab => ({

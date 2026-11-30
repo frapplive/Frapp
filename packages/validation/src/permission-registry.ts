@@ -168,15 +168,6 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "Time out members",
     "Stop a member ranked below them from posting or reacting in channels for up to a week. DMs aren't affected.",
   ),
-  // Groups (#4076) carry no permissions, so keeping one current needs less
-  // trust than `roles:manage`: a house manager can keep "Third floor" right.
-  chapterPermission(
-    "groups:manage",
-    "members",
-    "Manage groups",
-    "Create, rename and delete groups like Third floor or Live-ins, choose who is in them, and choose which can be pinged.",
-  ),
-
   chapterPermission(
     "channels:create",
     "chat",
@@ -494,7 +485,6 @@ export const COUNCIL_SHARED_PERMISSIONS: ReadonlySet<string> = new Set([
   "members:remove",
   // Chat timeouts (#6006): a council's channels are chat like a chapter's.
   "members:timeout",
-  "groups:manage",
   "channels:create",
   "channels:manage",
   "events:create",

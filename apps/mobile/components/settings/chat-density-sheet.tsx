@@ -14,6 +14,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import {
   useChapterBranding,
@@ -31,6 +32,7 @@ export const ChatDensitySheet = forwardRef<BottomSheetModal>(
   function ChatDensitySheet(_props, ref) {
     const closeSheet = useSheetClose(ref);
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const { tokens } = useFrappTheme();
     const brand = useChapterBranding();
     const styles = createStyles(tokens, brand);
@@ -39,6 +41,7 @@ export const ChatDensitySheet = forwardRef<BottomSheetModal>(
       <BottomSheetModal
         ref={ref}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         enableDynamicSizing
         backgroundStyle={backgroundStyle}
         handleComponent={SheetGrabber}

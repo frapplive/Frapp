@@ -58,7 +58,7 @@ export function TierPermissionsPage({
   onDeleted,
 }: {
   tierId: string;
-  /** Roles and groups, where the back line and a deletion return. */
+  /** Roles, where the back line and a deletion return. */
   backHref: string;
   roleHref: (roleId: string) => string;
   onDeleted: () => void;

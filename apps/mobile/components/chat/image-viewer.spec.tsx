@@ -178,7 +178,11 @@ describe("opening and closing", () => {
       },
     ];
     act(() =>
-      viewer.open({ channelId: "chan-1", messageId: "msg-1", imageId: "att-1" }),
+      viewer.open({
+        channelId: "chan-1",
+        messageId: "msg-1",
+        imageId: "att-1",
+      }),
     );
 
     expect(shownImage(tree).props.source).toEqual({
@@ -284,9 +288,7 @@ describe("opening and closing", () => {
       ][];
       expect(calls).toHaveLength(1);
       expect(calls[0]![1]).toBe("focus");
-      expect(calls[0]![0].element.props.accessibilityLabel).toBe(
-        "photo-2.png",
-      );
+      expect(calls[0]![0].element.props.accessibilityLabel).toBe("photo-2.png");
     } finally {
       vi.useRealTimers();
     }
@@ -308,9 +310,7 @@ describe("opening and closing", () => {
       "Previous image",
       "Next image",
     ]) {
-      expect(
-        button(tree, label).findAllByType(Text),
-      ).toHaveLength(0);
+      expect(button(tree, label).findAllByType(Text)).toHaveLength(0);
     }
   });
 
@@ -352,7 +352,9 @@ describe("opening and closing", () => {
     const root = tree.root.findAll(
       (node) => node.props.accessibilityViewIsModal === true,
     )[0]!;
-    const safe = root.findByType("SafeAreaView" as unknown as React.ElementType);
+    const safe = root.findByType(
+      "SafeAreaView" as unknown as React.ElementType,
+    );
 
     expect(safe.props.edges).toContain("top");
     expect(
@@ -562,9 +564,7 @@ describe("the zoom gestures", () => {
       }),
     );
     if (natural) {
-      act(() =>
-        shownImage(tree).props.onLoad({ source: natural }),
-      );
+      act(() => shownImage(tree).props.onLoad({ source: natural }));
     }
     return tree;
   }

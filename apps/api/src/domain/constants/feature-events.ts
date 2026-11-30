@@ -48,6 +48,11 @@ export const FEATURE_EVENTS = {
     feature: 'events',
     properties: ['status', 'count'],
   },
+  // The roll call (#6288): a tick, or an untick.
+  'attendance-roll-call': {
+    feature: 'events',
+    properties: ['ticked'],
+  },
   // Absence excuses (#3735): never the reason a member wrote.
   'event-excuse-sent': {
     feature: 'events',
@@ -82,6 +87,12 @@ export const FEATURE_EVENTS = {
   // queued (#712). No property: nothing about the file, and the provider
   // call is counted by the gateway's own event.
   'meeting-recording-uploaded': {
+    feature: 'meetings',
+    properties: [],
+  },
+  // A minutes file was uploaded beside Frapp's minutes (#6313). No
+  // property: nothing about the file.
+  'meeting-minutes-file-uploaded': {
     feature: 'meetings',
     properties: [],
   },
