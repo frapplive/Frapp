@@ -78,6 +78,8 @@ import {
   mergePersistedNotices,
   react as reactAction,
   retryOutboxRow,
+  scheduleFindTime as scheduleFindTimeAction,
+  type ScheduleFindTimeArgs,
   sendMessage,
   unreact as unreactAction,
   type ToastFn,
@@ -93,6 +95,7 @@ import {
   postEvent,
   postPointsAdjustment,
   linkTask,
+  postFindTime,
   postPoll,
   postTask,
   retryPointsDispatch,
@@ -107,6 +110,7 @@ import {
 } from "@repo/chat-core/dispatch";
 import type { SlashCommand } from "@repo/chat-core/integrations";
 import type { PollPayload } from "@repo/chat-core/polls";
+import type { FindTimePayload } from "@repo/chat-core/find-times";
 import * as Sentry from "@sentry/nextjs";
 import { createDexieOutboxStore } from "./offline-queue";
 import { useChatOutboundScope } from "./chat-scope";
@@ -247,6 +251,22 @@ export interface UseChatChannelResult {
     targetChannelId: string,
     poll: { content: string; payload: PollPayload },
   ) => ReturnType<typeof postPoll>;
+  /**
+   * Posts a Find a time card (`kind: "find_time"`, #6335) built by
+   * `buildFindTimeMessage`, from the + card's form, into `targetChannelId`:
+   * through the outbox like a poll (`sendPoll`), so it queues offline. Never
+   * rejects; a `warning` on success is one the caller must show.
+   */
+  sendFindTime: (
+    targetChannelId: string,
+    card: { content: string; payload: FindTimePayload },
+  ) => ReturnType<typeof postFindTime>;
+  /**
+   * Links the event the organizer just made from a Find a time card's
+   * Schedule to that card (#6335, `scheduleFindTime`). Names its own channel,
+   * since the card can be in a thread. Toasts and rejects on failure.
+   */
+  scheduleFindTime: (args: ScheduleFindTimeArgs) => Promise<void>;
   /** The event form's card bookkeeping in a channel (#3773, `trackEventCard`). */
   trackEventCard: (channelId: string, name: string) => EventCardTrack;
   /** The + card's Event form (#3983): the write `/event` makes, into `targetChannelId`. */
@@ -843,6 +863,29 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     [ctx],
   );
 
+  const sendFindTime = useCallback(
+    (
+      targetChannelId: string,
+      card: { content: string; payload: FindTimePayload },
+    ) =>
+      postFindTime(ctx, targetChannelId, card).then((result) => {
+        if (!result.ok && result.cause !== undefined) {
+          Sentry.captureException(result.cause, {
+            tags: { chat_send: "find_time_form" },
+          });
+        }
+        return result;
+      }),
+    [ctx],
+  );
+
+  // A Find a time card's Schedule, once its event exists (#6335). Pessimistic
+  // like Close: the action toasts a refusal and rethrows.
+  const scheduleFindTimeCb = useCallback(
+    (args: ScheduleFindTimeArgs) => scheduleFindTimeAction(ctx, args),
+    [ctx],
+  );
+
   // The event form's card bookkeeping, for whichever channel the form posts to
   // (#3773). Takes the channel rather than this hook's, since a form can
   // outlive a channel switch.
@@ -928,6 +971,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     retryUnconfirmed,
     dispatchSlash,
     sendPoll,
+    sendFindTime,
+    scheduleFindTime: scheduleFindTimeCb,
     trackEventCard: trackEventCardCb,
     postEvent: postEventCb,
     postTask: postTaskCb,

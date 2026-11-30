@@ -1526,7 +1526,7 @@ export function Composer({
   const openPlusMenuForm = useCallback(
     (name: PlusMenuCommand) => {
       const command = getSlashCommand(name);
-      // A sign-up sheet (#3926) has no slash command and nothing to check
+      // Find a time (#6335) has no slash command and nothing to check
       // first: its form just opens.
       if (!command) {
         showPlusForm(name);

@@ -1,6 +1,7 @@
 import {
   formatClockShort,
   formatDayTimeRange,
+  formatWeekdayDay,
   formatEndsLabel,
 } from "@repo/formatting";
 import {
@@ -322,15 +323,16 @@ export function findTimeOptionLabel(
   );
 }
 
-/** An option in a few words, for the leading line: "Thu, Dec 4 · 7 PM". */
-export function findTimeOptionShort(option: FindTimeOption): string {
-  const at = new Date(option.starts_at);
-  const day = at.toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
-  return `${day} · ${formatClockShort(at)}`;
+/**
+ * An option in a few words, for the leading line, in full words as the
+ * rulebook asks for dates: "Thursday, December 4 · 7 PM".
+ */
+export function findTimeOptionShort(
+  option: FindTimeOption,
+  now: number = Date.now(),
+): string {
+  const day = formatWeekdayDay(option.starts_at, new Date(now)) ?? "";
+  return `${day} · ${formatClockShort(option.starts_at)}`;
 }
 
 /**
@@ -461,8 +463,8 @@ export function findTimeCountsLine(
 
 /**
  * The line under the title that says where it stands: the scheduled time once
- * it is one, else the leading time and its counts ("Leading: Thu, Dec 4 · 7
- * PM · 14 yes, 2 if needed"), or `null` while nobody has said yes or if
+ * it is one, else the leading time and its counts ("Leading: Thursday,
+ * December 4 · 7 PM · 14 yes, 2 if needed"), or `null` while nobody has said yes or if
  * needed to anything.
  */
 export function findTimeLeadLine(

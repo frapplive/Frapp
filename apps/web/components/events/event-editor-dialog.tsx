@@ -520,6 +520,7 @@ function openingDraft({
   initialStartAt,
   initialEndAt,
   initialName,
+  initialDescription,
   initialLocation,
   initialPointValue,
   initialRepeatRule,
@@ -532,6 +533,7 @@ function openingDraft({
   initialStartAt?: string;
   initialEndAt?: string;
   initialName?: string;
+  initialDescription?: string;
   initialLocation?: string;
   initialPointValue?: number;
   initialRepeatRule?: string | null;
@@ -615,7 +617,7 @@ function openingDraft({
   }
   return {
     name: initialName ?? "",
-    description: "",
+    description: initialDescription ?? "",
     location: initialLocation ?? "",
     startAt: initialStartAt ?? "",
     endAt: initialEndAt ?? "",
@@ -812,6 +814,8 @@ type EventEditorDialogProps = {
    * (#3773). Ignored in edit mode.
    */
   initialName?: string;
+  /** A Find a time card's details, when its Schedule opened this (#6335). */
+  initialDescription?: string;
   initialLocation?: string;
   initialPointValue?: number;
   /**
@@ -874,6 +878,7 @@ export function EventEditorDialog({
   initialStartAt,
   initialEndAt,
   initialName,
+  initialDescription,
   initialLocation,
   initialPointValue,
   template,
@@ -1144,6 +1149,7 @@ export function EventEditorDialog({
       initialStartAt,
       initialEndAt,
       initialName,
+      initialDescription,
       initialLocation,
       initialPointValue,
       initialRepeatRule,
@@ -1193,6 +1199,7 @@ export function EventEditorDialog({
     initialStartAt,
     initialEndAt,
     initialName,
+    initialDescription,
     initialLocation,
     initialPointValue,
     initialRepeatRule,
