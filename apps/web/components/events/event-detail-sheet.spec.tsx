@@ -172,11 +172,13 @@ vi.mock("@/components/events/my-check-in", async (importOriginal) => ({
     eventUnavailable,
     eventPending,
     shape,
+    rollCall,
   }: {
     zone: string;
     eventUnavailable?: boolean;
     eventPending?: boolean;
     shape?: { timing?: string | null; start_date?: string | null };
+    rollCall?: import("react").ReactNode;
   }) => (
     <div
       data-testid="my-check-in"
@@ -185,7 +187,9 @@ vi.mock("@/components/events/my-check-in", async (importOriginal) => ({
       data-start-date={shape?.start_date ?? ""}
       data-unavailable={String(Boolean(eventUnavailable))}
       data-pending={String(Boolean(eventPending))}
-    />
+    >
+      {rollCall}
+    </div>
   ),
 }));
 
@@ -789,6 +793,7 @@ describe("EventDetailSheet for a live event, by role (#3855)", () => {
     // Mounted, the roster's `events:update` read 403s into "Your role can't
     // do this" on the member's sheet.
     expect(screen.queryByTestId("attendance-roster")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Take roll call" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit event" })).toBeNull();
     // Delete lives in the header's ⋯, which only an `events:delete`
     // holder gets.
@@ -992,6 +997,10 @@ describe("EventDetailSheet for a live event, by role (#3855)", () => {
 
     expect(screen.getByTestId("attendance-roster")).toBeInTheDocument();
     const checkIn = screen.getByTestId("my-check-in");
+    // The roll call (#6288) sits where the check-in control does.
+    expect(
+      within(checkIn).getByRole("button", { name: "Take roll call" }),
+    ).toBeInTheDocument();
     const when = screen.getByText("When");
     expect(
       Boolean(

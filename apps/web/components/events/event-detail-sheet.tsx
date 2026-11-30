@@ -59,6 +59,7 @@ import {
   PanelHeader,
 } from "@/components/shared/panel";
 import { AttendancePanel } from "@/components/events/attendance-panel";
+import { TakeRollCall } from "@/components/events/roll-call";
 import { checkInZoneState, MyCheckIn } from "@/components/events/my-check-in";
 import { ExcuseReview, MyExcuse } from "@/components/events/event-excuses";
 import { EventMeetingLists } from "@/components/events/event-agenda";
@@ -435,6 +436,11 @@ export function EventDetailSheet({
           zone={zoneState}
           eventPending={checkInReadPending}
           shape={shape}
+          rollCall={
+            showRoster && canTakeAttendance && !eventUnavailable ? (
+              <TakeRollCall />
+            ) : null
+          }
         />
       ) : null}
       {checkInZoneIsMalformed && phase !== "past" ? (
@@ -821,6 +827,7 @@ export function EventDetailSheet({
                         eventStart={resolvedEvent?.start_time}
                         audience={audience}
                         phase={phase}
+                        viewerId={viewerId}
                       />
                     </Can>
                   ) : (
