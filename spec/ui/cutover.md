@@ -46,7 +46,12 @@ the same as a read.
 - **The API is the truth.** Web keeps a `frapp_new` cookie only so the server can pick the tree before
   the page loads; the new tree's gate draws nothing until the API says the switch is on, and if it is
   off, the account isn't allowed or the read fails, clears the cookie and reloads the same address in
-  today's app. Signing out clears the cookie too. The phone reads the API at launch.
+  today's app. It reloads once a tab at most, and only when it can see the cookie is gone; a cookie
+  it can't clear (set by hand with another path or domain) is left by an address no rewrite takes,
+  the same address with `frapp_new=0` in its query. That key keeps any address on today's app,
+  whatever the cookie says (`CURRENT_APP_PARAM` in `apps/web/frapp/preview.js`). A switch write that
+  fails says so in plain words on both apps, and the app reads the switch again. Signing out clears
+  the cookie too. The phone reads the API at launch.
 
 ### Adding an account on staging
 
