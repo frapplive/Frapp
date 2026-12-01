@@ -332,6 +332,10 @@ const newUiRules =
           // through. So it names the app's own legacy only: `@repo/hooks`
           // still reaches `@repo/theme` (its member-avatar-color reads the
           // legacy tokens), and the new tree imports `@repo/hooks`.
+          //
+          // It is the one rule here whose cost grows: a search from every
+          // new-tree file to every legacy file. Nothing today; the numbers
+          // are in docs/ci-cd/quality-gates.md. It goes at the flip.
           name: "new-ui-no-legacy-reachable",
           severity: "error",
           comment:

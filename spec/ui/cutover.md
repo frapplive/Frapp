@@ -64,21 +64,154 @@ lists every allowlisted account. The account then sees
 
 ## The fence
 
-The new tree never imports legacy UI, and draws from its own tokens only. Both are checked by CI:
+The new tree never imports legacy UI, and draws from its own tokens only, so the flip can delete legacy
+whole and the new look can't drift one unnamed value at a time. Three checks in CI hold that. This
+section is the one statement of what each catches and what it leaves alone; the rules, their tests and
+the `ui-cutover` skill point here instead of restating it. The real tree gives the checks almost
+nothing to catch, so each has a standing proof: a probe per line below, in the test named beside it.
 
-- **Imports:** dependency-cruiser's `new-ui-no-legacy` (`scripts/dependency-cruiser.cjs`, run by
-  `npm run check:dep-cruiser`). From `frapp/` or any `(frapp)` route group, nothing in the app's own
-  `components/` or legacy `app/`, nothing in web's `lib/` or `hooks/`, not the phone's theme modules
-  (`lib/theme`, `lib/navigation-theme`), and
-  not the Signet theme in `@repo/theme`. The phone's other `lib/` modules (the API client, the auth
-  session, the Expo Go isolation modules) stay open. Shared data and logic packages stay open. Tests may
-  reach across. `npm run check:dep-cruiser:rules` proves the rule fires.
-- **Tokens:** the new tree's lint (`packages/eslint-config/ui-rules.js`, `NEW_TREE_FILES`). On web, no
-  arbitrary Tailwind value (`fr:p-[13px]`, `fr:w-(--w)`), no raw colour (`#0b0a0d`, `rgb(...)`), and no
-  class `frapp/frapp.css` doesn't define (`bg-background`, `fr:bg-red-500`), through
-  `eslint-plugin-better-tailwindcss`. On the phone, no raw colour and no bare number for a radius, a
-  margin, a padding, a gap or a type size outside `frapp/theme.ts`. Legacy keeps its own rules.
-  `npm run check:ui-rules` proves both fire in the new tree and not in legacy.
+Legacy keeps its own rules. Nothing here applies outside the new tree.
+
+### Imports
+
+Two dependency-cruiser rules in `scripts/dependency-cruiser.cjs`, run by `npm run check:dep-cruiser`.
+`npm run check:dep-cruiser:rules` proves each line.
+
+**Checked:** every file under `frapp/` or a route group named `(frapp)`, in `apps/web` and
+`apps/mobile`. Only a test is exempt, by its filename (`*.spec.*`, `*.test.*`, `*.e2e-spec.*`): a spec
+never ships, so it may reach across to set a test up. A `*.config.ts` or a helper under `test/` inside
+the new tree is checked like any other file, because a shipped file can import it.
+
+**Fenced** (`new-ui-no-legacy`, a direct import):
+
+- Web: the app's own `components/`, `lib/` and `hooks/`, everything under `app/` outside a `(frapp)`
+  group, and the root `tailwind.config.*`.
+- Phone: `components/`, everything under `app/` outside a `(frapp)` group, and the look modules in
+  `lib/`: `theme`, `navigation-theme`, `glass-paint`, `surfaces`, `chapter-branding`,
+  `activity/badge-hue`, `tasks/status-hue` and `onboarding/step-fade`. Each holds or hands out the
+  legacy theme's colours, sizes or motion.
+- Both: all of `@repo/theme`, except `src/tokens.ts` and `src/frapp.css`, the new tree's tokens and the
+  stylesheet generated from them ([#6444](https://github.com/frapplive/Frapp/issues/6444)). Another
+  module of that package crosses only by being added to that list on purpose.
+
+**Fenced through a chain** (`new-ui-no-legacy-reachable`): nothing in the app's own fenced list above
+may be reachable from the new tree through any chain of imports. This is what stops an open module
+carrying legacy across. The phone's `lib/events/use-event-menu` is open by its path, but it imports
+three legacy components, so a new screen that imports it fails. The failure names the two ends of the
+chain, the new-tree file and the legacy module, not the import between them.
+
+**Open:**
+
+- The phone's other `lib/` modules: the plumbing a screen must go through (the API client, the auth
+  session, the Expo Go isolation modules) and any other that leads to nothing fenced. On 2026-12-01,
+  36 of its 333 modules led to a legacy component or the legacy theme (half of `lib/tasks/` among
+  them); the chain rule closes those until what a new screen needs is moved out of them.
+- Every package other than `@repo/theme`: `@repo/hooks`, `api-sdk`, `validation`, `formatting`,
+  `color`, `chat-core`, `observability`, `org-archetypes`, and `@repo/chapter-theme` (the accent
+  engine: logic, not look). And anything from npm.
+
+**Not caught:**
+
+- What a shared package reaches inside `packages/`. `@repo/hooks` reads the legacy theme today (its
+  `member-avatar-color` and `chapter-identity` read legacy tokens, and two more modules take glyph
+  names from it), so a new screen that calls those draws legacy values with both rules green, and the
+  flip can't delete `@repo/theme` until that is undone. The chain rule can't be limited to the modules
+  it passes through, so it stops at the app's own legacy until the packages are clean.
+- A phone `lib/` module that imports `@repo/theme` and nothing else fenced, for the same reason. The
+  three that exist are in the list above; a new one is caught only once it is named there.
+- Anything that isn't an import: a value handed over in props, a route named in a string. CSS has its
+  own check, below.
+
+### Tokens
+
+The new tree's lint: `packages/eslint-config/ui-rules.js`, applied to the new tree's paths by each
+app's ESLint config, with `eslint-plugin-better-tailwindcss` on web. `npm run check:ui-rules` proves
+each line fires in the new tree and not in legacy, and that each legal form stays legal.
+
+**Web catches:**
+
+- A class `frapp/frapp.css` doesn't define (`bg-background`, `fr:bg-red-500`). The plugin reads a
+  `className` (and a prop named `...ClassName`), a `cn()`, `clsx()`, `cx()`, `cva()`, `twMerge()` or
+  `twJoin()` call, and a constant, a table or a helper named for the classes it holds (`rowClass`,
+  `ROW_CLASSES`, a `rowClass` key in a table of rows).
+- A `className` fed from anywhere the plugin doesn't read: a constant, a property or a call by any
+  other name, or a declared function named as a class helper. The fix is the name, or `cn()`.
+- An arbitrary value: `fr:p-[13px]`, `fr:w-(--w)`, an arbitrary property (`fr:[color:#111]`), and an
+  arbitrary or variable alpha (`fr:bg-pane/[0.37]`, `fr:bg-pane/(--x)`).
+- A number after a slash on a named value: `fr:bg-pane/50`, `fr:text-text/70`. It is an alpha nobody
+  named. The same form on a type size (`fr:text-body/6`) is a line height, and fails too: the type
+  tokens carry their own.
+- A bare number for a duration, a delay, a layer or an opacity: `fr:duration-150`, `fr:delay-75`,
+  `fr:z-10`, `fr:opacity-50`. Tailwind takes any number there whatever the theme defines. The named
+  steps (`fr:duration-micro`, `fr:z-float`, `fr:opacity-disabled`) are the tokens.
+- A raw colour in any string: a hex, `rgb()`, `hsl()`, `oklch()` and their kin.
+- A colour keyword (`"white"`, `"tomato"`) under a key or a prop that takes a colour. `transparent` and
+  `currentColor` are legal.
+- A string or a number written into a `style` object, also as an arm of a conditional or an operand of
+  arithmetic. A style object is for a value the code works out (a measured height). Legal: that, `0`,
+  `currentColor`, `transparent`, and a read of a token (`var(--fr-...)`).
+- A raw paint on an SVG's `fill`, `stroke`, `stopColor`, `floodColor` or `lightingColor`. Legal:
+  `currentColor`, `none`, `transparent`, `inherit`, a reference (`url(#id)`), and a token read.
+
+**Web leaves alone,** each on purpose:
+
+- The spacing scale. `fr:w-67`, `fr:p-2.5` and `fr:gap-3` are multiples of the sheet's one `--spacing`
+  step, so every number is a class the sheet defines. Lint can't tell a size the board drew from one
+  it didn't; naming sizes is the token sheet's job, and review's until it does.
+- Border, outline and ring widths, fractions (`fr:w-1/2`), grid columns and line clamps: layout
+  arithmetic, not values of the look.
+- A bracketed variant (`fr:data-[state=open]:...`): it selects, it doesn't style. That includes an
+  arbitrary breakpoint (`fr:min-[900px]:...`), which is a size nobody named; review catches it.
+- A style object held in a constant and passed as `style={x}`, and a number passed as a call's argument
+  (`Math.max(h, 40)`): the rule reads what is written in the `style` attribute itself.
+- A class that reaches the page some other way than a `className`: `classList`, a prop by another
+  name, a class constant imported under a new name.
+
+**Phone catches,** everywhere in the new tree but `frapp/theme.ts`, the token sheet (it stops being
+exempt when #6444 moves the tokens to `@repo/theme`):
+
+- A raw colour in any string, as on web.
+- Any string or template under a key ending in `color` or `Color`, or a prop so named: `"white"`,
+  `"transparent"`, `` `#${hex}` ``. A read of a token (`color.pane`, `accent.text`) is legal.
+- A number written under a size key: a radius, a margin, a padding or a gap in any of their forms,
+  `width`, `height` and their `min` and `max`, `top`, `right`, `bottom`, `left`, `start`, `end`, `inset`
+  and its sides, `fontSize`, `lineHeight` and `letterSpacing`. Written means the value itself, an arm of
+  a conditional or of `&&`, `||`, `??`, an operand of arithmetic (`space[3] + 2`), or under a minus
+  sign. Legal: `0`, a percentage (a string), and every read of a token, whose index or argument may be
+  a literal: `space[2]`, `space[2.5]`, `size.row`, `radius.pane`, `...text("body", "bold")`,
+  `...elevation("float")`.
+- A key however it is written: `gap`, `"gap"`, `["gap"]`.
+- `fontWeight` at all, and a string under `fontFamily`. Android ignores a weight on a static face, so
+  the family carries it, and the theme's `text()` picks the family.
+
+**Phone leaves alone,** each on purpose:
+
+- `flex`, `opacity`, `zIndex`, `aspectRatio` and border widths: ratios, layers and hairlines, where
+  `StyleSheet.hairlineWidth` or `1` is the whole scale.
+- A number passed as a prop (`size={22}` on an icon, `hitSlop`) or as a call's argument
+  (`Math.max(insets.bottom, 12)`): a prop is not a style key, and no list says which props are sizes.
+  Review catches these.
+- `shadowRadius`, `elevation` and `flexBasis`: not on the size list. A shadow comes from the theme's
+  `elevation()`.
+
+### CSS
+
+Neither check above reads a stylesheet: dependency-cruiser follows no `@import` inside one, and the
+lint reads no CSS. And `frapp/frapp.css` is where the class check takes its list of known classes from,
+so one line there could switch that check off. `npm run check:ui-rules` holds it
+(`scripts/ui-rules.test.mjs`):
+
+- The new tree has one stylesheet, `apps/web/frapp/frapp.css`. Any other stylesheet under the new tree
+  fails, in either app.
+- That file sets up the new tree's Tailwind build and nothing else. It may hold the layer order, an
+  `@import` of `tailwindcss/theme.css`, `tailwindcss/utilities.css` or `@repo/theme/frapp.css`, an
+  `@source` path inside the new tree, and `@theme` (Stage 0's tokens, until #6444 moves them).
+- Everything else in it fails: any other `@import`, `@config`, `@plugin`, an `@source` that leaves the
+  new tree, `@utility`, `@custom-variant`, `@media` and every other at-rule, and a style rule written
+  by hand. One is added to the check's list on purpose, with its reason.
+
+Not checked: the values inside `@theme`, which is where a value is written, and
+`@repo/theme/frapp.css`, which is generated from the tokens.
 
 ## What the switch shows in Stage 0
 

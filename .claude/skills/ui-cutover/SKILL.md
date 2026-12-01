@@ -40,12 +40,12 @@ Paul's concept canvases are his private artifacts; nothing an agent needs is onl
 - New UI lives only in the new tree: web `apps/web/frapp/`, phone `apps/mobile/frapp/`, each with its own
   routes. The exact paths, the route prefix, the preview switch and how the flip moves routes are in
   `spec/ui/cutover.md` (written by [#6443](https://github.com/frapplive/Frapp/issues/6443)).
-- The new tree never imports legacy UI: the apps' own `components/` and legacy routes, web's `lib/`
-  and `hooks/`, the phone's theme modules, or the Signet theme in `@repo/theme`. dependency-cruiser's
-  `new-ui-no-legacy` rule fails the build if it does; the exact scope is in `spec/ui/cutover.md`
-  § The fence. Data and logic packages are shared: `packages/hooks`,
-  `packages/api-sdk`, `packages/validation`, `packages/formatting`, `packages/color`, `packages/chat-core`.
-- Inside the new tree, lint rejects any colour, size, radius or spacing that isn't a token.
+- The new tree never imports legacy UI and draws from its own tokens only. The flip can then delete
+  legacy whole, and the new look can't drift one unnamed value at a time, which is how the old one came
+  apart. CI holds it with three checks (imports, the token lint, the new tree's CSS). What each one
+  catches, and what it leaves to review, is stated once, in
+  [`spec/ui/cutover.md` § The fence](../../../spec/ui/cutover.md#the-fence): read it before importing
+  anything from outside the new tree or writing a value by hand.
 - Something the new tree needs that only legacy has (a helper buried in a component) moves to a shared
   package in the PR that needs it; it is never imported across the fence.
 

@@ -74,7 +74,7 @@ only: it lives in the pre-auth spec, and nothing guards that spec. Deleting or r
 
 ## dependency-cruiser — architectural boundaries
 
-Enforces four things the codebase already asserted in prose and nothing checked:
+Enforces five things the codebase already asserted in prose and nothing checked:
 
 - **The API's layer direction.** Interface → Application → Infrastructure → Domain; outer may import
   inner, never the reverse ([`api-development` skill](../../.claude/skills/api-development/SKILL.md)).
@@ -91,6 +91,14 @@ Enforces four things the codebase already asserted in prose and nothing checked:
   runs in every workspace's cruise, and `check:dep-cruiser:rules` proves it fires.
 - **Monorepo separation.** A package must not import an app; apps share code through `packages/`,
   never directly.
+- **The UI cutover's fence.** In `apps/web` and `apps/mobile` only, the new tree never imports legacy
+  UI: `new-ui-no-legacy` for a direct import, `new-ui-no-legacy-reachable` for one reached through a
+  chain of the app's own modules. What is fenced, what is open and what neither rule catches is in
+  [`spec/ui/cutover.md` § The fence](../../spec/ui/cutover.md#the-fence), and
+  `check:dep-cruiser:rules` proves each line of it on both apps. The chain rule is the one rule here
+  whose cost grows: it searches from every new-tree file to every legacy file. Measured on
+  2026-12-01, it adds nothing to either app's cruise today (about 6 s each), 10 to 13 s per app with
+  200 files in the new tree, and 75 to 95 s per app with 600. Both rules go with legacy at the flip.
 
 Plus `no-circular`, `not-to-dev-dep`, `not-to-unresolvable`, and `no-deprecated-core`.
 
@@ -105,11 +113,14 @@ reported a confident green.
 
 Nothing about the output reveals this: the violation count is *lower*, which reads as good news. If
 you change either option, re-verify by introducing a deliberate violation per rule and watching it
-fail — that is how this was caught, and each of the four rule families has been confirmed to fire.
-The `modules/` rules came later and have a standing proof instead (#3219): the real tree gives them
-nothing to catch, so `npm run check:dep-cruiser:rules` (run in the `dependency-cruiser` job) cruises a
-fixture with an importing file, an imported constants file and an edge-less file under
-`src/modules/`, and fails if any of the three stops firing.
+fail — that is how this was caught, and each of the five rule families has been confirmed to fire.
+Three of them have a standing proof instead, because the real tree gives them nothing to catch: the
+`modules/` rules (#3219), the provider-SDK rule and the cutover's fence. `npm run
+check:dep-cruiser:rules` (run in the `dependency-cruiser` job) cruises a fixture for each and fails if
+a rule stops firing: for `modules/`, an importing file, an imported constants file and an edge-less
+file under `src/modules/`; for the fence, a probe app laid out as the repo is, so `@repo/theme`
+resolves through the `node_modules` link and `@/` through the tsconfig, which is where a change to
+`exclude` or `doNotFollow` would show.
 
 ### The baseline
 
