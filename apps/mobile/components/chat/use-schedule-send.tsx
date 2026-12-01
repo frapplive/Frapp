@@ -65,6 +65,7 @@ export function useScheduleSend({
   draft,
   refusal,
   picksFor,
+  bodyFor,
   setDraft,
   restoreDraftFor,
   photos = [],
@@ -85,6 +86,11 @@ export function useScheduleSend({
   /** Why the draft can't be scheduled now (`scheduleRefusal`), or `null`. */
   refusal: string | null;
   picksFor: (text: string) => MentionPick[];
+  /**
+   * The body a draft goes out as: its picked task labels swapped for their
+   * tokens (#6485, `useComposerStaging`'s `bodyFor`). Absent, the text as typed.
+   */
+  bodyFor?: (text: string) => string;
   /** Sets the draft of the channel on screen. */
   setDraft: (body: string) => void;
   /**
@@ -174,7 +180,7 @@ export function useScheduleSend({
       try {
         await create.mutateAsync({
           channelId: target.channelId,
-          content: target.text,
+          content: bodyFor ? bodyFor(target.text) : target.text,
           sendAt: at,
           mentionPicks: picksFor(target.text),
           attachments: target.attachments.map(attachmentRequestBody),
@@ -212,7 +218,7 @@ export function useScheduleSend({
         `Scheduled for ${formatScheduledFor(at, new Date())}`,
       );
     },
-    [create, onScheduled, picksFor, restoreDraftFor, setDraft, target],
+    [bodyFor, create, onScheduled, picksFor, restoreDraftFor, setDraft, target],
   );
 
   // Leaving the channel, or the thread, closes both, as the + sheet's forms

@@ -56,7 +56,9 @@ import { resolveAuthorLabel } from "@repo/hooks";
 import {
   withMentionPick,
   mentionPicksIn,
+  withTaskPicksApplied,
   type MentionPick,
+  type TaskMentionPick,
 } from "@repo/validation";
 import type { ComposerContext } from "@/components/chat/chat-composer";
 import type { SendOptions } from "./use-chat-channel";
@@ -180,6 +182,16 @@ export interface ComposerStaging {
    * `submit`: a scheduled one (#4956).
    */
   picksFor: (text: string) => MentionPick[];
+  /**
+   * A task the `+` picker wrote into the text (#6485). The next send or save
+   * writes the task's token in place of each label its text still holds whole.
+   */
+  addTaskPick: (pick: TaskMentionPick) => void;
+  /**
+   * The body `text` sends: its task labels swapped for their tokens
+   * (`withTaskPicksApplied`), for a message sent another way than `submit`.
+   */
+  bodyFor: (text: string) => string;
 }
 
 /** The reply strip for a staged parent: its author and one line of it. */
@@ -264,6 +276,26 @@ export function useComposerStaging({
     (text: string) => mentionPicksIn(text, picksRef.current),
     [],
   );
+  // The tasks picked into this composer (#6485), newest first and one per
+  // label, shared by the draft and an open edit like the member picks. A pick
+  // whose label went out in a send is dropped once that send is queued; one
+  // still in the text (a failed send's words coming back) stays.
+  const taskPicksRef = useRef<TaskMentionPick[]>([]);
+  const addTaskPick = useCallback((pick: TaskMentionPick) => {
+    taskPicksRef.current = [
+      pick,
+      ...taskPicksRef.current.filter((kept) => kept.label !== pick.label),
+    ];
+  }, []);
+  const bodyFor = useCallback(
+    (text: string) => withTaskPicksApplied(text, taskPicksRef.current),
+    [],
+  );
+  const dropSentTaskPicks = useCallback((sent: string) => {
+    taskPicksRef.current = taskPicksRef.current.filter(
+      (pick) => !sent.includes(pick.label),
+    );
+  }, []);
 
   const activeReply = (channelId && replies[channelId]) || null;
   const editing = (channelId && edits[channelId]) || null;
@@ -372,16 +404,17 @@ export function useComposerStaging({
     if (activeEdit) {
       const { channelId: channel, messageId } = activeEdit;
       if (savingRef.current.has(messageId)) return;
-      const content = activeEdit.value.trim();
+      const typed = activeEdit.value.trim();
       // The composer already withholds Save on an empty edit, and the hint
       // below says why; this is the belt to that.
-      if (!content) return;
+      if (!typed) return;
       // Nothing changed: close without a request, so an unchanged save
       // doesn't stamp "edited" on a message nobody rewrote.
-      if (content === activeEdit.original.trim()) {
+      if (typed === activeEdit.original.trim()) {
         cancelEdit();
         return;
       }
+      const content = bodyFor(typed);
       setEdits((current) =>
         updateEdit(current, channel, messageId, (open) => ({
           ...open,
@@ -392,6 +425,7 @@ export function useComposerStaging({
       setSavingIds(new Set(savingRef.current));
       void edit(messageId, content, picksFor(content))
         .then(() => {
+          dropSentTaskPicks(typed);
           // Only the edit this save was for: the member may have cancelled it
           // and opened another while the request was out.
           setEdits((current) =>
@@ -437,10 +471,12 @@ export function useComposerStaging({
       setReplies((current) => withoutKey(current, staged.channelId));
     }
     onSending?.();
-    void send(draft, {
+    const sent = draft;
+    void send(bodyFor(sent), {
       replyToId: staged?.messageId ?? null,
-      mentionPicks: picksFor(draft),
+      mentionPicks: picksFor(sent),
     }).then((dispatched) => {
+      if (dispatched) dropSentTaskPicks(sent);
       if (!staged) return;
       if (replyInFlightRef.current === staged) replyInFlightRef.current = null;
       if (!dispatched) {
@@ -463,6 +499,8 @@ export function useComposerStaging({
     send,
     sendInFlight,
     picksFor,
+    bodyFor,
+    dropSentTaskPicks,
   ]);
 
   // An edit emptied of the text it had can't be saved, and the composer greys
@@ -491,5 +529,7 @@ export function useComposerStaging({
     startEdit,
     addMentionPick,
     picksFor,
+    addTaskPick,
+    bodyFor,
   };
 }

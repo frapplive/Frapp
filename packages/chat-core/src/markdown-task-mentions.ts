@@ -36,6 +36,10 @@ interface MdastNode {
   value?: string;
   url?: string;
   children?: MdastNode[];
+  position?: {
+    start?: { offset?: number };
+    end?: { offset?: number };
+  };
 }
 
 interface TaskMentionNode extends MdastNode {
@@ -71,18 +75,32 @@ function splitText(node: MdastNode & { value: string }): MdastNode[] {
   const value = node.value;
   const spans = findTaskMentionSpans(value);
   if (spans.length === 0) return [node];
+  // The pieces keep their source offsets where the node had them, so what
+  // reads positions after this (bare-URL linking, the line layout) still can
+  // for the prose around a chip. `remarkBareUrls` checks a run against the
+  // source before trusting it, so an offset off by a decoded entity costs
+  // only that run's re-measure.
+  const base = node.position?.start?.offset;
+  const piece = (from: number, to: number): MdastNode => ({
+    type: "text",
+    value: value.slice(from, to),
+    ...(typeof base === "number"
+      ? {
+          position: {
+            start: { offset: base + from },
+            end: { offset: base + to },
+          },
+        }
+      : {}),
+  });
   const parts: MdastNode[] = [];
   let cursor = 0;
   for (const span of spans) {
-    if (span.start > cursor) {
-      parts.push({ type: "text", value: value.slice(cursor, span.start) });
-    }
+    if (span.start > cursor) parts.push(piece(cursor, span.start));
     parts.push(taskMention(span.taskId));
     cursor = span.end;
   }
-  if (cursor < value.length) {
-    parts.push({ type: "text", value: value.slice(cursor) });
-  }
+  if (cursor < value.length) parts.push(piece(cursor, value.length));
   return parts;
 }
 

@@ -238,6 +238,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUnmuteMember: () => ({ mutate: () => {}, isPending: false }),
   // Dictation's cleanup needs the API client; nothing here dictates.
   useCleanDictation: () => async () => null,
+  // Whether `+` mentions a task (#6485): the chapter, not read here.
+  useCurrentChapter: () => ({ data: undefined }),
   // The roster catch-up has its own spec in `@repo/hooks`.
   useRosterCatchUp: rosterCatchUp,
   useGifAvailability: () => gifs,

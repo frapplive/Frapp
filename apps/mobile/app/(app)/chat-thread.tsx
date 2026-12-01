@@ -125,6 +125,7 @@ import { FloatingDay, ThreadTopFloat } from "@/components/chat/floating-day";
 import { ChatComposer } from "@/components/chat/chat-composer";
 import { useComposerPlus } from "@/components/chat/use-composer-plus";
 import { useScheduleSend } from "@/components/chat/use-schedule-send";
+import { useTaskMentionsOn } from "@/components/chat/task-mention-picker";
 import { scheduleRefusal } from "@/lib/chat/schedule-send";
 import {
   ImageViewer,
@@ -1279,6 +1280,8 @@ function ChannelThreadScreen() {
   });
   const submitComposer = staging.submit;
   const addMentionPick = staging.addMentionPick;
+  // `+` mentions a task (#6485), where the chapter has Tasks on.
+  const taskMentions = useTaskMentionsOn();
 
   // Asking Frapp from the composer (`channelAsk`, above). Never while
   // editing: an edit saves a message that is already posted.
@@ -1939,6 +1942,7 @@ function ChannelThreadScreen() {
       writeBlocked: writeBlockedReason,
     }),
     picksFor: staging.picksFor,
+    bodyFor: staging.bodyFor,
     setDraft,
     restoreDraftFor,
     // The photos and the reply go with it (#4971), and leave the tray and
@@ -2471,6 +2475,8 @@ function ChannelThreadScreen() {
               avatarTintFor={avatarTintFor}
               mentionRoles={mentionRoles.data}
               onPickMember={addMentionPick}
+              taskMentions={taskMentions}
+              onPickTask={staging.addTaskPick}
               ask={mayAskHere ? { naming: asksFrapp } : null}
               dictationTarget={channelId}
               tidyDictation={

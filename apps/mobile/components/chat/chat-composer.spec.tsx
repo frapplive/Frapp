@@ -21,10 +21,35 @@ const { cleanDictation } = vi.hoisted(() => ({
     current: (async () => null) as (text: string) => Promise<string | null>,
   },
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useCleanDictation: () => (text: string) => cleanDictation.current(text),
-}));
+// The `+` task list's read (#6485), faked: the tasks below, filtered and
+// ordered by the shared rule.
+vi.mock("@repo/hooks", async (importOriginal) => {
+  const { taskMentionSuggestions } = await import("@repo/validation");
+  const tasks = [
+    {
+      id: "t-venue",
+      title: "Book the venue",
+      done: false,
+      due_date: null,
+      assignee_id: null,
+    },
+    {
+      id: "t-dues",
+      title: "Collect dues",
+      done: true,
+      due_date: null,
+      assignee_id: null,
+    },
+  ];
+  return {
+    ...(await importOriginal<typeof import("@repo/hooks")>()),
+    useCleanDictation: () => (text: string) => cleanDictation.current(text),
+    useTaskMentionOptions: (query: string | null) => ({
+      options: query === null ? [] : taskMentionSuggestions(tasks, query),
+      isLoading: false,
+    }),
+  };
+});
 
 // The phone's recogniser, faked; off unless the dictation suite turns it on.
 const speech = vi.hoisted(() => ({
@@ -62,6 +87,7 @@ import {
 } from "./chat-composer";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
 import { reactNativeStub } from "@/test/react-native-stub";
+import { drawnText } from "@/test/screen-text";
 
 /**
  * The composer's attachment half, pinned where review alone would not catch a
@@ -1402,5 +1428,78 @@ describe("ChatComposer dictation (#5772)", () => {
     expect(input(nearlyFull.tree).props.value.length).toBeLessThanOrEqual(
       10_000,
     );
+  });
+});
+
+describe("ChatComposer + task picker (#6485)", () => {
+  /** The draft, focused and typed, caret at the end. */
+  function typed(value: string, overrides: Partial<ChatComposerProps> = {}) {
+    const result = renderComposer({ value, taskMentions: true, ...overrides });
+    const input = result.tree.root.findByType("TextInput" as never);
+    act(() => {
+      input.props.onFocus?.();
+      input.props.onChangeText?.(value);
+      input.props.onSelectionChange?.({
+        nativeEvent: { selection: { start: value.length, end: value.length } },
+      });
+    });
+    return result;
+  }
+
+  const offered = (tree: ReactTestRenderer) =>
+    tree.root
+      .findAll(
+        (node) =>
+          typeof node.props?.accessibilityLabel === "string" &&
+          node.props.accessibilityLabel.startsWith("Mention task ") &&
+          typeof node.props.onPress === "function",
+      )
+      .map((node) => node.props.accessibilityLabel as string);
+
+  it("opens on `+`, open tasks first, a done one saying so", () => {
+    expect(offered(typed("+").tree)).toEqual([
+      "Mention task Book the venue",
+      "Mention task Collect dues. Done",
+    ]);
+    expect(offered(typed("remind +bo").tree)).toEqual([
+      "Mention task Book the venue",
+    ]);
+  });
+
+  it("stays shut on `+1`, math and `C++`", () => {
+    for (const text of ["+1", "2 + 2", "a+b", "C++", "+$5"]) {
+      expect(byLabel(typed(text).tree, "Tasks to mention")).toBeUndefined();
+      expect(offered(typed(text).tree)).toEqual([]);
+    }
+  });
+
+  it("stays shut where the chapter has Tasks off", () => {
+    expect(offered(typed("+", { taskMentions: false }).tree)).toEqual([]);
+  });
+
+  it("says so when no task matches", () => {
+    const { tree } = typed("+zzz");
+    expect(drawnText(tree.root)).toContain("No matching tasks");
+  });
+
+  it("writes `+` and the title for a pick, and hands the pick up", () => {
+    const onPickTask = vi.fn();
+    const { tree, props } = typed("see +bo", { onPickTask });
+    act(() => byLabel(tree, "Mention task Book the venue")!.props.onPress());
+    expect(props.onChangeText).toHaveBeenCalledWith("see +Book the venue ");
+    expect(onPickTask).toHaveBeenCalledWith({
+      task_id: "t-venue",
+      label: "+Book the venue",
+    });
+  });
+
+  it("leaves the + button's sheet alone", () => {
+    const onOpenPlus = vi.fn();
+    const { tree } = typed("", { onOpenPlus });
+    act(() =>
+      byLabel(tree, "Add a photo, poll, event and more")!.props.onPress(),
+    );
+    expect(onOpenPlus).toHaveBeenCalledTimes(1);
+    expect(offered(tree)).toEqual([]);
   });
 });

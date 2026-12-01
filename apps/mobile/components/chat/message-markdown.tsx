@@ -28,12 +28,22 @@ import {
   remarkBareUrls,
   remarkDepthCap,
   remarkMentionChips,
+  remarkTaskMentions,
   skipsMarkdownParse,
   textOf,
   type HastNode,
 } from "@repo/chat-core/markdown";
+import {
+  hasTaskMention,
+  taskIdOfMentionHref,
+  taskMentionToken,
+} from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
 import { openMessageLink } from "@/lib/chat/open-link";
+import {
+  openTaskMention,
+  TaskMentionChip,
+} from "@/components/chat/task-mention-chip";
 import {
   fontFamilyFor,
   italicFontFamilyFor,
@@ -51,7 +61,8 @@ import {
  * Mobile adds `remarkBareUrls`, because it has linked a bare URL since #2775
  * and web doesn't yet (#2862). `@Name` takes the in-body mention chip, from
  * the same `remarkMentionChips` web runs (`components.md` § In-body mention
- * chip).
+ * chip). A task's address becomes the task chip (`remarkTaskMentions`,
+ * #6485; `task-mention-chip.tsx`).
  *
  * **The whole body is one `Text`.** Bold, italic, code and links are `Text`s
  * nested in it, so the body keeps what one `Text` gives it:
@@ -108,11 +119,26 @@ function drawnLink(node: HastNode): MessageLink | null {
   return text && isOpenableHref(href) ? { text, href } : null;
 }
 
-/** The body's links in reading order. */
+/** A task chip's id (`remarkTaskMentions`), or `null` for any other node. */
+function taskMentionId(node: HastNode): string | null {
+  if (!isElement(node, "data")) return null;
+  const id = node.properties?.value;
+  return typeof id === "string" && id ? id : null;
+}
+
+/**
+ * The body's links in reading order. A task chip is one too, "Open task", so
+ * a screen reader can open what a tap opens.
+ */
 function collectLinks(root: HastNode): MessageLink[] {
   const links: MessageLink[] = [];
   const visit = (node: HastNode) => {
-    const link = isElement(node, "a") ? drawnLink(node) : null;
+    const taskId = taskMentionId(node);
+    const link = taskId
+      ? { text: "task", href: taskMentionToken(taskId) }
+      : isElement(node, "a")
+        ? drawnLink(node)
+        : null;
     if (link) links.push(link);
     for (const child of node.children ?? []) visit(child);
   };
@@ -203,6 +229,11 @@ export function parseMessageMarkdown(
       : [
           // The depth cap goes first: every pass after it recurses once per level.
           [remarkDepthCap, { content, flatten }],
+          // A task's address is a URL too: lifted into its chip first, or
+          // bare-URL linking would draw it as a plain link (#6485). Only on a
+          // body holding one: the pass rebuilds text nodes without the source
+          // positions the passes after it measure by.
+          ...(hasTaskMention(content) ? [remarkTaskMentions] : []),
           // Before `remark-breaks`, which leaves the text nodes it splits without
           // the source positions a bare URL is measured by.
           [remarkBareUrls, { content }],
@@ -346,6 +377,19 @@ const COMPONENTS: Components = {
   ),
   br: () => "\n",
   mark: ({ children }) => <Mention>{children}</Mention>,
+  // A task mention (`remarkTaskMentions`): its id rides the element's value.
+  data: function TaskMention({ node, children }) {
+    const { bold, italic, onLongPress } = useMarkdownContext();
+    const taskId = node ? taskMentionId(node as HastNode) : null;
+    if (!taskId) return <>{children}</>;
+    return (
+      <TaskMentionChip
+        taskId={taskId}
+        fontFamily={faceFor(bold, italic)}
+        onLongPress={onLongPress}
+      />
+    );
+  },
   a: function Link({ node, children }) {
     const { styles, onLongPress } = useMarkdownContext();
     // The same decision `collectLinks` makes, so the row's accessibility
@@ -476,6 +520,11 @@ export function runLinkA11yAction(
   if (!actionName.startsWith(OPEN_LINK_ACTION_PREFIX)) return false;
   const link = links[Number(actionName.slice(OPEN_LINK_ACTION_PREFIX.length))];
   if (!link) return false;
+  const taskId = taskIdOfMentionHref(link.href);
+  if (taskId) {
+    openTaskMention(taskId);
+    return true;
+  }
   void openMessageLink(link.href, { dashboardLinksInApp: true });
   return true;
 }

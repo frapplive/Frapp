@@ -68,6 +68,7 @@ import {
   TaskFact,
   TaskMinutesFact,
   TaskFacts,
+  TaskReminderFact,
   TaskRepeatFact,
 } from "@/components/tasks/task-facts";
 import { useChapterBranding } from "@/lib/chapter-branding";
@@ -813,6 +814,7 @@ function TaskScreen({
         ) : null}
 
         {!editing ? <TaskRepeatFact row={row} /> : null}
+        {!editing ? <TaskReminderFact count={row.reminderCount} /> : null}
 
         {!editing && (moreTimeLines.length > 0 || askedLine) ? (
           <View style={styles.section}>

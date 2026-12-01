@@ -2,6 +2,7 @@
 import { MemberFacingError } from "@repo/hooks/error-copy";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { taskMentionToken } from "@repo/validation";
 import {
   emptyCache,
   mergeServerRow,
@@ -733,5 +734,61 @@ describe("useComposerStaging — picked mentions (#3835)", () => {
     expect(input.edit).toHaveBeenCalledWith("m2", "body m2 @Jane Doe", [
       { user_id: "u-jane", label: "Jane Doe" },
     ]);
+  });
+});
+
+describe("useComposerStaging — picked tasks (#6485)", () => {
+  const TASK = "4b6f1c2e-8a1d-4f3b-9c2a-1e2d3c4b5a69";
+  const pick = { task_id: TASK, label: "+Book the venue" };
+
+  it("sends the task's token in place of a label the draft still holds whole", async () => {
+    const { result, input } = setup({ draft: "+Book the venue please" });
+    act(() => result.current.addTaskPick(pick));
+    act(() => result.current.submit());
+    expect(input.send).toHaveBeenCalledWith(
+      `${taskMentionToken(TASK)} please`,
+      { replyToId: null, mentionPicks: [] },
+    );
+    // Queued: the pick goes, so the same words typed later mention nothing.
+    await act(async () => {});
+    expect(result.current.bodyFor("+Book the venue")).toBe("+Book the venue");
+  });
+
+  it("sends an edited label as the words written", () => {
+    const { result, input } = setup({ draft: "+Book the venues soon" });
+    act(() => result.current.addTaskPick(pick));
+    act(() => result.current.submit());
+    expect(input.send).toHaveBeenCalledWith("+Book the venues soon", {
+      replyToId: null,
+      mentionPicks: [],
+    });
+  });
+
+  it("keeps the pick when the send wasn't queued, for the words to go again", async () => {
+    const { result } = setup({
+      draft: "+Book the venue",
+      send: vi.fn().mockResolvedValue(false),
+    });
+    act(() => result.current.addTaskPick(pick));
+    act(() => result.current.submit());
+    await act(async () => {});
+    expect(result.current.bodyFor("+Book the venue")).toBe(
+      taskMentionToken(TASK),
+    );
+  });
+
+  it("saves an edit with the task picked into it", () => {
+    const { result, input } = setup();
+    act(() => result.current.startEdit("m2"));
+    act(() => {
+      result.current.onChangeText("see +Book the venue");
+      result.current.addTaskPick(pick);
+    });
+    act(() => result.current.submit());
+    expect(input.edit).toHaveBeenCalledWith(
+      "m2",
+      `see ${taskMentionToken(TASK)}`,
+      [],
+    );
   });
 });

@@ -18,12 +18,23 @@ import { signetDarkTokens } from "@repo/theme/signet";
 import { FrappThemeProvider, MONO_FONT_FAMILY } from "@/lib/theme";
 import { drawnText } from "@/test/screen-text";
 import Markdown from "react-markdown";
+import { taskMentionToken } from "@repo/validation";
+import { router } from "expo-router";
 import {
   linkA11yActions,
   MessageMarkdown,
   parseMessageMarkdown,
   runLinkA11yAction,
 } from "./message-markdown";
+
+// A task chip's read (#6485), per task id: what the API answered this reader.
+const taskReads = vi.hoisted(() => ({
+  byId: new Map<string, unknown>(),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useTaskMention: (taskId: string) => ({ data: taskReads.byId.get(taskId) }),
+}));
 
 // The real react-markdown, recorded: what remark was handed tells whether a
 // body skipped the parse without timing it.
@@ -588,5 +599,91 @@ describe("parseMessageMarkdown: a body that draws nothing", () => {
     for (const content of ["hi", "`x`", "```\nx\n```", "https://x.test"]) {
       expect(parseMessageMarkdown(content).empty).toBe(false);
     }
+  });
+});
+
+describe("MessageMarkdown: task mentions (#6485)", () => {
+  const TASK = "4b6f1c2e-8a1d-4f3b-9c2a-1e2d3c4b5a69";
+  const TOKEN = taskMentionToken(TASK);
+  const ok = {
+    task_id: TASK,
+    state: "ok",
+    title: "Book the venue",
+    assignee_id: "u-1",
+    assignee_name: "Moiz Steenhuis",
+    due_date: null,
+    due_at: null,
+    status: "TODO",
+    done: false,
+    reminder_count: 3,
+  };
+  const routerPush = vi.mocked(router.push);
+  const chip = (tree: ReactTestRenderer) =>
+    tree.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        node.props.testID === "task-mention-chip",
+    )[0];
+
+  it("draws the chip with the task's title and facts, never the address", () => {
+    taskReads.byId.set(TASK, ok);
+    const tree = render(`see ${TOKEN} please`);
+    const body = drawnText(texts(tree)[0]!);
+    expect(body).toContain("Book the venue");
+    expect(body).toContain("Moiz Steenhuis");
+    expect(body).toContain("Reminded 3 times");
+    expect(body).not.toContain("app.frapp.live");
+    expect(links(tree)).toHaveLength(1);
+    // Not a plain link: bare-URL linking never saw it.
+    expect(links(tree)[0]!.props.testID).toBe("task-mention-chip");
+  });
+
+  it("opens the task's screen on a tap", () => {
+    taskReads.byId.set(TASK, ok);
+    routerPush.mockClear();
+    const tree = render(TOKEN);
+    act(() => chip(tree)!.props.onPress());
+    expect(routerPush).toHaveBeenCalledWith({
+      pathname: "/task-details",
+      params: { id: TASK },
+    });
+  });
+
+  it('reads "a task", with no title and no tap, for a reader who can\'t see it', () => {
+    taskReads.byId.set(TASK, {
+      ...ok,
+      state: "hidden",
+      title: null,
+      assignee_name: null,
+      reminder_count: null,
+    });
+    const tree = render(`see ${TOKEN}`);
+    expect(drawnText(chip(tree)!).trim()).toBe("a task");
+    expect(drawnText(texts(tree)[0]!)).not.toContain("Book the venue");
+    expect(chip(tree)!.props.onPress).toBeUndefined();
+  });
+
+  it("says Removed task once it is gone, and Task while the read is out", () => {
+    taskReads.byId.set(TASK, { ...ok, state: "removed", title: null });
+    expect(drawnText(chip(render(TOKEN))!).trim()).toBe("Removed task");
+    taskReads.byId.delete(TASK);
+    expect(drawnText(chip(render(TOKEN))!).trim()).toBe("Task");
+  });
+
+  it("offers the chip to a screen reader as Open task", () => {
+    const parsed = parseMessageMarkdown(`see ${TOKEN}`);
+    expect(linkA11yActions(parsed.links)).toEqual([
+      { name: "openLink:0", label: "Open task" },
+    ]);
+    routerPush.mockClear();
+    expect(runLinkA11yAction(parsed.links, "openLink:0")).toBe(true);
+    expect(routerPush).toHaveBeenCalledWith({
+      pathname: "/task-details",
+      params: { id: TASK },
+    });
+  });
+
+  it("leaves a token in code as text", () => {
+    expect(drawn(`\`${TOKEN}\``)).toBe(TOKEN);
   });
 });

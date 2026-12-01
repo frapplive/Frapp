@@ -21,11 +21,15 @@ import Svg, { Circle, Path } from "react-native-svg";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
 import { useCleanDictation, type MemberAvatarTint } from "@repo/hooks";
 import {
+  activeTaskMentionQuery,
   ASK_COPY,
   ASK_DICTATION_MAX_LENGTH,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+  draftWithTaskPick,
+  taskPickLabel,
   type MentionCandidate,
   type MentionPick,
+  type TaskMentionPick,
   withoutObjectReplacement,
 } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
@@ -49,6 +53,7 @@ import {
   useMentionPicker,
   type MentionRoleRow,
 } from "./mention-picker";
+import { TaskMentionPicker } from "./task-mention-picker";
 import { ON_MEDIA_DISC, ON_MEDIA_INK } from "./on-media";
 import {
   type ChapterBranding,
@@ -111,6 +116,14 @@ import {
  * a typed handle would be and the server resolves it as one. A space, or moving
  * the caret out of the handle, closes it; with no member matching it says so,
  * as web's does.
+ *
+ * **`+` opens a task picker** in the same place (#6485,
+ * `spec/behavior/chat/README.md` § Mentioning a task): a `+` at the start or
+ * after a space, then nothing yet or a letter (`activeTaskMentionQuery`), so
+ * `+1`, `2 + 2` and `C++` type as they always did. Picking a task writes `+`
+ * and its title into the draft and hands the pick up (`onPickTask`); the send
+ * swaps each label still whole for the task's token. Only where the parent
+ * says the chapter has Tasks on (`taskMentions`).
  *
  * **Frapp is in that list for a member with Ask** (`ask`, #4713), as its
  * first row (#5476; the order is `mentionPickerRows`'s), with the crest and
@@ -204,6 +217,16 @@ export interface ChatComposerProps {
    */
   onPickMember?: (pick: MentionPick) => void;
   /**
+   * Whether `+` opens the task picker (#6485): the chapter has Tasks on.
+   * False offers nothing, and `+` is only a character.
+   */
+  taskMentions?: boolean;
+  /**
+   * A task picked from the `+` list, and the label written for it. The parent
+   * swaps that label for the task's token on send (`withTaskPicksApplied`).
+   */
+  onPickTask?: (pick: TaskMentionPick) => void;
+  /**
    * A member with Ask, in a composer that can ask from where it is (#4713):
    * `@` offers Frapp. `naming` is true while the draft names `@Frapp`, so
    * Send will ask instead of posting. Null or absent for everyone else.
@@ -259,6 +282,8 @@ export function ChatComposer({
   avatarTintFor,
   mentionRoles,
   onPickMember,
+  taskMentions = false,
+  onPickTask,
   ask = null,
   onSchedule,
   scheduled = null,
@@ -283,6 +308,12 @@ export function ChatComposer({
     mentionRoles,
     ask !== null,
   );
+  // The `+` task search, only while the `@` list isn't open: a `+` query
+  // can't hold an `@`, so the two never claim the same caret anyway.
+  const taskQuery =
+    taskMentions && !mention.open && mention.typingCaret !== null
+      ? activeTaskMentionQuery(value, mention.typingCaret)
+      : null;
   const sendClear = useClearedOnSend(inputRef, value);
   // An edit opened just after a send is the member's own typing: nothing in
   // it is the box's leftover copy of what was sent.
@@ -479,6 +510,21 @@ export function ChatComposer({
             mention.pick(entry.label);
             const pick = mentionPickFor(entry);
             if (pick) onPickMember?.(pick);
+          }}
+        />
+      ) : null}
+
+      {taskQuery ? (
+        <TaskMentionPicker
+          query={taskQuery.query}
+          onPick={(option) => {
+            const pick: TaskMentionPick = {
+              task_id: option.id,
+              label: taskPickLabel(option.title),
+            };
+            const next = draftWithTaskPick(value, taskQuery, pick);
+            mention.write(next.text, next.caret);
+            onPickTask?.(pick);
           }}
         />
       ) : null}
