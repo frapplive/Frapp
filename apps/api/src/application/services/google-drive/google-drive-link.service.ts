@@ -43,6 +43,7 @@ import {
 } from './google-drive-sync.service';
 import { holdsCode } from './google-drive.service';
 import { toReportableError } from '../../../infrastructure/observability/reportable-error';
+import { withoutPhotoMetadata } from '#domain/utils/image-metadata';
 
 /** How long a check waits after Google asks Frapp to slow down. */
 const RETRY_AFTER_MS = 5 * 60 * 1000;
@@ -170,10 +171,13 @@ export class GoogleDriveLinkService {
       email,
     );
     const storagePath = driveCopyPath(chapterId, planned.filename);
+    // A photo filed from Drive keeps no location either (#6470); the row
+    // records the size of what is stored.
+    const filed = withoutPhotoMetadata(bytes);
     await this.storage.uploadFile(
       DOCUMENTS_BUCKET,
       storagePath,
-      bytes,
+      filed,
       planned.contentType,
     );
     let document: ChapterDocument;
@@ -187,7 +191,7 @@ export class GoogleDriveLinkService {
         storage_path: storagePath,
         uploaded_by: userId,
         content_type: planned.contentType,
-        byte_size: bytes.byteLength,
+        byte_size: filed.byteLength,
         document_type: null,
         effective_date: null,
         who_can_see: whoCanSee,
@@ -300,10 +304,13 @@ export class GoogleDriveLinkService {
         throw error;
       }
       const storagePath = driveCopyPath(chapterId, planned.filename);
+      // A photo filed from Drive keeps no location either (#6470); the row
+      // records the size of what is stored.
+      const filed = withoutPhotoMetadata(bytes);
       await this.storage.uploadFile(
         DOCUMENTS_BUCKET,
         storagePath,
-        bytes,
+        filed,
         planned.contentType,
       );
       let replaced: boolean;
@@ -315,7 +322,7 @@ export class GoogleDriveLinkService {
             title: planned.title,
             storage_path: storagePath,
             content_type: planned.contentType,
-            byte_size: bytes.byteLength,
+            byte_size: filed.byteLength,
             drive_modified_at: item.modifiedTime,
             drive_url: item.webViewLink,
             drive_link_status: 'active',

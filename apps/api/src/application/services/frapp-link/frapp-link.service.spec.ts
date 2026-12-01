@@ -263,7 +263,12 @@ describe('keepUnseenLinks', () => {
         title: 'Document',
       },
       { id: 'b', kind: 'minutes' as const, meeting_id: 'm1', title: 'Minutes' },
-      { id: 'c', kind: 'link' as const, url: 'https://a.example', title: 'A' },
+      {
+        id: 'c',
+        kind: 'link' as const,
+        url: 'https://a.example.com',
+        title: 'A',
+      },
       {
         id: 'd',
         kind: 'message' as const,
@@ -304,14 +309,14 @@ describe('normalizeFrappLinks', () => {
     const many = Array.from({ length: 11 }, (_, i) => ({
       id: String(i),
       kind: 'link' as const,
-      url: `https://a.example/${i}`,
+      url: `https://a.example.com/${i}`,
     }));
     expect(() => normalizeFrappLinks(many, 'task')).toThrow(/at most 10/);
     expect(() =>
       normalizeFrappLinks(
         [
-          { id: 'a', kind: 'link', url: 'https://a.example/1' },
-          { id: 'a', kind: 'link', url: 'https://a.example/2' },
+          { id: 'a', kind: 'link', url: 'https://a.example.com/1' },
+          { id: 'a', kind: 'link', url: 'https://a.example.com/2' },
         ],
         'task',
       ),

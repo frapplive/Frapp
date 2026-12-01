@@ -13,6 +13,7 @@ import { isSafeHref } from "@repo/chat-core/links";
 import {
   MESSAGE_RENDER_ELEMENTS,
   layOutMessageBody,
+  remarkBareUrls,
   remarkDepthCap,
   remarkMentionChips,
   skipsMarkdownParse,
@@ -185,6 +186,10 @@ export const MessageMarkdown = memo(function MessageMarkdown({
             ]
           : [
               [remarkDepthCap, { content, flatten }],
+              // A URL typed on its own becomes a link (#2862), by the rule
+              // mobile runs. Before `remark-breaks`, which leaves the text
+              // nodes it splits without the positions a URL is measured by.
+              [remarkBareUrls, { content }],
               remarkBreaks,
               [
                 remarkMentionChips,
@@ -213,7 +218,9 @@ export const MessageMarkdown = memo(function MessageMarkdown({
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="underline underline-offset-2"
+              // `break-words`: a long URL wraps inside the bubble instead of
+              // running past its edge.
+              className="break-words underline underline-offset-2"
             >
               {children}
             </a>

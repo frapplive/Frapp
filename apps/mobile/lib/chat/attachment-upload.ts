@@ -61,8 +61,10 @@ import {
  * the animation would be a worse bug than the one being fixed.
  *
  * So the rule is: **upload what the member picked when its type is already
- * allowlisted, and transcode only when it is not.** The JPEG path exists for
- * HEIC/HEIF and for the case where nothing can determine a type at all.
+ * allowlisted, and transcode only when it is not**, with one exception: a
+ * JPEG is always re-encoded, to drop its EXIF location (below, #6470). The
+ * JPEG path exists for HEIC/HEIF, for that, and for the case where nothing
+ * can determine a type at all.
  *
  * The transcode is also what makes the declared type *honest*. The bucket
  * gates the client-declared `Content-Type` header and never the bytes (see
@@ -71,13 +73,20 @@ import {
  * accepted, stored, and served — and then render as a broken image in
  * `message-attachments.tsx`. Re-encoding means the header is true.
  *
- * ## Camera photos are shrunk
+ * ## Every JPEG is re-encoded, which strips its location
  *
- * The one re-encode that is not about the type: a camera photo (a JPEG, or the
- * HEIC transcode) larger than `PHOTO_MAX_EDGE` is brought down to it at
- * `PHOTO_JPEG_QUALITY`. A full-size phone photo is 4 MB and up, and sending it
- * was most of a slow upload. PNG, GIF and WebP are never touched, for the
- * reasons above.
+ * The one re-encode that is not about the type: every camera photo (a JPEG,
+ * or the HEIC transcode) is re-encoded at `PHOTO_JPEG_QUALITY`, and brought
+ * down to `PHOTO_MAX_EDGE` when it is larger. A full-size phone photo is 4 MB
+ * and up, and sending it was most of a slow upload. The re-encode also writes
+ * no EXIF, so the photo loses the GPS position and device details the camera
+ * stored in it, with the orientation applied to the pixels. Until #6470 a JPEG
+ * small enough to need no shrinking went up as picked, location included, so
+ * a member sharing a photo told the channel where it was taken. The API strips
+ * the same metadata from whatever it is handed (`uploaded-photo-metadata.ts`),
+ * which covers older builds; this keeps it off the wire in the first place.
+ * PNG, GIF and WebP are never touched, for the reasons above; a phone camera
+ * writes none of them, and the API strips what they might carry.
  */
 
 /** The mutation the screen already holds, narrowed to what this needs. */
@@ -158,12 +167,6 @@ export async function resolveUploadable(
    * this decision reading from one list.
    */
   kind: UploadKind = "document",
-  /**
-   * Re-encode a JPEG whatever its size: a camera shot (#6464), so no EXIF,
-   * GPS included, leaves the phone. The library's JPEGs keep theirs unless
-   * they are shrunk.
-   */
-  stripMetadata = false,
 ): Promise<{ uri: string; filename: string; contentType: string }> {
   const filename = safeBasename(asset.fileName ?? asset.uri, "photo.jpg");
 
@@ -186,15 +189,13 @@ export async function resolveUploadable(
   // no `fileName` at all both land here; iOS returns a null `fileName` for a
   // limited-permission library pick, which is not a rare path.
   if (declared && isAllowedUploadExtension(kind, filename)) {
-    // A camera JPEG is the one allowlisted type worth shrinking: no
-    // transparency or animation to lose, and a phone's 12-48 MP original is
-    // most of what made an upload slow (see `PHOTO_MAX_EDGE`).
-    if (
-      declared === "image/jpeg" &&
-      (stripMetadata || isOversizedPhoto(asset))
-    ) {
-      const shrunk = await encodeJpeg(asset);
-      return { uri: shrunk, filename, contentType: "image/jpeg" };
+    // A camera JPEG is the one allowlisted type re-encoded: no transparency
+    // or animation to lose, a phone's 12-48 MP original is most of what made
+    // an upload slow (see `PHOTO_MAX_EDGE`), and the re-encode drops the EXIF
+    // with its GPS position, whatever the photo's size (#6470).
+    if (declared === "image/jpeg") {
+      const encoded = await encodeJpeg(asset);
+      return { uri: encoded, filename, contentType: "image/jpeg" };
     }
     return { uri: asset.uri, filename, contentType: declared };
   }
@@ -224,18 +225,6 @@ export const PHOTO_MAX_EDGE = 2560;
 
 /** JPEG quality for a re-encoded photo: no visible loss at this size. */
 export const PHOTO_JPEG_QUALITY = 0.8;
-
-/** A JPEG this many bytes or more is re-encoded even when its size is unknown. */
-const PHOTO_MAX_BYTES = 1.5 * 1024 * 1024;
-
-function isOversizedPhoto(asset: {
-  width?: number;
-  height?: number;
-  fileSize?: number;
-}): boolean {
-  const edge = Math.max(asset.width ?? 0, asset.height ?? 0);
-  return edge > PHOTO_MAX_EDGE || (asset.fileSize ?? 0) > PHOTO_MAX_BYTES;
-}
 
 /**
  * Re-encode a photo as JPEG, its longest edge brought down to
@@ -305,13 +294,15 @@ function pickedAsAllowlisted(asset: {
  * 24-112px avatar and crest downloads.
  *
  * - An image already within the bound and small, of an allowlisted type other
- *   than GIF, goes up as picked: re-encoding it would only cost it quality.
+ *   than GIF or JPEG, goes up as picked: re-encoding it would only cost it
+ *   quality. A JPEG is always re-encoded, because the re-encode is what drops
+ *   the EXIF location a phone photo carries (#6470).
  * - Anything else is re-encoded, so a GIF keeps one frame and HEIC becomes an
  *   allowlisted type. It is scaled down only, never up. A photo is JPEG. A logo
  *   is PNG when its source may be transparent and JPEG otherwise; PNG and JPEG
  *   are also the two types the PDF report can embed a logo as.
  * - The original is kept when the re-encode is no smaller and the original was
- *   already an allowlisted, single-frame image within the bound.
+ *   already an allowlisted, single-frame image within the bound, never a JPEG.
  */
 async function encodeAvatar(
   asset: {
@@ -325,7 +316,11 @@ async function encodeAvatar(
   avatar: "photo" | "logo",
 ): Promise<{ uri: string; filename: string; contentType: string }> {
   const original = pickedAsAllowlisted(asset);
-  const keepable = original !== null && original.contentType !== "image/gif";
+  // GIF keeps one frame; JPEG loses its EXIF location (#6470).
+  const keepable =
+    original !== null &&
+    original.contentType !== "image/gif" &&
+    original.contentType !== "image/jpeg";
 
   // The picker can report 0 for either side; the rendered image knows its own.
   let width = asset.width ?? 0;
@@ -406,8 +401,6 @@ export interface ImagePickOptions {
    * a profile photo encodes JPEG, a chapter logo PNG or JPEG.
    */
   avatar?: "photo" | "logo";
-  /** Taken with the camera: re-encoded to drop its metadata (#6464). */
-  fromCamera?: boolean;
   /** The sentences a refusal reads as, in the caller's own words. */
   copy: {
     /** Library access was refused and the prompt can be shown again. */
@@ -575,7 +568,7 @@ async function launchCamera(): Promise<
     // No crop: on Android it re-encodes in the picker, and chat draws the
     // photo as taken.
     allowsEditing: false,
-    // Not read back; the upload re-encodes without it (`fromCamera`).
+    // Not read back; every JPEG upload is re-encoded without it (#6470).
     exif: false,
   });
   if (shot.canceled) return { status: "cancelled" };
@@ -600,7 +593,7 @@ async function preparePickedAsset(
   try {
     uploadable = options.avatar
       ? await encodeAvatar(asset, options.avatar)
-      : await resolveUploadable(asset, kind, options.fromCamera === true);
+      : await resolveUploadable(asset, kind);
   } catch {
     return { status: "refused", reason: copy.type };
   }
@@ -692,10 +685,7 @@ export async function takeImage(
   try {
     const launched = await launchCamera();
     if (launched.status !== "picked") return launched;
-    return await preparePickedAsset(launched.asset, {
-      ...options,
-      fromCamera: true,
-    });
+    return await preparePickedAsset(launched.asset, options);
   } catch {
     return { status: "refused", reason: PICK_FAILED };
   }
@@ -904,8 +894,6 @@ export interface PickedChatPhoto {
   height: number | null;
   /** The picker's asset, handed back to {@link uploadChatPhoto}. */
   asset: LibraryAsset;
-  /** Taken with the camera (#6464): re-encoded on upload, metadata dropped. */
-  fromCamera?: boolean;
 }
 
 export type ChatPhotoPickResult =
@@ -929,7 +917,7 @@ export async function pickChatPhotos(
     if (launched.status !== "picked") return launched;
     return {
       status: "picked",
-      photos: launched.assets.map((asset) => chatPhotoOf(asset, false)),
+      photos: launched.assets.map((asset) => chatPhotoOf(asset)),
     };
   } catch {
     return { status: "refused", reason: PICK_FAILED };
@@ -940,16 +928,12 @@ export async function pickChatPhotos(
 export type ChatPhotoTakeResult =
   Exclude<ChatPhotoPickResult, { status: "refused" }> | CameraRefusal;
 
-function chatPhotoOf(
-  asset: LibraryAsset,
-  fromCamera: boolean,
-): PickedChatPhoto {
+function chatPhotoOf(asset: LibraryAsset): PickedChatPhoto {
   return {
     previewUri: asset.uri,
     width: asset.width > 0 ? asset.width : null,
     height: asset.height > 0 ? asset.height : null,
     asset,
-    ...(fromCamera ? { fromCamera: true } : {}),
   };
 }
 
@@ -961,7 +945,7 @@ export async function takeChatPhoto(): Promise<ChatPhotoTakeResult> {
   try {
     const launched = await launchCamera();
     if (launched.status !== "picked") return launched;
-    return { status: "picked", photos: [chatPhotoOf(launched.asset, true)] };
+    return { status: "picked", photos: [chatPhotoOf(launched.asset)] };
   } catch {
     return { status: "refused", reason: PICK_FAILED };
   }
@@ -1052,7 +1036,7 @@ export async function recoverChatPhotos(
     const asset = (pending.assets ?? []).find(
       (candidate) => candidate.type !== "video",
     );
-    return asset ? [chatPhotoOf(asset, true)] : null;
+    return asset ? [chatPhotoOf(asset)] : null;
   } catch {
     return null;
   }
@@ -1073,7 +1057,6 @@ export async function uploadChatPhoto(
     prepared = await preparePickedAsset(photo.asset, {
       kind: "document",
       copy: CHAT_COPY,
-      fromCamera: photo.fromCamera === true,
     });
   } catch {
     return { status: "refused", reason: PICK_FAILED };

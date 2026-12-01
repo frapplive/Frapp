@@ -130,6 +130,7 @@ describe('ChannelAccessService', () => {
       findById: jest.fn(),
       findByChannel: jest.fn(),
       findPinnedByChannel: jest.fn(),
+      updateIfLiveAndUnscheduled: jest.fn(),
       findImportantInChannel: jest.fn(),
       findLatestPerChannel: jest.fn(),
       countPinnedByChannel: jest.fn(),

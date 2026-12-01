@@ -1,5 +1,6 @@
 import { agendaMatterKey, type EventAgendaItem } from "./event-agenda";
 import {
+  MEETING_TABLED_MAX_ITEMS,
   MEETING_TABLED_MAX_TIMES,
   MEETING_VOTE_MAX,
   readMeetingContent,
@@ -60,8 +61,14 @@ export function cleanMeetingContent(content: MeetingContent): MeetingContent {
     dates: content.dates
       .map((item) => ({ ...item, text: item.text.trim() }))
       .filter((item) => item.text.length > 0 && item.date.length > 0),
+    // Cleared details go as null, so the save clears them rather than
+    // keeping the stored ones (a save without the field keeps them).
     action_items: content.action_items
-      .map((item) => ({ ...item, text: item.text.trim() }))
+      .map((item) => ({
+        ...item,
+        text: item.text.trim(),
+        details: item.details?.trim() || null,
+      }))
       .filter((item) => item.text.length > 0),
     tabled: content.tabled
       .map((item) => ({ ...item, text: item.text.trim() }))
@@ -75,7 +82,14 @@ export function cleanMeetingContent(content: MeetingContent): MeetingContent {
  * after typing a space saves nothing and nothing typed is trimmed away.
  */
 export function minutesStoredForm(draft: MinutesEditDraft): string {
-  const content = cleanMeetingContent(draft.content);
+  const cleaned = cleanMeetingContent(draft.content);
+  // The server stores no details rather than empty ones.
+  const content = {
+    ...cleaned,
+    action_items: cleaned.action_items.map(({ details, ...item }) =>
+      details ? { ...item, details } : item,
+    ),
+  };
   const text = Object.fromEntries(
     Object.entries(content).map(([key, value]) => [
       key,
@@ -137,6 +151,66 @@ export function tabledRowFromAgenda(item: EventAgendaItem): MeetingTabledItem {
   };
 }
 
+/**
+ * The minutes' Tabled list with every item the meeting's agenda marked
+ * Tabled on it (#6478, `spec/behavior/meetings.md` § Tabled items). The
+ * agenda's mark is the source for its own items:
+ *
+ * - each marked item is on the list: by a row carrying its id
+ *   (`agenda_item_id`), or by a row with the same words that the
+ *   minute-taker or the draft wrote, which counts for it but stays theirs
+ *   (it takes no link); otherwise a linked row is added at the end with the
+ *   item's lineage (`tabledRowFromAgenda`), so a hand-edit or a draft never
+ *   drops one;
+ * - a linked row whose item the agenda no longer marks (un-marked, or
+ *   removed from the agenda) comes off, since un-marking is how one is
+ *   taken back. A linked row a phone build saved without its link reads
+ *   as one with the same words, so it is kept and not added twice.
+ *
+ * Rows nobody linked are the minute-taker's and are left as they are, so
+ * un-marking never takes off a row someone wrote. The
+ * list stays within `MEETING_TABLED_MAX_ITEMS`: a marked item past it is
+ * not added (an agenda holds as many items as the list does, so only a list
+ * already full of other matters meets it).
+ */
+export function withAgendaTabled(
+  tabled: readonly MeetingTabledItem[],
+  agenda: readonly EventAgendaItem[],
+): MeetingTabledItem[] {
+  const marked = agenda.filter(
+    (item) => item.tabled === true && item.text.trim().length > 0,
+  );
+  const markedIds = new Set(marked.map((item) => item.id));
+  const out: MeetingTabledItem[] = tabled.filter(
+    (row) => !row.agenda_item_id || markedIds.has(row.agenda_item_id),
+  );
+  for (const item of marked) {
+    if (out.some((row) => row.agenda_item_id === item.id)) continue;
+    const key = agendaMatterKey(item.text);
+    if (out.some((row) => agendaMatterKey(row.text) === key)) continue;
+    if (out.length < MEETING_TABLED_MAX_ITEMS) {
+      out.push({ ...tabledRowFromAgenda(item), agenda_item_id: item.id });
+    }
+  }
+  return out;
+}
+
+/**
+ * The note under a Tabled row in the minutes editor, on both apps: where it
+ * was first tabled, and that the agenda's mark keeps it (#6478). `null`
+ * when there is neither.
+ */
+export function meetingTabledNote(
+  item: MeetingTabledItem,
+  fromLabel: string | null,
+): string | null {
+  const parts = [
+    fromLabel,
+    item.agenda_item_id ? MINUTES_EDITOR_COPY.tabled.markedOnAgenda : null,
+  ].filter((part): part is string => Boolean(part));
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
 /** A vote count as typed: a whole number from 0 to the most a chapter seats. */
 export function clampMeetingVote(value: string): number {
   const parsed = Number.parseInt(value, 10);
@@ -193,6 +267,9 @@ export const MINUTES_EDITOR_COPY = {
   actionItem: {
     label: (n: number) => `Action item ${n}`,
     placeholder: "What needs doing",
+    /** Its context, the description of the task it becomes. */
+    details: (n: number) => `Details for action item ${n}`,
+    detailsPlaceholder: "Details",
     remove: (n: number) => `Remove action item ${n}`,
     add: "Add an action item",
     who: "Who",
@@ -209,6 +286,11 @@ export const MINUTES_EDITOR_COPY = {
     add: "Table an item",
     fromAgenda: "From the agenda:",
     tableItem: (text: string) => `Table ${text}`,
+    /**
+     * Under a row the agenda's Tabled mark keeps (#6478), which has no
+     * Remove: un-marking it on the agenda is how it comes off.
+     */
+    markedOnAgenda: "Marked tabled on the agenda",
   },
   date: {
     pick: "Pick a day",

@@ -113,7 +113,7 @@ describe('EventService — agenda and attachments', () => {
         recurrence_rule: 'WEEKLY',
         agenda: [{ id: 'a1', text: 'Opening', done: false }],
         attachments: [
-          { id: 'x1', kind: 'link', url: 'https://a.example', title: 'A' },
+          { id: 'x1', kind: 'link', url: 'https://a.example.com', title: 'A' },
         ],
       });
       const rows = occurrenceRows(mockEventRepo);
@@ -295,6 +295,148 @@ describe('EventService — agenda and attachments', () => {
       expect(mockEventRepo.update).toHaveBeenCalled();
     });
 
+    describe('New business stays open (#6478)', () => {
+      const withNewBusiness: Event = {
+        ...started,
+        agenda: [
+          ...started.agenda,
+          {
+            id: 'n1',
+            text: 'Formal date',
+            done: false,
+            section: 'new_business',
+          },
+        ],
+      };
+      beforeEach(() => {
+        mockEventRepo.findById.mockResolvedValue(withNewBusiness);
+      });
+
+      it('takes an item added, reworded, nested or removed there', async () => {
+        const agenda = [
+          started.agenda[0],
+          started.agenda[1],
+          {
+            id: 'n1',
+            text: 'Formal date and venue',
+            done: false,
+            section: 'new_business' as const,
+          },
+          {
+            id: 'n2',
+            text: 'Venue deposit',
+            done: false,
+            section: 'new_business' as const,
+            indented: true,
+          },
+        ];
+        await service.update('evt-1', 'ch-1', {
+          agenda,
+          agenda_outline: true,
+        });
+        expect(mockEventRepo.update).toHaveBeenCalledWith('evt-1', 'ch-1', {
+          agenda,
+        });
+        mockEventRepo.update.mockClear();
+        await service.update('evt-1', 'ch-1', {
+          agenda: started.agenda,
+          agenda_outline: true,
+        });
+        expect(mockEventRepo.update).toHaveBeenCalledWith('evt-1', 'ch-1', {
+          agenda: started.agenda,
+        });
+      });
+
+      it('takes an item tabled, or un-tabled, anywhere', async () => {
+        const agenda = [
+          { ...started.agenda[0], tabled: true },
+          started.agenda[1],
+          withNewBusiness.agenda[2],
+        ];
+        await service.update('evt-1', 'ch-1', {
+          agenda,
+          agenda_outline: true,
+        });
+        expect(mockEventRepo.update).toHaveBeenCalledWith('evt-1', 'ch-1', {
+          agenda,
+        });
+      });
+
+      it.each([
+        [
+          'an item added to the agenda itself',
+          [
+            ...started.agenda,
+            { id: 'a3', text: 'Sneaked in', done: false },
+            withNewBusiness.agenda[2],
+          ],
+        ],
+        [
+          'an agenda item moved into New business',
+          [
+            started.agenda[0],
+            { ...started.agenda[1], section: 'new_business' as const },
+            withNewBusiness.agenda[2],
+          ],
+        ],
+        [
+          'an agenda item indented',
+          [
+            started.agenda[0],
+            { ...started.agenda[1], indented: true },
+            withNewBusiness.agenda[2],
+          ],
+        ],
+      ])('still refuses %s', async (_label, agenda) => {
+        await expect(
+          service.update('evt-1', 'ch-1', { agenda, agenda_outline: true }),
+        ).rejects.toEqual(locked);
+        expect(mockEventRepo.update).not.toHaveBeenCalled();
+      });
+
+      it("keeps the outline an older phone build's check-off leaves out", async () => {
+        await service.update('evt-1', 'ch-1', {
+          agenda: [
+            { id: 'a1', text: 'Vote', done: true },
+            started.agenda[1],
+            { id: 'n1', text: 'Formal date', done: true },
+          ],
+        });
+        expect(mockEventRepo.update).toHaveBeenCalledWith('evt-1', 'ch-1', {
+          agenda: [
+            { id: 'a1', text: 'Vote', done: true },
+            started.agenda[1],
+            {
+              id: 'n1',
+              text: 'Formal date',
+              done: true,
+              section: 'new_business',
+            },
+          ],
+        });
+      });
+    });
+
+    it("keeps a New business item an older phone build's stale copy leaves out", async () => {
+      mockEventRepo.findById.mockResolvedValue({
+        ...started,
+        agenda: [
+          ...started.agenda,
+          { id: 'n1', text: 'Formal', done: false, section: 'new_business' },
+        ],
+      });
+      await service.update('evt-1', 'ch-1', {
+        agenda: [{ ...started.agenda[0], done: true }, started.agenda[1]],
+      });
+      expect(mockEventRepo.update).toHaveBeenCalledWith('evt-1', 'ch-1', {
+        agenda: [
+          { ...started.agenda[0], done: true },
+          started.agenda[1],
+          { id: 'n1', text: 'Formal', done: false, section: 'new_business' },
+        ],
+      });
+    });
+
     it('refuses a suggestion added to its agenda', async () => {
       await expect(
         service.appendAgendaItem('evt-1', 'ch-1', {
@@ -305,6 +447,22 @@ describe('EventService — agenda and attachments', () => {
       ).rejects.toEqual(locked);
       expect(mockEventRepo.update).not.toHaveBeenCalled();
     });
+  });
+
+  it('adds a suggestion ahead of New business (#6478)', async () => {
+    mockEventRepo.findById.mockResolvedValue({
+      ...upcoming,
+      agenda: [
+        { id: 'a1', text: 'Vote', done: false },
+        { id: 'n1', text: 'Formal', done: false, section: 'new_business' },
+      ],
+    });
+    const saved = await service.appendAgendaItem('evt-1', 'ch-1', {
+      id: 'a2',
+      text: 'Tabled matter',
+      done: false,
+    });
+    expect(saved.map((item) => item.id)).toEqual(['a1', 'a2', 'n1']);
   });
 
   describe('update', () => {
@@ -361,7 +519,7 @@ describe('EventService — agenda and attachments', () => {
       await service.update('evt-1', 'ch-1', {
         attachments: [
           held,
-          { id: 'x2', kind: 'link', url: 'https://a.example', title: 'A' },
+          { id: 'x2', kind: 'link', url: 'https://a.example.com', title: 'A' },
         ],
       });
       expect(mockDocumentRepo.findByIds).not.toHaveBeenCalled();
@@ -369,7 +527,7 @@ describe('EventService — agenda and attachments', () => {
         attachments: [
           // The name an older save stored gives way to the kind's word.
           { ...held, title: 'Document' },
-          { id: 'x2', kind: 'link', url: 'https://a.example', title: 'A' },
+          { id: 'x2', kind: 'link', url: 'https://a.example.com', title: 'A' },
         ],
       });
     });
@@ -388,13 +546,13 @@ describe('EventService — agenda and attachments', () => {
       await service.update('evt-1', 'ch-1', {
         attachments: [
           held,
-          { id: 'x2', kind: 'link', url: 'https://a.example', title: 'A' },
+          { id: 'x2', kind: 'link', url: 'https://a.example.com', title: 'A' },
         ],
       });
       expect(mockEventRepo.update).toHaveBeenCalledWith('evt-1', 'ch-1', {
         attachments: [
           held,
-          { id: 'x2', kind: 'link', url: 'https://a.example', title: 'A' },
+          { id: 'x2', kind: 'link', url: 'https://a.example.com', title: 'A' },
         ],
       });
     });
@@ -431,7 +589,7 @@ describe('EventService — agenda and attachments', () => {
       const link = {
         id: 'x2',
         kind: 'link' as const,
-        url: 'https://a.example',
+        url: 'https://a.example.com',
         title: 'A',
       };
       mockEventRepo.findById.mockResolvedValue({
@@ -547,7 +705,12 @@ describe('EventService — agenda and attachments', () => {
           {
             name: 'Renamed',
             attachments: [
-              { id: 'x1', kind: 'link', url: 'https://a.example', title: 'A' },
+              {
+                id: 'x1',
+                kind: 'link',
+                url: 'https://a.example.com',
+                title: 'A',
+              },
             ],
           },
           'series',
@@ -559,7 +722,12 @@ describe('EventService — agenda and attachments', () => {
           'ch-1',
           {
             attachments: [
-              { id: 'x1', kind: 'link', url: 'https://a.example', title: 'A' },
+              {
+                id: 'x1',
+                kind: 'link',
+                url: 'https://a.example.com',
+                title: 'A',
+              },
             ],
           },
         );

@@ -7,11 +7,13 @@ vi.mock("@/lib/notifications/push", () => ({
 }));
 
 const {
+  chatLaunchTaken,
   claimChatLaunch,
   readRecentChannels,
   rememberRecentChannel,
   resetChatLaunchForTests,
   settleChatLaunch,
+  takeChatLaunch,
 } = await import("./last-channel");
 
 describe("claimChatLaunch", () => {
@@ -38,6 +40,22 @@ describe("claimChatLaunch", () => {
 
   it("never jumps after something else settled the launch", () => {
     settleChatLaunch();
+    expect(claimChatLaunch(2_000)).toBe(false);
+  });
+
+  it("is settled, and a claimed jump stopped, once launch is taken", () => {
+    // Settling alone leaves a jump chat home already claimed free to land.
+    settleChatLaunch();
+    expect(chatLaunchTaken()).toBe(false);
+
+    resetChatLaunchForTests(1_000);
+    expect(claimChatLaunch(2_000)).toBe(true);
+    takeChatLaunch();
+    expect(chatLaunchTaken()).toBe(true);
+
+    resetChatLaunchForTests(1_000);
+    expect(chatLaunchTaken()).toBe(false);
+    takeChatLaunch();
     expect(claimChatLaunch(2_000)).toBe(false);
   });
 });

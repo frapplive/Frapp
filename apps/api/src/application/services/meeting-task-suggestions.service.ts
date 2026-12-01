@@ -300,12 +300,13 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     }
 
     // Worded as its suggested task would be: the item's words, cut to a
-    // title, and the whole item as the description when that cut them.
+    // title, and its details (after the whole item, when that cut them) as
+    // the description.
     const itemText = item.text.trim();
     const title = input.title?.trim()
       ? input.title.trim().slice(0, TASK_TITLE_MAX_LENGTH)
       : taskTitleFrom(itemText);
-    const description = descriptionFrom(itemText, title);
+    const description = descriptionFrom(itemText, title, item.details);
     // A list, even of one, so every pick is held to the task form's rule
     // that it is an active member.
     const people = [...new Set(input.assignee_ids)];

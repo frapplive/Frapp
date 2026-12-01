@@ -42,6 +42,7 @@ import {
   SuggestionTaskForm,
   acceptBlocked,
   editsFor,
+  guessedFrom,
   isWaitingTask,
   rowValues,
   suggestionGuess,
@@ -279,7 +280,12 @@ function ActionItemTaskRow({
 
   const values = rowValues(waiting, edits, guess ?? undefined);
   const acceptWith = async (task: TaskSuggestionEdits | undefined) => {
-    await accept.mutateAsync({ id: waiting.id, task });
+    await accept.mutateAsync({
+      id: waiting.id,
+      task,
+      // A link to a task the chapter already has overrode no guess.
+      guessed: task?.existing_task_id ? undefined : guessedFrom(guess),
+    });
   };
   /** Already a task: the suggestion is that task, and its item follows it. */
   async function link(existing: ExistingTask) {

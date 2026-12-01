@@ -84,6 +84,10 @@
 //   build's consent screen still says Frapp AI and links the policy, and two
 //   Privacy sentences that named the two old names were reworded so they do
 //   not repeat the one new name.
+//   Saying that Frapp Intelligence's later suggestions in the same chapter
+//   read the record of what members changed (2026-12-01, the wording Paul
+//   approved on his decision card) was ruled non-material by the owner the
+//   same day, so it moved only the Privacy pin.
 //   Naming the camera for a photo sent in chat or added to an album, and the
 //   library for album and document photos (2026-12-01, #6464, wording Paul
 //   approved), moved only the Privacy pin on the #4763 camera precedent,
@@ -131,7 +135,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "November 2026",
-    fingerprint: "81ae6b0276461cbb",
+    fingerprint: "4be5fe413e65d0fa",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

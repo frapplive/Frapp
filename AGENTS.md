@@ -84,7 +84,7 @@ Turborepo + npm workspaces: 5 apps, 13 shared packages. Product and architecture
 
 | Step | Command |
 | ---- | ------- |
-| Lint | `npm run lint` / `npm run lint:api` (read-only); `npm run check:ui-rules` proves the UI rules in `packages/eslint-config/ui-rules.js` still fire |
+| Lint | `npm run lint` / `npm run lint:api` (read-only); `npm run check:ui-rules` proves the UI rules in `packages/eslint-config/ui-rules.js` still fire, and checks the new tree's CSS |
 | Lint autofix | `npm run lint:api:fix`, the only lint script that writes; see [`CONTRIBUTING.md` § Linting, types, and tests](CONTRIBUTING.md#linting-types-and-tests) |
 | Tests | `npm run test -w apps/api` |
 | Build | `npm run build` |
@@ -110,7 +110,7 @@ Read the matching skill before deep work. Skills live in [`.claude/skills/`](.cl
 - Reviewing and verifying: `diff-review` (the pre-push gate; [runbook](docs/ci-cd/ai-code-review-runbook.md)), `audit`, `infrastructure-research`, `live-verification` (deployed staging only, never production).
 - Tracker and sessions: `file-follow-up`, `needs-me`, `handoff`, `coordinator` (a standing chat that routes Paul's input to worker sessions and keeps the shared board).
 - Multi-agent work: `multi-agent` (costs, effort and mechanics for any Workflow or subagent fan-out).
-- The three scheduled routines, 1 to 3: `beta-watch`, `board-sweep` (runs `pr-followups`, `issue-curator`, `issue-triage` as phases), `weekly-upkeep` (`hygiene-scan` weekly, `docs-upkeep` on the month's first Wednesday) ([`routines.md`](docs/ci-cd/routines.md)).
+- The three scheduled routines, 1 to 3: `beta-watch`, `board-sweep` (runs `pr-followups`, `issue-curator`, `ai-edits-review`, `issue-triage` as phases), `weekly-upkeep` (`hygiene-scan` weekly, `docs-upkeep` on the month's first Wednesday) ([`routines.md`](docs/ci-cd/routines.md)).
 
 Long sessions degrade. Offer `/handoff` when context is filling or a task is ending, written as orientation for the next session, not instructions. Where the session has the suggested-task tool, the offer can be a card ([Operating mindset](#operating-mindset)); where it has `create_session` instead, the handoff starts its own session once the user says go.
 

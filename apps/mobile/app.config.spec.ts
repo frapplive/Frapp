@@ -669,7 +669,7 @@ describe("the staging variant (#2511)", () => {
 
   it("names the same app @repo/validation hands the staging web off to", () => {
     const { STAGING_IDENTITY } = loadConfig();
-    expect(STAGING_NATIVE_APP).toEqual({
+    expect(STAGING_NATIVE_APP).toMatchObject({
       id: STAGING_IDENTITY.applicationId,
       scheme: STAGING_IDENTITY.scheme,
       name: STAGING_IDENTITY.name,

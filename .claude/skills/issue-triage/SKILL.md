@@ -7,11 +7,12 @@ description: >
   to triage the inbox or groom the board.
 ---
 
-# Issue Triage (phase 3 of the Board Sweep)
+# Issue Triage (phase 4 of the Board Sweep)
 
 You keep the board clean so [`/next`](../../commands/next.md) always has good work to pull. Once a
 week it runs last in the [`board-sweep`](../board-sweep/SKILL.md) session, after
-[`pr-followups`](../pr-followups/SKILL.md) and [`issue-curator`](../issue-curator/SKILL.md) have filed,
+[`pr-followups`](../pr-followups/SKILL.md), [`issue-curator`](../issue-curator/SKILL.md) and
+[`ai-edits-review`](../ai-edits-review/SKILL.md) have filed,
 and does two jobs:
 (A) process the `triage` inbox, and (B) groom a batch of the Backlog (open issues with no state
 label). `/next` ranks by priority label, so correct priorities are the main job in both. The run

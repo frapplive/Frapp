@@ -196,9 +196,11 @@ export class SupabaseStorageService implements IStorageProvider {
 
     const { error } = await this.supabase.storage
       .from(bucket)
-      // upsert so a caller that derives a deterministic key can refresh it in
-      // place rather than failing on a duplicate. Report exports, the one
-      // caller, mint a fresh uuid per call, so they never collide either way.
+      // upsert so a caller can refresh a key in place rather than failing on
+      // a duplicate. Report exports mint a fresh uuid per call and never
+      // collide, but `stripUploadedPhotoMetadata` (#6470) writes a member's
+      // photo back over itself and depends on it: without upsert every strip
+      // would fail and the photo would keep its location.
       .upload(path, body, { contentType, upsert: true });
 
     if (error) throw error;

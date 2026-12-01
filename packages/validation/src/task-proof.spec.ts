@@ -41,7 +41,7 @@ describe("proofLinkOpens (#5882)", () => {
     "https://docs.google.com/x",
     "http://example.com",
     "  https://photos.app.goo.gl/AbC  ",
-    "https://xn--bcher-kva.example/x",
+    "https://xn--bcher-kva.de/x",
     "https://sub.example.co.uk:8443/a?b=c",
     "https://foo_bar.example.com/x",
   ])("opens %j", (link) => {
@@ -59,6 +59,7 @@ describe("proofLinkOpens (#5882)", () => {
     ["a .local name", "https://printer.local/p"],
     ["a .test name", "https://photos.test/a"],
     ["an .invalid name", "https://x.invalid"],
+    ["an .example name (#5909)", "https://docs.example/x"],
     ["no scheme", "docs.google.com/x"],
     ["javascript", "javascript:alert(1)"],
   ])("refuses %s", (_, link) => {

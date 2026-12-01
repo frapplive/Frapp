@@ -41,6 +41,7 @@ import {
   isModuleEnabled,
   lastYearTaskLine,
   nextAgendaOutcomeLines,
+  suggestionContext,
 } from "@repo/validation";
 import {
   useAiReport,
@@ -921,6 +922,7 @@ function SuggestionRow({
   const lastYear = task.last_year_on
     ? lastYearTaskLine(lastYearBareDay(task.last_year_on))
     : null;
+  const context = suggestionContext(task.description, item.quote);
   const muted = tokens.color.text.mutedForeground;
 
   return (
@@ -945,6 +947,12 @@ function SuggestionRow({
           {item.quote && item.quote !== task.title ? (
             <Text style={styles.meta} numberOfLines={3}>
               {`“${item.quote}”`}
+            </Text>
+          ) : null}
+          {/* The context the task carries as its description. */}
+          {context ? (
+            <Text style={styles.meta} numberOfLines={3}>
+              {context}
             </Text>
           ) : null}
           {lastYear ? <Text style={styles.meta}>{lastYear}</Text> : null}

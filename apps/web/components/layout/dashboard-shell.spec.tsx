@@ -67,6 +67,11 @@ vi.mock("@/lib/use-phone-platform", () => ({
     id: "live.frapp.mobile",
     scheme: "frapp",
     name: "Frapp",
+    installUrls: {
+      ios: "https://apps.apple.com/app/id6812025642",
+      android:
+        "https://play.google.com/store/apps/details?id=live.frapp.mobile",
+    },
   }),
 }));
 
