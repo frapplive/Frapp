@@ -635,6 +635,18 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useRequestChatUploadUrl: () => requestUploadUrl,
     useChannelNotificationPreferences: () => ({ data: NOTIFICATION_PREFS }),
     useSetChannelNotificationLevel: () => setNotificationLevel,
+    // The header's channel menu (#6535): nothing pinned, and its writes.
+    useSidebarPreferences: () => ({
+      pinnedIds: new Set<string>(),
+      collapsed: new Set<string>(),
+      filters: { unreadOnly: false, hideMuted: false },
+    }),
+    useSetChannelPinned: () => ({ mutate: channelMenuWrites.pin }),
+    useSetChannelDisplayLock: () => ({ mutateAsync: vi.fn() }),
+    useSetChannelBackground: () => ({ mutateAsync: vi.fn() }),
+    useRequestChatBackgroundPhotoUrl: () => ({ mutateAsync: vi.fn() }),
+    useChatBackground: () => ({ data: undefined }),
+    useChapterChatBackground: () => ({ data: undefined }),
     useImportantMessages: (channelId: string | null) => {
       importantReadFor(channelId);
       return importantState;
@@ -644,6 +656,9 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useMessageAttachments: () => ({ data: [IMAGE] }),
   };
 });
+
+/** The header channel menu's pin write (#6535). */
+const channelMenuWrites = vi.hoisted(() => ({ pin: vi.fn() }));
 
 /** Catch me up (#3946): the gate, and the summary's hook, both stood in. */
 const catchUp = vi.hoisted(() => ({
@@ -880,6 +895,135 @@ beforeEach(() => {
   channelAsk.value = null;
   channelAsk.channels = [];
   askAccess.value = "no";
+});
+
+describe("chat thread header's channel menu (#6535)", () => {
+  /** The ChannelActionsMenu the header draws. */
+  const channelMenu = (tree: ReactTestRenderer) =>
+    tree.root.find(
+      (node) =>
+        typeof node.type === "function" &&
+        node.type.name === "ChannelActionsMenu",
+    );
+  const menuItems = (tree: ReactTestRenderer) =>
+    channelMenu(tree)
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityRole === "menuitem",
+      )
+      .map((node) => node.props.accessibilityLabel as string);
+  const tapTitle = (tree: ReactTestRenderer) =>
+    act(() =>
+      byLabel(tree, "Channel options for #general").props.onPress({
+        nativeEvent: { pageY: 80 },
+      }),
+    );
+
+  it("opens the channel's options from a tap on its name, Display included", () => {
+    const tree = render();
+    expect(channelMenu(tree).props.target).toBeNull();
+    tapTitle(tree);
+    const target = channelMenu(tree).props.target;
+    expect(target).toMatchObject({
+      channelId: CHANNEL,
+      name: "#general",
+      pageY: 80,
+      pinned: false,
+    });
+    expect(target.initialView).toBeUndefined();
+    // A member: no Mark as read (the channel is open), no officer rows.
+    expect(menuItems(tree)).toEqual([
+      "Pin to top",
+      expect.stringMatching(/^Notifications/),
+      expect.stringMatching(/^Display/),
+    ]);
+    act(() => tree.unmount());
+  });
+
+  it("pins the channel from the menu", () => {
+    const tree = render();
+    tapTitle(tree);
+    act(() =>
+      channelMenu(tree)
+        .find(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            node.props.accessibilityLabel === "Pin to top",
+        )
+        .props.onPress(),
+    );
+    expect(channelMenuWrites.pin).toHaveBeenCalledWith({
+      channelId: CHANNEL,
+      pinned: true,
+    });
+    expect(channelMenu(tree).props.target).toBeNull();
+    act(() => tree.unmount());
+  });
+
+  it("offers a manager Edit channel, never Delete, and Edit opens its settings", () => {
+    permissionList = ["channels:manage"];
+    const tree = render();
+    tapTitle(tree);
+    const items = menuItems(tree);
+    expect(items).toContain("Edit channel");
+    expect(items).not.toContain("Delete channel");
+    expect(items).not.toContain("Arrange channels");
+    act(() =>
+      channelMenu(tree)
+        .find(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            node.props.accessibilityLabel === "Edit channel",
+        )
+        .props.onPress(),
+    );
+    expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith({
+      pathname: "/channel-settings",
+      params: { channelId: CHANNEL },
+    });
+    act(() => tree.unmount());
+  });
+
+  it("opens straight on Display from the header's ⋯", () => {
+    const tree = render();
+    openMuteMenu(tree);
+    const display = (
+      tree.root.findByType(NotificationLevelMenu).props.actions as {
+        label: string;
+        onPress: () => void;
+      }[]
+    ).find((action) => action.label === "Display")!;
+    act(() => display.onPress());
+    expect(channelMenu(tree).props.target).toMatchObject({
+      channelId: CHANNEL,
+      initialView: "display",
+    });
+    // The Display view's choices, not the menu's rows.
+    expect(menuItems(tree)[0]).toMatch(/^Your default/);
+    act(() => tree.unmount());
+  });
+
+  it("leaves a direct message's title plain, with no Display in its ⋯", () => {
+    channelType = "DM";
+    const tree = render();
+    expect(
+      tree.root.findAll(
+        (node) =>
+          node.type === ("Pressable" as never) &&
+          String(node.props.accessibilityLabel).startsWith("Channel options"),
+      ),
+    ).toHaveLength(0);
+    openMuteMenu(tree);
+    expect(
+      (
+        tree.root.findByType(NotificationLevelMenu).props.actions as {
+          label: string;
+        }[]
+      ).map((action) => action.label),
+    ).not.toContain("Display");
+    act(() => tree.unmount());
+  });
 });
 
 describe("chat thread way back", () => {
@@ -3653,6 +3797,7 @@ describe("Catch me up in a channel (#3946)", () => {
       "Pinned messages",
       "Saved messages",
       "Links",
+      "Display",
     ]);
     act(() => tree.unmount());
   });
@@ -3718,6 +3863,7 @@ describe("Catch me up in a channel (#3946)", () => {
       "Pinned messages",
       "Saved messages",
       "Links",
+      "Display",
     ]);
     act(() => actions[0]!.onPress());
     expect(catchUp.start).toHaveBeenCalledTimes(1);

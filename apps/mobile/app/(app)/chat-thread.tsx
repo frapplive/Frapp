@@ -209,6 +209,11 @@ import {
   threadTitleFor,
 } from "@/lib/chat/channel-list";
 import { ChannelStart } from "@/components/chat/channel-start";
+import { useChannelHeaderMenu } from "@/components/chat/channel-actions-menu";
+import {
+  channelOptionsLabel,
+  headerOpensChannelOptions,
+} from "@/lib/chat/thread-header";
 import {
   ChannelMemberSheet,
   ChannelMembersButton,
@@ -1025,6 +1030,15 @@ function ChannelThreadScreen() {
       return () => listSheetRef.current?.dismiss();
     }, [channelId]),
   );
+  // The channel's own menu (#6535): a tap on its name, or Display below.
+  const channelMenuOpen =
+    openChannel && headerOpensChannelOptions(openChannel.channel);
+  const channelMenu = useChannelHeaderMenu({
+    channel: channelMenuOpen ? openChannel.channel : null,
+    name: headerTitle,
+    viewerId,
+  });
+  const openChannelMenu = channelMenu.open;
   const headerMenuActions = useMemo(
     () => [
       ...(canCatchUpHere
@@ -1037,8 +1051,24 @@ function ChannelThreadScreen() {
       ...(channelId
         ? [{ label: LINKS_TITLE, onPress: () => openList("links") }]
         : []),
+      // Where web keeps it, in the channel's ⋯ (#6535).
+      ...(channelMenuOpen
+        ? [
+            {
+              label: "Display",
+              onPress: () => openChannelMenu(undefined, "display"),
+            },
+          ]
+        : []),
     ],
-    [canCatchUpHere, startChannelCatchUp, openList, channelId],
+    [
+      canCatchUpHere,
+      startChannelCatchUp,
+      openList,
+      channelId,
+      channelMenuOpen,
+      openChannelMenu,
+    ],
   );
   // FlatList refuses a new `onViewableItemsChanged` after mount, so the pair
   // is made once and reads the latest report through a ref when it fires.
@@ -2111,7 +2141,17 @@ function ChannelThreadScreen() {
               The description sits under the name on a phone: web's one-line
               "# name • description" has no room at this width.
             */}
-            <View style={styles.headerText}>
+            <Pressable
+              style={styles.headerText}
+              disabled={!channelMenuOpen}
+              // Plain text, and still read as the header, where it opens nothing.
+              accessible={!!channelMenuOpen}
+              accessibilityRole={channelMenuOpen ? "button" : undefined}
+              accessibilityLabel={
+                channelMenuOpen ? channelOptionsLabel(headerTitle) : undefined
+              }
+              onPress={openChannelMenu}
+            >
               <Text
                 accessibilityRole="header"
                 numberOfLines={1}
@@ -2124,7 +2164,7 @@ function ChannelThreadScreen() {
                   {headerDescription}
                 </Text>
               ) : null}
-            </View>
+            </Pressable>
             {channelId && showMemberList ? (
               <ChannelMembersButton
                 // The keyboard first, as every sheet door here does (#4142):
@@ -2541,6 +2581,7 @@ function ChannelThreadScreen() {
           the header as an overflowing absolute child: it drew over the list,
           but its taps landed on the list.
         */}
+        {channelMenu.menu}
         <NotificationLevelMenu
           menu={muteMenu}
           actions={headerMenuActions}

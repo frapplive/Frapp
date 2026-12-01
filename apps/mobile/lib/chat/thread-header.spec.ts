@@ -3,6 +3,9 @@ import type { BlockState, ThreadRow } from "@repo/chat-core/blocks";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   THREAD_HEADER_FALLBACK_TITLE,
+  channelHeaderActions,
+  channelOptionsLabel,
+  headerOpensChannelOptions,
   threadHeaderLines,
 } from "./thread-header";
 
@@ -101,5 +104,40 @@ describe("threadHeaderLines", () => {
       });
     expect(lines(forwarded(BLOCKED)).title).toBe("Forwarded a message");
     expect(lines(forwarded(GONE)).title).toBe("Forwarded: the original words");
+  });
+});
+
+describe("the header's channel menu (#6535)", () => {
+  const general = { type: "PUBLIC", name: "general" };
+
+  it("opens from a chapter channel's title, never a DM's", () => {
+    expect(headerOpensChannelOptions(general)).toBe(true);
+    expect(headerOpensChannelOptions({ type: "PRIVATE" })).toBe(true);
+    expect(headerOpensChannelOptions({ type: "DM" })).toBe(false);
+    expect(headerOpensChannelOptions({ type: "GROUP_DM" })).toBe(false);
+    expect(headerOpensChannelOptions(null)).toBe(false);
+  });
+
+  it("names the title for a screen reader", () => {
+    expect(channelOptionsLabel("#Brothers")).toBe(
+      "Channel options for #Brothers",
+    );
+  });
+
+  it("keeps the list's rows, less Mark as read, Arrange and Delete", () => {
+    expect(
+      channelHeaderActions({
+        channel: general,
+        pinned: true,
+        permissions: ["channels:manage"],
+      }),
+    ).toEqual({ member: ["toggle-pin", "notifications"], officer: ["edit"] });
+    expect(
+      channelHeaderActions({
+        channel: general,
+        pinned: false,
+        permissions: [],
+      }),
+    ).toEqual({ member: ["toggle-pin", "notifications"], officer: [] });
   });
 });
