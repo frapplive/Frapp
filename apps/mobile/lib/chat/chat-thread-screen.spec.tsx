@@ -2204,7 +2204,9 @@ describe("chat thread jump to latest", () => {
       ],
     };
     rerender(tree);
-    expect(rows(tree)).toHaveLength(4);
+    // The blocked member's row draws as a tombstone; the deleted one draws no
+    // row at all (a deleted message leaves the conversation, 2026-12-01).
+    expect(rows(tree)).toHaveLength(3);
     expect(jumpButtons(tree)).toHaveLength(0);
     act(() => tree.unmount());
   });

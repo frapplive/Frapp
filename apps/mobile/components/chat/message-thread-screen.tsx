@@ -26,6 +26,7 @@ import {
   type BlockState,
   type ThreadRow,
 } from "@repo/chat-core/blocks";
+import { withoutDeletedRows } from "@repo/chat-core/deleted";
 import { forwardTargetOf } from "@repo/chat-core/forward";
 import {
   channelAllowsThreadReplies,
@@ -296,8 +297,12 @@ export function MessageThreadScreen({
     channelTitle,
     blockState,
   });
+  // A deleted reply leaves the thread, as a deleted message leaves the channel.
   const rows = useMemo(
-    () => applyBlockList(thread.messages, blockState, viewerId).rows,
+    () =>
+      withoutDeletedRows(
+        applyBlockList(thread.messages, blockState, viewerId).rows,
+      ),
     [thread.messages, blockState, viewerId],
   );
   // Newest at the bottom: the list is inverted, as s05's is.

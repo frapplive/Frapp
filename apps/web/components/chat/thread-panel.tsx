@@ -19,6 +19,7 @@ import {
   visibleTypingUsers,
   type BlockState,
 } from "@repo/chat-core/blocks";
+import { withoutDeletedRows } from "@repo/chat-core/deleted";
 import { typingLabel } from "@repo/chat-core/typing-label";
 import { TypingLine } from "./typing-line";
 import type { ChatMessage } from "@repo/chat-core/types";
@@ -554,11 +555,12 @@ export function ThreadPanel({
   );
 
   // The replies as the block list leaves them; the shell's `blockState` is
-  // the channel's, already settled, so this only classifies.
-  const blockedReplies = useMemo(
-    () => applyBlockList(thread.messages, blockState, viewerId),
-    [thread.messages, blockState, viewerId],
-  );
+  // the channel's, already settled, so this only classifies. A deleted reply
+  // leaves the thread, as a deleted message leaves the channel.
+  const blockedReplies = useMemo(() => {
+    const classified = applyBlockList(thread.messages, blockState, viewerId);
+    return { ...classified, rows: withoutDeletedRows(classified.rows) };
+  }, [thread.messages, blockState, viewerId]);
   // A quote lookup over every row the panel holds, the parent included.
   const lookup = useMemo(
     () => (root ? [root, ...thread.messages] : thread.messages),

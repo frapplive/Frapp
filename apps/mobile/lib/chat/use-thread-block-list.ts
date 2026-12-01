@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
+import { withoutDeletedRows } from "@repo/chat-core/deleted";
 import { blockIdsWithFloor } from "@repo/chat-core/first-chunk";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
@@ -21,7 +22,11 @@ export interface ThreadBlockList {
   blockList: BlockedUserIds;
   /** What every row and quote in the thread is classified against. */
   blockState: BlockState;
-  /** The thread after the list: rendered rows, and how many are held. */
+  /**
+   * The thread after the list: rendered rows, and how many are held. Deleted
+   * messages are left out of the rows (`withoutDeletedRows`), except a thread
+   * parent whose replies are still there to read.
+   */
   thread: BlockedThread;
 }
 
@@ -104,5 +109,13 @@ export function useThreadBlockList(
     if (step.reread) retry();
   }, [contradicted, isReady, retry]);
 
-  return { blockList, blockState, thread };
+  // What the conversation draws. Deleted messages leave it (Paul,
+  // 2026-12-01); the clearances above are recorded over every classified row,
+  // so a message's clearance does not hinge on whether it is drawn.
+  const drawn = useMemo<BlockedThread>(() => {
+    const rows = withoutDeletedRows(thread.rows);
+    return rows === thread.rows ? thread : { ...thread, rows };
+  }, [thread]);
+
+  return { blockList, blockState, thread: drawn };
 }

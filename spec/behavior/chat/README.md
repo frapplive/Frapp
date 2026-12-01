@@ -845,6 +845,12 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
 - Edit, delete, pin and unpin all authorize through the same channel-access lookup as reads: a message whose channel does not resolve within the caller's active chapter returns 404, and sender ownership alone is never sufficient (a member removed from a chapter must not keep editing their history there).
 - Deleted messages are soft-deleted: content is replaced with "[message deleted]", `is_deleted = true`.
   Attachments for deleted messages are removed from Storage.
+  - **A deleted message leaves the conversation** (Paul, 2026-12-01): neither client draws a row for it in a channel, a DM or a message thread, so the messages either side read as if it was never sent, and one sender's run joins up again across it.
+    Two places still say it was deleted, because each would otherwise point at nothing: a reply's quote of it reads "[message deleted]" (and does not jump, since there is no row to jump to), and a message-thread parent with a reply left to read (`thread.last_reply` not null) stays as the placeholder carrying its thread card, the only way into those replies.
+    One rule for both clients: `drawnInConversation` and `withoutDeletedRows` in `packages/chat-core/src/deleted.ts`, applied where each client's thread hook hands out its rows (`use-thread-block-list.ts`) and to a message thread's replies.
+    A deleted message is not pinned anywhere: the Pinned lists leave it out, and `GET /v1/channels/:id/pins` and the pin cap skip it.
+    A jump to one (a Saved row, a link) says "That message was deleted." on web.
+    Search, the channel's last line and unread counts already skipped deleted messages.
   - **What a delete removes** (#1575): the text (`content`), the card's data (`payload`: an event's name, times and place, a poll's question and options, a task's fields, for every card kind), `metadata` (except an imported row's `discord_import_id`, which its import purge selects on;
     an imported row's `payload` is its Discord archive sidecar, not a card, and keeps only `source` and `author_username`, the handle the import backfills read), any flag, any Activity link indexed from the text, and the attachments' bytes (below).
     The row stays as a tombstone with its id, `kind`, sender, time, pin and thread counts, so it draws in place.

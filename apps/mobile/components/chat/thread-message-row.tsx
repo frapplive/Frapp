@@ -1,4 +1,5 @@
 import { messageFlagView } from "@repo/chat-core/flags";
+import { drawnInConversation } from "@repo/chat-core/deleted";
 import { readRolePickerPayload } from "@repo/chat-core/role-pickers";
 import { useMemo, type ReactNode } from "react";
 import type { ChatMessage } from "@repo/chat-core/types";
@@ -255,9 +256,11 @@ function ThreadMessageRowBody({
     ? () => onOpenActions(cached)
     : undefined;
 
-  const onJumpToParent = quotedParent
-    ? () => onJumpToMessage(quotedParent.id)
-    : undefined;
+  // A deleted parent is quoted but not drawn, so there is no row to jump to.
+  const onJumpToParent =
+    quotedParent && drawnInConversation(quotedParent)
+      ? () => onJumpToMessage(quotedParent.id)
+      : undefined;
 
   // An audit entry is a line, not a post: no author line, no card frame
   // (components.md §11 § Audit lines). Audit rows never reply.
