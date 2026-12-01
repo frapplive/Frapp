@@ -47,9 +47,10 @@ if (typeof window !== "undefined") {
   }
 }
 
-// The Holiday season's flair (#6149) reads the chapter's season switch; off in
-// every spec unless one turns it on (`holiday-flair.spec.tsx` does).
+// The Holiday season's flair (#6149) and Hanukkah's menorah (#6521) read the
+// chapter's season switch; off in every spec unless one turns it on.
 vi.mock("@/components/chat/holiday-flair", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/chat/holiday-flair")>()),
   useHolidayFlairOn: vi.fn(() => false),
+  useHanukkahCandlesOn: vi.fn((): number | null => null),
 }));

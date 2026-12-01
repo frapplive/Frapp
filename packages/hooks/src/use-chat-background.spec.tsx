@@ -333,6 +333,25 @@ describe("the Holiday season", () => {
     await waitFor(() => expect(result.current.data?.background).toBe("plain"));
   });
 
+  it("draws it as Hanukkah's blue and silver on Hanukkah's dates (#6521)", async () => {
+    const { result } = readOn("2026-12-10T12:00:00", plainDefault);
+    await waitFor(() => expect(result.current.data?.paint).toBe("hanukkah"));
+    expect(result.current.data?.background).toBe("holiday");
+  });
+
+  it("draws evergreen Holiday after Hanukkah (Dec 13 to 26)", async () => {
+    const { result } = readOn("2026-12-20T12:00:00", plainDefault);
+    await waitFor(() => expect(result.current.data?.paint).toBe("holiday"));
+  });
+
+  it("draws Plain on Hanukkah where the chapter turned the season off", async () => {
+    const { result } = readOn("2026-12-10T12:00:00", {
+      ...plainDefault,
+      holiday_season: false,
+    });
+    await waitFor(() => expect(result.current.data?.paint).toBe("plain"));
+  });
+
   function setup() {
     const queryClient = createTestQueryClient();
     const key = chatBackgroundKeys.detail("chapter-1", "default");

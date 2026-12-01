@@ -5,6 +5,7 @@ import {
   CHAT_BACKGROUND_PHOTO_NOTE,
   chatBackgroundDefaultLabel,
   type ChatBackgroundKey,
+  type ChatBackgroundPaintKey,
 } from "@repo/validation";
 import {
   CHAT_BACKGROUND_PAINTS,
@@ -51,7 +52,7 @@ export function ChatBackgroundSwatches({
   value: ChatBackgroundKey | null | undefined;
   allowInherit: boolean;
   /** What "Chapter default" would draw. A photo default previews as plain. */
-  inheritPreview?: ChatBackgroundKey;
+  inheritPreview?: ChatBackgroundPaintKey;
   disabled?: boolean;
   onPick: (pick: ChatBackgroundSwatchPick) => void;
 }) {
@@ -63,7 +64,7 @@ export function ChatBackgroundSwatches({
   const swatch = (
     key: ChatBackgroundSwatchPick,
     label: string,
-    paint: ChatBackgroundKey,
+    paint: ChatBackgroundPaintKey,
   ) => {
     const selected = value === key;
     return (
