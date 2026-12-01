@@ -69,6 +69,10 @@ These cause most of the iterations, so they come first.
     beside chat (11-12), overlay side cards (11-19), message previews on chat home's channel rows (11-07),
     a switcher over a list or a boxed switch for a page's views (11-24, § 2), and every board the
     reference manifest lists as not exported (11-28 to 11-30).
+    *Open with Paul (2026-12-01, audit of Stage 0, #6440): the boxed switch for a page's views is the
+    one item here in question, because the picked boards draw one (R2Month, R15Required, R9bRecord);
+    see § 2. Build nothing on either until it is recorded on #6445. A switcher over a list is still
+    banned.*
 11. **One screen at a time in a concept round.** Never start the next screen while Paul reviews the
     current one. (11-28)
 12. **Mobbin first.** Before drawing, study how apps people already use handle the screen and its flow,
@@ -102,6 +106,11 @@ These cause most of the iterations, so they come first.
   the sweep of the switches already on screen is #5947. **lint** rejects the segmented control in a page
   or screen header; one drawn over a list in the body is the same defect, caught in review.
   (11-24, #5943)
+  *Open with Paul (2026-12-01, audit of Stage 0, #6440): the boards he picked on 11-28 to 11-30 draw a
+  page's views as a rounded switch (R2Month and R15Required: Schedule, Month, Tasks in the header and
+  Mine, Whole chapter under it; R9bRecord: About, Points, Hours), and brief #6445 lists a "View switch"
+  component; whether a page's views are a rounded switch or plain words is on a decision card. Build
+  nothing on either until it is recorded on #6445. A switcher over a list is still banned.*
 - **One create button, one look, everywhere.** Every "New …" action is the same shared component with
   the same icon, style and wording pattern ("New event", "New minutes", "New task"), on web and phone.
   A filled pill on one page and an outlined button on the next is a defect. On web it is
@@ -420,6 +429,10 @@ the plan and the screens still to migrate are #5739. A site not yet migrated is 
   Alumni, All / Unread) is a view, not a filter, and its views are the plain labels beside the title
   (§ 2), `ViewLabels` on both apps. *Changed 11-24 by Paul: until then this read "a segmented view switch"; the boxed switch is no
   longer a way to change views.*
+  *Open with Paul (2026-12-01, audit of Stage 0, #6440): the picked boards draw these views as a rounded
+  switch (R9bRecord: Actives, Alumni; R2Month and R15Required: Schedule, Month, Tasks and Mine, Whole
+  chapter), and brief #6445 lists a "View switch" component; see § 2. Build nothing on either until it
+  is recorded on #6445.*
 - **Creating and editing:** a borderless title plus property rows (§ 2), on the record itself when
   editing, saved per row. **Phone commit is the floating glass action bar** from task approval
   (`TaskActionBar`; Paul, 11-20: "i like the one for the task approval a lot and how it has options

@@ -193,7 +193,7 @@ Paul, 2026-11-19, after page actions sat on their own row on some pages and in t
 
 | Check | Fails when |
 | --- | --- |
-| P8.1 | A page's actions (search, filters, export, create) or its views sit on a row of their own under the header rather than in the page header, unless the control needs the page's full width. Views are plain words beside the title (2026-11-24). |
+| P8.1 | A page's actions (search, filters, export, create) or its views sit on a row of their own under the header rather than in the page header, unless the control needs the page's full width. Views are plain words beside the title (2026-11-24). *Open with Paul (2026-12-01, audit of Stage 0, #6440): the picked boards draw a page's views as a rounded switch (R2Month, R15Required, R9bRecord) and brief #6445 lists a "View switch" component; whether views are a rounded switch or plain words is on a decision card ([`rulebook.md`](rulebook.md) § 2). R2Month also draws Mine, Whole chapter on the row under the header, so where a second set of views sits is part of the same question. Build nothing on either until it is recorded on #6445.* |
 | P8.2 | A create action is drawn by hand instead of the shared create control, or two pages word it differently ("Add event", "+ Create task"). |
 | P8.3 | The same kind of row, form, record page or picker is laid out differently on two screens (a different order, a different menu, a card on one and a row on the other). |
 | P8.4 | A fix for a pattern landed on the screen it was reported on while sibling screens with the same pattern were neither fixed nor filed (principle 32). |
