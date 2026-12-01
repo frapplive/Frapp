@@ -1,5 +1,223 @@
 # The new Frapp's components
 
-The components every new screen is composed from, on web (`apps/web/frapp/ui/`) and the phone (`apps/mobile/frapp/ui/`).
+The components every new screen is composed from, on web and the phone.
 The code holds each component's props, sizes and states; this page holds what each one is for and the rules for using it.
 The tokens they draw with are in [`tokens.md`](tokens.md).
+Built in Stage 1 of the UI cutover ([#6445](https://github.com/frapplive/Frapp/issues/6445) web, [#6446](https://github.com/frapplive/Frapp/issues/6446) phone, epic [#6440](https://github.com/frapplive/Frapp/issues/6440)).
+The legacy UI's components are in [`components.md`](components.md) and bind legacy code only, until the cutover's sweep deletes both ([#6461](https://github.com/frapplive/Frapp/issues/6461)); the new tree may not import them ([`../cutover.md` § The fence](../cutover.md#the-fence)).
+
+## Where they live
+
+| | |
+| --- | --- |
+| The components | `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/` |
+| The words a component shows | `packages/validation/src/component-words.ts`, read by both apps as `@repo/validation` |
+| Every component in every state | The gallery, at `/x/gallery` on both apps, behind the preview switch ([`../cutover.md` § The preview switch](../cutover.md#the-preview-switch)) |
+| The values | [`tokens.md`](tokens.md) says where |
+
+## Rules
+
+1. **A screen is composed, never styled.**
+   A screen places these components and hands them content.
+   It never paints a surface, an edge or a state itself (P8).
+2. **One component per job.**
+   The headings below are the whole set.
+   A job none of them does gets a new component here, on both apps, in the PR that needs it, never a one-off inside a screen.
+3. **The same on both apps.**
+   One name, and the same variants, states, words and order (P6).
+   A phone form of a component (a sheet where web has a popover, a long press where web has a right click) is the same component, not a second design.
+4. **Words are named, not typed.**
+   A word a component shows itself comes from `component-words.ts`.
+   Everything else is passed in by the screen, which gives a thing its own word where it has a better one (a status reads Here or Approved, not Done).
+5. **Solid floats, glass is chrome.**
+   A menu, a popover, a picker, a dialog, a hover word and a toast are solid floating layers.
+   Only `Glass` draws glass and only `Wash` draws the wash (principle 24).
+6. **Every state is drawn.**
+   Rest, under the pointer, pressed, focused, disabled, pending, and every state the data can be in.
+   The gallery shows each one.
+   A state no board draws is designed from the tokens and named in the PR that adds it.
+7. **Everything is reachable.**
+   Every control can be reached by keyboard and shows its focus.
+   A floating layer holds focus while it is open and gives it back when it closes, and Escape closes the top one (P7).
+
+## The window
+
+### Window
+
+The app's one frame: the ground, the wash, the space around the edges and the gaps between panes (principle 23).
+It carries the chapter's palette, and every floating layer opens inside it, so a menu or a dialog is drawn in the chapter's colour too.
+
+### Pane
+
+Anything that is read sits on a pane.
+A pane is solid and casts no shadow: it floats by the gap around it and its line.
+Its narrow width is the page beside chat.
+
+### Glass
+
+Chrome only: the sidebar, bars, headers, the phone's tab bar.
+Never under something that is read, and never inside content.
+Where nothing can blur, or the person asked their device for less transparency, it is near solid.
+
+### Wash
+
+The field of colour at the top of the window, behind the glass.
+One per window, and no other component draws it.
+
+### PaneHeader
+
+A page's header, in one order: back or the title, the views, search, filter, the "..." menu, the one main action, close.
+A page's actions live here and never on a row of their own under it (P8.1).
+In a narrow pane the title keeps its room and the actions fold first, search and filter to symbols before anything else gives way.
+
+### SectionHeader
+
+The small, muted, sentence-case title over a group, with its count and at most one action, drawn as a link in the chapter's colour.
+A section that folds shows a chevron after its name.
+
+## Actions
+
+### Button
+
+- **Main** is the white button, and a surface has one (P3.3). It names the thing: "Create event", never "Create".
+- **Quiet** is every other action.
+- **Danger** is only the confirming press inside a dialog. A destructive entry anywhere else is a menu row.
+- A button is sized to its words, never stretched across a page (principle 12).
+- **Pending** dims the button where it is. No spinner, and nothing moves (P4.2).
+- **A main action that can't be done yet is greyed, not hidden** (principle 13): it stays focusable, a press does nothing, and it gives its reason ("Add a title first") under the pointer on web, on a tap on the phone, and to a screen reader.
+
+### IconButton
+
+A button that is only a symbol, for the symbols people already know (principle 18).
+It always has a label: the name a screen reader says and, on web, the word shown under the pointer.
+
+### NewButton
+
+The one create control: the main button, worded "New" and the thing.
+Every page that creates something uses it, so no two pages word or draw creating differently (P8.2).
+
+### FilterButton
+
+The one Filter control for a list.
+It shows how many filters are on and opens its filters in a `Popover`.
+
+### HoverWord
+
+The word behind a symbol: one or two lines on a solid floating layer.
+On web it shows under the pointer and on keyboard focus; on the phone, on a tap.
+
+## Lists
+
+### Row
+
+`Group` and `Row`: the compact list row, with a lead, a title, one meta line and a trailing slot (principle 16).
+- The whole row opens its thing. It keeps at most the one action done most, in the trailing slot (principle 1).
+- Unread is bold and white, read is grey.
+- The title and the meta line each stay on one line and truncate.
+- A row is never wrapped in a card (P3.6); a `Group` is the edge around a set of rows.
+
+### Face
+
+Who or what a row is about.
+A circle is a person; a rounded square is a thing or a place.
+It draws a photo, else the person's initials on their own tint, else a thing's symbol.
+With neither a name nor a picture it draws the bare shape, never a made-up identity (P2.4).
+
+### StatusSymbol
+
+Status is a symbol, and its word shows under the pointer, on focus or on a tap (principle 7).
+There are five statuses on four symbols: late and waiting share the yellow clock and are told apart by the word.
+Never a text pill for a status, and the same status is the same symbol on both apps (P6.2).
+
+### Chip
+
+A small labelled fact.
+A chip that states something is squared; one the person picked and can remove is a pill with an X.
+The chapter's colour marks a chip that is on.
+`EventDot` is the dot in an event type's colour.
+
+## Choosing
+
+### ViewSwitch
+
+A page's views (Schedule, Month, Tasks), in the page's header and nowhere else.
+The current view sits on the held grey, never the chapter's colour.
+A page with one view draws none, and nothing sits over a list to change what it lists (Paul, 2026-12-01, [#6445](https://github.com/frapplive/Frapp/issues/6445#issuecomment-7301924377)).
+
+### Tabs
+
+Sections inside one page, across its body.
+Tabs change which part of a thing you are looking at; a different list or a different way of seeing the page is a `ViewSwitch`.
+
+### Choice
+
+Two to four short choices that stay visible in a form or a row (attendance: Here, Late, Excused).
+Every choice is named, so no control's result is a guess (principle 17).
+It never changes a page's view.
+
+### Menu
+
+`Menu` and `ContextMenu` draw one list of entries, so a right click on web and a long press on the phone open the same menu as the "..." button (P7.4).
+- Short: common entries first, a symbol on every row, rare ones last (principle 15).
+- A destructive entry is red, last, and under a line.
+- Right click and long press are shortcuts, never the only way to an action.
+
+### Picker
+
+Picks one value.
+It shows the current value, opens a list with a check on it, and adds a search line once the list is long.
+No Save, no Cancel and no title: the pick is the commit.
+
+### Popover
+
+A solid panel under the button that opened it, for a quick list or a filter.
+Escape or a click outside closes it.
+It is not a place for a record or a form.
+
+### Dialog
+
+Centred, for a short question: rename, confirm, discard.
+A record, a long form or anything that scrolls is a pane or a page, not a dialog.
+Its buttons are compact and on the right, and it opens on the first thing to do, not a paragraph (P1.5).
+
+## Forms
+
+### Field
+
+`Field` gives a control its label and its error; `TextField`, `TextArea`, `SearchField`, `DateField` and `TimeField` are the controls.
+- An error shows on leaving the field or on submit, never while typing (P4.5).
+- No helper line under a control whose label already says it (P1.2).
+- A date or a time is picked, never typed into a native input, and reads in full words (P7.6, principle 9).
+
+### UnsavedGuard
+
+`useUnsavedGuard` and `DraftRestored`: never lose someone's work (principle 21).
+Leaving keeps the draft, and the form says so when it opens with one.
+Cancel and the X ask first, and only when something would be lost.
+
+## States
+
+### EmptyLine
+
+One muted line where the rows would be, with at most one link after it.
+A search or a filter that matched nothing, and a list with nothing yet, are both this line and never a card (P1.3).
+
+### ErrorCard
+
+The only state that is a card.
+It says what happened and what to do in plain words, with one way to try again (P2.3).
+A part that failed to load never reads as empty.
+
+### Skeleton
+
+Loading draws the shape of what is loading: the same groups and row heights (P4.3).
+It is still, with no shimmer, and nothing jumps when the content lands.
+
+### Toast
+
+For something that has left the screen ("Deleted"), with at most one action, usually Undo.
+A change that can show where it happened shows there, not in a toast (P4.7).
+
+## Not built yet
+
+A switch, a checkbox and a radio are drawn on the boards and belong to the first screen family that needs one.
