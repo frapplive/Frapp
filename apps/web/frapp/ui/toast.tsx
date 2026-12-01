@@ -1,0 +1,92 @@
+"use client";
+
+import * as RadixToast from "@radix-ui/react-toast";
+import { useSyncExternalStore } from "react";
+import { cn } from "./cn";
+import { FOCUS_CLASS } from "./focus";
+
+/**
+ * A toast: one solid floating line at the bottom of the window, for
+ * something that has just left the screen ("Deleted", "Moved to Minutes"),
+ * with at most one action, usually Undo.
+ *
+ * It is never the only sign of a success the screen itself could show
+ * (P4.7), never an error that needs reading (that is the error card, in
+ * place), and never a stack: a new one replaces the one showing. It leaves
+ * on its own after five seconds and waits while it is hovered or focused.
+ */
+export type ToastMessage = {
+  /** What happened, in a few words. No full stop needed for one word. */
+  line: string;
+  /** The one action it offers, and what pressing it does. */
+  action?: { label: string; onAction: () => void };
+};
+
+type Shown = ToastMessage & { id: number };
+
+let current: Shown | null = null;
+let nextId = 1;
+const listeners = new Set<() => void>();
+
+function publish(next: Shown | null) {
+  current = next;
+  for (const listener of listeners) listener();
+}
+
+/** Shows a toast from anywhere in the new tree. */
+export function toast(message: ToastMessage): void {
+  publish({ ...message, id: nextId++ });
+}
+
+/** Takes the showing toast down (a test, or the thing it was about is back). */
+export function dismissToast(): void {
+  publish(null);
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+const TOAST_DURATION_MS = 5000;
+
+/** Mounted once, by the Window. */
+export function Toaster() {
+  const shown = useSyncExternalStore(
+    subscribe,
+    () => current,
+    () => null,
+  );
+  return (
+    <RadixToast.Provider duration={TOAST_DURATION_MS} swipeDirection="down">
+      {shown ? (
+        <RadixToast.Root
+          key={shown.id}
+          onOpenChange={(open) => {
+            if (!open && current?.id === shown.id) publish(null);
+          }}
+          className="fr:pointer-events-auto fr:flex fr:max-w-toast fr:items-center fr:gap-4 fr:rounded-group fr:border fr:border-line-strong fr:bg-float fr:py-2.5 fr:pr-3 fr:pl-4 fr:font-sans fr:text-label fr:font-medium fr:text-text fr:shadow-float fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none"
+        >
+          <RadixToast.Description className="fr:min-w-0 fr:flex-1">
+            {shown.line}
+          </RadixToast.Description>
+          {shown.action ? (
+            <RadixToast.Action
+              altText={shown.action.label}
+              onClick={shown.action.onAction}
+              className={cn(
+                "fr:shrink-0 fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:px-1 fr:font-semibold fr:text-accent-text fr:hover:underline",
+                FOCUS_CLASS,
+              )}
+            >
+              {shown.action.label}
+            </RadixToast.Action>
+          ) : null}
+        </RadixToast.Root>
+      ) : null}
+      <RadixToast.Viewport className="fr:pointer-events-none fr:fixed fr:inset-x-0 fr:bottom-6 fr:z-toast fr:m-0 fr:flex fr:list-none fr:justify-center fr:p-0 fr:outline-none" />
+    </RadixToast.Provider>
+  );
+}

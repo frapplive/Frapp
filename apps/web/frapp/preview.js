@@ -25,8 +25,12 @@ export const NEW_FRAPP_PREFIX = "/x";
 /**
  * The real URLs the new app serves so far, each with everything under it.
  * A route joins this list in the PR that builds its page under `app/(frapp)/x/`.
+ *
+ * `/gallery` is the new tree's component gallery (Stage 1, #6445). Today's
+ * app has no page there, so the address answers only with the switch on:
+ * preview only, with no sidebar row leading to it.
  */
-export const NEW_FRAPP_ROUTES = Object.freeze(["/messages"]);
+export const NEW_FRAPP_ROUTES = Object.freeze(["/messages", "/gallery"]);
 
 /**
  * Addresses that name something only today's page can open (a conversation,

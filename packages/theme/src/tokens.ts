@@ -327,6 +327,8 @@ export const size = {
   toast: 360,
   /** A text area before it grows. */
   fieldArea: 96,
+  /** The tallest a picker's list grows before it scrolls: eight rows. */
+  pickerList: 288,
   /** The button around a status symbol. */
   statusButton: 28,
 } as const;

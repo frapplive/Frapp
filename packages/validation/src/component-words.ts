@@ -109,3 +109,18 @@ export function faceInitials(name: string | null | undefined): string {
     word ? (Array.from(word)[0] ?? "").toUpperCase() : "";
   return `${letter(first)}${letter(last)}`;
 }
+
+/** The close of a page's header, named for its page: "Close Calendar". */
+export function closeLabel(title: string): string {
+  return `${CONTROL_WORDS.close} ${title}`;
+}
+
+/** The "..." of a page's header or a row, named for its thing: "More for Calendar". */
+export function moreLabel(title: string): string {
+  return `${CONTROL_WORDS.more} for ${title}`;
+}
+
+/** The back of a page's header, named for where it goes: "Back to Calendar". */
+export function backLabel(to: string): string {
+  return `${CONTROL_WORDS.back} to ${to}`;
+}

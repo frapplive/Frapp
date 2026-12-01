@@ -2,9 +2,10 @@
 
 import * as RadixContext from "@radix-ui/react-context-menu";
 import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
-import { Check } from "lucide-react";
+import { Check, Ellipsis } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
+import { IconButton } from "./icon-button";
 import { useLayerHost } from "./layer-host";
 import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "./popover";
 
@@ -184,5 +185,34 @@ export function ContextMenu({
         </RadixContext.Content>
       </RadixContext.Portal>
     </RadixContext.Root>
+  );
+}
+
+/**
+ * The "..." of a row or a header, with its menu: the visible way in to the
+ * list a right click also opens. This file is the only one that draws it
+ * (lint, `moreMenu`). An empty list draws nothing.
+ */
+export function MoreMenu({
+  label,
+  entries,
+  size = "base",
+}: {
+  /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
+  label: string;
+  entries: readonly MenuEntry[];
+  size?: "base" | "small";
+}) {
+  if (entries.length === 0) return null;
+  return (
+    <Menu
+      label={label}
+      entries={entries}
+      trigger={
+        <IconButton label={label} size={size}>
+          <Ellipsis aria-hidden="true" />
+        </IconButton>
+      }
+    />
   );
 }
