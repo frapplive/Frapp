@@ -66,7 +66,7 @@ rewritten or deleted as the stages land.
 | 3 Families | Calendar with events, tasks and attendance; meetings; Resources; Directory and Profile; Frapp Intelligence; Settings; Recruitment; then the screens no board draws, after one sheet Paul looks at | Paul walks the app with the switch on |
 | B0 Backend | The additive API changes the picks need | Tests and the shipped-builds contract check |
 | 4 Onboarding | The house of rooms, every flow, the emails | Every flow plays end to end on staging |
-| 5 Flip, sweep | One flip PR with redirects, then deleting every legacy file, the Signet name and every removed feature | Paul's go on a decision card |
+| 5 Flip, sweep | One flip PR with redirects, then the sweep PR that deletes every legacy file, the Signet name and every removed feature ([the sequence](../../../spec/ui/cutover.md#how-the-flip-moves-routes)) | Paul's go on a decision card |
 
 The epic is the only status record: no status files, no tables in docs. A brief is done when its
 sub-issue's checkboxes are ticked in the issue and the issue is closed by its merged PR; a stage is done
@@ -75,8 +75,11 @@ when every sub-issue in it is closed and its gate line is true. Read the epic's 
 
 ## Cutover deletes what it replaces
 
-When the new tree takes over a screen at the flip, the legacy screen, its components, its tokens and
-its spec go in the sweep that follows; nothing keeps two live implementations of one job past it.
+When the new tree takes over at the flip, everything legacy goes: a screen's route in the flip PR
+itself, and its components, tokens and spec in the sweep PR right after. Which PR removes what, and
+the order the preview table is dropped in, is
+[`spec/ui/cutover.md` § How the flip moves routes](../../../spec/ui/cutover.md#how-the-flip-moves-routes),
+the one place that sequence is written; nothing keeps two live implementations of one job past it.
 Outside the cutover the same holds for any rebuild: delete the superseded code in the same change,
 unless a flag mid-rollout or a documented migration window is the stated reason to keep both. Confirm
 real consumers before extending anything, and keep one token set per tree: no second spelling of a value

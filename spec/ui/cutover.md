@@ -164,14 +164,59 @@ where a device can't run. Running Expo web leaves two generated files that break
 
 ## How the flip moves routes
 
-The flip is one PR, at Stage 5, once every screen is in the new tree:
+Stage 5 is two PRs and then one migration, once every screen is in the new tree: the flip PR moves
+everyone over, and the sweep PR right after it deletes everything legacy (the epic: "one flip PR
+moves everyone over; the next PR deletes everything legacy"). Two PRs keep the flip small enough to
+review and to revert. This section owns the sequence; the `ui-cutover` skill links here.
+
+*Corrected 2026-12-01 (audit of Stage 0, #6440): this section first described one PR that also
+deleted every legacy component and the Signet theme, and a migration that dropped only the table.*
+
+### The flip PR
+
+On Paul's go. Everything that decides which app a member gets changes here, and nothing else:
 
 1. Each route moves out from under `x/`: web `app/(frapp)/x/<route>` to `app/(frapp)/<route>`, phone
    `app/(app)/(frapp)/x/<route>` to `app/(app)/<route>` or its tab.
-2. The legacy route it replaces is deleted in the same PR, with every legacy component and the Signet
-   theme nothing imports any more.
-3. The rewrites and redirects in `apps/web/frapp/preview.js`, the cookie, the switch rows, the launch
-   redirect, the `x/` gates and this page's switch section go.
-4. A forward migration drops `public.new_frapp_preview`
-   (`docs/ops/database/migrations/20261201024318_new_frapp_preview.md`).
-5. The flip PR writes the What's new line; nothing behind the switch does before it.
+2. The legacy route file at each of those addresses goes in this PR, because two pages can't answer
+   one address: on web the legacy page under `app/` with its own `layout.tsx` and `loading.tsx`, on
+   the phone the screen file the new one takes the place of. Only the route files go; the components
+   they drew wait for the sweep. A legacy address whose job now lives at another address gets a
+   redirect to it. A legacy screen the new app has no page for loses its route here as well, so no
+   member is left on the legacy shell: the epic names Dues, deleted at the flip and rebuilt in the
+   new look when dues returns after the beta.
+3. The preview machinery goes, since it would now misroute everyone: the rewrites and redirects in
+   `apps/web/frapp/preview.js` and their use in `next.config.js`, the `frapp_new` cookie, the `x/`
+   gates (web's `PreviewGate`, the phone's `x/_layout.tsx`), the switch rows on both apps, the
+   phone's launch redirect, both apps' read of the switch, and this page's switch section.
+4. The flip PR writes the What's new line; nothing behind the switch does before it.
+
+The flip PR leaves the API route and the table alone: phone builds already installed still read
+`GET /v1/users/me/new-frapp` at launch.
+
+### The sweep PR
+
+The next PR, opened once the flip is merged and staging serves the new app to everyone:
+
+5. Every legacy file nothing routes to any more: the legacy components, hooks and `lib/` modules on
+   both apps, the Signet theme and its tokens in `@repo/theme`, the legacy specs, the Signet name in
+   code, and the features the cutover removes (the epic names Groups: its screens and API here, its
+   tables after that API is live, by the rule in step 7).
+6. The API stops reading `public.new_frapp_preview`: `GET` and `PUT /v1/users/me/new-frapp` and what
+   is behind them are removed. `npm run check:api-breaking:shipped` decides whether a phone build
+   still installed needs the `GET` kept for now; if it does, the route stays and answers
+   `{ allowed: false, on: false }` without touching the table.
+
+### Dropping the table
+
+7. Last, in its own PR, after the sweep's API is live on staging and production: a forward migration
+   drops trigger `users_drop_new_frapp_preview` on `public.users`, then function
+   `public.new_frapp_preview_drop_for_deleted_user()`, then table `public.new_frapp_preview`, in that
+   order (the SQL is under Rollback in
+   [`20261201024318_new_frapp_preview.md`](../../docs/ops/database/migrations/20261201024318_new_frapp_preview.md)).
+   Dropping only the table succeeds and leaves the trigger on `users`: its function deletes from the
+   table, so the next account deletion (`anonymize_user` sets `deleted_at`) fails with
+   `relation "public.new_frapp_preview" does not exist`. It is its own PR because a merge to `main`
+   applies migrations before it deploys the API
+   ([`promotion.md` § How migrations reach each environment](../../docs/ops/database/promotion.md#how-migrations-reach-each-environment)),
+   and the API before the sweep reads the table on every `GET`, which answers 500 without it.
