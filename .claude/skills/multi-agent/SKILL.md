@@ -17,8 +17,8 @@ what effort an agent really runs at, and the mechanics that bite.
 ## Cost
 
 - **`/diff-review` is the review gate.** A branch's first review runs through the saved workflow
-  `frapp-review`, whose shape is fixed in code. Another review on top of it is your call; weigh it
-  against what the gate already covered.
+  `frapp-review`, whose shape is fixed in code; the one thing a caller sets is its agents' model
+  (below). Another review on top of it is your call; weigh it against what the gate already covered.
 - **An agent pays for its own context.** One agent can cover several angles, files or claims, and
   splitting pays when each piece needs its own heavy context or the pieces can run in parallel.
 - **Every launch re-reads.** A subagent starts cold, so a check you can do with a few tool calls is
@@ -47,6 +47,12 @@ from the `"effort"` field in subagent transcripts:
   (2026-09-30), `diff-finder` ran at `high` and `claim-verifier` at `medium`. Built-in types
   (`general-purpose`, `Explore`) always inherit; a workflow with explicit `effort` is the way to run
   them at another level.
+- **Model is set apart from effort.** A workflow `agent()` without `model` runs on the session's
+  model, and `diff-finder` and `claim-verifier` say `model: inherit`, so a review launched from a
+  chat on Fable ran on Fable. `frapp-review` takes an optional `model` in its args and passes it to
+  every `agent()` call, leaving the efforts above as they are; when the chat runs on Fable, pass
+  `model: 'opus'` ([`diff-review` § 2](../diff-review/SKILL.md#2-workflow-round); Paul, 2026-11-30
+  and 2026-12-01). Not yet read from a transcript: the `"model"` a pinned run reports.
 - **Choosing a session's level.** Anthropic's guidance for Opus 5.5 (the Claude API skill bundled
   with Claude Code 2.1.285, § Migrating to Claude Opus 5.5 → Choosing an effort level, read
   2026-09-30): the default `medium` matched or beat Opus 5 at `high` on agentic coding in
