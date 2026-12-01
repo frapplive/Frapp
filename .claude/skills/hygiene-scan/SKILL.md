@@ -89,8 +89,8 @@ Spend about the first quarter of the run here.
 
 `AGENTS.md` § Tech debt protocol, § Spec vs code, § Documentation discipline;
 [`spec/engineering.md`](../../../spec/engineering.md) § Changing existing code and the rule sections
-after it (a checklist); [`signet-cutover`](../signet-cutover/SKILL.md) (in `apps/web`, a legacy class
-or live `dark:` variant is a defect now); the slice's app skill,
+after it (a checklist); [`ui-cutover`](../ui-cutover/SKILL.md) (legacy UI is frozen to bug fixes
+during the cutover, and the new tree may not import it); the slice's app skill,
 [`api-development`](../api-development/SKILL.md) or [`ui-development`](../ui-development/SKILL.md),
 plus [`realtime-resilience`](../realtime-resilience/SKILL.md) when the slice touches
 `packages/chat-core` or a realtime subscription;
@@ -112,8 +112,8 @@ weeks took a Wednesday a month.
 | --- | --- | --- |
 | 0 | `apps/api/src/domain`, `apps/api/src/application` | `api-development` |
 | 1 | `apps/api/src/interface`, `apps/api/src/infrastructure`, `apps/api/src/modules`, `apps/api/src/config`, the `apps/api/src/*.ts` bootstrap files, `apps/api/test`, `packages/api-sdk` (hand-written code only), `packages/validation`; `supabase/` is read for context and is flag-only | `api-development` |
-| 2 | `apps/web`, `packages/theme`, `packages/color`, `packages/chapter-theme`, `packages/brand-assets`, `packages/formatting` | `ui-development`, `signet-cutover` |
-| 3 | `apps/mobile`, `packages/chat-core`, `packages/hooks` | `ui-development`, `signet-cutover`, `realtime-resilience` |
+| 2 | `apps/web`, `packages/theme`, `packages/color`, `packages/chapter-theme`, `packages/brand-assets`, `packages/formatting` | `ui-development`, `ui-cutover` |
+| 3 | `apps/mobile`, `packages/chat-core`, `packages/hooks` | `ui-development`, `ui-cutover`, `realtime-resilience` |
 | 4 | `packages/org-archetypes`, `packages/observability`, `packages/eslint-config`, `packages/typescript-config`, `scripts/`, `apps/landing` (dead code and correctness only), and the gates' own baselines | `testing`, `quality-gates.md` |
 
 The slice bounds the deep read, not the fix: a pattern found there is fixed everywhere it occurs.
@@ -209,7 +209,7 @@ rule.
 - **L3 · Duplication and parallel paths.** jscpd sees textual clones of 50+ tokens, not the same
   logic written twice: look for the repeated parse-and-guard, error translation, interval hook, or
   permission unwrap, and for an old implementation live beside its replacement with no flag or
-  documented window (`signet-cutover` § Cutover deletes what it replaces).
+  documented window (`ui-cutover` § Cutover deletes what it replaces).
 - **L4 · Layering.** `scripts/dependency-cruiser.cjs` is the enforced boundary; the audit skill's
   red flags (domain importing `@nestjs/*` or `@supabase/*`, a service importing a DTO) are the
   intent. Fix toward the enforced rule; when the ideal costs duplication, it's a design question.

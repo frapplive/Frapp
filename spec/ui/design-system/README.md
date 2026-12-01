@@ -30,7 +30,7 @@ complete, so add the row in the same change that adds the file.
 
 | Doc | Owns |
 | --- | --- |
-| [`principles.md`](principles.md) | The eight UI principles every screen is checked against, as yes/no checks |
+| [`principles.md`](../../../.claude/skills/ui-development/principles.md) | Moved 2026-12-01 to the `ui-development` skill: Frapp's UI principles and the P1 to P8 yes/no checks every screen passes ([`principles.md`](principles.md) is a pointer) |
 | [`foundations.md`](foundations.md) | Neutral ladder, semantic colors, type scale, radius map, spacing grid |
 | [`components.md`](components.md) | Buttons, inputs, cards, badges, sheets, tabs, and their variants |
 | [`iconography.md`](iconography.md) | Duotone icon recipe, sizing, usage |
@@ -295,6 +295,6 @@ A UI change is not ready unless it passes:
 7. Responsive/adaptive behavior checks
 8. Copy clarity per [`writing.md`](writing.md) — no placeholder language
 9. De-Google guardrails respected per their Binds column (§2) — behavioral bans on every surface, visual bans on Signet surfaces
-10. Each changed screen passes the checks in [`principles.md`](principles.md), on web and mobile, at its real-scale volumes, or each failed check is filed and named in the PR
+10. Each changed screen passes the checks in [`principles.md`](../../../.claude/skills/ui-development/principles.md), on web and mobile, at its real-scale volumes, or each failed check is filed and named in the PR
 
 Icon standards: [`iconography.md`](iconography.md). Typography roles: [`foundations.md`](foundations.md). Logos, favicons, Open Graph, and asset sync: [`../assets.md`](../assets.md).
