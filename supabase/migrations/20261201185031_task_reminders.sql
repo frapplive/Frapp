@@ -60,7 +60,7 @@ create index if not exists idx_task_reminders_message
   on public.task_reminders (message_id) where message_id is not null;
 
 comment on table public.task_reminders is
-  'One counted reminder (#6485): a member mentioned a task in chat and its assignee was pinged. Written only through record_task_reminder, which holds the one-per-task-per-sender-per-hour limit. See 20261201034840_task_reminders.sql.';
+  'One counted reminder (#6485): a member mentioned a task in chat and its assignee was pinged. Written only through record_task_reminder, which holds the one-per-task-per-sender-per-hour limit. See 20261201185031_task_reminders.sql.';
 
 alter table public.tasks
   add column if not exists reminder_count integer not null default 0;

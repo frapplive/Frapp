@@ -1456,7 +1456,7 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261201034840` (#6485). Records one chat reminder about a task, or
+       * `20261201185031` (#6485). Records one chat reminder about a task, or
        * answers false when it isn't counted: the sender reminded about it
        * within the window already, or this message already counted.
        */
