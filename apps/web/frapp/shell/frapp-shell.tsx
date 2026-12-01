@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   Calendar,
   Ellipsis,
@@ -11,7 +11,15 @@ import {
   Undo2,
   type LucideIcon,
 } from "lucide-react";
-import { NEW_FRAPP_LEAVE_FAILED, useSetNewFrappPreview } from "@repo/hooks";
+import {
+  NEW_FRAPP_LEAVE_FAILED,
+  useCurrentChapter,
+  useSetNewFrappPreview,
+} from "@repo/hooks";
+import {
+  chapterAccentVars,
+  readChapterAccent,
+} from "@repo/chapter-theme/accent-vars";
 import { realPathFor, writeNewFrappCookie } from "../preview.js";
 
 /**
@@ -34,8 +42,13 @@ const ROWS: readonly { label: string; href: string; icon: LucideIcon }[] = [
 
 export function FrappShell({ children }: { children: ReactNode }) {
   const pathname = realPathFor(usePathname());
+  // The chapter's own colour, by role, over the house default the stylesheet
+  // carries. Either key set a stored palette can hold is read (#6444).
+  const accent = readChapterAccent(useCurrentChapter().data?.theme_palette);
   return (
-    <div className="fr:fixed fr:inset-0 fr:flex fr:gap-pane-gap fr:bg-ground fr:p-window-inset fr:font-sans fr:text-body fr:text-text">
+    <div
+      style={accent ? (chapterAccentVars(accent) as CSSProperties) : undefined}
+      className="fr:fixed fr:inset-0 fr:flex fr:gap-pane-gap fr:bg-ground fr:p-window-inset fr:font-sans fr:text-body fr:text-text">
       <nav
         aria-label="Frapp"
         className="fr:flex fr:w-sidebar fr:shrink-0 fr:flex-col fr:gap-1 fr:rounded-pane fr:border fr:border-chrome-glass-edge fr:bg-chrome-glass fr:bg-chrome-glass-sheen fr:p-2.5 fr:backdrop-blur-chrome-glass"

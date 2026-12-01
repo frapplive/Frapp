@@ -306,7 +306,7 @@ test("web new tree: no arbitrary value, raw colour or unknown class", async () =
     [div("fr:bg-red-500"), UNKNOWN],
   ]);
   await expectNone("web", NEW_WEB_FILES[0], [
-    div("fr:bg-pane fr:p-4 fr:text-muted"),
+    div("fr:bg-pane fr:p-4 fr:text-text-muted"),
     // A bracketed variant selects, it doesn't style; a link's anchor isn't a
     // colour, and a route's `[id]` isn't a class.
     'export const A = () => <a href="#add" className="fr:data-[state=open]:bg-held">x</a>;',
@@ -432,7 +432,7 @@ test("web new tree: a class reaches a className only from where lint reads it", 
     'export const A = ({ className, on }: { className?: string; on: boolean }) => <div className={cn("fr:flex", on ? "fr:bg-pane" : undefined, className)} />;',
     'export const A = (props: { className?: string }) => <div className={props.className ?? "fr:flex"} />;',
     // A condition is not a class.
-    'const ROWS = [{ label: "Messages", href: "/messages" }]; export const A = ({ at }: { at: string }) => <>{ROWS.map((row) => <a key={row.href} href={row.href} className={row.href === at ? "fr:text-chapter" : "fr:text-muted"}>{row.label}</a>)}</>;',
+    'const ROWS = [{ label: "Messages", href: "/messages" }]; export const A = ({ at }: { at: string }) => <>{ROWS.map((row) => <a key={row.href} href={row.href} className={row.href === at ? "fr:text-accent-text" : "fr:text-text-muted"}>{row.label}</a>)}</>;',
   ]);
   // Legacy names its constants as it likes.
   assert.deepEqual(
@@ -485,10 +485,11 @@ test("mobile new tree: tokens only", async () => {
     ["export const s = { fontWeight: weight.bold };", TYPE],
     ['export const s = { fontFamily: "Figtree_600SemiBold" };', TYPE],
   ]);
-  // The token sheet is where values are written; legacy keeps its own rules.
+  // No file in the new tree is exempt (the values are in @repo/theme/tokens,
+  // #6444); legacy keeps its own rules.
   const raw =
     'export const s = { color: "white", borderRadius: 12, width: 13, fontWeight: "600", fontFamily: "Figtree_600SemiBold", gap: space(3) + 2 };';
-  assert.deepEqual(await uiHits("mobile", "frapp/theme.ts", raw), []);
+  assert.notDeepEqual(await uiHits("mobile", "frapp/theme.ts", raw), []);
   assert.deepEqual(await uiHits("mobile", MOBILE_FILE, raw), []);
 });
 
