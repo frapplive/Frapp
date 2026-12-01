@@ -1,23 +1,39 @@
 import { strict as assert } from "node:assert";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test, { after } from "node:test";
+import { fileURLToPath } from "node:url";
 
+import { tokens as source } from "../../../packages/theme/src/tokens.ts";
 import { generate } from "../../design-system-page.mjs";
 
 /**
  * Holds `npm run design-system:page` (scripts/design-system-page.mjs, #6448)
- * to what the Design System artifact type can read, so a token added to
- * `packages/theme/src/tokens.ts` can't quietly drop off Paul's design system
- * page, or reach it under a name the page refuses.
+ * to what the Design System artifact type can read, and to the token source:
+ *
+ * - every key of every group `packages/theme/src/tokens.ts` exports is on the
+ *   page, in `tokens.json` or on the motion, glass and wash page, and a group
+ *   the generator has not been taught to place stops the run;
+ * - every token says what it is for in words before it names its variable,
+ *   and every variable it names is one `packages/theme/src/frapp.css` defines;
+ * - the spacing scale reads in number order;
+ * - a run never empties a `project/` folder it did not write.
  *
  * The grammar asserted here is the type's own (`artifact-type/reference/format.md`
  * on the artifact, read 2026-12-01): a token's name, the colour forms it
- * reads, and that every family but `type` shares one namespace. The generator
- * itself stops when it names a CSS variable `frapp.css` doesn't define, so a
- * run that returns has already passed that check.
+ * reads, and that every family but `type` shares one namespace.
+ *
+ * Not held here: that a note describes its token well. A token with no
+ * comment of its own in `tokens.ts` is shown under another's, and the run
+ * warns with its name.
  */
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const cssVars = new Set(
+  [...readFileSync(join(REPO, "packages/theme/src/frapp.css"), "utf8").matchAll(/^\s*(--[\w-]+):/gm)].map((match) => match[1]),
+);
+const kebab = (key) => String(key).replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
 const out = mkdtempSync(join(tmpdir(), "design-system-page-"));
 after(() => rmSync(out, { recursive: true, force: true }));
@@ -58,13 +74,117 @@ test("every token name is one the page accepts, used once", () => {
   for (const style of tokens.type.groups.flatMap((group) => group.styles)) assert.match(style.name, NAME);
 });
 
-test("every token and every type role says what it is for", () => {
+test("every token and every type role says what it is for, then names a variable the stylesheet defines", () => {
   const styles = tokens.type.groups.flatMap((group) => group.styles);
-  assert.equal(styles.length, 11, "the eleven type roles");
   for (const entry of [...flat, ...styles]) {
-    assert.ok(entry.usage?.trim().length > 20, `${entry.name} has no usage note`);
     assert.ok(entry.usage.length <= 1000, `${entry.name}'s usage note is over the page's cap`);
-    assert.match(entry.usage, /Web: `--[\w-]+`\./, `${entry.name} doesn't name its CSS variable`);
+    const [words, ...rest] = entry.usage.split(" Web: ");
+    assert.equal(rest.length, 1, `${entry.name} doesn't name its CSS variable`);
+    // The words before the variable are the note. A run that lost the
+    // comments in tokens.ts would leave this empty and still name a variable.
+    assert.ok(/[A-Za-z]{2}/.test(words) && !words.startsWith("Web:"), `${entry.name} has no note: "${entry.usage}"`);
+    const named = [...entry.usage.matchAll(/`(--[\w-]+)`/g)].map((match) => match[1]);
+    assert.ok(named.length >= 1, `${entry.name} doesn't name its CSS variable`);
+    for (const variable of named) assert.ok(cssVars.has(variable), `${entry.name} names ${variable}, which frapp.css doesn't define`);
+  }
+});
+
+test("every key of every token group is on the page", () => {
+  const names = new Set(flat.map((token) => token.name));
+  const styles = new Set(tokens.type.groups.flatMap((group) => group.styles).map((style) => style.name));
+  const page = read("project/4-motion-glass-wash.md");
+  const has = (name) => assert.ok(names.has(name), `${name} is missing from tokens.json`);
+  const onPage = (cell) => assert.ok(page.includes(`| \`${cell}\` |`), `${cell} is missing from the motion, glass and wash page`);
+  // One line per group the source exports: a new group has no line here, and
+  // the last assertion fails until it has one.
+  const placed = {
+    color: (key) => has(kebab(key)),
+    accent: (key) => has(`accent-${kebab(key)}`),
+    eventTypeColor: (key) => has(`event-${kebab(key)}`),
+    faceTint: (key) => [`face-${Number(key) + 1}`, `on-face-${Number(key) + 1}`].forEach(has),
+    glass: (key) => onPage(`glass.${key}`),
+    wash: (key) => onPage(`wash.${key}`),
+    space: (key) => has(`space-${key}`),
+    size: (key) => has(`size-${kebab(key)}`),
+    radius: (key) => has(`radius-${kebab(key)}`),
+    fontWeight: (key) => has(`weight-${kebab(key)}`),
+    type: (key) => assert.ok(styles.has(kebab(key)), `the ${key} type role is missing`),
+    shadow: (key) => has(`shadow-${kebab(key)}`),
+    layer: (key) => has(`layer-${kebab(key)}`),
+    opacity: (key) => has(`opacity-${kebab(key)}`),
+    motion: (key) => onPage(key),
+    curve: (key) => onPage(key),
+  };
+  for (const [group, value] of Object.entries(source)) {
+    if (group === "fontFamily") {
+      assert.ok(tokens.type.families.sans.includes(value), "the typeface is missing");
+      continue;
+    }
+    assert.ok(placed[group], `this test has no line for the ${group} group`);
+    for (const key of Object.keys(value)) placed[group](key);
+  }
+  // The colours of the glass and the wash are tokens too, beside their rows.
+  for (const name of ["chrome-glass", "chrome-glass-solid", "chrome-glass-edge"]) has(name);
+  source.wash.base.forEach((_, i) => has(`wash-base-${i + 1}`));
+  source.wash.blobs.forEach((_, i) => has(`wash-${i + 1}`));
+});
+
+test("a token group or key the generator has not been taught stops the run", async () => {
+  const elsewhere = mkdtempSync(join(tmpdir(), "design-system-page-unknown-"));
+  try {
+    await assert.rejects(generate(["--out", elsewhere], { tokens: { ...source, border: { thin: 1 } } }), /a token group .*border/);
+    await assert.rejects(
+      generate(["--out", elsewhere], { tokens: { ...source, wash: { ...source.wash, blobSpread: 2 } } }),
+      /a wash key .*blobSpread/,
+    );
+    await assert.rejects(
+      generate(["--out", elsewhere], { tokens: { ...source, glass: { ...source.glass, tint: "#000000" } } }),
+      /a glass key .*tint/,
+    );
+    assert.ok(!existsSync(join(elsewhere, "project")), "a refused run writes nothing");
+  } finally {
+    rmSync(elsewhere, { recursive: true, force: true });
+  }
+});
+
+test("the spacing scale reads in number order", () => {
+  const steps = tokens.spacing.tokens.map((token) => Number(token.name.replace("space-", "")));
+  assert.equal(steps.length, Object.keys(source.space).length);
+  assert.deepEqual(steps, [...steps].sort((a, b) => a - b));
+  const sizes = tokens.spacing.tokens.map((token) => parseFloat(token.value));
+  assert.deepEqual(sizes, [...sizes].sort((a, b) => a - b));
+});
+
+test("a run never empties a project folder it did not write", async () => {
+  const theirs = mkdtempSync(join(tmpdir(), "design-system-page-theirs-"));
+  try {
+    mkdirSync(join(theirs, "project"));
+    writeFileSync(join(theirs, "project", "notes.txt"), "not the generator's");
+    await assert.rejects(generate(["--out", theirs]), /did not write/);
+    assert.equal(readFileSync(join(theirs, "project", "notes.txt"), "utf8"), "not the generator's");
+    assert.ok(!existsSync(join(theirs, "project", "tokens.json")));
+    // An empty project/ is nobody's work, and a folder the script wrote is its own.
+    rmSync(join(theirs, "project", "notes.txt"));
+    await generate(["--out", theirs]);
+    assert.ok(existsSync(join(theirs, "project", "tokens.json")));
+    await generate(["--out", theirs]);
+  } finally {
+    rmSync(theirs, { recursive: true, force: true });
+  }
+});
+
+test("a flag with no value is a usage error", async () => {
+  await assert.rejects(generate(["--out"]), /--out needs a value/);
+  await assert.rejects(generate(["--captures", "--new-index"]), /--captures needs a value/);
+  await assert.rejects(generate(["--nope"]), /Unknown argument: --nope/);
+});
+
+test("the motion, glass and wash page keeps its blocks apart and leaves no cell empty", () => {
+  const page = read("project/4-motion-glass-wash.md");
+  assert.match(page, /lost at the next run\.\n\nThe tokens in /, "a blank line after the generated-on line");
+  assert.match(page, /\n\n- `micro`: [^\n]+\n- `standard`: /, "the motion classes are a list");
+  for (const row of page.split("\n").filter((line) => line.startsWith("| `"))) {
+    for (const cell of row.split(" | ")) assert.ok(cell.replace(/\|/g, "").trim() !== "", `an empty cell in: ${row}`);
   }
 });
 

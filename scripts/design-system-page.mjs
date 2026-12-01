@@ -12,12 +12,19 @@
  * publishes them with the Artifact tool, because only a chat can publish. It
  * ends by printing the files it wrote as one line of JSON for that call.
  *
+ * Each run replaces `<out>/project/` whole, so it only ever does that to a
+ * folder it wrote: the default one, or one holding its marker
+ * (`<out>/.design-system-page`). Any other non-empty `project/` stops the run.
+ * A relative `--out` or `--captures` is read from where the command was run.
+ *
  * Nothing here is typed in by hand:
  *
  * - `tokens.json`: every value from `packages/theme/src/tokens.ts`, each with
  *   the JSDoc line above it in that file as its usage note, and the CSS
- *   variable `packages/theme/src/frapp.css` gives it. A variable this script
- *   names that the stylesheet doesn't define stops the run.
+ *   variable `packages/theme/src/frapp.css` gives it. A token with no comment
+ *   of its own says whose comment it is shown under, never as if it were its
+ *   own. A variable this script names that the stylesheet doesn't define
+ *   stops the run, and so does a token group it has not been taught to place.
  * - `README.md` and the sections after it: copies of the repo's own pages
  *   (`SECTIONS` below), with their links pointed at the commit on GitHub.
  * - `components/<Name>/`: one per `### <Name>` in
@@ -71,17 +78,50 @@ const GENERATED_SECTION = "4-motion-glass-wash.md";
 /* Arguments and the repo                                                      */
 /* -------------------------------------------------------------------------- */
 
+const USAGE = "Usage: npm run design-system:page -- [--captures <dir>] [--out <dir>] [--new-index] [--by <name>]";
+const DEFAULT_OUT = join(ROOT, ".cache/design-system-page");
+const MARKER = ".design-system-page";
+
+/** A mistake in how the command was typed: reported with the usage line. */
+class UsageError extends Error {}
+
 function parseArgs(argv) {
-  const args = { out: join(ROOT, ".cache/design-system-page"), captures: null, newIndex: false, by: "Claude" };
+  const args = { out: DEFAULT_OUT, captures: null, newIndex: false, by: "Claude" };
+  // `npm run` moves to the repo root, and says where it was run from.
+  const from = process.env.INIT_CWD || process.cwd();
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === "--out") args.out = resolve(argv[(i += 1)]);
-    else if (arg === "--captures") args.captures = resolve(argv[(i += 1)]);
-    else if (arg === "--by") args.by = argv[(i += 1)];
+    const value = () => {
+      const next = argv[(i += 1)];
+      if (next === undefined || next.startsWith("--")) throw new UsageError(`${arg} needs a value.`);
+      return next;
+    };
+    if (arg === "--out") args.out = resolve(from, value());
+    else if (arg === "--captures") args.captures = resolve(from, value());
+    else if (arg === "--by") args.by = value();
     else if (arg === "--new-index") args.newIndex = true;
-    else throw new Error(`Unknown argument: ${arg}`);
+    else throw new UsageError(`Unknown argument: ${arg}`);
   }
   return args;
+}
+
+/**
+ * Empties `<out>/project/` for a fresh run, but only a folder this script
+ * wrote: the default one, one with the marker beside it, or one with nothing
+ * in it. Anything else is somebody's folder that happens to be named
+ * `project`, and the run stops.
+ */
+function claimOut(out) {
+  const project = join(out, "project");
+  const ours = out === DEFAULT_OUT || existsSync(join(out, MARKER));
+  if (existsSync(project) && !ours && readdirSync(project).length > 0) {
+    throw new Error(
+      `${project} already holds files this script did not write, and a run replaces that folder whole. Pass an --out whose project/ folder is empty or absent.`,
+    );
+  }
+  rmSync(project, { recursive: true, force: true });
+  mkdirSync(project, { recursive: true });
+  writeFileSync(join(out, MARKER), "Written by scripts/design-system-page.mjs, which replaces project/ beside this file on every run.\n");
 }
 
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
@@ -102,28 +142,58 @@ function kebab(key) {
 /** The key as `frapp.css` spells it: kebab, and a dot as an underscore. */
 const cssKey = (key) => kebab(key).replace(/\./g, "_");
 
-function cleanComment(lines) {
-  return lines
-    .map((line) => line.replace(/^\s*\/\*\*?/, "").replace(/\*\/\s*$/, "").replace(/^\s*\*\s?/, ""))
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+const commentLines = (lines) =>
+  lines.map((line) => line.replace(/^\s*\/\*\*?/, "").replace(/\*\/\s*$/, "").replace(/^\s*\*\s?/, ""));
 
-/** A group's comment, for a token with none of its own: whole when it is short. */
-function groupNote(text) {
-  if (text.length <= 320) return text;
-  const match = /^(.*?[.:])(\s|$)/.exec(text);
-  return (match ? match[1] : text).replace(/:$/, ".");
+/** A comment as one line, for a usage note or a table cell. */
+function cleanComment(lines) {
+  return commentLines(lines).join(" ").replace(/\s+/g, " ").trim();
 }
 
 /**
- * For each `export const <name>`, the comment above it and the comment above
- * each of its top-level keys. A comment covers the keys under it up to the
- * next blank line or the next comment, which is how the file is written
- * (`navRow`, `navRowCompact` and `navRowDense` share one), but only those
- * that share a word of their name with another key under it: `chip` follows
- * `tile`'s comment without being a tile, and takes the group's comment.
+ * A comment as markdown, for where it is shown as a block: its paragraphs
+ * stay paragraphs and its `- ` list stays a list, an item's wrapped lines
+ * joined back onto it.
+ */
+function blockComment(lines) {
+  const blocks = [];
+  let current = null;
+  for (const raw of commentLines(lines)) {
+    const line = raw.trimEnd();
+    if (line.trim() === "") {
+      current = null;
+    } else if (/^- /.test(line)) {
+      if (current?.kind !== "list") blocks.push((current = { kind: "list", items: [] }));
+      current.items.push(line.slice(2).trim());
+    } else if (current?.kind === "list" && /^\s+\S/.test(line)) {
+      current.items[current.items.length - 1] += ` ${line.trim()}`;
+    } else if (current?.kind === "text") {
+      current.text += ` ${line.trim()}`;
+    } else {
+      blocks.push((current = { kind: "text", text: line.trim() }));
+    }
+  }
+  return blocks
+    .map((block) => (block.kind === "list" ? block.items.map((item) => `- ${item}`).join("\n") : block.text))
+    .join("\n\n");
+}
+
+/** A comment's first sentence. */
+function firstSentence(text) {
+  const match = /^(.*?\.)(\s|$)/.exec(text);
+  return match ? match[1] : text;
+}
+
+/**
+ * For each `export const <name>`, the comment above it (as one line and as a
+ * block) and, for each of its top-level keys, where its note comes from:
+ *
+ * - `{ own }`: the comment sits directly above the key.
+ * - `{ with, text }`: the key follows a commented key with no blank line
+ *   between them, so that key's comment is the nearest thing said about it
+ *   (`navRowCompact` under `navRow`'s). It is shown as that key's, not as
+ *   this one's: the comment was written above the other name.
+ * - nothing: the key has no comment near it, and is shown under the group's.
  */
 function readComments(source) {
   const lines = source.split("\n");
@@ -143,40 +213,101 @@ function readComments(source) {
     }
     const keys = {};
     let pending = null;
+    let first = null;
     let comment = null;
-    let run = [];
-    const words = (key) => String(key).split(/(?=[A-Z])/).map((word) => word.toLowerCase());
-    const closeRun = () => {
-      run.forEach((key, at) => {
-        const related = run.some((other) => other !== key && words(other).some((word) => words(key).includes(word)));
-        if (at === 0 || related) keys[key] = pending;
-      });
-      run = [];
-    };
     for (i += 1; i < lines.length && !/^[}\]]/.test(lines[i]); i += 1) {
       const line = lines[i];
       if (comment) {
         comment.push(line);
         if (line.includes("*/")) {
           pending = cleanComment(comment);
+          first = null;
           comment = null;
         }
       } else if (/^ {2}\/\*\*/.test(line)) {
-        closeRun();
+        first = null;
         if (line.includes("*/")) pending = cleanComment([line]);
         else comment = [line];
       } else if (line.trim() === "") {
-        closeRun();
         pending = null;
+        first = null;
       } else {
-        const key = /^ {2}(?:"([^"]+)"|([A-Za-z_$][\w$]*|[0-9.]+)):/.exec(line);
-        if (key && pending) run.push(key[1] ?? key[2]);
+        const match = /^ {2}(?:"([^"]+)"|([A-Za-z_$][\w$]*|[0-9.]+)):/.exec(line);
+        const key = match && (match[1] ?? match[2]);
+        if (key && pending) {
+          keys[key] = first === null ? { own: pending } : { with: first, text: pending };
+          if (first === null) first = key;
+        }
       }
     }
-    closeRun();
-    blocks[open[1]] = { lead: cleanComment(lead), keys };
+    blocks[open[1]] = { lead: cleanComment(lead), leadBlock: blockComment(lead), keys };
   }
   return blocks;
+}
+
+/**
+ * What to say a token is for, and whether the words are its own. A token
+ * with no comment of its own never borrows another's as if it were: it says
+ * whose comment it is shown with, or which group's it sits under.
+ */
+function describe(comments, block, key) {
+  const entry = comments[block]?.keys[String(key)];
+  if (entry?.own) return { note: entry.own, own: true };
+  if (entry?.with) return { note: `With \`${entry.with}\`: ${entry.text}`, own: false };
+  const lead = comments[block]?.lead ?? "";
+  return { note: lead ? `Under \`${block}\`: ${firstSentence(lead)}` : `Under \`${block}\`.`, own: false };
+}
+
+/** A scale keyed by numbers reads in number order; JavaScript lists `0.5` after `16`. */
+function inOrder(group) {
+  const entries = Object.entries(group);
+  return entries.every(([key]) => /^\d+(\.\d+)?$/.test(key))
+    ? entries.sort(([a], [b]) => Number(a) - Number(b))
+    : entries;
+}
+
+/**
+ * Every group `tokens` exports, and every key of the two groups this script
+ * places by name. A group or key that is not here stops the run, so a token
+ * added to `tokens.ts` cannot be left off the page without anyone noticing:
+ * teach `buildTokens` or `buildMotionGlassWash` where it goes, then add it.
+ */
+const KNOWN_GROUPS = [
+  "color",
+  "accent",
+  "eventTypeColor",
+  "faceTint",
+  "glass",
+  "wash",
+  "space",
+  "size",
+  "radius",
+  "fontFamily",
+  "fontWeight",
+  "type",
+  "shadow",
+  "layer",
+  "opacity",
+  "motion",
+  "curve",
+];
+/** The glass keys that are colours, and the name `frapp.css` gives each. */
+const GLASS_COLOURS = { fill: "chrome-glass", fillSolid: "chrome-glass-solid", edge: "chrome-glass-edge" };
+const KNOWN_GLASS = [...Object.keys(GLASS_COLOURS), "blur", "sheen", "sheenStop", "scrimBlur"];
+const KNOWN_WASH = ["base", "baseMiddle", "angle", "blobs", "blobBlur", "height", "heightPhone"];
+
+function checkKnown(tokens) {
+  const unknown = (what, keys, known) => {
+    const extra = keys.filter((key) => !known.includes(key));
+    if (extra.length) {
+      throw new Error(
+        `${TOKENS_TS} has ${what} this script does not place on the page yet: ${extra.join(", ")}. Teach scripts/design-system-page.mjs where it goes.`,
+      );
+    }
+  };
+  unknown("a token group", Object.keys(tokens), KNOWN_GROUPS);
+  unknown("a glass key", Object.keys(tokens.glass), KNOWN_GLASS);
+  unknown("a wash key", Object.keys(tokens.wash), KNOWN_WASH);
 }
 
 /** Every `--name: value;` the generated stylesheet defines. */
@@ -192,7 +323,7 @@ function readCssVars(css) {
 
 const px = (value) => (value === 0 ? "0" : `${value}px`);
 
-function buildTokens({ tokens, comments, cssVars }) {
+function buildTokens({ tokens, comments, cssVars, uncommented }) {
   /** Stops the run when the stylesheet has no such variable. */
   const cssVar = (name) => {
     if (!cssVars.has(name)) {
@@ -201,7 +332,11 @@ function buildTokens({ tokens, comments, cssVars }) {
     return name;
   };
   const usage = (block, key, web, phone, extra) => {
-    const note = comments[block]?.keys[key] ?? groupNote(comments[block]?.lead ?? "");
+    const { note, own } = describe(comments, block, key);
+    // A gap worth naming is a key left bare in a group that comments its
+    // keys; a scale that only its group describes (`space`) is as written.
+    const groupComments = Object.values(comments[block]?.keys ?? {}).some((entry) => entry.own);
+    if (!own && groupComments && phone) uncommented.add(phone);
     const how = [web ? `Web: \`${cssVar(web)}\`.` : null, phone ? `Phone: \`${phone}\`.` : null, extra ?? null];
     return [note, ...how].filter(Boolean).join(" ");
   };
@@ -244,8 +379,7 @@ function buildTokens({ tokens, comments, cssVars }) {
       usage: usage("faceTint", n, `--color-on-face-${n}`, `faceTint[${i}].text`, "The letters on the fill."),
     });
   });
-  const glassColours = { fill: "chrome-glass", fillSolid: "chrome-glass-solid", edge: "chrome-glass-edge" };
-  for (const [key, name] of Object.entries(glassColours)) {
+  for (const [key, name] of Object.entries(GLASS_COLOURS)) {
     color.push({
       name,
       value: tokens.glass[key],
@@ -274,7 +408,7 @@ function buildTokens({ tokens, comments, cssVars }) {
   });
 
   const family = (block, prefix, cssPrefix, format, phoneName = block) =>
-    Object.entries(tokens[block]).map(([key, value]) => ({
+    inOrder(tokens[block]).map(([key, value]) => ({
       name: `${prefix}-${kebab(key)}`,
       value: format(value, key),
       usage: usage(block, key, `${cssPrefix}-${cssKey(key)}`, `${phoneName}${index(key)}`),
@@ -325,17 +459,25 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
   };
   const row = (cells) => `| ${cells.join(" | ")} |`;
   const table = (head, rows) => [row(head), row(head.map(() => "---")), ...rows.map(row)].join("\n");
-  const note = (block, key) => comments[block]?.keys[key] ?? "";
+  // A table cell is one line, and a pipe would end it.
+  const note = (block, key) => describe(comments, block, key).note.replace(/\|/g, "\\|");
   const { glass, wash, motion, curve } = tokens;
+  const shown = (value) =>
+    Array.isArray(value)
+      ? value
+          .map((item) => (typeof item === "object" ? `\`${item.color}\` at ${item.opacity}` : `\`${item}\``))
+          .join(", ")
+      : `\`${value}\``;
   return [
     "# Motion, glass and the wash",
     "",
     stamp,
+    "",
     `The tokens in \`${TOKENS_TS}\` that the token tables on this page have no place for, with the comment each carries there.`,
     "",
     "## Motion",
     "",
-    comments.motion.lead,
+    comments.motion.leadBlock,
     "",
     table(
       ["Class", "Duration", "Curve", "Web", "Phone"],
@@ -360,7 +502,7 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
     "",
     "## Glass",
     "",
-    comments.glass.lead,
+    comments.glass.leadBlock,
     "",
     table(
       ["Token", "Value", "For"],
@@ -369,23 +511,11 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
     "",
     "## The wash",
     "",
-    comments.wash.lead,
+    comments.wash.leadBlock,
     "",
     table(
       ["Token", "Value", "For"],
-      [
-        ["`wash.base`", `\`${wash.base.join("`, `")}\``, note("wash", "base")],
-        ["`wash.baseMiddle`", `\`${wash.baseMiddle}\``, note("wash", "baseMiddle")],
-        ["`wash.angle`", `\`${wash.angle}\``, note("wash", "angle") || note("wash", "base")],
-        [
-          "`wash.blobs`",
-          wash.blobs.map((blob) => `\`${blob.color}\` at ${blob.opacity}`).join(", "),
-          note("wash", "blobs"),
-        ],
-        ["`wash.blobBlur`", `\`${wash.blobBlur}\``, note("wash", "blobBlur")],
-        ["`wash.height`", `\`${wash.height}\``, note("wash", "height")],
-        ["`wash.heightPhone`", `\`${wash.heightPhone}\``, note("wash", "heightPhone") || note("wash", "height")],
-      ],
+      Object.entries(wash).map(([key, value]) => [`\`wash.${key}\``, shown(value), note("wash", key)]),
     ),
     "",
   ].join("\n");
@@ -634,7 +764,7 @@ ${[rect(slab, "pane violet"), rect(rust, "pane rust"), rect(teal, "pane teal"), 
 /* Main                                                                        */
 /* -------------------------------------------------------------------------- */
 
-export async function generate(argv = []) {
+export async function generate(argv = [], overrides = {}) {
   const args = parseArgs(argv);
   const warnings = [];
   const sha = git("rev-parse", "HEAD");
@@ -643,12 +773,23 @@ export async function generate(argv = []) {
   const date = now.toISOString().slice(0, 10);
   const stamp = `Generated from the repo on ${date} (commit ${shortSha}) by \`npm run design-system:page\`. Change the repo and run it again; an edit made on this page is lost at the next run.`;
 
-  const { tokens } = await import(pathToFileURL(join(ROOT, TOKENS_TS)).href);
+  // `overrides.tokens` stands in for the module in a test of the guards below.
+  const tokens = overrides.tokens ?? (await import(pathToFileURL(join(ROOT, TOKENS_TS)).href)).tokens;
+  checkKnown(tokens);
   const comments = readComments(read(TOKENS_TS));
   const cssVars = readCssVars(read(FRAPP_CSS));
+  const uncommented = new Set();
 
   const files = new Map();
-  files.set("project/tokens.json", `${JSON.stringify(buildTokens({ tokens, comments, cssVars }), null, 2)}\n`);
+  files.set(
+    "project/tokens.json",
+    `${JSON.stringify(buildTokens({ tokens, comments, cssVars, uncommented }), null, 2)}\n`,
+  );
+  if (uncommented.size) {
+    warnings.push(
+      `${uncommented.size} tokens have no comment of their own in ${TOKENS_TS}, so the page shows each under another's: ${[...uncommented].join(", ")}.`,
+    );
+  }
   files.set("project/README.md", buildReadme({ sha, stamp }));
   for (const section of SECTIONS) {
     files.set(`project/${section.file}`, copySection(section, { sha, shortSha }));
@@ -715,7 +856,7 @@ export async function generate(argv = []) {
     files.set("project/design-system.json", `${JSON.stringify(index, null, 2)}\n`);
   }
 
-  rmSync(join(args.out, "project"), { recursive: true, force: true });
+  claimOut(args.out);
   for (const [path, content] of files) {
     mkdirSync(dirname(join(args.out, path)), { recursive: true });
     writeFileSync(join(args.out, path), content);
@@ -724,8 +865,14 @@ export async function generate(argv = []) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { out, files, warnings } = await generate(process.argv.slice(2));
-  for (const warning of warnings) console.warn(`warning: ${warning}`);
-  console.error(`Wrote ${files.length} files under ${relative(ROOT, out) || out}/`);
-  console.log(JSON.stringify(files));
+  try {
+    const { out, files, warnings } = await generate(process.argv.slice(2));
+    for (const warning of warnings) console.warn(`warning: ${warning}`);
+    console.error(`Wrote ${files.length} files under ${relative(ROOT, out) || out}/`);
+    console.log(JSON.stringify(files));
+  } catch (error) {
+    console.error(`error: ${error.message}`);
+    if (error instanceof UsageError) console.error(USAGE);
+    process.exitCode = 1;
+  }
 }
