@@ -61,6 +61,22 @@ describe("STORE_LISTING_URLS", () => {
   });
 });
 
+describe("installUrls (#6487)", () => {
+  it("installs the store app from its listings, and Frapp Staging from TestFlight", () => {
+    expect(PRODUCTION_NATIVE_APP.installUrls).toEqual(STORE_LISTING_URLS);
+    expect(STAGING_NATIVE_APP.installUrls).toEqual({
+      ios: "https://testflight.apple.com/join/9GW4bxcS",
+      android: null,
+    });
+  });
+
+  it("never points Frapp Staging at the store app's listing", () => {
+    for (const url of Object.values(STAGING_NATIVE_APP.installUrls)) {
+      expect(Object.values(STORE_LISTING_URLS)).not.toContain(url);
+    }
+  });
+});
+
 describe("openAppUrl (#4002)", () => {
   it("opens the app at home on iOS, and through Chrome's intent on Android", () => {
     expect(openAppUrl("ios")).toBe("frapp://");
@@ -94,6 +110,8 @@ describe("nativeAppForOrigin (2026-11-17)", () => {
 
 describe("the production origin nativeAppForOrigin checks", () => {
   it("is the invite link's production origin", () => {
-    expect(nativeAppForOrigin(PRODUCTION_APP_ORIGIN)).toBe(PRODUCTION_NATIVE_APP);
+    expect(nativeAppForOrigin(PRODUCTION_APP_ORIGIN)).toBe(
+      PRODUCTION_NATIVE_APP,
+    );
   });
 });

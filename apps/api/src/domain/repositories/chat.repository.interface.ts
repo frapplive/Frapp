@@ -379,6 +379,18 @@ export interface IChatMessageRepository {
     id: string,
     data: Partial<ChatMessage>,
   ): Promise<ChatMessage | null>;
+
+  /**
+   * `updateIfLive`, and only while the card's payload links no event
+   * (`payload.event_id` absent): `null` otherwise. A Find a time card
+   * (#6335) has two payload writers, Schedule and Close, each building its
+   * write from a payload it read earlier, so each guards on the other not
+   * having scheduled it in between.
+   */
+  updateIfLiveAndUnscheduled(
+    id: string,
+    data: Partial<ChatMessage>,
+  ): Promise<ChatMessage | null>;
 }
 
 export interface IChatMessageActionRepository {
@@ -403,12 +415,15 @@ export interface IChatMessageActionRepository {
    * Vote-change UPSERT (ADR-07): overwrite `payload` + bump `created_at`
    * on the row keyed by (message_id, user_id, action_type). The row id
    * stays stable so a subscribed client matches the Realtime UPDATE.
+   * `keepCreatedAt` leaves `created_at` alone, for Find a time's answers
+   * (#6335), whose cards list members in the order they first answered.
    */
   updateForVote(
     messageId: string,
     userId: string,
     actionType: string,
     payload: Record<string, unknown>,
+    keepCreatedAt?: boolean,
   ): Promise<ChatMessageAction | null>;
   /**
    * This member's `actionType` rows on `messageIds`: the batch form of

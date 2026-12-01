@@ -1,9 +1,4 @@
-import {
-  PRODUCTION_NATIVE_APP,
-  STORE_LISTING_URLS,
-  type NativeApp,
-  type NativePlatform,
-} from "@repo/validation";
+import { type NativeApp, type NativePlatform } from "@repo/validation";
 import { useNativeApp } from "@/lib/use-phone-platform";
 
 /**
@@ -14,35 +9,31 @@ import { useNativeApp } from "@/lib/use-phone-platform";
  * During the beta the apps aren't on the stores' public listings. The iPhone
  * app comes from a TestFlight external group's public link, which anyone can
  * open without being added by Apple ID, and the Android app from Play's tester
- * page. Those links are made in App Store Connect and Play Console, one per
- * app, so they come from the environment like the app-link values beside them
- * (`lib/app-links.ts`): `NEXT_PUBLIC_IOS_INSTALL_URL` and
- * `NEXT_PUBLIC_ANDROID_INSTALL_URL`. In Infisical each is a reference to the
- * API's `MOBILE_UPDATE_URL_IOS` / `_ANDROID`, the link the app's own update
- * screen opens, so one value per environment feeds both (`ENV_REFERENCE.md`):
- * Frapp Staging's in `staging`, the store app's in `prod`. Both are
- * public, inlined at build, so a changed value reaches the page at the next
- * web deploy.
+ * page. Each app's links live with the app (`installUrls` in
+ * `@repo/validation`'s `native-app.ts`, 2026-12-01), the same default the
+ * API's update screen reads, so neither depends on a setting someone has to
+ * remember. `NEXT_PUBLIC_IOS_INSTALL_URL` / `NEXT_PUBLIC_ANDROID_INSTALL_URL`
+ * still override them (public, inlined at build, so a changed value reaches
+ * the page at the next web deploy).
  *
- * Unset, the store app falls back to its store listing, and the staging app,
- * which has no listing, offers no install button.
+ * A platform with no link (Frapp Staging on Android until its tester link is
+ * recorded, #6487) offers no install button.
  */
 export function appInstallUrl(
   platform: NativePlatform,
   app: NativeApp,
   configured: Readonly<Record<NativePlatform, string | undefined>>,
 ): string | null {
-  const url = validInstallUrl(configured[platform]);
-  if (url) return url;
-  return app.id === PRODUCTION_NATIVE_APP.id
-    ? STORE_LISTING_URLS[platform]
-    : null;
+  return (
+    validInstallUrl(configured[platform]) ??
+    validInstallUrl(app.installUrls[platform] ?? undefined)
+  );
 }
 
 /**
  * An https URL, or null: a malformed value draws no button rather than a dead
  * one. The same test as the API's `isHttpsUrl` (`client-policy.service.ts`),
- * since both read one Infisical value (`MOBILE_UPDATE_URL_*`).
+ * since both fall back to the same `installUrls`.
  */
 function validInstallUrl(raw: string | undefined): string | null {
   const value = raw?.trim();

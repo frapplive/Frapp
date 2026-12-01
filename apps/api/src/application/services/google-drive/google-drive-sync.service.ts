@@ -37,6 +37,7 @@ import { listNoWiderThan } from '#domain/utils/document-access';
 import { DOCUMENTS_BUCKET } from '#domain/constants/storage';
 import { chapterUploadKey } from '../chapter-upload';
 import { toReportableError } from '../../../infrastructure/observability/reportable-error';
+import { withoutPhotoMetadata } from '#domain/utils/image-metadata';
 
 /**
  * Folder levels read: the folder itself and nine below it (#5331; until then
@@ -600,10 +601,13 @@ export class GoogleDriveSyncService {
     }
 
     const storagePath = driveCopyPath(chapterId, file.filename);
+    // A photo filed from Drive keeps no location either (#6470); the row
+    // records the size of what is stored.
+    const filed = withoutPhotoMetadata(bytes);
     await this.storage.uploadFile(
       DOCUMENTS_BUCKET,
       storagePath,
-      bytes,
+      filed,
       file.contentType,
     );
     if (previous) {
@@ -613,7 +617,7 @@ export class GoogleDriveSyncService {
         drive_held_folder_id: placement.held,
         storage_path: storagePath,
         content_type: file.contentType,
-        byte_size: bytes.byteLength,
+        byte_size: filed.byteLength,
         drive_modified_at: file.item.modifiedTime,
         drive_url: file.item.webViewLink,
       });
@@ -639,7 +643,7 @@ export class GoogleDriveSyncService {
         storage_path: storagePath,
         uploaded_by: connection.connected_by,
         content_type: file.contentType,
-        byte_size: bytes.byteLength,
+        byte_size: filed.byteLength,
         document_type: null,
         effective_date: null,
         drive_file_id: file.item.id,

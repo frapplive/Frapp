@@ -4,6 +4,7 @@ import {
   EMPTY_MEETING_CONTENT,
   MEETING_TABLED_MAX_TIMES,
   MEETING_VOTE_MAX,
+  type MeetingTabledItem,
 } from "./meetings";
 import {
   BLANK_MINUTES_ROW,
@@ -16,6 +17,7 @@ import {
   minutesStoredForm,
   sameMinutesDraft,
   type MinutesEditDraft,
+  withAgendaTabled,
 } from "./minutes-edit";
 
 const draft = (
@@ -80,6 +82,27 @@ describe("sameMinutesDraft", () => {
         }),
       ),
     ).toBe(true);
+  });
+
+  it("treats cleared or padded details as the server stores them", () => {
+    const item = { text: "Book the hall", owner_user_id: null, due_date: null };
+    expect(
+      sameMinutesDraft(
+        draft({ action_items: [item] }),
+        draft({ action_items: [{ ...item, details: "" }] }),
+      ),
+    ).toBe(true);
+    expect(
+      sameMinutesDraft(
+        draft({ action_items: [{ ...item, details: "For the formal" }] }),
+        draft({ action_items: [{ ...item, details: "For the formal " }] }),
+      ),
+    ).toBe(true);
+    expect(
+      cleanMeetingContent(
+        draft({ action_items: [{ ...item, details: "  " }] }).content,
+      ).action_items[0]?.details,
+    ).toBeNull();
   });
 
   it("sees a word or a type change", () => {
@@ -212,5 +235,70 @@ describe("meetingDraftQuote", () => {
     expect(
       meetingDraftQuote(review as never, "decision", "Rewritten", "Sam"),
     ).toBeNull();
+  });
+});
+
+describe("withAgendaTabled (#6478)", () => {
+  const from = {
+    meeting_id: "11111111-1111-4111-8111-111111111111",
+    start_time: "2026-11-11T19:00:00.000Z",
+    times: 1,
+  };
+  const row = (text: string, extra: Partial<MeetingTabledItem> = {}) => ({
+    text,
+    first_meeting_id: null,
+    first_start_time: null,
+    times: 1,
+    ...extra,
+  });
+
+  it("adds each item the agenda tabled, with its lineage", () => {
+    expect(
+      withAgendaTabled(
+        [row("Hand-tabled")],
+        [
+          {
+            id: "a",
+            text: "Budget",
+            done: false,
+            tabled: true,
+            tabled_from: from,
+          },
+          { id: "b", text: "Rush", done: true },
+        ],
+      ),
+    ).toEqual([
+      row("Hand-tabled"),
+      row("Budget", {
+        first_meeting_id: from.meeting_id,
+        first_start_time: from.start_time,
+        times: 2,
+        agenda_item_id: "a",
+      }),
+    ]);
+  });
+
+  it("counts a hand-written row with the same words, and leaves it theirs", () => {
+    const marked = [{ id: "a", text: "Budget", done: false, tabled: true }];
+    expect(withAgendaTabled([row("budget.")], marked)).toEqual([
+      row("budget."),
+    ]);
+    // Un-marking never takes off a row someone wrote.
+    expect(
+      withAgendaTabled([row("budget.")], [{ ...marked[0]!, tabled: false }]),
+    ).toEqual([row("budget.")]);
+  });
+
+  it("puts back a linked row a save dropped, and takes off an un-marked one", () => {
+    const agenda = [{ id: "a", text: "Budget", done: false, tabled: true }];
+    expect(withAgendaTabled([], agenda)).toEqual([
+      row("Budget", { agenda_item_id: "a" }),
+    ]);
+    expect(
+      withAgendaTabled(
+        [row("Budget", { agenda_item_id: "a" }), row("Mine")],
+        [{ id: "a", text: "Budget", done: false }],
+      ),
+    ).toEqual([row("Mine")]);
   });
 });

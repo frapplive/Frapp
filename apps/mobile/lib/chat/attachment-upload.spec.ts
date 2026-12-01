@@ -191,18 +191,19 @@ describe("resolveUploadable", () => {
     );
 
     expect(result.filename).toBe("beach.jpg");
-    expect(manipulator.manipulate).not.toHaveBeenCalled();
   });
 
   it("falls back to the extension when the picker reports no usable type", async () => {
-    // Android sometimes reports application/octet-stream.
+    // Android sometimes reports application/octet-stream. A PNG, because it
+    // is the type that goes up as picked: this pins that the extension alone
+    // is enough to skip a transcode.
     const result = await resolveUploadable({
-      uri: "file:///photo.jpg",
-      fileName: "photo.jpg",
+      uri: "file:///screen.png",
+      fileName: "screen.png",
       mimeType: "application/octet-stream",
     });
 
-    expect(result.contentType).toBe("image/jpeg");
+    expect(result.contentType).toBe("image/png");
     expect(manipulator.manipulate).not.toHaveBeenCalled();
   });
 
@@ -282,7 +283,7 @@ describe("resolveUploadable — camera photos are shrunk", () => {
     });
   });
 
-  it("re-encodes a large JPEG of unknown size, but leaves a small one alone", async () => {
+  it("re-encodes a JPEG of unknown size without resizing it", async () => {
     await resolveUploadable({
       uri: "file:///big.jpg",
       fileName: "big.jpg",
@@ -291,7 +292,11 @@ describe("resolveUploadable — camera photos are shrunk", () => {
     });
     expect(manipulator.manipulate).toHaveBeenCalledTimes(1);
     expect(lastContext().resize).not.toHaveBeenCalled();
+  });
 
+  it("re-encodes a small JPEG too, so its EXIF location never leaves the phone (#6470)", async () => {
+    // A library photo within the size cap used to go up as picked, with the
+    // GPS position the camera stored in it. The re-encode writes no EXIF.
     const small = await resolveUploadable({
       uri: "file:///small.jpg",
       fileName: "small.jpg",
@@ -300,8 +305,19 @@ describe("resolveUploadable — camera photos are shrunk", () => {
       height: 900,
       fileSize: 300 * 1024,
     });
-    expect(manipulator.manipulate).toHaveBeenCalledTimes(1);
-    expect(small.uri).toBe("file:///small.jpg");
+
+    expect(manipulator.manipulate).toHaveBeenCalledWith("file:///small.jpg");
+    expect(lastContext().resize).not.toHaveBeenCalled();
+    const rendered = await lastContext().renderAsync.mock.results[0]?.value;
+    expect(rendered.saveAsync).toHaveBeenCalledWith({
+      format: "jpeg",
+      compress: PHOTO_JPEG_QUALITY,
+    });
+    expect(small).toEqual({
+      uri: "file:///out.jpg",
+      filename: "small.jpg",
+      contentType: "image/jpeg",
+    });
   });
 
   it("never shrinks a PNG, whatever its size", async () => {
@@ -352,9 +368,9 @@ describe("pickAndUploadPhoto — size accounting", () => {
   it("still trusts the picker's size when nothing was transcoded", async () => {
     grantedLibrary();
     picked({
-      uri: "file:///photo.jpg",
-      fileName: "photo.jpg",
-      mimeType: "image/jpeg",
+      uri: "file:///screen.png",
+      fileName: "screen.png",
+      mimeType: "image/png",
       fileSize: 4096,
     });
 
@@ -530,7 +546,8 @@ describe("pickAndUploadPhoto", () => {
 
     expect(fs.uploadAsync).toHaveBeenCalledWith(
       "https://storage.example/put",
-      "file:///photo.jpg",
+      // The re-encoded copy, never the picked file with its EXIF (#6470).
+      "file:///out.jpg",
       expect.objectContaining({
         httpMethod: "PUT",
         headers: { "Content-Type": "image/jpeg" },

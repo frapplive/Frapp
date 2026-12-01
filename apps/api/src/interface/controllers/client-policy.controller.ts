@@ -5,9 +5,29 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import {
+  PRODUCTION_NATIVE_APP,
+  STAGING_NATIVE_APP,
+  type NativeApp,
+} from '@repo/validation';
 import { CLIENT_VERSION_HEADER } from '#domain/constants/client-version';
 import { ClientPolicyService } from '../../application/services/client-policy.service';
 import { ClientPolicyDto } from '../dtos/client-policy.dto';
+import {
+  type DeploymentEnvironment,
+  deploymentEnvironment,
+} from '../http/deployment-environment';
+
+/**
+ * The app this deployment serves: Frapp Staging is built to talk only to
+ * staging (`apps/mobile/app.config.js`), and production, a laptop and CI serve
+ * the store app. It picks the default update link.
+ */
+export function servedNativeApp(
+  environment: DeploymentEnvironment = deploymentEnvironment(),
+): NativeApp {
+  return environment === 'staging' ? STAGING_NATIVE_APP : PRODUCTION_NATIVE_APP;
+}
 
 /**
  * The minimum-version check the mobile app runs at launch (#2526).
@@ -41,7 +61,7 @@ export class ClientPolicyController {
   })
   @ApiOkResponse({ type: ClientPolicyDto })
   get(@Headers(CLIENT_VERSION_HEADER) clientVersion?: string): ClientPolicyDto {
-    const policy = this.clientPolicy.resolve(clientVersion);
+    const policy = this.clientPolicy.resolve(clientVersion, servedNativeApp());
     return {
       update_required: policy.updateRequired,
       update_url: policy.updateUrl,

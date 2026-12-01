@@ -16,7 +16,16 @@ const { checkInMutate, ownRowRefetch, sessionUser, searchParams, device } =
     device: {
       phone: null as "ios" | "android" | null,
       // The store app, as on app.frapp.live (`nativeAppForOrigin`).
-      app: { id: "live.frapp.mobile", scheme: "frapp", name: "Frapp" },
+      app: {
+        id: "live.frapp.mobile",
+        scheme: "frapp",
+        name: "Frapp",
+        installUrls: {
+          ios: "https://apps.apple.com/app/id6812025642",
+          android:
+            "https://play.google.com/store/apps/details?id=live.frapp.mobile",
+        } as Record<"ios" | "android", string | null>,
+      },
     },
   }));
 
@@ -44,6 +53,11 @@ vi.mock("@/components/auth/signed-in-as", () => ({
 }));
 
 import CheckInPage from "./page";
+import {
+  PRODUCTION_NATIVE_APP,
+  STAGING_NATIVE_APP,
+  STAGING_TESTFLIGHT_URL,
+} from "@repo/validation";
 
 type Geo = Pick<Geolocation, "getCurrentPosition">;
 
@@ -87,7 +101,7 @@ beforeEach(() => {
   sessionUser.mockResolvedValue({ id: "u-1", email: "brother@school.edu" });
   searchParams.current = new URLSearchParams(LINK);
   device.phone = null;
-  device.app = { id: "live.frapp.mobile", scheme: "frapp", name: "Frapp" };
+  device.app = PRODUCTION_NATIVE_APP;
 });
 
 afterEach(() => {
@@ -126,13 +140,9 @@ describe("web check-in link page", () => {
     ).toBe(`/sign-in?redirectTo=${encodeURIComponent(`/check-in?${LINK}`)}`);
   });
 
-  it("opens Frapp Staging from the staging page, with no store button (2026-11-17)", async () => {
+  it("opens Frapp Staging from the staging page, and never offers the store app (2026-11-17)", async () => {
     device.phone = "ios";
-    device.app = {
-      id: "live.frapp.mobile.staging",
-      scheme: "frapp-staging",
-      name: "Frapp Staging",
-    };
+    device.app = STAGING_NATIVE_APP;
     sessionUser.mockResolvedValue(null);
     render(<CheckInPage />);
 
@@ -142,16 +152,17 @@ describe("web check-in link page", () => {
     expect(open.getAttribute("href")).toBe(
       "frapp-staging://check-in?event=ev-1&t=tok-abc",
     );
-    expect(screen.queryByRole("link", { name: /^Get / })).toBeNull();
+    // Its own TestFlight link (#6487), never the store app's listing.
+    expect(
+      screen
+        .getByRole("link", { name: "Get Frapp Staging" })
+        .getAttribute("href"),
+    ).toBe(STAGING_TESTFLIGHT_URL);
   });
 
   it("offers Frapp Staging's install link once one is set (2026-11-19)", async () => {
     device.phone = "ios";
-    device.app = {
-      id: "live.frapp.mobile.staging",
-      scheme: "frapp-staging",
-      name: "Frapp Staging",
-    };
+    device.app = STAGING_NATIVE_APP;
     vi.stubEnv(
       "NEXT_PUBLIC_IOS_INSTALL_URL",
       "https://testflight.apple.com/join/AbCd1234",

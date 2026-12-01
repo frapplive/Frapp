@@ -157,6 +157,8 @@ export type MeetingTextSection = (typeof MEETING_TEXT_SECTIONS)[number];
  */
 export const MEETING_TEXT_MAX_LENGTH = 20_000;
 export const MEETING_ITEM_TEXT_MAX_LENGTH = 1_000;
+/** An action item's context, the description of the task it becomes. */
+export const MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH = 500;
 export const MEETING_LIST_MAX_ITEMS = 100;
 export const MEETING_OTHER_LABEL_MAX_LENGTH = 60;
 /** A vote count; no chapter seats more than this. */
@@ -204,6 +206,19 @@ export const MeetingDateItemSchema = z.object({
 
 export const MeetingActionItemSchema = z.object({
   text: z.string().trim().min(1).max(MEETING_ITEM_TEXT_MAX_LENGTH),
+  /**
+   * What the person doing it needs from the discussion, in a sentence or
+   * two: why, what exactly, who else is involved (Paul, 2026-12-01: a task
+   * should be "short, clear, actionable" with its context in the
+   * description). Becomes the suggested task's description. Absent on items
+   * written before it, and on one nobody added context to.
+   */
+  details: z
+    .string()
+    .trim()
+    .max(MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH)
+    .nullable()
+    .optional(),
   /** Only when someone was named for it; a wrong owner is worse than none. */
   owner_user_id: z.string().uuid().nullable(),
   /** A calendar day, `YYYY-MM-DD`, or none. */
@@ -232,6 +247,12 @@ export const MeetingTabledItemSchema = z.object({
   first_start_time: z.string().datetime({ offset: true }).nullable(),
   /** How many meetings have tabled it, this one included. */
   times: z.number().int().min(1).max(MEETING_TABLED_MAX_TIMES),
+  /**
+   * The agenda item marked Tabled during the meeting that this row is
+   * (#6478): the agenda's mark keeps it here (`withAgendaTabled`). Absent on
+   * a row the minute-taker or the draft added.
+   */
+  agenda_item_id: z.string().min(1).max(100).nullish(),
 });
 
 const sectionText = z.string().max(MEETING_TEXT_MAX_LENGTH);

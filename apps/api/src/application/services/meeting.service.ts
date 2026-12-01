@@ -22,10 +22,14 @@ import {
   guessMeetingType,
   MINUTES_WITHOUT_MEETING_NAME,
   readMeetingContent,
+  minutesActionItemMatchKey,
+  type MeetingActionItem,
   type MeetingContent,
   type MeetingTabledItem,
   type MeetingSectionKey,
   type MeetingType,
+  readEventAgenda,
+  withAgendaTabled,
 } from '@repo/validation';
 import { MEETING_REPOSITORY } from '#domain/repositories/meeting.repository.interface';
 import type {
@@ -883,10 +887,17 @@ export class MeetingService {
           : meeting.other_label,
       );
     }
+    const event = await this.liveEvent(chapterId, meeting);
     if (input.content) {
       await this.assertOwnersAreMembers(chapterId, input.content);
       const stored = readMeetingContent(meeting.content);
       const patch = pickContent(input.content);
+      if (patch.action_items !== undefined) {
+        patch.action_items = keepActionItemDetails(
+          patch.action_items,
+          stored.action_items,
+        );
+      }
       if (patch.tabled !== undefined) {
         patch.tabled = await this.tabledFromChapter(
           chapterId,
@@ -894,9 +905,13 @@ export class MeetingService {
           stored,
         );
       }
-      write.content = { ...stored, ...patch };
+      // What the agenda marked Tabled stays on the list (#6478): a save or
+      // a draft that left one out gets it back. Only until the minutes are
+      // posted: from then on they say what they said when posted.
+      const merged = { ...stored, ...patch };
+      write.content =
+        meeting.status === 'posted' ? merged : withEventTabled(merged, event);
     }
-    const event = await this.liveEvent(chapterId, meeting);
     if (event) {
       write.event_name = event.name;
       write.event_start_time = event.start_time;
@@ -950,6 +965,10 @@ export class MeetingService {
         posted_at: new Date().toISOString(),
         posted_by: userId,
         updated_by: userId,
+        // Posted with what the agenda marked Tabled since the last save
+        // (#6478), so every reader of the stored minutes finds it. After
+        // this the agenda's marks no longer change them.
+        content: withEventTabled(readMeetingContent(meeting.content), event),
         ...(event
           ? { event_name: event.name, event_start_time: event.start_time }
           : {}),
@@ -1400,7 +1419,13 @@ export class MeetingService {
         : null;
     return {
       meeting,
-      content: readMeetingContent(meeting.content),
+      // A draft reads with what the agenda marked Tabled (#6478), so it
+      // shows an item marked since it was last saved. Posted minutes read
+      // as posted: a mark made later doesn't change the record.
+      content:
+        meeting.status === 'posted'
+          ? readMeetingContent(meeting.content)
+          : withEventTabled(readMeetingContent(meeting.content), event),
       sections,
       attendees,
       event_end_time: event?.end_time ?? null,
@@ -1643,6 +1668,50 @@ function otherLabelFor(
 }
 
 /**
+ * An action item keeps its details through a save that doesn't send them
+ * (a build from before them, or one that doesn't edit them): an item sent
+ * without the field takes the stored item's with the same words, matched as
+ * the item's task is (`minutesActionItemMatchKey`). When an older build
+ * reworded an item, so no words match, a list of the same length takes the
+ * details from the same place, unless that stored item's words are still in
+ * the list. One sent with null or empty details clears them.
+ */
+export function keepActionItemDetails(
+  next: readonly MeetingActionItem[],
+  stored: readonly MeetingActionItem[],
+): MeetingActionItem[] {
+  const detailsOf = new Map(
+    stored.flatMap((item) =>
+      item.details
+        ? [[minutesActionItemMatchKey(item.text), item.details] as const]
+        : [],
+    ),
+  );
+  const nextKeys = new Set(
+    next.map((item) => minutesActionItemMatchKey(item.text)),
+  );
+  return next.map((item, at) => {
+    if (item.details !== undefined) {
+      return item.details ? item : withoutDetails(item);
+    }
+    const byWords = detailsOf.get(minutesActionItemMatchKey(item.text));
+    if (byWords) return { ...item, details: byWords };
+    const there = next.length === stored.length ? stored[at] : undefined;
+    const byPlace =
+      there?.details && !nextKeys.has(minutesActionItemMatchKey(there.text))
+        ? there.details
+        : undefined;
+    return byPlace ? { ...item, details: byPlace } : item;
+  });
+}
+
+function withoutDetails(item: MeetingActionItem): MeetingActionItem {
+  const rest = { ...item };
+  delete rest.details;
+  return rest;
+}
+
+/**
  * A tabled matter keeps where it was first tabled (#5522): a list written
  * without it (a draft asked for again) takes the first date and count of
  * the stored item with the same words, so drafting again never makes a
@@ -1670,6 +1739,22 @@ export function keepTabledOrigins(
         }
       : item;
   });
+}
+
+/**
+ * The minutes with each item their meeting's agenda marked Tabled on the
+ * Tabled list (#6478, `withAgendaTabled`). Minutes with no event keep
+ * theirs as they are.
+ */
+export function withEventTabled(
+  content: MeetingContent,
+  event: Pick<Event, 'agenda'> | null,
+): MeetingContent {
+  if (!event) return content;
+  return {
+    ...content,
+    tabled: withAgendaTabled(content.tabled, readEventAgenda(event.agenda)),
+  };
 }
 
 /** Only the known sections of a patch, so a stray key is never stored. */

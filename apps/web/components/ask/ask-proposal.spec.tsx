@@ -423,6 +423,10 @@ describe("AskProposal", () => {
       await userEvent.click(
         await screen.findByRole("button", { name: ACT_COPY.edit }),
       );
+      // The form loads lazily (deferredPanel), so wait for it to mount
+      // rather than read it the moment Edit is pressed; a busy CI runner
+      // hadn't loaded it yet (PR #6493's web-tests, 2026-12-01).
+      await screen.findByTestId("event-form");
       const form = state.eventForm!;
       expect(form.open).toBe(true);
       // The card grows into the form in place (Paul, 2026-11-22): the form

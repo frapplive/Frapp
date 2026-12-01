@@ -40,6 +40,7 @@ interface Candidate {
   vote?: MeetingDraftOutput['decisions'][number]['vote'];
   owner?: string | null;
   due_date?: string | null;
+  details?: string;
 }
 
 const Vote = z
@@ -62,6 +63,8 @@ export const ReviewedMinutesSchema = z.object({
     z.object({
       from: z.array(z.string()),
       text: z.string(),
+      /** The task's context (`MeetingDraftOutput`), optional as there. */
+      details: z.string().optional(),
       owner: z.string().nullable(),
       due_date: z.string().nullable(),
     }),
@@ -119,6 +122,7 @@ const REVIEW_RULES = [
   '- headline, on every decision: the outcome in at most ten plain words, read before text ("Officer installation on Saturday, November 28"). text then gives the full outcome with its conditions.',
   '- Keep every substantive decision and every action item the candidates hold. Never drop one because it is small; drop only procedure, duplicates, and a candidate action item that was a step done in the room while the meeting ran or takes a moment and needs no reminder (typing an email address or a link into the chat, sharing a screen, adding someone to a group chat right then). An action item is a follow-up the chapter would want a task for.',
   '- Action items: one per thing someone agreed to do, starting with a verb. Merge duplicates the same way, first id holding the words. Keep owner and due_date only as a candidate gives them; otherwise null.',
+  '- Each action item becomes a task, read weeks later by someone who may not have been there. Its text is the task\u2019s title: short (about 12 words at most) and clear on its own, naming the things it is about, never "both items", "it" or "the form" without saying which. details: the candidates\u2019 context and the parts\u2019 accounts, in one or two short plain sentences: why, what exactly, amounts and dates, and who else is involved (who someone off the member list is, when the parts say). Only what the candidates and parts say; an empty string when the text says it all.',
   '- from: only ids from the candidate list. Every decision and action item you write needs at least one.',
   '- Use only what the candidates and the part accounts say. Add no name, number, date or outcome of your own.',
   '- summary: the opening paragraph, two to four sentences on what the meeting was about and what it settled. Never mention parts, passes, drafts, transcripts or notes; write about the meeting.',
@@ -151,6 +155,10 @@ export function buildReviewPrompt(
           : ''
         : `${candidate.owner ? ` [owner: ${candidate.owner}]` : ''}${
             candidate.due_date ? ` [due ${candidate.due_date}]` : ''
+          }${
+            candidate.details?.trim()
+              ? `\n   context: ${clean(candidate.details)}`
+              : ''
           }`;
     return `${candidate.id} (part ${candidate.part}) ${clean(candidate.text)}${extra}\n   words: "${clean(candidate.quote)}"`;
   });
@@ -244,6 +252,7 @@ export function applyReview(
       ) || from[0];
     actionItems.push({
       text: item.text,
+      ...(item.details ? { details: item.details } : {}),
       owner: item.owner,
       due_date: due,
       ...words(holder),

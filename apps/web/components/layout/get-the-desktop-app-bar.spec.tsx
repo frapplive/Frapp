@@ -14,11 +14,18 @@ const downloads = vi.hoisted(() => ({
     | undefined,
   reads: 0,
 }));
+const account = vi.hoisted(() => ({
+  isPending: false,
+  data: undefined as
+    | { desktop_app_windows: boolean; desktop_app_mac: boolean }
+    | undefined,
+}));
 vi.mock("@repo/hooks", () => ({
   useDesktopDownloads: () => {
     downloads.reads += 1;
     return { data: downloads.data };
   },
+  useUserSettings: () => ({ isPending: account.isPending, data: account.data }),
 }));
 
 import {
@@ -50,6 +57,8 @@ beforeEach(() => {
   resetGetTheDesktopAppForTests();
   downloads.data = OUT;
   downloads.reads = 0;
+  account.isPending = false;
+  account.data = { desktop_app_windows: false, desktop_app_mac: false };
   vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.frapp.live");
 });
 afterEach(() => {
@@ -172,6 +181,93 @@ describe("Get the desktop app bar (#6423)", () => {
     link.addEventListener("click", (event) => event.preventDefault());
     fireEvent.click(link);
     expect(bar()).toBeNull();
+  });
+});
+
+describe("Open in the desktop app (#6491)", () => {
+  function onStaging(pathname: string, search: string) {
+    vi.spyOn(window, "location", "get").mockReturnValue({
+      ...window.location,
+      hostname: "app.staging.frapp.live",
+      pathname,
+      search,
+    });
+  }
+  const CHANNEL = "0b0e3a52-6a5e-4f0e-9d0b-3a1f4f1f2a11";
+
+  it("offers Open, with a quiet Download, to a member who uses the app on this kind of computer", () => {
+    onComputer(WINDOWS);
+    account.data = { desktop_app_windows: true, desktop_app_mac: false };
+    render(<GetTheDesktopAppBar />);
+
+    expect(bar()?.textContent).toContain(
+      "get notifications in the Frapp desktop app.",
+    );
+    expect(
+      screen
+        .getByRole("link", { name: "Open in the desktop app" })
+        .getAttribute("href"),
+    ).toBe("frapp-desktop://open");
+    expect(
+      screen.getByRole("link", { name: "Download" }).getAttribute("href"),
+    ).toBe("https://api.frapp.live/v1/desktop/downloads/windows");
+    expect(screen.queryByRole("link", { name: "Download for Windows" })).toBeNull();
+  });
+
+  it("keeps Download for a member who has the app only on the other kind of computer", () => {
+    onComputer(WINDOWS);
+    account.data = { desktop_app_windows: false, desktop_app_mac: true };
+    render(<GetTheDesktopAppBar />);
+    expect(screen.getByRole("link", { name: "Download for Windows" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Open in the desktop app" })).toBeNull();
+  });
+
+  it("offers Open even when no version is out to download", () => {
+    onComputer(WINDOWS);
+    downloads.data = { windows: null, mac: null };
+    account.data = { desktop_app_windows: true, desktop_app_mac: false };
+    render(<GetTheDesktopAppBar />);
+    expect(screen.getByRole("link", { name: "Open in the desktop app" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Download" })).toBeNull();
+  });
+
+  it("shows nothing until the account answers, and falls back to Download when it can't", () => {
+    onComputer(WINDOWS);
+    account.isPending = true;
+    account.data = undefined;
+    const waiting = render(<GetTheDesktopAppBar />);
+    expect(bar()).toBeNull();
+    waiting.unmount();
+
+    account.isPending = false;
+    render(<GetTheDesktopAppBar />);
+    expect(screen.getByRole("link", { name: "Download for Windows" })).toBeTruthy();
+  });
+
+  it("opens the staging app on the channel in view, then closes", () => {
+    onComputer(WINDOWS);
+    onStaging("/chat", `?channel=${CHANNEL}`);
+    account.data = { desktop_app_windows: true, desktop_app_mac: false };
+    render(<GetTheDesktopAppBar />);
+    const link = screen.getByRole("link", { name: "Open in the desktop app" });
+    expect(link.getAttribute("href")).toBe("frapp-desktop-staging://open");
+    link.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(link);
+    expect(link.getAttribute("href")).toBe(
+      `frapp-desktop-staging://open?channel=${CHANNEL}`,
+    );
+    expect(bar()).toBeNull();
+  });
+
+  it("names no channel from any other page", () => {
+    onComputer(WINDOWS);
+    onStaging("/calendar", `?channel=${CHANNEL}`);
+    account.data = { desktop_app_windows: true, desktop_app_mac: false };
+    render(<GetTheDesktopAppBar />);
+    const link = screen.getByRole("link", { name: "Open in the desktop app" });
+    link.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(link);
+    expect(link.getAttribute("href")).toBe("frapp-desktop-staging://open");
   });
 });
 

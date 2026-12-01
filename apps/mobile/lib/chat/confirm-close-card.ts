@@ -1,5 +1,10 @@
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import {
+  CLOSE_FIND_TIME_CONFIRM_BODY,
+  CLOSE_FIND_TIME_CONFIRM_LABEL,
+  CLOSE_FIND_TIME_CONFIRM_TITLE,
+} from "@repo/chat-core/find-times";
+import {
   CLOSE_FORM_CONFIRM_BODY,
   CLOSE_FORM_CONFIRM_LABEL,
   CLOSE_FORM_CONFIRM_TITLE,
@@ -17,6 +22,7 @@ import {
 /** The alert a failed close shows; the body is chat-core's classified reason. */
 export const CLOSE_SIGNUP_FAILED_TITLE = "Couldn't close sign-ups";
 export const CLOSE_FORM_FAILED_TITLE = "Couldn't close the form";
+export const CLOSE_FIND_TIME_FAILED_TITLE = "Couldn't close Find a time";
 
 const COPY: Record<ClosableCardKind, DestructiveConfirmCopy> = {
   signup: {
@@ -31,10 +37,17 @@ const COPY: Record<ClosableCardKind, DestructiveConfirmCopy> = {
     confirmLabel: CLOSE_FORM_CONFIRM_LABEL,
     failedTitle: CLOSE_FORM_FAILED_TITLE,
   },
+  find_time: {
+    title: CLOSE_FIND_TIME_CONFIRM_TITLE,
+    body: CLOSE_FIND_TIME_CONFIRM_BODY,
+    confirmLabel: CLOSE_FIND_TIME_CONFIRM_LABEL,
+    failedTitle: CLOSE_FIND_TIME_FAILED_TITLE,
+  },
 };
 
 /**
- * Close sign-ups (#3926) and Close form (step 3) ask first, in a native
+ * Close sign-ups (#3926), Close form (step 3) and Find a time's Close
+ * (#6335) ask first, in a native
  * alert, with the words web's dialogs use: closing stops every claim or
  * answer and can't be undone. Pessimistic, as Close poll is
  * (`confirmClosePoll`): the card draws closed when the server row lands, and

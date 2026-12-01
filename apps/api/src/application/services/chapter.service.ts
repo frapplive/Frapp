@@ -69,6 +69,7 @@ import type { ChatChannel } from '#domain/entities/chat.entity';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
+import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
 /**
  * The core `chapters` columns `PATCH /v1/chapters/current` can write, and so
@@ -843,6 +844,12 @@ export class ChapterService {
         'storage_path does not reference an uploaded logo',
       );
     }
+    // A logo can be a phone photo; it keeps no location either (#6470).
+    await stripUploadedPhotoMetadata(
+      this.storageProvider,
+      BRANDING_BUCKET,
+      storagePath,
+    );
     const chapter = await this.chapterRepo.update(chapterId, {
       logo_path: storagePath,
     });
