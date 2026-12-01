@@ -3,7 +3,10 @@ import React from "react";
 import { act } from "react";
 import { Alert } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { CAMERA_COPY } from "@/lib/chat/attachment-upload";
+import {
+  CAMERA_COPY,
+  resetRecoverChatPhotosForTest,
+} from "@/lib/chat/attachment-upload";
 import * as expoRouter from "expo-router";
 import {
   create,
@@ -2783,9 +2786,9 @@ describe("chat thread claims the viewed channel while focused (#3698)", () => {
   });
 });
 
-describe("chat thread + sheet: Take photo (#6464)", () => {
-  const plusSheet = (tree: ReactTestRenderer) =>
-    tree.root.findByType("ComposerPlusSheet" as never);
+describe("chat thread composer: the camera beside the mic (#6464)", () => {
+  const camera = (tree: ReactTestRenderer) =>
+    tree.root.findByType(ChatComposer).props.onCamera as () => void;
   const picker = vi.mocked(ImagePicker);
 
   beforeEach(() => {
@@ -2804,7 +2807,7 @@ describe("chat thread + sheet: Take photo (#6464)", () => {
       .mockReset()
       .mockResolvedValue({ granted: false, canAskAgain: false } as never);
     const tree = render();
-    await act(async () => (plusSheet(tree).props.onCamera as () => void)());
+    await act(async () => camera(tree)());
     expect(offerCameraSettings).toHaveBeenCalledWith(
       CAMERA_COPY.settingsAccess,
     );
@@ -2817,11 +2820,36 @@ describe("chat thread + sheet: Take photo (#6464)", () => {
       .mockReset()
       .mockResolvedValue({ granted: false, canAskAgain: true } as never);
     const tree = render();
-    await act(async () => (plusSheet(tree).props.onCamera as () => void)());
+    await act(async () => camera(tree)());
     expect(offerCameraSettings).not.toHaveBeenCalled();
     expect(tree.root.findByType(ChatComposer).props.disabledHint).toBe(
       CAMERA_COPY.askAccess,
     );
+    act(() => tree.unmount());
+  });
+
+  it("puts the camera in the field, not the + sheet, ready to use", () => {
+    const tree = render();
+    const composer = tree.root.findByType(ChatComposer);
+    expect(composer.props.onCamera).toEqual(expect.any(Function));
+    expect(composer.props.cameraDisabled).toBe(false);
+    expect(
+      tree.root.findByType("ComposerPlusSheet" as never).props,
+    ).not.toHaveProperty("onCamera");
+    act(() => tree.unmount());
+  });
+
+  it("puts a shot Android stranded behind the camera back in the tray, once", async () => {
+    resetRecoverChatPhotosForTest();
+    picker.getPendingResultAsync.mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: "file:///stranded.jpg", width: 4032, height: 3024 }],
+    } as never);
+    const tree = render();
+    await act(async () => {});
+    expect(channel.addPhotos).toHaveBeenCalledWith([
+      expect.objectContaining({ previewUri: "file:///stranded.jpg" }),
+    ]);
     act(() => tree.unmount());
   });
 
@@ -2834,7 +2862,7 @@ describe("chat thread + sheet: Take photo (#6464)", () => {
       assets: [{ uri: "file:///shot.jpg", width: 4032, height: 3024 }],
     } as never);
     const tree = render();
-    await act(async () => (plusSheet(tree).props.onCamera as () => void)());
+    await act(async () => camera(tree)());
     expect(picker.launchCameraAsync).toHaveBeenCalledTimes(1);
     expect(channel.addPhotos).toHaveBeenCalledWith([
       expect.objectContaining({ previewUri: "file:///shot.jpg" }),

@@ -966,6 +966,41 @@ export async function takeChatPhoto(): Promise<ChatPhotoTakeResult> {
   }
 }
 
+/** Whether this app run has already asked for a stranded pick. */
+let pendingChecked = false;
+
+/**
+ * The photos a camera shot or library pick left behind when Android closed
+ * Frapp behind the camera (low memory, or "Don't keep activities"): the
+ * picker holds them until the app asks, once per run. `null` when there are
+ * none, always on iOS, and on any error. Marked as camera shots, since
+ * nothing says which it was: they are re-encoded on upload, so no EXIF
+ * leaves the phone either way.
+ */
+export async function recoverChatPhotos(
+  limit: number = CHAT_PHOTO_LIMIT,
+): Promise<PickedChatPhoto[] | null> {
+  if (pendingChecked || limit < 1) return null;
+  pendingChecked = true;
+  try {
+    const pending = await ImagePicker.getPendingResultAsync();
+    if (!pending || !("canceled" in pending) || pending.canceled) return null;
+    const assets = (pending.assets ?? [])
+      .filter((asset) => asset.type !== "video")
+      .slice(0, limit);
+    return assets.length > 0
+      ? assets.map((asset) => chatPhotoOf(asset, true))
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** For specs: forget that this run asked. */
+export function resetRecoverChatPhotosForTest(): void {
+  pendingChecked = false;
+}
+
 /**
  * Prepare one picked photo (transcode or shrink, then gate) and PUT it to a
  * signed URL minted for `channelId`, returning the claim a send carries.

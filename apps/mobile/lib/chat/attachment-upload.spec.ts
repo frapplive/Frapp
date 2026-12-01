@@ -7,6 +7,8 @@ import {
   PHOTO_JPEG_QUALITY,
   PHOTO_MAX_EDGE,
   pickChatPhotos,
+  recoverChatPhotos,
+  resetRecoverChatPhotosForTest,
   resolveUploadable,
   takeChatPhoto,
   takeImage,
@@ -1033,5 +1035,43 @@ describe("takeImage (#6464)", () => {
       status: "refused",
       reason: CAMERA_COPY.askAccess,
     });
+  });
+});
+
+describe("recoverChatPhotos (Android, #6464)", () => {
+  const picker = vi.mocked(ImagePicker);
+  beforeEach(() => {
+    resetRecoverChatPhotosForTest();
+    picker.getPendingResultAsync.mockReset().mockResolvedValue(null);
+  });
+
+  it("hands back a stranded shot once per run, as a camera photo", async () => {
+    picker.getPendingResultAsync.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: "file:///stranded.jpg", width: 4032, height: 3024 }],
+    } as never);
+    const first = await recoverChatPhotos();
+    expect(first).toEqual([
+      expect.objectContaining({
+        previewUri: "file:///stranded.jpg",
+        fromCamera: true,
+      }),
+    ]);
+    expect(await recoverChatPhotos()).toBeNull();
+    expect(picker.getPendingResultAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("finds nothing on a cancel, an error result, or a throw", async () => {
+    for (const pending of [
+      { canceled: true, assets: null },
+      { code: "ERR", message: "x" },
+    ]) {
+      resetRecoverChatPhotosForTest();
+      picker.getPendingResultAsync.mockResolvedValueOnce(pending as never);
+      expect(await recoverChatPhotos()).toBeNull();
+    }
+    resetRecoverChatPhotosForTest();
+    picker.getPendingResultAsync.mockRejectedValueOnce(new Error("boom"));
+    expect(await recoverChatPhotos()).toBeNull();
   });
 });

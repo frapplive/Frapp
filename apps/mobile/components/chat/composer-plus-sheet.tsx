@@ -30,11 +30,9 @@ import {
   type TabGlyphProps,
 } from "@/components/tab-glyphs";
 import { STROKE_WIDTH } from "@/components/glyph-recipe";
-import { CameraGlyph } from "@/components/service-hours/camera-glyph";
 
 /**
- * The composer's **+** on the phone (#3865): Photo, Take photo (#6464) and
- * GIF, then Poll, Event
+ * The composer's **+** on the phone (#3865): Photo and GIF, then Poll, Event
  * and Task (#5772, Paul's cut on 2026-11-20), in web's + menu order. What it
  * offers, greys and explains is `plusMenuModel` in `@repo/chat-core/plus-menu`,
  * web's own rule, so the two can't drift:
@@ -61,11 +59,6 @@ export interface ComposerPlusSheetProps {
   photoDisabledReason: string | null;
   onPhoto: () => void;
   /**
-   * Opens the camera for one photo (#6464), greyed for Photo's reasons: the
-   * shot lands in the same tray and uploads the same way.
-   */
-  onCamera: () => void;
-  /**
    * Opens the GIF picker (#4631); omitted when the server has no GIF search
    * set up, which leaves the row out.
    */
@@ -85,15 +78,7 @@ export const ComposerPlusSheet = forwardRef<
   BottomSheetModal,
   ComposerPlusSheetProps
 >(function ComposerPlusSheet(
-  {
-    model,
-    photoDisabledReason,
-    onPhoto,
-    onCamera,
-    onGif,
-    gifDisabledReason,
-    onOpenForm,
-  },
+  { model, photoDisabledReason, onPhoto, onGif, gifDisabledReason, onOpenForm },
   ref,
 ) {
   const { tokens } = useFrappTheme();
@@ -144,14 +129,6 @@ export const ComposerPlusSheet = forwardRef<
           glyph={PhotoGlyph}
           reason={photoReason}
           onPress={() => choose(onPhoto)}
-          muted={muted}
-          styles={styles}
-        />
-        <PlusRow
-          label="Take photo"
-          glyph={CameraRowGlyph}
-          reason={photoReason}
-          onPress={() => choose(onCamera)}
           muted={muted}
           styles={styles}
         />
@@ -258,11 +235,6 @@ function GifRowGlyph(props: TabGlyphProps) {
       </SvgText>
     </GlyphFrame>
   );
-}
-
-/** The camera, in the muted stroke and neutral fill of its sibling rows. */
-function CameraRowGlyph({ muted, size }: TabGlyphProps) {
-  return <CameraGlyph color={muted} size={size} neutral />;
 }
 
 function PollGlyph(props: TabGlyphProps) {

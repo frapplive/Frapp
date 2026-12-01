@@ -1,1 +1,1 @@
-Take a photo with your camera straight from a chat's + menu, or into an album from Add photos.
+Take a photo with your camera right from the message field in chat, or into an album from Add photos.

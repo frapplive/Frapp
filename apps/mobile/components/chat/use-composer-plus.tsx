@@ -126,7 +126,6 @@ export function useComposerPlus({
   replying,
   offline,
   onPhoto,
-  onCamera,
 }: {
   channelId: string | null | undefined;
   channel: Pick<
@@ -143,8 +142,6 @@ export function useComposerPlus({
   offline: boolean;
   /** Opens the photo library. */
   onPhoto: () => void;
-  /** Opens the camera for one photo (#6464). */
-  onCamera: () => void;
 }): { openPlus: () => void; sheets: ReactNode } {
   const permissionsQuery = useMyPermissions();
   const chapterQuery = useCurrentChapter();
@@ -360,7 +357,6 @@ export function useComposerPlus({
         // connection; the connection pill says so.
         photoDisabledReason={offline ? "Reconnect first" : null}
         onPhoto={onPhoto}
-        onCamera={onCamera}
         // Search needs the network; a reply goes with typed text, as the
         // forms' rows say.
         onGif={gifs.available ? openGif : undefined}

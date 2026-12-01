@@ -175,6 +175,7 @@ import { IconButton } from "@/components/icon-button";
 import {
   CHAT_PHOTO_LIMIT,
   pickChatPhotos,
+  recoverChatPhotos,
   takeChatPhoto,
   uploadChatPhoto,
   type ChatPhotoPickResult,
@@ -774,6 +775,24 @@ function ChannelThreadScreen() {
     () => stagePhotos(takeChatPhoto),
     [stagePhotos],
   );
+  // A shot Android stranded by closing Frapp behind the camera comes back
+  // to the tray of the first chat opened, once per run, still unsent
+  // (`recoverChatPhotos` asks only once). The ref keeps this effect on the
+  // channel alone, so a tray change can't cancel it mid-ask.
+  const stagePhotosRef = useRef(stagePhotos);
+  useEffect(() => {
+    stagePhotosRef.current = stagePhotos;
+  }, [stagePhotos]);
+  useEffect(() => {
+    if (!channelId) return;
+    void recoverChatPhotos().then((recovered) => {
+      if (!recovered || attachChannelRef.current !== channelId) return;
+      stagePhotosRef.current(async () => ({
+        status: "picked",
+        photos: recovered,
+      }));
+    });
+  }, [channelId]);
 
   // Whether a draft is a question for Frapp (#4713), set further down once
   // the roster it is read against is known; `false` for a member without Ask.
@@ -1913,7 +1932,6 @@ function ChannelThreadScreen() {
     replying: staging.context?.kind === "reply",
     offline: appOffline,
     onPhoto: handleAttach,
-    onCamera: handleCamera,
   });
 
   // The channel and reply on screen when a schedule settles, which may not
@@ -2536,6 +2554,14 @@ function ChannelThreadScreen() {
               onRemovePhoto={removePhoto}
               onRetryPhoto={retryPhoto}
               isPicking={isPicking}
+              // The camera, in the field beside the mic (#6464; Paul's pick
+              // of 2026-12-01): its shot joins the tray like Photo's picks.
+              // Greyed where Photo's row is: offline (an upload has no
+              // outbox; the connection pill says so) or a full tray.
+              onCamera={
+                staging.isEditing || !canPostNow ? undefined : handleCamera
+              }
+              cameraDisabled={appOffline || photoRoom < 1}
               onSchedule={
                 canSend && !timedOutHint && !staging.isSavingEdit
                   ? scheduleSend.openSchedule

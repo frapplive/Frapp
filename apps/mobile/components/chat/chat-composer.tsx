@@ -42,7 +42,11 @@ import {
   DICTATION_MIC_SIZE,
 } from "@/components/dictation/dictation-controls";
 import { useFieldDictation } from "@/components/dictation/use-field-dictation";
-import { CloseGlyph, RetryGlyph } from "@/components/control-glyphs";
+import {
+  CameraLineGlyph,
+  CloseGlyph,
+  RetryGlyph,
+} from "@/components/control-glyphs";
 import {
   MentionPicker,
   mentionPickFor,
@@ -180,6 +184,19 @@ export interface ChatComposerProps {
   onRetryPhoto?: (key: string) => void;
   /** The system photo sheet is up; the attach control shows a spinner and locks. */
   isPicking?: boolean;
+  /**
+   * Opens the phone's camera for one photo, which lands in the tray like a
+   * library pick (#6464; Paul's picks of 2026-12-01: in the field beside the
+   * mic, and the shot waits for a caption and Send). Shown only while the
+   * field is empty, as WhatsApp's is, so it costs no room once someone types.
+   * Omit where photos can't be added (an edit, a thread).
+   */
+  onCamera?: () => void;
+  /**
+   * Holds the camera greyed, still visible: offline, or the tray full. The
+   * hint line says why, as it does for the + sheet's Photo.
+   */
+  cameraDisabled?: boolean;
   /** A staged reply or an edit in progress; `null` for an ordinary send. */
   context?: ComposerContext | null;
   /**
@@ -253,6 +270,8 @@ export function ChatComposer({
   onRemovePhoto,
   onRetryPhoto,
   isPicking = false,
+  onCamera,
+  cameraDisabled = false,
   context = null,
   mentionCandidates,
   avatarFor,
@@ -310,6 +329,10 @@ export function ChatComposer({
   const listening = dictation.phase === "listening";
   const tidying = dictation.phase === "cleaning";
   const canDictate = dictation.available && canSend && roomLeft > 0;
+  // The camera sits beside the mic only while the field is empty (#6464).
+  const showCamera = !!onCamera && canSend && !isEditing && value === "";
+  const canUseCamera = showCamera && !cameraDisabled && !isPicking;
+  const fieldTools = (canDictate ? 1 : 0) + (showCamera ? 1 : 0);
   // Reply and Edit are both "type now": open the keyboard with the strip.
   // Keyed on the kind, so it runs when one starts, not on every keystroke.
   // While dictation listens or tidies the box is swapped out, so the focus
@@ -585,7 +608,12 @@ export function ChatComposer({
               placeholderTextColor={tokens.color.text.muted}
               style={[
                 styles.input,
-                canDictate ? styles.inputWithMic : null,
+                fieldTools > 0
+                  ? {
+                      paddingRight:
+                        fieldTools * DICTATION_MIC_SIZE + tokens.spacing.sm,
+                    }
+                  : null,
                 {
                   lineHeight: inputLineHeight,
                   // The OS text size scales the line, so the cap counts
@@ -605,13 +633,36 @@ export function ChatComposer({
               ]}
               value={value}
             />
-            {canDictate ? (
-              <View style={styles.mic}>
-                <DictationMic
-                  onPress={() => {
-                    field.start();
-                  }}
-                />
+            {fieldTools > 0 ? (
+              <View style={styles.fieldTools}>
+                {showCamera ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Take a photo"
+                    accessibilityState={{ disabled: !canUseCamera }}
+                    disabled={!canUseCamera}
+                    hitSlop={6}
+                    onPress={onCamera}
+                    style={({ pressed }) => [
+                      styles.camera,
+                      !canUseCamera ? styles.cameraDisabled : null,
+                      pressed
+                        ? { backgroundColor: tokens.color.surface.card }
+                        : null,
+                    ]}
+                  >
+                    <CameraLineGlyph
+                      color={tokens.color.text.mutedForeground}
+                    />
+                  </Pressable>
+                ) : null}
+                {canDictate ? (
+                  <DictationMic
+                    onPress={() => {
+                      field.start();
+                    }}
+                  />
+                ) : null}
               </View>
             ) : null}
           </Pressable>
@@ -1106,10 +1157,6 @@ function createStyles(tokens: SignetTokens, brand: ChapterBranding) {
       paddingTop: editPaddingY,
       paddingBottom: editPaddingY,
     },
-    // Room for the 32pt mic inside the box's right end.
-    inputWithMic: {
-      paddingRight: DICTATION_MIC_SIZE + tokens.spacing.sm,
-    },
     // No `flex` and no top or bottom padding: the input is as tall as its lines,
     // up to the cap set where it renders (`inputMaxHeight`). It had `flex: 1`
     // from when it sat in the row itself; inside the box that pinned it at
@@ -1132,10 +1179,23 @@ function createStyles(tokens: SignetTokens, brand: ChapterBranding) {
     },
     // 32pt centred in the one-line 44pt box, pinned to its foot as it grows.
     // Offsets count from inside the box's border.
-    mic: {
+    // The camera and the mic, inside the box's right end; the input's right
+    // padding makes room for however many show.
+    fieldTools: {
       position: "absolute",
+      flexDirection: "row",
       right: (tokens.touch.minimum - DICTATION_MIC_SIZE) / 2 - INPUT_BORDER,
       bottom: (tokens.touch.minimum - DICTATION_MIC_SIZE) / 2 - INPUT_BORDER,
+    },
+    camera: {
+      width: DICTATION_MIC_SIZE,
+      height: DICTATION_MIC_SIZE,
+      borderRadius: DICTATION_MIC_SIZE / 2,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    cameraDisabled: {
+      opacity: 0.4,
     },
     // The waveform or the pulsing words, in the box's own frame.
     dictating: {
