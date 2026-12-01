@@ -152,8 +152,10 @@ These cause most of the iterations, so they come first.
 - **Scope a panel to what opened it.** Chat admin opened on a channel is about that channel, with no
   list of every channel, and reports at the bottom. (11-11)
 - **Create forms are a borderless title plus property rows** (Type, When, Repeat, Location, Who's coming,
-  Points, Description, Notes, Check-in for an event), each opening its menu in place, identical on web
+  Points, Description, Notes for an event), each opening its menu in place, identical on web
   and phone. Create is small in the header. No "More options", no big Cancel/Create footer. (11-19)
+  *Changed (2026-12-01): an event's form has no Check-in row, because members no longer check in
+  (Paul, 11-30, `MANIFEST.md` § Rulings after the boards; R15Calendar draws the form without it).*
   Changed in #5748 by shawnatomklein-eng, 2026-11-20: on both apps the rows sit in three framed groups
   on the raised surface; on web every clickable value is a quiet chip with the control edge (a chevron on
   a menu), and the phone keeps its row chevrons
@@ -165,6 +167,12 @@ These cause most of the iterations, so they come first.
   *Changed 11-22 by Paul: a record page also follows its clock. An event shows who's coming before
   check-in opens, leads with check-in and the roster while it's open, and opens on who came after; a
   section nobody can act on yet (a roster a month out) stays off the page.*
+  *Changed (2026-12-01), Paul 11-28 and 11-30 (`MANIFEST.md` § Rulings after the boards and the notes
+  under Round 3): the page still follows its clock, but there is no RSVP and no member check-in or
+  code. Before the event the page shows who is expected and the excuses. While it is on, it leads with
+  who is here and who is missing, and the organizer's one main button is Take attendance. Afterwards
+  it opens on who came. Attendance is changed through one Edit attendance button with Here, Late and
+  Excused.*
 - **Long content is scannable:** one meta line, a short summary (3 bullets or fewer), collapsible topic
   rows, a pinned jump bar, sticky title and primary action. "Nothing stands out" is the failure.
   (11-16 to 11-19, minutes)
@@ -177,12 +185,14 @@ These cause most of the iterations, so they come first.
 - **Rows, not cards.** Compact, Slack-style one-line rows, "simple and FAST". A card around every row is
   P3.6. Excuses, suggested tasks and channel rows are one clean row each. (11-07, 11-15, 11-19)
 - **A row carries the details people decide by, the same on both apps** (Paul, 11-19: "did a better job
-  of showing details"): an event its start to end and "Check-in is open", a task how it repeats, its
+  of showing details"): an event its start to end, a task how it repeats, its
   checklist and photos, a study session its zone, a document its effective day. Still one row: the
   facts sit in its muted meta line, in the same words and order on both apps, read through one shared
-  helper (`taskRowFacts`, `formatEventRowTime`, `CHECK_IN_OPEN_LABEL`; an event row reads
+  helper (`taskRowFacts`, `formatEventRowTime`; an event row reads
   `formatEventRowTime`, which says "All day" or "Time TBD" for a dated event, #6098). A pane too narrow to draw a fact
-  still speaks it to a screen reader. (11-19)
+  still speaks it to a screen reader. (11-19) *Changed (2026-12-01): "Check-in is open" is no longer an
+  event row's fact, because members no longer check in and there is no RSVP (Paul, 11-28 and 11-30,
+  `MANIFEST.md` § Rulings after the boards); `CHECK_IN_OPEN_LABEL` stays in the legacy tree only.*
 - **Chat home's channel rows show no date and no message preview.** Read rows are muted gray, unread
   rows bold white with a pip (11-07, 11-11). The Messages screen's conversation rows are the exception:
   they show the last line and when it was sent, WhatsApp-style (changed in #5519, 2026-11-18;
