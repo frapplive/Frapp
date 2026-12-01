@@ -39,6 +39,7 @@ import {
   clampMeetingVote,
   meetingSectionLabel,
   meetingTabledFromLabel,
+  meetingTabledNote,
   minutesAddableSections,
   minutesAttendanceDetail,
   minutesEditorSections,
@@ -376,7 +377,8 @@ function ItemCard({
   main,
 }: {
   removeLabel: string;
-  onRemove: () => void;
+  /** Left out, the card has no ×: a row only its source takes off. */
+  onRemove?: () => void;
   /** The item's words, beside the ×. */
   main: ReactNode;
   /** What sits under them: a headline, a vote, who and when. */
@@ -389,11 +391,13 @@ function ItemCard({
     <View style={styles.card}>
       <View style={styles.cardTop}>
         <View style={styles.grow}>{main}</View>
-        <View style={styles.remove}>
-          <IconButton label={removeLabel} onPress={onRemove}>
-            <CloseGlyph color={tokens.color.text.mutedForeground} />
-          </IconButton>
-        </View>
+        {onRemove ? (
+          <View style={styles.remove}>
+            <IconButton label={removeLabel} onPress={onRemove}>
+              <CloseGlyph color={tokens.color.text.mutedForeground} />
+            </IconButton>
+          </View>
+        ) : null}
       </View>
       {children}
     </View>
@@ -886,12 +890,19 @@ function TabledEditor({
         </View>
       ) : null}
       {items.map((item, index) => {
-        const from = meetingTabledFromLabel(item);
+        const note = meetingTabledNote(item, meetingTabledFromLabel(item));
+        // Marked Tabled on the agenda (#6478): the agenda's mark keeps it
+        // here, so it has no ×; un-marking it on the agenda takes it off.
+        const fromAgenda = !!item.agenda_item_id;
         return (
           <ItemCard
             key={index}
             removeLabel={copy.remove(index + 1)}
-            onRemove={() => onChange(items.filter((_, at) => at !== index))}
+            onRemove={
+              fromAgenda
+                ? undefined
+                : () => onChange(items.filter((_, at) => at !== index))
+            }
             main={
               <GrowingField
                 label={copy.label(index + 1)}
@@ -908,7 +919,7 @@ function TabledEditor({
               />
             }
           >
-            {from ? <Text style={styles.note}>{from}</Text> : null}
+            {note ? <Text style={styles.note}>{note}</Text> : null}
           </ItemCard>
         );
       })}
