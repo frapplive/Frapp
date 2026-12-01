@@ -341,9 +341,10 @@ const newUiRules =
           comment:
             "Nothing in the app's own legacy UI is reachable from the new tree through any chain " +
             "of imports (spec/ui/cutover.md § The fence). The edge named is the two ends of the " +
-            "chain: the new-tree file, and the legacy module one of its imports leads to. Find " +
-            "the module in between (usually a lib/ helper that wraps a legacy component or reads " +
-            "the legacy theme) and move what the new screen needs out of it.",
+            "chain: the new-tree file, and the legacy module one of its imports leads to. The " +
+            "`through:` line under it (npm run check:dep-cruiser) lists the modules on the way. " +
+            "The module to fix is on it, usually a lib/ helper that wraps a legacy component or " +
+            "reads the legacy theme: move what the new screen needs out of it.",
           from: { path: NEW_TREE, pathNot: NEW_TREE_TESTS },
           to: { path: APP_LEGACY, pathNot: NEW_TREE, reachable: true },
         },

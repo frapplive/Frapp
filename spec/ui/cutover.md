@@ -127,7 +127,8 @@ the new tree is checked like any other file, because a shipped file can import i
 may be reachable from the new tree through any chain of imports. This is what stops an open module
 carrying legacy across. The phone's `lib/events/use-event-menu` is open by its path, but it imports
 three legacy components, so a new screen that imports it fails. The failure names the two ends of the
-chain, the new-tree file and the legacy module, not the import between them.
+chain, the new-tree file and the legacy module, and prints the modules on the way from one to the
+other, in order, on a `through:` line under them.
 
 **Open:**
 
