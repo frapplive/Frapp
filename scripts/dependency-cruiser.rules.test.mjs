@@ -227,16 +227,28 @@ const THEME_PACKAGE = {
   "packages/theme/src/frapp.css": ":root { --fr-x: 0; }\n",
 };
 
-/** A shared package whose own module reads the legacy theme, as `@repo/hooks` does today. */
+/**
+ * A shared package with one module that reads the legacy theme, as
+ * `@repo/hooks`' avatar tint did until #6515, and two that don't: one that
+ * reads nothing, and one that reads the new tree's own tokens.
+ */
 const HOOKS_PACKAGE = {
   "packages/hooks/package.json": JSON.stringify({
     name: "@repo/hooks",
     type: "module",
-    exports: { ".": "./src/index.ts" },
+    exports: {
+      ".": "./src/index.ts",
+      "./names": "./src/names.ts",
+      "./sized": "./src/sized.ts",
+    },
   }),
   "packages/hooks/src/index.ts": TS("export * from './avatar';"),
   "packages/hooks/src/avatar.ts": TS(
     "import { SG } from '@repo/theme/signet';\nexport const AV = SG;",
+  ),
+  "packages/hooks/src/names.ts": TS("export const NM = 1;"),
+  "packages/hooks/src/sized.ts": TS(
+    "import { TK } from '@repo/theme/tokens';\nexport const SZ = TK;",
   ),
 };
 
@@ -258,6 +270,11 @@ const FENCE_APP = {
   ),
   // The phone's plumbing: open there, legacy on web.
   "apps/app/lib/frapp-client.ts": TS("export const C = 1;"),
+  // Open on the phone by its path, and it imports nothing of the app's own
+  // legacy: only the legacy theme, which the chain rule follows into.
+  "apps/app/lib/tinted.ts": TS(
+    "import { SG } from '@repo/theme/signet';\nexport const TN = SG;",
+  ),
   // Open on the phone by its path, but it wraps a legacy component.
   "apps/app/lib/wrapper.ts": TS(
     "import { B } from '../components/button';\nexport const W = B;",
@@ -291,10 +308,21 @@ const FENCE_APP = {
   "apps/app/frapp/root-config.ts": TS(
     "import config from '@/tailwind.config';\nexport const X = config;",
   ),
-  // A shared package is open, and what it reaches inside packages/ is not
-  // this rule's business yet: `@repo/hooks` reads the legacy theme today.
+  // A shared package is open to import, and the chain rule follows what it
+  // reaches: a package module that reads the legacy theme fails the new-tree
+  // file that leads to it (#6515).
   "apps/app/frapp/data.ts": TS(
     "import { AV } from '@repo/hooks';\nexport const X = AV;",
+  ),
+  // A package module that reads nothing of the look, or only the new tree's
+  // own tokens, stays open.
+  "apps/app/frapp/clean-data.ts": TS(
+    "import { NM } from '@repo/hooks/names';\nimport { SZ } from '@repo/hooks/sized';\n" +
+      "export const X = [NM, SZ];",
+  ),
+  // A lib/ module that reads the legacy theme and nothing else fenced.
+  "apps/app/frapp/via-lib.ts": TS(
+    "import { TN } from '@/lib/tinted';\nexport const X = TN;",
   ),
   // Only a spec's filename is exempt. A config file or a test helper under the
   // new tree can ship, or be imported by a file that does.
@@ -342,10 +370,14 @@ test("new-ui-no-legacy: the new tree imports no legacy UI, on web", () => {
     `frapp/themed.ts -> ${THEME}/signet.ts`,
     `frapp/themed.ts -> ${THEME}/tailwind.config.ts`,
     "frapp/through.ts -> lib/wrapper.ts",
+    "frapp/via-lib.ts -> lib/tinted.ts",
   ]);
-  // The same ends again, and what each chain leads to.
+  // The same ends again, and what each chain leads to: the app's own legacy,
+  // and the legacy theme through a shared package (`data.ts`) or a `lib/`
+  // module (`via-lib.ts`). `clean-data.ts` and `tokens.ts` lead to neither.
   assert.deepEqual(hits["new-ui-no-legacy-reachable"], [
     "app/(app)/(frapp)/x/messages.ts -> app/(app)/chat.ts",
+    `frapp/data.ts -> ${THEME}/signet.ts`,
     "frapp/direct.ts -> components/button.ts",
     "frapp/direct.ts -> lib/frapp-client.ts",
     "frapp/direct.ts -> lib/glass-paint.ts",
@@ -354,9 +386,14 @@ test("new-ui-no-legacy: the new tree imports no legacy UI, on web", () => {
     "frapp/root-config.ts -> tailwind.config.ts",
     "frapp/rows.config.ts -> components/button.ts",
     "frapp/test/fixtures.ts -> components/button.ts",
+    `frapp/themed.ts -> ${THEME}/nav-glyphs.ts`,
+    `frapp/themed.ts -> ${THEME}/signet.ts`,
+    `frapp/themed.ts -> ${THEME}/tailwind.config.ts`,
     "frapp/through.ts -> components/button.ts",
     "frapp/through.ts -> lib/wrapper.ts",
     "frapp/uses-config.ts -> components/button.ts",
+    `frapp/via-lib.ts -> ${THEME}/signet.ts`,
+    "frapp/via-lib.ts -> lib/tinted.ts",
   ]);
 });
 
@@ -374,17 +411,25 @@ test("new-ui-no-legacy: on the phone, lib/ plumbing stays open but not its look 
     `frapp/themed.ts -> ${THEME}/signet.ts`,
     `frapp/themed.ts -> ${THEME}/tailwind.config.ts`,
   ]);
-  // `frapp/through.ts -> lib/wrapper.ts` is an open edge; the chain is not.
+  // `frapp/through.ts -> lib/wrapper.ts` and `frapp/via-lib.ts ->
+  // lib/tinted.ts` are open edges; the chains are not. A `lib/` module that
+  // reads the legacy theme no longer has to be named a look module to be
+  // caught, and neither does a shared package's (`data.ts`).
   assert.deepEqual(hits["new-ui-no-legacy-reachable"], [
     "app/(app)/(frapp)/x/messages.ts -> app/(app)/chat.ts",
+    `frapp/data.ts -> ${THEME}/signet.ts`,
     "frapp/direct.ts -> components/button.ts",
     "frapp/direct.ts -> lib/glass-paint.ts",
     "frapp/direct.ts -> lib/tasks/status-hue.ts",
     "frapp/direct.ts -> lib/theme.ts",
     "frapp/rows.config.ts -> components/button.ts",
     "frapp/test/fixtures.ts -> components/button.ts",
+    `frapp/themed.ts -> ${THEME}/nav-glyphs.ts`,
+    `frapp/themed.ts -> ${THEME}/signet.ts`,
+    `frapp/themed.ts -> ${THEME}/tailwind.config.ts`,
     "frapp/through.ts -> components/button.ts",
     "frapp/uses-config.ts -> components/button.ts",
+    `frapp/via-lib.ts -> ${THEME}/signet.ts`,
   ]);
 });
 

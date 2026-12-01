@@ -32,11 +32,12 @@ import {
 } from "@repo/color";
 import Color from "colorjs.io";
 
-import type {
-  ChapterAccentRoles,
-  ChapterAccentVars,
-  ChapterPalette,
-  LegacyPaletteKeys,
+import {
+  HOUSE_SEED,
+  type ChapterAccentRoles,
+  type ChapterAccentVars,
+  type ChapterPalette,
+  type LegacyPaletteKeys,
 } from "./accent-vars.js";
 import { generateRadixColors } from "./vendor/generate-radix-colors.js";
 
@@ -94,8 +95,6 @@ const GENERATOR_PARAMS = {
   background: LEGACY_FILL_SURFACES["--background"],
 } as const;
 
-/** The house default seed (accent-engine.md §3). Not a separate palette — it runs the same pipeline. */
-export const HOUSE_SEED = "#DDB844";
 
 /**
  * Which engine produced a palette. Bump it in the same change as anything that
@@ -554,6 +553,7 @@ export function deriveChapterPalette(
  * seven keys. Re-exported here so server callers keep one import.
  */
 export {
+  HOUSE_SEED,
   chapterAccentVars,
   legacyAccentSemanticVars,
   readChapterAccent,

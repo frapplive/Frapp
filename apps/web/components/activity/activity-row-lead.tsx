@@ -13,7 +13,7 @@ import {
 // Modules, not the barrel, for the same reason: the hue reads a context the
 // provider fills (`EventHueProvider`), and a spec without it draws sky.
 import { useEventHue } from "@repo/hooks/use-event-types";
-import { memberAvatarTint } from "@repo/hooks/member-avatar-color";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { activityFaceStack, type ActivityFace } from "@repo/hooks";
 // The module, not the barrel: page specs mock the barrel whole.
 import { activityRowFixedDeadline } from "@repo/hooks/activity-rows";

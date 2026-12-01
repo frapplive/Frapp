@@ -49,10 +49,10 @@ import {
   authorInitialsFallback,
   authorNameAwaitsRoster,
   memberAvatarHue,
-  memberAvatarTint,
   resolveAuthorLabel,
   resolveAuthorName,
 } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import { MemberAvatar } from "@/components/member-avatar";
 import {

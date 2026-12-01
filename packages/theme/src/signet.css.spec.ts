@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   deriveChapterPalette,
+  HOUSE_SEED,
   LEGACY_FILL_SURFACES,
   legacyAccentSemanticVars,
   withLegacyPaletteKeys,
@@ -202,6 +203,14 @@ describe("the accent-slot defaults are the house seed through the real engine", 
   it("resolves the house seed cleanly", () => {
     expect(house.invalidSeed).toBe(false);
     expect(house.contrastChecks.every((c) => c.passes)).toBe(true);
+  });
+
+  it("keeps the legacy tokens' copy of the seed equal to the engine's", () => {
+    // `DEFAULT_CHAPTER_ACCENT` (`@repo/hooks/chapter-identity`) read this
+    // token until #6515 and reads the engine's seed since, so the two must
+    // stay one value for legacy's default chapter colour to be what it was.
+    expect(signetDarkTokens.color.gold.seed).toBe(HOUSE_SEED);
+    expect(HOUSE_SEED).toBe("#DDB844");
   });
 
   it.each(

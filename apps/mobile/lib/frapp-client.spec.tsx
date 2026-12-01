@@ -41,7 +41,17 @@ vi.mock("@repo/api-sdk", () => ({
   createFrappClient: vi.fn(() => ({ __client: true })),
 }));
 
-vi.mock("@repo/hooks", () => ({
+vi.mock("@repo/hooks", async () => ({
+  // The paint context and its composer are the real ones: what this provider
+  // mounts in it is under test below.
+  ...(await vi.importActual<typeof import("@repo/hooks/member-avatar-paint")>(
+    "@repo/hooks/member-avatar-paint",
+  )),
+  memberAvatarPaintByHue: (
+    await vi.importActual<typeof import("@repo/hooks/member-avatar-color")>(
+      "@repo/hooks/member-avatar-color",
+    )
+  ).memberAvatarPaintByHue,
   FrappClientProvider: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>
   ),
@@ -67,6 +77,12 @@ vi.mock("@repo/hooks", () => ({
 }));
 
 import { createFrappClient } from "@repo/api-sdk";
+import {
+  memberHashHue,
+  type MemberAvatarPaint,
+} from "@repo/hooks/member-avatar-color";
+import { useMemberAvatarPaint } from "@repo/hooks/member-avatar-paint";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { readAuthToken } from "./auth-token";
 import { FrappProvider } from "./frapp-client";
 import { queryClient } from "./query-client";
@@ -140,6 +156,31 @@ describe("FrappProvider holds the one Ask conversation (#4713)", () => {
     // And the same member in the same chapter keeps theirs.
     view.rerender(app());
     expect(scope()).toBe(otherAccount);
+  });
+});
+
+describe("FrappProvider mounts the legacy avatar paint (#6515)", () => {
+  it("tints a member's initials as the legacy theme does: the hue at 14% over the card", () => {
+    // `@repo/hooks` picks the hue and reads no theme, so without this mount
+    // every initials avatar on the phone would draw on no fill.
+    let paint: MemberAvatarPaint | null = null;
+    function Probe() {
+      paint = useMemberAvatarPaint();
+      return null;
+    }
+    render(
+      <FrappProvider>
+        <Probe />
+      </FrappProvider>,
+    );
+    // A role color paints the avatar as it paints the name (#3860).
+    expect(paint!("user-1", "#F2994A")).toEqual({
+      fill: "#3D2E2A",
+      text: "#F2994A",
+    });
+    // No role color: the member's stable hashed hue, painted the same way.
+    const hashed = memberHashHue("user-1");
+    expect(paint!("user-1", null)).toEqual(memberAvatarTint(hashed));
   });
 });
 
