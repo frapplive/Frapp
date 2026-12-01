@@ -521,6 +521,27 @@ test("mobile new tree: every way of reading a token stays legal", async () => {
   ]);
 });
 
+// A spec draws nothing a member sees. The apps' spec override replaces the
+// syntax rules for it, so only web's class check still reads one.
+test("new tree: a spec is held to the class check on web, and to no other token rule", async () => {
+  assert.deepEqual(
+    await fenceHits(
+      "web",
+      "frapp/zz-ui-rules-probe.spec.tsx",
+      'export const A = () => <div className="fr:p-[13px] bg-background" style={{ color: "#fff", padding: 13 }} />;',
+    ),
+    ["better-tailwindcss/no-unknown-classes: Unknown class detected: bg-background"],
+  );
+  assert.deepEqual(
+    await fenceHits(
+      "mobile",
+      "frapp/zz-ui-rules-probe.spec.tsx",
+      'export const s = { color: "#fff", padding: 13, fontWeight: "600" };',
+    ),
+    [],
+  );
+});
+
 // CSS in the new tree. The two gates above read JavaScript: dependency-cruiser
 // follows no `@import` inside a stylesheet, and the token lint reads no CSS.
 // So a second stylesheet with raw values, or one line in `frapp/frapp.css`

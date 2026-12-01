@@ -97,8 +97,8 @@ Enforces five things the codebase already asserted in prose and nothing checked:
   [`spec/ui/cutover.md` § The fence](../../spec/ui/cutover.md#the-fence), and
   `check:dep-cruiser:rules` proves each line of it on both apps. The chain rule is the one rule here
   whose cost grows: it searches from every new-tree file to every legacy file. Measured on
-  2026-12-01, it adds nothing to either app's cruise today (about 6 s each), 10 to 13 s per app with
-  200 files in the new tree, and 75 to 95 s per app with 600. Both rules go with legacy at the flip.
+  2026-12-01, it adds under half a second to each app's cruise today (5 to 6 s each), 10 to 13 s per app
+  with 200 files in the new tree, and 75 to 95 s per app with 600. Both rules go with legacy at the flip.
 
 Plus `no-circular`, `not-to-dev-dep`, `not-to-unresolvable`, and `no-deprecated-core`.
 

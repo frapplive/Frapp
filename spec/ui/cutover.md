@@ -126,7 +126,9 @@ chain, the new-tree file and the legacy module, not the import between them.
 
 The new tree's lint: `packages/eslint-config/ui-rules.js`, applied to the new tree's paths by each
 app's ESLint config, with `eslint-plugin-better-tailwindcss` on web. `npm run check:ui-rules` proves
-each line fires in the new tree and not in legacy, and that each legal form stays legal.
+each line fires in the new tree and not in legacy, and that each legal form stays legal. A spec in the
+new tree (`*.spec.*`, `*.test.*`) draws nothing a member sees: it is held to the class check on web and
+to none of the other token rules.
 
 **Web catches:**
 
