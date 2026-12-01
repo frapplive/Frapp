@@ -135,6 +135,19 @@ export function PlusGlyph({ className }: ChatGlyphProps) {
 }
 
 /**
+ * Title (#6415), the composer's + menu row that makes a line a title: an H,
+ * as Notion and Slack mark a heading. Stroke only, like `PlusGlyph`: letters
+ * have no area to fill. The phone's `TitleRowGlyph` draws the same path.
+ */
+export function TitleGlyph({ className }: ChatGlyphProps) {
+  return (
+    <Svg className={className}>
+      <path d="M6 12h12M6 20V4M18 20V4" {...detail} />
+    </Svg>
+  );
+}
+
+/**
  * Send — an up arrow, the mobile composer's `↑` (principles.md P6.5). Stroke
  * only and heavier than the family's 1.6, because it is drawn at 16px on a
  * filled accent circle where the thin stroke disappears.

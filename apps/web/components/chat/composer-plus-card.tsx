@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { ArrowLeft, Heading, X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import {
   plusMenuShortcut,
   type PlusMenuCommand,
@@ -35,6 +35,7 @@ import {
   PollsGlyph,
   ServiceGlyph,
   TasksGlyph,
+  TitleGlyph,
   type ChatGlyphProps,
 } from "./chat-glyphs";
 
@@ -303,7 +304,7 @@ function PlusMenu({
         ) : null}
         {onTitle ? (
           <MenuRow disabledReason={null} onSelect={onTitle}>
-            <Heading className="h-4 w-4" aria-hidden="true" />
+            <TitleGlyph className="h-4 w-4" />
             <span className="flex-1">Title</span>
             <span className="font-mono text-xs text-muted-foreground">
               /title
