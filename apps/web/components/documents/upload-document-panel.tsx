@@ -828,7 +828,7 @@ function UploadAccessField({
       onChange={onChange}
       options={access.options}
       optionsState={access.optionsState}
-      everyoneLabel={folder ? "Same as folder" : "Everyone"}
+      everyoneLabel={folder ? "Same as folder" : undefined}
       locked={access.locked}
       alwaysLine={FILE_ALWAYS_LINE}
       canChoose={access.canLimit}

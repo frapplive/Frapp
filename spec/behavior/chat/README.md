@@ -58,9 +58,9 @@ Paul, 2026-11-10 (#3722, under #4068): each channel answers two questions, and o
   Moving a channel to another category keeps its lists.
   Web's Chat settings show "Matches <category>" or "Custom" with a Match button; the category row says who sees and posts in it, and its editor names the channels a save will move.
 - **On the phone** (Paul, #3702: an officer fixing "brothers can't post in #academics" is on their phone).
-  The Edit channel and New channel sheets carry the same two answers as two rows, each opening a tall step: Everyone, or Chosen roles as a checklist of tiers, roles then groups, each row with the people it reaches, searchable past eight entries, and the entries on the list when it opened leading their group so nothing moves under a tap.
-  A line under the switch says who it reaches, counted once ("Reaches 14 people.
-  The President can always see it.").
+  The Edit channel and New channel sheets carry the same two answers as two rows, each opening a tall step: Open to everyone, or Only chosen roles as a checklist of tiers, roles then groups, each row with the people it reaches, searchable past eight entries, and the entries on the list when it opened leading their group so nothing moves under a tap.
+  A line under the switch says who it reaches, counted once and in words ("30 people · the whole chapter, alumni included." or "14 people · nobody else sees it.
+  The President always can."), the same line as web's (Paul, 2026-11-30: a channel is open to everyone unless it is protected, and a protected one only the chosen roles see, so the screens say that plainly).
   A tick is a draft until the sheet's Save, which sends only the lists that changed, or `match_category_access` after Match <category>.
   A list names a hidden role (Everyone, #4191) only if it already did, so it can be taken off.
   Categories' own answers, and a private channel's members, stay on web's Chat settings.

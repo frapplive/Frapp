@@ -93,6 +93,17 @@ const segmented = (tree: ReactTestRenderer) =>
       typeof node.props.onChange === "function",
   );
 
+describe("ChannelAccessSheet words (Paul, 2026-11-30)", () => {
+  it("offers open to everyone or only chosen roles, as web does", () => {
+    const { tree } = render(null);
+    expect(
+      segmented(tree).props.options.map(
+        (option: { label: string }) => option.label,
+      ),
+    ).toEqual(["Open to everyone", "Only chosen roles"]);
+  });
+});
+
 describe("ChannelAccessSheet locked entries (#5216)", () => {
   it("starts Chosen roles with the locked tiers", () => {
     const { tree, onChange } = render(null, ["tier:t-exec"]);
