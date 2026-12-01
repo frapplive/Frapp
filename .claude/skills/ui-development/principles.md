@@ -17,7 +17,7 @@ This is the one home of Frapp's UI principles. The first part says what good loo
 ## 2. Design, don't explain
 
 6. **No walls of text.** Show state instead of narrating directions: "Moiz marked this done · 12:05 AM", never "Tap here to mark it done". No subtitle under a title saying what the page is for. (2026-11-06, 2026-11-20)
-7. **Status is a symbol, the word is on tap or hover.** A green check circle, a yellow waiting clock, a grey dash for excused, a red cross for absent. No generic text pills. (2026-11-30)
+7. **Status is a symbol, the word is on tap or hover.** A green check circle, a yellow waiting clock, a grey dash for excused, a red cross for absent. No generic text pills. (2026-11-30) *Added (2026-12-01, audit of Stage 0, #6440): late is the same yellow clock as waiting. R7Phones draws Late on a meeting's People tab with the glyph R9bHours draws for Waiting for approval, so the word on tap or hover is what tells them apart; no board draws a separate late symbol.*
 8. **Never expose internals.** No raw links, UUIDs, usernames, native selects, fake data, placeholder text that reads as real. (2026-11-06)
 9. **Words are written out.** No abbreviations ("pts", "hrs", "tmrw"). Dates: Today, Tomorrow, a weekday within the week, else the full date. Durations in words. (2026-11-07, 2026-11-20)
 10. **No emojis in the product.** Reactions and markers are line symbols. (2026-11-05)

@@ -251,7 +251,11 @@ These cause most of the iterations, so they come first.
   its hue, a short title, one line, and the one action that starts it, not a card (phone
   `place-empty-state.tsx`; web has no shared one yet). (11-19, #5574)
 - **Status is a symbol, the word on tap or hover:** a green check circle, a yellow waiting clock, a grey
-  dash for excused, a red cross for absent. No text pills for status. (11-30, principle 7)
+  dash for excused, a red cross for absent. No text pills for status. (11-30, principle 7) *Added
+  (2026-12-01, audit of Stage 0, #6440): late is the same yellow clock as waiting (R7Phones' Late and
+  R9bHours' Waiting for approval are one glyph), told apart by its word; while attendance is being
+  taken, Late is one of the three named choices and the held one is tinted yellow (R3Attend, R3Phones,
+  R15Calendar).*
 - **One connection indicator**, the pill in the sidebar's head (in the top bar below `lg`). Never draw your
   own offline notice. (11-06; changed 11-24, #5946)
 - **Plain-words errors:** what happened and what to do, never a permission key, status code or raw
