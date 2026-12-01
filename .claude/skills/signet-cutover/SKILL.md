@@ -31,8 +31,8 @@ Canonical docs (link to them; don't restate their values):
    follows [`brand-identity.md` § 1](../../../spec/ui/brand-identity.md#1-identity), so Frapp copy
    is never drift from a board.
 2. Where the two design-system references disagree,
-   [`canvas-screens.dc.html`](../../../spec/ui/design-system/reference/canvas-screens.dc.html) wins
-   over [`signet-design-system.dc.html`](../../../spec/ui/design-system/reference/signet-design-system.dc.html)
+   `canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441) wins
+   over `signet-design-system.dc.html` (retired board, deleted 2026-12-01 by #6441)
    (for example, 4 tabs, not the system board's stale 5-tab bar).
 3. On the web surface, the framework board under
    [`spec/ui/web-dashboard/reference/`](../../../spec/ui/web-dashboard/reference/README.md) is

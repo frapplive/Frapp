@@ -2,7 +2,7 @@
 
 > The locked 4-tab information architecture, the You tab, the global entries that live outside the tab bar, deep links, and typed-route rules.
 
-Visual truth: [`../design-system/reference/canvas-screens.dc.html`](../design-system/reference/canvas-screens.dc.html) — the tab bar is drawn on s04, s06, s08, and s09. Screen ids reference [`screens.md`](screens.md).
+Visual truth: `../design-system/reference/canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441) — the tab bar is drawn on s04, s06, s08, and s09. Screen ids reference [`screens.md`](screens.md).
 
 ## Tab bar — 4 tabs, locked
 
@@ -26,7 +26,7 @@ Changed in #5310 by pdcarlson, 2026-11-17: the third tab is Messages; Calendar i
 - **The You tab's glyph is the member's avatar** (`components/you-tab-avatar.tsx`), 24pt like the other glyphs: their photo, else their initials in their member tint, on `surface.popover` with a hairline, never filled with the chapter accent ([`foundations.md` § 6](../design-system/foundations.md)). A photo can't take the accent, so when the tab is active the avatar wears a 1.5pt ring in the accent with a 1.5pt gap, under the same bold accent label and capsule every active tab has. The member's picked status sits bottom-right, none while Online, and the tab's label names it ("You, Do Not Disturb").
 
 - There is **no Home tab**. This is a locked decision; do not reintroduce one.
-- Known stale reference: panel 4g ("Mobile chrome") of [`../design-system/reference/signet-design-system.dc.html`](../design-system/reference/signet-design-system.dc.html) draws a 5-tab bar. It is wrong — the Canvas header and all 23 screens lock 4 tabs, and Canvas wins per the precedence rules in [`../README.md`](../README.md).
+- Known stale reference: panel 4g ("Mobile chrome") of `../design-system/reference/signet-design-system.dc.html` (retired board, deleted 2026-12-01 by #6441) draws a 5-tab bar. It is wrong — the Canvas header and all 23 screens lock 4 tabs, and Canvas wins per the precedence rules in [`../README.md`](../README.md).
 - The bar previously showed six tabs — Home, Chat, Events, Points, Profile, More. It now shows these four; Home and Points are gone as screens, and Profile moved to the More hub per [`screens.md`](screens.md), then became the You tab (#3839).
 - The first three tab icons are duotone per [`../design-system/iconography.md`](../design-system/iconography.md); active/inactive treatment and colors per [`../design-system/foundations.md`](../design-system/foundations.md). They are `react-native-svg` components in `apps/mobile/components/tab-glyphs.tsx` drawing the shared nav set (`@repo/theme/nav-glyphs`, Phosphor duotone shapes; iconography §1.1), the same shapes as the web sidebar. Since 2026-11-05 they no longer copy the Canvas tab bar's geometry: its hand-drawn set read as plain outlines on charcoal.
 - Every route outside these four is pushed on the stack above the tab bar and reached by navigation, never as a hidden tab ([§ Going back](#going-back)). `GlassTabBar` draws its own fixed list of the four (`TAB_ROUTES`), and `lib/tab-layout.spec.tsx` fails if it and the tab navigator's four disagree.

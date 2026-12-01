@@ -4,7 +4,7 @@
 
 > Surface rules for the Signet mobile app (`apps/mobile`): what makes it feel iOS-native, what runs in Expo Go versus an EAS build, and how screens are styled. Screen inventory, navigation, and interaction patterns live in the sibling docs below.
 
-Visual truth: [`../design-system/reference/canvas-screens.dc.html`](../design-system/reference/canvas-screens.dc.html) renders all 23 locked screens (s01–s23). Where a written doc disagrees with it, the reference wins (precedence rules: [`../README.md`](../README.md)).
+Visual truth: `../design-system/reference/canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441) renders all 23 locked screens (s01–s23). Where a written doc disagrees with it, the reference wins (precedence rules: [`../README.md`](../README.md)).
 
 ## Contents
 
