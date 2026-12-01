@@ -38,7 +38,7 @@ const world = vi.hoisted(() => ({
   go: (type: string, href: string): void => {
     throw new Error(`router.${type}(${href}) before the model was built`);
   },
-  pathname: () => "/",
+  pathname: (): string => "/",
   params: {} as { landing?: string },
   preview: { isPending: false, data: { allowed: true, on: false } } as {
     isPending: boolean;
@@ -132,8 +132,8 @@ world.pathname = () => {
   return `/${route.name}`;
 };
 
-/** Draws `element`, runs `use` on it, and takes it down again. */
-function during(element: ReactElement, use?: (press: Press) => void) {
+/** Draws `element`, runs `drive` on it, and takes it down again. */
+function during(element: ReactElement, drive?: (press: Press) => void) {
   let tree!: ReturnType<typeof create>;
   act(() => {
     tree = create(element);
@@ -147,7 +147,7 @@ function during(element: ReactElement, use?: (press: Press) => void) {
     );
     act(() => node.props.onPress());
   };
-  use?.(press);
+  drive?.(press);
   act(() => tree.unmount());
 }
 type Press = (match: { type: string; label?: string }) => void;

@@ -55,18 +55,25 @@ describe("the new Frapp's tab bar on the phone", () => {
     ["Chat", "/"],
     ["Calendar", "/events"],
     ["Profile", "/you"],
-  ])("%s pops down to today's screen, or takes the shell's place", (label, href) => {
-    const pressed = tab(label);
-    act(() => pressed.props.onPress());
-    expect(nav.dismissTo.mock.calls).toEqual([[href]]);
-    expect(nav.navigate).not.toHaveBeenCalled();
-    expect(nav.replace).not.toHaveBeenCalled();
-    expect(nav.push).not.toHaveBeenCalled();
-  });
+  ])(
+    "%s pops down to today's screen, or takes the shell's place",
+    (label, href) => {
+      const pressed = tab(label);
+      act(() => pressed.props.onPress());
+      expect(nav.dismissTo.mock.calls).toEqual([[href]]);
+      expect(nav.navigate).not.toHaveBeenCalled();
+      expect(nav.replace).not.toHaveBeenCalled();
+      expect(nav.push).not.toHaveBeenCalled();
+    },
+  );
 
   it("marks Messages as the tab it is on, and pressing it goes nowhere", () => {
-    expect(tab("Messages").props.accessibilityState).toEqual({ selected: true });
-    expect(tab("Profile").props.accessibilityState).toEqual({ selected: false });
+    expect(tab("Messages").props.accessibilityState).toEqual({
+      selected: true,
+    });
+    expect(tab("Profile").props.accessibilityState).toEqual({
+      selected: false,
+    });
     const messages = tab("Messages");
     act(() => messages.props.onPress());
     expect(nav.dismissTo).not.toHaveBeenCalled();

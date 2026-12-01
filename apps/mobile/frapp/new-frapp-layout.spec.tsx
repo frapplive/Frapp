@@ -53,7 +53,10 @@ describe("the new Frapp's route guard on the phone", () => {
   });
 
   it.each([
-    ["not on the allowlist", { isPending: false, data: { allowed: false, on: false } }],
+    [
+      "not on the allowlist",
+      { isPending: false, data: { allowed: false, on: false } },
+    ],
     ["switched off", { isPending: false, data: { allowed: true, on: false } }],
     ["a failed read", { isPending: false, data: undefined }],
   ])("sends %s down to today's app, drawing nothing", (_, state) => {
