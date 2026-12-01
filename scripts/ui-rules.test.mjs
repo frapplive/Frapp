@@ -521,6 +521,94 @@ test("mobile new tree: every way of reading a token stays legal", async () => {
   ]);
 });
 
+// TypeScript's wrappers change a value's type and nothing else. `as const` is
+// an everyday idiom in a React Native style object, and a rule that read only
+// a bare literal let every value under one through.
+test("new tree: a value under a TypeScript wrapper is as written as a bare one", async () => {
+  const STYLE = "a style object carries only values the code works out";
+  const PAINT = "No raw paint on an SVG";
+  const UNREAD = "Lint can't read the classes";
+  await expectEach("mobile", NEW_MOBILE_FILES, [
+    ["export const s = { padding: 4 as const };", SIZE],
+    ["export const s = { gap: 8 satisfies number };", SIZE],
+    ["export const s = { borderRadius: 12! };", SIZE],
+    ["export const s = { width: 13 as const satisfies number };", SIZE],
+    ["export const s = { padding: (4) };", SIZE],
+    ["export const s = { padding: (4 as const) };", SIZE],
+    ["export const s = { marginTop: -(4 as number) };", SIZE],
+    ["export const s = { gap: space[2] + (2 as number) };", SIZE],
+    ["export const s = (a: boolean) => ({ padding: a ? (12 as const) : space[2] });", SIZE],
+    ["export const s = (a: boolean) => ({ height: (a ? size.row : 40) as number });", SIZE],
+    ['export const s = { backgroundColor: "white" as const };', COLOUR],
+    ['export const s = { borderColor: "transparent" satisfies string };', COLOUR],
+    ['export const s = { color: `#${"fff"}` as const };', COLOUR],
+    ['export const s = (on: boolean) => ({ color: on ? ("white" as const) : color.text });', COLOUR],
+    ['export const A = () => <Feather name="hash" color={"white" as const} />;', COLOUR],
+    ['export const A = () => <Feather name="hash" color={"white" as const satisfies string} />;', COLOUR],
+    ['export const A = () => <Feather name="hash" color={`white` as const} />;', COLOUR],
+    ['export const s = { fontFamily: "Figtree_600SemiBold" as const };', TYPE],
+    // A key written as a template, and a number spelt out in one.
+    ["export const s = { [`gap`]: 4 };", SIZE],
+    ['export const s = { [`tintColor`]: "white" };', COLOUR],
+    ["export const s = { width: `${4}` };", SIZE],
+  ]);
+  await expectEach("web", NEW_WEB_FILES, [
+    ["export const A = () => <div style={{ padding: 4 as const }} />;", STYLE],
+    ['export const A = () => <div style={{ color: "white" as const }} />;', STYLE],
+    ['export const A = () => <div style={{ display: "none" satisfies string }} />;', STYLE],
+    ["export const A = () => <div style={{ width: `13px` as const }} />;", STYLE],
+    ["export const A = () => <div style={{ top: -(4 as number) }} />;", STYLE],
+    ["export const A = () => <div style={{ width: `${13}px` }} />;", STYLE],
+    [
+      "export const A = ({ on }: { on: boolean }) => <div style={{ margin: on ? (12 as const) : 0 }} />;",
+      STYLE,
+    ],
+    ['export const A = () => <svg><path fill={"black" as const} /></svg>;', PAINT],
+    ['export const A = () => <svg><stop stopColor={"#fff" as const satisfies string} /></svg>;', PAINT],
+    ['export const tone = { color: "white" as const };', COLOUR],
+    ['export const tone = { [`background`]: "black" };', COLOUR],
+    ['export const A = () => <i color={"tomato" as const} />;', COLOUR],
+    // A class source by another name is no easier to read under a wrapper.
+    ['const ROW = "bg-background"; export const A = () => <div className={ROW as string} />;', UNREAD],
+    ['const ROW: string | undefined = "bg-background"; export const A = () => <div className={ROW!} />;', UNREAD],
+  ]);
+  // A wrapper on a token read, or on its index or argument, is still a read.
+  await expectNone("mobile", NEW_MOBILE_FILES[0], [
+    "export const s = { padding: space[2] as number, gap: space(1) satisfies number };",
+    "export const s = { height: size.row!, borderRadius: radius.pane as number };",
+    'export const s = { ...text("body" as const), ...(elevation("float") as object) };',
+    "export const s = { backgroundColor: color.pane as string, color: accent.text! };",
+    "export const s = (on: boolean) => ({ padding: (on ? space[2] : space[3]) as number });",
+    'export const s = { [`padding`]: space[2], width: "50%" as const, left: 0 as const };',
+    "export const s = (pct: number) => ({ width: `${pct}%` as const });",
+    'export const A = ({ tint }: { tint: string | undefined }) => <Feather name="hash" color={tint!} />;',
+  ]);
+  await expectNone("web", NEW_WEB_FILES[0], [
+    "export const A = ({ h }: { h: number | undefined }) => <div style={{ height: h!, width: `${h as number}px`, top: 0 as const }} />;",
+    'export const A = () => <div style={{ color: "currentColor" as const, outlineColor: "var(--fr-color-line)" satisfies string }} />;',
+    'export const A = () => <svg><path fill={"none" as const} stroke={"currentColor" as const} /></svg>;',
+    'const ROW_CLASS = "fr:flex fr:bg-pane"; export const A = () => <div className={ROW_CLASS as string} />;',
+    'export const A = (props: { className?: string }) => <div className={props.className!} />;',
+  ]);
+  // Legacy keeps its own rules.
+  assert.deepEqual(
+    await uiHits(
+      "mobile",
+      MOBILE_FILE,
+      'export const s = { padding: 4 as const, backgroundColor: "white" as const };',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    await uiHits(
+      "web",
+      WEB_FILE,
+      'export const A = () => <div style={{ padding: 4 as const, color: "white" as const }} />;',
+    ),
+    [],
+  );
+});
+
 // A spec draws nothing a member sees. The apps' spec override replaces the
 // syntax rules for it, so only web's class check still reads one.
 test("new tree: a spec is held to the class check on web, and to no other token rule", async () => {

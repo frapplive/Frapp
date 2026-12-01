@@ -260,11 +260,21 @@ const rawColour = [
   },
 ];
 
-/** A property by its key, however the key is written: `gap`, `"gap"`, `["gap"]`. */
+/**
+ * A property by its key, however the key is written: `gap`, `"gap"`,
+ * `["gap"]`, and a template with nothing worked out in it.
+ */
 const keyed = (keys) => [
   `Property[key.name=${keys}]`,
   `Property[key.value=${keys}]`,
+  `Property[key.type='TemplateLiteral'][key.expressions.length=0][key.quasis.0.value.cooked=${keys}]`,
 ];
+
+// TypeScript's wrappers change a value's type and nothing else, so a value
+// under one is as written as it was bare: `4 as const`, `"white" satisfies
+// string`, `13!`, `<number>13`. (Parentheses leave no node to see past.)
+const TS_WRAPPER =
+  ":matches(TSAsExpression, TSSatisfiesExpression, TSNonNullExpression, TSTypeAssertion)";
 
 // Where a value is written, as opposed to read from a token: the value of a
 // property itself, or an arm of a conditional or of `&&`, `||`, `??` under
@@ -286,8 +296,29 @@ const WRITTEN_NUMBER = [
   `${ARITHMETIC} > .left`,
   `${ARITHMETIC} > .right`,
   "UnaryExpression[operator='-'] > .argument",
+  // `${4}`: a template spells the number out, it doesn't work one out.
+  "TemplateLiteral > .expressions",
 ];
-const written = (positions) => `:matches(${positions.join(", ")})`;
+/**
+ * In one of `positions`, bare or under TypeScript's wrappers (two deep, for
+ * `4 as const satisfies number`). The wrapper itself must sit in the
+ * position, so a wrapped argument of a token read (`text("body" as const)`)
+ * is still a read.
+ */
+const written = (positions) => {
+  const at = `:matches(${positions.join(", ")})`;
+  return `:matches(${[
+    ...positions,
+    `${TS_WRAPPER}${at} > .expression`,
+    `${TS_WRAPPER}${at} > ${TS_WRAPPER} > .expression`,
+  ].join(", ")})`;
+};
+/** `value` in an attribute's braces, bare or under TypeScript's wrappers. */
+const braced = (attribute, value) =>
+  ["", `${TS_WRAPPER} > `, `${TS_WRAPPER} > ${TS_WRAPPER} > `].map(
+    (wrappers) =>
+      `${attribute} > JSXExpressionContainer > ${wrappers}${value}`,
+  );
 
 // The CSS colour keywords. `transparent` and `currentColor` are not colours
 // anyone picked, and stay legal.
@@ -360,10 +391,10 @@ const svgPaint = [
     selector: `JSXAttribute[name.name=${SVG_PAINT}] > Literal:not([value=${SVG_PAINT_LEGAL}])`,
     message: SVG_PAINT_MESSAGE,
   },
-  {
-    selector: `JSXAttribute[name.name=${SVG_PAINT}] > JSXExpressionContainer > Literal:not([value=${SVG_PAINT_LEGAL}])`,
-    message: SVG_PAINT_MESSAGE,
-  },
+  ...braced(
+    `JSXAttribute[name.name=${SVG_PAINT}]`,
+    `Literal:not([value=${SVG_PAINT_LEGAL}])`,
+  ).map((selector) => ({ selector, message: SVG_PAINT_MESSAGE })),
 ];
 
 // A colour keyword where a colour goes: under a key or a prop that takes one.
@@ -381,10 +412,10 @@ const namedColour = [
     selector: `${COLOUR_PROP} > Literal[value=${NAMED_COLOUR}]`,
     message: RAW_COLOUR_MESSAGE,
   },
-  {
-    selector: `${COLOUR_PROP} > JSXExpressionContainer > Literal[value=${NAMED_COLOUR}]`,
+  ...braced(COLOUR_PROP, `Literal[value=${NAMED_COLOUR}]`).map((selector) => ({
+    selector,
     message: RAW_COLOUR_MESSAGE,
-  },
+  })),
 ];
 
 // `better-tailwindcss/no-unknown-classes` is what rejects a class the new
@@ -517,10 +548,10 @@ export const newTreeMobileSyntax = [
     selector: `JSXAttribute[name.name=${PHONE_COLOUR_KEYS}] > Literal`,
     message: RAW_COLOUR_MESSAGE,
   },
-  {
-    selector: `JSXAttribute[name.name=${PHONE_COLOUR_KEYS}] > JSXExpressionContainer > :matches(Literal, TemplateLiteral)`,
-    message: RAW_COLOUR_MESSAGE,
-  },
+  ...braced(
+    `JSXAttribute[name.name=${PHONE_COLOUR_KEYS}]`,
+    ":matches(Literal, TemplateLiteral)",
+  ).map((selector) => ({ selector, message: RAW_COLOUR_MESSAGE })),
   ...keyed("'fontWeight'").map((property) => ({
     selector: property,
     message: PHONE_TYPE_MESSAGE,

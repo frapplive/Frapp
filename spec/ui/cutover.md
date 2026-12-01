@@ -162,6 +162,11 @@ each line fires in the new tree and not in legacy, and that each legal form stay
 new tree (`*.spec.*`, `*.test.*`) draws nothing a member sees: it is held to the class check on web and
 to none of the other token rules.
 
+A TypeScript wrapper changes a value's type and nothing else, so every rule below that reads a written
+value, or a `className`'s source, reads through `as`, `satisfies` and `!`, two deep: `4 as const`,
+`"white" satisfies string` and `13 as const satisfies number` are caught as the bare values are. A
+wrapped read of a token (`space[2] as number`, `text("body" as const)`) is still a read.
+
 **Web catches:**
 
 - A class `frapp/frapp.css` doesn't define (`bg-background`, `fr:bg-red-500`). The plugin reads a
@@ -210,11 +215,11 @@ exempt when #6444 moves the tokens to `@repo/theme`):
 - A number written under a size key: a radius, a margin, a padding or a gap in any of their forms,
   `width`, `height` and their `min` and `max`, `top`, `right`, `bottom`, `left`, `start`, `end`, `inset`
   and its sides, `fontSize`, `lineHeight` and `letterSpacing`. Written means the value itself, an arm of
-  a conditional or of `&&`, `||`, `??`, an operand of arithmetic (`space[3] + 2`), or under a minus
-  sign. Legal: `0`, a percentage (a string), and every read of a token, whose index or argument may be
+  a conditional or of `&&`, `||`, `??`, an operand of arithmetic (`space[3] + 2`), under a minus
+  sign, or spelt out in a template (`` `${4}` ``). Legal: `0`, a percentage (a string), and every read of a token, whose index or argument may be
   a literal: `space[2]`, `space[2.5]`, `size.row`, `radius.pane`, `...text("body", "bold")`,
   `...elevation("float")`.
-- A key however it is written: `gap`, `"gap"`, `["gap"]`.
+- A key however it is written: `gap`, `"gap"`, `["gap"]`, `` [`gap`] ``.
 - `fontWeight` at all, and a string under `fontFamily`. Android ignores a weight on a static face, so
   the family carries it, and the theme's `text()` picks the family.
 
