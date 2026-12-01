@@ -88,8 +88,16 @@ describe('ChatPushWorkerService — presence channels and the fan-out span', () 
     const mod = await Test.createTestingModule({
       providers: [
         ChatPushWorkerService,
-        { provide: TaskMentionService, useValue: { remindFrom: jest.fn().mockResolvedValue([]) } },
-        { provide: CHAPTER_REPOSITORY, useValue: { findById: jest.fn().mockResolvedValue({ enabled_modules: null }) } },
+        {
+          provide: TaskMentionService,
+          useValue: { remindFrom: jest.fn().mockResolvedValue([]) },
+        },
+        {
+          provide: CHAPTER_REPOSITORY,
+          useValue: {
+            findById: jest.fn().mockResolvedValue({ enabled_modules: null }),
+          },
+        },
         ...profilePhotoProviders(),
         ChannelCacheService,
         {

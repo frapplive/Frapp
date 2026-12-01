@@ -18,10 +18,7 @@ const TASK = "0f8fad5b-d9cb-469f-a165-70867728950e";
 // document and the matcher are tested on a headless `Editor`.
 function headless(text: string, enabled = true) {
   return new Editor({
-    extensions: [
-      chatTextKit(),
-      chatTaskMentionExtension({ current: enabled }),
-    ],
+    extensions: [chatTextKit(), chatTaskMentionExtension({ current: enabled })],
     content: buildEditDoc(text),
   });
 }
@@ -81,7 +78,11 @@ describe("the task node", () => {
       { type: "text", text: "can you " },
       {
         type: "taskMention",
-        attrs: { id: TASK, label: "Book the venue", mentionSuggestionChar: "+" },
+        attrs: {
+          id: TASK,
+          label: "Book the venue",
+          mentionSuggestionChar: "+",
+        },
       },
       { type: "text", text: " today" },
     ]);

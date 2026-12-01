@@ -87,10 +87,7 @@ import {
 const EXTENSION_LIMIT = `${TASK_EXTENSION_BLOCK_COUNT} extensions in ${TASK_EXTENSION_BLOCK_DAYS} days`;
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { TaskMentionService } from '../../application/services/task-mention.service';
-import {
-  TaskMentionDto,
-  TaskMentionsQueryDto,
-} from '../dtos/task-mention.dto';
+import { TaskMentionDto, TaskMentionsQueryDto } from '../dtos/task-mention.dto';
 
 @ApiTags('Tasks')
 @ApiBearerAuth()
@@ -178,7 +175,8 @@ export class TaskController {
   @Get('mentions')
   @VerifySessionLocally()
   @ApiOperation({
-    summary: 'The tasks a chat message mentions, as the caller may see them (#6485)',
+    summary:
+      'The tasks a chat message mentions, as the caller may see them (#6485)',
     description:
       'For the task chip a `+` mention draws. Each id answers `ok` with the task’s title, assignee, due, done and reminder count when the caller may read the task (its assignee, a `tasks:manage` holder, or a member of what follows it); `hidden` with nothing else when it is there and not theirs; `removed` when it is gone or another chapter’s. In the order asked, once each.',
   })

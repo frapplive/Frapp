@@ -105,10 +105,13 @@ function withoutKey<T>(
  */
 export function wholeLabelCount(text: string, label: string): number {
   let count = 0;
-  for (let from = text.indexOf(label); from >= 0; ) {
+  for (let from = text.indexOf(label); from >= 0;) {
     const before = from === 0 ? "" : text.charAt(from - 1);
     const after = text.charAt(from + label.length);
-    if ((!before || /\s/u.test(before)) && (!after || /[\s.,;:!?)\]]/u.test(after))) {
+    if (
+      (!before || /\s/u.test(before)) &&
+      (!after || /[\s.,;:!?)\]]/u.test(after))
+    ) {
       count += 1;
     }
     from = text.indexOf(label, from + 1);

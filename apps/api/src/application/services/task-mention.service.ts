@@ -81,7 +81,6 @@ export interface TaskReminderOutcome {
   skipped?: TaskReminderSkip;
 }
 
-
 const isDone = (task: Pick<Task, 'status' | 'confirmed_at'>): boolean =>
   task.status === TaskStatus.COMPLETED || task.confirmed_at !== null;
 
@@ -131,7 +130,9 @@ export class TaskMentionService {
   private reader(chapterId: string, userId: string) {
     let isAdmin: Promise<boolean> | null = null;
     let follows: Promise<string[]> | null = null;
-    return (task: Pick<Task, 'assignee_id' | 'followed_by'>): Promise<boolean> =>
+    return (
+      task: Pick<Task, 'assignee_id' | 'followed_by'>,
+    ): Promise<boolean> =>
       mayReadTask(
         task,
         userId,
@@ -203,7 +204,7 @@ export class TaskMentionService {
     return new Map(
       users
         .filter((user) => user.display_name?.trim())
-        .map((user) => [user.id, user.display_name!.trim()]),
+        .map((user) => [user.id, user.display_name.trim()]),
     );
   }
 
@@ -256,7 +257,12 @@ export class TaskMentionService {
       // A task that is gone or another chapter's reads as unseen: the sender
       // learns nothing about it either way.
       if (!task || !(await senderMayRead(task))) {
-        outcomes.push({ task_id: id, user_id: null, reminded: false, skipped: 'unseen' });
+        outcomes.push({
+          task_id: id,
+          user_id: null,
+          reminded: false,
+          skipped: 'unseen',
+        });
         continue;
       }
       // A task for everyone reminds every copy's member not yet done (Winston,
@@ -326,7 +332,11 @@ export class TaskMentionService {
           (names) => names.get(senderId) ?? null,
         );
         await this.notify(message, copy, await senderName);
-        outcomes.push({ task_id: copy.id, user_id: copy.assignee_id, reminded: true });
+        outcomes.push({
+          task_id: copy.id,
+          user_id: copy.assignee_id,
+          reminded: true,
+        });
       }
     }
     return outcomes;

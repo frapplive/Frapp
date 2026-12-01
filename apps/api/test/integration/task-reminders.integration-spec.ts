@@ -118,21 +118,24 @@ describeIntegration('Task reminders against live PostgREST', () => {
     await supabase.from('tasks').delete().eq('id', taskId);
     await supabase.from('chat_messages').delete().in('id', messages);
     await supabase.from('chat_channels').delete().eq('id', channelId);
-    await supabase.from('users').delete().in('id', [assignee, sender, otherSender]);
+    await supabase
+      .from('users')
+      .delete()
+      .in('id', [assignee, sender, otherSender]);
     await supabase.from('chapters').delete().eq('id', chapterId);
   });
 
   it('counts once per task per sender per window, never one message twice, and keeps senders apart', async () => {
     expect(await count()).toBe(0);
-    expect(await remind(sender, messages[0]!)).toBe(true);
+    expect(await remind(sender, messages[0])).toBe(true);
     // Inside the hour: the chip draws, nothing counts.
-    expect(await remind(sender, messages[1]!)).toBe(false);
+    expect(await remind(sender, messages[1])).toBe(false);
     // Another sender's own hour.
-    expect(await remind(otherSender, messages[2]!)).toBe(true);
+    expect(await remind(otherSender, messages[2])).toBe(true);
     // A retried send is the same message.
-    expect(await remind(sender, messages[0]!, 0)).toBe(false);
+    expect(await remind(sender, messages[0], 0)).toBe(false);
     // Past the window it counts again.
-    expect(await remind(sender, messages[3]!, 0)).toBe(true);
+    expect(await remind(sender, messages[3], 0)).toBe(true);
     expect(await count()).toBe(3);
   });
 
@@ -178,10 +181,10 @@ describeIntegration('Task reminders against live PostgREST', () => {
       });
     try {
       // One message reminds both copies.
-      expect(await remindCopy(copies[0]!, messages[0]!)).toBe(true);
-      expect(await remindCopy(copies[1]!, messages[0]!)).toBe(true);
+      expect(await remindCopy(copies[0], messages[0])).toBe(true);
+      expect(await remindCopy(copies[1], messages[0])).toBe(true);
       // Another message inside the hour reminds neither copy.
-      expect(await remindCopy(copies[1]!, messages[1]!)).toBe(false);
+      expect(await remindCopy(copies[1], messages[1])).toBe(false);
     } finally {
       await supabase.from('task_reminders').delete().in('task_id', copies);
       await supabase.from('tasks').delete().in('id', copies);

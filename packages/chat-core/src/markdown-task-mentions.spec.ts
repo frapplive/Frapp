@@ -53,7 +53,10 @@ describe("remarkTaskMentions", () => {
   });
 
   it("hands a text node with no token back as it is, position and all", () => {
-    const plain = { ...text("no tasks here"), position: { start: { offset: 0 } } };
+    const plain = {
+      ...text("no tasks here"),
+      position: { start: { offset: 0 } },
+    };
     const [out] = run([plain as Node]);
     expect(out).toBe(plain);
   });

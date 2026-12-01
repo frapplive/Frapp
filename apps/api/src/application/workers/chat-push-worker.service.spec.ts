@@ -155,7 +155,12 @@ describe('ChatPushWorkerService', () => {
       providers: [
         ChatPushWorkerService,
         { provide: TaskMentionService, useValue: taskMentionsStub },
-        { provide: CHAPTER_REPOSITORY, useValue: { findById: jest.fn().mockResolvedValue({ enabled_modules: null }) } },
+        {
+          provide: CHAPTER_REPOSITORY,
+          useValue: {
+            findById: jest.fn().mockResolvedValue({ enabled_modules: null }),
+          },
+        },
         ...profilePhotoProviders(),
         { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
         { provide: USER_REPOSITORY, useValue: { findDisplayIdentitiesByIds } },
@@ -440,7 +445,10 @@ describe('ChatPushWorkerService', () => {
         { task_id: 't', user_id: 'a', reminded: false, skipped: 'limited' },
       ]);
       await send(`again ${TOKEN}`);
-      expect(notifyUser.mock.calls.map(([to]) => to).sort()).toEqual(['a', 'b']);
+      expect(notifyUser.mock.calls.map(([to]) => to).sort()).toEqual([
+        'a',
+        'b',
+      ]);
     });
 
     it('runs no reminder pass for a message with no task in it', async () => {
@@ -2481,7 +2489,12 @@ describe('ChatPushWorkerService', () => {
         providers: [
           ChatPushWorkerService,
           { provide: TaskMentionService, useValue: taskMentionsStub },
-          { provide: CHAPTER_REPOSITORY, useValue: { findById: jest.fn().mockResolvedValue({ enabled_modules: null }) } },
+          {
+            provide: CHAPTER_REPOSITORY,
+            useValue: {
+              findById: jest.fn().mockResolvedValue({ enabled_modules: null }),
+            },
+          },
           ...profilePhotoProviders(),
           { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
           {

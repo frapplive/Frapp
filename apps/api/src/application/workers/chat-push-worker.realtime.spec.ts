@@ -302,8 +302,16 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
     const mod = await Test.createTestingModule({
       providers: [
         ChatPushWorkerService,
-        { provide: TaskMentionService, useValue: { remindFrom: jest.fn().mockResolvedValue([]) } },
-        { provide: CHAPTER_REPOSITORY, useValue: { findById: jest.fn().mockResolvedValue({ enabled_modules: null }) } },
+        {
+          provide: TaskMentionService,
+          useValue: { remindFrom: jest.fn().mockResolvedValue([]) },
+        },
+        {
+          provide: CHAPTER_REPOSITORY,
+          useValue: {
+            findById: jest.fn().mockResolvedValue({ enabled_modules: null }),
+          },
+        },
         ...profilePhotoProviders(),
         { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
         { provide: USER_REPOSITORY, useValue: { findDisplayIdentitiesByIds } },

@@ -1258,7 +1258,10 @@ export function Composer({
     const sent = (async () => onSend(text, sentPending, sentPicks))();
     // A task mention's reminder counts as the send lands: read the chips
     // again then, so the sender sees the count they just added (#6485).
-    void sent.then(() => refreshTaskMentions(text), () => undefined);
+    void sent.then(
+      () => refreshTaskMentions(text),
+      () => undefined,
+    );
     editor.commands.clearContent(true);
     setPending([]);
     void sent.catch((error: unknown) => {

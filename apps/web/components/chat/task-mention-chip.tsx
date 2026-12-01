@@ -87,7 +87,10 @@ export function TaskMentionChip({
       <span className={box} data-task-mention={taskId} data-state="loading">
         <TaskStateMark done={false} />
         <span
-          className={cn("min-w-0 truncate", !pickedTitle && "text-muted-foreground")}
+          className={cn(
+            "min-w-0 truncate",
+            !pickedTitle && "text-muted-foreground",
+          )}
         >
           {pickedTitle || "Task"}
         </span>
@@ -142,10 +145,14 @@ export function TaskMentionChip({
     new Date(now),
   );
   const reminded = remindedTimesLabel(data.reminder_count);
+  // A done task says Done, as the phone's chip does, not its old due date.
   const facts = [
     data.assignee_name ? { text: data.assignee_name, danger: false } : null,
-    due ? { text: due.text, danger: due.overdue } : null,
-    reminded ? { text: reminded, danger: false } : null,
+    done
+      ? { text: "Done", danger: false }
+      : due
+        ? { text: due.text, danger: due.overdue }
+        : null,
   ].filter((fact): fact is { text: string; danger: boolean } => fact !== null);
 
   return (
@@ -158,12 +165,23 @@ export function TaskMentionChip({
         `Task: ${data.title}`,
         done ? "done" : null,
         ...facts.map((fact) => fact.text),
+        reminded,
       ]
         .filter(Boolean)
         .join(", ")}
     >
       <TaskStateMark done={done} />
       {title}
+      {reminded ? (
+        // The count is what a reminder is about, so it never truncates: the
+        // other facts give way first (#6485 captures at 576 and 375).
+        <span
+          className="shrink-0 whitespace-nowrap text-caption text-muted-foreground"
+          aria-hidden="true"
+        >
+          {reminded}
+        </span>
+      ) : null}
       {facts.length > 0 ? (
         // The facts give way before the title does (rulebook § 2: a row's
         // title never gives way to its facts).

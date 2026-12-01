@@ -50,6 +50,10 @@ export function createTaskMentionSuggestion(enabledRef: {
 }): Omit<SuggestionOptions<unknown, MentionNodeAttrs>, "editor"> {
   return {
     char: "+",
+    // Above the caret, as Slack's and Discord's are: the composer sits at the
+    // bottom of the chat, and a short list opened below covered its toolbar
+    // (#6485 captures). Floating UI still flips it where there's no room.
+    placement: "top-start",
     allowSpaces: true,
     findSuggestionMatch: (config) =>
       enabledRef.current ? findTaskSuggestionMatch(config) : null,

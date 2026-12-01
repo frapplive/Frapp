@@ -631,7 +631,8 @@ describe("MessageMarkdown: task mentions (#6485)", () => {
   it("draws the chip with the task's title and facts, never the address", () => {
     taskReads.byId.set(TASK, ok);
     const tree = render(`see ${TOKEN} please`);
-    const body = drawnText(texts(tree)[0]!);
+    // Facts join on non-breaking spaces, so a line never starts on "·".
+    const body = drawnText(texts(tree)[0]!).replace(/\u00a0/g, " ");
     expect(body).toContain("Book the venue");
     expect(body).toContain("Moiz Steenhuis");
     expect(body).toContain("Reminded 3 times");

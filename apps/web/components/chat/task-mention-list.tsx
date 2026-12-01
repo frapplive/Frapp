@@ -2,6 +2,7 @@
 
 import { forwardRef } from "react";
 import { Check } from "lucide-react";
+import { TASK_MENTION_NO_MATCH } from "@repo/validation";
 import {
   taskDueLine,
   useTaskMentionOptions,
@@ -63,9 +64,9 @@ export const TaskMentionList = forwardRef<
         role="listbox"
         aria-label="Matching tasks"
         aria-busy={isLoading || undefined}
-        className="w-72 rounded-md border border-border bg-popover p-2 text-caption text-muted-foreground"
+        className="w-96 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-popover p-2 text-caption text-muted-foreground"
       >
-        {isLoading ? " " : "No matching tasks."}
+        {isLoading ? " " : TASK_MENTION_NO_MATCH}
       </div>
     );
   }
@@ -75,7 +76,7 @@ export const TaskMentionList = forwardRef<
       ref={listRef}
       role="listbox"
       aria-label="Matching tasks"
-      className="max-h-64 w-72 overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground"
+      className="max-h-64 w-96 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground"
     >
       {options.map((option, index) => (
         <TaskOptionRow

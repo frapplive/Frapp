@@ -388,10 +388,7 @@ export interface EveryonesTasks {
  * Completed until an officer confirms it (or it needed no sign-off), then
  * sits under Confirmed for `COMPLETED_RETENTION_DAYS`, as on My tasks.
  */
-export function selectEveryonesTasks(
-  data: unknown,
-  now: Date,
-): EveryonesTasks {
+export function selectEveryonesTasks(data: unknown, now: Date): EveryonesTasks {
   const lanes: Record<EveryonesTaskLane, RankedRow[]> = {
     overdue: [],
     todo: [],

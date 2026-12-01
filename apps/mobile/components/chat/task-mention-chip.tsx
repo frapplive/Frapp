@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { router } from "expo-router";
 import type { QueryClient } from "@tanstack/react-query";
 import {
@@ -12,18 +12,15 @@ import {
   remindedTimesLabel,
   TASK_MENTION_HIDDEN_LABEL,
 } from "@repo/validation";
-import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 import { SignetTokens } from "@repo/theme/signet";
-import { NavGlyph } from "@/components/nav-glyph";
-import { CheckGlyph } from "@/components/tasks/task-glyphs";
 import { queryClient as appQueryClient } from "@/lib/query-client";
-import { useFrappTheme } from "@/lib/theme";
+import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
  * A task mentioned in a message (#6485, `spec/behavior/chat/README.md`
  * § Mentioning a task), drawn in the body where its token was, as Linear and
- * GitHub draw an issue link: the task glyph (a check once done), its title,
- * then quiet facts, who has it, its due and "Reminded 3 times" once it has
+ * GitHub draw an issue link: its title (struck once done), then quiet
+ * caption-sized facts, who has it, its due and "Reminded 3 times" once it has
  * been. A tap opens the task's screen.
  *
  * It is a run inside the body's one `Text` (`message-markdown.tsx` says why),
@@ -52,9 +49,6 @@ export function TaskMentionChip({
   const styles = useMemo(() => createStyles(tokens), [tokens]);
   const mention = useTaskMention(taskId).data ?? undefined;
   const shown = taskMentionShown(mention, new Date());
-  const glyphColor = shown.muted
-    ? tokens.color.text.muted
-    : tokens.color.text.mutedForeground;
   return (
     <Text
       testID="task-mention-chip"
@@ -64,18 +58,18 @@ export function TaskMentionChip({
       suppressHighlighting
       style={[styles.chip, { fontFamily }]}
     >
-      <View style={styles.glyph}>
-        {shown.done ? (
-          <CheckGlyph color={glyphColor} size={TASK_CHIP_GLYPH_SIZE} />
-        ) : (
-          <NavGlyph
-            paths={NAV_GLYPHS.tasks}
-            color={glyphColor}
-            size={TASK_CHIP_GLYPH_SIZE}
-          />
-        )}
-      </View>{" "}
-      <Text style={shown.muted ? styles.muted : styles.title}>
+      {/* No inline glyph: a View inside the body's Text sat above the line
+          and could be left at a line's end while the words wrapped (#6485
+          captures). The fill sets the run apart; a done title is struck. */}
+      <Text
+        style={
+          shown.muted
+            ? styles.muted
+            : shown.done
+              ? [styles.title, styles.done]
+              : styles.title
+        }
+      >
         {shown.title}
       </Text>
       {shown.facts.map((fact) => (
@@ -83,7 +77,9 @@ export function TaskMentionChip({
           key={fact.text}
           style={fact.overdue ? styles.overdue : styles.fact}
         >
-          {` · ${fact.text}`}
+          {/* Non-breaking, so a line never starts on "·" and a fact
+              ("Reminded 2 times") never splits. */}
+          {`\u00a0·\u00a0${fact.text.replace(/ /g, "\u00a0")}`}
         </Text>
       ))}
     </Text>
@@ -180,21 +176,26 @@ export function openTaskMention(taskId: string): void {
   router.push({ pathname: "/task-details", params: { id: taskId } });
 }
 
-const TASK_CHIP_GLYPH_SIZE = 14;
-
 function createStyles(tokens: SignetTokens) {
   return StyleSheet.create({
     // Inline code's recipe: the neutral fill sets the run apart.
     chip: {
       backgroundColor: tokens.color.surface.popover,
     },
-    glyph: {
-      width: TASK_CHIP_GLYPH_SIZE,
-      height: TASK_CHIP_GLYPH_SIZE,
-    },
     title: { color: tokens.color.text.foreground },
+    done: {
+      color: tokens.color.text.mutedForeground,
+      textDecorationLine: "line-through",
+    },
     muted: { color: tokens.color.text.muted },
-    fact: { color: tokens.color.text.mutedForeground },
-    overdue: { color: tokens.color.semantic.destructiveText },
+    // Caption-sized facts, as web's chip draws them.
+    fact: {
+      ...typeRole(tokens.typography.role.caption),
+      color: tokens.color.text.mutedForeground,
+    },
+    overdue: {
+      ...typeRole(tokens.typography.role.caption),
+      color: tokens.color.semantic.destructiveText,
+    },
   });
 }

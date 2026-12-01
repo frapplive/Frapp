@@ -35,7 +35,9 @@ describe("buildFindResults", () => {
         ],
       },
     });
-    expect(rows.find((row) => row.group === "Messages")?.label).toBe("do a task");
+    expect(rows.find((row) => row.group === "Messages")?.label).toBe(
+      "do a task",
+    );
   });
 
   it("names the thing each row is, for the client to open its own way", () => {

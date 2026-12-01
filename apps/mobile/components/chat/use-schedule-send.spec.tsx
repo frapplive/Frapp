@@ -131,7 +131,9 @@ describe("useScheduleSend", () => {
 
   it("schedules the body with picked tasks as tokens, and refreshes their chips (#6485)", async () => {
     mutateAsync.mockResolvedValue({});
-    const bodyFor = vi.fn((text: string) => text.replace("+Book the venue", "TOKEN"));
+    const bodyFor = vi.fn((text: string) =>
+      text.replace("+Book the venue", "TOKEN"),
+    );
     const { out, sheet } = setup({ draft: "see +Book the venue", bodyFor });
     act(() => out.current!.openSchedule!());
     const at = new Date(Date.now() + 3_600_000);

@@ -27,7 +27,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
 });
 
 import { MessageMarkdown } from "./renderers/message-markdown";
-import { TaskMentionList, type TaskMentionListHandle } from "./task-mention-list";
+import {
+  TaskMentionList,
+  type TaskMentionListHandle,
+} from "./task-mention-list";
 
 const TASK = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
@@ -92,7 +95,10 @@ describe("a task mention in a message (#6485)", () => {
   });
 
   it("reads 'a task', with no title and no way in, for a task the reader can't see", () => {
-    mention.current = { data: { ...NOTHING, state: "hidden" }, isPending: false };
+    mention.current = {
+      data: { ...NOTHING, state: "hidden" },
+      isPending: false,
+    };
     const { container } = render(<MessageMarkdown content={body} />);
     expect(container.textContent).toContain("a task");
     expect(container.textContent).not.toContain("Book the venue");
@@ -101,7 +107,10 @@ describe("a task mention in a message (#6485)", () => {
   });
 
   it("reads 'Removed task' once it is gone, and 'Task' while it loads", () => {
-    mention.current = { data: { ...NOTHING, state: "removed" }, isPending: false };
+    mention.current = {
+      data: { ...NOTHING, state: "removed" },
+      isPending: false,
+    };
     const { container, unmount } = render(<MessageMarkdown content={body} />);
     expect(container.textContent).toContain("Removed task");
     unmount();
@@ -129,24 +138,43 @@ describe("a task mention in a message (#6485)", () => {
 });
 
 describe("TaskMentionList", () => {
-  function press(ref: React.RefObject<TaskMentionListHandle | null>, key: string) {
+  function press(
+    ref: React.RefObject<TaskMentionListHandle | null>,
+    key: string,
+  ) {
     let handled = false;
     act(() => {
-      handled = ref.current!.onKeyDown({ event: { key } as KeyboardEvent } as never);
+      handled = ref.current!.onKeyDown({
+        event: { key } as KeyboardEvent,
+      } as never);
     });
     return handled;
   }
 
   it("lists the tasks with a quiet fact and picks with the keyboard", () => {
     options.current = [
-      { id: "t1", title: "Book the venue", done: false, due_date: null, assignee_id: null },
-      { id: "t2", title: "Order shirts", done: true, due_date: null, assignee_id: null },
+      {
+        id: "t1",
+        title: "Book the venue",
+        done: false,
+        due_date: null,
+        assignee_id: null,
+      },
+      {
+        id: "t2",
+        title: "Order shirts",
+        done: true,
+        due_date: null,
+        assignee_id: null,
+      },
     ];
     const command = vi.fn();
     const ref = createRef<TaskMentionListHandle>();
     render(<TaskMentionList ref={ref} query="" command={command} />);
     expect(screen.getAllByRole("option")).toHaveLength(2);
-    expect(screen.getByRole("option", { name: /Order shirts/ })).toHaveTextContent("Done");
+    expect(
+      screen.getByRole("option", { name: /Order shirts/ }),
+    ).toHaveTextContent("Done");
     expect(press(ref, "ArrowDown")).toBe(true);
     expect(press(ref, "Enter")).toBe(true);
     expect(command).toHaveBeenCalledWith({ id: "t2", label: "Order shirts" });
@@ -155,7 +183,7 @@ describe("TaskMentionList", () => {
   it("lets Enter through when nothing matches, so the message still sends", () => {
     const ref = createRef<TaskMentionListHandle>();
     render(<TaskMentionList ref={ref} query="zzz" command={vi.fn()} />);
-    expect(screen.getByText("No matching tasks.")).toBeInTheDocument();
+    expect(screen.getByText("No matching tasks")).toBeInTheDocument();
     expect(press(ref, "Enter")).toBe(false);
   });
 });

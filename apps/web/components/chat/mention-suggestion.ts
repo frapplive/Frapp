@@ -94,6 +94,10 @@ export function createMentionSuggestion(
 ): Omit<SuggestionOptions<MentionSuggestionItem>, "editor"> {
   return {
     char: "@",
+    // Above the caret, as Slack's and Discord's are: the composer sits at the
+    // bottom of the chat, and a short list opened below covered its toolbar
+    // (#6485 captures). Floating UI still flips it where there's no room.
+    placement: "top-start",
     // No `command` here — deliberately. `@tiptap/extension-mention`'s
     // default `command` (insert the node, add a trailing space, mind an
     // already-adjacent space) is exactly right and this object's `command`

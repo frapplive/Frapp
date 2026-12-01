@@ -327,8 +327,7 @@ export function buildEditDoc(
     // mention, in the order they sit in the line.
     const spans: Array<
       { start: number; end: number } & (
-        | { kind: "mention"; token: string }
-        | { kind: "task"; taskId: string }
+        { kind: "mention"; token: string } | { kind: "task"; taskId: string }
       )
     > = [
       ...findTaskMentionSpans(line).map((span) => ({

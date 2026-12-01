@@ -101,7 +101,8 @@ async function flush(client: Client): Promise<void> {
       if (error) throw error;
       const rows = new Map((data ?? []).map((row) => [row.task_id, row]));
       for (const id of chunk) {
-        for (const waiter of batch.get(id) ?? []) waiter.resolve(rows.get(id) ?? null);
+        for (const waiter of batch.get(id) ?? [])
+          waiter.resolve(rows.get(id) ?? null);
       }
     } catch (error) {
       for (const waiter of waiters) waiter.reject(error);
@@ -149,8 +150,12 @@ export function useRefreshTaskMentionsAfterSend(): (content: string) => void {
     (content: string) => {
       if (!hasTaskMention(content)) return;
       setTimeout(() => {
-        void queryClient.invalidateQueries({ queryKey: taskMentionKeys.chapter(chapterId) });
-        void queryClient.invalidateQueries({ queryKey: taskKeys.lists(chapterId) });
+        void queryClient.invalidateQueries({
+          queryKey: taskMentionKeys.chapter(chapterId),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: taskKeys.lists(chapterId),
+        });
       }, TASK_MENTION_REFRESH_AFTER_SEND_MS);
     },
     [queryClient, chapterId],
@@ -177,9 +182,10 @@ interface TaskRow {
  * `tasks:manage` holder), so it never offers a task they can't see. Open ones
  * first (`taskMentionSuggestions`). Read only while the search is open.
  */
-export function useTaskMentionOptions(
-  query: string | null,
-): { options: TaskMentionOption[]; isLoading: boolean } {
+export function useTaskMentionOptions(query: string | null): {
+  options: TaskMentionOption[];
+  isLoading: boolean;
+} {
   const open = query !== null;
   const tasks = useTasks({ enabled: open });
   const options = useMemo(() => {

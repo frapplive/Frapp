@@ -10,7 +10,6 @@ import type {
 import type { AssertNever } from './drift-guard';
 import { splitIdList } from './id-list-query';
 
-
 export class TaskMentionsQueryDto {
   @ApiProperty({
     description: `Comma-separated task ids a message mentions, at most ${TASK_MENTION_RESOLVE_MAX}`,
@@ -57,7 +56,8 @@ export class TaskMentionDto implements ResolvedTaskMention {
   @ApiProperty({
     enum: TaskStatus,
     nullable: true,
-    description: '`OVERDUE` for an open task past its due, as task reads say it.',
+    description:
+      '`OVERDUE` for an open task past its due, as task reads say it.',
   })
   status: TaskStatus | null;
 

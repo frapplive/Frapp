@@ -528,8 +528,7 @@ function TaskPanelBody({
             ) : null
           }
           below={
-            extensionView.lines.length > 0 ||
-            (editable && task.due_date) ? (
+            extensionView.lines.length > 0 || (editable && task.due_date) ? (
               <div className="grid gap-1 px-2 pb-1">
                 {extensionView.lines.map((line) => (
                   <p

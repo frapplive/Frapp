@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-} from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import type { MentionChipTest, MentionPick } from "@repo/validation";
 import { cn } from "@/lib/utils";
@@ -69,7 +64,16 @@ export const InlineMessageEditor = forwardRef<
   InlineMessageEditorHandle,
   InlineMessageEditorProps
 >(function InlineMessageEditor(
-  { value, chips, resetKey = 0, disabled, onChange, onSave, onCancel, className },
+  {
+    value,
+    chips,
+    resetKey = 0,
+    disabled,
+    onChange,
+    onSave,
+    onCancel,
+    className,
+  },
   ref,
 ) {
   const { rosterRef, rolesRef } = useMentionSourceRefs();

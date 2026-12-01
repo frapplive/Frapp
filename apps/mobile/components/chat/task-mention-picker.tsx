@@ -1,15 +1,15 @@
 import { useMemo } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   useCurrentChapter,
   useTaskMentionOptions,
+  taskDueLine,
   type TaskMentionOption,
 } from "@repo/hooks";
-import { isModuleEnabled } from "@repo/validation";
+import { isModuleEnabled, TASK_MENTION_NO_MATCH } from "@repo/validation";
 import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 import { NavGlyph } from "@/components/nav-glyph";
 import { CheckGlyph } from "@/components/tasks/task-glyphs";
-import { formatDueSubtitle } from "@/lib/tasks/format";
 import { useFrappTheme } from "@/lib/theme";
 import {
   createMentionListStyles,
@@ -53,11 +53,12 @@ export function TaskMentionPicker({
   const now = new Date();
   // The role row's neutral glyph colour (foundations.md §6).
   const glyphColor = tokens.color.text.mutedForeground;
+  const overdueColor = tokens.color.semantic.destructiveText;
   if (options.length === 0) {
     return (
       <View style={styles.mentionList}>
         <Text style={styles.mentionEmpty}>
-          {isLoading ? "Loading tasks…" : "No matching tasks"}
+          {isLoading ? "Loading tasks…" : TASK_MENTION_NO_MATCH}
         </Text>
       </View>
     );
@@ -69,9 +70,12 @@ export function TaskMentionPicker({
       style={[styles.mentionList, styles.mentionListScroll]}
     >
       {options.map((option) => {
-        const fact = option.done
-          ? "Done"
-          : formatDueSubtitle(option.due_date, now);
+        // The shared due line, as web's list reads it, so an overdue task is
+        // red on both.
+        const due = option.done
+          ? null
+          : taskDueLine(option.due_date, "TODO", now);
+        const fact = option.done ? "Done" : (due?.text ?? null);
         return (
           <Pressable
             key={option.id}
@@ -97,10 +101,24 @@ export function TaskMentionPicker({
             <Text numberOfLines={1} style={styles.mentionName}>
               {option.title}
             </Text>
-            {fact ? <Text style={styles.mentionKind}>{fact}</Text> : null}
+            {fact ? (
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.mentionKind,
+                  factStyles.fact,
+                  due?.overdue ? { color: overdueColor } : null,
+                ]}
+              >
+                {fact}
+              </Text>
+            ) : null}
           </Pressable>
         );
       })}
     </ScrollView>
   );
 }
+
+/** The due fact keeps its width beside a long title, on one line. */
+const factStyles = StyleSheet.create({ fact: { flexShrink: 0 } });

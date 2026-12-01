@@ -10,38 +10,37 @@ const OUTSIDER = 'outsider-1';
 const TASK = '0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f';
 const OTHER = '1b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f';
 
-const task = (overrides: Partial<Task> = {}): Task =>
-  ({
-    id: TASK,
-    chapter_id: CHAPTER,
-    title: 'Book the venue',
-    description: null,
-    assignee_id: ASSIGNEE,
-    created_by: SENDER,
-    due_date: '2999-01-01',
-    due_at: null,
-    status: TaskStatus.TODO,
-    point_reward: null,
-    points_awarded: false,
-    completed_at: null,
-    completed_by: null,
-    confirmed_at: null,
-    sent_back_at: null,
-    proof_kind: 'none',
-    proof_link: null,
-    sent_back_reason: null,
-    completion_note: null,
-    series_id: null,
-    occurrence_date: null,
-    group_id: null,
-    meeting_id: null,
-    followed_by: null,
-    attachments: [],
-    fixed_deadline: false,
-    reminder_count: 2,
-    created_at: '2026-12-01T00:00:00.000Z',
-    ...overrides,
-  }) as Task;
+const task = (overrides: Partial<Task> = {}): Task => ({
+  id: TASK,
+  chapter_id: CHAPTER,
+  title: 'Book the venue',
+  description: null,
+  assignee_id: ASSIGNEE,
+  created_by: SENDER,
+  due_date: '2999-01-01',
+  due_at: null,
+  status: TaskStatus.TODO,
+  point_reward: null,
+  points_awarded: false,
+  completed_at: null,
+  completed_by: null,
+  confirmed_at: null,
+  sent_back_at: null,
+  proof_kind: 'none',
+  proof_link: null,
+  sent_back_reason: null,
+  completion_note: null,
+  series_id: null,
+  occurrence_date: null,
+  group_id: null,
+  meeting_id: null,
+  followed_by: null,
+  attachments: [],
+  fixed_deadline: false,
+  reminder_count: 2,
+  created_at: '2026-12-01T00:00:00.000Z',
+  ...overrides,
+});
 
 const message = (content: string): PostedMessage => ({
   id: 'message-1',
@@ -75,12 +74,16 @@ function setup(
   };
   const users = {
     findByIds: jest.fn(async (ids: string[]) =>
-      ids.map((id) => ({ id, display_name: id === SENDER ? 'Winston' : 'Moiz' })),
+      ids.map((id) => ({
+        id,
+        display_name: id === SENDER ? 'Winston' : 'Moiz',
+      })),
     ),
   };
   const audiences = {
     followEntriesOf: jest.fn(
-      async (_chapter: string, userId: string) => options.follows?.[userId] ?? [],
+      async (_chapter: string, userId: string) =>
+        options.follows?.[userId] ?? [],
     ),
   };
   const rbac = {
@@ -88,7 +91,9 @@ function setup(
       (options.managers ?? []).includes(userId),
     ),
   };
-  const channelAccess = { canRead: jest.fn(async () => options.canRead ?? true) };
+  const channelAccess = {
+    canRead: jest.fn(async () => options.canRead ?? true),
+  };
   const chatBlocks = {
     filterOutBlockers: jest.fn(async (_c: string, _s: string, ids: string[]) =>
       options.blocked ? [] : ids,
@@ -112,7 +117,13 @@ describe('TaskMentionService.resolve', () => {
     for (const [reader, opts] of [
       [ASSIGNEE, {}],
       [SENDER, { managers: [SENDER] }],
-      [SENDER, { tasks: [task({ followed_by: 'role:r1' })], follows: { [SENDER]: ['role:r1'] } }],
+      [
+        SENDER,
+        {
+          tasks: [task({ followed_by: 'role:r1' })],
+          follows: { [SENDER]: ['role:r1'] },
+        },
+      ],
     ] as const) {
       const { service } = setup(opts);
       const [chip] = await service.resolve(CHAPTER, reader, [TASK]);
@@ -154,10 +165,17 @@ describe('TaskMentionService.resolve', () => {
     const { service } = setup({
       tasks: [
         task({ due_date: '2000-01-01' }),
-        task({ id: OTHER, status: TaskStatus.COMPLETED, confirmed_at: '2026-12-01T00:00:00.000Z' }),
+        task({
+          id: OTHER,
+          status: TaskStatus.COMPLETED,
+          confirmed_at: '2026-12-01T00:00:00.000Z',
+        }),
       ],
     });
-    const [overdue, done] = await service.resolve(CHAPTER, ASSIGNEE, [TASK, OTHER]);
+    const [overdue, done] = await service.resolve(CHAPTER, ASSIGNEE, [
+      TASK,
+      OTHER,
+    ]);
     expect(overdue?.status).toBe(TaskStatus.OVERDUE);
     expect(done?.done).toBe(true);
   });
@@ -207,21 +225,52 @@ describe('TaskMentionService.remindFrom', () => {
 
   it.each([
     ['the sender can’t see the task', {}, 'unseen'],
-    ['the sender is the assignee', { tasks: [task({ assignee_id: SENDER })] }, 'self'],
-    ['the task is done', { managers: [SENDER], tasks: [task({ status: TaskStatus.COMPLETED })] }, 'done'],
-    ['the task is confirmed', { managers: [SENDER], tasks: [task({ confirmed_at: '2026-12-01T00:00:00.000Z' })] }, 'done'],
-    ['the assignee can’t read the channel', { managers: [SENDER], canRead: false }, 'cannot-read-channel'],
-    ['the assignee blocked the sender', { managers: [SENDER], blocked: true }, 'blocked'],
-    ['the sender reminded within the hour', { managers: [SENDER], counted: false }, 'limited'],
-  ] as const)('pings and counts nothing when %s', async (_why, opts, skipped) => {
-    const { service, tasks, notifications } = setup(opts);
-    const outcomes = await service.remindFrom(message(body));
-    expect(outcomes).toEqual([
-      expect.objectContaining({ task_id: TASK, reminded: false, skipped }),
-    ]);
-    expect(notifications.notifyUser).not.toHaveBeenCalled();
-    if (skipped !== 'limited') expect(tasks.recordReminder).not.toHaveBeenCalled();
-  });
+    [
+      'the sender is the assignee',
+      { tasks: [task({ assignee_id: SENDER })] },
+      'self',
+    ],
+    [
+      'the task is done',
+      { managers: [SENDER], tasks: [task({ status: TaskStatus.COMPLETED })] },
+      'done',
+    ],
+    [
+      'the task is confirmed',
+      {
+        managers: [SENDER],
+        tasks: [task({ confirmed_at: '2026-12-01T00:00:00.000Z' })],
+      },
+      'done',
+    ],
+    [
+      'the assignee can’t read the channel',
+      { managers: [SENDER], canRead: false },
+      'cannot-read-channel',
+    ],
+    [
+      'the assignee blocked the sender',
+      { managers: [SENDER], blocked: true },
+      'blocked',
+    ],
+    [
+      'the sender reminded within the hour',
+      { managers: [SENDER], counted: false },
+      'limited',
+    ],
+  ] as const)(
+    'pings and counts nothing when %s',
+    async (_why, opts, skipped) => {
+      const { service, tasks, notifications } = setup(opts);
+      const outcomes = await service.remindFrom(message(body));
+      expect(outcomes).toEqual([
+        expect.objectContaining({ task_id: TASK, reminded: false, skipped }),
+      ]);
+      expect(notifications.notifyUser).not.toHaveBeenCalled();
+      if (skipped !== 'limited')
+        expect(tasks.recordReminder).not.toHaveBeenCalled();
+    },
+  );
 
   describe('a task for everyone (Winston, 2026-12-01)', () => {
     const GROUP = 'group-1';
@@ -254,12 +303,24 @@ describe('TaskMentionService.remindFrom', () => {
       expect(outcomes).toEqual([
         { task_id: TASK, user_id: ALICE, reminded: true },
         { task_id: OTHER, user_id: BOB, reminded: true },
-        expect.objectContaining({ user_id: CAROL, reminded: false, skipped: 'done' }),
-        expect.objectContaining({ user_id: SENDER, reminded: false, skipped: 'self' }),
+        expect.objectContaining({
+          user_id: CAROL,
+          reminded: false,
+          skipped: 'done',
+        }),
+        expect.objectContaining({
+          user_id: SENDER,
+          reminded: false,
+          skipped: 'self',
+        }),
       ]);
       expect(notifications.notifyUser).toHaveBeenCalledTimes(2);
       expect(tasks.recordReminder).toHaveBeenCalledWith(
-        expect.objectContaining({ task_id: OTHER, group_id: GROUP, assignee_id: BOB }),
+        expect.objectContaining({
+          task_id: OTHER,
+          group_id: GROUP,
+          assignee_id: BOB,
+        }),
       );
     });
 
@@ -319,7 +380,11 @@ describe('TaskMentionService.remindFrom', () => {
       CHAPTER,
       expect.objectContaining({
         data: expect.objectContaining({
-          target: { screen: 'chat', channelId: CHANNEL, threadRootId: 'root-1' },
+          target: {
+            screen: 'chat',
+            channelId: CHANNEL,
+            threadRootId: 'root-1',
+          },
         }),
       }),
     );

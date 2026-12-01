@@ -747,7 +747,11 @@ describe("useComposerStaging — picked tasks (#6485)", () => {
     act(() => result.current.submit());
     expect(input.send).toHaveBeenCalledWith(
       `${taskMentionToken(TASK)} please`,
-      { replyToId: null, mentionPicks: [], restoreText: "+Book the venue please" },
+      {
+        replyToId: null,
+        mentionPicks: [],
+        restoreText: "+Book the venue please",
+      },
     );
     // Queued: the pick goes, so the same words typed later mention nothing.
     await act(async () => {});
@@ -780,9 +784,13 @@ describe("useComposerStaging — picked tasks (#6485)", () => {
   it("sends each copy of a title picked twice as its own task", () => {
     const OTHER = "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
     const { result, input, rerender } = setup({ draft: "+Clean kitchen " });
-    act(() => result.current.addTaskPick({ task_id: TASK, label: "+Clean kitchen" }));
+    act(() =>
+      result.current.addTaskPick({ task_id: TASK, label: "+Clean kitchen" }),
+    );
     rerender({ ...input, draft: "+Clean kitchen and +cl" });
-    act(() => result.current.addTaskPick({ task_id: OTHER, label: "+Clean kitchen" }));
+    act(() =>
+      result.current.addTaskPick({ task_id: OTHER, label: "+Clean kitchen" }),
+    );
     rerender({ ...input, draft: "+Clean kitchen and +Clean kitchen" });
     act(() => result.current.submit());
     expect(input.send).toHaveBeenCalledWith(
@@ -795,10 +803,16 @@ describe("useComposerStaging — picked tasks (#6485)", () => {
   it("forgets a pick whose label was erased before the same title is picked again", () => {
     const OTHER = "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
     const { result, input, rerender } = setup({ draft: "+Clean kitchen " });
-    act(() => result.current.addTaskPick({ task_id: TASK, label: "+Clean kitchen" }));
+    act(() =>
+      result.current.addTaskPick({ task_id: TASK, label: "+Clean kitchen" }),
+    );
     rerender({ ...input, draft: "+cl" });
-    act(() => result.current.addTaskPick({ task_id: OTHER, label: "+Clean kitchen" }));
-    expect(result.current.bodyFor("+Clean kitchen")).toBe(taskMentionToken(OTHER));
+    act(() =>
+      result.current.addTaskPick({ task_id: OTHER, label: "+Clean kitchen" }),
+    );
+    expect(result.current.bodyFor("+Clean kitchen")).toBe(
+      taskMentionToken(OTHER),
+    );
   });
 
   it("hands the send the words typed, to put back if it can't be queued", () => {

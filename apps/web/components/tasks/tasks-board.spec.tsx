@@ -2727,7 +2727,9 @@ describe("TasksBoard up for grabs (2026-11-18)", () => {
     assignMutate.mockRejectedValue({ status: 409 });
     render(<TasksBoard part="mine" />);
     await userEvent.click(
-      within(section()).getByRole("button", { name: `Assign ${POSTING.title}` }),
+      within(section()).getByRole("button", {
+        name: `Assign ${POSTING.title}`,
+      }),
     );
     await userEvent.click(
       await screen.findByRole("radio", { name: /Cole Martin/ }),

@@ -48,6 +48,9 @@ export const TASK_MENTION_RESOLVE_MAX = 40;
  */
 export const TASK_REMINDER_WINDOW_SECONDS = 60 * 60;
 
+/** What the `+` list says when no task matches, on both apps. */
+export const TASK_MENTION_NO_MATCH = "No matching tasks";
+
 /** What a reader who can't see the task reads in its place, and what previews say. */
 export const TASK_MENTION_HIDDEN_LABEL = "a task";
 
@@ -115,7 +118,10 @@ export function findTaskMentionSpans(text: string): TaskMentionSpan[] {
  */
 export function mentionableProse(content: string): string {
   return content
-    .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[ \t]*$|(?![\s\S]))/gm, " ")
+    .replace(
+      /^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[ \t]*$|(?![\s\S]))/gm,
+      " ",
+    )
     .replace(/^(?: {4}|\t)[^\n]*$/gm, " ")
     .replace(/(`+)[^`]*?\1/g, " ")
     .replace(/!?\[[^\]\n]*\]\([^)\n]*\)/g, " ");
@@ -237,7 +243,8 @@ export function taskMentionSuggestions<T extends TaskMentionCandidate>(
     return words.every((word) => title.includes(word));
   });
   const rank = (task: T): number =>
-    (task.done ? 2 : 0) + (q && !task.title.toLowerCase().startsWith(q) ? 1 : 0);
+    (task.done ? 2 : 0) +
+    (q && !task.title.toLowerCase().startsWith(q) ? 1 : 0);
   return [...matching]
     .sort((a, b) => {
       const byRank = rank(a) - rank(b);
@@ -306,7 +313,9 @@ export function withTaskPicksApplied(
   let out = text;
   const ordered = picks
     .map((pick, order) => ({ pick, order }))
-    .sort((a, b) => b.pick.label.length - a.pick.label.length || a.order - b.order);
+    .sort(
+      (a, b) => b.pick.label.length - a.pick.label.length || a.order - b.order,
+    );
   for (const { pick } of ordered) {
     const index = labelIndex(out, pick.label);
     if (index < 0) continue;
@@ -324,12 +333,15 @@ export function withTaskPicksApplied(
  * matches inside "+Book the venues". -1 when it doesn't.
  */
 function labelIndex(text: string, label: string): number {
-  for (let from = 0; ; ) {
+  for (let from = 0; ;) {
     const index = text.indexOf(label, from);
     if (index < 0) return -1;
     const after = text.charAt(index + label.length);
     const before = index === 0 ? "" : text.charAt(index - 1);
-    if ((!after || /[\s.,;:!?)\]]/u.test(after)) && (!before || /\s/u.test(before))) {
+    if (
+      (!after || /[\s.,;:!?)\]]/u.test(after)) &&
+      (!before || /\s/u.test(before))
+    ) {
       return index;
     }
     from = index + 1;
@@ -341,7 +353,9 @@ function labelIndex(text: string, label: string): number {
 // ---------------------------------------------------------------------------
 
 /** "Reminded 3 times", or null at 0, where nothing shows. */
-export function remindedTimesLabel(count: number | null | undefined): string | null {
+export function remindedTimesLabel(
+  count: number | null | undefined,
+): string | null {
   if (!count || count < 1) return null;
   return count === 1 ? "Reminded 1 time" : `Reminded ${count} times`;
 }

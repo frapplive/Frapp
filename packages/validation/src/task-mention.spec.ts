@@ -29,7 +29,9 @@ describe("taskMentionToken", () => {
     expect(
       taskIdOfMentionHref(`https://staging.frapp.live/activity?task=${A}`),
     ).toBeNull();
-    expect(taskIdOfMentionHref("https://app.frapp.live/activity?task=nope")).toBeNull();
+    expect(
+      taskIdOfMentionHref("https://app.frapp.live/activity?task=nope"),
+    ).toBeNull();
   });
 });
 
@@ -75,7 +77,6 @@ describe("extractTaskMentionIds", () => {
     expect(extractTaskMentionIds(`\`code\` then ${tokenA}`)).toEqual([A]);
   });
 
-
   it("names each task once, in order", () => {
     expect(
       extractTaskMentionIds(`${tokenA} ${taskMentionToken(B)} ${tokenA}`),
@@ -111,7 +112,11 @@ describe("activeTaskMentionQuery", () => {
 
   it("opens on a bare + and on + then a letter, spaces after included", () => {
     expect(at("+")).toEqual({ start: 0, query: "", end: 1 });
-    expect(at("hey +book the")).toEqual({ start: 4, query: "book the", end: 13 });
+    expect(at("hey +book the")).toEqual({
+      start: 4,
+      query: "book the",
+      end: 13,
+    });
   });
 
   it("never opens on +1, math, C++, or a + after a letter", () => {
@@ -125,7 +130,9 @@ describe("activeTaskMentionQuery", () => {
 
   it("never reopens on a label a pick already wrote", () => {
     const text = "see +Book the venue p";
-    expect(activeTaskMentionQuery(text, text.length, ["+Book the venue"])).toBeNull();
+    expect(
+      activeTaskMentionQuery(text, text.length, ["+Book the venue"]),
+    ).toBeNull();
     expect(activeTaskMentionQuery(text, text.length)).not.toBeNull();
   });
 
@@ -190,7 +197,10 @@ describe("a plain-text draft's picks", () => {
     const first = { task_id: A, label: "+Clean kitchen" };
     const second = { task_id: B, label: "+Clean kitchen" };
     expect(
-      withTaskPicksApplied("+Clean kitchen and +Clean kitchen", [first, second]),
+      withTaskPicksApplied("+Clean kitchen and +Clean kitchen", [
+        first,
+        second,
+      ]),
     ).toBe(`${tokenA} and ${taskMentionToken(B)}`);
   });
 
@@ -198,7 +208,10 @@ describe("a plain-text draft's picks", () => {
     const venue = { task_id: A, label: "+Book venue" };
     const deposit = { task_id: B, label: "+Book venue deposit" };
     expect(
-      withTaskPicksApplied("+Book venue deposit, then +Book venue", [deposit, venue]),
+      withTaskPicksApplied("+Book venue deposit, then +Book venue", [
+        deposit,
+        venue,
+      ]),
     ).toBe(`${taskMentionToken(B)}, then ${tokenA}`);
   });
 
