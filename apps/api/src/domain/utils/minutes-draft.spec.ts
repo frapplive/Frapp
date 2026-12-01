@@ -409,6 +409,28 @@ describe('verifyMinutesDraft', () => {
     expect(content).toContain('agenda_item is that item');
   });
 
+  it('reads the agenda as an outline, New business under its heading (#6478)', () => {
+    const { content } = buildMinutesDraftPrompt(
+      request({
+        agenda: [
+          { text: 'Budget' },
+          { text: 'Line items', subItem: true, tabledOnAgenda: true },
+          { text: 'Formal venue', newBusiness: true },
+          { text: 'Deposit', newBusiness: true, subItem: true },
+        ],
+      }),
+    ).messages[0];
+    expect(content).toContain(
+      [
+        '1. Budget',
+        '    2. Line items [marked tabled on the agenda]',
+        'New business (raised at the meeting; draft these into new_business when it is asked for):',
+        '3. Formal venue',
+        '    4. Deposit',
+      ].join('\n'),
+    );
+  });
+
   it('asks for what was tabled, never a matter that was settled', () => {
     const { content } = buildMinutesDraftPrompt(request()).messages[0];
     expect(content).toContain('- tabled:');

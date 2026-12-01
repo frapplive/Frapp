@@ -762,6 +762,7 @@ export function EventDetailSheet({
                     key={`lists-${eventId}`}
                     eventId={eventId}
                     lists={{ agenda, attachments }}
+                    meetingsOn={meetingsOn === true}
                     // Not while the event is gone or never loaded: every
                     // write would 404, as Edit and Delete already know.
                     canEdit={canEditInPlace && !eventUnavailable}

@@ -3,6 +3,7 @@ import { readRolePickerPayload } from "@repo/chat-core/role-pickers";
 import { useMemo, type ReactNode } from "react";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
+import type { EventCardTrack } from "@repo/chat-core/dispatch";
 import {
   readAnnouncementBody,
   readEventPayload,
@@ -43,6 +44,7 @@ import { PollCard } from "./poll-card";
 import { ReplyQuote } from "./reply-quote";
 import { RushCard } from "./rush-card";
 import { SignupCard } from "./signup-card";
+import { FindTimeCard } from "./find-time-card";
 import { RolePickerCard } from "./role-picker-card";
 import { FormCard } from "./form-card";
 import { SystemAuditLine } from "./system-audit-card";
@@ -116,6 +118,21 @@ export interface ThreadMessageRowProps {
    * (step 3), its creator's or a moderator's.
    */
   onCloseCard: (messageId: string, kind: ClosableCardKind) => void;
+  /**
+   * Links the event a Find a time card's organizer made to its time (#6335);
+   * rejects with a member-facing message. Absent, the card offers no Schedule.
+   */
+  onScheduleFindTime?: (
+    messageId: string,
+    optionId: string,
+    eventId: string,
+  ) => Promise<void>;
+  /**
+   * This channel's event-card tracker (`trackEventCard`), so the event a
+   * Find a time card schedules posts its card here, as web's does. Absent (an
+   * open thread), the event is made without a card.
+   */
+  trackEventCard?: ((name: string) => EventCardTrack) | null;
   onRetry: (clientMessageId: string) => void;
   onDiscard: (clientMessageId: string) => void;
   onReact: (messageId: string, emoji: string) => void;
@@ -181,6 +198,8 @@ function ThreadMessageRowBody({
   onVote,
   onClosePoll,
   onCloseCard,
+  onScheduleFindTime,
+  trackEventCard,
   onRetry,
   onDiscard,
   onReact,
@@ -302,7 +321,14 @@ function ThreadMessageRowBody({
           onOpenActions: openActions,
           onJumpToParent: message.reply_to_id ? onJumpToParent : undefined,
         },
-        { onVote, onClosePoll, onCloseCard, nameFor },
+        {
+          onVote,
+          onClosePoll,
+          onCloseCard,
+          onScheduleFindTime,
+          trackEventCard,
+          nameFor,
+        },
       );
   if (card) {
     const quote = message.reply_to_id ? (
@@ -411,6 +437,8 @@ function cardFor(
     onVote: ThreadMessageRowProps["onVote"];
     onClosePoll: ThreadMessageRowProps["onClosePoll"];
     onCloseCard: ThreadMessageRowProps["onCloseCard"];
+    onScheduleFindTime?: ThreadMessageRowProps["onScheduleFindTime"];
+    trackEventCard?: ThreadMessageRowProps["trackEventCard"];
     nameFor: ThreadMessageRowProps["nameFor"];
   },
 ): ReactNode | null {
@@ -432,6 +460,18 @@ function cardFor(
           nameFor={row.nameFor}
           onClaim={row.onVote}
           onCloseSignup={(id) => row.onCloseCard(id, "signup")}
+        />
+      );
+    case "find_time":
+      // An answer is a card action, the same path a sign-up claim takes.
+      return (
+        <FindTimeCard
+          {...frame}
+          nameFor={row.nameFor}
+          onAnswer={row.onVote}
+          onCloseFindTime={(id) => row.onCloseCard(id, "find_time")}
+          onSchedule={row.onScheduleFindTime}
+          trackEventCard={row.trackEventCard}
         />
       );
     case "form":

@@ -2,7 +2,8 @@ import { SIGNUP_CLOSES_AT_MAX_AHEAD_DAYS } from '@repo/validation';
 
 /**
  * The end time and early close a chat card shares across kinds: a sign-up
- * card (#3926 step 2) and a form card (#3926 step 3). `closes_at` is set by
+ * card (#3926 step 2), a form card (#3926 step 3) and a Find a time card
+ * (#6335). `closes_at` is set by
  * the card's creator when they post it; `closed_at` / `closed_by` only by
  * `ChatService.closeCard`.
  */

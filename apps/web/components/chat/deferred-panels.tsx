@@ -48,6 +48,10 @@ export const PollForm = deferredPanel(
   () => import("./poll-form").then((m) => m.PollForm),
   "slot",
 );
+export const FindTimeForm = deferredPanel(
+  () => import("./find-time-form").then((m) => m.FindTimeForm),
+  "slot",
+);
 export const EventQuickForm = deferredPanel(
   () => import("./event-quick-form").then((m) => m.EventQuickForm),
   "slot",
@@ -161,6 +165,7 @@ export function deferredComposer(
 export function preloadChatPanels(): void {
   const loads = [
     import("./poll-form"),
+    import("./find-time-form"),
     import("./event-quick-form"),
     import("@/components/tasks/task-form"),
     import("@/components/service/log-hours-form"),

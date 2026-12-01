@@ -83,10 +83,16 @@ export function useEventListsEditor(
       agenda?: EventAgendaItem[];
       attachments?: FrappTitledLink[];
       attachments_all_kinds?: boolean;
+      agenda_outline?: boolean;
     } = {};
     for (const field of dirty.current) {
       const value = editedRef.current[field];
-      if (field === "agenda" && value) body.agenda = value as EventAgendaItem[];
+      if (field === "agenda" && value) {
+        body.agenda = value as EventAgendaItem[];
+        // This build sends each item's outline (#6478), so a sub-item
+        // brought back out or a Tabled mark taken off is saved as sent.
+        body.agenda_outline = true;
+      }
       if (field === "attachments" && value) {
         body.attachments = withEventLinkTitles(value as EventAttachment[]);
         // This build sends every kind, so the list replaces what's stored.
@@ -109,6 +115,7 @@ export function useEventListsEditor(
       // The flag is the request's, not the event's: keep it out of the cache.
       const saved = { ...body };
       delete saved.attachments_all_kinds;
+      delete saved.agenda_outline;
       queryClient.setQueryData(detailKey, (row: unknown) =>
         row && typeof row === "object" ? { ...row, ...saved } : row,
       );

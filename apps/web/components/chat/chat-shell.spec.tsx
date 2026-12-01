@@ -347,6 +347,37 @@ vi.mock("./report-message-dialog", () => ({
 // column the shell decides to show.
 const mockTrackEventCard = vi.fn();
 const mockSendPoll = vi.fn(async () => ({ ok: true as const }));
+const mockScheduleFindTime = vi.fn(async () => undefined);
+/** `YYYY-MM-DDTHH:MM` for a local wall time, as `datetime-local` holds it. */
+function localInput(
+  year: number,
+  month: number,
+  day: number,
+  hours: number,
+  minutes: number,
+): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${year}-${pad(month + 1)}-${pad(day)}T${pad(hours)}:${pad(minutes)}`;
+}
+const FIND_TIME_MESSAGE = {
+  id: "ft-1",
+  channel_id: "chan-find-time",
+  thread_root_id: null,
+  sender_id: "u-me",
+  kind: "find_time",
+  content: "Formal planning",
+  payload: {
+    title: "Formal planning",
+    note: "Bring quotes",
+    duration_minutes: 90,
+    options: [
+      { id: "opt-a", starts_at: new Date(2027, 2, 4, 19, 0).toISOString() },
+      { id: "opt-b", starts_at: new Date(2027, 2, 5, 19, 0).toISOString() },
+      { id: "opt-c", starts_at: new Date(2027, 2, 6, 19, 0).toISOString() },
+    ],
+  },
+  actions: [],
+};
 const mockPostTask = vi.fn(async (): Promise<Record<string, unknown>> => ({
   ok: true,
 }));
@@ -491,15 +522,18 @@ vi.mock("@/components/events/event-editor-dialog", () => ({
   EventEditorDialog: (props: {
     open: boolean;
     initialName?: string;
+    initialDescription?: string;
     initialStartAt?: string;
     initialEndAt?: string;
     postToChannelId?: string;
     trackChatCard?: (channelId: string, name: string) => unknown;
+    onCreated?: (eventId: string) => unknown;
   }) => (
     <div
       data-testid="event-form"
       data-open={String(props.open)}
       data-name={props.initialName ?? ""}
+      data-description={props.initialDescription ?? ""}
       data-start={props.initialStartAt ?? ""}
       data-end={props.initialEndAt ?? ""}
       data-channel={props.postToChannelId ?? ""}
@@ -512,6 +546,13 @@ vi.mock("@/components/events/event-editor-dialog", () => ({
         }
       >
         track
+      </button>
+      {/* What the dialog does once the event exists. */}
+      <button
+        data-testid="event-form-created"
+        onClick={() => props.onCreated?.("ev-new")}
+      >
+        created
       </button>
     </div>
   ),
@@ -1652,6 +1693,7 @@ vi.mock("./channel-menu", () => ({
 }));
 vi.mock("./message-timeline", async () => {
   const React = await import("react");
+  const { useScheduleFindTime } = await import("./find-time-schedule");
   const MessageTimeline = React.forwardRef<
     { scrollToMessage: (id: string) => boolean },
     {
@@ -1689,6 +1731,8 @@ vi.mock("./message-timeline", async () => {
     },
     ref,
   ) {
+    // A Find a time card's Schedule (#6335), from wherever the shell draws it.
+    const scheduleFindTime = useScheduleFindTime();
     // Models the REAL contract: the timeline can only scroll to a message it
     // has, and reports which happened. A mock that always returned `undefined`
     // asserted a timeline that silently succeeds at everything — the fixture
@@ -1732,6 +1776,15 @@ vi.mock("./message-timeline", async () => {
         <button onClick={() => onCloseCard?.("form-1", "form")}>
           trigger-close-form
         </button>
+        {scheduleFindTime ? (
+          <button
+            onClick={() =>
+              scheduleFindTime(FIND_TIME_MESSAGE as never, "opt-b")
+            }
+          >
+            trigger-schedule-find-time
+          </button>
+        ) : null}
         <button
           onClick={(event) => onOpenProfile?.("u-author", event.currentTarget)}
         >
@@ -1934,6 +1987,7 @@ function chatChannelResult(
     dispatchSlash: vi.fn(),
     trackEventCard: mockTrackEventCard,
     sendPoll: mockSendPoll,
+    scheduleFindTime: mockScheduleFindTime,
     postTask: mockPostTask,
     postEvent: mockPostEvent,
     postHours: mockPostHours,
@@ -6635,6 +6689,33 @@ describe("ChatShell claims the open channel as viewed (#3698)", () => {
   });
 });
 
+describe("ChatShell's Find a time Schedule (#6335)", () => {
+  it("opens New event filled in with the card's time, and links the event it makes", () => {
+    mockScheduleFindTime.mockClear();
+    render(<ChatShell />);
+    fireEvent.click(screen.getByText("trigger-schedule-find-time"));
+
+    const editor = screen.getByTestId("event-form");
+    expect(editor).toHaveAttribute("data-open", "true");
+    expect(editor).toHaveAttribute("data-name", "Formal planning");
+    expect(editor).toHaveAttribute("data-description", "Bring quotes");
+    // The time in the viewer's zone, as the editor's fields take it.
+    expect(editor).toHaveAttribute("data-start", localInput(2027, 2, 5, 19, 0));
+    expect(editor).toHaveAttribute("data-end", localInput(2027, 2, 5, 20, 30));
+    expect(editor).toHaveAttribute("data-channel", "chan-find-time");
+    expect(mockScheduleFindTime).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("event-form-created"));
+    expect(mockScheduleFindTime).toHaveBeenCalledWith({
+      channelId: "chan-find-time",
+      threadRootId: null,
+      messageId: "ft-1",
+      optionId: "opt-b",
+      eventId: "ev-new",
+    });
+  });
+});
+
 describe("ChatShell opens the + card's event form for an /event it can't read (#3773, #3983)", () => {
   function eventButton(args: string) {
     return screen.getByTestId(`composer-event:${args}`);
@@ -7000,16 +7081,18 @@ describe("ChatShell tells the composer's + which forms the role may use (#3865)"
     return forms;
   }
 
-  it("maps polls:create and the event grants", () => {
+  it("maps polls:create and the event grants, which Find a time shares (#6335)", () => {
     expect(formsFor({ data: { permissions: ["polls:create"] } })).toBe(
-      "poll:true,event:false,task:false,hours:false,points:false",
+      "poll:true,event:false,find_time:false,task:false,hours:false,points:false",
     );
     expect(
       formsFor({ data: { permissions: ["events:create", "members:view"] } }),
-    ).toBe("poll:false,event:true,task:true,hours:false,points:false");
+    ).toBe(
+      "poll:false,event:true,find_time:true,task:true,hours:false,points:false",
+    );
     // Both event grants, not `events:create` alone: the form needs the roster.
     expect(formsFor({ data: { permissions: ["events:create"] } })).toBe(
-      "poll:false,event:false,task:false,hours:false,points:false",
+      "poll:false,event:false,find_time:false,task:false,hours:false,points:false",
     );
   });
 
@@ -7025,7 +7108,9 @@ describe("ChatShell tells the composer's + which forms the role may use (#3865)"
           ],
         },
       }),
-    ).toBe("poll:false,event:false,task:true,hours:true,points:true");
+    ).toBe(
+      "poll:false,event:false,find_time:false,task:true,hours:true,points:true",
+    );
     // Without `members:view` no task can be read to link, and the points form
     // can't list anyone;
     // logging your own hours needs no roster.
@@ -7033,19 +7118,21 @@ describe("ChatShell tells the composer's + which forms the role may use (#3865)"
       formsFor({
         data: { permissions: ["tasks:manage", "service:log", "points:adjust"] },
       }),
-    ).toBe("poll:false,event:false,task:false,hours:true,points:false");
+    ).toBe(
+      "poll:false,event:false,find_time:false,task:false,hours:true,points:false",
+    );
   });
 
   it("blames nothing on the role while permissions load, and says when they couldn't be read", () => {
     expect(formsFor({ data: undefined })).toBe(
-      "poll:loading,event:loading,task:loading,hours:loading,points:loading",
+      "poll:loading,event:loading,find_time:loading,task:loading,hours:loading,points:loading",
     );
     expect(formsFor({ data: undefined, isError: true })).toBe(
-      "poll:unknown,event:unknown,task:unknown,hours:unknown,points:unknown",
+      "poll:unknown,event:unknown,find_time:unknown,task:unknown,hours:unknown,points:unknown",
     );
     // Paused offline before it ever landed: it can't answer either.
     expect(formsFor({ data: undefined, fetchStatus: "paused" })).toBe(
-      "poll:unknown,event:unknown,task:unknown,hours:unknown,points:unknown",
+      "poll:unknown,event:unknown,find_time:unknown,task:unknown,hours:unknown,points:unknown",
     );
   });
 });

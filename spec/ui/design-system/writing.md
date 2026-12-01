@@ -349,6 +349,7 @@ The line under the top bar in a browser on a computer ([`web-dashboard/README.md
 |---|---|---|
 | Windows | `See unread messages on your taskbar and get notifications with the Frapp desktop app.` | `Download for Windows` |
 | Mac | `See unread messages on your Dock and get notifications with the Frapp desktop app.` | `Download for Mac` |
+| The member already uses the app on this kind of computer (#6491) | The same line, with `in the Frapp desktop app` | `Open in the desktop app`, and a quiet `Download` link |
 | Close button | — | Labelled `Dismiss the Get the desktop app suggestion` for a screen reader. |
 
 ### Events (dashboard)
