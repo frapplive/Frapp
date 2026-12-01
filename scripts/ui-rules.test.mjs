@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
@@ -518,4 +519,196 @@ test("mobile new tree: every way of reading a token stays legal", async () => {
     // The word is only a colour under a colour key.
     'export const label = "white"; export const o = { tone: "black", title: "Calendar" };',
   ]);
+});
+
+// CSS in the new tree. The two gates above read JavaScript: dependency-cruiser
+// follows no `@import` inside a stylesheet, and the token lint reads no CSS.
+// So a second stylesheet with raw values, or one line in `frapp/frapp.css`
+// (an `@import` of the legacy theme, an `@config`, an `@source` over legacy
+// classes), would get past both, and that file is also what
+// `no-unknown-classes` takes its list of known classes from. This is the
+// check for it: the new tree has one stylesheet, and that stylesheet only
+// sets up the new tree's Tailwind build around its tokens.
+
+const NEW_TREE_SHEET = "apps/web/frapp/frapp.css";
+const NEW_TREE_DIRS = [
+  "apps/web/frapp",
+  "apps/web/app",
+  "apps/mobile/frapp",
+  "apps/mobile/app",
+];
+const IN_NEW_TREE = /^apps\/(web|mobile)\/(frapp\/|app\/(.*\/)?\(frapp\)\/)/;
+const STYLESHEET = /\.(css|pcss|scss|sass|less)$/;
+
+// `@repo/theme/frapp.css` is the stylesheet generated from the new tree's
+// tokens. It arrives with #6444 and is allowed ahead of it, so that change
+// does not have to touch this check.
+const SHEET_IMPORTS = [
+  "tailwindcss/theme.css",
+  "tailwindcss/utilities.css",
+  "@repo/theme/frapp.css",
+];
+
+/** A stylesheet's top-level statements, comments dropped: `{ prelude, block }`. */
+function cssStatements(css) {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const statements = [];
+  let depth = 0;
+  let start = 0;
+  let quote = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\") i += 1;
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "{") depth += 1;
+    else if (ch === "}") depth -= 1;
+    if (!quote && depth === 0 && (ch === ";" || ch === "}")) {
+      statements.push(text.slice(start, i + 1));
+      start = i + 1;
+    }
+  }
+  statements.push(text.slice(start));
+  return statements
+    .map((statement) => statement.trim())
+    .filter(Boolean)
+    .map((statement) => {
+      const brace = statement.indexOf("{");
+      return brace === -1
+        ? { prelude: statement.replace(/;$/, "").trim(), block: false }
+        : { prelude: statement.slice(0, brace).trim(), block: true };
+    });
+}
+
+const quoted = (prelude) => /["']([^"']*)["']/.exec(prelude)?.[1];
+
+/** What is wrong with one statement of the new tree's stylesheet, or null. */
+function sheetStatementProblem({ prelude, block }) {
+  const rule = /^@([\w-]+)/.exec(prelude)?.[1];
+  switch (rule) {
+    case "layer":
+      // The order of the layers, as a statement. A block would hold rules.
+      return block ? "a style rule written inside @layer" : null;
+    case "import": {
+      const target = quoted(prelude);
+      return SHEET_IMPORTS.includes(target)
+        ? null
+        : `an @import of "${target}"`;
+    }
+    case "source": {
+      // Which files Tailwind scans for classes. Scanning legacy would build
+      // legacy's classes into the new sheet, and lint would then know them.
+      const target = /^@source\s+["']([^"']*)["']$/.exec(prelude)?.[1];
+      if (target === undefined) return `"${prelude}", which is not a path`;
+      const scanned = `${path.posix.join(path.posix.dirname(NEW_TREE_SHEET), target)}/`;
+      return IN_NEW_TREE.test(scanned)
+        ? null
+        : `an @source that leaves the new tree ("${target}")`;
+    }
+    case "theme":
+      // The token sheet: the one place a value is written (until #6444 moves
+      // the tokens to `@repo/theme`).
+      return null;
+    case "config":
+    case "plugin":
+      return `@${rule}, which loads a Tailwind config or plugin from outside the new tree`;
+    case undefined:
+      return `a style rule written by hand ("${prelude}")`;
+    default:
+      // @utility, @custom-variant, @apply, @media, @font-face and the rest:
+      // each can hold a value no token names. Adding one is a decision; add
+      // it to this list with the reason.
+      return `@${rule}, which this sheet has no use for yet`;
+  }
+}
+
+/**
+ * What breaks the fence in the new tree's CSS, given every stylesheet under
+ * the new tree as `{ "repo/relative/path.css": contents }`.
+ */
+function cssFenceProblems(sheets) {
+  const problems = [];
+  for (const [file, css] of Object.entries(sheets)) {
+    if (file !== NEW_TREE_SHEET) {
+      problems.push(`${file}: the new tree has one stylesheet, ${NEW_TREE_SHEET}`);
+      continue;
+    }
+    for (const statement of cssStatements(css)) {
+      const problem = sheetStatementProblem(statement);
+      if (problem) problems.push(`${file}: ${problem}`);
+    }
+  }
+  return problems;
+}
+
+/** Every stylesheet under the new tree, on disk. */
+function newTreeSheets() {
+  const sheets = {};
+  const walk = (dir) => {
+    for (const entry of readdirSync(path.join(REPO_ROOT, dir), { withFileTypes: true })) {
+      const file = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) {
+        if (entry.name !== "node_modules") walk(file);
+      } else if (STYLESHEET.test(entry.name) && IN_NEW_TREE.test(file)) {
+        sheets[file] = readFileSync(path.join(REPO_ROOT, file), "utf8");
+      }
+    }
+  };
+  NEW_TREE_DIRS.forEach(walk);
+  return sheets;
+}
+
+const SHEET_SETUP =
+  "@layer theme, base, components, utilities;\n" +
+  '@import "tailwindcss/theme.css" layer(theme) prefix(fr);\n' +
+  '@import "tailwindcss/utilities.css" layer(utilities) source(none);\n' +
+  '@source "./";\n@source "../app/(frapp)";\n';
+
+test("new tree CSS: one stylesheet, and only its own Tailwind build in it", () => {
+  const sheet = (extra) => ({ [NEW_TREE_SHEET]: `${SHEET_SETUP}${extra}` });
+  const refused = [
+    // A second stylesheet, wherever it sits in the new tree.
+    [{ ...sheet(""), "apps/web/frapp/shell/shell.css": ".row { color: #fff; }" }, "one stylesheet"],
+    [{ ...sheet(""), "apps/web/app/(frapp)/x/messages/page.module.css": ".row {}" }, "one stylesheet"],
+    [{ ...sheet(""), "apps/mobile/frapp/shell/shell.css": ".row {}" }, "one stylesheet"],
+    // The legacy theme, by any door.
+    [sheet('@import "@repo/theme/signet.css";'), '@import of "@repo/theme/signet.css"'],
+    [sheet('@import "../app/globals.css" layer(base);'), '@import of "../app/globals.css"'],
+    [sheet('@import "tailwindcss";'), '@import of "tailwindcss"'],
+    [sheet('@config "../tailwind.config.ts";'), "@config"],
+    [sheet('@plugin "tailwindcss-animate";'), "@plugin"],
+    // Legacy's classes, scanned into the new sheet.
+    [sheet('@source "../components";'), "leaves the new tree"],
+    [sheet('@source "../app";'), "leaves the new tree"],
+    [sheet('@source "../../../packages/theme/src";'), "leaves the new tree"],
+    [sheet('@source inline("bg-red-500");'), "not a path"],
+    // A value nobody named, written as CSS.
+    [sheet(".row { color: #fff; padding: 13px; }"), "written by hand"],
+    [sheet("@layer components { .row { color: #fff; } }"), "inside @layer"],
+    [sheet("@utility pad-odd { padding: 13px; }"), "@utility"],
+    [sheet("@custom-variant dark (&:where(.dark, .dark *));"), "@custom-variant"],
+    [sheet("@media (min-width: 900px) { .row { color: #fff; } }"), "@media"],
+  ];
+  for (const [sheets, words] of refused) {
+    const problems = cssFenceProblems(sheets);
+    assert.ok(
+      problems.length === 1 && problems[0].includes(words),
+      `expected one problem with "${words}", got: ${JSON.stringify(problems)}`,
+    );
+  }
+  // Stage 0's sheet (the tokens in an @theme), and the sheet #6444 leaves.
+  assert.deepEqual(cssFenceProblems(sheet("@theme { --*: initial; --color-pane: #141317; }")), []);
+  assert.deepEqual(cssFenceProblems(sheet('@import "@repo/theme/frapp.css";')), []);
+  // A brace or a semicolon inside a string or a comment is not a statement.
+  assert.deepEqual(
+    cssFenceProblems(sheet('/* @config "x"; .row { } */ @theme { --font-x: "a;b{c}"; }')),
+    [],
+  );
+});
+
+test("new tree CSS: the real tree passes", () => {
+  const sheets = newTreeSheets();
+  assert.deepEqual(Object.keys(sheets), [NEW_TREE_SHEET]);
+  assert.deepEqual(cssFenceProblems(sheets), []);
 });
