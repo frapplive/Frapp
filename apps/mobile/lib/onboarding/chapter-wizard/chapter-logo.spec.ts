@@ -139,9 +139,9 @@ describe("pickAndSetChapterLogo", () => {
   it("uploads a small logo within the bound as picked", async () => {
     granted();
     picked({
-      uri: "file:///crest.jpg",
-      fileName: "crest.jpg",
-      mimeType: "image/jpeg",
+      uri: "file:///crest.png",
+      fileName: "crest.png",
+      mimeType: "image/png",
       width: 400,
       height: 400,
       fileSize: 35_000,
@@ -153,7 +153,33 @@ describe("pickAndSetChapterLogo", () => {
     expect(ImageManipulator.manipulate).not.toHaveBeenCalled();
     expect(fs.uploadAsync).toHaveBeenCalledWith(
       TICKET.upload_url,
+      "file:///crest.png",
+      expect.anything(),
+    );
+  });
+
+  it("re-encodes a small JPEG logo, so a phone photo loses its EXIF location (#6470)", async () => {
+    granted();
+    picked({
+      uri: "file:///crest.jpg",
+      fileName: "crest.jpg",
+      mimeType: "image/jpeg",
+      width: 400,
+      height: 400,
+      fileSize: 35_000,
+    });
+    // Larger than the original, which would keep a PNG as picked.
+    fs.getInfoAsync.mockResolvedValue({ exists: true, size: 400_000 } as never);
+    const { ImageManipulator } = await import("expo-image-manipulator");
+
+    await run();
+
+    expect(ImageManipulator.manipulate).toHaveBeenCalledWith(
       "file:///crest.jpg",
+    );
+    expect(fs.uploadAsync).toHaveBeenCalledWith(
+      TICKET.upload_url,
+      "file:///out.jpg",
       expect.anything(),
     );
   });
@@ -161,9 +187,9 @@ describe("pickAndSetChapterLogo", () => {
   it("keeps the original when the re-encode would not be smaller", async () => {
     granted();
     picked({
-      uri: "file:///crest.jpg",
-      fileName: "crest.jpg",
-      mimeType: "image/jpeg",
+      uri: "file:///crest.png",
+      fileName: "crest.png",
+      mimeType: "image/png",
       width: 500,
       height: 500,
       fileSize: 300_000,
@@ -175,7 +201,7 @@ describe("pickAndSetChapterLogo", () => {
 
     expect(fs.uploadAsync).toHaveBeenCalledWith(
       TICKET.upload_url,
-      "file:///crest.jpg",
+      "file:///crest.png",
       expect.anything(),
     );
   });
