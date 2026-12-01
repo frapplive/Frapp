@@ -211,6 +211,10 @@ const TASK_ROUTES: Record<string, Coverage> = {
   'GET /': { read: 'chapter_tasks, my_tasks' },
   'GET extension-requests/blocked': { gap: TASK_FOLLOW_THROUGH },
   'POST extension-requests/restore': { gap: TASK_FOLLOW_THROUGH },
+  'GET mentions': {
+    excluded:
+      "the chat chip's read of a mentioned task (#6485): Ask reads tasks through chapter_tasks and my_tasks",
+  },
   'GET :id': { read: 'chapter_tasks, my_tasks' },
   'POST photo-upload-url': {
     excluded:
