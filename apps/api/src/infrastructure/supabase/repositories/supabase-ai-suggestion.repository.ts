@@ -361,7 +361,7 @@ export class SupabaseAiSuggestionRepository implements IAiSuggestionRepository {
       .delete()
       .eq('chapter_id', chapterId)
       .eq('suggestion_id', suggestionId);
-    if (error) throw error;
+    if (error) throw new SupabaseQueryError(error);
   }
 
   async deleteChangesForUser(userId: string): Promise<number> {
