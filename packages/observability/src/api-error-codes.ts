@@ -79,6 +79,9 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   // of only punctuation: the row never offers either.
   "meeting.action_item.not_posted",
   "meeting.action_item.empty",
+  // The new Frapp preview switch (#6443): the clients draw no switch for an
+  // account not on the allowlist, so a write from one is a client bug.
+  "new_frapp.not_allowed",
 ] as const;
 
 export const MEMBER_CAUSED_ERROR_CODES = [

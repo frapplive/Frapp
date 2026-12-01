@@ -7281,6 +7281,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/new-frapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the caller’s new Frapp preview switch
+         * @description Whether the caller is on the preview allowlist, and whether their switch is on. An account not on the allowlist reads `{ allowed: false, on: false }` and is shown no switch.
+         */
+        get: operations["NewFrappPreviewController_get_v1"];
+        /**
+         * Turn the caller’s new Frapp preview on or off
+         * @description Only for an account on the preview allowlist. Idempotent. The web app mirrors the answer into its `frapp_new` cookie.
+         */
+        put: operations["NewFrappPreviewController_set_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/ask": {
         parameters: {
             query?: never;
@@ -11408,6 +11432,8 @@ export interface components {
         };
         MeetingActionItemDto: {
             text: string;
+            /** @description The context the person doing it needs; the suggested task's description. A save that leaves it out keeps the stored item's. */
+            details?: string | null;
             /**
              * Format: uuid
              * @description Only when someone was named for it.
@@ -15999,6 +16025,16 @@ export interface components {
              */
             status: "posted" | "duplicate";
         };
+        NewFrappPreviewDto: {
+            /** @description Whether the caller is on the preview allowlist and so sees the "New Frapp" switch. False for every account not added by hand on staging. */
+            allowed: boolean;
+            /** @description Whether the switch is on, so the caller sees the new app. Always false when `allowed` is false. */
+            on: boolean;
+        };
+        SetNewFrappPreviewDto: {
+            /** @description Turn the new app on (true) or off (false). */
+            on: boolean;
+        };
         AskDiagnosticsDto: {
             /** @description Whether this chapter is the one the beta diagnostics window may be turned on for. */
             offered: boolean;
@@ -16398,6 +16434,8 @@ export interface components {
             from: string;
             quote: string;
             text: string;
+            /** @description An action item version’s context, as on an action item. */
+            details?: string | null;
             vote: components["schemas"]["MeetingVoteDto"] | null;
             /** Format: uuid */
             owner_user_id: string | null;
@@ -33497,6 +33535,73 @@ export interface operations {
             };
             /** @description The configured channel is gone or archived. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NewFrappPreviewController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewFrappPreviewDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NewFrappPreviewController_set_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetNewFrappPreviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewFrappPreviewDto"];
+                };
+            };
+            /** @description The caller is not on the preview allowlist (`new_frapp.not_allowed`). Nothing is written. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

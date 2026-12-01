@@ -22,6 +22,8 @@ import {
   guessMeetingType,
   MINUTES_WITHOUT_MEETING_NAME,
   readMeetingContent,
+  minutesActionItemMatchKey,
+  type MeetingActionItem,
   type MeetingContent,
   type MeetingTabledItem,
   type MeetingSectionKey,
@@ -890,6 +892,12 @@ export class MeetingService {
       await this.assertOwnersAreMembers(chapterId, input.content);
       const stored = readMeetingContent(meeting.content);
       const patch = pickContent(input.content);
+      if (patch.action_items !== undefined) {
+        patch.action_items = keepActionItemDetails(
+          patch.action_items,
+          stored.action_items,
+        );
+      }
       if (patch.tabled !== undefined) {
         patch.tabled = await this.tabledFromChapter(
           chapterId,
@@ -1657,6 +1665,50 @@ function otherLabelFor(
   if (type !== 'other') return null;
   const trimmed = label?.trim();
   return trimmed ? trimmed : null;
+}
+
+/**
+ * An action item keeps its details through a save that doesn't send them
+ * (a build from before them, or one that doesn't edit them): an item sent
+ * without the field takes the stored item's with the same words, matched as
+ * the item's task is (`minutesActionItemMatchKey`). When an older build
+ * reworded an item, so no words match, a list of the same length takes the
+ * details from the same place, unless that stored item's words are still in
+ * the list. One sent with null or empty details clears them.
+ */
+export function keepActionItemDetails(
+  next: readonly MeetingActionItem[],
+  stored: readonly MeetingActionItem[],
+): MeetingActionItem[] {
+  const detailsOf = new Map(
+    stored.flatMap((item) =>
+      item.details
+        ? [[minutesActionItemMatchKey(item.text), item.details] as const]
+        : [],
+    ),
+  );
+  const nextKeys = new Set(
+    next.map((item) => minutesActionItemMatchKey(item.text)),
+  );
+  return next.map((item, at) => {
+    if (item.details !== undefined) {
+      return item.details ? item : withoutDetails(item);
+    }
+    const byWords = detailsOf.get(minutesActionItemMatchKey(item.text));
+    if (byWords) return { ...item, details: byWords };
+    const there = next.length === stored.length ? stored[at] : undefined;
+    const byPlace =
+      there?.details && !nextKeys.has(minutesActionItemMatchKey(there.text))
+        ? there.details
+        : undefined;
+    return byPlace ? { ...item, details: byPlace } : item;
+  });
+}
+
+function withoutDetails(item: MeetingActionItem): MeetingActionItem {
+  const rest = { ...item };
+  delete rest.details;
+  return rest;
 }
 
 /**

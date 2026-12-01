@@ -4,6 +4,7 @@ import {
   MEETING_DRAFT_PROMPT_VERSION,
   MEETING_DATES_MAX_ITEMS,
   MEETING_DECISION_HEADLINE_MAX_LENGTH,
+  MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
   MEETING_ITEM_TEXT_MAX_LENGTH,
   MEETING_LIST_MAX_ITEMS,
   MEETING_SECTIONS,
@@ -306,7 +307,9 @@ const SYSTEM_RULES = [
   '- source, on every decision and action item: the id of the source its quote is copied from.',
   '- conflicts: when two sources disagree about the same decision or action item (a different vote count, a different owner, a different date, a different outcome), do not choose between them. List it once in conflicts, with one version per source, each written from that source alone with that source’s own quote, and leave it out of decisions and action_items. Sources that agree, or where one only adds detail the other lacks, are not a conflict: write one item and quote the fuller line. With one source, conflicts is empty.',
   '- decisions: give the vote only when the notes give the count ("passed 22-5" is 22 for, 5 against, 0 abstaining). Otherwise vote is null.',
-  '- action_items: start each with a verb. Give an owner only when the notes name a person or an office for that item, written as the full name exactly as the roster has it. When the name could be more than one member, when two people share the item, or when nobody is named, owner is null.',
+  '- action_items: start each with a verb. Give an owner only when the notes name the person or office who does that item, written as the full name exactly as the roster has it; never someone the item is sent to, asked, told or about ("Send the items to Mark Holloway", "Ask Ryan Ellis whether\u2026" name no owner). When the name could be more than one member, when two people share the item, or when nobody is named, owner is null.',
+  '- An action item becomes a task, read weeks later by someone who may not have been there. Its text is the task\u2019s title: short (about 12 words at most), and clear on its own. Name the things it is about ("Send Ben\u2019s two reimbursement items to Mark Holloway"), never "both items", "it", "that", "the form" or "the issue" without saying which.',
+  '- details, on each action item and each action item version of a conflict: the context the person doing it needs from the discussion, in one or two short plain sentences: why it is needed, what exactly is involved, the amounts and dates said, and who else is involved. Name who someone is when they are not on the member list and the sources say it ("Mark Holloway, the house corporation treasurer"). Only what the sources say. An empty string when the text already says it all.',
   '- Points are never an action item. Officers award points by hand.',
   '- due_date is YYYY-MM-DD, worked out from the meeting date when the notes say a weekday; null when the notes say no day.',
   '- quote, on every decision and action item: copy the words of its source where it was settled, character for character, typos and filler included: one line, or for a transcript one or two sentences of it. Never join two lines, never mix two sources, never stitch words from different places, and never quote the roster.',
@@ -488,6 +491,7 @@ export function verifyMinutesDraft(
   };
   const checkAction = (drafted: {
     text: string;
+    details?: string;
     quote: string;
     source?: string;
     owner: string | null;
@@ -504,8 +508,13 @@ export function verifyMinutesDraft(
     const source = locate(drafted.quote, drafted.source, sources);
     if (!source) return 'unquoted' as const;
     const owner = ownerNamedIn(drafted.owner, drafted.quote, request.roster);
+    const details = clamp(
+      drafted.details ?? '',
+      MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
+    );
     return {
       text,
+      details: details && details !== text ? details : null,
       quote: drafted.quote,
       source,
       owner,
@@ -547,6 +556,9 @@ export function verifyMinutesDraft(
     if (kept.ownerCleared) ownersCleared += 1;
     actionItems.push({
       text: kept.text,
+      // Null, not absent: a draft that says nothing more clears what an
+      // earlier draft said (a save without the field keeps it).
+      details: kept.details,
       owner_user_id: kept.owner,
       due_date: kept.due_date,
     });
@@ -817,6 +829,7 @@ function checkConflict(
       },
   checkAction: (drafted: {
     text: string;
+    details?: string;
     quote: string;
     source?: string;
     owner: string | null;
@@ -827,6 +840,7 @@ function checkConflict(
     | 'unquoted'
     | {
         text: string;
+        details: string | null;
         quote: string;
         source: MinutesSource;
         owner: string | null;
@@ -884,6 +898,7 @@ function checkConflict(
           from: kept.source.label,
           quote: kept.quote,
           text: kept.text,
+          details: kept.details,
           vote: null,
           owner_user_id: kept.owner,
           due_date: kept.due_date,
@@ -1124,7 +1139,7 @@ function ownerNamedIn(
 
   const named = handlesOf(member).some(
     (handle) =>
-      mentions(quote, handle) &&
+      mentionsMember(quote, handle, member) &&
       roster.filter((other) =>
         handlesOf(other).some((theirs) => sameHandle(theirs, handle)),
       ).length === 1,
@@ -1137,7 +1152,7 @@ function ownerNamedIn(
       other.userId !== member.userId &&
       handlesOf(other).some(
         (theirs) =>
-          mentions(quote, theirs) &&
+          mentionsMember(quote, theirs, other) &&
           !handlesOf(member).some((own) => sameHandle(own, theirs)),
       ),
   );
@@ -1182,6 +1197,36 @@ function sameHandle(a: Handle, b: Handle): boolean {
 }
 
 /** Whether `quote` holds `handle` as a word of its own. */
+/**
+ * Whether the quote names this member by this handle. A first name followed
+ * by another surname is someone else: "send both items to Mark Holloway"
+ * never names Mark Reyes (Paul, 2026-12-01).
+ */
+function mentionsMember(
+  quote: string,
+  handle: Handle,
+  member: MinutesRosterMember,
+): boolean {
+  const words = member.name.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2 || handle.text !== words[0]) {
+    return mentions(quote, handle);
+  }
+  const last = words[words.length - 1].toLowerCase();
+  const escaped = handle.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])(?:\\s+(\\p{Lu}[\\p{L}'’-]*))?`,
+    'giu',
+  );
+  for (const match of quote.matchAll(pattern)) {
+    // Case-blind matching lets a lowercase word through: only a capital
+    // starts another surname.
+    const after = match[1];
+    if (!after || !/^\p{Lu}/u.test(after)) return true;
+    if (after.replace(/['’]s$/u, '').toLowerCase() === last) return true;
+  }
+  return false;
+}
+
 function mentions(quote: string, handle: Handle): boolean {
   const escaped = handle.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pattern = new RegExp(

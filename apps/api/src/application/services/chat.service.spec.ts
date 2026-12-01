@@ -2982,6 +2982,72 @@ describe('ChatService', () => {
         expect(cleared.metadata).not.toHaveProperty('attachment_photos');
       });
 
+      // #6470: a photo's location and device metadata is gone from the stored
+      // object before the row that links to it exists.
+      it('strips the photos it validated before the message is inserted (#6470)', async () => {
+        mockChannelRepo.findById.mockResolvedValue(baseChannel);
+        mockMessageRepo.create.mockResolvedValue(baseMessage);
+        const strip = jest.spyOn(attachments, 'stripPhotoMetadata');
+
+        await service.sendMessage({
+          chapter_id: 'ch-1',
+          channel_id: 'ch-chan-1',
+          sender_id: 'user-1',
+          content: 'look',
+          attachments: [ATTACHMENT, PHOTO],
+        });
+
+        expect(strip).toHaveBeenCalledTimes(1);
+        expect(strip).toHaveBeenCalledWith([
+          expect.objectContaining({ storage_path: ATTACHMENT.storage_path }),
+          expect.objectContaining({ storage_path: PHOTO.storage_path }),
+        ]);
+        expect(strip.mock.invocationCallOrder[0]).toBeLessThan(
+          mockMessageRepo.create.mock.invocationCallOrder[0],
+        );
+      });
+
+      it('strips nothing for a send it refuses first (#6470)', async () => {
+        const strip = jest.spyOn(attachments, 'stripPhotoMetadata');
+        mockChannelRepo.findById.mockResolvedValue(baseChannel);
+
+        await expect(
+          service.sendMessage({
+            chapter_id: 'ch-1',
+            channel_id: 'ch-chan-1',
+            sender_id: 'user-1',
+            content: '',
+            gif: {
+              provider: 'klipy',
+              id: 'dance',
+              title: 'Happy dance',
+              url: 'https://static.klipy.com/h.webp',
+              width: 498,
+              height: 280,
+            },
+            attachments: [PHOTO],
+          }),
+        ).rejects.toThrow('A GIF message has no text and no attachments');
+
+        mockChannelRepo.findById.mockResolvedValue({
+          ...baseChannel,
+          type: 'PRIVATE',
+          member_ids: ['someone-else'],
+        });
+        await expect(
+          service.sendMessage({
+            chapter_id: 'ch-1',
+            channel_id: 'ch-chan-1',
+            sender_id: 'user-1',
+            content: 'look',
+            attachments: [PHOTO],
+          }),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+
+        expect(strip).not.toHaveBeenCalled();
+        expect(mockMessageRepo.create).not.toHaveBeenCalled();
+      });
+
       it('writes the attachments on the dedupe retry, not just the first attempt', async () => {
         // A retry reaches the dedupe path precisely when the first attempt
         // committed the message and then failed writing attachments. Returning

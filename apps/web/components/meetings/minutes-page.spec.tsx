@@ -650,6 +650,33 @@ describe("MinutesPage", () => {
     expect(headings).toEqual(["Summary", "Action items", "Notes"]);
   });
 
+  it("shows an action item's details under its words (Paul, 2026-12-01)", () => {
+    loaded(
+      minutes({
+        sections: ["summary", "action_items"],
+        content: {
+          ...EMPTY,
+          summary: "Treasurer update.",
+          action_items: [
+            {
+              text: "Send Ben's two reimbursement items to Mark Holloway",
+              details:
+                "Ben paid cash and has no invoice. Mark Holloway is the house corporation treasurer.",
+              owner_user_id: null,
+              due_date: null,
+            },
+          ],
+        },
+      }),
+    );
+    render(<MinutesPage id="m-1" />);
+    expect(
+      screen.getByText(
+        "Ben paid cash and has no invoice. Mark Holloway is the house corporation treasurer.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("draws the notes as topics over their points, and keeps the transcript under them (#5410)", () => {
     loaded(
       minutes({
@@ -749,6 +776,57 @@ describe("MinutesPage", () => {
         content: { summary: "We met." },
       },
     });
+  });
+
+  it("saves an action item's details and settles on the copy the server keeps (Paul, 2026-12-01)", async () => {
+    const item = {
+      text: "Send the reimbursement items to Mark Holloway",
+      owner_user_id: null,
+      due_date: null,
+    };
+    const draft = minutes({
+      status: "draft",
+      posted_at: null,
+      can_edit: true,
+      sections: ["action_items"],
+      content: { ...EMPTY, action_items: [item] },
+    });
+    loaded(draft);
+    // The server trims, and puts the field where its schema has it.
+    mocks.update.mockResolvedValue({
+      ...draft,
+      updated_at: "2026-11-10T02:00:00.000Z",
+      content: {
+        ...EMPTY,
+        action_items: [
+          {
+            text: item.text,
+            details: "Mark Holloway is the house corporation treasurer.",
+            owner_user_id: null,
+            due_date: null,
+          },
+        ],
+      },
+    });
+    render(<MinutesPage id="m-1" />);
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Details for action item 1" }),
+      {
+        target: { value: "Mark Holloway is the house corporation treasurer. " },
+      },
+    );
+    await waitFor(
+      () => expect(mocks.update).toHaveBeenCalledTimes(1),
+      AUTOSAVED,
+    );
+    expect(
+      mocks.update.mock.calls[0]![0].body.content.action_items[0].details,
+    ).toBe("Mark Holloway is the house corporation treasurer.");
+    await waitFor(() =>
+      expect(screen.getByRole("status", { name: "" }).textContent).toBe(
+        "Saved",
+      ),
+    );
   });
 
   it("drops a blank decision row rather than sending it", async () => {

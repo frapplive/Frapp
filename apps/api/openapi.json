@@ -24175,6 +24175,93 @@
         ]
       }
     },
+    "/v1/users/me/new-frapp": {
+      "get": {
+        "description": "Whether the caller is on the preview allowlist, and whether their switch is on. An account not on the allowlist reads `{ allowed: false, on: false }` and is shown no switch.",
+        "operationId": "NewFrappPreviewController_get_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewFrappPreviewDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the caller’s new Frapp preview switch",
+        "tags": [
+          "Users"
+        ]
+      },
+      "put": {
+        "description": "Only for an account on the preview allowlist. Idempotent. The web app mirrors the answer into its `frapp_new` cookie.",
+        "operationId": "NewFrappPreviewController_set_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetNewFrappPreviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewFrappPreviewDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not on the preview allowlist (`new_frapp.not_allowed`). Nothing is written."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Turn the caller’s new Frapp preview on or off",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
     "/v1/ai/ask": {
       "get": {
         "description": "Whether questions and answers are being kept by the beta diagnostics window, which a client must show before it sends a question.",
@@ -36107,6 +36194,12 @@
           "text": {
             "type": "string",
             "maxLength": 1000
+          },
+          "details": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "The context the person doing it needs; the suggested task's description. A save that leaves it out keeps the stored item's."
           },
           "owner_user_id": {
             "type": "string",
@@ -48732,6 +48825,35 @@
           "status"
         ]
       },
+      "NewFrappPreviewDto": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "description": "Whether the caller is on the preview allowlist and so sees the \"New Frapp\" switch. False for every account not added by hand on staging."
+          },
+          "on": {
+            "type": "boolean",
+            "description": "Whether the switch is on, so the caller sees the new app. Always false when `allowed` is false."
+          }
+        },
+        "required": [
+          "allowed",
+          "on"
+        ]
+      },
+      "SetNewFrappPreviewDto": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "Turn the new app on (true) or off (false)."
+          }
+        },
+        "required": [
+          "on"
+        ]
+      },
       "AskDiagnosticsDto": {
         "type": "object",
         "properties": {
@@ -49713,6 +49835,11 @@
           },
           "text": {
             "type": "string"
+          },
+          "details": {
+            "type": "string",
+            "nullable": true,
+            "description": "An action item version’s context, as on an action item."
           },
           "vote": {
             "nullable": true,

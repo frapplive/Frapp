@@ -84,7 +84,7 @@ describe('buildMinutesDraftPrompt', () => {
   it('carries the notes whole, between markers, and reads them back', () => {
     const prompt = buildMinutesDraftPrompt(request());
     expect(notesInPrompt(prompt.messages[0].content)).toBe(NOTES);
-    expect(prompt.promptVersion).toBe('minutes-draft@v11');
+    expect(prompt.promptVersion).toBe('minutes-draft@v12');
   });
 
   it('says the day of the week, so "by Wednesday" resolves', () => {
@@ -525,10 +525,71 @@ describe('verifyMinutesDraft', () => {
     expect(content.action_items).toEqual([
       {
         text: 'Email the six members who have not paid.',
+        details: null,
         owner_user_id: 'u-priya',
         due_date: '2026-10-21',
       },
     ]);
+  });
+
+  it('never reads a first name followed by another surname as the member (Paul, 2026-12-01)', () => {
+    const line = 'Priya Holloway will send the receipts';
+    const { content } = verifyMinutesDraft(
+      output({
+        action_items: [
+          item('Send the receipts.', 'Priya Natarajan', line, null),
+        ],
+      }),
+      request({ notes: `${NOTES}\n${line}` }),
+    );
+    // Priya Holloway is someone else, not the chapter's Priya.
+    expect(content.action_items?.[0]?.owner_user_id).toBeNull();
+  });
+
+  it('asks for the doer as owner, never whom the item is sent to or about', () => {
+    const { system } = buildMinutesDraftPrompt(request());
+    expect(system).toContain(
+      'never someone the item is sent to, asked, told or about',
+    );
+  });
+
+  it('keeps an action item’s details as the task’s context, and drops an empty or repeated one (Paul, 2026-12-01)', () => {
+    const { content } = verifyMinutesDraft(
+      output({
+        action_items: [
+          {
+            ...item(
+              'Email the six members who have not paid.',
+              'Priya Natarajan',
+              'Priya will email the 6 by Wednesday',
+              '2026-10-21',
+            ),
+            details:
+              '  Dues were due at the last meeting; the treasurer has the list.  ',
+          },
+          {
+            ...item(
+              'Send the thank-you email.',
+              null,
+              'someone needs to send the thank-you email',
+            ),
+            details: 'Send the thank-you email.',
+          },
+        ],
+      }),
+      request(),
+    );
+    expect(content.action_items?.[0]).toMatchObject({
+      details: 'Dues were due at the last meeting; the treasurer has the list.',
+    });
+    // Null, so a draft asked for again clears an earlier draft's details.
+    expect(content.action_items?.[1]?.details).toBeNull();
+  });
+
+  it('asks for short, self-contained action items with their context', () => {
+    const { system } = buildMinutesDraftPrompt(request());
+    expect(system).toContain('never "both items"');
+    expect(system).toContain('details, on each action item');
   });
 
   it('leaves the owner blank when two members share the first name', () => {
@@ -1006,6 +1067,7 @@ describe('several sources (#4935)', () => {
                   'Priya will email the 6 by Wednesday',
                   '2026-10-21',
                 ),
+                details: 'The six still owe fall dues.',
                 vote: null,
                 source: 'S1',
               },
@@ -1015,9 +1077,11 @@ describe('several sources (#4935)', () => {
       }),
       request({ sources: [AUTHOR, CHAIR] }),
     );
+    // A contested item keeps its context, in the minutes and its versions.
     expect(content.action_items).toEqual([
       {
         text: 'Email the six.',
+        details: 'The six still owe fall dues.',
         owner_user_id: 'u-priya',
         due_date: '2026-10-21',
       },
@@ -1025,6 +1089,10 @@ describe('several sources (#4935)', () => {
     expect(review.conflicts[0].versions.map((v) => v.owner_user_id)).toEqual([
       'u-caleb',
       'u-priya',
+    ]);
+    expect(review.conflicts[0].versions.map((v) => v.details)).toEqual([
+      null,
+      'The six still owe fall dues.',
     ]);
   });
 

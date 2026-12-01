@@ -61,8 +61,14 @@ export function cleanMeetingContent(content: MeetingContent): MeetingContent {
     dates: content.dates
       .map((item) => ({ ...item, text: item.text.trim() }))
       .filter((item) => item.text.length > 0 && item.date.length > 0),
+    // Cleared details go as null, so the save clears them rather than
+    // keeping the stored ones (a save without the field keeps them).
     action_items: content.action_items
-      .map((item) => ({ ...item, text: item.text.trim() }))
+      .map((item) => ({
+        ...item,
+        text: item.text.trim(),
+        details: item.details?.trim() || null,
+      }))
       .filter((item) => item.text.length > 0),
     tabled: content.tabled
       .map((item) => ({ ...item, text: item.text.trim() }))
@@ -76,7 +82,14 @@ export function cleanMeetingContent(content: MeetingContent): MeetingContent {
  * after typing a space saves nothing and nothing typed is trimmed away.
  */
 export function minutesStoredForm(draft: MinutesEditDraft): string {
-  const content = cleanMeetingContent(draft.content);
+  const cleaned = cleanMeetingContent(draft.content);
+  // The server stores no details rather than empty ones.
+  const content = {
+    ...cleaned,
+    action_items: cleaned.action_items.map(({ details, ...item }) =>
+      details ? { ...item, details } : item,
+    ),
+  };
   const text = Object.fromEntries(
     Object.entries(content).map(([key, value]) => [
       key,
@@ -254,6 +267,9 @@ export const MINUTES_EDITOR_COPY = {
   actionItem: {
     label: (n: number) => `Action item ${n}`,
     placeholder: "What needs doing",
+    /** Its context, the description of the task it becomes. */
+    details: (n: number) => `Details for action item ${n}`,
+    detailsPlaceholder: "Details",
     remove: (n: number) => `Remove action item ${n}`,
     add: "Add an action item",
     who: "Who",

@@ -6,6 +6,7 @@ import {
   closeShellCache,
   reopenShellCache,
 } from "@/lib/shell-cache/shell-cache-clear";
+import { writeNewFrappCookie } from "@/frapp/preview.js";
 
 /**
  * When this tab last started signing itself out. A global sign-out revokes
@@ -47,4 +48,7 @@ export async function signOutCurrentSession(
     throw error;
   }
   resetObservabilityOnLogout();
+  // The new Frapp preview's cookie belongs to the account that set it; the
+  // next account on this browser starts in the current app (#6443).
+  writeNewFrappCookie(false);
 }

@@ -84,6 +84,27 @@ describe("sameMinutesDraft", () => {
     ).toBe(true);
   });
 
+  it("treats cleared or padded details as the server stores them", () => {
+    const item = { text: "Book the hall", owner_user_id: null, due_date: null };
+    expect(
+      sameMinutesDraft(
+        draft({ action_items: [item] }),
+        draft({ action_items: [{ ...item, details: "" }] }),
+      ),
+    ).toBe(true);
+    expect(
+      sameMinutesDraft(
+        draft({ action_items: [{ ...item, details: "For the formal" }] }),
+        draft({ action_items: [{ ...item, details: "For the formal " }] }),
+      ),
+    ).toBe(true);
+    expect(
+      cleanMeetingContent(
+        draft({ action_items: [{ ...item, details: "  " }] }).content,
+      ).action_items[0]?.details,
+    ).toBeNull();
+  });
+
   it("sees a word or a type change", () => {
     const stored = draft({ summary: "We met." });
     expect(sameMinutesDraft(stored, draft({ summary: "We met twice." }))).toBe(

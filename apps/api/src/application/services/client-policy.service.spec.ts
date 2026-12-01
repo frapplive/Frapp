@@ -1,5 +1,9 @@
 import {
-  DEFAULT_UPDATE_URLS,
+  STAGING_NATIVE_APP,
+  STAGING_TESTFLIGHT_URL,
+  STORE_LISTING_URLS,
+} from '@repo/validation';
+import {
   resolveClientPolicy,
   validateClientPolicyEnv,
 } from './client-policy.service';
@@ -8,7 +12,7 @@ describe('resolveClientPolicy', () => {
   it('requires nothing when no minimum is set', () => {
     expect(resolveClientPolicy('ios/0.0.1+1', {})).toEqual({
       updateRequired: false,
-      updateUrl: DEFAULT_UPDATE_URLS.ios,
+      updateUrl: STORE_LISTING_URLS.ios,
     });
   });
 
@@ -34,7 +38,7 @@ describe('resolveClientPolicy', () => {
 
   it('answers with the platform store listing by default', () => {
     expect(resolveClientPolicy('android/0.9.0+1', {}).updateUrl).toBe(
-      DEFAULT_UPDATE_URLS.android,
+      STORE_LISTING_URLS.android,
     );
   });
 
@@ -46,8 +50,41 @@ describe('resolveClientPolicy', () => {
       'https://testflight.apple.com/join/abc123',
     );
     expect(resolveClientPolicy('android/0.9.0', env).updateUrl).toBe(
-      DEFAULT_UPDATE_URLS.android,
+      STORE_LISTING_URLS.android,
     );
+  });
+
+  // FRAPP-MOBILE-1N / 1P (2026-12-01): staging had no link set, so an old
+  // Frapp Staging iPhone would have been sent to the store app's listing.
+  it('sends Frapp Staging to its own TestFlight link, with nothing set', () => {
+    expect(
+      resolveClientPolicy('ios/0.14.0+23', {}, STAGING_NATIVE_APP),
+    ).toEqual({ updateRequired: false, updateUrl: STAGING_TESTFLIGHT_URL });
+    expect(
+      resolveClientPolicy(
+        'ios/0.14.0+23',
+        { MOBILE_MIN_VERSION_IOS: '0.15.0+27' },
+        STAGING_NATIVE_APP,
+      ),
+    ).toEqual({ updateRequired: true, updateUrl: STAGING_TESTFLIGHT_URL });
+  });
+
+  it('never sends Frapp Staging to the store listing where it has no link', () => {
+    expect(
+      resolveClientPolicy('android/0.15.0+14', {}, STAGING_NATIVE_APP)
+        .updateUrl,
+    ).toBeNull();
+  });
+
+  it("lets a configured link override the app's own", () => {
+    const env = {
+      MOBILE_UPDATE_URL_ANDROID:
+        'https://play.google.com/apps/testing/live.frapp.mobile.staging',
+    };
+    expect(
+      resolveClientPolicy('android/0.15.0+14', env, STAGING_NATIVE_APP)
+        .updateUrl,
+    ).toBe('https://play.google.com/apps/testing/live.frapp.mobile.staging');
   });
 
   // Boot validation refuses both, so these can only arrive by a path around it
@@ -59,7 +96,7 @@ describe('resolveClientPolicy', () => {
     };
     expect(resolveClientPolicy('ios/0.0.1', env)).toEqual({
       updateRequired: false,
-      updateUrl: DEFAULT_UPDATE_URLS.ios,
+      updateUrl: STORE_LISTING_URLS.ios,
     });
   });
 

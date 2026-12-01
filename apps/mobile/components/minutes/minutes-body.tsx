@@ -585,7 +585,7 @@ function ActionChecklist({
           .filter(Boolean)
           .join(" · ");
         const menu = menuFor?.({ index, item, task }) ?? null;
-        const label = `${minutesActionStatePrefix(isDone, !!task, task?.status === "overdue")}${item.text}. ${meta}`;
+        const label = `${minutesActionStatePrefix(isDone, !!task, task?.status === "overdue")}${item.text}. ${item.details ? `${item.details} ` : ""}${meta}`;
         const content = (
           <>
             <View
@@ -602,6 +602,10 @@ function ActionChecklist({
               <Text style={isDone ? styles.mutedText : styles.text}>
                 {item.text}
               </Text>
+              {item.details ? (
+                // The context the task carries (Paul, 2026-12-01).
+                <Text style={styles.quiet}>{item.details}</Text>
+              ) : null}
               <Text style={styles.meta}>{meta}</Text>
             </View>
           </>

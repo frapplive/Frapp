@@ -51,6 +51,7 @@ import {
   MEETING_COPY,
   MEETING_DATES_MAX_ITEMS,
   MEETING_DECISION_HEADLINE_MAX_LENGTH,
+  MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
   MEETING_ITEM_TEXT_MAX_LENGTH,
   MEETING_LIST_MAX_ITEMS,
   MEETING_TABLED_MAX_ITEMS,
@@ -1648,6 +1649,15 @@ function ActionItemsEditor({
               <X className="h-4 w-4" aria-hidden="true" />
             </IconButton>
           </div>
+          <GrowingTextarea
+            aria-label={copy.details(index + 1)}
+            placeholder={copy.detailsPlaceholder}
+            rows={1}
+            className="min-h-10 text-muted-foreground"
+            value={item.details ?? ""}
+            maxLength={MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH}
+            onChange={(event) => set(index, { details: event.target.value })}
+          />
           <NotesQuote quote={quoteFor(item.text)} />
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid min-w-0 gap-1">

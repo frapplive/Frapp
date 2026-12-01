@@ -366,6 +366,12 @@ export function ActionChecklist({
                   </p>
                   {mine ? <Badge>{MINUTES_READ_COPY.yours}</Badge> : null}
                 </div>
+                {item.details ? (
+                  // The context the task carries (Paul, 2026-12-01).
+                  <p className="whitespace-pre-wrap break-words text-muted-foreground">
+                    {item.details}
+                  </p>
+                ) : null}
                 <p className="text-caption text-muted-foreground">{meta}</p>
                 {below}
               </div>

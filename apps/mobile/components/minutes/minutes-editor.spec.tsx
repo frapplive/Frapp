@@ -203,6 +203,17 @@ describe("MinutesEditor", () => {
       due_date: null,
     });
 
+    // Details: the context its task carries (Paul, 2026-12-01).
+    act(() =>
+      field(
+        tree,
+        MINUTES_EDITOR_COPY.actionItem.details(1),
+      )!.props.onChangeText("For the formal on Friday."),
+    );
+    expect(seen.content.action_items[0]!.details).toBe(
+      "For the formal on Friday.",
+    );
+
     // Who: the Assign to picker, one person.
     act(() =>
       button(

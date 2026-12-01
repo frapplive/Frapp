@@ -118,6 +118,7 @@ import type {
   MemberNudgeSettings,
   MemberThreadRow,
   MessageReaction,
+  NewFrappPreview,
   Notification,
   NotificationPreference,
   OpenTask,
@@ -336,6 +337,7 @@ export interface Database {
       member_nudges: TableDefinition<MemberNudge>;
       members: TableDefinition<Member>;
       message_reactions: TableDefinition<MessageReaction>;
+      new_frapp_preview: TableDefinition<NewFrappPreview>;
       notification_preferences: TableDefinition<NotificationPreference>;
       notifications: TableDefinition<Notification>;
       open_tasks: TableDefinition<OpenTask>;

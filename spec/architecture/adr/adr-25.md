@@ -12,7 +12,7 @@
   - `frapp.live` and its subdomains, which the beta binary bakes in as `api.frapp.live`;
   - the `frapp://` scheme, the Expo slug `frapp` and the Sentry org `frapp-live`;
   - the repo and `@repo/*` package names.
-- **"Signet" remains the design system's internal name until after the beta.** That covers the `--signet-*` tokens and identifiers, file names such as `signet-emblem-B.svg`, the `signet-cutover` skill, and the design-system vocabulary in `spec/ui/`. A second series renames them after the beta ships. Until then, "Signet" in a spec or skill means the design system, and **nothing a user sees may say Signet**.
+- **"Signet" remains the design system's internal name until after the beta.** That covers the `--signet-*` tokens and identifiers, file names such as `signet-emblem-B.svg`, the `signet-cutover` skill (replaced by `ui-cutover` on 2026-12-01, #6442), and the design-system vocabulary in `spec/ui/`. A second series renames them after the beta ships. Until then, "Signet" in a spec or skill means the design system, and **nothing a user sees may say Signet**.
 - **The mark is unchanged.** Emblem B is an abstract crest with no letterform, so it works under either name.
 - **The rename runs as an ordered series.** Every step lands before the first `eas build --profile production` ([#2478](https://github.com/pdcarlson/Frapp/issues/2478) § C). Steps 2 to 5 each break down into up to three parts:
   - the code the step changes;

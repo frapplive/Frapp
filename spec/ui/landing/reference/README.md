@@ -76,7 +76,7 @@ canvas `https://claude.ai/artifact/3VDnuMFjA38HuLiat85Zaz` on the owner's person
 which sessions on the Frapp work account can't open (checked 2026-09-30); `canvas/` is a
 copy of that canvas's own `project/` files as of the commit that added them. When the canvas is
 edited, re-copy: the files are what an implementer reads, and the same rule that put
-[`../../web-dashboard/reference/web-framework.dc.html`](../../web-dashboard/reference/web-framework.dc.html)
+`../../web-dashboard/reference/web-framework.dc.html` (retired board, deleted 2026-12-01 by #6441)
 in the tree applies here: the commit is what makes a board a source of truth.
 
 | File | Contents |
@@ -92,7 +92,7 @@ in the tree applies here: the commit is what makes a board a source of truth.
 ## Reading the boards
 
 They are Claude Design `.dc.html` artboards, consumed here as source text, not rendered. As with
-[`../../design-system/reference/`](../../design-system/reference/canvas-screens.dc.html), the runtime
+`../../design-system/reference/` (retired board, deleted 2026-12-01 by #6441), the runtime
 they reference (`./support.js`) is deliberately not committed, and
 [`.github/workflows/links.yml`](../../../../.github/workflows/links.yml) excludes `canvas/` as a link
 source for that reason while this README stays checked. Unlike the earlier boards these carry no
@@ -107,8 +107,8 @@ Three things to know before reading values off them:
   them: default `#DDB844` with its `packages/theme/src/signet.css` accent-slot roles, alternative
   `#EFB63B` with the house-gold roles. Which gold the landing ships is decision D1.
 - Type and spacing inside the two product frames are transcribed from
-  [`canvas-screens.dc.html`](../../design-system/reference/canvas-screens.dc.html) and
-  [`web-framework.dc.html`](../../web-dashboard/reference/web-framework.dc.html), re-pitched onto the
+  `canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441) and
+  `web-framework.dc.html` (retired board, deleted 2026-12-01 by #6441), re-pitched onto the
   current ladder in [`../../design-system/foundations.md`](../../design-system/foundations.md) §2.
   Landing chrome is on the scale and the grid; frame internals are not, on purpose.
   The chat thread's rows are the exception: they follow

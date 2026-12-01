@@ -193,8 +193,7 @@ node scripts/demo/capture-mobile.mjs        # mobile         -> screenshots/mobi
 `capture-mobile.mjs` drives the running Expo web build, so start it first
 (`npx expo start --web --port 3002` from `apps/mobile`) with the environment in
 [Mobile setup](#mobile-setup). It signs in as the demo president and shoots the
-signed-in screens at 3x into `screenshots/mobile-app/`; `SKIP_REFERENCE=1` skips
-the design-board pass into `screenshots/mobile-reference/`.
+signed-in screens at 3x into `screenshots/mobile-app/`.
 
 **Seeded logins have accepted no Terms** (#2302). The seed writes `users` rows
 with no acceptance and wipes it on every reseed, so the first sign-in lands on
@@ -339,15 +338,3 @@ CHROMIUM_PATH=/opt/pw-browsers/chromium \
   node scripts/demo/capture-screenshots.mjs
 ```
 
-## Known defect in the design reference board
-
-[`spec/ui/design-system/reference/canvas-screens.dc.html`](../../spec/ui/design-system/reference/canvas-screens.dc.html)
-was committed with its non-ASCII characters **double-encoded through cp1252** —
-`✦` (`e2 9c a6`) is stored as `âœ¦` (`c3a2 c593 c2a6`), and likewise every `·` and
-em dash. Verified against the raw bytes, not inferred from a render.
-
-`capture-mobile.mjs` repairs this in the DOM at capture time so it does not land in
-the images. **The file on disk is still corrupt** and wants its own fix; the same
-board also references `./support.js` and `./ios-frame.jsx`, neither of which is
-committed next to it, so the capture script supplies the device frame and the
-vendored Figtree face itself.

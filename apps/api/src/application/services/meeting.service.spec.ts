@@ -18,7 +18,7 @@ import {
 } from '#domain/entities/meeting.entity';
 import type { Event } from '#domain/entities/event.entity';
 import type { Member } from '#domain/entities/member.entity';
-import { MeetingService } from './meeting.service';
+import { keepActionItemDetails, MeetingService } from './meeting.service';
 import type { EventService } from './event.service';
 import type { RbacService } from './rbac.service';
 import type { NotificationService } from './notification.service';
@@ -1223,6 +1223,53 @@ describe('MeetingService', () => {
       expect(second.content.action_items).toHaveLength(2);
     });
 
+    it('keeps an action item’s details through a save that leaves them out, and clears them on null (Paul, 2026-12-01)', async () => {
+      const first = await service.update(CHAPTER, 'mtg-1', SECRETARY, {
+        expected_updated_at: meeting().updated_at,
+        content: {
+          action_items: [
+            {
+              text: 'Send the two reimbursement items to Mark Holloway.',
+              details: 'Ben paid cash and has no invoice.',
+              owner_user_id: null,
+              due_date: null,
+            },
+          ],
+        },
+      });
+      // An older phone build's save, which doesn't know the field.
+      const second = await service.update(CHAPTER, 'mtg-1', SECRETARY, {
+        expected_updated_at: first.meeting.updated_at,
+        content: {
+          action_items: [
+            {
+              text: 'Send the two reimbursement items to Mark Holloway.',
+              owner_user_id: JAKE,
+              due_date: null,
+            },
+          ],
+        },
+      });
+      expect(second.content.action_items[0]?.details).toBe(
+        'Ben paid cash and has no invoice.',
+      );
+      // A draft asked for again that says nothing more clears them.
+      const third = await service.update(CHAPTER, 'mtg-1', SECRETARY, {
+        expected_updated_at: second.meeting.updated_at,
+        content: {
+          action_items: [
+            {
+              text: 'Send the two reimbursement items to Mark Holloway.',
+              details: null,
+              owner_user_id: JAKE,
+              due_date: null,
+            },
+          ],
+        },
+      });
+      expect(third.content.action_items[0]?.details).toBeUndefined();
+    });
+
     describe('tabled items (#5522)', () => {
       const FIRST = '2026-11-03T23:00:00.000Z';
       const tabled = (text: string, first: string | null, times = 1) => ({
@@ -1969,5 +2016,78 @@ describe('MeetingService', () => {
         }),
       ).rejects.toBeInstanceOf(ConflictException);
     });
+  });
+});
+
+describe('keepActionItemDetails', () => {
+  const stored = [
+    {
+      text: 'Send the two reimbursement items to Mark Holloway.',
+      details: 'Ben paid cash and has no invoice.',
+      owner_user_id: null,
+      due_date: null,
+    },
+  ];
+
+  it('keeps the stored details for a save that leaves the field out, by the item’s words', () => {
+    expect(
+      keepActionItemDetails(
+        [
+          {
+            text: 'send the two reimbursement items to Mark Holloway',
+            owner_user_id: null,
+            due_date: '2026-12-07',
+          },
+          { text: 'Order shirts.', owner_user_id: null, due_date: null },
+        ],
+        stored,
+      ),
+    ).toEqual([
+      {
+        text: 'send the two reimbursement items to Mark Holloway',
+        details: 'Ben paid cash and has no invoice.',
+        owner_user_id: null,
+        due_date: '2026-12-07',
+      },
+      { text: 'Order shirts.', owner_user_id: null, due_date: null },
+    ]);
+  });
+
+  it('keeps them through an older build’s rewording, by the item’s place', () => {
+    const [reworded] = keepActionItemDetails(
+      [
+        {
+          text: 'Send Ben’s two reimbursement items to Mark Holloway.',
+          owner_user_id: null,
+          due_date: null,
+        },
+      ],
+      stored,
+    );
+    expect(reworded.details).toBe('Ben paid cash and has no invoice.');
+    // Another list, or the stored item still in it: no guess by place.
+    const [added] = keepActionItemDetails(
+      [
+        { text: 'Order shirts.', owner_user_id: null, due_date: null },
+        { ...stored[0], details: undefined },
+      ],
+      stored,
+    );
+    expect(added).not.toHaveProperty('details');
+  });
+
+  it('takes a save’s own details, and clears them for null or empty', () => {
+    const [changed] = keepActionItemDetails(
+      [{ ...stored[0], details: 'Also on the stewardship sheet.' }],
+      stored,
+    );
+    expect(changed.details).toBe('Also on the stewardship sheet.');
+    for (const details of [null, '']) {
+      const [cleared] = keepActionItemDetails(
+        [{ ...stored[0], details }],
+        stored,
+      );
+      expect(cleared).not.toHaveProperty('details');
+    }
   });
 });

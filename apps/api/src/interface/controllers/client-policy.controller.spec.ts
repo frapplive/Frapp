@@ -3,7 +3,12 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { configureApp } from '../../bootstrap';
 import { ClientPolicyModule } from '../../modules/client-policy/client-policy.module';
-import { DEFAULT_UPDATE_URLS } from '../../application/services/client-policy.service';
+import {
+  PRODUCTION_NATIVE_APP,
+  STAGING_NATIVE_APP,
+  STORE_LISTING_URLS,
+} from '@repo/validation';
+import { servedNativeApp } from './client-policy.controller';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   enqueueSanitizedLog: jest.fn(),
@@ -45,7 +50,7 @@ describe('GET /v1/client-policy', () => {
       .expect(200);
     expect(res.body).toEqual({
       update_required: false,
-      update_url: DEFAULT_UPDATE_URLS.ios,
+      update_url: STORE_LISTING_URLS.ios,
     });
   });
 
@@ -64,5 +69,13 @@ describe('GET /v1/client-policy', () => {
       .expect(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body).toEqual({ update_required: false, update_url: null });
+  });
+});
+
+describe('servedNativeApp', () => {
+  it('serves Frapp Staging from staging, and the store app everywhere else', () => {
+    expect(servedNativeApp('staging')).toBe(STAGING_NATIVE_APP);
+    expect(servedNativeApp('production')).toBe(PRODUCTION_NATIVE_APP);
+    expect(servedNativeApp('local')).toBe(PRODUCTION_NATIVE_APP);
   });
 });

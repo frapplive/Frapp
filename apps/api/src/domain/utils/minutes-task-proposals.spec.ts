@@ -83,6 +83,37 @@ describe('taskProposalsFromMinutes (#4313)', () => {
     expect(proposal.quote).toBe(text);
   });
 
+  // Paul, 2026-12-01: "Send both items to Mark Holloway…" came with an
+  // empty description. The item's details are the task's context.
+  it("makes the item's details the task's description", () => {
+    const [short, long] = taskProposalsFromMinutes(
+      minutes([
+        {
+          text: 'Send Ben’s two reimbursement items to Mark Holloway',
+          details:
+            'Ben paid cash for a purchase and has no invoice. Mark Holloway is the house corporation treasurer.',
+          owner_user_id: null,
+          due_date: null,
+        },
+        {
+          text: `${'Call every alumnus on the list '.repeat(12)}before Friday`,
+          details: 'For the spring scholarship drive.',
+          owner_user_id: null,
+          due_date: null,
+        },
+      ]),
+    );
+    expect(short.payload).toMatchObject({
+      title: 'Send Ben’s two reimbursement items to Mark Holloway',
+      description:
+        'Ben paid cash for a purchase and has no invoice. Mark Holloway is the house corporation treasurer.',
+    });
+    // A cut title keeps its whole line first, then the context.
+    expect(long.payload.description).toBe(
+      `${'Call every alumnus on the list '.repeat(12)}before Friday\n\nFor the spring scholarship drive.`,
+    );
+  });
+
   it('proposes nothing for minutes with no action items, or a shape it cannot read', () => {
     expect(taskProposalsFromMinutes(minutes([]))).toEqual([]);
     expect(taskProposalsFromMinutes(null)).toEqual([]);
