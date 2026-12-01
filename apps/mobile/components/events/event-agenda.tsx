@@ -16,6 +16,7 @@ import {
   TextInput,
   View,
   type AccessibilityActionEvent,
+  type GestureResponderEvent,
   type TextInputProps,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -46,10 +47,24 @@ import {
   EVENT_AGENDA_MAX,
   isModuleEnabled,
   normalizeAgendaText,
-  reorderEventEntry,
+  addAgendaItem,
+  AGENDA_NEW_BUSINESS_EMPTY_COPY,
+  AGENDA_TABLED_COPY,
+  agendaProgressLabel,
+  agendaOutlineRows,
+  canIndentAgendaItem,
+  canOutdentAgendaItem,
+  indentAgendaItem,
+  moveAgendaItem,
+  outdentAgendaItem,
+  removeAgendaItem,
+  stepAgendaItem,
   toggleAgendaItem,
+  toggleAgendaTabled,
+  type AgendaOutlineRow,
   type AgendaSuggestion,
   type EventAgendaItem,
+  type EventAgendaSection,
   type EventAgendaTabledFrom,
   type EventAttachment,
 } from "@repo/validation";
@@ -60,9 +75,15 @@ import {
   CheckGlyph,
   CloseGlyph,
   DragHandleGlyph,
+  MoreGlyph,
   PlusGlyph,
 } from "@/components/control-glyphs";
 import { TextAction } from "@/components/events/event-excuses";
+import {
+  openItemMenu,
+  pressAt,
+  type ItemMenuAction,
+} from "@/components/item-actions-menu";
 import { FrappLinksEditor } from "@/components/frapp-links";
 import { sheetFieldStyles } from "@/components/sheet-scaffold";
 import { eyebrowStyle } from "@/components/eyebrow";
@@ -75,6 +96,7 @@ import {
 import { pressHaptic, selectionHaptic } from "@/lib/haptics";
 import { useConnection } from "@/lib/connection/use-connection";
 import { useKeepAboveKeyboard } from "@/lib/keep-above-keyboard";
+import { useMeetingsOn } from "@/lib/minutes/meetings-on";
 import { tint, typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
@@ -133,6 +155,9 @@ export function EventMeetingLists({
   const { writeBlockedReason } = useConnection();
   const editable = canEdit && writeBlockedReason === null;
   const documentsOn = useDocumentsModule();
+  // New business is a meeting's (#6478): offered empty where the chapter
+  // keeps minutes, and shown wherever it holds items.
+  const meetingsOn = useMeetingsOn();
   // A refusal says what happened: a meeting that started meanwhile has
   // locked its agenda, which no retry gets past.
   const [failed, setFailed] = useState<"locked" | "other" | null>(null);
@@ -155,6 +180,7 @@ export function EventMeetingLists({
         checkOffOpen={checkOffOpen}
         itemsLocked={checkOffOpen}
         locked={adding}
+        newBusiness={meetingsOn}
         onDragging={onDragging}
         onChange={(update) => change("agenda", update)}
       />
@@ -192,6 +218,7 @@ function EventAgendaSection({
   itemsLocked = false,
   locked = false,
   bare = false,
+  newBusiness = false,
   input: Input = TextInput,
   draft: heldDraft,
   onDraftChange,
@@ -205,15 +232,21 @@ function EventAgendaSection({
   /** Draw checkboxes at all (not on the New event sheet's list). */
   checkable?: boolean;
   /**
-   * The meeting has started: items are checked off but no longer added,
-   * moved or removed (Paul 2026-11-20, "lock agenda edits once the meeting
-   * has started"). The API refuses such a change too. Web's twin is the same.
+   * The meeting has started: the agenda's own items are checked off or
+   * tabled but no longer added, moved, nested or removed (Paul 2026-11-20,
+   * "lock agenda edits once the meeting has started"). New business stays
+   * open (#6478). The API refuses such a change too. Web's twin is the same.
    */
   itemsLocked?: boolean;
   /** The controls show but wait (a suggestion is being added). */
   locked?: boolean;
   /** No eyebrow: the form's row names the list. */
   bare?: boolean;
+  /**
+   * Offer an empty New business part to an editor (#6478): a chapter that
+   * keeps minutes. One with items shows to everyone whatever this says.
+   */
+  newBusiness?: boolean;
   /** A sheet passes `BottomSheetTextInput`, which its keyboard handling needs. */
   input?: ComponentType<TextInputProps>;
   /**
@@ -227,10 +260,138 @@ function EventAgendaSection({
   onChange: (update: (current: EventAgendaItem[]) => EventAgendaItem[]) => void;
 }) {
   const { tokens } = useFrappTheme();
+  const styles = createStyles(tokens);
+  // Who may add, move, nest and remove the agenda's own items: an editor,
+  // until the meeting starts. New business stays open to them (#6478).
+  const reshape = canEdit && !itemsLocked;
+  const ownRows = agendaOutlineRows(agenda, "agenda");
+  const businessRows = agendaOutlineRows(agenda, "new_business");
+  const showBusiness =
+    businessRows.length > 0 || (canEdit && newBusiness && checkable);
+
+  if (agenda.length === 0 && !reshape && !showBusiness) return null;
+
+  const full = agenda.length >= EVENT_AGENDA_MAX;
+  const showChecks = canEdit && checkable;
+  // Said once, not on every box: nothing to check off before the start.
+  const waiting = showChecks && !checkOffOpen && agenda.length > 0;
+  // Tabling is a check-off-style mark, once the meeting is under way.
+  const canTable = showChecks && checkOffOpen;
+
+  return (
+    <View style={styles.section} accessibilityLabel="Agenda">
+      {bare ? null : (
+        <View style={styles.headerRow}>
+          <Text style={styles.sectionLabel}>Agenda</Text>
+          {agenda.length > 0 && checkOffOpen && checkable ? (
+            <Text style={styles.caption}>{agendaProgressLabel(agenda)}</Text>
+          ) : null}
+        </View>
+      )}
+      <SectionBody bare={bare}>
+        {waiting ? (
+          <Text style={styles.caption}>{AGENDA_CHECK_OFF_LOCKED_COPY}</Text>
+        ) : null}
+        <AgendaPart
+          rows={ownRows}
+          agenda={agenda}
+          reshape={reshape}
+          canTable={canTable}
+          showCheck={showChecks}
+          checkOffOpen={checkOffOpen}
+          locked={locked}
+          onDragging={onDragging}
+          onChange={onChange}
+        />
+        {reshape && !full ? (
+          <AgendaAddField
+            section="agenda"
+            agenda={agenda}
+            input={Input}
+            locked={locked}
+            label="Add an agenda item"
+            placeholder={
+              ownRows.length === 0 ? "Add the first item" : "Add an item"
+            }
+            draft={heldDraft}
+            onDraftChange={onDraftChange}
+            onChange={onChange}
+          />
+        ) : null}
+        {showBusiness ? (
+          <View style={styles.part} accessibilityLabel="New business">
+            <Text style={styles.partLabel} accessibilityRole="header">
+              New business
+            </Text>
+            {businessRows.length === 0 ? (
+              <Text style={styles.caption}>
+                {AGENDA_NEW_BUSINESS_EMPTY_COPY}
+              </Text>
+            ) : null}
+            <AgendaPart
+              rows={businessRows}
+              agenda={agenda}
+              reshape={canEdit}
+              canTable={canTable}
+              showCheck={showChecks}
+              checkOffOpen={checkOffOpen}
+              locked={locked}
+              onDragging={onDragging}
+              onChange={onChange}
+            />
+            {canEdit && !full ? (
+              <AgendaAddField
+                section="new_business"
+                agenda={agenda}
+                input={Input}
+                locked={locked}
+                label="Add a new business item"
+                placeholder="Add an item"
+                onChange={onChange}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        {canEdit && full ? (
+          <Text style={styles.caption}>
+            An agenda holds {EVENT_AGENDA_MAX} items.
+          </Text>
+        ) : null}
+      </SectionBody>
+    </View>
+  );
+}
+
+/**
+ * The field under one part of the agenda that adds an item to its end:
+ * the agenda's own items, or New business (#6478). Return adds the item
+ * and keeps the keyboard up for the next, as a checklist in Reminders or
+ * Notion does: no Add button to aim for between items.
+ */
+function AgendaAddField({
+  section,
+  agenda,
+  input: Input,
+  locked,
+  label,
+  placeholder,
+  draft: heldDraft,
+  onDraftChange,
+  onChange,
+}: {
+  section: EventAgendaSection;
+  agenda: EventAgendaItem[];
+  input: ComponentType<TextInputProps>;
+  locked: boolean;
+  label: string;
+  placeholder: string;
+  draft?: string;
+  onDraftChange?: (draft: string) => void;
+  onChange: (update: (current: EventAgendaItem[]) => EventAgendaItem[]) => void;
+}) {
+  const { tokens } = useFrappTheme();
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens, accent);
-  // Who may add, move and remove items: an editor, until the meeting starts.
-  const reshape = canEdit && !itemsLocked;
   const [ownDraft, setOwnDraft] = useState("");
   const draft = heldDraft ?? ownDraft;
   const setDraft = onDraftChange ?? setOwnDraft;
@@ -239,6 +400,80 @@ function EventAgendaSection({
   // and each item added pushes the field down a row, so it scrolls with
   // them and the item just added shows above it (#5463).
   const { hold, ...keep } = useKeepAboveKeyboard();
+
+  function add() {
+    const text = normalizeAgendaText(draft);
+    if (!text) return;
+    const refused = agendaProblem([...agenda, { text }]);
+    if (refused) {
+      setProblem(refused);
+      return;
+    }
+    setProblem(null);
+    setDraft("");
+    const id = randomClientId();
+    onChange((current) => addAgendaItem(current, text, section, id));
+  }
+
+  return (
+    <View ref={hold} onLayout={keep.onLayout} style={styles.section}>
+      <View style={styles.addLine}>
+        <PlusGlyph color={tokens.color.text.mutedForeground} size={16} />
+        <Input
+          value={draft}
+          onChangeText={(text) => {
+            setDraft(text);
+            setProblem(null);
+            keep.onType();
+          }}
+          onFocus={keep.onFocus}
+          onBlur={keep.onBlur}
+          placeholder={placeholder}
+          placeholderTextColor={tokens.color.text.muted}
+          accessibilityLabel={label}
+          editable={!locked}
+          maxLength={EVENT_AGENDA_ITEM_MAX}
+          returnKeyType="done"
+          submitBehavior="submit"
+          onSubmitEditing={add}
+          style={styles.addField}
+        />
+      </View>
+      {problem ? <Text style={styles.error}>{problem}</Text> : null}
+    </View>
+  );
+}
+
+/**
+ * One part of the agenda as a list an editor drags rows around in: the
+ * agenda's own items, or New business (#6478). A drag stays within its
+ * part, and a top-level item moves with its sub-items (`moveAgendaItem`).
+ */
+function AgendaPart({
+  rows,
+  agenda,
+  reshape,
+  canTable,
+  showCheck,
+  checkOffOpen,
+  locked,
+  onDragging,
+  onChange,
+}: {
+  rows: AgendaOutlineRow[];
+  /** The whole agenda, which the nesting rules read. */
+  agenda: EventAgendaItem[];
+  /** Add, move, nest and remove are open on this part. */
+  reshape: boolean;
+  canTable: boolean;
+  showCheck: boolean;
+  checkOffOpen: boolean;
+  locked: boolean;
+  onDragging?: (dragging: boolean) => void;
+  onChange: (update: (current: EventAgendaItem[]) => EventAgendaItem[]) => void;
+}) {
+  const { tokens } = useFrappTheme();
+  const styles = createStyles(tokens);
   // Each row's measured place (rows wrap, so they differ in height), the row
   // held, and how far it has been dragged: read on the UI thread.
   const boxes = useSharedValue<AgendaRowBox[]>([]);
@@ -258,19 +493,13 @@ function EventAgendaSection({
     (from: number, to: number) => {
       // By id, against the list as it stands when the update runs: a save
       // or a suggestion may have landed since this one was drawn.
-      const moved = agenda[from]?.id;
-      const onto = agenda[to]?.id;
+      const moved = rows[from]?.item.id;
+      const onto = rows[to]?.item.id;
       if (!moved || !onto || moved === onto) return false;
-      onChange((current) =>
-        reorderEventEntry(
-          current,
-          current.findIndex((entry) => entry.id === moved),
-          current.findIndex((entry) => entry.id === onto),
-        ),
-      );
+      onChange((current) => moveAgendaItem(current, moved, onto));
       return true;
     },
-    [agenda, onChange],
+    [rows, onChange],
   );
   // Whether a row is held, so a screen whose scroll the drag turned off gets
   // it back if the list goes (offline, the event deleted) mid-drag.
@@ -282,7 +511,7 @@ function EventAgendaSection({
     [onDragging],
   );
   useEffect(() => {
-    // The grips went (offline, a lapsed chapter) under a held row.
+    // The grips went (offline, a lapsed chapter, the start) under a held row.
     if (reshape || !held.current) return;
     held.current = false;
     heldIndex.set(-1);
@@ -310,124 +539,80 @@ function EventAgendaSection({
   );
   const measure = useCallback(
     (index: number, box: AgendaRowBox) => {
-      const next = boxes.get().slice(0, agenda.length);
+      const next = boxes.get().slice(0, rows.length);
       next[index] = box;
       boxes.set(next);
     },
-    [boxes, agenda.length],
+    [boxes, rows.length],
   );
 
-  if (agenda.length === 0 && !reshape) return null;
-
-  const full = agenda.length >= EVENT_AGENDA_MAX;
-  const done = agenda.filter((item) => item.done).length;
-  const showChecks = canEdit && checkable;
-  // Said once, not on every box: nothing to check off before the start.
-  const waiting = showChecks && !checkOffOpen && agenda.length > 0;
-
-  function add() {
-    const text = normalizeAgendaText(draft);
-    if (!text) return;
-    const refused = agendaProblem([...agenda, { text }]);
-    if (refused) {
-      setProblem(refused);
-      return;
-    }
-    setProblem(null);
-    setDraft("");
-    onChange((current) => [
-      ...current,
-      { id: randomClientId(), text, done: false },
-    ]);
-  }
-
+  if (rows.length === 0) return null;
   return (
-    <View style={styles.section} accessibilityLabel="Agenda">
-      {bare ? null : (
-        <View style={styles.headerRow}>
-          <Text style={styles.sectionLabel}>Agenda</Text>
-          {agenda.length > 0 && checkOffOpen && checkable ? (
-            <Text style={styles.caption}>
-              {done} of {agenda.length} done
-            </Text>
-          ) : null}
-        </View>
-      )}
-      <SectionBody bare={bare}>
-        {waiting ? (
-          <Text style={styles.caption}>{AGENDA_CHECK_OFF_LOCKED_COPY}</Text>
-        ) : null}
-        {agenda.length > 0 ? (
-          <View style={styles.list}>
-            {agenda.map((item, index) => (
-              <AgendaRow
-                key={item.id}
-                item={item}
-                index={index}
-                count={agenda.length}
-                canEdit={reshape}
-                showCheck={showChecks}
-                checkOffOpen={checkOffOpen}
-                locked={locked}
-                boxes={boxes}
-                heldIndex={heldIndex}
-                dragY={dragY}
-                onMeasure={measure}
-                onDragStart={onDragStart}
-                onDrop={onDrop}
-                onMove={(to) => move(index, to)}
-                onToggle={() =>
-                  onChange((current) => toggleAgendaItem(current, item.id))
-                }
-                onRemove={() =>
-                  onChange((current) =>
-                    current.filter((entry) => entry.id !== item.id),
-                  )
-                }
-              />
-            ))}
-          </View>
-        ) : null}
-        {reshape && !full ? (
-          <View ref={hold} onLayout={keep.onLayout} style={styles.section}>
-            <View style={styles.addLine}>
-              <PlusGlyph color={tokens.color.text.mutedForeground} size={16} />
-              {/* Return adds the item and keeps the keyboard up for the next,
-                as a checklist in Reminders or Notion does: no Add button to
-                aim for between items. */}
-              <Input
-                value={draft}
-                onChangeText={(text) => {
-                  setDraft(text);
-                  setProblem(null);
-                  keep.onType();
-                }}
-                onFocus={keep.onFocus}
-                onBlur={keep.onBlur}
-                placeholder={
-                  agenda.length === 0 ? "Add the first item" : "Add an item"
-                }
-                placeholderTextColor={tokens.color.text.muted}
-                accessibilityLabel="Add an agenda item"
-                editable={!locked}
-                maxLength={EVENT_AGENDA_ITEM_MAX}
-                returnKeyType="done"
-                submitBehavior="submit"
-                onSubmitEditing={add}
-                style={styles.addField}
-              />
-            </View>
-            {problem ? <Text style={styles.error}>{problem}</Text> : null}
-          </View>
-        ) : problem ? (
-          <Text style={styles.error}>{problem}</Text>
-        ) : null}
-        {reshape && full ? (
-          <Text style={styles.caption}>
-            An agenda holds {EVENT_AGENDA_MAX} items.
-          </Text>
-        ) : null}
-      </SectionBody>
+    <View style={styles.list}>
+      {rows.map((row, index) => {
+        const { item } = row;
+        const actions: ItemMenuAction[] = [];
+        if (reshape && canIndentAgendaItem(agenda, item.id)) {
+          actions.push({
+            key: "indent",
+            label: "Indent",
+            run: () =>
+              onChange((current) => indentAgendaItem(current, item.id)),
+          });
+        }
+        if (reshape && canOutdentAgendaItem(agenda, item.id)) {
+          actions.push({
+            key: "outdent",
+            label: "Outdent",
+            run: () =>
+              onChange((current) => outdentAgendaItem(current, item.id)),
+          });
+        }
+        if (canTable) {
+          actions.push({
+            key: "table",
+            label: item.tabled
+              ? AGENDA_TABLED_COPY.unmark
+              : AGENDA_TABLED_COPY.mark,
+            run: () =>
+              onChange((current) => toggleAgendaTabled(current, item.id)),
+          });
+        }
+        if (reshape) {
+          actions.push({
+            key: "remove",
+            label: "Remove",
+            destructive: true,
+            run: () =>
+              onChange((current) => removeAgendaItem(current, item.id)),
+          });
+        }
+        return (
+          <AgendaRow
+            key={item.id}
+            row={row}
+            index={index}
+            count={rows.length}
+            canEdit={reshape}
+            actions={actions}
+            showCheck={showCheck}
+            checkOffOpen={checkOffOpen}
+            locked={locked}
+            boxes={boxes}
+            heldIndex={heldIndex}
+            dragY={dragY}
+            onMeasure={measure}
+            onDragStart={onDragStart}
+            onDrop={onDrop}
+            onStep={(direction) =>
+              onChange((current) => stepAgendaItem(current, item.id, direction))
+            }
+            onToggle={() =>
+              onChange((current) => toggleAgendaItem(current, item.id))
+            }
+          />
+        );
+      })}
     </View>
   );
 }
@@ -448,14 +633,18 @@ function SectionBody({
 
 /**
  * One agenda item: a grip to drag it by (an editor's), its checkbox (or its
- * number), its text, and a remove X. VoiceOver and TalkBack move it with
- * the row's Move up and Move down actions, as Arrange channels' rows do.
+ * outline marker, or a Tabled badge once it is tabled), its text, and a ⋯
+ * that opens its actions (Indent, Outdent, Mark tabled, Remove). A sub-item
+ * sits one step in under its item (#6478). VoiceOver and TalkBack move it
+ * with the row's Move up and Move down actions, as Arrange channels' rows
+ * do, and offer each of the ⋯'s actions by name.
  */
 function AgendaRow({
-  item,
+  row,
   index,
   count,
   canEdit,
+  actions,
   showCheck,
   checkOffOpen,
   locked,
@@ -465,14 +654,14 @@ function AgendaRow({
   onMeasure,
   onDragStart,
   onDrop,
-  onMove,
+  onStep,
   onToggle,
-  onRemove,
 }: {
-  item: EventAgendaItem;
+  row: AgendaOutlineRow;
   index: number;
   count: number;
   canEdit: boolean;
+  actions: ItemMenuAction[];
   showCheck: boolean;
   checkOffOpen: boolean;
   locked: boolean;
@@ -482,15 +671,17 @@ function AgendaRow({
   onMeasure: (index: number, box: AgendaRowBox) => void;
   onDragStart: () => void;
   onDrop: (from: number, to: number) => void;
-  onMove: (to: number) => void;
+  /** One step up or down its part (`stepAgendaItem`): Move up and Move down. */
+  onStep: (direction: "up" | "down") => void;
   onToggle: () => void;
-  onRemove: () => void;
 }) {
+  const { item } = row;
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const muted = tokens.color.text.mutedForeground;
   // A plain string for the worklet, not the whole token tree.
   const liftedFill = tokens.color.surface.popover;
+  const tabled = item.tabled === true;
 
   const animated = useAnimatedStyle(() => {
     const held = heldIndex.get();
@@ -544,12 +735,53 @@ function AgendaRow({
 
   const text = (
     <View style={styles.textColumn}>
-      <Text style={[styles.text, item.done ? styles.textDone : null]}>
+      <Text
+        style={[
+          styles.text,
+          item.done ? styles.textDone : null,
+          tabled ? styles.textTabled : null,
+        ]}
+      >
         {item.text}
       </Text>
       {item.tabled_from ? <TabledFromLink from={item.tabled_from} /> : null}
     </View>
   );
+  const badge = (
+    <View style={styles.tabledBadge}>
+      <Text style={styles.tabledBadgeText}>{AGENDA_TABLED_COPY.badge}</Text>
+    </View>
+  );
+
+  const own = canEdit
+    ? [
+        ...(index > 0
+          ? [{ name: "moveUp", label: "Move up", run: () => onStep("up") }]
+          : []),
+        ...(index < count - 1
+          ? [
+              {
+                name: "moveDown",
+                label: "Move down",
+                run: () => onStep("down"),
+              },
+            ]
+          : []),
+      ]
+    : [];
+  // Long-press is the menu's shortcut (rulebook: every row with actions
+  // has one); the ⋯ is the visible way in.
+  const openMenu = (event?: GestureResponderEvent) =>
+    openItemMenu({ title: item.text, actions }, pressAt(event));
+  const onLongPress = actions.length > 0 && !locked ? openMenu : undefined;
+  const named = [
+    ...own,
+    ...actions.map((action) => ({
+      name: `menu:${action.key}`,
+      label: action.label,
+      run: action.run,
+    })),
+  ];
 
   return (
     <Animated.View
@@ -559,20 +791,23 @@ function AgendaRow({
           h: event.nativeEvent.layout.height,
         })
       }
-      style={[styles.line, styles.agendaLine, animated]}
-      {...(canEdit
+      style={[
+        styles.line,
+        styles.agendaLine,
+        row.depth === 1 ? styles.subItem : null,
+        animated,
+      ]}
+      {...(named.length > 0
         ? {
-            accessibilityActions: [
-              ...(index > 0 ? [{ name: "moveUp", label: "Move up" }] : []),
-              ...(index < count - 1
-                ? [{ name: "moveDown", label: "Move down" }]
-                : []),
-            ],
+            accessibilityActions: named.map(({ name, label }) => ({
+              name,
+              label,
+            })),
             onAccessibilityAction: (event: AccessibilityActionEvent) => {
               if (locked) return;
-              if (event.nativeEvent.actionName === "moveUp") onMove(index - 1);
-              if (event.nativeEvent.actionName === "moveDown")
-                onMove(index + 1);
+              named
+                .find((action) => action.name === event.nativeEvent.actionName)
+                ?.run();
             },
           }
         : {})}
@@ -589,7 +824,7 @@ function AgendaRow({
           </View>
         </GestureDetector>
       ) : null}
-      {showCheck ? (
+      {showCheck && !tabled ? (
         <Pressable
           accessibilityRole="checkbox"
           accessibilityState={{
@@ -599,9 +834,13 @@ function AgendaRow({
           accessibilityHint={
             checkOffOpen ? undefined : AGENDA_CHECK_OFF_LOCKED_COPY
           }
-          disabled={locked || !checkOffOpen}
+          // Before the start the box waits, but a long-press still opens
+          // the row's menu (Indent, Remove), so the press is held, not the
+          // whole Pressable.
+          disabled={locked || (!checkOffOpen && !onLongPress)}
           accessibilityLabel={item.text}
-          onPress={onToggle}
+          onPress={checkOffOpen && !locked ? onToggle : undefined}
+          onLongPress={onLongPress}
           style={styles.row}
         >
           <View
@@ -616,24 +855,30 @@ function AgendaRow({
           {text}
         </Pressable>
       ) : (
-        <View
+        <Pressable
           style={styles.row}
           accessible
+          onLongPress={onLongPress}
+          disabled={!onLongPress}
           accessibilityLabel={
-            item.done ? `Done: ${item.text}` : `${index + 1}. ${item.text}`
+            tabled
+              ? `${AGENDA_TABLED_COPY.badge}: ${item.text}`
+              : item.done
+                ? `Done: ${item.text}`
+                : `${row.marker}. ${item.text}`
           }
         >
-          <Text style={styles.number}>{index + 1}.</Text>
+          {tabled ? badge : <Text style={styles.number}>{row.marker}.</Text>}
           {text}
-        </View>
+        </Pressable>
       )}
-      {canEdit ? (
+      {actions.length > 0 ? (
         <IconButton
-          label={`Remove "${item.text}"`}
+          label={`More for "${item.text}"`}
           disabled={locked}
-          onPress={onRemove}
+          onPress={openMenu}
         >
-          <CloseGlyph color={muted} />
+          <MoreGlyph color={muted} />
         </IconButton>
       ) : null}
     </Animated.View>
@@ -985,6 +1230,32 @@ function createStyles(tokens: SignetTokens, accent?: string) {
     textDone: {
       color: tokens.color.text.mutedForeground,
       textDecorationLine: "line-through",
+    },
+    // Put off to a later meeting (#6478): muted, never struck through.
+    textTabled: {
+      color: tokens.color.text.mutedForeground,
+    },
+    // A sub-item sits one step in, under its item's checkbox (#6478).
+    subItem: {
+      marginLeft: tokens.spacing.xl,
+    },
+    // New business under the agenda's own items (#6478).
+    part: {
+      gap: tokens.spacing.xs,
+      paddingTop: tokens.spacing.sm,
+    },
+    partLabel: {
+      ...typeRole(tokens.typography.role.caption),
+      color: tokens.color.text.muted,
+    },
+    tabledBadge: {
+      paddingHorizontal: tokens.spacing.xs,
+      borderRadius: tokens.radius.chip,
+      backgroundColor: tint(tokens.color.semantic.warning),
+    },
+    tabledBadgeText: {
+      ...typeRole(tokens.typography.role.caption),
+      color: tokens.color.semantic.warning,
     },
     caption: {
       flexShrink: 1,

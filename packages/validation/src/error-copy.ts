@@ -196,6 +196,21 @@ export const SERVER_MESSAGE_COPY: Readonly<Record<string, string>> = {
   "Only the form’s creator or a member who manages channels can close it":
     "Only the person who posted this, or an officer who manages channels, can close it.",
   "Answer every required question": "Answer every question marked required.",
+  // Find a time (#6335). A card a member is still drawing open may have closed
+  // or been scheduled a moment ago, so say so: a retry can't work.
+  "Find a time is closed":
+    "This Find a time has closed, so answers can’t be changed.",
+  "Find a time is already closed": "This Find a time has already closed.",
+  "Cannot close a deleted Find a time": "That Find a time was deleted.",
+  "Cannot schedule a deleted Find a time": "That Find a time was deleted.",
+  "Only the organizer or a member who manages channels can close Find a time":
+    "Only the person who posted this, or an officer who manages channels, can close it.",
+  "Only the organizer or a member who manages channels can schedule it":
+    "Only the person who posted this, or an officer who manages channels, can schedule it.",
+  "This Find a time is already scheduled":
+    "A time was already scheduled for this. Open the event from the card.",
+  "Link an event you made for this Find a time":
+    "Only the event you just made can be linked to this Find a time.",
   // Check-in and study
   "Already checked in for this event": "You're already checked in.",
   "This event has an invalid check-in area; an officer needs to redraw it":

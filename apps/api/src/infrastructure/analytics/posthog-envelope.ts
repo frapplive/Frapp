@@ -1,7 +1,7 @@
 import { gunzipSync } from 'node:zlib';
 
 /**
- * Decode a PostHog SDK body. Production gzip-compresses `/batch/`; tests
+ * Decode a PostHog SDK body. Production gzip-compresses capture (`/i/v1/analytics/events`); tests
  * disable compression so the JSON is inspectable, but the decoder still
  * handles gzip so a PII assertion cannot be skipped by encoding.
  */

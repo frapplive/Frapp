@@ -211,6 +211,10 @@ function cruise(workspace, allWorkspaces) {
         cycle: v.cycle
           ? v.cycle.map((step) => (typeof step === "string" ? step : step.name))
           : undefined,
+        // A chain rule's value is the hops, which from/to alone do not show.
+        via: v.via
+          ? v.via.map((step) => (typeof step === "string" ? step : step.name))
+          : undefined,
       }))
       // Each workspace answers only for its OWN files. depcruise follows imports
       // into `packages/*`, so cruising apps/web also evaluates every rule against
@@ -455,6 +459,7 @@ function main() {
     for (const v of genuine) {
       console.error(`  ${v.rule}: ${v.from} → ${v.to}`);
       if (v.cycle) console.error(`    cycle: ${v.cycle.join(" → ")}`);
+      if (v.via) console.error(`    through: ${v.via.join(" → ")}`);
     }
     console.error("");
     console.error("These are NOT in the baseline, so this change introduced them.");

@@ -132,6 +132,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     ],
     web: [
       "Links pasted into a chat message are now clickable on the web and in the desktop app.",
+      "The desktop app icon shows a speech bubble for new messages and a count when someone mentions you.",
+      "In a browser, the desktop app bar offers Open in the desktop app once you use the app on that computer.",
     ],
   },
   {

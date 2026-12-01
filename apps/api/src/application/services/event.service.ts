@@ -39,6 +39,7 @@ import {
   AGENDA_LOCKED_COPY,
   agendaCheckOffOpen,
   agendaItemsChanged,
+  normalizeAgendaOutline,
   checkInWindowBounds,
   checkSeriesLength,
   isRepeatRule,
@@ -56,7 +57,7 @@ import {
   peopleNamed,
   peopleUpdate,
   type PeopleLists,
-  keepAgendaTabledFrom,
+  keepAgendaServerFields,
   normalizeAgenda,
   normalizeCheckInZone,
 } from './event-input';
@@ -768,6 +769,7 @@ export class EventService {
     // copies them.
     const {
       agenda: rawAgenda,
+      agenda_outline: outlineSent,
       attachments: rawAttachments,
       attachments_all_kinds: allKinds,
       ...rest
@@ -778,12 +780,26 @@ export class EventService {
       // Where a tabled item came from is the server's to say (#5534): it is
       // kept by the item's id from what is stored, never read from the
       // client, so a phone build that drops the key keeps it and none can
-      // name another chapter's minutes.
+      // name another chapter's minutes. So is the outline (#6478) when the
+      // save comes from a build that doesn't send it.
       existing ??= await this.findById(id, chapterId);
-      if (agendaItemsChanged(agenda, existing.agenda ?? [])) {
+      const merged = keepAgendaServerFields(
+        agenda,
+        existing.agenda,
+        outlineSent === true,
+        agendaCheckOffOpen(input.start_time ?? existing.start_time, new Date()),
+      );
+      // Judged on the list as it will be stored, so a build that drops the
+      // outline isn't read as moving an item out of New business.
+      if (
+        agendaItemsChanged(
+          merged,
+          normalizeAgendaOutline(existing.agenda ?? []),
+        )
+      ) {
         assertAgendaOpen(input.start_time ?? existing.start_time);
       }
-      meetingOwn.agenda = keepAgendaTabledFrom(agenda, existing.agenda);
+      meetingOwn.agenda = merged;
     }
     if (rawAttachments !== undefined) {
       // The stored list says which documents were attached already.
@@ -922,7 +938,8 @@ export class EventService {
         `An agenda holds at most ${EVENT_AGENDA_MAX} items.`,
       );
     }
-    const next = [...agenda, item];
+    // On the end of the agenda's own items, ahead of New business (#6478).
+    const next = normalizeAgendaOutline([...agenda, item]);
     await this.eventRepo.update(id, chapterId, { agenda: next });
     return next;
   }

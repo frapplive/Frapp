@@ -1,10 +1,10 @@
-> **TARGET SPEC (foundation built, most screens live).** This tree specifies the mobile app Signet is being rebuilt into. As of S1 of #937 the **foundation layer is Signet**: `apps/mobile` runs dark-only on `getSignetTokens()` with Figtree loaded, the provider stack (gesture-handler root, safe-area, guarded keyboard, gorhom sheet host) in place, and NativeWind fully removed — and which screens are live, stubbed or unbuilt is recorded per screen in [`screens.md`](screens.md). Implementation is tracked in GitHub Issues — do not file spec-vs-implementation drift issues against these documents.
+> **LEGACY since 2026-12-01.** This tree specifies the legacy phone app, built on Signet. It binds legacy code only, which the UI cutover (epic [#6440](https://github.com/frapplive/Frapp/issues/6440)) freezes to bug fixes and then deletes; nothing new is designed from it. The new phone app is built in `apps/mobile/frapp/` from the picked boards in [`../reference/`](../reference/MANIFEST.md), which rank first ([`../README.md` § Precedence](../README.md#precedence)). Until 2026-12-01 this banner called the tree the target spec. What it recorded still holds for the legacy app: `apps/mobile` runs dark-only on `getSignetTokens()` with Figtree loaded, the provider stack (gesture-handler root, safe-area, guarded keyboard, gorhom sheet host) in place, and NativeWind removed, and which legacy screens are live, stubbed or unbuilt is recorded per screen in [`screens.md`](screens.md).
 
 # Mobile App
 
 > Surface rules for the Signet mobile app (`apps/mobile`): what makes it feel iOS-native, what runs in Expo Go versus an EAS build, and how screens are styled. Screen inventory, navigation, and interaction patterns live in the sibling docs below.
 
-Visual truth: `../design-system/reference/canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441) renders all 23 locked screens (s01–s23). Where a written doc disagrees with it, the reference wins (precedence rules: [`../README.md`](../README.md)).
+Visual truth, until 2026-12-01: `../design-system/reference/canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441) rendered all 23 locked screens (s01–s23), and where a written doc disagreed with it the board won. [`../README.md` § The cutover](../README.md#the-cutover) says how to read it as it was; the precedence now is [`../README.md` § Precedence](../README.md#precedence).
 
 ## Contents
 

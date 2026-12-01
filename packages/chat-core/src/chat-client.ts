@@ -1409,10 +1409,10 @@ export async function closePoll(
 export interface CloseCardArgs extends RowTarget {
   messageId: string;
   /** Which card, for the failure toast's words. A sign-up when absent. */
-  kind?: "signup" | "form";
+  kind?: "signup" | "form" | "find_time";
 }
 
-/** The cards Close takes: a sign-up sheet and a form. */
+/** The cards Close takes: a sign-up sheet, a form and Find a time. */
 export type ClosableCardKind = NonNullable<CloseCardArgs["kind"]>;
 
 /**
@@ -1430,10 +1430,39 @@ export async function closeCard(
   const title =
     args.kind === "form"
       ? "Couldn't close the form"
-      : "Couldn't close sign-ups";
+      : args.kind === "find_time"
+        ? "Couldn't close Find a time"
+        : "Couldn't close sign-ups";
   await writeHeldRow(ctx, args, title, () =>
     ctx.apiClient.POST("/v1/channels/messages/{messageId}/close", {
       params: { path: { messageId: args.messageId } },
+    }),
+  );
+}
+
+export interface ScheduleFindTimeArgs extends RowTarget {
+  messageId: string;
+  /** The proposed time the organizer scheduled. */
+  optionId: string;
+  /** The event they made for it, through the events route. */
+  eventId: string;
+}
+
+/**
+ * Link the event the organizer just made to their Find a time card (#6335):
+ * the card records the time and the event, and closes
+ * (`ChatFindTimeService.schedule`). Not optimistic, as {@link closeCard}
+ * isn't: the stamped row the server returns is merged as the confirmation,
+ * and everyone else's card redraws from the Realtime UPDATE.
+ */
+export async function scheduleFindTime(
+  ctx: ChatActionContext,
+  args: ScheduleFindTimeArgs,
+): Promise<void> {
+  await writeHeldRow(ctx, args, "Couldn't link the event to Find a time", () =>
+    ctx.apiClient.POST("/v1/channels/messages/{messageId}/schedule", {
+      params: { path: { messageId: args.messageId } },
+      body: { option_id: args.optionId, event_id: args.eventId },
     }),
   );
 }

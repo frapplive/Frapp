@@ -69,6 +69,7 @@ import {
   closePoll as closePollAction,
   closeCard as closeCardAction,
   type ClosableCardKind,
+  scheduleFindTime as scheduleFindTimeAction,
   setMessageFlag as setMessageFlagAction,
   setMessagePinned as setMessagePinnedAction,
   deleteMessage,
@@ -109,7 +110,9 @@ import {
 } from "@repo/chat-core/types";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { PollPayload } from "@repo/chat-core/polls";
+import type { FindTimePayload } from "@repo/chat-core/find-times";
 import {
+  postFindTime,
   postPoll,
   linkTask,
   postTask,
@@ -205,12 +208,19 @@ export interface SendOptions {
   restoreText?: string;
 }
 
-/** What a failed Close sign-ups or Close form says when chat-core says nothing. */
+/**
+ * What a failed Close sign-ups, Close form or Close on Find a time says when
+ * chat-core says nothing.
+ */
 export function closeCardFailure(kind: ClosableCardKind): string {
-  return kind === "form"
-    ? "Couldn't close the form. Try again."
-    : "Couldn't close sign-ups. Try again.";
+  if (kind === "form") return "Couldn't close the form. Try again.";
+  if (kind === "find_time") return "Couldn't close Find a time. Try again.";
+  return "Couldn't close sign-ups. Try again.";
 }
+
+/** What a failed link of a made event to its Find a time card says (#6335). */
+export const SCHEDULE_FIND_TIME_FAILURE =
+  "Couldn't link the event to Find a time. Try again.";
 
 /**
  * Runs a chat-core edit or delete and turns its failure into an `Error`
@@ -302,6 +312,15 @@ export interface UseChatChannelResult {
     payload: PollPayload;
   }) => Promise<{ ok: true; warning?: string } | { ok: false; error: string }>;
   /**
+   * Posts a Find a time card (`kind: "find_time"`, #6335) built by
+   * `buildFindTimeMessage`, from the New Find a time sheet, through
+   * chat-core's `postFindTime`: the outbox, as `sendPoll`, with its outcomes.
+   */
+  sendFindTime: (card: {
+    content: string;
+    payload: FindTimePayload;
+  }) => Promise<{ ok: true; warning?: string } | { ok: false; error: string }>;
+  /**
    * The + sheet's GIF picker (#4631): the GIF as its own message, through
    * the outbox like any message. It touches neither the draft nor the photo
    * tray. Never rejects; resolves `ok: false` with the reason it couldn't
@@ -362,6 +381,16 @@ export interface UseChatChannelResult {
    * like `closePoll`.
    */
   closeCard: (messageId: string, kind: ClosableCardKind) => Promise<void>;
+  /**
+   * Links the event its organizer just made to a Find a time card's time
+   * (#6335), which marks the card Scheduled and closes it. Pessimistic like
+   * `closeCard`; rejects with a member-facing message.
+   */
+  scheduleFindTime: (
+    messageId: string,
+    optionId: string,
+    eventId: string,
+  ) => Promise<void>;
   /**
    * Puts a flag on a message, replaces it, or (`null`) takes it off (#3921).
    * Pessimistic like `closePoll`: the row draws the flag when the server's
@@ -1116,6 +1145,21 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     [channelId, ctx],
   );
 
+  const sendFindTime = useCallback(
+    async (card: {
+      content: string;
+      payload: FindTimePayload;
+    }): Promise<
+      { ok: true; warning?: string } | { ok: false; error: string }
+    > => {
+      if (!channelId || !ctx) return { ok: false, error: SIGNED_OUT_POST_COPY };
+      const result = await postFindTime(ctx, channelId, card);
+      if (result.ok) return result;
+      return { ok: false, error: result.error };
+    },
+    [channelId, ctx],
+  );
+
   const sendGif = useCallback(
     async (
       gif: OutgoingGif,
@@ -1241,6 +1285,23 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         (onError) =>
           closeCardAction({ ...ctx, onError }, { channelId, messageId, kind }),
         failure,
+      );
+    },
+    [channelId, ctx],
+  );
+
+  const scheduleFindTime = useCallback(
+    async (messageId: string, optionId: string, eventId: string) => {
+      if (!channelId || !ctx) {
+        throw new MemberFacingError(SCHEDULE_FIND_TIME_FAILURE);
+      }
+      await withFailureMessage(
+        (onError) =>
+          scheduleFindTimeAction(
+            { ...ctx, onError },
+            { channelId, messageId, optionId, eventId },
+          ),
+        SCHEDULE_FIND_TIME_FAILURE,
       );
     },
     [channelId, ctx],
@@ -1531,6 +1592,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     send,
     sendInFlight,
     sendPoll,
+    sendFindTime,
     sendGif,
     postTask: postTaskHere,
     linkTask: linkTaskHere,
@@ -1540,6 +1602,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     removePreview,
     closePoll,
     closeCard,
+    scheduleFindTime,
     flag,
     setPinned,
     react,

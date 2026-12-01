@@ -1,11 +1,13 @@
 import { CARD_VOTE_ACTION_TYPE } from './poll-vote-rules';
+import { AVAILABILITY_ACTION_TYPE } from './find-time-card-rules';
 import { SIGNUP_ACTION_TYPE } from './signup-card-rules';
 
 /**
  * The `action_type`s `POST /v1/channels/messages/:messageId/actions` takes,
- * which are the three the apps send (`@repo/chat-core`): an emoji reaction
- * (`reaction:<emoji>`), a vote on a poll card ({@link CARD_VOTE_ACTION_TYPE})
- * and a claim on a sign-up card ({@link SIGNUP_ACTION_TYPE}).
+ * which are the four the apps send (`@repo/chat-core`): an emoji reaction
+ * (`reaction:<emoji>`), a vote on a poll card ({@link CARD_VOTE_ACTION_TYPE}),
+ * a claim on a sign-up card ({@link SIGNUP_ACTION_TYPE}) and a member's
+ * answers on a Find a time card ({@link AVAILABILITY_ACTION_TYPE}).
  *
  * Every row lands in `chat_message_actions`, which every reader of the
  * channel loads with the message, so an action type nothing draws would be
@@ -16,11 +18,11 @@ import { SIGNUP_ACTION_TYPE } from './signup-card-rules';
 export const REACTION_ACTION_PREFIX = 'reaction:';
 
 /**
- * A known action type: `vote`, `signup`, or `reaction:` and the emoji, which
- * holds no whitespace. The DTO's length cap bounds the emoji.
+ * A known action type: `vote`, `signup`, `availability`, or `reaction:` and
+ * the emoji, which holds no whitespace. The DTO's length cap bounds the emoji.
  */
 export const MESSAGE_ACTION_TYPE_PATTERN = new RegExp(
-  `^(?:${CARD_VOTE_ACTION_TYPE}|${SIGNUP_ACTION_TYPE}|${REACTION_ACTION_PREFIX}\\S+)$`,
+  `^(?:${CARD_VOTE_ACTION_TYPE}|${SIGNUP_ACTION_TYPE}|${AVAILABILITY_ACTION_TYPE}|${REACTION_ACTION_PREFIX}\\S+)$`,
   'u',
 );
 
@@ -33,6 +35,7 @@ export function isReactionActionType(actionType: string): boolean {
  * The most a message action's `payload` may hold, serialized (JSON text
  * length). The largest the apps send is a sign-up claim with every slot of a
  * full card and the longest answer note, about 900 characters; a vote names
- * at most ten options. A reaction carries none.
+ * at most ten options, and Find a time's answers at most eight. A reaction
+ * carries none.
  */
 export const MESSAGE_ACTION_PAYLOAD_MAX_CHARS = 4_096;

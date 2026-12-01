@@ -3,7 +3,10 @@ import {
   STANDARDS_MEETING_TYPE,
   eventNamesPeople,
   eventOthersInvited,
+  agendaSectionOf,
+  normalizeAgendaOutline,
   readAgendaTabledFrom,
+  readEventAgenda,
   readMeetingContent,
 } from '@repo/validation';
 import type { Meeting } from '#domain/entities/meeting.entity';
@@ -92,10 +95,16 @@ export class MeetingDraftContextService {
         throw error;
       });
     if (!tonight) return { agenda: [] };
-    const agenda = (tonight.agenda ?? [])
+    // As an outline (#6478): sub-items under their item, New business last.
+    const agenda = normalizeAgendaOutline(readEventAgenda(tonight.agenda))
       .map((item) => ({
         text: item.text.trim(),
         tabledFrom: readAgendaTabledFrom(item.tabled_from),
+        ...(item.indented ? { subItem: true } : {}),
+        ...(agendaSectionOf(item) === 'new_business'
+          ? { newBusiness: true }
+          : {}),
+        ...(item.tabled ? { tabledOnAgenda: true } : {}),
       }))
       .filter((item) => item.text.length > 0);
 

@@ -398,6 +398,7 @@ function ChannelThreadScreen() {
     send,
     sendInFlight,
     sendPoll,
+    sendFindTime,
     sendGif,
     postTask,
     linkTask,
@@ -407,6 +408,7 @@ function ChannelThreadScreen() {
     removePreview,
     closePoll,
     closeCard,
+    scheduleFindTime,
     flag,
     setPinned,
     react,
@@ -1816,6 +1818,8 @@ function ChannelThreadScreen() {
           }
           onClosePoll={handleClosePoll}
           onCloseCard={handleCloseCard}
+          onScheduleFindTime={scheduleFindTime}
+          trackEventCard={trackEventCard}
           onRetry={(id) => void retry(id)}
           onDiscard={(id) => void discard(id)}
           onReact={handleReact}
@@ -1869,6 +1873,8 @@ function ChannelThreadScreen() {
       act,
       handleClosePoll,
       handleCloseCard,
+      scheduleFindTime,
+      trackEventCard,
       byId,
       layout,
       blockState,
@@ -1893,6 +1899,7 @@ function ChannelThreadScreen() {
     channelId,
     channel: {
       sendPoll,
+      sendFindTime,
       postTask,
       linkTask,
       trackEventCard,

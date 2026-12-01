@@ -8,11 +8,16 @@ import {
   removeLinkPreview,
   editMessage,
   react as reactAction,
+  scheduleFindTime as scheduleFindTimeAction,
   unreact as unreactAction,
 } from "@repo/chat-core/chat-client";
 import type { MentionPick } from "@repo/validation";
 import { MemberFacingError } from "@repo/hooks/error-copy";
-import { closeCardFailure, withFailureMessage } from "./use-chat-channel";
+import {
+  closeCardFailure,
+  SCHEDULE_FIND_TIME_FAILURE,
+  withFailureMessage,
+} from "./use-chat-channel";
 import { useChatActionContext } from "./use-chat-runtime";
 
 export interface ThreadRowWritesInput {
@@ -52,6 +57,12 @@ export interface ThreadRowWrites {
   closePoll: (messageId: string) => Promise<void>;
   /** Rejects with the member-facing reason, for the confirm's alert. */
   closeCard: (messageId: string, kind: ClosableCardKind) => Promise<void>;
+  /** Links a made event to a Find a time card's time (#6335); rejects like `closeCard`. */
+  scheduleFindTime: (
+    messageId: string,
+    optionId: string,
+    eventId: string,
+  ) => Promise<void>;
   /**
    * Why the latest reaction didn't land, or `null`; the channel's
    * `reactionError`, the same banner (`spec/ui/mobile/patterns.md` § Chat).
@@ -296,6 +307,30 @@ export function useThreadRowWrites({
     [ctx, channelId, targetOf, settle],
   );
 
+  const scheduleFindTime = useCallback(
+    async (messageId: string, optionId: string, eventId: string) => {
+      if (!ctx) throw new MemberFacingError(SCHEDULE_FIND_TIME_FAILURE);
+      await settle(
+        messageId,
+        withFailureMessage(
+          (onError) =>
+            scheduleFindTimeAction(
+              { ...ctx, onError },
+              {
+                channelId,
+                messageId,
+                optionId,
+                eventId,
+                threadRootId: targetOf(messageId),
+              },
+            ),
+          SCHEDULE_FIND_TIME_FAILURE,
+        ),
+      );
+    },
+    [ctx, channelId, targetOf, settle],
+  );
+
   return {
     react,
     unreact,
@@ -305,6 +340,7 @@ export function useThreadRowWrites({
     removePreview,
     closePoll,
     closeCard,
+    scheduleFindTime,
     reactionError,
     clearReactionError,
     actionError,

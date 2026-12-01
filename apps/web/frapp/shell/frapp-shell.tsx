@@ -11,7 +11,7 @@ import {
   Undo2,
   type LucideIcon,
 } from "lucide-react";
-import { useSetNewFrappPreview } from "@repo/hooks";
+import { newFrappFailureCopy, useSetNewFrappPreview } from "@repo/hooks";
 import { realPathFor, writeNewFrappCookie } from "../preview.js";
 
 /**
@@ -70,26 +70,40 @@ export function FrappShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Turns the preview off and reloads the same address in the current app. */
+/**
+ * Turns the preview off and reloads the same address in the current app. A
+ * write that fails says so above the button, until the next press, in the
+ * words both apps share (`newFrappFailureCopy`).
+ */
 function LeavePreview() {
   const pathname = realPathFor(usePathname());
   const setPreview = useSetNewFrappPreview();
+  const failed = setPreview.isError
+    ? newFrappFailureCopy("leave", setPreview.error)
+    : null;
   return (
-    <button
-      type="button"
-      disabled={setPreview.isPending}
-      onClick={() =>
-        setPreview.mutate(false, {
-          onSuccess: () => {
-            writeNewFrappCookie(false);
-            window.location.replace(`${pathname}${window.location.search}`);
-          },
-        })
-      }
-      className="fr:flex fr:h-10 fr:w-full fr:items-center fr:gap-3 fr:rounded-row fr:px-3 fr:text-row fr:text-muted fr:disabled:text-faint"
-    >
-      <Undo2 aria-hidden="true" className="fr:size-5" />
-      Back to the current Frapp
-    </button>
+    <>
+      {failed ? (
+        <p role="alert" className="fr:px-3 fr:pb-2 fr:text-meta fr:text-text">
+          {`${failed.title}. ${failed.body}`}
+        </p>
+      ) : null}
+      <button
+        type="button"
+        disabled={setPreview.isPending}
+        onClick={() =>
+          setPreview.mutate(false, {
+            onSuccess: () => {
+              writeNewFrappCookie(false);
+              window.location.replace(`${pathname}${window.location.search}`);
+            },
+          })
+        }
+        className="fr:flex fr:h-10 fr:w-full fr:items-center fr:gap-3 fr:rounded-row fr:px-3 fr:text-row fr:text-muted fr:disabled:text-faint"
+      >
+        <Undo2 aria-hidden="true" className="fr:size-5" />
+        Back to the current Frapp
+      </button>
+    </>
   );
 }

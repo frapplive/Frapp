@@ -75,7 +75,7 @@ describe("web link helpers", () => {
   });
 
   it("says why a link can't be attached", () => {
-    expect(frappLinkUrlProblem("https://a.example")).toBeNull();
+    expect(frappLinkUrlProblem("https://a.example.com")).toBeNull();
     expect(frappLinkUrlProblem("")).toMatch(/Paste/);
     expect(frappLinkUrlProblem("ftp://a.example")).toMatch(/http/);
     expect(
@@ -88,7 +88,8 @@ describe("web link helpers", () => {
     "http://localhost:3000",
     "https://192.168.1.20",
     "https://printer.local",
-  ])("refuses %s, which no phone can open (#5883)", (url) => {
+    "https://docs.example/agenda",
+  ])("refuses %s, which no phone can open (#5883, #5909)", (url) => {
     expect(frappLinkUrlProblem(url)).toBe(FRAPP_LINK_NOT_PUBLIC_MESSAGE);
   });
 });
