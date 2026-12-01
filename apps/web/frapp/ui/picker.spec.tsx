@@ -1,0 +1,174 @@
+import { useState } from "react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
+import { Field } from "./field";
+import { Picker, PICKER_SEARCH_PAST, type PickerOption } from "./picker";
+
+const SORTS: PickerOption<"name" | "class" | "role">[] = [
+  { value: "name", label: "Name" },
+  { value: "class", label: "Pledge class" },
+  { value: "role", label: "Role" },
+];
+
+const ROLES: PickerOption<string>[] = [
+  "President",
+  "Treasurer",
+  "Recruitment Chair",
+  "Stewardship Chair",
+  "Philanthropy Chair",
+  "Social Chair",
+  "Scholarship Chair",
+  "House Manager",
+  "Historian",
+  "Intramurals Chair",
+].map((label) => ({ value: label.toLowerCase(), label }));
+
+function Sort({ onChange }: { onChange?: (value: string) => void }) {
+  const [value, setValue] = useState<"name" | "class" | "role">("name");
+  return (
+    <Picker
+      label="Sorted by"
+      value={value}
+      options={SORTS}
+      onChange={(next) => {
+        setValue(next);
+        onChange?.(next);
+      }}
+    />
+  );
+}
+
+/**
+ * The Picker (#6445): the one way to pick a value from a list. It shows what
+ * is picked, picking is the commit, and a long list can be searched.
+ */
+describe("Picker", () => {
+  it("shows the current value, named for what it picks", () => {
+    render(<Sort />);
+    expect(
+      screen.getByRole("button", { name: "Sorted by, Name" }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens a list with a check on the current one and no search for a short list", async () => {
+    const user = userEvent.setup();
+    render(<Sort />);
+    await user.click(screen.getByRole("button", { name: /Sorted by/ }));
+    const options = screen.getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Name",
+      "Pledge class",
+      "Role",
+    ]);
+    expect(options[0]?.querySelector("svg")).not.toBeNull();
+    expect(options[1]?.querySelector("svg")).toBeNull();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("picks on a press, closes, and gives focus back to the pill", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Sort onChange={onChange} />);
+    await user.click(screen.getByRole("button", { name: /Sorted by/ }));
+    await user.click(screen.getByRole("option", { name: "Role" }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("role");
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    const pill = screen.getByRole("button", { name: "Sorted by, Role" });
+    expect(pill).toHaveFocus();
+  });
+
+  it("is worked from the keyboard: arrows move, Enter picks, Escape leaves", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Sort onChange={onChange} />);
+    const pill = screen.getByRole("button", { name: /Sorted by/ });
+    pill.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("class");
+
+    await user.keyboard("{Enter}");
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: /Sorted by/ })).toHaveFocus();
+  });
+
+  it("says nothing changed when the current value is picked again", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Sort onChange={onChange} />);
+    await user.click(screen.getByRole("button", { name: /Sorted by/ }));
+    await user.click(screen.getByRole("option", { name: "Name" }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("is a dashed pill with its placeholder while nothing is picked", () => {
+    render(
+      <Picker
+        label="Role"
+        value={null}
+        options={ROLES}
+        placeholder="Add a role"
+        onChange={() => {}}
+      />,
+    );
+    const pill = screen.getByRole("button", { name: "Role, Add a role" });
+    expect(pill).toHaveAttribute("data-empty");
+  });
+
+  it(`shows a search line past ${PICKER_SEARCH_PAST} options, and one line when nothing matches`, async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Picker
+        label="Role"
+        value={null}
+        options={ROLES}
+        placeholder="Add a role"
+        onChange={onChange}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /Role/ }));
+    const search = screen.getByPlaceholderText(CONTROL_WORDS.search);
+    expect(search).toHaveFocus();
+    await user.type(search, "chair");
+    const shown = screen
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(shown).toHaveLength(6);
+    expect(shown).not.toContain("President");
+
+    await user.clear(search);
+    await user.type(search, "zzz");
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    expect(screen.getByText(nothingMatchesLine("zzz"))).toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, "histor{Enter}");
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("historian");
+  });
+
+  it("takes its name from the Field around it, with the value", () => {
+    render(
+      <Field label="Sorted by">
+        <Picker value="class" options={SORTS} onChange={() => {}} />
+      </Field>,
+    );
+    const pill = screen.getByRole("button", { name: "Sorted by Pledge class" });
+    expect(within(pill).getByText("Pledge class")).toBeInTheDocument();
+  });
+
+  it("can't be opened while disabled", async () => {
+    const user = userEvent.setup();
+    render(
+      <Picker label="Sorted by" value="name" options={SORTS} onChange={() => {}} disabled />,
+    );
+    await user.click(screen.getByRole("button", { name: /Sorted by/ }));
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+  });
+});

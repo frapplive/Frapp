@@ -1,0 +1,795 @@
+"use client";
+
+import {
+  ArrowUpRight,
+  Bell,
+  CalendarDays,
+  Download,
+  FileText,
+  Folder,
+  Hash,
+  Info,
+  Link2,
+  Maximize2,
+  Pencil,
+  Pin,
+  Search,
+  Trash2,
+  Upload,
+  Users,
+  X,
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
+import { Button } from "../ui/button";
+import { Chip, EventDot } from "../ui/chip";
+import { Dialog } from "../ui/dialog";
+import { Face } from "../ui/face";
+import { Glass } from "../ui/glass";
+import { IconButton } from "../ui/icon-button";
+import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
+import { Popover } from "../ui/popover";
+import { Group, Row } from "../ui/row";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import { Choice, Tabs, ViewSwitch } from "../ui/segments";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonRow,
+} from "../ui/states";
+import { StatusSymbol } from "../ui/status-symbol";
+import { toast } from "../ui/toast";
+import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import { CONTRAST_EXEMPT, CONTRAST_PAIRS, pairRatio } from "./contrast-pairs";
+import { LONG_META, LONG_NAME, PEOPLE, Sample, Samples } from "./gallery-kit";
+
+/**
+ * The gallery's sections: every component of the new web tree in every
+ * state it has (#6445). Each section is named for its component in the
+ * contract on the issue. The field set and the pickers are in
+ * `gallery-fields.tsx`.
+ */
+export type GallerySection = { name: string; body: ReactNode };
+
+const noop = () => {};
+
+function Buttons() {
+  const [pending, setPending] = useState(false);
+  return (
+    <Samples>
+      <Sample label="main">
+        <Button variant="main">Create event</Button>
+        <Button variant="main" size="small">Confirm</Button>
+      </Sample>
+      <Sample label="quiet">
+        <Button>Cancel</Button>
+        <Button size="small">Send back</Button>
+      </Sample>
+      <Sample label="danger, only in the dialog that asked">
+        <Button variant="danger">Delete</Button>
+        <Button variant="danger" size="small">Remove</Button>
+      </Sample>
+      <Sample label="quietDanger">
+        <Button variant="quietDanger" size="small">Discard</Button>
+      </Sample>
+      <Sample label="pending: press it">
+        <Button
+          variant="main"
+          pending={pending}
+          onClick={() => {
+            setPending(true);
+            window.setTimeout(() => setPending(false), 1600);
+          }}
+        >
+          Save
+        </Button>
+      </Sample>
+      <Sample label="Greyed main action: hover or focus for the reason">
+        <Button variant="main" unmet="Add a title first">Create event</Button>
+        <Button variant="main" size="small" unmet="Add the proof link first">Mark done</Button>
+      </Sample>
+      <Sample label="New button">
+        <NewButton thing="event" />
+        <NewButton thing="task" size="small" />
+      </Sample>
+    </Samples>
+  );
+}
+
+function IconButtons() {
+  const [on, setOn] = useState(true);
+  return (
+    <Samples>
+      <Sample label="base, with its hover word">
+        <IconButton label="Search"><Search aria-hidden="true" /></IconButton>
+        <IconButton label="Notifications"><Bell aria-hidden="true" /></IconButton>
+        <IconButton label="Close"><X aria-hidden="true" /></IconButton>
+      </Sample>
+      <Sample label="small">
+        <IconButton size="small" label="Edit"><Pencil aria-hidden="true" /></IconButton>
+      </Sample>
+      <Sample label="held: press to turn off">
+        <IconButton label="Pinned" aria-pressed={on} onClick={() => setOn(!on)}>
+          <Pin aria-hidden="true" />
+        </IconButton>
+      </Sample>
+      <Sample label="disabled">
+        <IconButton label="Download" disabled><Download aria-hidden="true" /></IconButton>
+      </Sample>
+    </Samples>
+  );
+}
+
+function Chips() {
+  const [filter, setFilter] = useState(true);
+  const [people, setPeople] = useState(["Jordan Ellis", "Tess Vaughn"]);
+  return (
+    <Samples>
+      <Sample label="state: plain, on, ok">
+        <Chip>Recruitment Committee</Chip>
+        <Chip tone="on">Social</Chip>
+        <Chip tone="ok">Linked</Chip>
+      </Sample>
+      <Sample label="with an event type's dot">
+        <Chip lead={<EventDot type="amber" />}>Chapter meeting</Chip>
+        <Chip lead={<EventDot type="sky" />}>Brotherhood</Chip>
+        <Chip lead={<EventDot type="teal" />}>Service</Chip>
+      </Sample>
+      <Sample label="a toggle: press it">
+        <Chip onPress={() => setFilter(!filter)} pressed={filter}>Unread</Chip>
+      </Sample>
+      <Sample label="picked: the X takes it away">
+        {people.map((name) => (
+          <Chip
+            key={name}
+            lead={<Face name={name} size="small" tint={PEOPLE.find((p) => p.name === name)?.tint} />}
+            onRemove={() => setPeople(people.filter((p) => p !== name))}
+            removeLabel={`Remove ${name}`}
+          >
+            {name}
+          </Chip>
+        ))}
+        {people.length === 0 ? (
+          <LinkButton onClick={() => setPeople(["Jordan Ellis", "Tess Vaughn"])}>Add people</LinkButton>
+        ) : null}
+      </Sample>
+    </Samples>
+  );
+}
+
+function StatusSymbols() {
+  return (
+    <Samples>
+      <Sample label="the five statuses, with their own words">
+        {STATUS_SYMBOLS.map((status) => (
+          <StatusSymbol key={status} status={status} />
+        ))}
+      </Sample>
+      <Sample label="a screen's own words">
+        <StatusSymbol status="done" word="Here" />
+        <StatusSymbol status="done" word="Approved" />
+        <StatusSymbol status="waiting" word="Waiting for approval" />
+        <StatusSymbol status="absent" word="Missed" />
+      </Sample>
+      <Sample label="with a second line">
+        <StatusSymbol status="absent" word="Not approved" detail="Luke Anders · Monday, November 2" />
+      </Sample>
+    </Samples>
+  );
+}
+
+function Faces() {
+  return (
+    <Samples>
+      <Sample label="a person: small, base, medium, large">
+        <Face name="Elias Brandt" size="small" tint={PEOPLE[0].tint} />
+        <Face name="Devin Okafor" tint={PEOPLE[1].tint} />
+        <Face name="Sam Whitlock" size="medium" tint={PEOPLE[2].tint} />
+        <Face name="Tess Vaughn" size="large" tint={PEOPLE[3].tint} />
+      </Sample>
+      <Sample label="the six tints">
+        {PEOPLE.map((person) => (
+          <Face key={person.name} name={person.name} size="medium" tint={person.tint} />
+        ))}
+      </Sample>
+      <Sample label="a thing or a place">
+        <Face name="Minutes" shape="thing" size="medium"><Folder aria-hidden="true" /></Face>
+        <Face name="Bylaws" shape="thing" size="medium"><FileText aria-hidden="true" /></Face>
+        <Face name="announcements" shape="thing" size="medium"><Hash aria-hidden="true" /></Face>
+        <Face name="Northfield" shape="thing" size="medium" tint={PEOPLE[4].tint} />
+      </Sample>
+      <Sample label="away">
+        <Face name="Maya Kim" size="medium" tint={PEOPLE[5].tint} away />
+      </Sample>
+      <Sample label="not loaded yet">
+        <Face name={null} size="medium" />
+        <Face name={null} size="medium" shape="thing" />
+      </Sample>
+    </Samples>
+  );
+}
+
+const fileMenu = (name: string): MenuEntry[] => [
+  { label: "Open", icon: <Maximize2 />, onSelect: noop },
+  { label: "Download", icon: <Download />, onSelect: noop },
+  { label: "Copy link", icon: <Link2 />, onSelect: () => toast({ line: "Link copied" }) },
+  { label: "Details", icon: <Info />, onSelect: noop },
+  "separator",
+  { label: "Upload a new version", icon: <Upload />, onSelect: noop },
+  { label: "Rename", icon: <Pencil />, onSelect: noop },
+  "separator",
+  { label: "Pin for the chapter", icon: <Pin />, onSelect: noop },
+  { label: "Who can see", icon: <Users />, onSelect: noop },
+  "separator",
+  {
+    label: "Delete",
+    icon: <Trash2 />,
+    danger: true,
+    onSelect: () =>
+      toast({ line: `Deleted ${name}`, action: { label: "Undo", onAction: noop } }),
+  },
+];
+
+function Rows() {
+  const [open, setOpen] = useState("Devin Okafor");
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      <Sample stack label="Row, base: a face, a title, one meta line, a trailing status. Press a row to make it the current one.">
+        <Group>
+          {PEOPLE.slice(0, 4).map((person, index) => (
+            <Row
+              key={person.name}
+              lead={<Face name={person.name} size="medium" tint={person.tint} />}
+              title={person.name}
+              meta={person.meta}
+              current={open === person.name}
+              onOpen={() => setOpen(person.name)}
+              trailing={
+                <StatusSymbol
+                  status={STATUS_SYMBOLS[index] ?? "done"}
+                  word={index === 0 ? "Here" : undefined}
+                />
+              }
+            />
+          ))}
+          <Row
+            lead={<Face name={LONG_NAME} size="medium" tint={PEOPLE[4].tint} />}
+            title={LONG_NAME}
+            meta={LONG_META}
+            onOpen={noop}
+            trailing={<StatusSymbol status="absent" />}
+          />
+        </Group>
+      </Sample>
+      <Sample stack label="Row, compact, with a thing's face. Right click a row, or press its ..., for the same menu.">
+        <Group>
+          {["Bylaws, amended October 2026", "Risk management policy", "Spring budget"].map(
+            (name) => (
+              <ContextMenu key={name} entries={fileMenu(name)} label={moreLabel(name)}>
+                <div>
+                  <Row
+                    size="compact"
+                    lead={
+                      <Face name={name} shape="thing" size="base">
+                        <FileText aria-hidden="true" />
+                      </Face>
+                    }
+                    title={name}
+                    onOpen={noop}
+                    trailing={
+                      <>
+                        <span className="fr:text-meta fr:text-text-muted fr:tabular-nums">
+                          November 14
+                        </span>
+                        <MoreMenu size="small" label={moreLabel(name)} entries={fileMenu(name)} />
+                      </>
+                    }
+                  />
+                </div>
+              </ContextMenu>
+            ),
+          )}
+        </Group>
+      </Sample>
+      <Sample stack label="emphasis: unread is white and bold, read is grey">
+        <Group>
+          <Row size="compact" lead={<Hash aria-hidden="true" className="fr:size-icon-small fr:text-text-faint" />} title="announcements" emphasis="unread" onOpen={noop} />
+          <Row size="compact" lead={<Hash aria-hidden="true" className="fr:size-icon-small fr:text-text-faint" />} title="everyone" emphasis="read" onOpen={noop} />
+          <Row size="compact" lead={<Hash aria-hidden="true" className="fr:size-icon-small fr:text-text-faint" />} title="brotherhood" emphasis="read" onOpen={noop} />
+        </Group>
+      </Sample>
+    </div>
+  );
+}
+
+function SectionHeaders() {
+  const [folded, setFolded] = useState(false);
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      <Sample stack label="a title, a count, one action">
+        <SectionHeader
+          title="People"
+          count="4 people · 1 done · 2 waiting on you"
+          action={<LinkButton>Add people</LinkButton>}
+        />
+      </Sample>
+      <Sample stack label="folding: press the title">
+        <SectionHeader title="Pinned" count={3} folded={folded} onFoldedChange={setFolded} />
+        {folded ? null : (
+          <Group>
+            <Row size="compact" title="Bylaws, amended October 2026" />
+            <Row size="compact" title="Risk management policy" />
+            <Row size="compact" title="Spring budget" />
+          </Group>
+        )}
+      </Sample>
+    </div>
+  );
+}
+
+function Switches() {
+  const [view, setView] = useState<"schedule" | "month" | "tasks">("month");
+  const [whose, setWhose] = useState<"mine" | "chapter">("mine");
+  const [tab, setTab] = useState<"about" | "points" | "hours">("points");
+  const [proof, setProof] = useState<"none" | "photo" | "link">("none");
+  const [here, setHere] = useState<"here" | "late" | "excused" | null>(null);
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      <Samples>
+        <Sample label="View switch: a page's views, in the header only">
+          <ViewSwitch
+            label="Calendar views"
+            value={view}
+            onChange={setView}
+            views={[
+              { value: "schedule", label: "Schedule" },
+              { value: "month", label: "Month" },
+              { value: "tasks", label: "Tasks" },
+            ]}
+          />
+        </Sample>
+        <Sample label="View switch, small, with counts">
+          <ViewSwitch
+            label="Whose"
+            size="small"
+            value={whose}
+            onChange={setWhose}
+            views={[
+              { value: "mine", label: "Mine", count: 3 },
+              { value: "chapter", label: "Whole chapter", count: 41 },
+            ]}
+          />
+        </Sample>
+        <Sample label="Choice: a few answers that stay in view">
+          <Choice
+            label="Proof"
+            value={proof}
+            onChange={setProof}
+            options={[
+              { value: "none", label: "None" },
+              { value: "photo", label: "Photo" },
+              { value: "link", label: "Link" },
+            ]}
+          />
+        </Sample>
+        <Sample label="Choice, nothing answered yet, each answer in its own tint">
+          <Choice
+            label="Attendance for Dean Whitaker"
+            value={here}
+            onChange={setHere}
+            options={[
+              { value: "here", label: "Here", tone: "ok" },
+              { value: "late", label: "Late", tone: "warn" },
+              { value: "excused", label: "Excused" },
+            ]}
+          />
+        </Sample>
+      </Samples>
+      <Sample stack label="Tabs: sections inside one page, across the body">
+        <Tabs
+          label="Maya Kim"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            {
+              value: "about",
+              label: "About",
+              content: <EmptyLine>Sophomore from Rochester.</EmptyLine>,
+            },
+            {
+              value: "points",
+              label: "Points",
+              content: (
+                <Group>
+                  <Row size="compact" title="Chapter meeting" trailing={<span className="fr:text-label fr:font-semibold fr:tabular-nums">10</span>} />
+                  <Row size="compact" title="House cleanup" trailing={<span className="fr:text-label fr:font-semibold fr:tabular-nums">5</span>} />
+                </Group>
+              ),
+            },
+            {
+              value: "hours",
+              label: "Hours",
+              content: <EmptyLine>No service logged yet.</EmptyLine>,
+            },
+          ]}
+        />
+      </Sample>
+    </div>
+  );
+}
+
+function Menus() {
+  const [sort, setSort] = useState("name");
+  const sortEntries: MenuEntry[] = [
+    { label: "Name", icon: <Users />, checked: sort === "name", onSelect: () => setSort("name") },
+    { label: "Newest first", icon: <CalendarDays />, checked: sort === "new", onSelect: () => setSort("new") },
+    "separator",
+    { label: "Open in Google Drive", icon: <Folder />, trailing: <ArrowUpRight />, onSelect: noop },
+    { label: "Copy link", icon: <Link2 />, detail: "Anyone in Northfield can open it", onSelect: noop },
+    { label: "Move", icon: <Folder />, disabled: true, onSelect: noop },
+  ];
+  return (
+    <Samples>
+      <Sample label="MoreMenu: the ... of a row or a header">
+        <MoreMenu label={moreLabel("Spring budget")} entries={fileMenu("Spring budget")} />
+      </Sample>
+      <Sample label="Menu under a worded button: a checked row, a second line, a row that opens elsewhere, a row that can't be done now">
+        <Menu label="Sort and more" entries={sortEntries} align="start" trigger={<Button size="small">Sorted by name</Button>} />
+      </Sample>
+      <Sample label="ContextMenu: right click the row for the same list">
+        <ContextMenu entries={fileMenu("Spring budget")} label={moreLabel("Spring budget")}>
+          <div className="fr:w-popover">
+            <Group>
+              <Row
+                size="compact"
+                lead={<Face name="Spring budget" shape="thing"><FileText aria-hidden="true" /></Face>}
+                title="Spring budget"
+                onOpen={noop}
+              />
+            </Group>
+          </div>
+        </ContextMenu>
+      </Sample>
+    </Samples>
+  );
+}
+
+function Dialogs() {
+  const [ask, setAsk] = useState(false);
+  const [remove, setRemove] = useState(false);
+  return (
+    <Samples>
+      <Sample label="a short question">
+        <Button size="small" onClick={() => setAsk(true)}>Change which events?</Button>
+        <Dialog
+          open={ask}
+          onOpenChange={setAsk}
+          title="Change which events?"
+          line="Chapter repeats every Sunday."
+          actions={
+            <>
+              <Button size="small" onClick={() => setAsk(false)}>Cancel</Button>
+              <Button size="small" variant="main" onClick={() => setAsk(false)}>Save</Button>
+            </>
+          }
+        />
+      </Sample>
+      <Sample label="confirming something that destroys">
+        <Button size="small" onClick={() => setRemove(true)}>Delete this message?</Button>
+        <Dialog
+          open={remove}
+          onOpenChange={setRemove}
+          title="Delete this message?"
+          line="It disappears for everyone in # cabinet."
+          actions={
+            <>
+              <Button size="small" onClick={() => setRemove(false)}>Cancel</Button>
+              <Button
+                size="small"
+                variant="danger"
+                onClick={() => {
+                  setRemove(false);
+                  toast({ line: "Deleted", action: { label: "Undo", onAction: noop } });
+                }}
+              >
+                Delete
+              </Button>
+            </>
+          }
+        />
+      </Sample>
+    </Samples>
+  );
+}
+
+function Popovers() {
+  return (
+    <Samples>
+      <Sample label="Popover: a small panel under its button">
+        <Popover label="Repeats" trigger={<Button size="small">Every week on Sunday</Button>}>
+          <div className="fr:flex fr:flex-wrap fr:gap-2">
+            {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map(
+              (day) => (
+                <Chip key={day} tone={day === "Sunday" ? "on" : "plain"}>{day}</Chip>
+              ),
+            )}
+          </div>
+        </Popover>
+      </Sample>
+      <Sample label="Filter button: off, and with two filters on">
+        <FilterButton>
+          <EmptyLine className="fr:px-0 fr:py-0">
+            {"The page's filters go here."}
+          </EmptyLine>
+        </FilterButton>
+        <FilterButton count={2}>
+          <div className="fr:flex fr:flex-wrap fr:gap-2">
+            <Chip onRemove={noop} removeLabel="Remove Required">Required</Chip>
+            <Chip onRemove={noop} removeLabel="Remove Brotherhood">Brotherhood</Chip>
+          </div>
+        </FilterButton>
+      </Sample>
+    </Samples>
+  );
+}
+
+function States() {
+  const [retrying, setRetrying] = useState(false);
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      <Sample stack label="Empty line: one line where the rows would be, with the first action">
+        <Group>
+          <EmptyLine action={<LinkButton>Give a task</LinkButton>}>No tasks yet.</EmptyLine>
+        </Group>
+      </Sample>
+      <Sample stack label="Empty line: a search that matched nothing">
+        <EmptyLine>Nothing for &quot;banquet&quot;</EmptyLine>
+      </Sample>
+      <Sample stack label="Error card: its own words, and a retry that dims in place (press it)">
+        <ErrorCard
+          retrying={retrying}
+          onRetry={() => {
+            setRetrying(true);
+            window.setTimeout(() => setRetrying(false), 1600);
+          }}
+        />
+      </Sample>
+      <Sample stack label="Error card: a screen's better words, with nothing to retry">
+        <ErrorCard title="Google Drive stopped syncing" body="Northfield's link to Google expired on Tuesday." />
+      </Sample>
+      <Sample stack label="Skeleton: the loaded shape, here a directory's rows">
+        <Skeleton label="Loading the directory">
+          <Group>
+            <SkeletonRow width="medium" />
+            <SkeletonRow width="long" />
+            <SkeletonRow width="short" />
+          </Group>
+        </Skeleton>
+      </Sample>
+      <Sample stack label="Skeleton: compact rows with a thing's face">
+        <Skeleton label="Loading documents">
+          <Group>
+            <SkeletonRow lead="thing" size="compact" width="long" />
+            <SkeletonRow lead="thing" size="compact" width="medium" />
+          </Group>
+        </Skeleton>
+      </Sample>
+    </div>
+  );
+}
+
+function Toasts() {
+  return (
+    <Samples>
+      <Sample label="a line">
+        <Button size="small" onClick={() => toast({ line: "Link copied" })}>Copy link</Button>
+      </Sample>
+      <Sample label="a line with Undo">
+        <Button
+          size="small"
+          onClick={() =>
+            toast({
+              line: "Moved Spring budget to Finance",
+              action: { label: "Undo", onAction: () => toast({ line: "Moved back" }) },
+            })
+          }
+        >
+          Move
+        </Button>
+      </Sample>
+    </Samples>
+  );
+}
+
+function UnsavedGuard() {
+  const [major, setMajor] = useState<"cs" | "econ">("cs");
+  const [restored, setRestored] = useState(true);
+  const changed = major !== "cs";
+  const guard = useUnsavedGuard({
+    changed,
+    line: "You changed your major and have not saved it.",
+  });
+  return (
+    <Samples>
+      <Sample label="Change the answer, then press Cancel: it asks first. With nothing changed, Cancel just leaves.">
+        <Choice
+          label="Major"
+          size="base"
+          value={major}
+          onChange={setMajor}
+          options={[
+            { value: "cs", label: "Computer Science" },
+            { value: "econ", label: "Economics" },
+          ]}
+        />
+        <Button
+          size="small"
+          onClick={() =>
+            guard.attempt(() => {
+              setMajor("cs");
+              toast({ line: changed ? "Changes discarded" : "Closed, nothing to lose" });
+            })
+          }
+        >
+          Cancel
+        </Button>
+        <Button size="small" variant="main" unmet={changed ? null : "Nothing has changed"} onClick={() => setMajor("cs")}>
+          Save
+        </Button>
+        {guard.dialog}
+      </Sample>
+      <Sample label="the mark on a form that opened with a kept draft">
+        {restored ? (
+          <DraftRestored onDiscard={() => setRestored(false)} />
+        ) : (
+          <LinkButton onClick={() => setRestored(true)}>Show the mark again</LinkButton>
+        )}
+      </Sample>
+    </Samples>
+  );
+}
+
+function Headers() {
+  const [view, setView] = useState<"schedule" | "month" | "tasks">("month");
+  const more: MenuEntry[] = [
+    { label: "Subscribe in another calendar", icon: <CalendarDays />, onSelect: noop },
+    { label: "Event types", icon: <Pencil />, onSelect: noop },
+  ];
+  const frameClass =
+    "fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:bg-pane";
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      <Sample stack label="PaneHeader: title, view switch, Filter, main action, More, close. Narrow the pane (Beside chat) and Filter folds to its symbol.">
+        <div className={frameClass}>
+          <PaneHeader
+            title="Calendar"
+            views={
+              <ViewSwitch
+                label="Calendar views"
+                value={view}
+                onChange={setView}
+                views={[
+                  { value: "schedule", label: "Schedule" },
+                  { value: "month", label: "Month" },
+                  { value: "tasks", label: "Tasks" },
+                ]}
+              />
+            }
+            filter={
+              <FilterButton count={1}>
+                <Chip onRemove={noop} removeLabel="Remove Required">Required</Chip>
+              </FilterButton>
+            }
+            action={<NewButton thing="event" />}
+            more={more}
+            onClose={noop}
+          />
+        </div>
+      </Sample>
+      <Sample stack label="PaneHeader for a page under another: the crumb goes back, the page's name is the body's first line">
+        <div className={frameClass}>
+          <PaneHeader
+            title="Wash the kitchen rags"
+            back={{ to: "Calendar", onBack: noop }}
+            action={<Button>Edit</Button>}
+            more={more}
+            onClose={noop}
+          />
+        </div>
+      </Sample>
+      <Sample stack label="PaneHeader, compact: over a file or a thread">
+        <div className={frameClass}>
+          <PaneHeader compact title="Bylaws, amended October 2026" more={more} onClose={noop} />
+        </div>
+      </Sample>
+    </div>
+  );
+}
+
+function Surfaces() {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      <Sample stack label="Glass: chrome only. This bar sits over the window's wash where the gallery is scrolled to the top; a menu, a popover and a dialog are solid.">
+        <Glass className="fr:flex fr:h-nav-row fr:items-center fr:gap-3 fr:rounded-control fr:px-3 fr:text-body fr:font-semibold fr:text-text-muted">
+          <CalendarDays aria-hidden="true" className="fr:size-icon" />
+          Calendar
+        </Glass>
+      </Sample>
+      <Samples>
+        <Sample label="pane: anything read">
+          <div className="fr:grid fr:size-16 fr:place-items-center fr:rounded-group fr:border fr:border-line fr:bg-pane fr:text-meta fr:text-text-muted">pane</div>
+        </Sample>
+        <Sample label="raised: a group, a dialog">
+          <div className="fr:grid fr:size-16 fr:place-items-center fr:rounded-group fr:border fr:border-line fr:bg-raised fr:text-meta fr:text-text-muted">raised</div>
+        </Sample>
+        <Sample label="held: selected">
+          <div className="fr:grid fr:size-16 fr:place-items-center fr:rounded-group fr:border fr:border-line fr:bg-held fr:text-meta fr:text-text-muted">held</div>
+        </Sample>
+        <Sample label="float: a menu, a popover">
+          <div className="fr:grid fr:size-16 fr:place-items-center fr:rounded-group fr:border fr:border-line-strong fr:bg-float fr:text-meta fr:text-text-muted fr:shadow-float">float</div>
+        </Sample>
+      </Samples>
+    </div>
+  );
+}
+
+/** One figure, to one place: "7.4". */
+const oneDecimal = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+function Contrast() {
+  // A glass pair is measured over six backdrops; the table shows the worst.
+  const worst = new Map<string, { what: string; text: string; on: string; ratio: number }>();
+  for (const pair of CONTRAST_PAIRS) {
+    const on = pair.on;
+    const key = `${pair.what}|${pair.textToken}|${on}`;
+    const ratio = pairRatio(pair);
+    const seen = worst.get(key);
+    if (!seen || ratio < seen.ratio) {
+      worst.set(key, { what: pair.what, text: pair.textToken, on, ratio });
+    }
+  }
+  return (
+    <Sample stack label={`Measured by frapp/gallery/contrast.spec.ts, which fails under 4.5. Not measured: ${Object.entries(CONTRAST_EXEMPT).map(([name, why]) => `${name} (${why})`).join(" ")}`}>
+      <Group>
+        {[...worst.values()].map((row) => (
+          <Row
+            key={`${row.what}|${row.text}|${row.on}`}
+            size="compact"
+            title={row.what}
+            meta={`${row.text} on ${row.on}`}
+            trailing={
+              <span className="fr:text-label fr:font-semibold fr:tabular-nums">
+                {oneDecimal.format(Math.floor(row.ratio * 10) / 10)} to 1
+              </span>
+            }
+          />
+        ))}
+      </Group>
+    </Sample>
+  );
+}
+
+export const GALLERY_SECTIONS: readonly GallerySection[] = [
+  { name: "Window, Pane, Glass and Wash", body: <Surfaces /> },
+  { name: "Header actions", body: <Headers /> },
+  { name: "Button, New button and the greyed main action", body: <Buttons /> },
+  { name: "IconButton", body: <IconButtons /> },
+  { name: "Row and Group", body: <Rows /> },
+  { name: "Section header", body: <SectionHeaders /> },
+  { name: "View switch, Tabs and Choice", body: <Switches /> },
+  { name: "Menu", body: <Menus /> },
+  { name: "Dialog", body: <Dialogs /> },
+  { name: "Popover and Filter button", body: <Popovers /> },
+  { name: "Chip", body: <Chips /> },
+  { name: "Status symbol", body: <StatusSymbols /> },
+  { name: "Face", body: <Faces /> },
+  { name: "Empty line, Error card and Skeleton", body: <States /> },
+  { name: "Toast", body: <Toasts /> },
+  { name: "Unsaved-changes guard", body: <UnsavedGuard /> },
+  { name: "Contrast", body: <Contrast /> },
+];

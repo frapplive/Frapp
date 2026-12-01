@@ -1,0 +1,171 @@
+import { contrastRatio, type Rgb } from "@repo/color";
+import { accent, color, faceTint, glass, wash } from "@repo/theme/tokens";
+
+/**
+ * Every text-on-surface pair the new components draw, and so every pair the
+ * gallery shows (#6445). One list with two readers: the gallery draws each
+ * pair with its measured ratio, and `contrast.spec.ts` fails any that falls
+ * under 4.5:1, and fails a text colour a component uses that this list never
+ * measures.
+ *
+ * A surface is a stack, bottom first, because most of the new look is white
+ * at an alpha over something: a hovered row is `fillHover` over `raised`
+ * over nothing; a label on glass is the glass fill over the wash.
+ */
+type Paint = string | { paint: string; alpha: number };
+
+/** A text colour by the name its class carries (`fr:text-<name>`). */
+export type TextToken =
+  | "text"
+  | "text-muted"
+  | "text-faint"
+  | "text-off"
+  | "bad"
+  | "ok"
+  | "warn"
+  | "on-main-button"
+  | "on-bad"
+  | "accent-text"
+  | "accent-on-primary"
+  | "on-face";
+
+export type ContrastPair = {
+  /** What a person is reading: "A row's meta line". */
+  what: string;
+  textToken: TextToken;
+  text: Paint;
+  /** The surface's name, as the gallery prints it. */
+  on: string;
+  /** Bottom first. The first must be opaque. */
+  stack: readonly Paint[];
+};
+
+const WHITE: Rgb = { r: 255, g: 255, b: 255 };
+
+function parse(layer: Paint): { rgb: Rgb; alpha: number } {
+  if (typeof layer !== "string") {
+    return { rgb: parse(layer.paint).rgb, alpha: layer.alpha };
+  }
+  const paint = layer;
+  const hex = /^#([0-9a-f]{6})$/i.exec(paint)?.[1];
+  if (hex) {
+    const n = Number.parseInt(hex, 16);
+    return { rgb: { r: n >> 16, g: (n >> 8) & 255, b: n & 255 }, alpha: 1 };
+  }
+  const parts = /^rgba?\(([^)]+)\)$/.exec(paint)?.[1]?.split(",").map(Number);
+  if (!parts || parts.length < 3 || parts.some(Number.isNaN)) {
+    throw new Error(`Not a paint the tokens write: ${paint}`);
+  }
+  const [r = 0, g = 0, b = 0, alpha = 1] = parts;
+  return { rgb: { r, g, b }, alpha };
+}
+
+function over(top: Paint, under: Rgb): Rgb {
+  const { rgb, alpha } = parse(top);
+  const mix = (a: number, b: number) => a * alpha + b * (1 - alpha);
+  return { r: mix(rgb.r, under.r), g: mix(rgb.g, under.g), b: mix(rgb.b, under.b) };
+}
+
+/** A stack composited to the one colour the eye gets. */
+export function flatten(stack: readonly Paint[]): Rgb {
+  return stack.reduce<Rgb>((under, paint) => over(paint, under), WHITE);
+}
+
+/** The pair's measured ratio. */
+export function pairRatio(pair: ContrastPair): number {
+  const surface = flatten(pair.stack);
+  return contrastRatio(over(pair.text, surface), surface);
+}
+
+/** The lightest thing glass can sit on: each wash stop under each blob. */
+function glassBackdrops(): readonly Paint[][] {
+  return wash.base.flatMap((stop) =>
+    wash.blobs.map((blob) => [
+      stop,
+      { paint: blob.color, alpha: blob.opacity },
+    ]),
+  );
+}
+
+const SOLID = {
+  pane: [color.pane],
+  raised: [color.raised],
+  float: [color.float],
+  held: [color.held],
+} as const;
+
+const pairs: ContrastPair[] = [];
+const add = (
+  what: string,
+  textToken: TextToken,
+  text: Paint,
+  on: string,
+  stack: readonly Paint[],
+) => pairs.push({ what, textToken, text, on, stack });
+
+// What is read, on each solid surface.
+for (const [name, stack] of Object.entries(SOLID)) {
+  add("A title, a message, a value", "text", color.text, name, stack);
+  add("A meta line, a section title", "text-muted", color.textMuted, name, stack);
+  add("A count, a timestamp, a placeholder", "text-faint", color.textFaint, name, stack);
+}
+
+// Rows and controls under the pointer and held down.
+for (const [name, stack] of Object.entries({ pane: SOLID.pane, raised: SOLID.raised })) {
+  add("A hovered row or quiet button", "text", color.text, `hover on ${name}`, [...stack, color.fillHover]);
+  add("A hovered row's meta line", "text-muted", color.textMuted, `hover on ${name}`, [...stack, color.fillHover]);
+  add("A pressed row or control", "text", color.text, `pressed on ${name}`, [...stack, color.fillActive]);
+  add("A pressed row's meta line", "text-muted", color.textMuted, `pressed on ${name}`, [...stack, color.fillActive]);
+  add("A view that is not the current one", "text-muted", color.textMuted, `the switch's track on ${name}`, [...stack, color.fillHover]);
+  add("Typed text in a field", "text", color.text, `a field on ${name}`, [...stack, color.fillField]);
+  add("A field's placeholder", "text-faint", color.textFaint, `a field on ${name}`, [...stack, color.fillField]);
+  add("A link, a section's action", "accent-text", accent.text, name, stack);
+  add("Discard, in red words", "bad", color.bad, name, stack);
+  add("A chip that is complete", "ok", color.ok, `the ok wash on ${name}`, [...stack, color.okWash]);
+  add("A held answer that means late", "warn", color.warn, `the warn wash on ${name}`, [...stack, color.warnWash]);
+}
+
+// A menu, a picker, a popover, a hover word, a toast.
+add("A highlighted menu row", "text", color.text, "highlight on float", [color.float, color.fillActive]);
+add("A highlighted row's quiet line or shortcut", "text-faint", color.textFaint, "highlight on float", [color.float, color.fillActive]);
+add("A menu's destructive row", "bad", color.bad, "float", SOLID.float);
+add("A menu's destructive row, highlighted", "bad", color.bad, "highlight on float", [color.float, color.fillActive]);
+add("A toast's action", "accent-text", accent.text, "float", SOLID.float);
+add("Typed text in a popover's field", "text", color.text, "a field on float", [color.float, color.fillField]);
+add("A placeholder in a popover's field", "text-faint", color.textFaint, "a field on float", [color.float, color.fillField]);
+add("A chip that is on, inside a popover", "accent-text", accent.text, "the chapter's tint", [accent.subtleBg]);
+
+// Buttons.
+add("The main button", "on-main-button", color.onMainButton, "the main button", [color.mainButton]);
+add("The main button, hovered", "on-main-button", color.onMainButton, "the main button, hovered", [color.mainButtonHover]);
+add("The main button, pressed", "on-main-button", color.onMainButton, "the main button, pressed", [color.mainButtonPressed]);
+add("The danger button", "on-bad", color.onBad, "the danger button", [color.bad]);
+add("The danger button, hovered", "on-bad", color.onBad, "the danger button, hovered", [color.badHover]);
+add("The danger button, pressed", "on-bad", color.onBad, "the danger button, pressed", [color.badPressed]);
+
+// The chapter's colour.
+add("A chip or a filter that is on", "accent-text", accent.text, "the chapter's tint", [accent.subtleBg]);
+add("Today, in the date picker", "accent-on-primary", accent.onPrimary, "the chapter's colour", [accent.primary]);
+
+// Faces without a photo.
+faceTint.forEach((tint, index) =>
+  add("Initials", "on-face", tint.text, `face tint ${index + 1}`, [tint.fill]),
+);
+
+// Glass: a label on chrome, over the lightest the wash gets, under the sheen.
+for (const backdrop of glassBackdrops()) {
+  const stack = [...backdrop, glass.fill, glass.sheen];
+  add("A label on glass", "text", color.text, "glass, over the wash", stack);
+  add("A quiet label on glass", "text-muted", color.textMuted, "glass, over the wash", stack);
+}
+
+export const CONTRAST_PAIRS: readonly ContrastPair[] = pairs;
+
+/**
+ * Text colours a component may use that are not measured, each with why.
+ * WCAG 1.4.3 exempts a control that can't be used; nothing else is here.
+ */
+export const CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
+  "text-off":
+    "Only on something that can't be used: a disabled control, a day outside the month.",
+};

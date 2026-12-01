@@ -1,0 +1,249 @@
+"use client";
+
+import { Search, X } from "lucide-react";
+import {
+  createContext,
+  useContext,
+  useId,
+  useRef,
+  type ComponentPropsWithRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { CONTROL_WORDS } from "@repo/validation";
+import { cn } from "./cn";
+import { FOCUS_CLASS } from "./focus";
+
+/**
+ * The field set: what a person types into. A text field, a text area and a
+ * search field here; a date and a time are picked, never typed into a native
+ * input (`date-field.tsx`, `time-field.tsx`), and a value from a list is the
+ * `Picker` (`picker.tsx`).
+ *
+ * `Field` gives any of them its label and its error. The label sits above
+ * the control, small and muted, as R9bLeave's Edit profile draws it. The
+ * error line shows only when one is passed, and a screen passes it on blur or
+ * on submit, never while the person is still typing (P4.5). There is no
+ * helper sentence: a label that needs one is the wrong label (P1.2).
+ *
+ * The focus mark of a field is its edge in the chapter's colour (R9bLeave's
+ * Major, R15Calendar's search), not the white ring a button draws.
+ */
+type FieldControl = {
+  /** The control's id, which the label points at. */
+  id: string;
+  labelId: string;
+  /** The error line's id, when there is one. */
+  describedBy: string | undefined;
+  invalid: boolean;
+};
+
+const FieldContext = createContext<FieldControl | null>(null);
+
+/**
+ * What the `Field` around a control wired for it: its id, its label and its
+ * error. `null` outside a `Field`, where the control names itself.
+ */
+export function useFieldControl(): FieldControl | null {
+  return useContext(FieldContext);
+}
+
+export function Field({
+  label,
+  error,
+  className,
+  children,
+}: {
+  label: string;
+  /** What is wrong, in plain words. Pass it on blur or on submit. */
+  error?: string | null;
+  className?: string;
+  /** One control from the field set. */
+  children: ReactNode;
+}) {
+  const id = useId();
+  const control: FieldControl = {
+    id: `${id}-control`,
+    labelId: `${id}-label`,
+    describedBy: error ? `${id}-error` : undefined,
+    invalid: Boolean(error),
+  };
+  return (
+    <FieldContext value={control}>
+      <div className={cn("fr:flex fr:min-w-0 fr:flex-col fr:gap-2", className)}>
+        <label
+          id={control.labelId}
+          htmlFor={control.id}
+          className="fr:text-meta fr:text-text-muted"
+        >
+          {label}
+        </label>
+        {children}
+        {error ? (
+          <p id={control.describedBy} className="fr:m-0 fr:text-meta fr:text-bad">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </FieldContext>
+  );
+}
+
+const FIELD_CLASS =
+  "fr:w-full fr:min-w-0 fr:rounded-control fr:border fr:border-line-strong fr:bg-fill-field fr:font-sans fr:text-text fr:outline-none fr:transition-colors fr:placeholder:text-text-faint fr:hover:border-control-edge fr:focus:border-accent-text fr:focus:ring-3 fr:focus:ring-accent-subtle-bg fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:border-line-strong fr:aria-invalid:border-bad-edge";
+
+const FIELD_SIZE_CLASSES = {
+  /** On a pane. */
+  base: "fr:h-control-large fr:px-3.5 fr:text-body",
+  /** In a dialog or a popover. */
+  small: "fr:h-control fr:px-3 fr:text-label",
+} as const;
+
+export type FieldSize = keyof typeof FIELD_SIZE_CLASSES;
+
+export type TextFieldProps = Omit<ComponentPropsWithRef<"input">, "size"> & {
+  size?: FieldSize;
+};
+
+/** One line of text. */
+export function TextField({
+  size = "base",
+  type,
+  className,
+  ...props
+}: TextFieldProps) {
+  const field = useFieldControl();
+  return (
+    <input
+      type={type ?? "text"}
+      id={field?.id}
+      aria-describedby={field?.describedBy}
+      aria-invalid={field?.invalid ? true : undefined}
+      className={cn(FIELD_CLASS, FIELD_SIZE_CLASSES[size], className)}
+      {...props}
+    />
+  );
+}
+
+/**
+ * Several lines of text: a reason, a bio, an event's details. It opens at
+ * four lines and scrolls past that; it is never resized by hand.
+ */
+export function TextArea({
+  className,
+  ...props
+}: ComponentPropsWithRef<"textarea">) {
+  const field = useFieldControl();
+  return (
+    <textarea
+      id={field?.id}
+      aria-describedby={field?.describedBy}
+      aria-invalid={field?.invalid ? true : undefined}
+      className={cn(
+        FIELD_CLASS,
+        "fr:block fr:min-h-field-area fr:resize-none fr:px-3.5 fr:py-2.5 fr:text-body",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+const SEARCH_SIZE_CLASSES = {
+  base: "fr:h-control-large fr:pl-4 fr:text-body",
+  small: "fr:h-control fr:pl-3.5 fr:text-label",
+} as const;
+
+/**
+ * The search field: a pill with the search symbol, and an X once it holds
+ * text. Its placeholder says what it searches, with the count where the list
+ * has one ("Search 47 actives"). Escape clears what was typed; Escape on an
+ * empty field leaves it.
+ */
+export function SearchField({
+  value,
+  onChange,
+  placeholder,
+  label = CONTROL_WORDS.search,
+  size = "base",
+  autoFocus,
+  disabled,
+  className,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  /** Its accessible name, when the placeholder is not enough. */
+  label?: string;
+  size?: FieldSize;
+  autoFocus?: boolean;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const field = useFieldControl();
+  const input = useRef<HTMLInputElement>(null);
+  const clear = () => {
+    onChange("");
+    input.current?.focus();
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Escape") return;
+    if (value) {
+      // The first Escape belongs to the text, not to the layer around it.
+      event.preventDefault();
+      event.stopPropagation();
+      onChange("");
+    } else {
+      event.currentTarget.blur();
+    }
+  };
+  return (
+    <div
+      className={cn(
+        "fr:flex fr:min-w-0 fr:items-center fr:gap-2.5 fr:rounded-full fr:border fr:bg-fill-field fr:pr-1.5 fr:transition-colors fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg fr:has-[:disabled]:opacity-disabled",
+        value ? "fr:border-control-edge" : "fr:border-line-strong",
+        SEARCH_SIZE_CLASSES[size],
+        className,
+      )}
+    >
+      <Search
+        aria-hidden="true"
+        className={cn(
+          "fr:size-4.5 fr:shrink-0",
+          value ? "fr:text-text-muted" : "fr:text-text-faint",
+        )}
+      />
+      <input
+        ref={input}
+        type="text"
+        role="searchbox"
+        id={field?.id}
+        aria-label={field ? undefined : label}
+        aria-describedby={field?.describedBy}
+        autoComplete="off"
+        spellCheck={false}
+        autoFocus={autoFocus}
+        disabled={disabled}
+        value={value}
+        placeholder={placeholder ?? label}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={onKeyDown}
+        className="fr:h-full fr:min-w-0 fr:flex-1 fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-text fr:outline-none fr:placeholder:text-text-faint"
+      />
+      {value ? (
+        <button
+          type="button"
+          aria-label={CONTROL_WORDS.clearSearch}
+          onClick={clear}
+          className={cn(
+            "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-muted fr:transition-colors fr:hover:bg-fill-hover fr:hover:text-text fr:active:bg-fill-active",
+            size === "small" ? "fr:size-7" : "fr:size-control-small",
+            FOCUS_CLASS,
+          )}
+        >
+          <X aria-hidden="true" className="fr:size-4.5" />
+        </button>
+      ) : null}
+    </div>
+  );
+}

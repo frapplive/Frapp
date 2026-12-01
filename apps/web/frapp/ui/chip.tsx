@@ -115,13 +115,18 @@ const EVENT_DOT_CLASSES = {
   green: "fr:bg-event-green",
 } as const;
 
-export function EventDot({ color }: { color: keyof typeof EVENT_DOT_CLASSES }) {
+export function EventDot({
+  type,
+}: {
+  /** The event type's colour key (`eventTypeColor` in the tokens). */
+  type: keyof typeof EVENT_DOT_CLASSES;
+}) {
   return (
     <i
       aria-hidden="true"
       className={cn(
         "fr:block fr:size-2 fr:shrink-0 fr:rounded-full",
-        EVENT_DOT_CLASSES[color],
+        EVENT_DOT_CLASSES[type],
       )}
     />
   );
