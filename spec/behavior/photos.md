@@ -30,7 +30,7 @@ Asked for by Shawn (`shawnatomklein-eng`) on 2026-11-30 ([#6438](https://github.
 - **Open channels only, for now.** The switch is offered only on a channel the whole chapter can read, the same rule as "From a channel" above, so the album's readers are exactly the channel's readers. A channel that closes after it was linked adds nothing more and its photos stop showing in albums, as any pulled photo does; its row stays so an officer can turn it off, and reads "Paused while not everyone can see this channel." A private channel's album, whose readers would follow the channel's members, waits on Paul's decision ([#6439](https://github.com/frapplive/Frapp/issues/6439)).
 - **It is an ordinary album otherwise:** it is listed on Photos with the rest, any member adds to it, and its creator or an officer renames it, changes its cover, removes photos or deletes it. A photo removed by hand stays out while the switch stays on; turning it off and on again adds the channel's photos again. Deleting a message in chat takes its photos out, as above. Deleting the album turns the switch off; turning it on again makes a new one. Deleting the channel unlinks it, and its photos leave with their messages.
 - **A full album stops taking photos.** At 500 the album takes no more photos from the channel. The message still sends.
-- Not yet: offering "Make an album from these" after a burst of photos, the rest of #6438.
+- Not yet: offering "Make an album from these" after a burst of photos ([#6462](https://github.com/frapplive/Frapp/issues/6462)).
 
 ### Limits
 
