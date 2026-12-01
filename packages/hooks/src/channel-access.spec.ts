@@ -198,5 +198,6 @@ describe("the words for open and protected (Paul, 2026-11-30)", () => {
     expect(channelAccessRowLine(null, [], chapter)).toBe(
       "Open · only the President posts",
     );
+    expect(channelAccessRowLine([], null, chapter)).toBe("Only the President");
   });
 });

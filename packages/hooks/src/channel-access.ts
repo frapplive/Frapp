@@ -230,7 +230,9 @@ export function channelAccessRowLine(
   const seen =
     see === null
       ? "Open"
-      : `Only ${describeChannelAccess(see, "see", options)}`;
+      : see.length === 0
+        ? "Only the President"
+        : `Only ${describeChannelAccess(see, "see", options)}`;
   if (post === null) return seen;
   const posters =
     post.length === 0
