@@ -152,9 +152,11 @@ describe("EventAgendaSection", () => {
     // The grip moves its row: dragged, or its arrow keys.
     screen.getByRole("button", { name: "Reorder Rush recap" }).focus();
     await user.keyboard("{ArrowUp}");
+    // Remove is in the row's menu, red and last.
     await user.click(
-      screen.getByRole("button", { name: 'Remove "Treasurer report"' }),
+      screen.getByRole("button", { name: 'More for "Treasurer report"' }),
     );
+    await user.click(await screen.findByRole("menuitem", { name: "Remove" }));
     const runs = applied(onChange, agenda);
     expect(at(at(runs, 0), 0).done).toBe(true);
     expect(at(runs, 1)).toHaveLength(3);
@@ -594,9 +596,11 @@ describe("A started meeting's agenda (Paul 2026-11-20)", () => {
       />,
     );
     expect(screen.getByRole("checkbox", { name: "Rush recap" })).toBeEnabled();
+    // Its menu only tables now (#6478).
     expect(
-      screen.queryByRole("button", { name: /Remove "Rush recap"/ }),
-    ).toBeNull();
+      screen.getByRole("button", { name: 'More for "Rush recap"' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Reorder/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Move/ })).toBeNull();
     expect(screen.queryByLabelText("Add an agenda item")).toBeNull();
     // Attachments still take a link in the room.
@@ -618,9 +622,133 @@ describe("A started meeting's agenda (Paul 2026-11-20)", () => {
     );
     expect(screen.getByRole("checkbox", { name: "Rush recap" })).toBeDisabled();
     expect(
-      screen.getByRole("button", { name: 'Remove "Rush recap"' }),
+      screen.getByRole("button", { name: 'More for "Rush recap"' }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Add an agenda item")).toBeInTheDocument();
+  });
+});
+
+describe("The agenda's outline (#6478)", () => {
+  const outline: EventAgendaItem[] = [
+    { id: "a1", text: "Budget", done: false },
+    { id: "a2", text: "Line items", done: false, indented: true },
+    { id: "a3", text: "Rush recap", done: false },
+    { id: "n1", text: "Formal venue", done: false, section: "new_business" },
+  ];
+
+  it("reads to a member as an outline, New business last", () => {
+    render(
+      <EventAgendaSection agenda={outline} canEdit={false} onChange={vi.fn()} />,
+    );
+    expect(
+      screen
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["1.Budget", "a.Line items", "2.Rush recap", "3.Formal venue"]);
+    expect(
+      screen.getByRole("group", { name: "New business" }),
+    ).toBeInTheDocument();
+  });
+
+  it("indents and outdents from the row menu and with Tab on the grip", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <EventAgendaSection agenda={outline} canEdit onChange={onChange} />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: 'More for "Rush recap"' }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Indent" }));
+    screen.getByRole("button", { name: "Reorder Line items" }).focus();
+    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    const runs = applied(onChange, outline);
+    expect(at(runs, 0).find((item) => item.id === "a3")?.indented).toBe(true);
+    expect(at(runs, 1).find((item) => item.id === "a2")?.indented).toBe(
+      undefined,
+    );
+  });
+
+  it("once started, tables an item from its menu and shows the badge", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <EventAgendaSection
+        agenda={outline}
+        canEdit
+        checkOffOpen
+        itemsLocked
+        onChange={onChange}
+      />,
+    );
+    // The agenda's own rows only table; nothing else is offered.
+    await user.click(screen.getByRole("button", { name: 'More for "Budget"' }));
+    expect(
+      (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
+    ).toEqual(["Mark tabled"]);
+    await user.click(screen.getByRole("menuitem", { name: "Mark tabled" }));
+    const marked = at(applied(onChange, outline), 0);
+    expect(marked[0]).toMatchObject({ id: "a1", tabled: true, done: false });
+    rerender(
+      <EventAgendaSection
+        agenda={marked}
+        canEdit
+        checkOffOpen
+        itemsLocked
+        onChange={onChange}
+      />,
+    );
+    expect(screen.queryByRole("checkbox", { name: "Budget" })).toBeNull();
+    expect(screen.getByText("Tabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 3 done · 1 tabled")).toBeInTheDocument();
+  });
+
+  it("keeps New business open once started, and the agenda's own part shut", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <EventAgendaSection
+        agenda={outline}
+        canEdit
+        checkOffOpen
+        itemsLocked
+        newBusiness
+        onChange={onChange}
+      />,
+    );
+    expect(screen.queryByLabelText("Add an agenda item")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Reorder Budget" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Reorder Formal venue" }),
+    ).toBeInTheDocument();
+    await user.type(
+      screen.getByRole("textbox", { name: "Add a New business item" }),
+      "Venue deposit{Enter}",
+    );
+    const added = at(applied(onChange, outline), 0);
+    expect(added.at(-1)).toMatchObject({
+      text: "Venue deposit",
+      section: "new_business",
+    });
+  });
+
+  it("offers an editor an empty New business that says what goes there", () => {
+    render(
+      <EventAgendaSection
+        agenda={[]}
+        canEdit
+        newBusiness
+        onChange={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText("Items raised at the meeting go here"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Add a New business item" }),
+    ).toBeInTheDocument();
   });
 });
 

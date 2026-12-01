@@ -808,6 +808,42 @@ describe("MinutesPage", () => {
     ]);
   });
 
+  it("keeps a row the agenda marked Tabled, with no Remove (#6478)", () => {
+    const draft = minutes({
+      status: "draft",
+      posted_at: null,
+      can_edit: true,
+      content: {
+        ...EMPTY,
+        tabled: [
+          {
+            text: "Formal budget",
+            first_meeting_id: null,
+            first_start_time: null,
+            times: 1,
+            agenda_item_id: "a1",
+          },
+          {
+            text: "Rush shirts",
+            first_meeting_id: null,
+            first_start_time: null,
+            times: 1,
+          },
+        ],
+      },
+      sections: ["summary", "tabled", "discussion_log"],
+    });
+    loaded(draft);
+    render(<MinutesPage id="m-1" />);
+    expect(screen.getByText("Marked tabled on the agenda")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Remove tabled item 1" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Remove tabled item 2" }),
+    ).toBeInTheDocument();
+  });
+
   it("tables an agenda item in one tap, keeping a carried one's first date (#5534)", async () => {
     const draft = minutes({
       status: "draft",

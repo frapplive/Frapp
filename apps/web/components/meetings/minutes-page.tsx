@@ -1561,15 +1561,31 @@ function TabledEditor({
                   )
                 }
               />
-              <IconButton
-                label={MINUTES_EDITOR_COPY.tabled.remove(index + 1)}
-                onClick={() => onChange(items.filter((_, at) => at !== index))}
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </IconButton>
+              {/* A row the agenda's Tabled mark keeps has no Remove: the
+                  save would put it back (#6478). Un-marking it on the
+                  agenda takes it off. */}
+              {item.agenda_item_id ? null : (
+                <IconButton
+                  label={MINUTES_EDITOR_COPY.tabled.remove(index + 1)}
+                  onClick={() =>
+                    onChange(items.filter((_, at) => at !== index))
+                  }
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </IconButton>
+              )}
             </div>
-            {from ? (
-              <p className="text-caption text-muted-foreground">{from}</p>
+            {from || item.agenda_item_id ? (
+              <p className="text-caption text-muted-foreground">
+                {[
+                  from,
+                  item.agenda_item_id
+                    ? MINUTES_EDITOR_COPY.tabled.markedOnAgenda
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
             ) : null}
           </div>
         );

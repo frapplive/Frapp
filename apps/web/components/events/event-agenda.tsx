@@ -1,7 +1,16 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
-import { GripVertical, Loader2, Plus, X } from "lucide-react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
+import {
+  CirclePause,
+  GripVertical,
+  IndentDecrease,
+  IndentIncrease,
+  Loader2,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { randomClientId } from "@repo/api-sdk";
 import {
@@ -11,7 +20,19 @@ import {
   type EventLists,
 } from "@repo/hooks";
 import {
+  addAgendaItem,
   AGENDA_CHECK_OFF_LOCKED_COPY,
+  AGENDA_NEW_BUSINESS_EMPTY_COPY,
+  agendaOutlineRows,
+  canIndentAgendaItem,
+  canOutdentAgendaItem,
+  indentAgendaItem,
+  moveAgendaItem,
+  outdentAgendaItem,
+  removeAgendaItem,
+  toggleAgendaTabled,
+  type AgendaOutlineRow,
+  type EventAgendaSection as AgendaPartKey,
   AGENDA_SUGGESTION_COPY,
   agendaFromMinutesLabel,
   agendaTabledFromLabel,
@@ -19,19 +40,20 @@ import {
   EVENT_AGENDA_ITEM_MAX,
   EVENT_AGENDA_MAX,
   normalizeAgendaText,
-  reorderEventEntry,
   toggleAgendaItem,
   type AgendaSuggestion,
   type EventAgendaItem,
   type EventAgendaTabledFrom,
   type EventAttachment,
 } from "@repo/validation";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { QUIET_LINK } from "@/components/ui/quiet-link";
 import { FOCUS_RING, FOCUS_RING_OFFSET } from "@/components/ui/focus";
 import { FrappLinksEditor } from "@/components/shared/frapp-links";
 import { useSortableList } from "@/components/shared/use-sortable-list";
+import { RowMenu, type RowMenuEntry } from "@/components/shared/row-menu";
 import {
   dashboardCheckboxHitAreaClassName,
   dashboardTableCheckboxClassName,
@@ -54,6 +76,7 @@ import { cn } from "@/lib/utils";
 const SECTION = "grid gap-2";
 const HEADING = "text-sm font-semibold text-foreground";
 const LABEL = "text-caption text-muted-foreground";
+const SUBHEADING = "text-caption font-semibold text-muted-foreground";
 
 /** Whether Chapter Files is on: `null` while the module read can't say. */
 export type DocumentsModule = boolean | null;
@@ -65,6 +88,7 @@ export function EventMeetingLists({
   upcoming,
   checkOffOpen,
   documentsOn,
+  meetingsOn = false,
 }: {
   eventId: string;
   lists: EventLists;
@@ -81,6 +105,11 @@ export function EventMeetingLists({
    */
   checkOffOpen: boolean;
   documentsOn: DocumentsModule;
+  /**
+   * The chapter keeps minutes, so the agenda ends with New business, open
+   * to an editor through the meeting (#6478).
+   */
+  meetingsOn?: boolean;
 }) {
   // A paid write, like the sheet's Edit: a lapsed chapter or an offline
   // browser reads the lists but gets no controls that would only be refused.
@@ -102,8 +131,10 @@ export function EventMeetingLists({
   return (
     <>
       {/* A started meeting's empty agenda can't be started any more, so
-          an editor gets no empty section for it. */}
-      {editor.agenda.length > 0 || (editable && !checkOffOpen) ? (
+          an editor gets no empty section for it, unless it ends with New
+          business, which stays open (#6478). */}
+      {editor.agenda.length > 0 ||
+      (editable && (!checkOffOpen || meetingsOn)) ? (
         // The agenda and what's suggested for it read as one section.
         <div className="grid gap-3">
           <EventAgendaSection
@@ -112,6 +143,7 @@ export function EventMeetingLists({
             checkOffOpen={checkOffOpen}
             itemsLocked={checkOffOpen}
             locked={adding}
+            newBusiness={meetingsOn}
             onChange={(update) => editor.change("agenda", update)}
           />
           {showSuggestions ? (
@@ -135,12 +167,18 @@ export function EventMeetingLists({
 }
 
 /**
- * The agenda: a checklist for whoever can edit the event, numbered for
- * everyone else. An editor drags a row by its grip to move it (the grip's
- * arrow keys do the same), and removes it from the row's end; the checkboxes
- * wait for the meeting to start (`agendaCheckOffOpen`). `checkable={false}`
- * is the event form's list (`AgendaDraftList`): a new event has nothing to
- * check off yet.
+ * The agenda: a checklist for whoever can edit the event, numbered as an
+ * outline for everyone else (#6478). Its own items come first, then **New
+ * business**, the items raised at the meeting. An editor drags a row by its
+ * grip to move it within its part (the grip's arrow keys do the same; a
+ * top-level item moves with its sub-items), and acts on it from its row menu
+ * (right-click, or the ⋯): Indent under the item above, Outdent, Mark
+ * tabled once the meeting has started, and Remove. Tab and Shift-Tab on a
+ * focused grip indent and outdent, as an outline in Notion or Google Docs
+ * does. The checkboxes wait for the meeting to start (`agendaCheckOffOpen`);
+ * from then on the agenda's own items only check off and table, while New
+ * business stays open. `checkable={false}` is the event form's list
+ * (`AgendaDraftList`): a new event has nothing to check off yet.
  */
 export function EventAgendaSection({
   agenda,
@@ -150,6 +188,7 @@ export function EventAgendaSection({
   itemsLocked = false,
   locked = false,
   bare = false,
+  newBusiness = false,
   draft: heldDraft,
   onDraftChange,
   onChange,
@@ -167,62 +206,55 @@ export function EventAgendaSection({
   /** Draw checkboxes at all (not on the form's list). */
   checkable?: boolean;
   /**
-   * The meeting has started: items are checked off but no longer added,
-   * moved or removed (Paul 2026-11-20, "lock agenda edits once the meeting
-   * has started"). The API refuses such a change too.
+   * The meeting has started: the agenda's own items are checked off and
+   * tabled but no longer added, moved, nested or removed (Paul 2026-11-20,
+   * "lock agenda edits once the meeting has started"). The API refuses such
+   * a change too. New business stays open (#6478).
    */
   itemsLocked?: boolean;
   /** The controls show but wait (a suggestion is being added). */
   locked?: boolean;
   /** No heading: the form's row names the list. */
   bare?: boolean;
+  /**
+   * Offer an editor the New business part even while it is empty: the
+   * chapter keeps minutes, so the event is a meeting with an order of
+   * business. With items in it, it shows whatever this says.
+   */
+  newBusiness?: boolean;
   onChange: (update: (current: EventAgendaItem[]) => EventAgendaItem[]) => void;
 }) {
   const { toast } = useToast();
   const [ownDraft, setOwnDraft] = useState("");
   const draft = heldDraft ?? ownDraft;
   const setDraft = onDraftChange ?? setOwnDraft;
-  const inputId = useId();
+  const [newBusinessDraft, setNewBusinessDraft] = useState("");
   const lockNoteId = useId();
-  // Who may add, move and remove items: an editor, until the meeting starts.
+  // Who may add, move and remove the agenda's own items: an editor, until
+  // the meeting starts. New business stays open to an editor throughout.
   const reshape = canEdit && !itemsLocked;
-  const sortable = useSortableList({
-    count: agenda.length,
-    disabled: locked || !reshape,
-    // By id, against the list as it stands when the update runs: a save
-    // or a suggestion may have landed since this one was drawn.
-    onMove: (from, to) => {
-      const moved = agenda[from]?.id;
-      const onto = agenda[to]?.id;
-      onChange((current) =>
-        reorderEventEntry(
-          current,
-          current.findIndex((entry) => entry.id === moved),
-          current.findIndex((entry) => entry.id === onto),
-        ),
-      );
-    },
-  });
-  if (agenda.length === 0 && !reshape) return null;
+  const ownRows = agendaOutlineRows(agenda, "agenda");
+  const newBusinessRows = agendaOutlineRows(agenda, "new_business");
+  const showNewBusiness =
+    newBusinessRows.length > 0 || (canEdit && checkable && newBusiness);
+  if (agenda.length === 0 && !reshape && !showNewBusiness) return null;
 
-  function add(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = normalizeAgendaText(draft);
-    if (!text) return;
-    const problem = agendaProblem([...agenda, { text }]);
+  function add(text: string, section: AgendaPartKey): boolean {
+    const clean = normalizeAgendaText(text);
+    if (!clean) return false;
+    const problem = agendaProblem([...agenda, { text: clean }]);
     if (problem) {
       toast({ title: "Couldn't add that item", description: problem });
-      return;
+      return false;
     }
-    setDraft("");
-    onChange((current) => [
-      ...current,
-      { id: randomClientId(), text, done: false },
-    ]);
+    const id = randomClientId();
+    onChange((current) => addAgendaItem(current, clean, section, id));
+    return true;
   }
 
   const full = agenda.length >= EVENT_AGENDA_MAX;
-  const done = agenda.filter((item) => item.done).length;
+  const tabled = agenda.filter((item) => item.tabled).length;
+  const done = agenda.filter((item) => item.done && !item.tabled).length;
   const showChecks = canEdit && checkable;
   // Said once, not on every box: nothing to check off before the start.
   const waiting = showChecks && !checkOffOpen && agenda.length > 0;
@@ -234,7 +266,8 @@ export function EventAgendaSection({
           <h3 className={HEADING}>Agenda</h3>
           {agenda.length > 0 && checkOffOpen && checkable ? (
             <span className={LABEL}>
-              {done} of {agenda.length} done
+              {done} of {agenda.length - tabled} done
+              {tabled > 0 ? ` · ${tabled} tabled` : ""}
             </span>
           ) : null}
         </div>
@@ -244,40 +277,225 @@ export function EventAgendaSection({
           {AGENDA_CHECK_OFF_LOCKED_COPY}
         </p>
       ) : null}
-      {agenda.length > 0 ? (
-        <ol className="grid">
-          {agenda.map((item, index) => (
+      <AgendaPart
+        label="Agenda items"
+        rows={ownRows}
+        agenda={agenda}
+        canEdit={canEdit}
+        reshape={reshape}
+        showChecks={showChecks}
+        checkOffOpen={checkOffOpen}
+        canTable={showChecks && checkOffOpen}
+        locked={locked}
+        describedBy={waiting ? lockNoteId : undefined}
+        onChange={onChange}
+      />
+      {reshape && !full ? (
+        <AgendaAddField
+          label="Add an agenda item"
+          placeholder={ownRows.length === 0 ? "Add the first item" : "Add an item"}
+          value={draft}
+          onValueChange={setDraft}
+          disabled={locked}
+          onAdd={(text) => add(text, "agenda")}
+        />
+      ) : null}
+      {showNewBusiness ? (
+        <div role="group" aria-labelledby={`${lockNoteId}-nb`} className="grid gap-1 pt-2">
+          <h4 id={`${lockNoteId}-nb`} className={SUBHEADING}>
+            New business
+          </h4>
+          {newBusinessRows.length === 0 ? (
+            <p className={LABEL}>{AGENDA_NEW_BUSINESS_EMPTY_COPY}</p>
+          ) : null}
+          <AgendaPart
+            label="New business items"
+            rows={newBusinessRows}
+            agenda={agenda}
+            canEdit={canEdit}
+            reshape={canEdit}
+            showChecks={showChecks}
+            checkOffOpen={checkOffOpen}
+            canTable={showChecks && checkOffOpen}
+            locked={locked}
+            describedBy={waiting ? lockNoteId : undefined}
+            onChange={onChange}
+          />
+          {canEdit && !full ? (
+            <AgendaAddField
+              label="Add a New business item"
+              placeholder="Add an item"
+              value={newBusinessDraft}
+              onValueChange={setNewBusinessDraft}
+              disabled={locked}
+              onAdd={(text) => add(text, "new_business")}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {canEdit && full && (reshape || showNewBusiness) ? (
+        <p className={LABEL}>An agenda holds {EVENT_AGENDA_MAX} items.</p>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * One part of the agenda, its own items or New business, as an ordered
+ * outline: each row a sub-item one step in under its item. Rows drag only
+ * within their part.
+ */
+function AgendaPart({
+  label,
+  rows,
+  agenda,
+  canEdit,
+  reshape,
+  showChecks,
+  checkOffOpen,
+  canTable,
+  locked,
+  describedBy,
+  onChange,
+}: {
+  label: string;
+  rows: AgendaOutlineRow[];
+  agenda: EventAgendaItem[];
+  canEdit: boolean;
+  /** Add, move, nest and remove: the part is open to this editor. */
+  reshape: boolean;
+  showChecks: boolean;
+  checkOffOpen: boolean;
+  /** Mark tabled: the meeting has started and this member edits it. */
+  canTable: boolean;
+  locked: boolean;
+  describedBy?: string;
+  onChange: (update: (current: EventAgendaItem[]) => EventAgendaItem[]) => void;
+}) {
+  const [said, setSaid] = useState("");
+  const sortable = useSortableList({
+    count: rows.length,
+    disabled: locked || !reshape,
+    // By id, against the list as it stands when the update runs: a save
+    // or a suggestion may have landed since this one was drawn.
+    onMove: (from, to) => {
+      const moved = rows[from]?.item.id;
+      const onto = rows[to]?.item.id;
+      if (!moved || !onto) return;
+      onChange((current) => moveAgendaItem(current, moved, onto));
+    },
+  });
+  if (rows.length === 0) return null;
+
+  function nest(item: EventAgendaItem, inward: boolean) {
+    onChange((current) =>
+      inward
+        ? indentAgendaItem(current, item.id)
+        : outdentAgendaItem(current, item.id),
+    );
+    setSaid(
+      inward
+        ? `${item.text}, indented under the item above`
+        : `${item.text}, moved back out a level`,
+    );
+  }
+
+  return (
+    <>
+      <ol aria-label={label} className="grid">
+        {rows.map(({ item, depth, marker }, index) => {
+          const indentable = reshape && canIndentAgendaItem(agenda, item.id);
+          const outdentable = reshape && canOutdentAgendaItem(agenda, item.id);
+          const entries: RowMenuEntry[] = [
+            ...(indentable
+              ? [
+                  {
+                    type: "item" as const,
+                    key: "indent",
+                    label: "Indent",
+                    icon: IndentIncrease,
+                    disabled: locked,
+                    onSelect: () => nest(item, true),
+                  },
+                ]
+              : []),
+            ...(outdentable
+              ? [
+                  {
+                    type: "item" as const,
+                    key: "outdent",
+                    label: "Outdent",
+                    icon: IndentDecrease,
+                    disabled: locked,
+                    onSelect: () => nest(item, false),
+                  },
+                ]
+              : []),
+            ...(canTable
+              ? [
+                  {
+                    type: "item" as const,
+                    key: "table",
+                    label: item.tabled ? "Remove Tabled mark" : "Mark tabled",
+                    icon: CirclePause,
+                    disabled: locked,
+                    onSelect: () =>
+                      onChange((current) =>
+                        toggleAgendaTabled(current, item.id),
+                      ),
+                  },
+                ]
+              : []),
+            ...(reshape
+              ? [
+                  ...(indentable || outdentable || canTable
+                    ? [{ type: "separator" as const, key: "sep" }]
+                    : []),
+                  {
+                    type: "item" as const,
+                    key: "remove",
+                    label: "Remove",
+                    icon: Trash2,
+                    destructive: true,
+                    disabled: locked,
+                    onSelect: () =>
+                      onChange((current) => removeAgendaItem(current, item.id)),
+                  },
+                ]
+              : []),
+          ];
+          const row = (menuButton: ReactNode) => (
             <li
               key={item.id}
               ref={sortable.rowRef(index)}
               style={sortable.rowStyle(index)}
               className={cn(
                 "group flex min-h-control-list-row items-center gap-1.5 rounded-md bg-background pointer-coarse:min-h-11",
+                depth === 1 && "pl-6",
                 sortable.dragging === index &&
                   "bg-surface-1 shadow-lg ring-1 ring-border",
               )}
             >
               {reshape ? (
-                <button
-                  type="button"
-                  {...sortable.handleProps(index, item.text)}
-                  className={cn(
-                    "-ml-1 flex h-control-row w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity active:cursor-grabbing group-hover:opacity-100 focus-visible:opacity-100 disabled:cursor-default pointer-coarse:h-11 pointer-coarse:opacity-100",
-                    sortable.dragging === index && "opacity-100",
-                    FOCUS_RING_OFFSET,
-                  )}
-                >
-                  <GripVertical className="h-4 w-4" aria-hidden="true" />
-                </button>
+                <AgendaGrip
+                  handle={sortable.handleProps(index, item.text)}
+                  dragging={sortable.dragging === index}
+                  onIndent={indentable ? () => nest(item, true) : undefined}
+                  onOutdent={outdentable ? () => nest(item, false) : undefined}
+                />
               ) : null}
-              {showChecks ? (
+              {item.tabled ? (
+                <Badge variant="warning" className="shrink-0">
+                  Tabled
+                </Badge>
+              ) : showChecks ? (
                 <label className={dashboardCheckboxHitAreaClassName}>
                   <input
                     type="checkbox"
                     checked={item.done}
                     disabled={locked || !checkOffOpen}
                     aria-label={item.text}
-                    aria-describedby={waiting ? lockNoteId : undefined}
+                    aria-describedby={describedBy}
                     onChange={() =>
                       onChange((current) => toggleAgendaItem(current, item.id))
                     }
@@ -292,79 +510,142 @@ export function EventAgendaSection({
                   aria-hidden="true"
                   className="w-5 shrink-0 text-center text-sm tabular-nums text-muted-foreground"
                 >
-                  {index + 1}.
+                  {marker}.
                 </span>
               )}
               <span
                 className={cn(
                   "min-w-0 flex-1 break-words py-1.5 text-sm",
-                  item.done && "text-muted-foreground line-through",
+                  (item.done || item.tabled) && "text-muted-foreground",
+                  item.done && !item.tabled && "line-through",
                 )}
               >
-                {!showChecks && item.done ? (
+                {!showChecks && item.done && !item.tabled ? (
                   <span className="sr-only">Done: </span>
                 ) : null}
+                {item.tabled ? <span className="sr-only">Tabled: </span> : null}
                 {item.text}
                 {item.tabled_from ? (
                   <TabledFromLink from={item.tabled_from} />
                 ) : null}
               </span>
-              {reshape ? (
-                <IconButton
-                  label={`Remove "${item.text}"`}
-                  disabled={locked}
-                  className="shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
-                  onClick={() =>
-                    onChange((current) =>
-                      current.filter((entry) => entry.id !== item.id),
-                    )
-                  }
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </IconButton>
-              ) : null}
+              {menuButton}
             </li>
-          ))}
-        </ol>
-      ) : null}
+          );
+          return canEdit && entries.length > 0 ? (
+            <RowMenu
+              key={item.id}
+              entries={entries}
+              label={`More for "${item.text}"`}
+            >
+              {row}
+            </RowMenu>
+          ) : (
+            row(null)
+          );
+        })}
+      </ol>
       {reshape ? (
         <p aria-live="polite" className="sr-only">
-          {sortable.announcement}
+          {said || sortable.announcement}
         </p>
       ) : null}
-      {reshape && !full ? (
-        <form onSubmit={add} className="flex items-center gap-1.5">
-          <label htmlFor={inputId} className="sr-only">
-            Add an agenda item
-          </label>
-          <Plus
-            className="ml-0.5 h-4 w-4 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-          {/* Enter adds and keeps the caret here for the next one, as a
-              checklist in Notion or Reminders does: no Add button to aim
-              for between items. */}
-          <input
-            id={inputId}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            disabled={locked}
-            placeholder={
-              agenda.length === 0 ? "Add the first item" : "Add an item"
-            }
-            maxLength={EVENT_AGENDA_ITEM_MAX}
-            enterKeyHint="done"
-            className={cn(
-              "flex min-h-control-list-row w-full min-w-0 rounded-md bg-transparent px-2 text-sm caret-primary placeholder:text-muted hover:bg-card-hover focus:bg-surface-1 pointer-coarse:min-h-11",
-              FOCUS_RING,
-            )}
-          />
-        </form>
-      ) : null}
-      {reshape && full ? (
-        <p className={LABEL}>An agenda holds {EVENT_AGENDA_MAX} items.</p>
-      ) : null}
-    </section>
+    </>
+  );
+}
+
+/**
+ * A row's grip: drag it, or move it with the arrow keys (`useSortableList`).
+ * Tab indents and Shift-Tab outdents when the row can go that way, as an
+ * outline does; otherwise the keys move focus as usual.
+ */
+function AgendaGrip({
+  handle,
+  dragging,
+  onIndent,
+  onOutdent,
+}: {
+  handle: ReturnType<ReturnType<typeof useSortableList>["handleProps"]>;
+  dragging: boolean;
+  onIndent?: () => void;
+  onOutdent?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      {...handle}
+      onKeyDown={(event) => {
+        if (event.key === "Tab" && !event.shiftKey && onIndent) {
+          event.preventDefault();
+          onIndent();
+          return;
+        }
+        if (event.key === "Tab" && event.shiftKey && onOutdent) {
+          event.preventDefault();
+          onOutdent();
+          return;
+        }
+        handle.onKeyDown(event);
+      }}
+      className={cn(
+        "-ml-1 flex h-control-row w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity active:cursor-grabbing group-hover:opacity-100 focus-visible:opacity-100 disabled:cursor-default pointer-coarse:h-11 pointer-coarse:opacity-100",
+        dragging && "opacity-100",
+        FOCUS_RING_OFFSET,
+      )}
+    >
+      <GripVertical className="h-4 w-4" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** The field under a part of the agenda that adds an item on Enter. */
+function AgendaAddField({
+  label,
+  placeholder,
+  value,
+  onValueChange,
+  disabled,
+  onAdd,
+}: {
+  label: string;
+  placeholder: string;
+  value: string;
+  onValueChange: (value: string) => void;
+  disabled: boolean;
+  /** Adds the line; false when it wasn't taken, so the field keeps it. */
+  onAdd: (text: string) => boolean;
+}) {
+  const inputId = useId();
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (onAdd(value)) onValueChange("");
+  }
+  return (
+    <form onSubmit={submit} className="flex items-center gap-1.5">
+      <label htmlFor={inputId} className="sr-only">
+        {label}
+      </label>
+      <Plus
+        className="ml-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
+      {/* Enter adds and keeps the caret here for the next one, as a
+          checklist in Notion or Reminders does: no Add button to aim
+          for between items. */}
+      <input
+        id={inputId}
+        value={value}
+        onChange={(event) => onValueChange(event.target.value)}
+        disabled={disabled}
+        placeholder={placeholder}
+        maxLength={EVENT_AGENDA_ITEM_MAX}
+        enterKeyHint="done"
+        className={cn(
+          "flex min-h-control-list-row w-full min-w-0 rounded-md bg-transparent px-2 text-sm caret-primary placeholder:text-muted hover:bg-card-hover focus:bg-surface-1 pointer-coarse:min-h-11",
+          FOCUS_RING,
+        )}
+      />
+    </form>
   );
 }
 

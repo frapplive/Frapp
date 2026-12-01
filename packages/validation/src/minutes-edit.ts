@@ -255,6 +255,11 @@ export const MINUTES_EDITOR_COPY = {
     add: "Table an item",
     fromAgenda: "From the agenda:",
     tableItem: (text: string) => `Table ${text}`,
+    /**
+     * Under a row the agenda's Tabled mark keeps (#6478), which has no
+     * Remove: un-marking it on the agenda is how it comes off.
+     */
+    markedOnAgenda: "Marked tabled on the agenda",
   },
   date: {
     pick: "Pick a day",
