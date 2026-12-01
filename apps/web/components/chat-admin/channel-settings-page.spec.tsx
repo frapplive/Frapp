@@ -39,7 +39,18 @@ const {
   toast,
   router,
   search,
+  albumRow,
 } = vi.hoisted(() => ({
+  albumRow: {
+    current: {
+      shown: true,
+      following: false,
+      open: true,
+      album: null as { id: string; title: string } | null,
+      busy: false,
+    },
+    set: vi.fn<(next: boolean) => Promise<unknown>>(),
+  },
   router: { push: vi.fn(), replace: vi.fn(), close: vi.fn() },
   search: { current: new URLSearchParams() },
   toast: vi.fn(),
@@ -100,6 +111,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       isPending: false,
     }),
     useUnpinMessage: () => ({ mutateAsync: mockUnpin, isPending: false }),
+    useChannelAlbumRow: () => ({ ...albumRow.current, set: albumRow.set }),
   };
 });
 
@@ -239,6 +251,14 @@ beforeEach(() => {
   reads.pins = settled([]);
   reads.accessOptions = settled(ACCESS_OPTIONS);
   reads.reports = settled([]);
+  albumRow.current = {
+    shown: true,
+    following: false,
+    open: true,
+    album: null,
+    busy: false,
+  };
+  albumRow.set.mockResolvedValue(null);
 });
 
 describe("ChannelSettingsPage — the page", () => {
@@ -747,6 +767,55 @@ describe("ChannelSettingsPage — rows that save on their own", () => {
 
 // #3722: who can see and post, two lists, and a channel follows its category
 // until changed.
+describe("ChannelSettingsPage — Photos (#6438)", () => {
+  it("keeps a photo album the moment its switch flips, without saving the channel", async () => {
+    const spy = saveSpy();
+    render(page("ch-1"));
+
+    const toggle = screen.getByRole("switch", { name: "Keep a photo album" });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+
+    await waitFor(() => expect(albumRow.set).toHaveBeenCalledWith(true));
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("names the album while it's on", () => {
+    albumRow.current = {
+      ...albumRow.current,
+      following: true,
+      album: { id: "al-1", title: "general" },
+    };
+    render(page("ch-1"));
+    expect(
+      screen.getByRole("switch", { name: "Keep a photo album" }),
+    ).toBeChecked();
+    expect(
+      screen.getByText("Photos posted here go to “general”."),
+    ).toBeInTheDocument();
+  });
+
+  it("says why the album couldn't change", async () => {
+    albumRow.set.mockResolvedValue(new Error("boom"));
+    render(page("ch-1"));
+    fireEvent.click(screen.getByRole("switch", { name: "Keep a photo album" }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ variant: "destructive" }),
+      ),
+    );
+  });
+
+  it("offers no album for a channel the whole chapter can't see", () => {
+    albumRow.current = { ...albumRow.current, shown: false, open: false };
+    render(page("ch-1"));
+    expect(
+      screen.queryByRole("switch", { name: "Keep a photo album" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(CHANNEL_SETTINGS_COPY.photos)).toBeNull();
+  });
+});
+
 describe("ChannelSettingsPage — access", () => {
   it("says who can see and post in rows that open their own pages", () => {
     render(page("ch-3"));

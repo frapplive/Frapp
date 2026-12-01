@@ -32,6 +32,10 @@ export const CHANNEL_SETTINGS_COPY = {
   leaveOutOfActivity: "Leave out of Activity",
   leaveOutOfActivityLine: "Its sign-up links stay off Activity.",
   defaultsFootnote: "A member's own notification level always wins.",
+  /** A channel's album (#6438): its group and its switch. */
+  photos: "Photos",
+  keepPhotoAlbum: "Keep a photo album",
+  photoAlbumFailed: "Couldn't change the photo album.",
   moderation: "Moderation",
   pinnedMessages: "Pinned messages",
   reports: "Reports",
@@ -61,6 +65,23 @@ export function channelAccessFootnote(
 /** The row that puts a channel back on its category's answers. */
 export function matchCategoryLabel(categoryName: string): string {
   return `Match ${categoryName}`;
+}
+
+/**
+ * The muted line under "Keep a photo album" (#6438): which album the photos
+ * go to while it's on, or why nothing is added while the channel is closed.
+ * Off says nothing, since the label already does (rulebook § 4).
+ */
+export function channelAlbumLine(state: {
+  following: boolean;
+  open: boolean;
+  albumTitle: string | null;
+}): string | null {
+  if (!state.following) return null;
+  if (!state.open) return "Paused while not everyone can see this channel.";
+  return state.albumTitle
+    ? `Photos posted here go to “${state.albumTitle}”.`
+    : null;
 }
 
 /** A channel's pinned messages as a row's value. */

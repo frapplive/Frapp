@@ -22,6 +22,7 @@ import {
   resolveAuthorLabel,
   useCategories,
   useChannelAccessOptions,
+  useChannelAlbumRow,
   useChannels,
   useChatReports,
   useMemberDisplayNames,
@@ -46,6 +47,7 @@ import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   CHANNEL_SETTINGS_COPY as copy,
   channelAccessFootnote,
+  channelAlbumLine,
   CHAT_REPORT_QUEUE_PERMISSIONS,
   matchCategoryLabel,
   openReportsValue,
@@ -294,6 +296,7 @@ function ChannelSettings({
   );
   const openReports = useChatReports("open", channel.id, canReviewReports);
   const pins = usePinnedMessages(channel.id);
+  const albumRow = useChannelAlbumRow(channel.id);
 
   const category = categories.find((c) => c.id === channel.category_id) ?? null;
   const takesLists = takesAccessLists(channel);
@@ -757,6 +760,32 @@ function ChannelSettings({
           }
         />
       </SettingsGroup>
+
+      {albumRow.shown ? (
+        <SettingsGroup heading={copy.photos}>
+          <SettingsRow
+            label={copy.keepPhotoAlbum}
+            description={
+              channelAlbumLine({
+                following: albumRow.following,
+                open: albumRow.open,
+                albumTitle: albumRow.album?.title ?? null,
+              }) ?? undefined
+            }
+            checked={albumRow.following}
+            disabled={albumRow.busy}
+            onCheckedChange={(next) =>
+              void albumRow.set(next).then((error) => {
+                if (!error) return;
+                toast({
+                  variant: "destructive",
+                  description: getErrorMessage(error, copy.photoAlbumFailed),
+                });
+              })
+            }
+          />
+        </SettingsGroup>
+      ) : null}
 
       <SettingsGroup heading={copy.moderation}>
         <SettingsRow

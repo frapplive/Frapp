@@ -771,6 +771,7 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | `discord-import-started` | The import is started; a restart counts again                                                                                                                                                                                         | `has_cutoff`                           |
 | `album-created`          | A member makes a photo album ([`photos.md`](photos.md)). The title is never sent                                                                                                                                                      | —                                      |
 | `album-photos-added`     | Photos are added to an album, counted from the request: uploads and photos pulled from a channel                                                                                                                                      | `upload_count`, `chat_count`           |
+| `channel-album-set`      | A channel's "Keep a photo album" is turned on or off ([`photos.md`](photos.md) § A channel's album)                                                                                                                                   | `following`                            |
 
 **Documents (`documents`) and backwork (`backwork`)**
 

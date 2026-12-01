@@ -20,6 +20,18 @@ Comparables: GroupMe's albums (a group's shared albums, each a title and a cover
 - **The cover** is the first photo added until the creator or an officer picks another. A picked cover that stops showing (its message was deleted, or its channel closed) falls back to the first photo.
 - **Order:** albums newest first; an album's photos in the order they were added, uploads of one add before its channel picks.
 
+### A channel's album
+
+Asked for by Shawn (`shawnatomklein-eng`) on 2026-11-30 ([#6438](https://github.com/frapplive/Frapp/issues/6438)): "in the channel settings, there is an option … create a photo album from this channel. So any pictures that are put in channel … get automatically added to a photo album." Comparables: Google Photos' live albums (an album that fills itself from a rule), GroupMe's channel gallery, and the media tab of a WhatsApp or Slack channel.
+
+- **Keep a photo album** is a switch in a channel's settings, in its own **Photos** group between Defaults and Moderation, the same on web and the phone. Whoever may manage the channel (`channels:manage`) turns it on or off; like every settings row, it saves the moment it flips.
+- **On** links one album to the channel, titled with the channel's name and credited to the officer who turned it on, and adds the channel's photos once (the newest, up to the album's 500). From then on every photo posted in the channel joins the album as it is posted, credited to its sender. The row's line names the album: "Photos posted here go to “flicks”."
+- **Off** stops adding. The album and every photo in it stay. Turning it on again picks the same album back up (renamed or not) and adds what was posted in between.
+- **Open channels only, for now.** The switch is offered only on a channel the whole chapter can read, the same rule as "From a channel" above, so the album's readers are exactly the channel's readers. A channel that closes after it was linked adds nothing more and its photos stop showing in albums, as any pulled photo does; its row stays so an officer can turn it off, and reads "Paused while not everyone can see this channel." A private channel's album, whose readers would follow the channel's members, waits on Paul's decision ([#6439](https://github.com/frapplive/Frapp/issues/6439)).
+- **It is an ordinary album otherwise:** it is listed on Photos with the rest, any member adds to it, and its creator or an officer renames it, changes its cover, removes photos or deletes it. A photo removed by hand stays out while the switch stays on; turning it off and on again adds the channel's photos again. Deleting a message in chat takes its photos out, as above. Deleting the album turns the switch off; turning it on again makes a new one. Deleting the channel unlinks it, and its photos leave with their messages.
+- **A full album stops taking photos.** At 500 the album takes no more photos from the channel. The message still sends.
+- Not yet: offering "Make an album from these" after a burst of photos, the rest of #6438.
+
 ### Limits
 
 `@repo/validation` (`photo-albums.ts`) owns them; the API enforces them.
@@ -57,6 +69,8 @@ All under `/v1/albums`, chapter-scoped by `ChapterGuard`, each needing `members:
 | `POST /albums/:id/photos` | Add `uploads` (the paths the tickets gave) and `chat_attachment_ids`; any member |
 | `DELETE /albums/:id/photos/:photoId` | Remove a photo; creator or `albums:manage` |
 | `GET /albums/channels` | The channels photos can be pulled from |
+| `GET /albums/channels/:channelId/album` | A channel's album switch: `open` (whether the whole chapter reads it), `following`, and its `album` (id and title) or `null` |
+| `PUT /albums/channels/:channelId/album` | Turn it on or off (`following`); `channels:manage`. On is 403 for a channel not open to the whole chapter |
 | `GET /albums/channels/:channelId/photos?before=` | A page of one such channel's photos, newest first, after the cursor the previous page returned (time and id, since one message's photos share a time); 403 for a channel not open to the whole chapter |
 
 - **Signed URLs, not public files.** Uploads live in the private `photos` bucket under `chapters/{chapter}/photos/{upload}/`, with the smaller copy at `preview/preview.jpg` beside each, as chat's photos keep theirs. Every read returns short-lived (one hour) signed URLs that force a download when opened directly, as chat's do; an image element draws them. The bucket accepts only the four image types and the 25 MB cap, which is what holds on the upload itself.
@@ -64,4 +78,5 @@ All under `/v1/albums`, chapter-scoped by `ChapterGuard`, each needing `members:
 - **A pull is checked before it is kept:** the attachment must be a photo in this chapter whose message stands, in a channel open to the whole chapter (`isOpenToWholeChapter` in `apps/api/src/domain/utils/channel-access.ts`).
 - **What a member sees is decided in the database**, on every read: `visible_photo_album_photos`, `photo_album_summaries` and `channel_photo_attachments` (migration `20261129223009_photo_albums.sql`) apply the open-channel, deleted-message and blocked-author rules, so a channel closed after its photos were pulled stops showing them without any write.
 - **Row-level security** is on for both tables with no policies, like the rest of the schema ([`docs/guides/database.md` § 5](../../docs/guides/database.md#5-rls-and-security)): a member's own token reads nothing, and the API reads on the service role after its membership check.
-- Feature events: `album-created` and `album-photos-added` ([`observability.md`](observability.md)).
+- **A channel's album is kept in the database:** `photo_albums.channel_id` and `follows_channel`, the trigger `trg_chat_attachments_follow_album` on every chat attachment insert (a send, an edit that adds a photo, a Discord import), and `set_channel_photo_album`, which links and catches up in one call (migration `20261201002337_channel_photo_albums.sql`). The trigger and the function apply the open-channel rule themselves.
+- Feature events: `album-created`, `album-photos-added` and `channel-album-set` ([`observability.md`](observability.md)).

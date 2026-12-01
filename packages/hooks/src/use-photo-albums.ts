@@ -20,6 +20,8 @@ export type AlbumPhoto = components["schemas"]["AlbumPhotoDto"];
 export type AlbumPhotoImage = components["schemas"]["AlbumPhotoImageDto"];
 /** A channel the whole chapter can read, which photos can be pulled from. */
 export type AlbumSourceChannel = components["schemas"]["AlbumSourceChannelDto"];
+/** A channel's "Keep a photo album" switch and its album (#6438). */
+export type ChannelAlbum = components["schemas"]["ChannelAlbumDto"];
 /** One photo posted in a channel. */
 export type ChannelPhoto = components["schemas"]["ChannelPhotoDto"];
 /** A signed upload URL for one photo, and one for its smaller copy. */
@@ -36,6 +38,8 @@ const channelsKey = (chapterId: string) =>
   ["photo-albums", chapterId, "channels"] as const;
 const channelPhotosKey = (chapterId: string, channelId: string) =>
   ["photo-albums", chapterId, "channel-photos", channelId] as const;
+const channelAlbumKey = (chapterId: string, channelId: string) =>
+  ["photo-albums", chapterId, "channel-album", channelId] as const;
 
 /** The chapter's albums, newest first. Any member reads them. */
 export function usePhotoAlbums(options?: { enabled?: boolean }) {
@@ -122,6 +126,93 @@ export function useChannelPhotos(
     staleTime: 60_000,
     enabled: (options?.enabled ?? true) && !!chapterId && !!channelId,
   });
+}
+
+/**
+ * A channel's "Keep a photo album" switch (#6438): whether the channel can
+ * keep one (the whole chapter reads it), whether it does, and the album.
+ */
+export function useChannelAlbum(
+  channelId: string | null | undefined,
+  options?: { enabled?: boolean },
+) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    queryKey: channelAlbumKey(chapterId ?? "", channelId ?? ""),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET(
+        "/v1/albums/channels/{channelId}/album",
+        { params: { path: { channelId: channelId! } }, signal },
+      );
+      if (error) throw error;
+      return data;
+    },
+    enabled: (options?.enabled ?? true) && !!chapterId && !!channelId,
+  });
+}
+
+/**
+ * Turns a channel's album on or off (`channels:manage`). On makes the album
+ * the first time and adds the channel's photos, so the album list re-reads.
+ */
+export function useSetChannelAlbum() {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  const refresh = useRefreshAlbums();
+  return useMutation({
+    mutationFn: async (input: { channelId: string; following: boolean }) => {
+      const { data, error } = await client.PUT(
+        "/v1/albums/channels/{channelId}/album",
+        {
+          params: { path: { channelId: input.channelId } },
+          body: { following: input.following },
+        },
+      );
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: async (data, input) => {
+      queryClient.setQueryData(
+        channelAlbumKey(chapterId ?? "", input.channelId),
+        data,
+      );
+      await refresh(data.album?.id);
+    },
+  });
+}
+
+/**
+ * The channel settings row for "Keep a photo album" (#6438), the same on web
+ * and the phone. `shown` is false until the switch is read, and for a channel
+ * the whole chapter can't see unless it already keeps an album (so an officer
+ * can still turn that one off). While a change is in flight the switch shows
+ * where it is going. `set` resolves to the error, or null; each app reports
+ * it its own way.
+ */
+export function useChannelAlbumRow(channelId: string) {
+  const query = useChannelAlbum(channelId);
+  const mutation = useSetChannelAlbum();
+  const data = query.data;
+  const following = mutation.isPending
+    ? mutation.variables.following
+    : data?.following === true;
+  return {
+    shown: !!data && (data.open || data.following),
+    following,
+    open: data?.open === true,
+    album: data?.album ?? null,
+    busy: mutation.isPending,
+    set: async (next: boolean): Promise<unknown> => {
+      try {
+        await mutation.mutateAsync({ channelId, following: next });
+        return null;
+      } catch (error) {
+        return error;
+      }
+    },
+  };
 }
 
 /** Re-read the album list and, when given, one album. */
