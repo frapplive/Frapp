@@ -179,8 +179,9 @@ Rules:
 The styling and route rules in this section (`lib/theme.tsx`, the token factories, the `spec/ui/mobile/`
 docs, the frozen files) describe the legacy phone UI (bug fixes only). A screen in the new tree takes
 its tokens from the new tree's own theme, in
-[`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives),
-and may not import `lib/theme` or `lib/navigation-theme` ([§ The fence](../../../spec/ui/cutover.md#the-fence)).
+[`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives).
+What it may import, and what the gates catch, is
+[`spec/ui/cutover.md` § The fence](../../../spec/ui/cutover.md#the-fence), stated there only.
 The provider chain, the Expo Go run path and what ships under `app/` hold for both trees.
 
 Read [`spec/ui/mobile/README.md`](../../../spec/ui/mobile/README.md) and its siblings (`screens.md`,
