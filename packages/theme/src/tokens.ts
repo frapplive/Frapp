@@ -106,7 +106,7 @@ export type ColorToken = keyof typeof color;
  * run through the accent engine (`@repo/chapter-theme`, pinned by
  * `tokens.spec.ts`), which is what a chapter with no colour of its own gets.
  * A chapter's own palette replaces them at runtime, by the same role names
- * (`chapterAccentVars` on web; the phone's provider follows in #6446).
+ * (`chapterAccentVars` on web; `useAccent()` from the phone's provider).
  *
  * The chapter's colour marks only what is selected, on, or a link, plus the
  * chapter's mark (Paul, 2026-11-27 and 11-28).
@@ -175,9 +175,10 @@ export const faceTint = [
  *
  * The same recipe the phone has measured since 2026-11-05: a dark fill thin
  * enough to show colour through, a blur under it, a 1px light edge and a
- * sheen fading down from the top. Where nothing can blur (Reduce
- * Transparency, Android until #3545 measures it) the fill is near solid, so
- * a label never sits on raw content.
+ * sheen fading down from the top. Where nothing can blur (Android until
+ * #3545 measures it) the fill is near solid, so a label never sits on raw
+ * content; under Reduce Transparency the phone draws an opaque `float`
+ * surface instead.
  */
 export const glass = {
   fill: "rgba(21, 20, 25, 0.56)",
