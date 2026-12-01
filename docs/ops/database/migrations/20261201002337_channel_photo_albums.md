@@ -31,7 +31,6 @@ drop trigger if exists trg_chat_attachments_follow_album on public.chat_message_
 drop function if exists public.add_posted_photo_to_channel_album();
 drop function if exists public.set_channel_photo_album(uuid, uuid, boolean, text, uuid);
 -- Only if channel albums are pulled entirely:
--- alter table public.photo_albums drop constraint if exists photo_albums_follows_needs_channel;
 -- drop index if exists public.photo_albums_channel_key;
 -- alter table public.photo_albums drop column if exists follows_channel, drop column if exists channel_id;
 ```

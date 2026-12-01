@@ -296,7 +296,7 @@ function ChannelSettings({
   );
   const openReports = useChatReports("open", channel.id, canReviewReports);
   const pins = usePinnedMessages(channel.id);
-  const albumRow = useChannelAlbumRow(channel.id);
+  const albumRow = useChannelAlbumRow(channel.id, channel.who_can_see);
 
   const category = categories.find((c) => c.id === channel.category_id) ?? null;
   const takesLists = takesAccessLists(channel);

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -38,8 +39,16 @@ const channelsKey = (chapterId: string) =>
   ["photo-albums", chapterId, "channels"] as const;
 const channelPhotosKey = (chapterId: string, channelId: string) =>
   ["photo-albums", chapterId, "channel-photos", channelId] as const;
-const channelAlbumKey = (chapterId: string, channelId: string) =>
-  ["photo-albums", chapterId, "channel-album", channelId] as const;
+/** Every channel's album switch; a key per channel follows under it. */
+const channelAlbumsKey = (chapterId: string) =>
+  ["photo-albums", chapterId, "channel-album"] as const;
+/**
+ * One channel's album switch. `access` is the channel's who-can-see answer
+ * as the settings page holds it, so a change to it (which decides whether
+ * the channel can keep an album) reads the switch again.
+ */
+const channelAlbumKey = (chapterId: string, channelId: string, access = "") =>
+  [...channelAlbumsKey(chapterId), channelId, access] as const;
 
 /** The chapter's albums, newest first. Any member reads them. */
 export function usePhotoAlbums(options?: { enabled?: boolean }) {
@@ -134,12 +143,16 @@ export function useChannelPhotos(
  */
 export function useChannelAlbum(
   channelId: string | null | undefined,
-  options?: { enabled?: boolean },
+  options?: { enabled?: boolean; access?: string },
 ) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: channelAlbumKey(chapterId ?? "", channelId ?? ""),
+    queryKey: channelAlbumKey(
+      chapterId ?? "",
+      channelId ?? "",
+      options?.access ?? "",
+    ),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET(
         "/v1/albums/channels/{channelId}/album",
@@ -148,6 +161,8 @@ export function useChannelAlbum(
       if (error) throw error;
       return data;
     },
+    // Keep the row while a changed access answer reads it again.
+    placeholderData: keepPreviousData,
     enabled: (options?.enabled ?? true) && !!chapterId && !!channelId,
   });
 }
@@ -174,8 +189,10 @@ export function useSetChannelAlbum() {
       return data;
     },
     onSuccess: async (data, input) => {
-      queryClient.setQueryData(
-        channelAlbumKey(chapterId ?? "", input.channelId),
+      queryClient.setQueriesData(
+        {
+          queryKey: [...channelAlbumsKey(chapterId ?? ""), input.channelId],
+        },
         data,
       );
       await refresh(data.album?.id);
@@ -183,26 +200,52 @@ export function useSetChannelAlbum() {
   });
 }
 
-/**
- * The channel settings row for "Keep a photo album" (#6438), the same on web
- * and the phone. `shown` is false until the switch is read, and for a channel
- * the whole chapter can't see unless it already keeps an album (so an officer
- * can still turn that one off). While a change is in flight the switch shows
- * where it is going. `set` resolves to the error, or null; each app reports
- * it its own way.
- */
-export function useChannelAlbumRow(channelId: string) {
-  const query = useChannelAlbum(channelId);
-  const mutation = useSetChannelAlbum();
-  const data = query.data;
-  const following = mutation.isPending
-    ? mutation.variables.following
-    : data?.following === true;
+/** What the "Keep a photo album" row draws (#6438). */
+export interface ChannelAlbumRowState {
+  /**
+   * False until the switch is read, and for a channel the whole chapter
+   * can't see unless it already keeps an album, so an officer can still
+   * turn that one off.
+   */
+  shown: boolean;
+  /** Where the switch is, or where it is going while a change is in flight. */
+  following: boolean;
+  open: boolean;
+  album: { id: string; title: string } | null;
+}
+
+/** The row's state from the read and any change in flight. Pure, for both apps. */
+export function channelAlbumRowState(
+  data: ChannelAlbum | undefined,
+  pending: { following: boolean } | null,
+): ChannelAlbumRowState {
   return {
     shown: !!data && (data.open || data.following),
-    following,
+    following: pending ? pending.following : data?.following === true,
     open: data?.open === true,
     album: data?.album ?? null,
+  };
+}
+
+/**
+ * The channel settings row for "Keep a photo album" (#6438), the same on web
+ * and the phone. `whoCanSee` is the channel's who-can-see answer as the page
+ * holds it, so the row reads again when it changes. `set` resolves to the
+ * error, or null; each app reports it its own way.
+ */
+export function useChannelAlbumRow(
+  channelId: string,
+  whoCanSee?: readonly string[] | null,
+) {
+  const query = useChannelAlbum(channelId, {
+    access: JSON.stringify(whoCanSee ?? null),
+  });
+  const mutation = useSetChannelAlbum();
+  return {
+    ...channelAlbumRowState(
+      query.data,
+      mutation.isPending ? mutation.variables : null,
+    ),
     busy: mutation.isPending,
     set: async (next: boolean): Promise<unknown> => {
       try {
@@ -223,6 +266,10 @@ function useRefreshAlbums() {
     Promise.all([
       queryClient.invalidateQueries({
         queryKey: photoAlbumKeys.lists(chapterId ?? ""),
+      }),
+      // A renamed or deleted album changes what a channel's settings row says.
+      queryClient.invalidateQueries({
+        queryKey: channelAlbumsKey(chapterId ?? ""),
       }),
       albumId
         ? queryClient.invalidateQueries({

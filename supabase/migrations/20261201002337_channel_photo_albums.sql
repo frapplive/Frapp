@@ -22,24 +22,17 @@
 --
 -- `channel_id` is the channel the album was made for, kept while the switch
 -- is off so turning it back on reuses the album instead of making a second.
--- `follows_channel` is the switch. A deleted channel unlinks (set null), and
--- its pulled photos leave through the attachment cascade anyway.
+-- `follows_channel` is the switch, read only together with `channel_id`: a
+-- deleted channel unlinks (set null) and leaves the flag as it was, which
+-- matches nothing, so no check ties the two (one would make deleting a
+-- followed channel fail). Its pulled photos leave through the attachment
+-- cascade anyway.
 
 alter table public.photo_albums
   add column if not exists channel_id uuid
     references public.chat_channels(id) on delete set null,
   add column if not exists follows_channel boolean not null default false;
 
-do $$
-begin
-  if not exists (
-    select 1 from pg_constraint where conname = 'photo_albums_follows_needs_channel'
-  ) then
-    alter table public.photo_albums
-      add constraint photo_albums_follows_needs_channel
-        check (not follows_channel or channel_id is not null);
-  end if;
-end $$;
 
 -- One album per channel: the trigger's lookup, and what keeps a double click
 -- on the switch from making two.
@@ -57,7 +50,7 @@ comment on column public.photo_albums.follows_channel is
 -- ---------------------------------------------------------------------------
 --
 -- A trigger, not the API's send path, so every way an image reaches a channel
--- (a send, an edit that adds one, a Discord import) is covered by one rule.
+-- (a send, a Discord import) is covered by one rule.
 -- The album's cap (ALBUM_PHOTOS_MAX in @repo/validation, 500) holds here too:
 -- a full album stops taking new photos rather than failing the send. The
 -- photo is credited to its sender.
@@ -117,7 +110,9 @@ create trigger trg_chat_attachments_follow_album
 -- One call, so linking and the one-time catch-up land together. On: reuse
 -- the channel's album or make one titled `p_title`, set it following, and add
 -- the channel's standing photos it doesn't hold yet, newest first up to the
--- cap, each dated when it was posted so the album reads in chat's order. Off:
+-- cap, each dated when it was posted so the album reads in chat's order. On
+-- while it is already on changes nothing, so a repeated or stale request
+-- never brings back a photo someone removed by hand. Off:
 -- clear the switch and leave everything else. Returns the album's id, or null
 -- when turning off a channel that never had one.
 --
@@ -139,6 +134,7 @@ set search_path = public, pg_temp
 as $$
 declare
   v_album_id uuid;
+  v_already boolean;
   v_held integer;
 begin
   if not p_follow then
@@ -162,11 +158,28 @@ begin
       using errcode = '42501';
   end if;
 
+  select id, follows_channel into v_album_id, v_already
+    from public.photo_albums
+   where chapter_id = p_chapter_id
+     and channel_id = p_channel_id
+   for update;
+  if v_already then
+    return v_album_id;
+  end if;
+
   insert into public.photo_albums (chapter_id, title, created_by, channel_id, follows_channel)
   values (p_chapter_id, p_title, p_user_id, p_channel_id, true)
   on conflict (channel_id) where channel_id is not null
   do update set follows_channel = true
+   where not public.photo_albums.follows_channel
   returning id into v_album_id;
+  -- A racing call turned it on first and did the catch-up.
+  if v_album_id is null then
+    select id into v_album_id
+      from public.photo_albums
+     where channel_id = p_channel_id;
+    return v_album_id;
+  end if;
 
   select count(*) into v_held
     from public.photo_album_photos

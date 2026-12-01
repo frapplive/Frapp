@@ -90,10 +90,11 @@ const CHANNEL_ALBUM_CLOSED =
 /** A channel album's first title: the channel's name, within an album title's length. */
 export function channelAlbumTitle(channelName: string): string {
   const name = channelName.trim();
-  return (name.length > 0 ? name : 'Channel photos').slice(
-    0,
-    ALBUM_TITLE_MAX_LENGTH,
-  );
+  // By code point, as the database's char_length counts, so an emoji at the
+  // cut is kept whole or left out, never split into a lone surrogate.
+  return Array.from(name.length > 0 ? name : 'Channel photos')
+    .slice(0, ALBUM_TITLE_MAX_LENGTH)
+    .join('');
 }
 
 /** The folder a chapter's album uploads are minted under. */

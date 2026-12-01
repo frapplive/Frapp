@@ -231,7 +231,7 @@ function ChannelSettings({
     [accessOptionsQuery.data],
   );
   const pins = usePinnedMessages(channel.id);
-  const albumRow = useChannelAlbumRow(channel.id);
+  const albumRow = useChannelAlbumRow(channel.id, channel.who_can_see);
   const { nameFor } = useMemberDisplayNames();
 
   const category = categories.find((c) => c.id === channel.category_id) ?? null;

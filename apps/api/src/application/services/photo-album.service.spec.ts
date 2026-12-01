@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   BadRequestException,
   ForbiddenException,
@@ -698,6 +700,22 @@ describe('PhotoAlbumService (#6263)', () => {
   });
 
   describe("a channel's album (#6438)", () => {
+    it("caps the channel album in the database at the album's own cap", () => {
+      // The trigger and set_channel_photo_album copy ALBUM_PHOTOS_MAX as a
+      // literal; a change to the constant has to move them too.
+      const sql = readFileSync(
+        join(
+          __dirname,
+          '../../../../../supabase/migrations/20261201002337_channel_photo_albums.sql',
+        ),
+        'utf8',
+      );
+      const caps = [...sql.matchAll(/(?:< |greatest\()(\d+)/g)].map((m) =>
+        Number(m[1]),
+      );
+      expect(caps).toEqual([ALBUM_PHOTOS_MAX, ALBUM_PHOTOS_MAX]);
+    });
+
     const CHANNEL = 'chan-1';
 
     it('reads the switch: off with no album, then on with its album', async () => {
@@ -784,6 +802,11 @@ describe('PhotoAlbumService (#6263)', () => {
       expect(channelAlbumTitle('  flicks ')).toBe('flicks');
       expect(channelAlbumTitle('x'.repeat(120))).toHaveLength(80);
       expect(channelAlbumTitle('   ')).toBe('Channel photos');
+      // An emoji straddling the cut is kept whole or left out, never split.
+      const title = channelAlbumTitle(`${'x'.repeat(79)}📸📸`);
+      expect(Array.from(title)).toHaveLength(80);
+      expect(title.endsWith('📸')).toBe(true);
+      expect(title).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
     });
   });
 });

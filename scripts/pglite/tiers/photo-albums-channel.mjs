@@ -12,6 +12,9 @@ import { db, miss } from "../harness.mjs";
 //     a file that isn't an image doesn't;
 //   - a message deleted in chat takes its photo out (#6263's trigger);
 //   - off stops adding and keeps the album; on again reuses it and catches up;
+//   - on while already on changes nothing, so a removed photo stays out;
+//   - a full album (500) takes no more, and the photo still posts;
+//   - deleting a followed channel succeeds and leaves its album unlinked;
 //   - a closed channel can't be linked (42501) and its trigger adds nothing.
 //
 // Everything runs inside one transaction and is rolled back.
@@ -24,6 +27,8 @@ console.log(
   const U1 = id(2);
   const OPEN = id(3);
   const GATED = id(4);
+  const CAP = id(5);
+  const M6 = id(16);
   const [M1, M2, M3, M4, M5] = [id(11), id(12), id(13), id(14), id(15)];
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
@@ -163,6 +168,62 @@ console.log(
         JSON.stringify(await held(album)) ===
           JSON.stringify(["old.jpg", "off.jpg"]),
       { again, albums, held: await held(album) },
+    );
+
+    // A photo removed by hand, then a repeated or stale "on": nothing returns.
+    await db.exec(`
+      delete from photo_album_photos p using chat_message_attachments a
+       where p.chat_attachment_id = a.id and a.storage_path = 'old.jpg';
+    `);
+    const repeat = await setAlbum(OPEN, true);
+    check(
+      "on while already on changes nothing: a photo removed by hand stays out",
+      repeat === album &&
+        JSON.stringify(await held(album)) === JSON.stringify(["off.jpg"]),
+      { repeat, held: await held(album) },
+    );
+
+    // The cap (ALBUM_PHOTOS_MAX, 500): a full album takes no more, and the
+    // photo still posts.
+    await db.exec(`
+      insert into chat_channels (id, chapter_id, name, type, member_ids) values
+        ('${CAP}', '${CH}', 'busy', 'PUBLIC', '{}'::uuid[]);
+      insert into chat_messages (id, channel_id, sender_id, content, kind) values
+        ('${M6}', '${CAP}', '${U1}', 'one more', 'text');
+    `);
+    const capAlbum = await setAlbum(CAP, true, "busy");
+    await db.exec(`
+      insert into photo_album_photos (album_id, chapter_id, storage_path)
+      select '${capAlbum}', '${CH}', 'chapters/${CH}/photos/' || g || '/a.jpg'
+        from generate_series(1, 500) g;
+    `);
+    await attach(M6, CAP, "over.jpg");
+    const capCount = (
+      await db.query(
+        `select count(*)::int as n from photo_album_photos where album_id = $1`,
+        [capAlbum],
+      )
+    ).rows[0].n;
+    const posted = (
+      await db.query(
+        `select count(*)::int as n from chat_message_attachments where storage_path = 'over.jpg'`,
+      )
+    ).rows[0].n;
+    check(
+      "a full album (500) takes no more from its channel, and the photo still posts",
+      capCount === 500 && posted === 1,
+      { capCount, posted },
+    );
+
+    // Deleting a channel whose switch is on unlinks it; the album stays.
+    await db.exec(`delete from chat_channels where id = '${CAP}';`);
+    const unlinked = (
+      await db.query(`select channel_id from photo_albums where id = $1`, [capAlbum])
+    ).rows[0];
+    check(
+      "deleting a channel whose album is on succeeds and keeps the album, unlinked",
+      unlinked !== undefined && unlinked.channel_id === null,
+      unlinked,
     );
 
     let refused = null;
