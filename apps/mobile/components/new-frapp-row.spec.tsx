@@ -23,8 +23,16 @@ vi.mock("@repo/hooks", () => ({
   useSetNewFrappPreview: () => ({ mutate: () => {}, isPending: false }),
 }));
 vi.mock("@/components/list-section", () => ({ ListRow: "ListRow" }));
+vi.mock("@/lib/notifications/push", () => ({
+  hasLaunchNotificationTap: () => false,
+}));
 
 import { useNewFrappLaunch } from "@/components/new-frapp-row";
+import {
+  chatLaunchTaken,
+  claimChatLaunch,
+  resetChatLaunchForTests,
+} from "@/lib/chat/last-channel";
 
 function Probe({ ready }: { ready: boolean }) {
   useNewFrappLaunch({ ready });
@@ -49,6 +57,7 @@ describe("useNewFrappLaunch (#6443)", () => {
     nav.params = {};
     nav.replace.mockClear();
     preview.read = { isPending: true, data: undefined };
+    resetChatLaunchForTests();
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -75,6 +84,37 @@ describe("useNewFrappLaunch (#6443)", () => {
     preview.read = { isPending: false, data: { allowed: true, on: true } };
     mount();
     expect(nav.replace).not.toHaveBeenCalled();
+  });
+
+  it("leaves the member where they are when the read answers after launch", () => {
+    // Offline, or a busy server: the read answers minutes in, with the member
+    // back on Chat home or still in the channel launch opened.
+    resetChatLaunchForTests(Date.now() - 60_000);
+    mount();
+    preview.read = { isPending: false, data: { allowed: true, on: true } };
+    rerender();
+    expect(nav.replace).not.toHaveBeenCalled();
+
+    // And it has decided: nothing moves them later either.
+    resetChatLaunchForTests();
+    rerender();
+    expect(nav.replace).not.toHaveBeenCalled();
+  });
+
+  it("takes the launch from Chat home's jump when it opens the new Frapp", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: true } };
+    mount();
+    expect(nav.replace).toHaveBeenCalledWith("/x/messages");
+    // A jump Chat home has not claimed yet, and one it is still reading for.
+    expect(claimChatLaunch()).toBe(false);
+    expect(chatLaunchTaken()).toBe(true);
+  });
+
+  it("leaves the launch to Chat home when it does not open the new Frapp", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: false } };
+    mount();
+    expect(chatLaunchTaken()).toBe(false);
+    expect(claimChatLaunch()).toBe(true);
   });
 
   it("decides once a launch, so a tab that opens today's screen isn't sent back", () => {

@@ -3,6 +3,10 @@ import { useEffect, useRef } from "react";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import { useNewFrappPreview, useSetNewFrappPreview } from "@repo/hooks";
 import { ListRow } from "@/components/list-section";
+import {
+  chatLaunchWindowLeftMs,
+  takeChatLaunch,
+} from "@/lib/chat/last-channel";
 
 /** Where the new Frapp opens (`spec/ui/cutover.md`). */
 export const NEW_FRAPP_HOME = "/x/messages";
@@ -50,6 +54,11 @@ export function NewFrappRow({ leading }: { leading?: ReactNode }) {
  * keeps it, and once this launch has decided, a tab in the new shell that
  * opens today's screens isn't sent back. `ready` once the auth gate lets the
  * member into the tabs, so the stack it replaces into is drawn.
+ *
+ * Only inside the launch window chat home's own jump keeps
+ * (`lib/chat/last-channel.ts`): a read that answers later (offline, a busy
+ * server, a slow sign-in) finds the member reading or typing somewhere, and
+ * moving them then would lose it. They open the new Frapp from You instead.
  */
 export function useNewFrappLaunch({ ready }: { ready: boolean }) {
   const router = useRouter();
@@ -60,8 +69,13 @@ export function useNewFrappLaunch({ ready }: { ready: boolean }) {
   useEffect(() => {
     if (decided.current || preview.isPending) return;
     decided.current = true;
+    if (chatLaunchWindowLeftMs() === 0) return;
     const onLanding =
       pathname === "/" || (pathname === "/chat-thread" && landing === "1");
-    if (preview.data?.on && onLanding) router.replace(NEW_FRAPP_HOME);
+    if (!preview.data?.on || !onLanding) return;
+    // Chat home's jump to the last channel must not land over the new Frapp,
+    // whether it has yet to claim the launch or is already reading for it.
+    takeChatLaunch();
+    router.replace(NEW_FRAPP_HOME);
   }, [preview.isPending, preview.data?.on, pathname, landing, router]);
 }
