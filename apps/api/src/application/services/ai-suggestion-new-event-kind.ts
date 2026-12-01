@@ -219,7 +219,7 @@ export function readNewEventPayload(
 }
 
 /** What the change log compares for a proposed event (Paul, 2026-11-22). */
-const NEW_EVENT_CHANGE_FIELDS: ChangeFieldSpec = {
+export const NEW_EVENT_CHANGE_FIELDS: ChangeFieldSpec = {
   name: 'text',
   description: 'text',
   location: 'text',

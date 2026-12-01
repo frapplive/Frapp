@@ -5,7 +5,10 @@ import type {
   TablesInsert,
   TablesUpdate,
 } from '../database.types';
-import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
+import type {
+  AiSuggestion,
+  AiSuggestionChange,
+} from '#domain/entities/ai-suggestion.entity';
 import type {
   AiSuggestionClaim,
   IAiSuggestionRepository,
@@ -352,6 +355,15 @@ export class SupabaseAiSuggestionRepository implements IAiSuggestionRepository {
     if (error) throw new SupabaseQueryError(error);
   }
 
+  async deleteChange(chapterId: string, suggestionId: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('ai_suggestion_changes')
+      .delete()
+      .eq('chapter_id', chapterId)
+      .eq('suggestion_id', suggestionId);
+    if (error) throw new SupabaseQueryError(error);
+  }
+
   async deleteChangesForUser(userId: string): Promise<number> {
     // Cross-chapter by design, as `dropQuotesBy`. The id goes into a filter
     // string, so anything but a uuid is refused rather than escaped.
@@ -377,6 +389,24 @@ export class SupabaseAiSuggestionRepository implements IAiSuggestionRepository {
       .select('suggestion_id');
     if (error) throw new SupabaseQueryError(error);
     return data?.length ?? 0;
+  }
+
+  async listRecentChanges(query: {
+    chapterId: string;
+    sourceType: string;
+    since: string;
+    limit: number;
+  }): Promise<AiSuggestionChange[]> {
+    const { data, error } = await this.supabase
+      .from('ai_suggestion_changes')
+      .select('*')
+      .eq('chapter_id', query.chapterId)
+      .eq('source_type', query.sourceType)
+      .gte('decided_at', query.since)
+      .order('decided_at', { ascending: false })
+      .limit(query.limit);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
   }
 
   async deleteExpiredChanges(now: string): Promise<number> {

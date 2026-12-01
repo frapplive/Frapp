@@ -68,7 +68,7 @@ async function loadPolicyService() {
       domainFile("constants", "client-version.ts"),
     )
     .replace("'#domain/utils/env-value'", domainFile("utils", "env-value.ts"))
-    // `STORE_LISTING_URLS` (#4002) lives in a module with no imports of its
+    // `PRODUCTION_NATIVE_APP` (#4002, #6487) lives in a module with no imports of its
     // own, so the barrel's extensionless re-exports never need resolving.
     .replace(
       "'@repo/validation'",

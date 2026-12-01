@@ -15,6 +15,10 @@ import {
   createChatServiceFixture,
   type ChatServiceFixture,
 } from '#test/helpers/chat-service.fixture';
+import {
+  CLEAN_PHOTO,
+  downloadsGeotaggedPhoto,
+} from '#test/helpers/geotagged-photo.fixture';
 
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(() => 'event-exception'),
@@ -1208,6 +1212,54 @@ describe('ChatAttachmentService', () => {
         }),
       );
       error.mockRestore();
+    });
+  });
+
+  // #6470: a photo's location and device metadata is gone from the stored
+  // object before the message that links to it is written.
+  describe('stripPhotoMetadata', () => {
+    const dir =
+      'chapters/ch-1/chat/ch-chan-1/aaaaaaaa-0000-4000-8000-000000000001';
+
+    it('stores each photo and its preview back without its location, in the chat bucket', async () => {
+      mockStorageProvider.downloadFile = downloadsGeotaggedPhoto();
+      mockStorageProvider.uploadFile.mockResolvedValue(undefined);
+
+      await attachments.stripPhotoMetadata([
+        {
+          storage_path: `${dir}/IMG_1.jpg`,
+          filename: 'IMG_1.jpg',
+          content_type: 'image/jpeg',
+          preview_storage_path: `${dir}/preview/preview.jpg`,
+        },
+        {
+          storage_path: `${dir}/minutes.pdf`,
+          filename: 'minutes.pdf',
+          content_type: 'application/pdf',
+        },
+      ]);
+
+      expect(mockStorageProvider.downloadFile).toHaveBeenCalledWith(
+        'chat',
+        `${dir}/IMG_1.jpg`,
+      );
+      expect(mockStorageProvider.downloadFile).toHaveBeenCalledWith(
+        'chat',
+        `${dir}/preview/preview.jpg`,
+      );
+      expect(mockStorageProvider.uploadFile).toHaveBeenCalledTimes(2);
+      expect(mockStorageProvider.uploadFile).toHaveBeenCalledWith(
+        'chat',
+        `${dir}/IMG_1.jpg`,
+        CLEAN_PHOTO,
+        'image/jpeg',
+      );
+      expect(mockStorageProvider.uploadFile).toHaveBeenCalledWith(
+        'chat',
+        `${dir}/preview/preview.jpg`,
+        CLEAN_PHOTO,
+        'image/jpeg',
+      );
     });
   });
 

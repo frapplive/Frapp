@@ -75,6 +75,9 @@ export class SupabaseUserSettingsRepository implements IUserSettingsRepository {
       'read_receipts',
       // Play GIFs automatically.
       'autoplay_gifs',
+      // Which desktop apps the member uses, set by the app itself.
+      'desktop_app_windows',
+      'desktop_app_mac',
     ] as const) {
       if (data[key] !== undefined) {
         Object.assign(row, { [key]: data[key] });

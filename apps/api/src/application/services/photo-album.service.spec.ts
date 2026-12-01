@@ -19,6 +19,10 @@ import type {
 } from '#domain/entities/photo-album.entity';
 import type { RbacService } from './rbac.service';
 import type { ChatBlockService } from './chat-block.service';
+import {
+  CLEAN_PHOTO,
+  downloadsGeotaggedPhoto,
+} from '#test/helpers/geotagged-photo.fixture';
 
 const CHAPTER = 'ch-1';
 const CREATOR = 'u-creator';
@@ -88,6 +92,8 @@ describe('PhotoAlbumService (#6263)', () => {
       | 'getSignedDownloadUrls'
       | 'getSignedUploadUrl'
       | 'listFiles'
+      | 'downloadFile'
+      | 'uploadFile'
       | 'deleteFiles'
     >
   >;
@@ -126,6 +132,8 @@ describe('PhotoAlbumService (#6263)', () => {
         `${folder}/a.jpg`,
       ]),
       deleteFiles: jest.fn().mockResolvedValue(undefined),
+      downloadFile: jest.fn().mockResolvedValue(null),
+      uploadFile: jest.fn().mockResolvedValue(undefined),
     };
     rbac = { memberHasAnyPermission: jest.fn().mockResolvedValue(false) };
     blocks = { listBlockedUserIds: jest.fn().mockResolvedValue([BLOCKED]) };
@@ -562,6 +570,49 @@ describe('PhotoAlbumService (#6263)', () => {
           uploads: [{ storage_path: `${PREFIX}${U1}/a.jpg` }],
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it("strips each upload's location, its preview copy's too, before the rows are written (#6470)", async () => {
+      storage.downloadFile = downloadsGeotaggedPhoto();
+
+      await service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+        uploads: [
+          {
+            storage_path: `${PREFIX}${U1}/a.jpg`,
+            preview_storage_path: `${PREFIX}${U1}/preview/preview.jpg`,
+          },
+          { storage_path: `${PREFIX}${U2}/a.jpg` },
+        ],
+      });
+
+      for (const path of [
+        `${PREFIX}${U1}/a.jpg`,
+        `${PREFIX}${U1}/preview/preview.jpg`,
+        `${PREFIX}${U2}/a.jpg`,
+      ]) {
+        expect(storage.uploadFile).toHaveBeenCalledWith(
+          'photos',
+          path,
+          CLEAN_PHOTO,
+          'image/jpeg',
+        );
+      }
+      expect(storage.uploadFile).toHaveBeenCalledTimes(3);
+      expect(
+        Math.max(...storage.uploadFile.mock.invocationCallOrder),
+      ).toBeLessThan(repo.insertPhotos.mock.invocationCallOrder[0]);
+    });
+
+    it('rewrites no photo when the add is refused first (#6470)', async () => {
+      storage.downloadFile = downloadsGeotaggedPhoto();
+      repo.countPhotos.mockResolvedValue(ALBUM_PHOTOS_MAX);
+
+      await expect(
+        service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+          uploads: [{ storage_path: `${PREFIX}${U1}/a.jpg` }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(storage.uploadFile).not.toHaveBeenCalled();
     });
 
     it('refuses an empty add, and says so when a racing write took a photo first', async () => {

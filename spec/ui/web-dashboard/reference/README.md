@@ -1,6 +1,6 @@
 # Framework reference
 
-> **Retired 2026-12-01.** The board this page describes was deleted by [#6441](https://github.com/frapplive/Frapp/issues/6441) when the UI cutover ([#6440](https://github.com/frapplive/Frapp/issues/6440)) froze Paul's concept canvases into [`../../reference/`](../../reference/MANIFEST.md), which now rank first for every surface. This page stays as the record of the legacy web shell until the cutover deletes the legacy web app; read it in git history for the board itself.
+> **Retired 2026-12-01.** The board this page describes was deleted by [#6441](https://github.com/frapplive/Frapp/issues/6441) when the UI cutover ([#6440](https://github.com/frapplive/Frapp/issues/6440)) froze Paul's concept canvases into [`../../reference/`](../../reference/MANIFEST.md), which now rank first for every surface. This page stays as the record of the legacy web shell until the cutover deletes the legacy web app; for the board itself, `git show 57b5c72^:spec/ui/web-dashboard/reference/web-framework.dc.html` prints it as it was before PR [#6479](https://github.com/frapplive/Frapp/pull/6479) deleted it ([`../../README.md` § The cutover](../../README.md#the-cutover) lists all three retired boards).
 
 The committed **Claude Design web framework**, which [#2140](https://github.com/pdcarlson/Frapp/issues/2140)
 rebuilt this surface from. Rank 1 in

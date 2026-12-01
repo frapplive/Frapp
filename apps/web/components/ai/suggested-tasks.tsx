@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   noTaskRepeatDraft,
   suggestTaskOwner,
+  suggestionContext,
   sameTaskWho,
   taskWhoOf,
   taskWhoSuggestionFields,
@@ -32,6 +33,7 @@ import {
   useSimilarTasks,
   type AiSuggestion,
   type AiSuggestionDismissReason,
+  type AiSuggestionGuess,
   type AiSuggestionSourceRef,
   type ExistingTask,
   type TaskSuggestionEdits,
@@ -149,8 +151,9 @@ export interface RowGuess {
 
 /**
  * Frapp's suggestion for who and when, where the minutes said neither
- * (`spec/behavior/meetings.md` § Suggested tasks): the one member the item's
- * words name, and a week after the meeting. Last year's tasks name nobody on
+ * (`spec/behavior/meetings.md` § Suggested tasks): the one member the item
+ * names as its doer (never one it is sent to or about), and a week after the
+ * meeting. Last year's tasks name nobody on
  * purpose (#3930).
  */
 export function suggestionGuess(
@@ -166,6 +169,21 @@ export function suggestionGuess(
     })(),
     due: item.task.due_date ? null : suggestTaskDue(meetingStart),
   };
+}
+
+/**
+ * The guess the card showed, as the accept reports it for the change log
+ * (2026-12-01): an overridden guess is then told apart from a kept one.
+ * Undefined when the card guessed nothing.
+ */
+export function guessedFrom(
+  guess: RowGuess | null | undefined,
+): AiSuggestionGuess | undefined {
+  const guessed: AiSuggestionGuess = {
+    ...(guess?.who?.kind === "person" ? { assignee_id: guess.who.userId } : {}),
+    ...(guess?.due ? { due_date: guess.due } : {}),
+  };
+  return Object.keys(guessed).length > 0 ? guessed : undefined;
 }
 
 /**
@@ -353,7 +371,11 @@ export function SuggestedTasks({
     setBusyId(item.id);
     setCreatingId(item.id);
     try {
-      await accept.mutateAsync({ id: item.id, task: editsFor(item, values) });
+      await accept.mutateAsync({
+        id: item.id,
+        task: editsFor(item, values),
+        guessed: guessedFrom(guesses.get(item.id)),
+      });
       toast({
         title: AI_SUGGESTION_COPY.created,
         description: item.task.title,
@@ -611,7 +633,11 @@ export function SuggestedTasks({
         onOpenForm={() => setFormFor(current.id)}
         onCloseForm={() => setFormFor(null)}
         acceptWith={async (task) => {
-          await accept.mutateAsync({ id: current.id, task });
+          await accept.mutateAsync({
+            id: current.id,
+            task,
+            guessed: guessedFrom(guesses.get(current.id)),
+          });
         }}
       />
       {/*
@@ -714,6 +740,7 @@ function SuggestedTaskRow({
     );
   }
 
+  const context = suggestionContext(task.description, item.quote);
   return (
     <div
       aria-busy={pending || undefined}
@@ -733,6 +760,12 @@ function SuggestedTaskRow({
           {item.quote && item.quote !== task.title ? (
             <p className="break-words text-caption text-muted-foreground">
               “{item.quote}”
+            </p>
+          ) : null}
+          {/* The context the task carries as its description. */}
+          {context ? (
+            <p className="line-clamp-3 break-words text-caption text-muted-foreground">
+              {context}
             </p>
           ) : null}
         </div>

@@ -11,13 +11,29 @@ import {
 } from '@repo/observability';
 import type { AnalyticsEvent } from '@repo/validation';
 import * as Sentry from '@sentry/nestjs';
-import { PostHog, type EventMessage } from 'posthog-node';
+import { CaptureError, PostHog, type EventMessage } from 'posthog-node';
 import type { IAnalyticsProvider } from '#domain/adapters/analytics.interface';
 import { NoopAnalyticsProvider } from './noop-analytics.provider';
 import { parsePosthogConfig, type PosthogConfig } from './posthog-config';
 import type { PosthogFetch } from './posthog-transport';
 import { logThrowable } from '../observability/log-throwable';
 import { getRequestId } from '../observability/request-als';
+
+/** posthog-node 6 sends every analytics event here (capture v1). */
+const CAPTURE_PATH = '/i/v1/analytics/events';
+
+/**
+ * Properties the SDK itself sets before `beforeSend` runs (posthog-node 6;
+ * 5.x added them after the hook). The sentry-error-correlated allowlist keeps
+ * them, because `$geoip_disable` is what `disableGeoip: true` sends: stripping
+ * it would let PostHog geolocate the event from the API host's IP.
+ */
+const SDK_SET_PROPERTIES = [
+  '$geoip_disable',
+  '$lib',
+  '$lib_version',
+  '$is_server',
+] as const;
 
 export interface SanitizedLogRecord {
   body: string;
@@ -51,11 +67,18 @@ export class PosthogRuntime {
   private logTimer: ReturnType<typeof setTimeout> | undefined;
   private shuttingDown = false;
   /**
-   * Last HTTP status from a `/batch/` call. `captureImmediate` swallows
-   * `PostHogFetchHttpError` (console.error + resolve), so forget cannot
-   * treat "the promise settled" as an ack.
+   * Last HTTP status from a capture call. `captureImmediate` resolves whether
+   * or not the event was delivered, so forget cannot treat "the promise
+   * settled" as an ack.
    */
-  private lastBatchHttpStatus: number | undefined;
+  private lastCaptureHttpStatus: number | undefined;
+  /**
+   * Event uuids posthog-node reported lost through `'error'`: dropped inside
+   * a 2xx (capture v1 answers per event), dropped locally, or unsent when
+   * retries ran out. Only forget's own uuid is ever added.
+   */
+  private readonly lostForgetUuids = new Set<string>();
+  private pendingForgetUuid: string | undefined;
 
   readonly analytics: IAnalyticsProvider;
 
@@ -63,8 +86,8 @@ export class PosthogRuntime {
     const userFetch = options.fetch ?? defaultFetch;
     const trackedFetch: PosthogFetch = async (url, init) => {
       const response = await userFetch(url, init);
-      if (url.includes('/batch')) {
-        this.lastBatchHttpStatus = response.status;
+      if (url.includes(CAPTURE_PATH)) {
+        this.lastCaptureHttpStatus = response.status;
       }
       return response;
     };
@@ -84,8 +107,12 @@ export class PosthogRuntime {
       disableRemoteConfig: true,
       disableSurveys: true,
       sendFeatureFlagEvent: false,
-      before_send: (event) => this.beforeSend(event),
+      beforeSend: (event) => this.beforeSend(event),
     });
+    // With a listener attached the SDK no longer logs its own one-line
+    // warning per lost batch, so this logs the same counts (never event
+    // content or uuids) and records a lost forget sentinel.
+    this.client.on('error', (error: unknown) => this.onCaptureError(error));
     this.analytics = new PosthogAnalyticsProvider(this);
   }
 
@@ -109,11 +136,8 @@ export class PosthogRuntime {
     this.client.capture({
       distinctId: event.distinctId,
       event: event.name,
-      properties: {
-        ...(event.properties ?? {}),
-        ...(groups ? {} : { $process_person_profile: false }),
-      },
-      ...(groups ? { groups } : {}),
+      properties: { ...(event.properties ?? {}) },
+      ...(groups ? { groups } : { options: { process_person_profile: false } }),
       sendFeatureFlags: false,
     });
   }
@@ -122,28 +146,65 @@ export class PosthogRuntime {
    * Account-deletion sentinel. Waits for the batch ack (unlike captureEvent)
    * because the auth delete gates on this boolean.
    *
-   * `posthog-node`'s `captureImmediate` awaits the wire but swallows HTTP
-   * errors, and `flush()` does not join `prepareEventMessage`. Delivery is
-   * the last `/batch/` HTTP status after retries.
+   * `posthog-node`'s `captureImmediate` awaits the wire but resolves on
+   * failure too. Delivery is a 2xx from the capture endpoint after retries
+   * and no `'error'` naming this event's uuid: capture v1 can drop one event
+   * inside a 2xx answer (a quota, an invalid option), and the SDK reports
+   * that, a local drop, or an exhausted retry before the call resolves.
    */
   async forget(distinctId: string): Promise<boolean> {
-    this.lastBatchHttpStatus = undefined;
+    const uuid = randomUUID();
+    this.lastCaptureHttpStatus = undefined;
+    this.pendingForgetUuid = uuid;
     try {
       await this.client.captureImmediate({
         distinctId,
         event: 'account-deleted',
-        properties: { $process_person_profile: false },
+        uuid,
+        options: { process_person_profile: false },
         sendFeatureFlags: false,
       });
       return (
-        this.lastBatchHttpStatus !== undefined &&
-        this.lastBatchHttpStatus >= 200 &&
-        this.lastBatchHttpStatus < 300
+        !this.lostForgetUuids.has(uuid) &&
+        this.lastCaptureHttpStatus !== undefined &&
+        this.lastCaptureHttpStatus >= 200 &&
+        this.lastCaptureHttpStatus < 300
       );
     } catch (error) {
       logThrowable(this.logger, 'warn', 'PostHog forget flush failed', error);
       return false;
+    } finally {
+      this.pendingForgetUuid = undefined;
+      this.lostForgetUuids.delete(uuid);
     }
+  }
+
+  private onCaptureError(error: unknown): void {
+    if (!(error instanceof CaptureError)) {
+      this.logger.warn('PostHog client reported a non-capture error');
+      return;
+    }
+    const lost = [
+      ...error.drops.map((drop) => drop.uuid),
+      ...error.retryExhausted,
+    ];
+    const forgetUuid = this.pendingForgetUuid;
+    if (forgetUuid && lost.includes(forgetUuid)) {
+      this.lostForgetUuids.add(forgetUuid);
+    }
+    const reasons = [
+      ...new Set(error.drops.map((drop) => String(drop.details ?? 'unknown'))),
+    ];
+    this.logger.warn(
+      `PostHog did not deliver ${lost.length} event(s) to ${error.endpoint}` +
+        (error.drops.length > 0
+          ? ` (${error.drops.length} dropped: ${reasons.join(', ')})`
+          : '') +
+        (error.retryExhausted.length > 0
+          ? ` (${error.retryExhausted.length} unsent after retries)`
+          : '') +
+        (error.requestId ? ` request ${error.requestId}` : ''),
+    );
   }
 
   captureSentryErrorCorrelated(
@@ -153,10 +214,8 @@ export class PosthogRuntime {
     this.client.capture({
       distinctId,
       event: SENTRY_ERROR_CORRELATED_EVENT,
-      properties: {
-        ...pickSentryErrorCorrelatedProperties(properties),
-        $process_person_profile: false,
-      },
+      properties: pickSentryErrorCorrelatedProperties(properties),
+      options: { process_person_profile: false },
       sendFeatureFlags: false,
     });
   }
@@ -227,9 +286,11 @@ export class PosthogRuntime {
       const next: Record<string, unknown> = {
         ...pickSentryErrorCorrelatedProperties(props),
       };
-      if (props.$process_person_profile === false) {
-        next.$process_person_profile = false;
+      for (const key of SDK_SET_PROPERTIES) {
+        if (key in props) next[key] = props[key];
       }
+      // Spread keeps `options` (process_person_profile): a rebuilt message
+      // without it would be sent person-processed (posthog-node 6).
       return { ...event, properties: next };
     }
     return event;
@@ -453,6 +514,9 @@ export const defaultFetch: PosthogFetch = (url, options) =>
       headers: options.headers,
       body: options.body,
       signal: options.signal,
+      // posthog-node 6 follows capture redirects itself and needs a 3xx back
+      // unchanged.
+      redirect: options.redirect,
     });
     return {
       status: response.status,

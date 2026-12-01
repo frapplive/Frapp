@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { desktopAuthLink, desktopAuthScheme, desktopBridge } from "./bridge";
+import {
+  desktopAuthLink,
+  desktopAuthScheme,
+  desktopBridge,
+  desktopOpenLink,
+} from "./bridge";
 
 const HOST = "app.frapp.live";
 
@@ -52,5 +57,17 @@ describe("desktopAuthLink", () => {
     expect(desktopAuthScheme("localhost")).toBe("frapp-desktop");
     // A look-alike host is not staging.
     expect(desktopAuthScheme("app.staging.frapp.live.example.com")).toBe("frapp-desktop");
+  });
+});
+
+describe("desktopOpenLink (#6491)", () => {
+  it("opens each environment's own app, and names a channel when there is one", () => {
+    expect(desktopOpenLink("app.frapp.live")).toBe("frapp-desktop://open");
+    expect(desktopOpenLink("app.staging.frapp.live", null)).toBe(
+      "frapp-desktop-staging://open",
+    );
+    expect(desktopOpenLink("app.staging.frapp.live", "a b")).toBe(
+      "frapp-desktop-staging://open?channel=a%20b",
+    );
   });
 });

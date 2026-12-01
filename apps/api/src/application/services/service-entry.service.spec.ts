@@ -21,6 +21,10 @@ import {
   STORAGE_PROVIDER,
   type IStorageProvider,
 } from '#domain/adapters/storage.interface';
+import {
+  CLEAN_PHOTO,
+  downloadsGeotaggedPhoto,
+} from '#test/helpers/geotagged-photo.fixture';
 import { NotificationService } from './notification.service';
 import {
   ChapterWorkflowsService,
@@ -237,6 +241,51 @@ describe('ServiceEntryService', () => {
       expect(mockServiceEntryRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({ proof_path: proofPath }),
       );
+    });
+
+    describe('a proof photo carrying its location (#6470)', () => {
+      const photoPath = 'chapters/ch-1/service/user-1/proof-1/proof.jpg';
+      const input = {
+        chapter_id: 'ch-1',
+        user_id: 'user-1',
+        date: '2026-02-26',
+        duration_minutes: 30,
+        description: 'Volunteer work',
+        proof_path: photoPath,
+      };
+
+      beforeEach(() => {
+        mockStorageProvider.listFiles.mockResolvedValue([photoPath]);
+        mockStorageProvider.downloadFile = downloadsGeotaggedPhoto();
+      });
+
+      it('is stripped in the service bucket before the entry is created', async () => {
+        mockServiceEntryRepo.create.mockResolvedValue({
+          ...baseEntry,
+          proof_path: photoPath,
+        });
+
+        await service.create(input);
+
+        expect(mockStorageProvider.uploadFile).toHaveBeenCalledWith(
+          'service',
+          photoPath,
+          CLEAN_PHOTO,
+          'image/jpeg',
+        );
+        expect(
+          mockStorageProvider.uploadFile.mock.invocationCallOrder[0],
+        ).toBeLessThan(mockServiceEntryRepo.create.mock.invocationCallOrder[0]);
+      });
+
+      it('is not rewritten again for a resend whose entry already holds it', async () => {
+        const saved = { ...baseEntry, proof_path: photoPath };
+        mockServiceEntryRepo.findByProofPath.mockResolvedValue(saved);
+
+        await expect(service.create(input)).resolves.toEqual(saved);
+        expect(mockStorageProvider.downloadFile).not.toHaveBeenCalled();
+        expect(mockStorageProvider.uploadFile).not.toHaveBeenCalled();
+      });
     });
 
     it('should not touch storage when no proof_path is provided', async () => {

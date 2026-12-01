@@ -105,6 +105,14 @@ export interface UserSettings {
    * fixtures that predate it still type-check; the column defaults to true.
    */
   autoplay_gifs?: boolean;
+  /**
+   * The member has run the Windows (or Mac) desktop app signed in. The app
+   * sets its own flag; the web "Get the desktop app" bar reads both, to offer
+   * Open where a web page can't tell an app is installed. Optional so
+   * fixtures that predate them still type-check; the columns default to false.
+   */
+  desktop_app_windows?: boolean;
+  desktop_app_mac?: boolean;
   updated_at: string;
 }
 
@@ -126,5 +134,7 @@ export type UserSettingsValues = Pick<
       | 'custom_status_expires_at'
       | 'read_receipts'
       | 'autoplay_gifs'
+      | 'desktop_app_windows'
+      | 'desktop_app_mac'
     >
   >;

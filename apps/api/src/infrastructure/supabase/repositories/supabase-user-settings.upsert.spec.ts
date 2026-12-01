@@ -72,6 +72,14 @@ describe('SupabaseUserSettingsRepository.upsert', () => {
     expect(written()).toMatchObject({ user_id: 'u-1', autoplay_gifs: false });
   });
 
+  it('writes a desktop app flag it is given', async () => {
+    const { repo, written } = harness();
+
+    await repo.upsert({ user_id: 'u-1', desktop_app_mac: true });
+
+    expect(written()).toMatchObject({ user_id: 'u-1', desktop_app_mac: true });
+  });
+
   it('leaves out every column it is not given', async () => {
     const { repo, written } = harness();
 
@@ -89,6 +97,8 @@ describe('SupabaseUserSettingsRepository.upsert', () => {
       'custom_status_expires_at',
       'read_receipts',
       'autoplay_gifs',
+      'desktop_app_windows',
+      'desktop_app_mac',
     ]) {
       expect(row).not.toHaveProperty(key);
     }

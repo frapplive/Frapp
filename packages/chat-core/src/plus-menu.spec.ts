@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   PLUS_MENU_COMMANDS,
+  PLUS_MENU_PERMISSIONS,
   PLUS_MENU_ROWS,
   plusMenuForms,
   plusMenuModel,
@@ -174,8 +175,8 @@ describe("plusMenuModel (#3865)", () => {
 });
 
 describe("the trimmed menu (#5772)", () => {
-  it("offers Poll, Event and Task only; hours and points stay typed-only forms", () => {
-    expect(PLUS_MENU_ROWS).toEqual(["poll", "event", "task"]);
+  it("offers Poll, Event, Find a time (#6335) and Task only; hours and points stay typed-only forms", () => {
+    expect(PLUS_MENU_ROWS).toEqual(["poll", "event", "find_time", "task"]);
     expect(PLUS_MENU_COMMANDS).toEqual(
       expect.arrayContaining(["hours", "points"]),
     );
@@ -185,6 +186,7 @@ describe("the trimmed menu (#5772)", () => {
     expect(model.rows.map((row) => row.command)).toEqual([
       "poll",
       "event",
+      "find_time",
       "task",
     ]);
   });
@@ -200,6 +202,49 @@ describe("the trimmed menu (#5772)", () => {
   });
 });
 
+describe("Find a time (#6335)", () => {
+  it("is offered to the roles that make events, and goes with Events", () => {
+    const forms = plusMenuForms(
+      PLUS_MENU_ROWS,
+      ["polls:create", "members:view"],
+      false,
+    );
+    const base = {
+      forms,
+      moduleStatus: "ready" as const,
+      isModuleEnabled: () => true,
+      replying: false,
+      attachmentNoun: "file" as const,
+      attachmentsStaged: 0,
+      attachmentLimit: 10,
+      offline: false,
+      roleRetryHint: "Reload to try again.",
+    };
+    expect(plusMenuModel(base).footer).toEqual([
+      "Your role can't create events or Find a time polls.",
+    ]);
+    const officer = plusMenuForms(
+      PLUS_MENU_ROWS,
+      ["polls:create", ...PLUS_MENU_PERMISSIONS.event],
+      false,
+    );
+    const eventsOff = plusMenuModel({
+      ...base,
+      forms: officer,
+      isModuleEnabled: (key) => key !== "events",
+    });
+    expect(eventsOff.rows.map((row) => row.command)).not.toContain("find_time");
+    expect(eventsOff.footer).toEqual([
+      "Events are turned off in this chapter's Settings.",
+    ]);
+    // It queues through the outbox like a poll, so offline doesn't grey it.
+    const offline = plusMenuModel({ ...base, forms: officer, offline: true });
+    expect(
+      offline.rows.find((row) => row.command === "find_time")?.disabledReason,
+    ).toBeNull();
+  });
+});
+
 describe("plusMenuForms", () => {
   it("checks each form against its route's grants", () => {
     const forms = plusMenuForms(
@@ -210,6 +255,7 @@ describe("plusMenuForms", () => {
     expect(forms).toEqual([
       { command: "poll", roleAllows: true },
       { command: "event", roleAllows: false },
+      { command: "find_time", roleAllows: false },
       // Linking a task reads it, under the controller's `members:view`.
       { command: "task", roleAllows: false },
       { command: "hours", roleAllows: true },

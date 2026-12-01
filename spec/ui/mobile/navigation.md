@@ -2,7 +2,7 @@
 
 > The locked 4-tab information architecture, the You tab, the global entries that live outside the tab bar, deep links, and typed-route rules.
 
-Visual truth: `../design-system/reference/canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441) — the tab bar is drawn on s04, s06, s08, and s09. Screen ids reference [`screens.md`](screens.md).
+Visual truth, until 2026-12-01: `../design-system/reference/canvas-screens.dc.html` (retired board, deleted by #6441) drew the tab bar on s04, s06, s08, and s09; how to read it as it was is in [`../README.md`](../README.md). Screen ids reference [`screens.md`](screens.md).
 
 ## Tab bar — 4 tabs, locked
 
@@ -403,6 +403,14 @@ session hands the request to iOS's transfer daemon, which is built to outlive th
 not to be quick. The trade is that a PUT stops if the app is suspended mid-upload, which
 the caller reports as a failure to retry; a shrunk photo takes a second or two. PNG, GIF
 and WebP still upload untouched.
+
+_2026-12-01:_ every JPEG is re-encoded now, whatever its size (#6470), superseding the
+2560 px / 1.5 MB threshold above. A JPEG small enough to skip the shrink went up as
+picked with its EXIF, GPS position included, so a member sharing a library photo told
+the channel where it was taken. The re-encode writes no identifying EXIF and applies the
+orientation to the pixels. The same holds for a profile photo or chapter logo: a JPEG is
+never kept as picked. PNG, GIF and WebP still upload untouched, and the API strips what
+metadata they carry ([`spec/architecture/README.md` § Storage](../../architecture/README.md#7-storage-supabase-storage)).
 
 _2026-09-30:_ the profile photo on s15 (#2897, `lib/more/profile-photo.ts`) is the
 picker's second caller, through the same `pickAndUploadImage`. #2895 edited `app.json`

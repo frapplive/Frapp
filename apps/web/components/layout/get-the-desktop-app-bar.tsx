@@ -2,11 +2,17 @@
 
 import { useSyncExternalStore } from "react";
 import { X } from "lucide-react";
-import { useDesktopDownloads, type DesktopPlatform } from "@repo/hooks";
-import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
-import { desktopAppName } from "@/lib/desktop/bridge";
 import {
+  useDesktopDownloads,
+  useUserSettings,
+  type DesktopPlatform,
+} from "@repo/hooks";
+import { Button } from "@/components/ui/button";
+import { FOCUS_RING } from "@/components/ui/focus";
+import { IconButton } from "@/components/ui/icon-button";
+import { desktopAppName, desktopOpenLink } from "@/lib/desktop/bridge";
+import {
+  DESKTOP_APP_SETTING,
   desktopDownloadUrl,
   dismissGetTheDesktopApp,
   useDesktopPlatformInBrowser,
@@ -39,6 +45,15 @@ const noSubscribe = () => () => {};
  * stays out of the desktop app itself. Pressing Download closes it: the
  * member has acted on it (P1.6).
  *
+ * A member who already uses the app on this kind of computer is offered
+ * **Open in the desktop app** instead (#6491; Paul, 2026-11-30: "the
+ * 'download for windows' should be replaced with an open in windows or
+ * something if the user is already on the desktop app"). A page can't tell
+ * whether an app is installed, so the app records it on the account
+ * (`use-desktop-runtime.ts`), which is how Slack's and Zoom's pages cope
+ * too: they offer both. Download stays beside Open as a quiet link, for a
+ * second computer that doesn't have the app yet.
+ *
  * Drawn in the phone's Get the app card's recipe (`get-the-app-card.tsx`):
  * the Accent tokens, a bottom border only, `role="region"`. A phone never
  * sees both, since each is for its own kind of device.
@@ -53,12 +68,23 @@ export function GetTheDesktopAppBar() {
 
 function Bar({ platform }: { platform: DesktopPlatform }) {
   const { data } = useDesktopDownloads();
+  const settings = useUserSettings();
   const appName = useSyncExternalStore(
     noSubscribe,
     () => desktopAppName(window.location.hostname),
     () => "Frapp",
   );
-  if (!data?.[platform]) return null;
+  const openLink = useSyncExternalStore(
+    noSubscribe,
+    () => desktopOpenLink(window.location.hostname),
+    () => desktopOpenLink(""),
+  );
+  // Held until the account answers, so Download never flips to Open in view.
+  // A failed read falls back to Download.
+  if (settings.isPending) return null;
+  const hasApp = settings.data?.[DESKTOP_APP_SETTING[platform]] === true;
+  const released = Boolean(data?.[platform]);
+  if (!hasApp && !released) return null;
   const computer = COMPUTER[platform];
 
   return (
@@ -68,17 +94,47 @@ function Bar({ platform }: { platform: DesktopPlatform }) {
       className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-accent-border bg-accent-subtle px-4 py-1.5"
     >
       <p className="min-w-0 flex-1 text-sm text-foreground">
-        See unread messages on your {computer.iconSits} and get notifications
-        with the {appName} desktop app.
+        See unread messages on your {computer.iconSits} and get notifications{" "}
+        {hasApp ? "in" : "with"} the {appName} desktop app.
       </p>
-      <Button asChild variant="tinted" size="sm">
-        <a
-          href={desktopDownloadUrl(platform)}
-          onClick={dismissGetTheDesktopApp}
-        >
-          Download for {computer.name}
-        </a>
-      </Button>
+      {hasApp ? (
+        <>
+          <Button asChild variant="tinted" size="sm">
+            <a
+              href={openLink}
+              onClick={(event) => {
+                // Read at the press, so the app lands on the channel in view.
+                event.currentTarget.href = desktopOpenLink(
+                  window.location.hostname,
+                  window.location.pathname === "/chat"
+                    ? new URLSearchParams(window.location.search).get("channel")
+                    : null,
+                );
+                dismissGetTheDesktopApp();
+              }}
+            >
+              Open in the desktop app
+            </a>
+          </Button>
+          {released ? (
+            <a
+              href={desktopDownloadUrl(platform)}
+              className={`text-sm text-accent-text underline-offset-2 hover:underline ${FOCUS_RING}`}
+            >
+              Download
+            </a>
+          ) : null}
+        </>
+      ) : (
+        <Button asChild variant="tinted" size="sm">
+          <a
+            href={desktopDownloadUrl(platform)}
+            onClick={dismissGetTheDesktopApp}
+          >
+            Download for {computer.name}
+          </a>
+        </Button>
+      )}
       <IconButton
         label="Dismiss the Get the desktop app suggestion"
         onClick={dismissGetTheDesktopApp}

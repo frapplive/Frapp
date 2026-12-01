@@ -120,6 +120,33 @@ function setup(options: {
 }
 
 describe('MeetingDraftContextService (#5477)', () => {
+  it('hands the draft the agenda as an outline (#6478)', async () => {
+    const { service } = setup({
+      earlier: [],
+      events: [],
+      tonight: event('evt-tonight', {
+        agenda: [
+          { id: 'n1', text: 'Venue', done: false, section: 'new_business' },
+          { id: 'a1', text: 'Budget', done: false },
+          { id: 'a2', text: 'Line items', done: false, indented: true },
+          { id: 'a3', text: 'Rush', done: false, tabled: true },
+        ],
+      }),
+    });
+    const context = await service.contextFor(
+      CHAPTER,
+      TONIGHT,
+      SECRETARY,
+      ROSTER,
+    );
+    expect(context.agenda).toEqual([
+      { text: 'Budget', tabledFrom: null },
+      { text: 'Line items', tabledFrom: null, subItem: true },
+      { text: 'Rush', tabledFrom: null, tabledOnAgenda: true },
+      { text: 'Venue', tabledFrom: null, newBusiness: true },
+    ]);
+  });
+
   it('reads as the drafting officer: their read rule, their view of the events', async () => {
     const { service, meetings, events } = setup({
       earlier: [minutes('m1', 'evt-1', '2026-11-03')],

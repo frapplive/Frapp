@@ -48,7 +48,8 @@ and `spec/`. Three groups are different:
   proven done from code. Skip `fp=beta-watch/` too: [`beta-watch`](../beta-watch/SKILL.md) owns
   them, and a crash or tester report can't be proven fixed from a code read either.
   (`fp=beta-watch/dev-channel/` issues carry no `suggestion` label, so they are out of scope here
-  anyway.)
+  anyway.) Skip `fp=ai-edits/` as well: [`ai-edits-review`](../ai-edits-review/SKILL.md) owns
+  them, and closes one only when its numbers stay under the threshold two weeks running.
 - `scope:production` issues are held by owner decision (the roster's `scope:production` entry in
   routines.md), not aging. Never mark them `stale`, raise their priority for age, or file
   duplicates of them.

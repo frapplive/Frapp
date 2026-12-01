@@ -35,6 +35,7 @@ export type OwnProfile = User & { display_name_locked: boolean };
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { assertUploadRequestAllowed } from './chapter-upload';
+import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
 /**
  * How old an unconfirmed upload in a member's folder must be before a photo
@@ -243,6 +244,13 @@ export class UserService {
         'No uploaded photo at storage_path. Upload it before confirming.',
       );
     }
+    // Before the column points at it: no one sees the photo with the place
+    // it was taken still in it (#6470).
+    await stripUploadedPhotoMetadata(
+      this.storageProvider,
+      PROFILES_BUCKET,
+      storagePath,
+    );
 
     const user = await this.userRepo.update(userId, {
       avatar_url: storagePath,

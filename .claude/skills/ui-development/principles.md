@@ -17,7 +17,7 @@ This is the one home of Frapp's UI principles. The first part says what good loo
 ## 2. Design, don't explain
 
 6. **No walls of text.** Show state instead of narrating directions: "Moiz marked this done · 12:05 AM", never "Tap here to mark it done". No subtitle under a title saying what the page is for. (2026-11-06, 2026-11-20)
-7. **Status is a symbol, the word is on tap or hover.** A green check circle, a yellow waiting clock, a grey dash for excused, a red cross for absent. No generic text pills. (2026-11-30)
+7. **Status is a symbol, the word is on tap or hover.** A green check circle, a yellow waiting clock, a grey dash for excused, a red cross for absent. No generic text pills. (2026-11-30) *Added (2026-12-01, audit of Stage 0, #6440): late is the same yellow clock as waiting. R7Phones draws Late on a meeting's People tab with the glyph R9bHours draws for Waiting for approval, so the word on tap or hover is what tells them apart; no board draws a separate late symbol.*
 8. **Never expose internals.** No raw links, UUIDs, usernames, native selects, fake data, placeholder text that reads as real. (2026-11-06)
 9. **Words are written out.** No abbreviations ("pts", "hrs", "tmrw"). Dates: Today, Tomorrow, a weekday within the week, else the full date. Durations in words. (2026-11-07, 2026-11-20)
 10. **No emojis in the product.** Reactions and markers are line symbols. (2026-11-05)
@@ -43,7 +43,7 @@ This is the one home of Frapp's UI principles. The first part says what good loo
 ## 5. The look
 
 23. **Space around the edges, things floating with gaps between them.** "What I like most is the space around the edges and the general floating feel with space between each component", like VS Code. (2026-11-28)
-24. **Glass chrome, solid floating panes.** Sidebar, bars, headers and menus are glass; anything you read sits on a solid raised pane. (Picked 2026-11-28)
+24. **Glass chrome, solid floating panes.** Sidebar, bars, headers and the phone's tab bar are glass; a menu, a popover or a dialog is a solid floating layer with a soft dark shadow; anything you read sits on a solid raised pane. (Picked 2026-11-28; menus corrected to solid by Paul, 2026-12-01, #6445: until then this line listed menus with the glass chrome.)
 25. **Colour has jobs.** The chapter's colour marks selected, on and links, plus the chapter's mark. The main button is white. Frapp's gold only where Frapp speaks as itself. Colour per event type from a fixed set. (2026-11-27, 2026-11-28)
 26. **Dark only until after the beta.** Light mode is drawn and parked. (Picked 2026-11-30)
 27. **A viewer gives its space to the content.** A file fills the pane; details hide behind More. (2026-11-28)
@@ -193,7 +193,7 @@ Paul, 2026-11-19, after page actions sat on their own row on some pages and in t
 
 | Check | Fails when |
 | --- | --- |
-| P8.1 | A page's actions (search, filters, export, create) or its views sit on a row of their own under the header rather than in the page header, unless the control needs the page's full width. Views are plain words beside the title (2026-11-24). |
+| P8.1 | A page's actions (search, filters, export, create) or its views sit on a row of their own under the header rather than in the page header, unless the control needs the page's full width. In the new app a page's views are a rounded switch in the header, the current view on the held grey and never the chapter's colour (Paul, 2026-12-01, #6445; until then, and still on legacy screens, plain words beside the title, 2026-11-24). A switcher over a list still fails. |
 | P8.2 | A create action is drawn by hand instead of the shared create control, or two pages word it differently ("Add event", "+ Create task"). |
 | P8.3 | The same kind of row, form, record page or picker is laid out differently on two screens (a different order, a different menu, a card on one and a row on the other). |
 | P8.4 | A fix for a pattern landed on the screen it was reported on while sibling screens with the same pattern were neither fixed nor filed (principle 32). |

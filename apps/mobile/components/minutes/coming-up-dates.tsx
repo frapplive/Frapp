@@ -29,7 +29,7 @@ import {
   comingUpMenu,
   comingUpReminderFor,
   comingUpReminderTime,
-  suggestTaskOwner,
+  suggestDateOwner,
   type ComingUpMenuAction,
   type MeetingContent,
 } from "@repo/validation";
@@ -172,7 +172,7 @@ export function ComingUpDates({
         },
       });
     } else if (action === "makeTask") {
-      const owner = suggestTaskOwner(item.text, roster.data ?? []);
+      const owner = suggestDateOwner(item.text, roster.data ?? []);
       setTaskFor({
         key,
         prefill: {

@@ -22,6 +22,7 @@ import { Type } from 'class-transformer';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
   MEETING_DATES_MAX_ITEMS,
   MEETING_DECISION_HEADLINE_MAX_LENGTH,
   MEETING_DRAFT_FAILURES,
@@ -125,6 +126,18 @@ export class MeetingActionItemDto {
   @MaxLength(MEETING_ITEM_TEXT_MAX_LENGTH)
   text: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
+    description:
+      "The context the person doing it needs; the suggested task's description. A save that leaves it out keeps the stored item's.",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH)
+  details?: string | null;
+
   @ApiProperty({
     type: String,
     format: 'uuid',
@@ -185,6 +198,19 @@ export class MeetingTabledItemDto {
   @Min(1)
   @Max(MEETING_TABLED_MAX_TIMES)
   times: number;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 100,
+    description:
+      'The agenda item marked Tabled during the meeting that this row is (#6478). The agenda’s mark keeps the row on the list: a save that leaves it out gets it back, and it comes off once the item is un-marked. Absent on a row the minute-taker or the draft added.',
+  })
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  agenda_item_id?: string | null;
 }
 
 /** Every section of the minutes, as a read returns them. */
@@ -634,6 +660,12 @@ export class MeetingDraftVersionDto {
   from: string;
   @ApiProperty() quote: string;
   @ApiProperty() text: string;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'An action item version’s context, as on an action item.',
+  })
+  details?: string | null;
   @ApiProperty({ type: MeetingVoteDto, nullable: true })
   vote: MeetingVoteDto | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true })

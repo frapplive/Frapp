@@ -40,12 +40,12 @@ Paul's concept canvases are his private artifacts; nothing an agent needs is onl
 - New UI lives only in the new tree: web `apps/web/frapp/`, phone `apps/mobile/frapp/`, each with its own
   routes. The exact paths, the route prefix, the preview switch and how the flip moves routes are in
   `spec/ui/cutover.md` (written by [#6443](https://github.com/frapplive/Frapp/issues/6443)).
-- The new tree never imports legacy UI: the apps' own `components/` and legacy routes, web's `lib/`
-  and `hooks/`, the phone's theme modules, or the Signet theme in `@repo/theme`. dependency-cruiser's
-  `new-ui-no-legacy` rule fails the build if it does; the exact scope is in `spec/ui/cutover.md`
-  § The fence. Data and logic packages are shared: `packages/hooks`,
-  `packages/api-sdk`, `packages/validation`, `packages/formatting`, `packages/color`, `packages/chat-core`.
-- Inside the new tree, lint rejects any colour, size, radius or spacing that isn't a token.
+- The new tree never imports legacy UI and draws from its own tokens only. The flip can then delete
+  legacy whole, and the new look can't drift one unnamed value at a time, which is how the old one came
+  apart. CI holds it with three checks (imports, the token lint, the new tree's CSS). What each one
+  catches, and what it leaves to review, is stated once, in
+  [`spec/ui/cutover.md` § The fence](../../../spec/ui/cutover.md#the-fence): read it before importing
+  anything from outside the new tree or writing a value by hand.
 - Something the new tree needs that only legacy has (a helper buried in a component) moves to a shared
   package in the PR that needs it; it is never imported across the fence.
 
@@ -66,7 +66,7 @@ rewritten or deleted as the stages land.
 | 3 Families | Calendar with events, tasks and attendance; meetings; Resources; Directory and Profile; Frapp Intelligence; Settings; Recruitment; then the screens no board draws, after one sheet Paul looks at | Paul walks the app with the switch on |
 | B0 Backend | The additive API changes the picks need | Tests and the shipped-builds contract check |
 | 4 Onboarding | The house of rooms, every flow, the emails | Every flow plays end to end on staging |
-| 5 Flip, sweep | One flip PR with redirects, then deleting every legacy file, the Signet name and every removed feature | Paul's go on a decision card |
+| 5 Flip, sweep | One flip PR with redirects, then the sweep PR that deletes every legacy file, the Signet name and every removed feature ([the sequence](../../../spec/ui/cutover.md#how-the-flip-moves-routes)) | Paul's go on a decision card |
 
 The epic is the only status record: no status files, no tables in docs. A brief is done when its
 sub-issue's checkboxes are ticked in the issue and the issue is closed by its merged PR; a stage is done
@@ -75,8 +75,11 @@ when every sub-issue in it is closed and its gate line is true. Read the epic's 
 
 ## Cutover deletes what it replaces
 
-When the new tree takes over a screen at the flip, the legacy screen, its components, its tokens and
-its spec go in the sweep that follows; nothing keeps two live implementations of one job past it.
+When the new tree takes over at the flip, everything legacy goes: a screen's route in the flip PR
+itself, and its components, tokens and spec in the sweep PR right after. Which PR removes what, and
+the order the preview table is dropped in, is
+[`spec/ui/cutover.md` § How the flip moves routes](../../../spec/ui/cutover.md#how-the-flip-moves-routes),
+the one place that sequence is written; nothing keeps two live implementations of one job past it.
 Outside the cutover the same holds for any rebuild: delete the superseded code in the same change,
 unless a flag mid-rollout or a documented migration window is the stated reason to keep both. Confirm
 real consumers before extending anything, and keep one token set per tree: no second spelling of a value

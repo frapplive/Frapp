@@ -40,6 +40,7 @@ import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface'
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
 const SERVICE_BUCKET = 'service';
 
@@ -159,7 +160,7 @@ export class ServiceEntryService {
    * A refusal is a 400, which tells a shipped phone build to drop the path
    * and upload the photo again (see `assertOwnProofHolder`).
    */
-  private async assertValidProofPath(
+  private async claimProofPath(
     chapterId: string,
     userId: string,
     proofPath: string,
@@ -175,6 +176,14 @@ export class ServiceEntryService {
           'proof_path must be a proof file you uploaded in this chapter',
         missing: 'proof_path does not reference an uploaded proof file',
       },
+    );
+    // The member's own folder, and no entry holds the path yet (`create`
+    // asked first), so the photo is theirs to rewrite: it is saved without
+    // the place it was taken (#6470).
+    await stripUploadedPhotoMetadata(
+      this.storageProvider,
+      SERVICE_BUCKET,
+      proofPath,
     );
   }
 
@@ -404,11 +413,7 @@ export class ServiceEntryService {
       ? await this.serviceEntryRepo.findByProofPath(input.chapter_id, proofPath)
       : null;
     if (proofPath && !existing) {
-      await this.assertValidProofPath(
-        input.chapter_id,
-        input.user_id,
-        proofPath,
-      );
+      await this.claimProofPath(input.chapter_id, input.user_id, proofPath);
     }
 
     const entry =

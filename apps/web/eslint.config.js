@@ -1,6 +1,7 @@
 import { nextJsConfig } from "@repo/eslint-config/next-js";
 import {
   NEW_TREE_FILES,
+  newTreeClassSelectors,
   newTreeWebSyntax,
   TEST_FILES,
   webUiSyntax,
@@ -53,13 +54,19 @@ export default [
     },
   },
   {
-    // The new tree (UI cutover, #6440) draws from its own tokens only:
-    // no raw colour, no arbitrary value, and no class its own sheet
-    // (frapp/frapp.css, every class `fr:`-prefixed) doesn't define, so a
-    // legacy token like `bg-background` can't leak in either.
+    // The new tree (UI cutover, #6440) draws from its own tokens only
+    // (spec/ui/cutover.md § The fence): no value written where a token
+    // belongs, and no class its own sheet (frapp/frapp.css, every class
+    // `fr:`-prefixed) doesn't define, so a legacy token like `bg-background`
+    // can't leak in either.
     files: NEW_TREE_FILES,
     plugins: { "better-tailwindcss": betterTailwind },
-    settings: { "better-tailwindcss": { entryPoint: "frapp/frapp.css" } },
+    settings: {
+      "better-tailwindcss": {
+        entryPoint: "frapp/frapp.css",
+        selectors: { extends: newTreeClassSelectors },
+      },
+    },
     rules: {
       "no-restricted-syntax": ["error", ...webUiSyntax, ...newTreeWebSyntax],
       "better-tailwindcss/no-unknown-classes": "error",
