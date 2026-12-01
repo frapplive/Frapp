@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bringing the chapter in</title>
+<link rel="stylesheet" href="onb.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;600;700;800&display=swap">
+<style>
+body{margin:0}
+.wrap{width:1860px;height:1100px;background:#050506;padding:60px;display:flex;gap:60px;align-items:flex-start}
+.col{width:390px;display:flex;flex-direction:column;gap:18px}
+.cap h3{font-size:17px;font-weight:600;color:var(--fg)}
+.cap p{font-size:14px;line-height:21px;color:var(--mut);margin-top:6px}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:120px;border-radius:32px 32px 44px 44px;background:var(--pane);border-top:1px solid var(--line);padding:22px 20px}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--held);margin:0 auto 18px}
+.unf{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.unf .art{height:120px;background:linear-gradient(150deg,#2a2e5a,#3b2f63 55%,#1d3a4a);position:relative}
+.share{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.share div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
+.share i{width:52px;height:52px;border-radius:15px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px}
+.qr{width:236px;height:236px;border-radius:24px;background:#fff;margin:0 auto;padding:18px;display:grid;grid-template-columns:repeat(21,1fr);grid-template-rows:repeat(21,1fr)}
+.qr b{background:#0b0a0d;border-radius:1.5px}
+.lrow{display:flex;align-items:center;gap:12px;padding:10px 14px}
+.lrow + .lrow{border-top:1px solid var(--line)}
+.sm{height:34px;padding:0 12px;border-radius:11px;background:var(--card);border:1px solid var(--edge);font-weight:600;font-size:13px;margin-left:auto;color:var(--fg)}
+.ringmini{position:relative;height:120px}
+.ringmini .av{position:absolute}
+.orbit{position:absolute;inset:0;pointer-events:none}
+</style>
+</helmet>
+<div class="wrap">
+
+<div class="col">
+<div class="scr">
+<div class="top" style="opacity:.5"><span style="color:var(--mut2);font-size:22px">#</span><span class="t">Brothers</span></div>
+<div class="sheet">
+  <div class="grab"></div>
+  <h2 class="d2">Bring them in</h2>
+  <div class="unf" style="margin-top:18px">
+    <div class="art"><div class="stackav" style="position:absolute;left:16px;bottom:14px"><div class="av h1">MH</div><div class="av h2">DP</div><div class="av h3">TB</div><div class="av slot" style="background:var(--bg)"></div></div><div class="mark s" style="position:absolute;right:14px;top:14px">N</div></div>
+    <div style="padding:12px 14px"><div style="font-weight:600">Marcus saved you a seat at Northfield</div><div class="m2">frapp.live · 31 of 47 are in</div></div>
+  </div>
+  <div class="fld" style="margin-top:16px"><label for="fm">Message</label><input id="fm" value="We're moving off this chat. Grab your seat"></div>
+  <div class="share" style="margin-top:20px">
+    <div><i style="background:#2c4a3f;color:#9ee6c0">Msg</i>Messages</div>
+    <div><i style="background:#24434d;color:#9fdcee">GM</i>GroupMe</div>
+    <div><i style="background:#4a3d27;color:#f5cf8a">Snap</i>Snapchat</div>
+    <div><i style="background:var(--card);color:var(--fg);border:1px solid var(--edge)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></i>Copy</div>
+  </div>
+  <button class="bs" style="margin-top:18px">Show a code for the room</button>
+</div>
+</div>
+<div class="cap"><h3>Share your copy of the link</h3><p>Any member, from the plus or the chapter's page. The preview is drawn the way it lands in GroupMe or Messages: the brother's own seat, faces, and the live count. GroupMe sits second because that's where the chapter is now. The app tiles are placeholders.</p></div>
+</div>
+
+<div class="col">
+<div class="scr">
+<div class="field acc"><i style="width:300px;height:240px;left:-40px;top:-30px;background:#5b6cff;opacity:.7"></i><i style="width:240px;height:200px;right:-50px;top:60px;background:#7a4fd6;opacity:.6"></i></div>
+<div class="pad" style="align-items:center">
+  <div class="row" style="align-self:stretch"><div class="mark s">N</div><span class="t">Northfield</span><button class="bq" style="margin-left:auto">Done</button></div>
+  <h1 class="d1" style="margin-top:26px;text-align:center">Take a seat.</h1>
+  <div style="position:relative;margin-top:26px;width:330px;height:330px;display:grid;place-items:center">
+    <div class="qr" aria-label="Join code">
+      <b style="grid-area:1/1/8/8;background:none;border:5px solid #0b0a0d;border-radius:6px"></b><b style="grid-area:1/15/8/22;background:none;border:5px solid #0b0a0d;border-radius:6px"></b><b style="grid-area:15/1/22/8;background:none;border:5px solid #0b0a0d;border-radius:6px"></b>
+      <b style="grid-area:9/9"></b><b style="grid-area:9/11"></b><b style="grid-area:10/10"></b><b style="grid-area:11/12"></b><b style="grid-area:12/9"></b><b style="grid-area:13/13"></b><b style="grid-area:10/14"></b><b style="grid-area:14/10"></b><b style="grid-area:16/16"></b><b style="grid-area:18/12"></b><b style="grid-area:17/19"></b><b style="grid-area:20/15"></b><b style="grid-area:3/10"></b><b style="grid-area:5/12"></b><b style="grid-area:12/3"></b><b style="grid-area:10/5"></b><b style="grid-area:19/9"></b><b style="grid-area:15/20"></b>
+      <div class="mark s" style="grid-area:10/10/13/13;width:auto;height:auto;border-radius:6px;font-size:13px">N</div>
+    </div>
+    <div class="av h2 a-pop" style="position:absolute;left:4px;top:40px">DP</div><div class="av h3 a-pop d2s" style="position:absolute;right:0;top:70px">TB</div>
+    <div class="av h5 a-pop d4s" style="position:absolute;left:20px;bottom:30px">CO</div><div class="av h6 a-pop d6s" style="position:absolute;right:16px;bottom:10px">SW</div>
+    <div class="av h7 a-pop d8s" style="position:absolute;left:150px;top:-6px">EN</div>
+  </div>
+  <div class="row" style="margin-top:20px;gap:8px"><span class="d2" style="font-variant-numeric:tabular-nums">34</span><span class="m">of 47 here</span></div>
+  <p class="m2" style="margin-top:6px">Chris and Sam just took a seat</p>
+</div>
+</div>
+<div class="cap"><h3>A code for chapter meeting</h3><p>For the night the whole chapter is in one room. The code fills the screen, and each brother who scans pops in around it while the count climbs. Turn the phone toward the room, or put it on the projector from the web. The faces popping in is the signature moment.</p></div>
+</div>
+
+<div class="col">
+<div class="scr">
+<div class="top"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="t">Seats</span><span class="m2" style="margin-left:auto">34 of 47</span></div>
+<div style="position:absolute;left:0;right:0;top:110px;bottom:0;padding:16px 16px;display:flex;flex-direction:column;gap:14px;overflow:hidden">
+  <div class="meter" style="height:6px;border-radius:3px;background:var(--held)"><i style="display:block;height:100%;width:72%;border-radius:3px;background:var(--acc-solid)"></i></div>
+  <div class="row" style="justify-content:space-between"><span class="m" style="font-weight:600">Still out · 13</span><button class="bq" style="padding:0;color:var(--acc)">Copy a nudge</button></div>
+  <div class="pane">
+    <div class="lrow"><div class="av s slot">BW</div><div><div style="font-weight:600">Ben Walsh</div><div class="m2">Invited by Marcus · 3 days ago</div></div><button class="sm">Nudge</button></div>
+    <div class="lrow"><div class="av s slot">QF</div><div><div style="font-weight:600">Quinn Foster</div><div class="m2">Invited by Dev · 2 days ago</div></div><button class="sm">Nudge</button></div>
+    <div class="lrow"><div class="av s slot">HV</div><div><div style="font-weight:600">Henry Vance</div><div class="m2">On the roster</div></div><button class="sm">Nudge</button></div>
+    <div class="lrow"><div class="av s slot">ZM</div><div><div style="font-weight:600">Zach Moore</div><div class="m2">On the roster</div></div><button class="sm">Nudge</button></div>
+  </div>
+  <span class="m" style="font-weight:600">Took a seat today · 15</span>
+  <div class="pane">
+    <div class="lrow"><div class="av s h5">CO</div><div><div style="font-weight:600">Chris Okafor</div><div class="m2">9:31 PM · Marcus's link</div></div></div>
+    <div class="lrow"><div class="av s h6">SW</div><div><div style="font-weight:600">Sam Whitaker</div><div class="m2">9:31 PM · Code at chapter meeting</div></div></div>
+  </div>
+</div>
+</div>
+<div class="cap"><h3>Who's still out</h3><p>Officers only. "Still out" is the Invited list you placed in Directory (11-30), plus a roster if the chapter pastes one. "Copy a nudge" writes one message for the old group chat that names who's missing, with the link. Each row shows whose link brought someone in.</p></div>
+</div>
+
+<div class="col">
+<div class="scr">
+<div class="top"><span style="color:var(--mut2);font-size:22px">#</span><span class="t">Announcements</span><span class="m2" style="margin-left:auto">47</span></div>
+<div style="position:absolute;left:0;right:0;top:110px;bottom:80px;padding:16px 16px;display:flex;flex-direction:column;gap:16px">
+  <div class="pane" style="padding:16px">
+    <div class="ringmini">
+      <div class="av l h1" style="left:136px;top:2px">MH</div>
+      <div class="av h2" style="left:72px;top:26px">DP</div><div class="av h3" style="left:212px;top:22px">TB</div>
+      <div class="av h5" style="left:30px;top:74px">CO</div><div class="av h6 a-pop d10s" style="left:110px;top:74px">SW</div>
+      <div class="av h7" style="left:176px;top:76px">EN</div><div class="av slot" style="left:252px;top:72px;width:40px;height:40px;border-radius:50%"></div>
+    </div>
+    <div class="row" style="margin-top:8px"><div><div class="t">34 of 47 have a seat</div><div class="m2">Sam Whitaker took one at 9:31 PM</div></div><button class="bnext" style="height:38px;padding:0 14px;font-size:14px;margin-left:auto">Share</button></div>
+  </div>
+  <div class="msg"><div class="av h1">MH</div><div><div class="who">Marcus Hale<span class="when">9:02 PM</span></div><div>Everything moves here this week. Old chat goes quiet Sunday.</div></div></div>
+</div>
+<div class="comp"><span style="flex:1">Message #Announcements</span></div>
+</div>
+<div class="cap"><h3>The founder's first day</h3><p>Seats sit above the chapter's first channel for officers until everyone is in, then fold into the setup checklist and go away for good. The ring is the same one a new member saw on their invite, now seen from the other side.</p></div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1860,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

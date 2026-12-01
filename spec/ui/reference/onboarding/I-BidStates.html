@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A bid: the other cases</title>
+<link rel="stylesheet" href="onb.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;600;700;800&display=swap">
+<style>
+body{margin:0}
+.wrap{width:2930px;background:#050506;padding:60px;display:flex;flex-direction:column;gap:60px}
+.strip{display:flex;gap:56px;align-items:flex-start}
+.col{width:390px;display:flex;flex-direction:column;gap:18px;flex:none}
+.cap{max-width:740px}.cap h3{font-size:17px;font-weight:600;color:var(--fg)}.cap p{font-size:14px;line-height:21px;color:var(--mut);margin-top:6px}
+.met{display:flex;gap:14px;margin-top:16px}.met>div{display:flex;flex-direction:column;align-items:center;gap:6px;width:58px}.met .av{margin:0}.met>div>span{font-size:12px;color:var(--mut);font-weight:600}
+.dimm>div:not(:first-child) .av{opacity:.38;filter:grayscale(.6)}
+.cls{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;margin-top:8px}.cls i{aspect-ratio:1;border-radius:50%;border:1.5px dashed rgba(170,184,255,.4)}.cls i.f{background:var(--acc-solid);border:0}.cls i.w{background:#fff}
+.mailbar{height:96px;padding:54px 18px 0;display:flex;align-items:center;font-size:16px;color:#3b5bdb;font-weight:600;border-bottom:1px solid #e2e0e6}
+.mailcard{margin:18px 14px 0;border-radius:18px;overflow:hidden;background:#fff;border:1px solid #e2e0e6}
+.mtop{background:linear-gradient(160deg,#3b3f7a,#24264a);color:#fff;padding:22px;text-align:center;display:flex;flex-direction:column;align-items:center}
+.seal2{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#b9c6ff,#8597ff 55%,#5b6cff);color:#0b0a0d;font-weight:800;font-size:22px;display:grid;place-items:center;box-shadow:inset 0 0 0 4px rgba(255,255,255,.2)}
+.mfaces{display:flex;padding-left:10px;margin-top:14px}.mfaces .av{border-color:#fff}
+.mbtn{margin-top:18px;height:48px;border-radius:12px;background:#121116;color:#fff;font-weight:600;display:grid;place-items:center}
+.mbar{position:absolute;left:0;right:0;top:0;height:96px;padding:50px 16px 0;background:#1a1920;border-bottom:1px solid var(--line);display:flex;z-index:2}
+.url{flex:0 1 460px;margin:0 auto;height:28px;border-radius:9px;background:#0d0c10;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;color:var(--mut);padding:0 10px}
+.mbar .url{flex:1}
+.papr{margin-top:22px;padding:18px 20px;border-radius:6px;background:#efe6d2;color:#2a2417;transform:rotate(-2deg);box-shadow:0 16px 40px rgba(0,0,0,.45)}
+.sig{font-family:"Brush Script MT","Segoe Script",cursive;font-size:30px;margin:10px 0 2px;color:#1d2a6b}
+.scrim2{position:absolute;inset:0;background:rgba(5,5,6,.6)}
+.sheet2{position:absolute;left:0;right:0;bottom:0;border-radius:32px 32px 44px 44px;background:var(--pane);border-top:1px solid var(--line);padding:16px 22px 30px;display:flex;flex-direction:column}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--held);margin:0 auto 18px}
+.acard{padding:16px;border-radius:18px;background:var(--card);border:1px solid var(--acc-bd)}
+.win{position:relative;width:1100px;height:700px;border-radius:18px;overflow:hidden;isolation:isolate;background:var(--bg);border:1px solid var(--line)}
+.bbar{position:absolute;left:0;right:0;top:0;height:44px;background:#16151a;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 16px;gap:16px;z-index:3}
+.lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;background:#3a3940}
+.page{position:absolute;left:0;right:0;top:44px;bottom:0;overflow:hidden;isolation:isolate}
+.wall{position:absolute;left:120px;right:120px;top:250px;display:grid;grid-template-columns:repeat(6,1fr);gap:26px 0;justify-items:center}
+.ws{display:flex;flex-direction:column;align-items:center;gap:8px;height:96px}.ws .av{margin:0}.ws span{font-size:14px;font-weight:600;color:var(--mut)}
+.slot2{width:64px;height:64px;border-radius:50%;border:2px dashed var(--acc-bd);opacity:.6}
+.ticker{position:absolute;left:50%;transform:translateX(-50%);bottom:26px;display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:16px;background:rgba(28,27,33,.9);border:1px solid var(--line);font-size:15px}
+</style>
+</helmet>
+<div class="wrap">
+<div class="strip">
+<div class="col"><div class="scr" style="background:#f4f3f6;color:#121116">
+<div class="mailbar"><span>Inbox</span><span style="margin-left:auto;display:flex;gap:18px;color:#6a6874">⌫ ↩</span></div>
+<div style="padding:16px 18px 0">
+<div class="row" style="gap:10px"><div class="mark s" style="width:38px;height:38px;font-size:16px;border-radius:11px">N</div><div><div style="font-weight:700;font-size:15px">Northfield via Frapp</div><div style="font-size:12.5px;color:#6a6874">to leo · 8:12 PM</div></div></div>
+<div style="font-size:21px;font-weight:700;margin-top:16px;line-height:27px">Northfield is offering you a bid</div>
+</div>
+<div class="mailcard">
+ <div class="mtop"><div class="seal2">N</div><div style="font-weight:700;font-size:18px;margin-top:12px">Northfield</div><div style="font-size:13px;opacity:.75">State University · Spring 2027 class</div></div>
+ <div style="padding:18px 18px 20px;color:#121116">
+  <div style="font-size:15px;line-height:22px">Marcus Hale, Recruitment Chair, extended you a bid on November 30. Marcus, Dev, Tyler and Owen got to know you this fall.</div>
+  <div class="mfaces"><div class="av h1">MH</div><div class="av h2">DP</div><div class="av h3">TB</div><div class="av h7">OW</div></div>
+  <div class="mbtn">Open your bid</div>
+  <div style="font-size:13px;color:#6a6874;text-align:center;margin-top:10px">Open until December 7</div>
+ </div>
+</div>
+<div style="padding:16px 22px;font-size:12px;color:#8a8894;line-height:17px">You signed up for Northfield's recruitment. [Footer and unsubscribe line, in Paul's words]</div>
+</div><div class="cap"><h3>The email</h3><p>It goes to the address from the rush sign-up, the same moment as the notification, in case the app isn't on the phone. It shows the same faces as the bid. Open your bid is a link the app claims, like the invite, so with the app it opens the sealed bid, and without it the page beside this one opens. It needs a new link path, /bid, so the same Android store build as the codes. White, because it's an email.</p></div></div>
+<div class="col"><div class="scr" style="background:#0f0e12">
+<div class="mbar"><div class="url" style="margin:0 auto">app.staging.frapp.live/bid</div></div>
+<div class="field acc" style="top:96px;opacity:.7"><i style="width:280px;height:220px;left:-40px;top:-40px;background:#5b6cff;opacity:.5"></i></div>
+<div class="pad" style="padding-top:120px">
+ <div class="row"><div class="mark s">N</div><div><div class="t">Northfield</div><div class="m2">State University</div></div></div>
+ <h1 class="d1" style="font-size:30px;line-height:36px;margin-top:22px">Northfield is offering you a bid, Leo.</h1>
+ <div class="m" style="margin-top:6px">From Marcus Hale · open until December 7</div>
+ <div class="met"><div><div class="av h1">MH</div><span>Marcus</span></div><div><div class="av h2">DP</div><span>Dev</span></div><div><div class="av h3">TB</div><span>Tyler</span></div><div><div class="av h7">OW</div><span>Owen</span></div></div>
+ <div class="grow"></div>
+ <div class="m2" style="font-weight:600;margin-bottom:10px">Sign in to answer</div>
+ <div class="stack"><button class="bw">Continue with Apple</button><button class="bs">Continue with Google</button><button class="bq">Email me a code</button></div>
+ <p class="m2" style="text-align:center;margin-top:4px">Use the email you gave at rush: l•••@state.edu</p>
+</div></div><div class="cap"><h3>No app on the phone</h3><p>A bid is personal, so answering needs a sign-in, and it must be the person the bid was for. The page hints at the rush email without showing it. After sign-in it is the same sealed bid and Hold to accept, then Get the app with the seat carried over, like an invite.</p></div></div>
+<div class="col"><div class="scr" style="background:#0f0e12">
+<div class="mbar"><div class="url" style="margin:0 auto">app.staging.frapp.live/recruitment/confirm</div></div>
+<div class="field acc" style="top:96px;opacity:.7"><i style="width:280px;height:220px;right:-40px;top:-40px;background:#7a4fd6;opacity:.5"></i></div>
+<div class="pad" style="padding-top:120px">
+ <div class="row"><div class="mark s">N</div><span class="t">Northfield</span></div>
+ <div class="papr a-rise d2s"><div style="font-size:12px;font-weight:700;letter-spacing:1.2px;color:#6a5a3a">BID CARD</div><div style="font-size:20px;margin-top:8px;font-weight:600">Leo Park</div><div style="margin-top:6px;font-size:14px">accepts Northfield's bid</div><div class="sig">L. Park</div><div style="font-size:12px;color:#6a5a3a">Recorded by Marcus Hale · 8:30 PM</div></div>
+ <h1 class="d2" style="margin-top:26px">Is this you saying yes?</h1>
+ <p class="m" style="margin-top:6px">Marcus wrote down your answer from the bid card. It counts once you confirm.</p>
+ <div class="grow"></div>
+ <div class="stack"><button class="bw">Yes, I accepted</button><button class="bq">That wasn't me</button></div>
+</div></div><div class="cap"><h3>A paper bid card (built today)</h3><p>This is the page Frapp already sends when a member records an acceptance (#5973), drawn in the new look. The paper card is drawn back to the brother, and one tap confirms it. One change: after Yes, the seat moment and Your seat follow here, instead of a second email with an invite. That changes how #5973 works: PICKED by Paul at 4:48 PM.</p></div></div>
+<div class="col"><div class="scr"><div class="field acc" style="opacity:.4"></div><div class="scrim2"></div>
+<div class="sheet2 a-rise" style="top:250px"><div class="grab"></div>
+ <div class="row" style="gap:12px"><div class="mark s">N</div><div class="t">Say no to Northfield?</div></div>
+ <p class="m" style="margin-top:14px">Marcus sees your answer. A bid can't be reopened once you say no.</p>
+ <div class="fld" style="margin-top:18px"><label for="nt">A note to Marcus (optional)</label><input id="nt" value="Thanks for everything this fall"></div>
+ <div class="grow"></div>
+ <div class="stack"><button class="bs">Say no</button><button class="bq">Keep it open</button></div>
+ <p class="m2" style="text-align:center">Open 7 more days if you need time</p>
+</div></div><div class="cap"><h3>Not this time</h3><p>Kind and quiet: no red button. It says once that a no is final, because the API can't extend a bid again after a decline. A short note to the brother who extended it is optional. Keep it open is the easy way out.</p></div></div>
+<div class="col"><div class="scr"><div class="field acc" style="opacity:.35"><i style="width:260px;height:200px;left:-40px;top:-30px;background:#5b6cff;opacity:.4"></i></div>
+<div class="pad">
+ <div class="row"><div class="mark s">N</div><span class="t">Northfield</span></div>
+ <h1 class="d1" style="margin-top:34px">Northfield's bid closed on December 7.</h1>
+ <div class="met dimm" style="margin-top:22px"><div><div class="av h1" style="box-shadow:0 0 0 2px var(--acc-bd);opacity:1;filter:none">MH</div><span>Marcus</span></div><div><div class="av h2">DP</div><span>Dev</span></div><div><div class="av h3">TB</div><span>Tyler</span></div><div><div class="av h7">OW</div><span>Owen</span></div></div>
+ <p class="m" style="margin-top:20px">It was open for 7 days. Marcus can extend a new one.</p>
+ <div class="grow"></div>
+ <div class="stack"><a class="bw" href="#" style="text-decoration:none">Text Marcus</a></div>
+</div></div><div class="cap"><h3>The bid ran out</h3><p>The same as an expired invite: Marcus's face stays, the rest grey out, and one button opens Messages to him. The API allows a new bid after one expires, so this isn't the end.</p></div></div>
+<div class="col"><div class="scr"><div class="top"><span style="color:var(--mut2);font-size:22px">#</span><span class="t">Rush</span><span class="m2" style="margin-left:auto">Officers</span></div>
+<div style="position:absolute;left:16px;right:16px;top:118px;bottom:84px;display:flex;flex-direction:column;gap:14px">
+ <div class="grow"></div>
+ <div class="msg"><div class="av h1" style="margin:0">MH</div><div><div class="who">Marcus Hale<span class="when">8:11 PM</span></div><div>bid out to Leo</div></div></div>
+ <div class="acard a-rise d4s">
+  <div class="row" style="gap:12px"><div class="av you" style="margin:0">LP</div><div><div style="font-weight:600">Leo Park accepted</div><div class="m2">8:14 PM · bid from Marcus Hale</div></div><svg width="22" height="22" viewBox="0 0 24 24" style="margin-left:auto" aria-label="Accepted"><circle cx="12" cy="12" r="10" fill="#5fd08a"/><path d="M7.5 12.3l3 3 6-6.6" fill="none" stroke="#0b0a0d" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+  <div class="row" style="margin-top:14px"><div class="m2" style="font-weight:600">Spring 2027 class</div><span class="m2" style="margin-left:auto">5 of 12</span></div>
+  <div class="cls"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f w"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="row" style="gap:8px;margin-top:14px"><button class="bnext" style="height:38px;font-size:14px;padding:0 14px">Say welcome</button><button class="bq" style="font-size:14px">Open in Recruitment</button></div>
+ </div>
+ <div class="msg a-rise d14s"><div class="av h2" style="margin:0">DP</div><div><div class="who">Dev Patel<span class="when">8:14 PM</span></div><div>YESSS</div></div></div>
+</div>
+<div class="comp"><span style="flex:1">Message # Rush</span></div></div><div class="cap"><h3>The chapter hears it</h3><p>The moment Leo holds to accept, the brother who extended the bid and the rush channel get one card: who, when, and the class filling up. Say welcome opens the new class's channel. The board moves him to Accepted on its own, as it does today.</p></div></div>
+</div>
+<div class="strip"><div class="col" style="width:1100px"><div class="win"><div class="bbar"><div class="lights"><i></i><i></i><i></i></div><div class="url">app.staging.frapp.live/recruitment/class</div></div>
+<div class="page"><div class="field acc" style="height:520px"><i style="width:520px;height:340px;left:280px;top:-80px;background:#5b6cff;opacity:.5"></i><i style="width:380px;height:280px;left:-80px;top:60px;background:#7a4fd6;opacity:.4"></i></div>
+<div style="position:absolute;left:0;right:0;top:46px;text-align:center">
+ <div class="row" style="justify-content:center"><div class="mark s">N</div><span class="t">Northfield</span></div>
+ <h1 class="d1" style="font-size:48px;line-height:56px;margin-top:18px">The Spring 2027 class</h1>
+ <div class="m" style="margin-top:6px">Bid night · 7 of 12 have said yes</div>
+</div>
+<div class="wall">
+ <div class="ws f"><div class="av l h7">AS</div><span>Alex</span></div><div class="ws f"><div class="av l h2">KL</div><span>Kai</span></div><div class="ws f"><div class="av l h6">NG</div><span>Noah</span></div><div class="ws f"><div class="av l h4">AL</div><span>Aiden</span></div>
+ <div class="ws f"><div class="av l you">LP</div><span>Leo</span></div><div class="ws f"><div class="av l h4">LT</div><span>Luke</span></div><div class="ws f a-pop d10s"><div class="av l h3" style="box-shadow:0 0 0 6px rgba(158,230,192,.18)">EM</div><span>Eli</span></div>
+ <div class="ws"><div class="slot2"></div></div><div class="ws"><div class="slot2"></div></div><div class="ws"><div class="slot2"></div></div><div class="ws"><div class="slot2"></div></div><div class="ws"><div class="slot2"></div></div>
+</div>
+<div class="ticker a-rise d10s"><div class="av s h3" style="margin:0">EM</div><span><b>Eli</b> said yes just now</span></div>
+<div class="m2" style="position:absolute;right:24px;bottom:18px">Only brothers see this page · 5 bids still out</div>
+</div></div><div class="cap"><h3>Bid night, on the projector</h3><p>A page for the night bids go out, for the chapter room. Each yes lands in the next seat with a pop and a line at the bottom, the same moment as the founder's QR from round 2. It shows only first names of people who said yes, never who is still deciding or who said no. Officers open it from Recruitment, under More.</p></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2930,"height":2030}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

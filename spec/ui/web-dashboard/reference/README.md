@@ -1,5 +1,7 @@
 # Framework reference
 
+> **Retired 2026-12-01.** The board this page describes was deleted by [#6441](https://github.com/frapplive/Frapp/issues/6441) when the UI cutover ([#6440](https://github.com/frapplive/Frapp/issues/6440)) froze Paul's concept canvases into [`../../reference/`](../../reference/MANIFEST.md), which now rank first for every surface. This page stays as the record of the legacy web shell until the cutover deletes the legacy web app; read it in git history for the board itself.
+
 The committed **Claude Design web framework**, which [#2140](https://github.com/pdcarlson/Frapp/issues/2140)
 rebuilt this surface from. Rank 1 in
 [`../README.md` § Sources and precedence](../README.md#sources-and-precedence): what lands here beats
@@ -10,7 +12,7 @@ departure from it: the board-wide ones in § What this board settles below, and 
 
 ## Status
 
-**One artifact landed, 2026-09-11:** [`web-framework.dc.html`](web-framework.dc.html), the framework
+**One artifact landed, 2026-09-11:** `web-framework.dc.html` (retired board, deleted 2026-12-01 by #6441), the framework
 board. It is the rank-1 source for anything it covers, and it closes L-01 in
 [`../tokens.md`](../tokens.md). Where the product departs from it, the departure is recorded with
 its reason: board-wide below, per route in [`../README.md`](../README.md) § Surface decisions and §
@@ -73,7 +75,7 @@ the option ids, and all 32 resolve inside the file.
 | `t1` | `1a` the build as it stood, `1b`–`1k` the rework, plus `1s` the chat first-paint contract and `1t` the deletion list |
 
 **It carries three references that resolve nowhere, on purpose.** This matches the boards in
-[`../../design-system/reference/`](../../design-system/reference/signet-design-system.dc.html) and
+`../../design-system/reference/` (retired board, deleted 2026-12-01 by #6441) and
 the reason is the same: these files are consumed as source text, not rendered, so their runtime
 scaffolding is not committed. The comment in
 [`.github/workflows/links.yml`](../../../../.github/workflows/links.yml) records that convention.
@@ -136,7 +138,7 @@ Named to match the epic's source list, so a reader can tell which artifact they 
 
 | Filename | Contents | Status |
 | -------- | -------- | ------ |
-| [`web-framework.dc.html`](web-framework.dc.html) | The framework board: shell, chat, auth and wizard, token sheet, first-paint contract, deletion list | **Landed 2026-09-11** |
+| `web-framework.dc.html` (retired board, deleted 2026-12-01 by #6441) | The framework board: shell, chat, auth and wizard, token sheet, first-paint contract, deletion list | **Landed 2026-09-11** |
 | `pack-NN-<topic>.md` or `.html` | The numbered Design to Code packs (00 through 07) | Not here |
 | `WEB-UI-GREENFIELD-BACKLOG.md` | The backlog as handed over | Not here |
 | `chat-shell-brief.md` | The originating brief | Not here |
