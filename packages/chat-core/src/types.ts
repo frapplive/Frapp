@@ -13,6 +13,8 @@ import {
   isChatMessageFlag,
   isDecodableThumbhash,
   type ChatMessageFlag,
+  videoEmbedOf,
+  type VideoEmbed,
 } from "@repo/validation";
 
 export const CHAT_MESSAGE_QUERY_ROOT = "chat" as const;
@@ -591,11 +593,17 @@ export interface ForwardedFrom {
 /** A message's link preview card (#4806), as `chat_messages.link_preview`. */
 export interface LinkPreview {
   url: string;
-  title: string;
+  /** Null only on a video card whose page the server could not read. */
+  title: string | null;
   site_name: string | null;
   description: string | null;
   /** Its image is held; `useLinkPreviewImage` signs it. */
   has_image: boolean;
+  /**
+   * The video the link is (#6410), read through `videoEmbedOf`, so a client
+   * only ever builds a known provider's player from it.
+   */
+  embed: VideoEmbed | null;
 }
 
 const str = (value: unknown): string | null =>
@@ -603,20 +611,24 @@ const str = (value: unknown): string | null =>
 
 /**
  * A row's link preview card, or `null` when it carries none or one this
- * client can't draw: without an http(s) URL and a title there is no card.
+ * client can't draw: without an http(s) URL there is no card, and without a
+ * title there is one only for a video it can play.
  */
 export function linkPreviewOf(raw: unknown): LinkPreview | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
   const url = str(r.url);
   const title = str(r.title);
-  if (!url || !title || !/^https?:\/\//i.test(url)) return null;
+  const embed = videoEmbedOf(r.embed);
+  if (!url || !/^https?:\/\//i.test(url)) return null;
+  if (!title && !embed) return null;
   return {
     url,
     title,
     site_name: str(r.site_name),
     description: str(r.description),
     has_image: r.has_image === true,
+    embed,
   };
 }
 

@@ -46,6 +46,16 @@ vi.mock("@/lib/chapter-branding", async () => {
   return chapterBrandingMock(MUTED_GOLD_BRANDING);
 });
 
+const openMessageLink = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/lib/chat/open-link", async () => ({
+  ...(await vi.importActual<typeof import("@/lib/chat/open-link")>(
+    "@/lib/chat/open-link",
+  )),
+  openMessageLink,
+}));
+
+import { setWebViewLoaderForTests, type WebViewProps } from "@/lib/webview";
+import { stayOnPlayer } from "./link-preview-card";
 import { ThreadMessageRow } from "./thread-message-row";
 
 const VIEWER = "11111111-1111-4111-8111-111111111111";
@@ -57,6 +67,7 @@ const CARD = {
   site_name: null,
   description: "Parade at 10, the game at 3:30.",
   has_image: true,
+  embed: null,
 };
 
 function linked(overrides: Partial<ChatMessage> = {}): ChatMessage {
@@ -163,5 +174,113 @@ describe("LinkPreviewCard in the thread (#4806)", () => {
     expect(
       byTestId(renderRow(linked({ link_preview: null })), "link-preview-card"),
     ).toHaveLength(0);
+  });
+});
+
+describe("LinkPreviewCard video links (#6410)", () => {
+  const VIDEO = {
+    ...CARD,
+    url: "https://youtu.be/dQw4w9WgXcQ",
+    title: "Chapter recap",
+    embed: { provider: "youtube" as const, id: "dQw4w9WgXcQ" },
+  };
+  const FakeWebView = vi.fn<(props: WebViewProps) => null>(() => null);
+
+  beforeEach(() => {
+    imageQuery.current = {
+      data: "https://storage.example/signed.jpg",
+      isPending: false,
+    };
+    FakeWebView.mockClear();
+    openMessageLink.mockClear();
+    setWebViewLoaderForTests(() => ({ WebView: FakeWebView }));
+  });
+
+  const play = (tree: ReactTestRenderer) =>
+    act(() => {
+      tree.root
+        .findAll((node) => node.props.testID === "link-preview-play")
+        .find((node) => typeof node.props.onPress === "function")!
+        .props.onPress();
+    });
+
+  it("asks the provider for nothing until the tap, then plays in the row", () => {
+    const tree = renderRow(linked({ link_preview: VIDEO }));
+    // Before the tap: the API's thumbnail and a play button, no WebView and
+    // no address on the provider anywhere in the row.
+    expect(byTestId(tree, "link-preview-play").length).toBeGreaterThan(0);
+    expect(byTestId(tree, "link-preview-player")).toHaveLength(0);
+    expect(FakeWebView).not.toHaveBeenCalled();
+    expect(JSON.stringify(tree.toJSON())).not.toMatch(
+      /youtube-nocookie|ytimg|googlevideo/,
+    );
+
+    play(tree);
+    expect(byTestId(tree, "link-preview-player").length).toBeGreaterThan(0);
+    const props = FakeWebView.mock.calls.at(-1)![0];
+    expect(props.source).toEqual({
+      uri: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1&rel=0",
+      headers: { Referer: "https://app.frapp.live/" },
+    });
+    expect(props.originWhitelist).toEqual(["https://www.youtube-nocookie.com"]);
+    expect(props.allowFileAccess).toBe(false);
+    expect(openMessageLink).not.toHaveBeenCalled();
+  });
+
+  it("opens the link in the browser where there is no WebView", () => {
+    setWebViewLoaderForTests(() => null);
+    const tree = renderRow(linked({ link_preview: VIDEO }));
+    play(tree);
+    expect(byTestId(tree, "link-preview-player")).toHaveLength(0);
+    expect(openMessageLink).toHaveBeenCalledWith("https://youtu.be/dQw4w9WgXcQ");
+  });
+
+  it("draws a reel the server couldn't read as Instagram and Play", () => {
+    const tree = renderRow(
+      linked({
+        link_preview: {
+          url: "https://www.instagram.com/reel/C9xYz_AbC-1/",
+          title: null,
+          site_name: "Instagram",
+          description: null,
+          has_image: false,
+          embed: { provider: "instagram", id: "C9xYz_AbC-1" },
+        },
+      }),
+    );
+    const button = tree.root.find(
+      (node) =>
+        node.props.testID === "link-preview-play" &&
+        typeof node.props.onPress === "function",
+    );
+    expect(button.props.accessibilityLabel).toBe("Play Instagram video");
+    play(tree);
+    expect(FakeWebView.mock.calls.at(-1)![0].source).toMatchObject({
+      uri: "https://www.instagram.com/p/C9xYz_AbC-1/embed/",
+    });
+  });
+
+  it("keeps the WebView on the player and sends anything else out", () => {
+    const origin = "https://www.youtube-nocookie.com";
+    expect(
+      stayOnPlayer({ url: `${origin}/embed/dQw4w9WgXcQ` }, origin),
+    ).toBe(true);
+    expect(
+      stayOnPlayer(
+        { url: "https://ads.example/frame", isTopFrame: false },
+        origin,
+      ),
+    ).toBe(true);
+    expect(openMessageLink).not.toHaveBeenCalled();
+
+    expect(
+      stayOnPlayer({ url: "https://www.youtube.com/watch?v=x" }, origin),
+    ).toBe(false);
+    expect(openMessageLink).toHaveBeenCalledWith(
+      "https://www.youtube.com/watch?v=x",
+    );
+    expect(stayOnPlayer({ url: "file:///etc/hosts" }, origin)).toBe(false);
+    expect(stayOnPlayer({ url: "intent://x#Intent;end" }, origin)).toBe(false);
+    expect(openMessageLink).toHaveBeenCalledTimes(1);
   });
 });

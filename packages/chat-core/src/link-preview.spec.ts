@@ -9,6 +9,7 @@ const CARD = {
   site_name: null,
   description: "About it",
   has_image: true,
+  embed: null,
 };
 
 describe("link previews (#4806)", () => {
@@ -18,6 +19,29 @@ describe("link previews (#4806)", () => {
     expect(linkPreviewOf({ ...CARD, url: "javascript:alert(1)" })).toBeNull();
     expect(linkPreviewOf("nope")).toBeNull();
     expect(linkPreviewOf(null)).toBeNull();
+  });
+
+  it("keeps a video card without a title, and only a video one (#6410)", () => {
+    const reel = {
+      url: "https://www.instagram.com/reel/C9xYz_AbC-1/",
+      title: null,
+      site_name: "Instagram",
+      description: null,
+      has_image: false,
+      embed: { provider: "instagram", id: "C9xYz_AbC-1" },
+    };
+    expect(linkPreviewOf(reel)).toEqual(reel);
+    // A provider or id the client can't trust is no embed, so no card.
+    expect(
+      linkPreviewOf({ ...reel, embed: { provider: "vimeo", id: "1" } }),
+    ).toBeNull();
+    expect(
+      linkPreviewOf({ ...reel, embed: { provider: "youtube", id: "x/../y" } }),
+    ).toBeNull();
+    // With a title, an untrusted embed is dropped and the card stays.
+    expect(
+      linkPreviewOf({ ...CARD, embed: { provider: "vimeo", id: "1" } }),
+    ).toEqual(CARD);
   });
 
   it("drops the card from a deleted row", () => {

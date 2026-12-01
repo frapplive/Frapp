@@ -10562,17 +10562,25 @@ export interface components {
             /** @description Set by a read that masks: true when the viewer blocked this replier, with `content` withheld (empty) and `kind` null; false when cleared. Absent on the Realtime echo, which carries the preview raw: a client applies its own list. */
             sender_blocked?: boolean;
         };
+        ChatVideoEmbedDto: {
+            /** @enum {string} */
+            provider: "youtube" | "instagram" | "tiktok";
+            /** @description The video’s id on the provider, of that provider’s id shape. */
+            id: string;
+        };
         ChatLinkPreviewDto: {
             /** @description The link the card is for. */
             url: string;
-            /** @description The page’s title, at most 200 characters. */
-            title: string;
+            /** @description The page’s title, at most 200 characters. Null only on a video card (`embed`) whose page could not be read. */
+            title: string | null;
             /** @description The site’s own name (`og:site_name`); a client shows the host without it. */
             site_name: string | null;
             /** @description The page’s description, at most 300 characters. */
             description: string | null;
             /** @description The page’s image is held; its signed URL is `GET /v1/channels/{id}/messages/link-preview-images`. */
             has_image: boolean;
+            /** @description The video the link is, for a YouTube, Instagram or TikTok link (#6410). A client builds the provider’s player from it, never from `url`. */
+            embed?: components["schemas"]["ChatVideoEmbedDto"] | null;
         };
         ChatMessageDto: {
             /** Format: uuid */

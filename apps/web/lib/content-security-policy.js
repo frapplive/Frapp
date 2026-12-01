@@ -1,0 +1,46 @@
+/**
+ * The web app's `Content-Security-Policy` (#6410). It sets `frame-src` and
+ * nothing else, so the only thing it limits is what this app may draw in an
+ * iframe; scripts, styles and connections are not under a policy yet.
+ *
+ * What may be framed, and why each is here:
+ *
+ * - The three video players a chat link's card plays inline
+ *   (`spec/behavior/chat/README.md` § Link previews and embeds). These are
+ *   exactly the origins `videoEmbedOrigin` gives for each provider in
+ *   `@repo/validation` (`video-embed.ts`); `content-security-policy.spec.ts`
+ *   fails when the two lists drift. Plain JavaScript and a copy rather than an
+ *   import because `next.config.js` loads this with Node, and
+ *   `@repo/validation`'s "import" condition is TypeScript source.
+ * - Stripe, whose payment form (dues, `components/billing/pay-invoice-dialog`)
+ *   and card checks run in Stripe's own frames: Stripe's documented
+ *   `frame-src` for Stripe.js.
+ */
+export const VIDEO_PLAYER_ORIGINS = Object.freeze([
+  "https://www.youtube-nocookie.com",
+  "https://www.instagram.com",
+  "https://www.tiktok.com",
+]);
+
+export const STRIPE_FRAME_ORIGINS = Object.freeze([
+  "https://js.stripe.com",
+  "https://*.js.stripe.com",
+  "https://hooks.stripe.com",
+]);
+
+export const CONTENT_SECURITY_POLICY = `frame-src 'self' ${[
+  ...VIDEO_PLAYER_ORIGINS,
+  ...STRIPE_FRAME_ORIGINS,
+].join(" ")}`;
+
+/** `next.config.js` `headers()` entries: the policy on every path. */
+export function contentSecurityPolicyHeaders() {
+  return [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY },
+      ],
+    },
+  ];
+}

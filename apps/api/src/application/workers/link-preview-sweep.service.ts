@@ -16,6 +16,11 @@ import {
   STORAGE_PROVIDER,
   type IStorageProvider,
 } from '#domain/adapters/storage.interface';
+import {
+  videoEmbedFromUrl,
+  videoEmbedProviderName,
+  type VideoEmbed,
+} from '@repo/validation';
 import type { ChatLinkPreview } from '#domain/entities/chat.entity';
 import {
   LINK_PREVIEW_BUCKET,
@@ -100,11 +105,12 @@ export class LinkPreviewSweepService {
     for (const row of fairShare(pending, LINK_PREVIEW_BATCH)) {
       if (!(await this.previews.claim(row))) continue;
       const claimed = { ...row, attempts: row.attempts + 1 };
+      const embed = videoEmbedFromUrl(row.url);
       // Its last try was claimed and never finished (the write failed, or
-      // the process died mid-read): it is the plain link now, not a fourth
-      // read.
+      // the process died mid-read): it is the plain link (or the bare video
+      // card) now, not a fourth read.
       if (row.attempts >= MAX_LINK_PREVIEW_ATTEMPTS) {
-        await this.store(claimed, null, null);
+        await this.storeWithoutPage(claimed, embed);
         continue;
       }
       tally.read += 1;
@@ -112,26 +118,31 @@ export class LinkPreviewSweepService {
       if (result.outcome === 'failed') {
         tally.failed += 1;
         reasons.add(result.reason);
-        // Out of tries: the plain link, for good.
-        if (claimed.attempts >= MAX_LINK_PREVIEW_ATTEMPTS) {
-          await this.store(claimed, null, null);
+        // Out of tries: the plain link (or the bare video card), for good.
+        if (
+          claimed.attempts >= MAX_LINK_PREVIEW_ATTEMPTS &&
+          (await this.storeWithoutPage(claimed, embed))
+        ) {
+          tally.carded += 1;
         }
         continue;
       }
       if (result.outcome === 'none') {
-        await this.store(claimed, null, null);
+        if (await this.storeWithoutPage(claimed, embed)) tally.carded += 1;
         continue;
       }
       const { preview } = result;
-      const imagePath = preview.image_url
-        ? await this.copyImage(claimed, preview.image_url)
-        : null;
+      const imagePath = await this.copyFirstImage(claimed, [
+        preview.image_url,
+        embed && videoThumbnailUrl(embed),
+      ]);
       const card: ChatLinkPreview = {
         url: row.url,
         title: preview.title,
         site_name: preview.site_name,
         description: preview.description,
         has_image: imagePath !== null,
+        ...(embed ? { embed } : {}),
       };
       if (await this.store(claimed, card, imagePath)) tally.carded += 1;
     }
@@ -144,6 +155,35 @@ export class LinkPreviewSweepService {
       });
     }
     return tally;
+  }
+
+  /**
+   * Ends a read that brought no page: the plain link, or for a video link
+   * the bare video card (#6410), which still plays on a tap. Instagram
+   * answers most server reads with a sign-in page, so its reels end here.
+   * True when a card was stored.
+   */
+  private async storeWithoutPage(
+    row: LinkPreviewCandidate,
+    embed: VideoEmbed | null,
+  ): Promise<boolean> {
+    if (!embed) {
+      await this.store(row, null, null);
+      return false;
+    }
+    const imagePath = await this.copyFirstImage(row, [videoThumbnailUrl(embed)]);
+    return this.store(
+      row,
+      {
+        url: row.url,
+        title: null,
+        site_name: videoEmbedProviderName(embed.provider),
+        description: null,
+        has_image: imagePath !== null,
+        embed,
+      },
+      imagePath,
+    );
   }
 
   /**
@@ -178,6 +218,19 @@ export class LinkPreviewSweepService {
     ].filter((path): path is string => !!path);
     if (orphans.length > 0) await this.deleteImages(orphans);
     return finish.stored && card !== null;
+  }
+
+  /** Copies the first of these images that reads into storage. */
+  private async copyFirstImage(
+    row: LinkPreviewCandidate,
+    imageUrls: readonly (string | null)[],
+  ): Promise<string | null> {
+    for (const url of imageUrls) {
+      if (!url) continue;
+      const path = await this.copyImage(row, url);
+      if (path) return path;
+    }
+    return null;
   }
 
   /** Copies the page's image into storage; its key, or null without one. */
@@ -242,6 +295,17 @@ export class LinkPreviewSweepService {
       return false;
     }
   }
+}
+
+/**
+ * A video's thumbnail at a fixed address, for when its page gives none, or
+ * null for a provider without one. YouTube serves every video's at
+ * `i.ytimg.com`; it is read through the same guarded fetcher as any image.
+ */
+export function videoThumbnailUrl(embed: VideoEmbed): string | null {
+  return embed.provider === 'youtube'
+    ? `https://i.ytimg.com/vi/${embed.id}/hqdefault.jpg`
+    : null;
 }
 
 /**

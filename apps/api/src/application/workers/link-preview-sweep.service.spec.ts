@@ -262,3 +262,103 @@ describe('fairShare', () => {
     ).toEqual(['a1', 'b1', 'c1', 'a2']);
   });
 });
+
+describe('LinkPreviewSweepService video links (#6410)', () => {
+  const REEL = 'https://www.instagram.com/reel/C9xYz_AbC-1/';
+  const VIDEO = 'https://youtu.be/dQw4w9WgXcQ';
+
+  it('marks a video page’s card with its provider and id', async () => {
+    const { service, previews } = build();
+    previews.findPending.mockResolvedValue([row('m1', 0, VIDEO)]);
+
+    await expect(service.sweep(NOW)).resolves.toMatchObject({ carded: 1 });
+    expect(previews.finish.mock.calls[0][1]).toEqual({
+      url: VIDEO,
+      title: 'A good read',
+      site_name: 'Example',
+      description: null,
+      has_image: true,
+      embed: { provider: 'youtube', id: 'dQw4w9WgXcQ' },
+    });
+  });
+
+  it('gives a page that is not a video no embed', async () => {
+    const { service, previews } = build();
+    previews.findPending.mockResolvedValue([row()]);
+
+    await service.sweep(NOW);
+    expect(previews.finish.mock.calls[0][1]).not.toHaveProperty('embed');
+  });
+
+  it('stores the bare video card when the provider shows a sign-in page', async () => {
+    const { service, previews, fetcher, storage } = build();
+    previews.findPending.mockResolvedValue([row('m1', 0, REEL)]);
+    fetcher.fetchPreview.mockResolvedValue({ outcome: 'none' });
+
+    await expect(service.sweep(NOW)).resolves.toMatchObject({ carded: 1 });
+    expect(fetcher.fetchImage).not.toHaveBeenCalled();
+    expect(storage.uploadFile).not.toHaveBeenCalled();
+    expect(previews.finish).toHaveBeenCalledWith(
+      row('m1', 1, REEL),
+      {
+        url: REEL,
+        title: null,
+        site_name: 'Instagram',
+        description: null,
+        has_image: false,
+        embed: { provider: 'instagram', id: 'C9xYz_AbC-1' },
+      },
+      null,
+    );
+  });
+
+  it('stores the bare video card once a video link’s reads run out', async () => {
+    const { service, previews, fetcher } = build();
+    fetcher.fetchPreview.mockResolvedValue({
+      outcome: 'failed',
+      reason: 'timeout',
+    });
+    previews.findPending.mockResolvedValue([row('m1', 2, REEL)]);
+
+    await service.sweep(NOW);
+    expect(previews.finish.mock.calls[0][1]).toMatchObject({
+      title: null,
+      embed: { provider: 'instagram', id: 'C9xYz_AbC-1' },
+    });
+  });
+
+  it('falls back to YouTube’s own thumbnail when the page gives none', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 0, VIDEO)]);
+    fetcher.fetchPreview.mockResolvedValue({ outcome: 'none' });
+
+    await service.sweep(NOW);
+    expect(fetcher.fetchImage).toHaveBeenCalledWith(
+      'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+    );
+    expect(previews.finish.mock.calls[0][1]).toMatchObject({
+      title: null,
+      site_name: 'YouTube',
+      has_image: true,
+    });
+  });
+
+  it('tries YouTube’s thumbnail after a page image that won’t read', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 0, VIDEO)]);
+    fetcher.fetchImage
+      .mockResolvedValueOnce({ outcome: 'none' })
+      .mockResolvedValueOnce({
+        outcome: 'image',
+        bytes: new Uint8Array([1]),
+        contentType: 'image/jpeg',
+      });
+
+    await service.sweep(NOW);
+    expect(fetcher.fetchImage.mock.calls.map(([url]) => url)).toEqual([
+      'https://cdn.example.com/a.png',
+      'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+    ]);
+    expect(previews.finish.mock.calls[0][1]).toMatchObject({ has_image: true });
+  });
+});
