@@ -34,7 +34,7 @@ Asked for by Shawn (`shawnatomklein-eng`) on 2026-11-30 ([#6438](https://github.
 
 ### Limits
 
-`@repo/validation` (`photo-albums.ts`) owns them; the API enforces them. A channel's album fills in the database, which repeats the 500 as a literal in `20261201002337_channel_photo_albums.sql`, pinned to `ALBUM_PHOTOS_MAX` by `photo-album.service.spec.ts`.
+`@repo/validation` (`photo-albums.ts`) owns them; the API enforces them. A channel's album fills in the database, which repeats the 500 as a literal in `20261201042353_channel_photo_albums.sql`, pinned to `ALBUM_PHOTOS_MAX` by `photo-album.service.spec.ts`.
 
 | Limit | Value |
 | --- | --- |
@@ -78,5 +78,5 @@ All under `/v1/albums`, chapter-scoped by `ChapterGuard`, each needing `members:
 - **A pull is checked before it is kept:** the attachment must be a photo in this chapter whose message stands, in a channel open to the whole chapter (`isOpenToWholeChapter` in `apps/api/src/domain/utils/channel-access.ts`).
 - **What a member sees is decided in the database**, on every read: `visible_photo_album_photos`, `photo_album_summaries` and `channel_photo_attachments` (migration `20261129223009_photo_albums.sql`) apply the open-channel, deleted-message and blocked-author rules, so a channel closed after its photos were pulled stops showing them without any write.
 - **Row-level security** is on for both tables with no policies, like the rest of the schema ([`docs/guides/database.md` § 5](../../docs/guides/database.md#5-rls-and-security)): a member's own token reads nothing, and the API reads on the service role after its membership check.
-- **A channel's album is kept in the database:** `photo_albums.channel_id` and `follows_channel`, the trigger `trg_chat_attachments_follow_album` on every chat attachment insert (a send or a Discord import), and `set_channel_photo_album`, which links and catches up in one call (migration `20261201002337_channel_photo_albums.sql`). The trigger and the function apply the open-channel rule themselves.
+- **A channel's album is kept in the database:** `photo_albums.channel_id` and `follows_channel`, the trigger `trg_chat_attachments_follow_album` on every chat attachment insert (a send or a Discord import), and `set_channel_photo_album`, which links and catches up in one call (migration `20261201042353_channel_photo_albums.sql`). The trigger and the function apply the open-channel rule themselves.
 - Feature events: `album-created`, `album-photos-added` and `channel-album-set` ([`observability.md`](observability.md)).

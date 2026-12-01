@@ -706,7 +706,7 @@ describe('PhotoAlbumService (#6263)', () => {
       const sql = readFileSync(
         join(
           __dirname,
-          '../../../../../supabase/migrations/20261201002337_channel_photo_albums.sql',
+          '../../../../../supabase/migrations/20261201042353_channel_photo_albums.sql',
         ),
         'utf8',
       );
