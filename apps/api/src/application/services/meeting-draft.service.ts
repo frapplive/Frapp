@@ -596,6 +596,7 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
     } else {
       const item: MeetingActionItem = {
         text: picked.text,
+        details: picked.details ?? null,
         owner_user_id: picked.owner_user_id,
         due_date: picked.due_date,
       };
