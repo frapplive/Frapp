@@ -33,6 +33,10 @@ import { MeetingService } from './meeting.service';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import { ChannelAccessListService } from './channel-access-list.service';
 import type { ChannelAccessHolder } from '#domain/utils/channel-access';
+import {
+  CLEAN_PHOTO,
+  downloadsGeotaggedPhoto,
+} from '#test/helpers/geotagged-photo.fixture';
 
 describe('ChapterDocumentService', () => {
   let service: ChapterDocumentService;
@@ -511,6 +515,57 @@ describe('ChapterDocumentService', () => {
       );
       expect(mockDocumentRepo.create).not.toHaveBeenCalled();
       expect(mockFolderRepo.create).not.toHaveBeenCalled();
+    });
+
+    it("strips a photo's location before the row files it (#6470)", async () => {
+      const photo = 'chapters/ch-1/documents/doc-9/party.jpg';
+      mockStorageProvider.downloadFile = downloadsGeotaggedPhoto();
+      mockDocumentRepo.create.mockResolvedValue({
+        ...baseDocument,
+        storage_path: photo,
+      });
+
+      await service.confirmUpload({
+        chapter_id: 'ch-1',
+        title: 'Party',
+        storage_path: photo,
+        uploaded_by: 'user-1',
+        content_type: 'image/jpeg',
+      });
+
+      expect(mockStorageProvider.downloadFile).toHaveBeenCalledWith(
+        'documents',
+        photo,
+      );
+      expect(mockStorageProvider.uploadFile).toHaveBeenCalledWith(
+        'documents',
+        photo,
+        CLEAN_PHOTO,
+        'image/jpeg',
+      );
+      expect(
+        mockStorageProvider.uploadFile.mock.invocationCallOrder[0],
+      ).toBeLessThan(mockDocumentRepo.create.mock.invocationCallOrder[0]);
+    });
+
+    it('does not rewrite the object a retried confirm already filed (#6470)', async () => {
+      const photo = 'chapters/ch-1/documents/doc-9/party.jpg';
+      mockStorageProvider.downloadFile = downloadsGeotaggedPhoto();
+      mockDocumentRepo.findByStoragePath.mockResolvedValue({
+        ...baseDocument,
+        storage_path: photo,
+      });
+
+      await service.confirmUpload({
+        chapter_id: 'ch-1',
+        title: 'Party',
+        storage_path: photo,
+        uploaded_by: 'user-1',
+        content_type: 'image/jpeg',
+      });
+
+      expect(mockStorageProvider.uploadFile).not.toHaveBeenCalled();
+      expect(mockDocumentRepo.create).not.toHaveBeenCalled();
     });
 
     it('refuses a path another member filed, registering no folder for it', async () => {
@@ -2797,6 +2852,48 @@ describe('ChapterDocumentService', () => {
         service.replaceFile('doc-1', 'ch-1', 'user-1', version),
       ).rejects.toThrow(ConflictException);
       expect(mockDocumentRepo.replaceFile).not.toHaveBeenCalled();
+    });
+
+    it("strips a photo version's location before the row moves onto it (#6470)", async () => {
+      const photo =
+        'chapters/ch-1/documents/0b6f6a52-6d0a-4b8e-9d55-4c1c5a1f2e33/scan.jpg';
+      mockStorageProvider.listFiles.mockResolvedValue([photo]);
+      mockStorageProvider.downloadFile = downloadsGeotaggedPhoto();
+
+      await service.replaceFile('doc-1', 'ch-1', 'user-1', {
+        storage_path: photo,
+        content_type: 'image/jpeg',
+      });
+
+      expect(mockStorageProvider.uploadFile).toHaveBeenCalledWith(
+        'documents',
+        photo,
+        CLEAN_PHOTO,
+        'image/jpeg',
+      );
+      expect(
+        mockStorageProvider.uploadFile.mock.invocationCallOrder[0],
+      ).toBeLessThan(mockDocumentRepo.replaceFile.mock.invocationCallOrder[0]);
+    });
+
+    it("never rewrites another row's object it refuses to take (#6470)", async () => {
+      const photo =
+        'chapters/ch-1/documents/0b6f6a52-6d0a-4b8e-9d55-4c1c5a1f2e33/scan.jpg';
+      mockStorageProvider.listFiles.mockResolvedValue([photo]);
+      mockStorageProvider.downloadFile = downloadsGeotaggedPhoto();
+      mockDocumentRepo.findByStoragePath.mockResolvedValue({
+        ...baseDocument,
+        id: 'doc-2',
+        storage_path: photo,
+      });
+
+      await expect(
+        service.replaceFile('doc-1', 'ch-1', 'user-1', {
+          storage_path: photo,
+          content_type: 'image/jpeg',
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(mockStorageProvider.uploadFile).not.toHaveBeenCalled();
     });
 
     it('keeps the old file when another version landed first', async () => {

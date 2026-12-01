@@ -391,6 +391,8 @@ Each declaration pins `public = false`, an `allowed_mime_types` list, and `file_
 
 **Upload flow:** API generates a signed upload URL; client uploads directly to Supabase Storage. API generates a signed download URL; client fetches directly.
 
+**Photo metadata (#6470):** no stored photo keeps the GPS position or device identifiers its EXIF carried. The phone re-encodes every JPEG it uploads, which writes none; and every write that claims an uploaded photo (a chat send, an album add, a task photo, a service proof, a document or minutes file, a Backwork file, a profile photo, a logo, a chat background) first strips the stored object losslessly, keeping only its orientation, as do Google Drive copies (`stripUploadedPhotoMetadata`, `apps/api/src/application/services/uploaded-photo-metadata.ts`). The server half covers the web app, which uploads files as picked, and older phone builds. Photos stored before it are #6494.
+
 ---
 
 ## 8. Realtime (Supabase Realtime)

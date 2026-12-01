@@ -75,9 +75,10 @@ import { RbacService } from './rbac.service';
 import { MeetingService, type PostedMinutesFacts } from './meeting.service';
 import {
   assertUploadRequestAllowed,
-  claimUploadedPathUnder,
+  assertUploadedPathUnder,
   mintChapterUpload,
 } from './chapter-upload';
+import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
 /** Ids one `GET /documents/previews` may sign (#4647). */
 const MAX_PREVIEW_IDS = 100;
@@ -769,6 +770,13 @@ export class ChapterDocumentService {
       await this.ensureFolder(folder, input.chapter_id);
     }
 
+    // Last before the row, once nothing above can refuse: a photo is filed
+    // without the place it was taken (#6470).
+    await stripUploadedPhotoMetadata(
+      this.storageProvider,
+      DOCUMENTS_BUCKET,
+      input.storage_path,
+    );
     const document = await this.documentRepo.create({
       chapter_id: input.chapter_id,
       title: input.title,
@@ -847,7 +855,7 @@ export class ChapterDocumentService {
     // The bytes must be there before the row moves onto them and the old
     // file goes: a path that was minted but never uploaded to would leave
     // the document pointing at nothing, with its earlier file deleted.
-    await claimUploadedPathUnder(
+    await assertUploadedPathUnder(
       this.storageProvider,
       DOCUMENTS_BUCKET,
       `chapters/${chapterId}/documents/`,
@@ -868,6 +876,13 @@ export class ChapterDocumentService {
       throw new ConflictException('That upload has already been filed');
     }
 
+    // After the checks above, so a refused claim never rewrites another
+    // row's object (#6470).
+    await stripUploadedPhotoMetadata(
+      this.storageProvider,
+      DOCUMENTS_BUCKET,
+      input.storage_path,
+    );
     const replaced = await this.documentRepo.replaceFile(
       id,
       chapterId,

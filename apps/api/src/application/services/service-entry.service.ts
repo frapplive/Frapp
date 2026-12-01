@@ -29,7 +29,7 @@ import {
   WORKFLOW_HOURS_RECEIPT,
 } from './chapter-workflows.service';
 import {
-  claimUploadedPathUnder,
+  assertUploadedPathUnder,
   assertUploadRequestAllowed,
   memberUploadPrefix,
   mintChapterUpload,
@@ -40,6 +40,7 @@ import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface'
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
 const SERVICE_BUCKET = 'service';
 
@@ -152,19 +153,19 @@ export class ServiceEntryService {
 
   /**
    * Proof paths are client-echoed from the upload-url flow, so re-validate
-   * server-side before persisting (`claimUploadedPathUnder`): inside the
+   * server-side before persisting (`assertUploadedPathUnder`): inside the
    * creator's own folder of the active chapter's service-proof prefix, so
    * only a path minted for this member, and naming an uploaded object.
    * Whether another entry already holds the path is `create`'s question.
    * A refusal is a 400, which tells a shipped phone build to drop the path
    * and upload the photo again (see `assertOwnProofHolder`).
    */
-  private async assertValidProofPath(
+  private async claimProofPath(
     chapterId: string,
     userId: string,
     proofPath: string,
   ): Promise<void> {
-    await claimUploadedPathUnder(
+    await assertUploadedPathUnder(
       this.storageProvider,
       SERVICE_BUCKET,
       memberProofPrefix(chapterId, userId),
@@ -175,6 +176,14 @@ export class ServiceEntryService {
           'proof_path must be a proof file you uploaded in this chapter',
         missing: 'proof_path does not reference an uploaded proof file',
       },
+    );
+    // The member's own folder, and no entry holds the path yet (`create`
+    // asked first), so the photo is theirs to rewrite: it is saved without
+    // the place it was taken (#6470).
+    await stripUploadedPhotoMetadata(
+      this.storageProvider,
+      SERVICE_BUCKET,
+      proofPath,
     );
   }
 
@@ -404,7 +413,7 @@ export class ServiceEntryService {
       ? await this.serviceEntryRepo.findByProofPath(input.chapter_id, proofPath)
       : null;
     if (proofPath && !existing) {
-      await this.assertValidProofPath(
+      await this.claimProofPath(
         input.chapter_id,
         input.user_id,
         proofPath,

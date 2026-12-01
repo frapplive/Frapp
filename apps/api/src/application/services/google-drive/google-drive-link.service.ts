@@ -171,11 +171,13 @@ export class GoogleDriveLinkService {
       email,
     );
     const storagePath = driveCopyPath(chapterId, planned.filename);
+    // A photo filed from Drive keeps no location either (#6470); the row
+    // records the size of what is stored.
+    const filed = withoutPhotoMetadata(bytes);
     await this.storage.uploadFile(
       DOCUMENTS_BUCKET,
       storagePath,
-      // A photo filed from Drive keeps no location either (#6470).
-      withoutPhotoMetadata(bytes),
+      filed,
       planned.contentType,
     );
     let document: ChapterDocument;
@@ -189,7 +191,7 @@ export class GoogleDriveLinkService {
         storage_path: storagePath,
         uploaded_by: userId,
         content_type: planned.contentType,
-        byte_size: bytes.byteLength,
+        byte_size: filed.byteLength,
         document_type: null,
         effective_date: null,
         who_can_see: whoCanSee,
@@ -302,11 +304,13 @@ export class GoogleDriveLinkService {
         throw error;
       }
       const storagePath = driveCopyPath(chapterId, planned.filename);
+      // A photo filed from Drive keeps no location either (#6470); the row
+      // records the size of what is stored.
+      const filed = withoutPhotoMetadata(bytes);
       await this.storage.uploadFile(
         DOCUMENTS_BUCKET,
         storagePath,
-        // A photo filed from Drive keeps no location either (#6470).
-        withoutPhotoMetadata(bytes),
+        filed,
         planned.contentType,
       );
       let replaced: boolean;
@@ -318,7 +322,7 @@ export class GoogleDriveLinkService {
             title: planned.title,
             storage_path: storagePath,
             content_type: planned.contentType,
-            byte_size: bytes.byteLength,
+            byte_size: filed.byteLength,
             drive_modified_at: item.modifiedTime,
             drive_url: item.webViewLink,
             drive_link_status: 'active',

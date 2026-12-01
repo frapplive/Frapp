@@ -12,7 +12,6 @@ import {
   safeObjectFilename,
 } from '#domain/constants/storage';
 import { isUnsafeStoragePath } from '#domain/utils/storage-path';
-import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
 /**
  * The upload-first proof flow service hours introduced
@@ -22,7 +21,7 @@ import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
  * which re-checks the path here before persisting it. Documents, Backwork and
  * chat attachments mint their upload URLs here too, and the profile photo
  * runs the same request check before minting its own key (#4645). Backwork's
- * confirm and page check re-check the path with `claimUploadedPathUnder`
+ * confirm and page check re-check the path with `assertUploadedPathUnder`
  * (`spec/behavior/backwork.md` § Storage). One copy, so a fix to either half
  * reaches every feature that uses it.
  */
@@ -136,7 +135,7 @@ const MINTED_UPLOAD_ID =
  * confirm can't claim a file beneath it (a photo's preview copy) or beside
  * it. One copy for every confirm that keys on the upload (Photos' albums,
  * a meeting's uploaded minutes), so a hardening reaches both. Run
- * `claimUploadedPathUnder` after it for the object's existence.
+ * `assertUploadedPathUnder` after it for the object's existence.
  */
 export function mintedUploadId(prefix: string, path: string): string | null {
   if (!path.startsWith(prefix)) return null;
@@ -185,22 +184,4 @@ export async function assertUploadedPathUnder(
   if (!uploaded.includes(path)) {
     throw new BadRequestException(messages.missing);
   }
-}
-
-/**
- * {@link assertUploadedPathUnder}, then the claimed object's photo metadata
- * removed (#6470, `stripUploadedPhotoMetadata`), for a write about to persist
- * the path. Every feature that claims a member upload under a prefix goes
- * through this, so none of them can persist a photo that still carries the
- * place it was taken.
- */
-export async function claimUploadedPathUnder(
-  storage: IStorageProvider,
-  bucket: string,
-  prefix: string,
-  path: string,
-  messages: { outsidePrefix: string; missing: string; field: string },
-): Promise<void> {
-  await assertUploadedPathUnder(storage, bucket, prefix, path, messages);
-  await stripUploadedPhotoMetadata(storage, bucket, path);
 }

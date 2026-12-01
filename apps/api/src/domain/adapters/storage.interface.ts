@@ -118,10 +118,11 @@ export interface IStorageProvider {
    * third party is copied inside Supabase instead: the Discord bot importer's
    * attachments go through `IArchiveMediaCopier` (ADR-26).
    *
-   * One deliberate exception: a member's photo rewritten without its location
-   * metadata goes back over the original (#6470, `stripUploadedPhotoMetadata`).
-   * Only a photo that still carried metadata is written, which a current
-   * phone build never sends.
+   * Two existing callers send bytes from elsewhere: Google Drive copies, and a
+   * member's photo rewritten without its location metadata, written back over
+   * the original (#6470, `stripUploadedPhotoMetadata`). The second writes only
+   * a photo that still identified something: a JPEG from the web or an older
+   * phone build, or a PNG or WebP carrying text or EXIF.
    */
   uploadFile(
     bucket: string,

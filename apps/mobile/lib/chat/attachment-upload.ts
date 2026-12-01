@@ -60,8 +60,10 @@ import {
  * the animation would be a worse bug than the one being fixed.
  *
  * So the rule is: **upload what the member picked when its type is already
- * allowlisted, and transcode only when it is not.** The JPEG path exists for
- * HEIC/HEIF and for the case where nothing can determine a type at all.
+ * allowlisted, and transcode only when it is not**, with one exception: a
+ * JPEG is always re-encoded, to drop its EXIF location (below, #6470). The
+ * JPEG path exists for HEIC/HEIF, for that, and for the case where nothing
+ * can determine a type at all.
  *
  * The transcode is also what makes the declared type *honest*. The bucket
  * gates the client-declared `Content-Type` header and never the bytes (see
@@ -299,7 +301,7 @@ function pickedAsAllowlisted(asset: {
  *   is PNG when its source may be transparent and JPEG otherwise; PNG and JPEG
  *   are also the two types the PDF report can embed a logo as.
  * - The original is kept when the re-encode is no smaller and the original was
- *   already an allowlisted, single-frame image within the bound.
+ *   already an allowlisted, single-frame image within the bound, never a JPEG.
  */
 async function encodeAvatar(
   asset: {

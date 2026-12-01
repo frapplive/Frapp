@@ -28,11 +28,12 @@ import {
 import { MeetingService } from './meeting.service';
 import {
   assertUploadRequestAllowed,
-  claimUploadedPathUnder,
+  assertUploadedPathUnder,
   mintChapterUpload,
   mintedUploadId,
 } from './chapter-upload';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
 /**
  * How old an upload nobody confirmed must be before a later upload or
@@ -171,7 +172,7 @@ export class MeetingMinutesFileService implements OnModuleInit {
     if (uploadId === null) {
       throw new BadRequestException('That upload is not for these minutes');
     }
-    await claimUploadedPathUnder(
+    await assertUploadedPathUnder(
       this.storage,
       DOCUMENTS_BUCKET,
       prefix,
@@ -182,6 +183,9 @@ export class MeetingMinutesFileService implements OnModuleInit {
         field: 'storage_path',
       },
     );
+    // A photographed page of minutes is saved without the place it was
+    // taken (#6470). Only an editor of these minutes reaches here.
+    await stripUploadedPhotoMetadata(this.storage, DOCUMENTS_BUCKET, storagePath);
     const { saved, replaced } = await this.files.replace({
       meeting_id: meetingId,
       chapter_id: chapterId,

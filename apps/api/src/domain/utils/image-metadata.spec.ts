@@ -170,12 +170,15 @@ describe('stripImageMetadata — JPEG', () => {
   });
 
   it('reads a little-endian EXIF orientation too', () => {
+    // Orientation 8, then a GPSInfo pointer, which is what makes it worth
+    // rewriting.
     const tiff = bytes(
       'II',
       [0x2a, 0],
       u32le(8),
-      [1, 0],
+      [2, 0],
       [0x12, 0x01, 3, 0, 1, 0, 0, 0, 8, 0, 0, 0],
+      [0x25, 0x88, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0],
       u32le(0),
     );
     const input = bytes(
@@ -198,6 +201,82 @@ describe('stripImageMetadata — JPEG', () => {
   it('drops an upright photo’s orientation tag rather than writing one', () => {
     const result = stripImageMetadata(phoneJpeg(1))!;
     expect(result.bytes).toEqual(cleanJpeg());
+  });
+
+  it('leaves a re-encoded photo whose EXIF identifies nothing as stored', () => {
+    // What a phone's own JPEG encoder writes: orientation, colour space and
+    // pixel size (ColorSpace 0xA001 in the EXIF sub-IFD), no device, no GPS.
+    const tiff = bytes(
+      'MM',
+      [0, 0x2a],
+      u32(8),
+      u16(2),
+      u16(0x0112),
+      u16(3),
+      u32(1),
+      u16(6),
+      [0, 0],
+      u16(0x8769),
+      u16(4),
+      u32(1),
+      u32(0x26),
+      u32(0),
+      u16(1),
+      u16(0xa001),
+      u16(3),
+      u32(1),
+      u16(1),
+      [0, 0],
+      u32(0),
+    );
+    const input = bytes(
+      [0xff, 0xd8],
+      JFIF,
+      segment(0xe1, bytes('Exif\0\0', tiff)),
+      DQT,
+      SOF,
+      SOS,
+      SCAN,
+      EOI,
+    );
+
+    const result = stripImageMetadata(input)!;
+
+    expect(result.changed).toBe(false);
+    expect(result.bytes).toBe(input);
+  });
+
+  it('rewrites when the device sits in the EXIF sub-IFD only', () => {
+    const tiff = bytes(
+      'MM',
+      [0, 0x2a],
+      u32(8),
+      u16(1),
+      u16(0x8769),
+      u16(4),
+      u32(1),
+      u32(0x1a),
+      u32(0),
+      u16(1),
+      u16(0xa431),
+      u16(2),
+      u32(4),
+      bytes('SN1\0'),
+      u32(0),
+    );
+    const input = bytes(
+      [0xff, 0xd8],
+      segment(0xe1, bytes('Exif\0\0', tiff)),
+      DQT,
+      SOF,
+      SOS,
+      SCAN,
+      EOI,
+    );
+
+    expect(stripImageMetadata(input)!.bytes).toEqual(
+      bytes([0xff, 0xd8], DQT, SOF, SOS, SCAN, EOI),
+    );
   });
 
   it('changes nothing on its own output', () => {
@@ -288,6 +367,17 @@ describe('stripImageMetadata — PNG', () => {
     expect(result.format).toBe('png');
     expect(result.changed).toBe(true);
     expect(result.bytes).toEqual(bytes(PNG_SIGNATURE, IHDR, IDAT, IEND));
+  });
+
+  it('leaves a PNG whose only extra chunk is a timestamp as stored', () => {
+    const input = bytes(
+      PNG_SIGNATURE,
+      IHDR,
+      chunk('tIME', bytes([7, 0xea, 12, 1, 0, 0, 0])),
+      IDAT,
+      IEND,
+    );
+    expect(stripImageMetadata(input)!.changed).toBe(false);
   });
 
   it('keeps orientation as an orientation-only eXIf with a valid CRC', () => {

@@ -1,3 +1,5 @@
+import { crc32 } from 'node:zlib';
+
 /**
  * Strip location and device metadata from an uploaded photo, losslessly
  * (#6470).
@@ -41,6 +43,16 @@
  *   extended header. A simple (non-extended) WebP has nowhere to put either.
  * - **GIF** and everything else are returned as not recognized. GIF has no EXIF;
  *   phones never write location into one.
+ *
+ * ## Only a photo that says something is rewritten
+ *
+ * `changed` is true only when something removed could place or identify the
+ * member: an EXIF block holding a GPS position, the device's make, model or a
+ * serial (`IDENTIFYING_TAGS`), or free-form metadata (XMP, IPTC, comments,
+ * PNG text) and anything appended after the image. A JPEG an iPhone encoded
+ * itself carries a small EXIF block of colour space and pixel size; that is
+ * left as stored, so the caller writes nothing back for a photo a current
+ * phone build already re-encoded.
  *
  * Anything that does not parse cleanly is returned as not recognized, never
  * half-rewritten: a truncated or malformed file is left exactly as stored.
@@ -86,14 +98,27 @@ export function stripImageMetadata(bytes: Uint8Array): StrippedImage | null {
   return null;
 }
 
+/**
+ * What a format's stripper found: the rewritten file, and whether anything it
+ * removed could identify the member (see {@link identifies}). A file whose
+ * only metadata is harmless, such as the colour space and pixel size an
+ * iPhone's own JPEG encoder writes, is left exactly as stored, so a photo a
+ * current phone build re-encoded is never written back.
+ */
+interface Rewrite {
+  bytes: Uint8Array;
+  identifying: boolean;
+}
+
 function finish(
   format: StrippableImageFormat,
   input: Uint8Array,
-  output: Uint8Array | null,
+  output: Rewrite | null,
 ): StrippedImage | null {
   if (output === null) return null;
-  const changed = !sameBytes(input, output);
-  return { format, bytes: changed ? output : input, changed };
+  const changed =
+    output.identifying && !Buffer.from(input).equals(output.bytes);
+  return { format, bytes: changed ? output.bytes : input, changed };
 }
 
 class MalformedImageError extends Error {}
@@ -102,21 +127,8 @@ function need(condition: boolean): void {
   if (!condition) throw new MalformedImageError();
 }
 
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
-}
-
 function concat(parts: Uint8Array[]): Uint8Array {
-  const total = parts.reduce((sum, part) => sum + part.length, 0);
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const part of parts) {
-    out.set(part, offset);
-    offset += part.length;
-  }
-  return out;
+  return new Uint8Array(Buffer.concat(parts));
 }
 
 function ascii(bytes: Uint8Array, offset: number, text: string): boolean {
@@ -154,13 +166,44 @@ const ORIENTATION_TAG = 0x0112;
 const EXIF_HEADER = 'Exif\0\0';
 
 /**
- * The orientation (1-8) a TIFF/EXIF block records, or 1 (upright) when it
- * records none or cannot be read. `tiff` starts at the byte-order mark.
+ * EXIF tags that place or identify the member, their device or the photo
+ * itself: the GPS block, the device's make and model, serial numbers, owner
+ * and artist names, the maker's private notes, and a unique image id. A block
+ * holding none of them (colour space, pixel size, orientation, exposure) says
+ * nothing about who took the photo or where, so it is not worth a rewrite.
  */
-function readOrientation(tiff: Uint8Array): number {
-  if (tiff.length < 8) return 1;
+const IDENTIFYING_TAGS = new Set([
+  0x8825, // GPSInfo
+  0x010f, // Make
+  0x0110, // Model
+  0x013b, // Artist
+  0x9c9d, // XPAuthor
+  0xc62f, // CameraSerialNumber
+  0x927c, // MakerNote
+  0xa420, // ImageUniqueID
+  0xa430, // CameraOwnerName
+  0xa431, // BodySerialNumber
+  0xa435, // LensSerialNumber
+]);
+const EXIF_IFD_POINTER = 0x8769;
+
+interface ExifSummary {
+  /** 1-8; 1 (upright) when none is recorded or it can't be read. */
+  orientation: number;
+  /** Whether it holds an {@link IDENTIFYING_TAGS} tag, or can't be read. */
+  identifies: boolean;
+}
+
+/**
+ * The orientation a TIFF/EXIF block records, and whether it identifies
+ * anything. `tiff` starts at the byte-order mark. IFD0 and the EXIF sub-IFD
+ * are read; a block that can't be read counts as identifying, so it goes.
+ */
+function readExif(tiff: Uint8Array): ExifSummary {
+  const unreadable = { orientation: 1, identifies: true };
+  if (tiff.length < 8) return unreadable;
   const little = ascii(tiff, 0, 'II');
-  if (!little && !ascii(tiff, 0, 'MM')) return 1;
+  if (!little && !ascii(tiff, 0, 'MM')) return unreadable;
   const u16 = (o: number): number | null =>
     o + 2 <= tiff.length
       ? little
@@ -169,19 +212,31 @@ function readOrientation(tiff: Uint8Array): number {
       : null;
   const u32 = (o: number): number | null =>
     o + 4 <= tiff.length ? (little ? u32le(tiff, o) : u32be(tiff, o)) : null;
-  const ifd = u32(4);
-  if (ifd === null) return 1;
-  const count = u16(ifd);
-  if (count === null) return 1;
-  for (let i = 0; i < count; i++) {
-    const entry = ifd + 2 + i * 12;
-    if (entry + 12 > tiff.length) return 1;
-    if (u16(entry) !== ORIENTATION_TAG) continue;
-    // SHORT, one value, stored in the first two bytes of the value field.
-    const value = u16(entry + 8);
-    return value !== null && value >= 1 && value <= 8 ? value : 1;
-  }
-  return 1;
+
+  let orientation = 1;
+  let identifies = false;
+  const readIfd = (ifd: number | null, top: boolean): boolean => {
+    if (ifd === null) return false;
+    const count = u16(ifd);
+    if (count === null) return false;
+    for (let i = 0; i < count; i++) {
+      const entry = ifd + 2 + i * 12;
+      const tag = u16(entry);
+      if (tag === null || entry + 12 > tiff.length) return false;
+      if (IDENTIFYING_TAGS.has(tag)) identifies = true;
+      if (top && tag === ORIENTATION_TAG) {
+        // SHORT, one value, stored in the first two bytes of the value field.
+        const value = u16(entry + 8);
+        if (value !== null && value >= 1 && value <= 8) orientation = value;
+      }
+      if (top && tag === EXIF_IFD_POINTER && !readIfd(u32(entry + 8), false)) {
+        return false;
+      }
+    }
+    return true;
+  };
+  if (!readIfd(u32(4), true)) return { orientation, identifies: true };
+  return { orientation, identifies };
 }
 
 /** A TIFF block holding the orientation and nothing else: 26 bytes. */
@@ -254,9 +309,10 @@ function keepAppSegment(marker: number, payload: Uint8Array): boolean {
   return false;
 }
 
-function stripJpeg(bytes: Uint8Array): Uint8Array | null {
+function stripJpeg(bytes: Uint8Array): Rewrite | null {
   const kept: Uint8Array[] = [bytes.subarray(0, 2)];
   let orientation = 1;
+  let identifying = false;
   let afterJfif = 1; // index in `kept` the orientation block goes before
   let i = 2;
 
@@ -276,12 +332,17 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | null {
 
     if (marker === SOS) break;
     if (isApp(marker) || marker === COM) {
-      if (marker === APP1 && ascii(payload, 0, EXIF_HEADER)) {
-        orientation = readOrientation(payload.subarray(EXIF_HEADER.length));
-      }
       if (isApp(marker) && keepAppSegment(marker, payload)) {
         kept.push(bytes.subarray(i, end));
         if (marker === APP0) afterJfif = kept.length;
+      } else if (marker === APP1 && ascii(payload, 0, EXIF_HEADER)) {
+        const exif = readExif(payload.subarray(EXIF_HEADER.length));
+        orientation = exif.orientation;
+        identifying ||= exif.identifies;
+      } else {
+        // XMP, IPTC, the multi-picture index, a vendor block or a comment:
+        // free-form, so assume it says something.
+        identifying = true;
       }
     } else {
       kept.push(bytes.subarray(i, end));
@@ -297,7 +358,10 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | null {
   let closed = false;
   while (j + 1 < bytes.length) {
     if (bytes[j] !== 0xff) {
-      j++;
+      // Native search: a photo is megabytes of entropy-coded data.
+      const next = bytes.indexOf(0xff, j);
+      if (next < 0) break;
+      j = next;
       continue;
     }
     const marker = bytes[j + 1];
@@ -312,6 +376,9 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | null {
     }
     if (marker === EOI) {
       kept.push(bytes.subarray(copyFrom, j + 2));
+      // What a phone appends after the image (a depth map, a gain map, the
+      // pictures the multi-picture index points to) carries EXIF of its own.
+      if (j + 2 < bytes.length) identifying = true;
       closed = true;
       break;
     }
@@ -320,6 +387,7 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | null {
     if (isApp(marker) || marker === COM) {
       kept.push(bytes.subarray(copyFrom, j));
       copyFrom = j + 2 + length;
+      identifying = true;
     }
     j += 2 + length;
   }
@@ -336,13 +404,15 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | null {
     segment.set(payload, 4);
     kept.splice(afterJfif, 0, segment);
   }
-  return concat(kept);
+  return { bytes: concat(kept), identifying };
 }
 
 // ── PNG ───────────────────────────────────────────────────────────────────
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const PNG_DROPPED = new Set(['eXIf', 'tEXt', 'zTXt', 'iTXt', 'tIME']);
+/** Free-form text, which can hold XMP with a GPS position. */
+const PNG_TEXT = new Set(['tEXt', 'zTXt', 'iTXt']);
 
 function isPng(bytes: Uint8Array): boolean {
   return (
@@ -355,9 +425,10 @@ function chunkType(bytes: Uint8Array, offset: number): string {
   return String.fromCharCode(...bytes.subarray(offset, offset + 4));
 }
 
-function stripPng(bytes: Uint8Array): Uint8Array | null {
+function stripPng(bytes: Uint8Array): Rewrite | null {
   const kept: Uint8Array[] = [bytes.subarray(0, 8)];
   let orientation = 1;
+  let identifying = false;
   let afterHeader = 1;
   let i = 8;
   for (;;) {
@@ -367,17 +438,23 @@ function stripPng(bytes: Uint8Array): Uint8Array | null {
     need(end <= bytes.length);
     if (type === 'eXIf') {
       const data = bytes.subarray(i + 8, i + 8 + length);
-      orientation = readOrientation(
+      const exif = readExif(
         ascii(data, 0, EXIF_HEADER) ? data.subarray(EXIF_HEADER.length) : data,
       );
+      orientation = exif.orientation;
+      identifying ||= exif.identifies;
     }
+    if (PNG_TEXT.has(type)) identifying = true;
     if (!PNG_DROPPED.has(type)) {
       kept.push(bytes.subarray(i, end));
       if (type === 'IHDR') afterHeader = kept.length;
     }
     i = end;
     // Anything after the end chunk is not part of the image.
-    if (type === 'IEND') break;
+    if (type === 'IEND') {
+      if (i < bytes.length) identifying = true;
+      break;
+    }
   }
 
   if (orientation !== 1) {
@@ -393,23 +470,7 @@ function stripPng(bytes: Uint8Array): Uint8Array | null {
     view.setUint32(8 + data.length, crc32(chunk.subarray(4, 8 + data.length)));
     kept.splice(afterHeader, 0, chunk);
   }
-  return concat(kept);
-}
-
-let crcTable: Uint32Array | null = null;
-
-function crc32(data: Uint8Array): number {
-  if (!crcTable) {
-    crcTable = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-      crcTable[n] = c >>> 0;
-    }
-  }
-  let crc = 0xffffffff;
-  for (const byte of data) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
-  return (crc ^ 0xffffffff) >>> 0;
+  return { bytes: concat(kept), identifying };
 }
 
 // ── WebP ──────────────────────────────────────────────────────────────────
@@ -423,11 +484,13 @@ function isWebp(bytes: Uint8Array): boolean {
   );
 }
 
-function stripWebp(bytes: Uint8Array): Uint8Array | null {
+function stripWebp(bytes: Uint8Array): Rewrite | null {
   const riffEnd = 8 + u32le(bytes, 4);
   need(riffEnd <= bytes.length);
   const chunks: Uint8Array[] = [];
   let orientation = 1;
+  // Bytes past the container are not part of the image.
+  let identifying = riffEnd < bytes.length;
   let extended: Uint8Array | null = null;
   let i = 12;
   while (i < riffEnd) {
@@ -437,10 +500,14 @@ function stripWebp(bytes: Uint8Array): Uint8Array | null {
     need(end <= riffEnd);
     if (type === 'EXIF') {
       const data = bytes.subarray(i + 8, i + 8 + size);
-      orientation = readOrientation(
+      const exif = readExif(
         ascii(data, 0, EXIF_HEADER) ? data.subarray(EXIF_HEADER.length) : data,
       );
-    } else if (type !== 'XMP ') {
+      orientation = exif.orientation;
+      identifying ||= exif.identifies;
+    } else if (type === 'XMP ') {
+      identifying = true;
+    } else {
       const chunk = bytes.subarray(i, end);
       if (type === 'VP8X') {
         need(size >= 1);
@@ -454,7 +521,7 @@ function stripWebp(bytes: Uint8Array): Uint8Array | null {
     i = end;
   }
   // Only the extended format can carry metadata, so a simple WebP is done.
-  if (!extended) return bytes.subarray(0, riffEnd);
+  if (!extended) return { bytes: bytes.subarray(0, riffEnd), identifying };
 
   extended[8] = extended[8] & ~(VP8X_EXIF_FLAG | VP8X_XMP_FLAG);
   if (orientation !== 1) {
@@ -475,7 +542,7 @@ function stripWebp(bytes: Uint8Array): Uint8Array | null {
   const header = new Uint8Array(12);
   header.set(bytes.subarray(0, 12));
   new DataView(header.buffer).setUint32(4, 4 + body.length, true);
-  return concat([header, body]);
+  return { bytes: concat([header, body]), identifying };
 }
 
 /**

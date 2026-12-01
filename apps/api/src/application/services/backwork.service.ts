@@ -52,7 +52,7 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 import { storedFilename } from '#domain/constants/storage';
 import { hasValue } from '#domain/utils/backwork-fill';
 import {
-  claimUploadedPathUnder,
+  assertUploadedPathUnder,
   assertUploadRequestAllowed,
   mintChapterUpload,
 } from './chapter-upload';
@@ -60,6 +60,7 @@ import {
   applyNicknameEdit,
   courseEditRefusal,
 } from '#domain/utils/backwork-course-rules';
+import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
 const BACKWORK_BUCKET = 'backwork';
 
@@ -249,12 +250,15 @@ export class BackworkService {
    * list) and then delete it by deleting the draft. Without the upload check
    * a row could name a file that never arrived, and every later read of it
    * would fail.
+   *
+   * Then, once the path is known to be no other row's, a photo's location
+   * metadata is removed from the object (#6470).
    */
-  private async assertUnusedStoragePath(
+  private async claimUnusedStoragePath(
     chapterId: string,
     storagePath: string,
   ) {
-    await claimUploadedPathUnder(
+    await assertUploadedPathUnder(
       this.storageProvider,
       BACKWORK_BUCKET,
       `chapters/${chapterId}/backwork/`,
@@ -274,6 +278,11 @@ export class BackworkService {
         'storage_path is already in use; request a new upload URL',
       );
     }
+    await stripUploadedPhotoMetadata(
+      this.storageProvider,
+      BACKWORK_BUCKET,
+      storagePath,
+    );
   }
 
   /**
@@ -317,7 +326,7 @@ export class BackworkService {
   }
 
   async confirmUpload(input: ConfirmUploadInput): Promise<BackworkResource> {
-    await this.assertUnusedStoragePath(input.chapter_id, input.storage_path);
+    await this.claimUnusedStoragePath(input.chapter_id, input.storage_path);
 
     const existing = await this.resourceRepo.findByFileHash(
       input.chapter_id,
@@ -598,7 +607,7 @@ export class BackworkService {
     if (!draft.draft_fields?.pages_unchecked) {
       throw new ConflictException("This draft's pages are already checked.");
     }
-    await this.assertUnusedStoragePath(chapterId, replacement.storage_path);
+    await this.claimUnusedStoragePath(chapterId, replacement.storage_path);
     const existing = await this.resourceRepo.findByFileHash(
       chapterId,
       replacement.file_hash,

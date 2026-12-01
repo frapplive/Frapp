@@ -1,50 +1,15 @@
-import { BadRequestException } from '@nestjs/common';
 import type { IStorageProvider } from '#domain/adapters/storage.interface';
-import { claimUploadedPathUnder } from './chapter-upload';
+import {
+  CLEAN_PHOTO,
+  GEOTAGGED_PHOTO,
+} from '#test/helpers/geotagged-photo.fixture';
 import {
   stripUploadedPhotoMetadata,
   stripUploadedPhotosMetadata,
 } from './uploaded-photo-metadata';
 
-// A JPEG as a phone library hands it over: SOI, an EXIF block naming the
-// device and a GPS latitude, a quantization table, one scan, the end marker.
-const exif = Uint8Array.from([
-  ...Array.from('Exif\0\0MM', (c) => c.charCodeAt(0)),
-  0x00,
-  0x2a,
-  0x00,
-  0x00,
-  0x00,
-  0x08,
-  0x00,
-  0x01,
-  // GPSInfo pointer.
-  0x88,
-  0x25,
-  0x00,
-  0x04,
-  0x00,
-  0x00,
-  0x00,
-  0x01,
-  0x00,
-  0x00,
-  0x00,
-  0x1a,
-  0x00,
-  0x00,
-  0x00,
-  0x00,
-  ...Array.from('GPS 40N PHONECO', (c) => c.charCodeAt(0)),
-]);
-const head = [0xff, 0xd8];
-const app1 = [0xff, 0xe1, 0x00, exif.length + 2, ...exif];
-const image = [
-  0xff, 0xdb, 0x00, 0x04, 0x00, 0x01, 0xff, 0xda, 0x00, 0x04, 0x00, 0x00, 0x12,
-  0x34, 0xff, 0xd9,
-];
-const geotagged = Uint8Array.from([...head, ...app1, ...image]);
-const clean = Uint8Array.from([...head, ...image]);
+const geotagged = GEOTAGGED_PHOTO;
+const clean = CLEAN_PHOTO;
 
 function storageHolding(objects: Record<string, Uint8Array>) {
   return {
@@ -162,48 +127,26 @@ describe('stripUploadedPhotoMetadata (#6470)', () => {
       'c/chat/c.jpg',
     ]);
   });
-});
 
-describe('claimUploadedPathUnder', () => {
-  const messages = {
-    outsidePrefix: 'not yours',
-    missing: 'not uploaded',
-    field: 'storage_path',
-  };
-
-  it('checks the path, then strips the photo before the write persists it', async () => {
-    const storage = storageHolding({
-      'chapters/c1/tasks/u1/x/p.jpg': geotagged,
+  it('holds at most three photos in memory at once', async () => {
+    const storage = storageHolding({});
+    let inFlight = 0;
+    let most = 0;
+    storage.downloadFile.mockImplementation(async () => {
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      await new Promise((resolve) => setImmediate(resolve));
+      inFlight -= 1;
+      return clean;
     });
 
-    await claimUploadedPathUnder(
+    await stripUploadedPhotosMetadata(
       asProvider(storage),
-      'tasks',
-      'chapters/c1/tasks/u1/',
-      'chapters/c1/tasks/u1/x/p.jpg',
-      messages,
+      'photos',
+      Array.from({ length: 20 }, (_, i) => `c/photos/${i}.jpg`),
     );
 
-    expect(storage.uploadFile).toHaveBeenCalledWith(
-      'tasks',
-      'chapters/c1/tasks/u1/x/p.jpg',
-      clean,
-      'image/jpeg',
-    );
-  });
-
-  it('reads nothing for a path it refuses', async () => {
-    const storage = storageHolding({});
-
-    await expect(
-      claimUploadedPathUnder(
-        asProvider(storage),
-        'tasks',
-        'chapters/c1/tasks/u1/',
-        'chapters/c1/tasks/u1/x/p.jpg',
-        messages,
-      ),
-    ).rejects.toThrow(BadRequestException);
-    expect(storage.downloadFile).not.toHaveBeenCalled();
+    expect(storage.downloadFile).toHaveBeenCalledTimes(20);
+    expect(most).toBe(3);
   });
 });
