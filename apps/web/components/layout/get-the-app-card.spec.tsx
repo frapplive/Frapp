@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
-const STORE_APP = { id: "live.frapp.mobile", scheme: "frapp", name: "Frapp" };
+import {
+  PRODUCTION_NATIVE_APP,
+  STAGING_NATIVE_APP,
+  STAGING_TESTFLIGHT_URL,
+  type NativeApp,
+} from "@repo/validation";
+
+const STORE_APP = PRODUCTION_NATIVE_APP;
 const device = vi.hoisted(() => ({
   phone: null as "ios" | "android" | null,
   // The store app, as on app.frapp.live (`nativeAppForOrigin`).
-  app: null as { id: string; scheme: string; name: string } | null,
+  app: null as NativeApp | null,
 }));
 vi.mock("@/lib/use-phone-platform", () => ({
   usePhonePlatform: () => device.phone,
@@ -67,15 +74,13 @@ describe("Get the app card (#4002)", () => {
     ).toBe("https://testflight.apple.com/join/AbCd1234");
   });
 
-  it("offers Frapp Staging's install link on staging only once one is set", () => {
+  it("offers Frapp Staging's own TestFlight link on staging, or the one set (#6487)", () => {
     device.phone = "ios";
-    device.app = {
-      id: "live.frapp.mobile.staging",
-      scheme: "frapp-staging",
-      name: "Frapp Staging",
-    };
+    device.app = STAGING_NATIVE_APP;
     const unset = render(<GetTheAppCard />);
-    expect(screen.queryByRole("link", { name: "Get the app" })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Get the app" }).getAttribute("href"),
+    ).toBe(STAGING_TESTFLIGHT_URL);
     unset.unmount();
 
     vi.stubEnv(

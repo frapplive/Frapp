@@ -131,6 +131,47 @@ describe('the editor’s read over a draft', () => {
     });
   });
 
+  it('shows a candidate’s context and keeps the reviewed item’s details (Paul, 2026-12-01)', () => {
+    const withContext: MeetingDraftOutput[] = [
+      {
+        ...empty,
+        action_items: [
+          {
+            text: 'Collect the security deposit from Rusty Pipes.',
+            details:
+              'The afterparty was approved on the condition of a deposit.',
+            owner: null,
+            due_date: null,
+            quote: 'someone has to get the deposit from them',
+          },
+        ],
+      },
+    ];
+    const prompt = buildReviewPrompt(request, withContext);
+    expect(String(prompt.messages[0].content)).toContain(
+      'context: The afterparty was approved on the condition of a deposit.',
+    );
+    const reviewed: ReviewedMinutes = {
+      ...empty,
+      decisions: [],
+      action_items: [
+        {
+          from: ['A1'],
+          text: 'Collect the security deposit from Rusty Pipes.',
+          details: 'A condition of approving their afterparty.',
+          owner: null,
+          due_date: null,
+        },
+      ],
+      open_questions: [],
+    };
+    const out = applyReview(withContext, reviewed);
+    expect(out.action_items[0]).toMatchObject({
+      details: 'A condition of approving their afterparty.',
+      quote: 'someone has to get the deposit from them',
+    });
+  });
+
   it('passes every part’s tabled matters through untouched (#5522)', () => {
     const tabled = [{ text: 'Formal budget', quote: 'push budget' }];
     const out = applyReview(

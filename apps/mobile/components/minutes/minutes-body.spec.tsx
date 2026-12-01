@@ -243,6 +243,20 @@ describe("MinutesBody scanning (#5562)", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("shows an action item's details under its words (Paul, 2026-12-01)", () => {
+    const tree = render({
+      action_items: [
+        {
+          text: "Send Ben's two reimbursement items to Mark Holloway",
+          details: "Ben paid cash and has no invoice.",
+          owner_user_id: null,
+          due_date: null,
+        },
+      ],
+    });
+    expect(screenText(tree)).toContain("Ben paid cash and has no invoice.");
+  });
+
   it("shows the first few of a long list, then all on Show all", () => {
     const tree = render({
       decisions: Array.from({ length: 7 }, (_, at) => ({

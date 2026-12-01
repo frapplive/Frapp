@@ -1349,6 +1349,9 @@ export class ChatService {
       ]);
     }
 
+    // Last before the insert, so a send that is refused above costs no read.
+    await this.attachments.stripPhotoMetadata(attachments);
+
     let message: ChatMessage;
     const deduplicated = false;
     try {

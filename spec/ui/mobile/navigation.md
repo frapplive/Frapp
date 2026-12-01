@@ -404,6 +404,14 @@ not to be quick. The trade is that a PUT stops if the app is suspended mid-uploa
 the caller reports as a failure to retry; a shrunk photo takes a second or two. PNG, GIF
 and WebP still upload untouched.
 
+_2026-12-01:_ every JPEG is re-encoded now, whatever its size (#6470), superseding the
+2560 px / 1.5 MB threshold above. A JPEG small enough to skip the shrink went up as
+picked with its EXIF, GPS position included, so a member sharing a library photo told
+the channel where it was taken. The re-encode writes no identifying EXIF and applies the
+orientation to the pixels. The same holds for a profile photo or chapter logo: a JPEG is
+never kept as picked. PNG, GIF and WebP still upload untouched, and the API strips what
+metadata they carry ([`spec/architecture/README.md` § Storage](../../architecture/README.md#7-storage-supabase-storage)).
+
 _2026-09-30:_ the profile photo on s15 (#2897, `lib/more/profile-photo.ts`) is the
 picker's second caller, through the same `pickAndUploadImage`. #2895 edited `app.json`
 as an integrator change so `photosPermission` names both uses ("set your profile photo
