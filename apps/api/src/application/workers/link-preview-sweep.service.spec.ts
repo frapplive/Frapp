@@ -30,7 +30,7 @@ const PAGE: LinkPreviewResult = {
     description: null,
     image_url: 'https://cdn.example.com/a.png',
   },
-  finalUrl: 'https://example.com/a',
+  addresses: ['https://example.com/a'],
 };
 
 function build() {
@@ -128,7 +128,7 @@ describe('LinkPreviewSweepService (#4806)', () => {
   it('ends a page with nothing to show as the plain link', async () => {
     const { service, previews, fetcher } = build();
     previews.findPending.mockResolvedValue([row()]);
-    fetcher.fetchPreview.mockResolvedValue({ outcome: 'none' });
+    fetcher.fetchPreview.mockResolvedValue({ outcome: 'none', addresses: [] });
 
     await service.sweep(NOW);
     expect(previews.finish).toHaveBeenCalledWith(row('m1', 1), null, null);
@@ -139,6 +139,7 @@ describe('LinkPreviewSweepService (#4806)', () => {
     fetcher.fetchPreview.mockResolvedValue({
       outcome: 'failed',
       reason: 'timeout',
+      addresses: [],
     });
     previews.findPending.mockResolvedValue([row('m1', 0)]);
     await expect(service.sweep(NOW)).resolves.toMatchObject({ failed: 1 });
@@ -294,7 +295,7 @@ describe('LinkPreviewSweepService video links (#6410)', () => {
   it('stores the bare video card when the provider shows a sign-in page', async () => {
     const { service, previews, fetcher, storage } = build();
     previews.findPending.mockResolvedValue([row('m1', 0, REEL)]);
-    fetcher.fetchPreview.mockResolvedValue({ outcome: 'none' });
+    fetcher.fetchPreview.mockResolvedValue({ outcome: 'none', addresses: [] });
 
     await expect(service.sweep(NOW)).resolves.toMatchObject({ carded: 1 });
     expect(fetcher.fetchImage).not.toHaveBeenCalled();
@@ -318,6 +319,7 @@ describe('LinkPreviewSweepService video links (#6410)', () => {
     fetcher.fetchPreview.mockResolvedValue({
       outcome: 'failed',
       reason: 'timeout',
+      addresses: [],
     });
     previews.findPending.mockResolvedValue([row('m1', 2, REEL)]);
 
@@ -344,7 +346,7 @@ describe('LinkPreviewSweepService video links (#6410)', () => {
   it('falls back to YouTube’s own thumbnail when the page gives none', async () => {
     const { service, previews, fetcher } = build();
     previews.findPending.mockResolvedValue([row('m1', 0, VIDEO)]);
-    fetcher.fetchPreview.mockResolvedValue({ outcome: 'none' });
+    fetcher.fetchPreview.mockResolvedValue({ outcome: 'none', addresses: [] });
 
     await service.sweep(NOW);
     expect(fetcher.fetchImage).toHaveBeenCalledWith(
@@ -386,7 +388,10 @@ describe('LinkPreviewSweepService TikTok short links (#6474)', () => {
   it('plays a short link whose redirect lands on a video', async () => {
     const { service, previews, fetcher } = build();
     previews.findPending.mockResolvedValue([row('m1', 0, SHORT)]);
-    fetcher.fetchPreview.mockResolvedValue({ ...PAGE, finalUrl: LANDED });
+    fetcher.fetchPreview.mockResolvedValue({
+      ...PAGE,
+      addresses: [SHORT, LANDED],
+    });
 
     await expect(service.sweep(NOW)).resolves.toMatchObject({ carded: 1 });
     expect(previews.finish.mock.calls[0][1]).toEqual({
@@ -399,12 +404,12 @@ describe('LinkPreviewSweepService TikTok short links (#6474)', () => {
     });
   });
 
-  it('stores the bare TikTok card when the landed page shows nothing', async () => {
+  it('stores the bare TikTok card when the video page redirects on to a sign-in page', async () => {
     const { service, previews, fetcher } = build();
     previews.findPending.mockResolvedValue([row('m1', 0, SHORT)]);
     fetcher.fetchPreview.mockResolvedValue({
       outcome: 'none',
-      finalUrl: LANDED,
+      addresses: [SHORT, LANDED, 'https://www.tiktok.com/login'],
     });
 
     await expect(service.sweep(NOW)).resolves.toMatchObject({ carded: 1 });
@@ -427,19 +432,36 @@ describe('LinkPreviewSweepService TikTok short links (#6474)', () => {
     previews.findPending.mockResolvedValue([row('m1', 0, SHORT)]);
     fetcher.fetchPreview.mockResolvedValue({
       ...PAGE,
-      finalUrl: 'https://www.tiktok.com/explore',
+      addresses: [SHORT, 'https://www.tiktok.com/explore'],
     });
 
     await service.sweep(NOW);
     expect(previews.finish.mock.calls[0][1]).not.toHaveProperty('embed');
   });
 
-  it('ends a short link whose reads run out as the plain link', async () => {
+  it('stores the bare card once reads of a video a short link reached run out', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 2, SHORT)]);
+    fetcher.fetchPreview.mockResolvedValue({
+      outcome: 'failed',
+      reason: 'server-error',
+      addresses: [SHORT, LANDED],
+    });
+
+    await service.sweep(NOW);
+    expect(previews.finish.mock.calls[0][1]).toMatchObject({
+      site_name: 'TikTok',
+      embed: TIKTOK,
+    });
+  });
+
+  it('ends a short link whose reads run out short of a video as the plain link', async () => {
     const { service, previews, fetcher } = build();
     previews.findPending.mockResolvedValue([row('m1', 2, SHORT)]);
     fetcher.fetchPreview.mockResolvedValue({
       outcome: 'failed',
       reason: 'timeout',
+      addresses: [SHORT],
     });
 
     await service.sweep(NOW);
@@ -448,5 +470,32 @@ describe('LinkPreviewSweepService TikTok short links (#6474)', () => {
       null,
       null,
     );
+  });
+
+  it('copies YouTube’s thumbnail for a link that redirects to a video whose image won’t read', async () => {
+    const { service, previews, fetcher } = build();
+    const SHORTENED = 'https://bit.ly/3abcDEF';
+    previews.findPending.mockResolvedValue([row('m1', 0, SHORTENED)]);
+    fetcher.fetchPreview.mockResolvedValue({
+      ...PAGE,
+      addresses: [SHORTENED, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
+    });
+    fetcher.fetchImage
+      .mockResolvedValueOnce({ outcome: 'none' })
+      .mockResolvedValueOnce({
+        outcome: 'image',
+        bytes: new Uint8Array([1]),
+        contentType: 'image/jpeg',
+      });
+
+    await service.sweep(NOW);
+    expect(fetcher.fetchImage.mock.calls.map(([url]) => url)).toEqual([
+      'https://cdn.example.com/a.png',
+      'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+    ]);
+    expect(previews.finish.mock.calls[0][1]).toMatchObject({
+      has_image: true,
+      embed: { provider: 'youtube', id: 'dQw4w9WgXcQ' },
+    });
   });
 });

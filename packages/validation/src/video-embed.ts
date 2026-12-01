@@ -85,8 +85,8 @@ function embed(provider: VideoEmbedProvider, id: string | undefined) {
  *
  * `https` only (an `http` link is read as `https`, as the preview read does).
  * A short link that only a redirect resolves (`vm.tiktok.com/…`) is not one
- * here; the API's preview sweep follows its redirect and asks again of the
- * address it lands on (#6474).
+ * here; the API's preview sweep follows its redirects and asks again of each
+ * address they reach (#6474).
  */
 export function videoEmbedFromUrl(raw: string): VideoEmbed | null {
   let url: URL;
