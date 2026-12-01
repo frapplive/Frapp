@@ -20,6 +20,15 @@
  * consumer has to know where it sits.
  */
 
+/**
+ * The house default seed (accent-engine.md §3): the accent a chapter gets
+ * until it picks its own. Not a separate palette: it runs the same pipeline.
+ * It is here, not beside the generator, so a client can read it without the
+ * engine behind it: the chapter wizard and the accent picker default to it
+ * (`DEFAULT_CHAPTER_ACCENT` in `@repo/hooks/chapter-identity`).
+ */
+export const HOUSE_SEED = "#DDB844";
+
 /** Every token `deriveChapterPalette` guarantees, as CSS custom properties. */
 export interface ChapterPalette {
   "--accent-primary": string;

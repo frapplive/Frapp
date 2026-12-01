@@ -10,7 +10,8 @@ import {
 import type { ChatMessage, ThreadLastReply } from "@repo/chat-core/types";
 import { reactionActionType } from "@repo/chat-core/types";
 import { FrappThemeProvider } from "@/lib/theme";
-import { memberAvatarTint, memberHashHue } from "@repo/hooks";
+import { memberHashHue } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { MemberAvatar } from "@/components/member-avatar";
 import {
   Keyboard,

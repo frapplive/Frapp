@@ -6,11 +6,11 @@ import {
   authorInitialsFallback,
   authorNameAwaitsRoster,
   memberAvatarHue,
-  memberAvatarTint,
   resolveAuthorLabel,
   resolveAuthorName,
   useNow,
 } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import {
   threadCardLabel,
   threadChipLabel,

@@ -1,5 +1,3 @@
-import { applyAlpha } from "@repo/color";
-import { signetDarkTokens } from "@repo/theme/signet";
 import {
   ROLE_COLOR_PALETTE,
   roleColorOrNull,
@@ -7,13 +5,19 @@ import {
 } from "@repo/validation";
 
 /**
- * The color an initials avatar wears when a member has no photo (#3860, Paul
+ * Which color an initials avatar wears when a member has no photo (#3860, Paul
  * approved 2026-11-10; `spec/ui/design-system/components.md` §7 and §11).
  *
  * Officers whose role colors their name get that same role color, so avatar
  * and name always match and both change when the role does. Everyone else gets
  * a stable hue from {@link MEMBER_HASH_HUES}, keyed on their user id, so the
  * same member wears the same color on every surface, device and app.
+ *
+ * This module says who gets which hue or slot, and holds no look: the fill
+ * and the letters' color are each UI tree's own (#6515). Legacy paints a hue
+ * with `@repo/theme/member-avatar-tint`; the new tree picks from its own
+ * `faceTint` tokens by {@link memberHashIndex}. A tree hands its paint to the
+ * hooks through `MemberAvatarPaintContext` (`./member-avatar-paint`).
  */
 
 /**
@@ -25,18 +29,6 @@ export const MEMBER_HASH_HUES: readonly RoleColorHex[] =
   ROLE_COLOR_PALETTE.filter(
     (swatch) => swatch.key !== "sand" && swatch.key !== "slate",
   ).map((swatch) => swatch.hex);
-
-/**
- * The tint's opacity over `--card`. Until the 2026-11-12 surface ladder (#3826)
- * it was 18% over `--popover` (`#1E1E1E`), where 22% put Violet and Rose under
- * AA. The new `--popover` (`#313131`) is too light for that recipe: 18% over it
- * leaves Violet's initials at 3.80:1. 14% over `--card` (`#262626`) paints
- * nearly the fill the old recipe did (Orange `#43362B`, was `#443426`) and
- * kept every hue's initials at 4.69:1 or better. The darker violet `--card`
- * of 2026-11-19 (`#1F1D25`) paints a darker fill (Orange `#3D2E2A`), which
- * raises them (Orange 5.81:1, Violet 5.19:1).
- */
-const MEMBER_AVATAR_TINT_ALPHA = 0.14;
 
 /**
  * 32-bit FNV-1a over the string's UTF-16 code units, as an unsigned integer.
@@ -51,10 +43,19 @@ export function fnv1a32(input: string): number {
   return hash >>> 0;
 }
 
-/** The stable hashed hue for a member: FNV-1a of the lowercased id, mod 8. */
+/**
+ * A member's stable slot in a set of `count` tints: FNV-1a of the lowercased
+ * id, mod `count`. The new tree indexes its own face tints with it, so the
+ * same member is the same color everywhere without a color leaving a tree.
+ */
+export function memberHashIndex(userId: string, count: number): number {
+  return fnv1a32(userId.toLowerCase()) % count;
+}
+
+/** The stable hashed hue for a member: their slot among the eight hues. */
 export function memberHashHue(userId: string): RoleColorHex {
   const hues = MEMBER_HASH_HUES;
-  return hues[fnv1a32(userId.toLowerCase()) % hues.length]!;
+  return hues[memberHashIndex(userId, hues.length)]!;
 }
 
 /**
@@ -71,20 +72,27 @@ export function memberAvatarHue(
 
 /** An initials avatar's paint: the circle's fill and the initials' color. */
 export interface MemberAvatarTint {
-  /** The hue at 14% over `--card`, flattened to an opaque hex. */
+  /** The circle's fill. */
   fill: string;
-  /** The full hue. */
+  /** The initials' color on it. */
   text: string;
 }
 
-/** Style A ("tinted"): the hue at 14% over `--card`, initials in the hue. */
-export function memberAvatarTint(hue: string): MemberAvatarTint {
-  return {
-    fill: applyAlpha(
-      hue,
-      MEMBER_AVATAR_TINT_ALPHA,
-      signetDarkTokens.color.surface.card,
-    ),
-    text: hue,
-  };
+/**
+ * A UI tree's paint for a member with no photo: their id and the role color
+ * that paints their name (`roleColorFor(userId)`), in; the tint, out.
+ */
+export type MemberAvatarPaint = (
+  userId: string,
+  roleColor: string | null | undefined,
+) => MemberAvatarTint;
+
+/**
+ * A paint for a tree that tints by hue: resolves the member's hue
+ * ({@link memberAvatarHue}) and hands it to the tree's own `tintOf`.
+ */
+export function memberAvatarPaintByHue(
+  tintOf: (hue: string) => MemberAvatarTint,
+): MemberAvatarPaint {
+  return (userId, roleColor) => tintOf(memberAvatarHue(userId, roleColor));
 }

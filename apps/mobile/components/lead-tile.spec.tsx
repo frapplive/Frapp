@@ -7,7 +7,7 @@ import { View } from "react-native";
 import { useBottomSheetInternal } from "@gorhom/bottom-sheet";
 import { signetDarkTokens } from "@repo/theme/signet";
 import { flatStyle } from "@/test/flat-style";
-import { memberAvatarTint } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { FrappThemeProvider } from "@/lib/theme";
 import { LEAD_TILE_SIZE, LeadTile } from "./lead-tile";
 

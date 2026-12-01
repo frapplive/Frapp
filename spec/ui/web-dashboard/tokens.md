@@ -115,10 +115,13 @@ exactly the kind that would have silently desynced on this change. (Since #1642 
 lives in `packages/hooks/src/chapter-identity.ts`, which both the web and the mobile wizard import, so
 mobile's leftover bronze default went with it.)
 
-It deliberately does **not** import `HOUSE_SEED` from `@repo/chapter-theme`, and the code says why in
-place: that package's `index.ts` re-exports through a `./signet.js` specifier Turbopack cannot
-resolve, so the import type-checks and passes vitest and then fails `next build`. Both constants
-carry the same value. Reaching for the more obvious-looking one reintroduces a build failure.
+Until #6515 it deliberately did **not** import `HOUSE_SEED` from `@repo/chapter-theme`: that package's
+`index.ts` re-exports through `.js` specifiers Turbopack cannot resolve, so the import type-checks and
+passes vitest and then fails `next build`. *Changed 2026-12-01 (#6515):* the seed now lives in that
+package's `accent-vars` module, the one a bundler resolves from source, and `chapter-identity.ts` reads
+it from `@repo/chapter-theme/accent-vars`, so `@repo/hooks` no longer imports the legacy theme. The
+legacy token's copy is held to the engine's by `packages/theme/src/signet.css.spec.ts`. Importing the
+package's barrel from client code still fails the build.
 
 ### What lane 7 added
 

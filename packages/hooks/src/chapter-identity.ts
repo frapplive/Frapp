@@ -23,19 +23,22 @@ import {
   orgMarkFieldsFor,
   type OrgMarkFields,
 } from "@repo/org-archetypes";
-import { signetDarkTokens } from "@repo/theme/signet";
+import { HOUSE_SEED } from "@repo/chapter-theme/accent-vars";
 
 /**
  * The accent a chapter starts with when the directory has none and the founder
- * doesn't pick one: the Signet house seed itself, not a copy of its hex, so a
- * seed change moves both wizards together.
+ * doesn't pick one: the accent engine's house seed itself, not a copy of its
+ * hex, so a seed change moves both wizards together.
  *
- * Read from `@repo/theme/signet`, not `@repo/chapter-theme`'s `HOUSE_SEED`: that
- * package's `index.ts` re-exports through a `./signet.js` specifier Turbopack
- * cannot resolve from source, so the import passes vitest and fails `next build`
- * (`spec/ui/web-dashboard/tokens.md` § One duplicate removed).
+ * Read from `@repo/chapter-theme/accent-vars`, the one module of that package
+ * a bundler resolves from source: the package's `index.ts` re-exports through
+ * `.js` specifiers Turbopack cannot resolve, so importing the barrel passes
+ * vitest and fails `next build`. Until #6515 this read the legacy theme's copy
+ * of the seed (`@repo/theme/signet`), which put the legacy theme behind every
+ * import of this package; `packages/theme/src/signet.spec.ts` now holds that
+ * copy to the engine's.
  */
-export const DEFAULT_CHAPTER_ACCENT = signetDarkTokens.color.gold.seed;
+export const DEFAULT_CHAPTER_ACCENT = HOUSE_SEED;
 
 /** A named accent swatch: an organization's color or one of the presets. */
 export type AccentSwatch = { name: string; hex: string };
@@ -44,7 +47,9 @@ export type AccentSwatch = { name: string; hex: string };
  * The common colors an accent picker offers every chapter, after its own
  * organization's colors (`orgColorsFor` in `@repo/org-archetypes`). They are
  * the hues Greek organizations use most, each a seed the accent engine reads
- * well on Signet's dark surfaces. A chapter can still enter any hex.
+ * well on the app's dark surfaces. They are seeds, stored as the chapter's
+ * accent and run through the engine: data, not a look, so both UI trees offer
+ * the same eight. A chapter can still enter any hex.
  */
 export const ACCENT_PRESETS: readonly AccentSwatch[] = Object.freeze(
   [

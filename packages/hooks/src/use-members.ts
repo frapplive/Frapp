@@ -28,11 +28,8 @@ import {
   PROFILE_QUERY_FILTERS,
   useViewerUserId,
 } from "./use-user";
-import {
-  memberAvatarHue,
-  memberAvatarTint,
-  type MemberAvatarTint,
-} from "./member-avatar-color";
+import { type MemberAvatarTint } from "./member-avatar-color";
+import { useMemberAvatarPaint } from "./member-avatar-paint";
 
 /**
  * One member row as `GET /v1/members` and `GET /v1/members/search` serve it.
@@ -348,10 +345,12 @@ export function useMemberDisplayNames(): MemberDisplayNames {
     [roleColorById],
   );
 
+  // The tint is the mounted tree's own paint (`MemberAvatarPaintContext`):
+  // this package says whose face it is, never what a face looks like.
+  const paintAvatar = useMemberAvatarPaint();
   const avatarTintFor = useCallback(
-    (userId: string) =>
-      memberAvatarTint(memberAvatarHue(userId, roleColorById.get(userId))),
-    [roleColorById],
+    (userId: string) => paintAvatar(userId, roleColorById.get(userId)),
+    [paintAvatar, roleColorById],
   );
 
   // Keyed on `query.refetch`, which TanStack keeps stable, rather than on

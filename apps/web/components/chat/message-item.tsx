@@ -117,10 +117,10 @@ import {
   authorInitialsFallback,
   authorNameAwaitsRoster,
   memberAvatarHue,
-  memberAvatarTint,
   resolveAuthorLabel,
   resolveAuthorName,
 } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import {
   formatTimeOfDay,
   formatTimeOfDayShort,

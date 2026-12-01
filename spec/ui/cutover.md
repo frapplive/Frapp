@@ -127,12 +127,15 @@ the new tree is checked like any other file, because a shipped file can import i
   stylesheet generated from them ([#6444](https://github.com/frapplive/Frapp/issues/6444)). Another
   module of that package crosses only by being added to that list on purpose.
 
-**Fenced through a chain** (`new-ui-no-legacy-reachable`): nothing in the app's own fenced list above
-may be reachable from the new tree through any chain of imports. This is what stops an open module
-carrying legacy across. The phone's `lib/events/use-event-menu` is open by its path, but it imports
-three legacy components, so a new screen that imports it fails. The failure names the two ends of the
-chain, the new-tree file and the legacy module, and prints the modules on the way from one to the
-other, in order, on a `through:` line under them.
+**Fenced through a chain** (`new-ui-no-legacy-reachable`): nothing in the app's own fenced list above,
+and nothing in `@repo/theme` but its two token modules, may be reachable from the new tree through
+any chain of imports. This is what stops an open module carrying legacy across. The phone's
+`lib/events/use-event-menu` is open by its path, but it imports three legacy components, so a new
+screen that imports it fails. A shared package is followed the same way: one whose module reads the
+legacy theme fails every new-tree file that leads to it, whether or not the new screen uses that
+module (a package's barrel leads to everything in it). The failure names the two ends of the chain,
+the new-tree file and the legacy module, and prints the modules on the way from one to the other, in
+order, on a `through:` line under them.
 
 **Open:**
 
@@ -142,21 +145,30 @@ other, in order, on a `through:` line under them.
   them); the chain rule closes those until what a new screen needs is moved out of them.
 - Every package other than `@repo/theme`: `@repo/hooks`, `api-sdk`, `validation`, `formatting`,
   `color`, `chat-core`, `observability`, `org-archetypes`, and `@repo/chapter-theme` (the accent
-  engine: logic, not look). And anything from npm.
+  engine: logic, not look). And anything from npm. None of them imports the legacy theme, and the
+  chain rule keeps it so: a shared package says who or what a thing is (whose face, which kind of
+  row, which seed a chapter starts from) and each UI tree draws it from its own tokens. Where a hook
+  must hand back something drawn, the tree hands it the paint: `@repo/hooks` tints a member's
+  initials with whatever `MemberAvatarPaintContext` holds, which legacy mounts from
+  `@repo/theme/member-avatar-tint` and the new tree mounts from its `faceTint` tokens.
 
 **Not caught:**
 
-- What a shared package reaches inside `packages/`. `@repo/hooks` reads the legacy theme today (its
-  `member-avatar-color` and `chapter-identity` read legacy tokens, and two more modules take glyph
-  names from it), so a new screen that calls those draws legacy values with both rules green, and the
-  flip can't delete `@repo/theme` until that is undone. The chain rule can't be limited to the modules
-  it passes through, so it stops at the app's own legacy until the packages are clean
-  ([#6515](https://github.com/frapplive/Frapp/issues/6515)). The chain rule's own cost as the new
-  tree grows is [#6516](https://github.com/frapplive/Frapp/issues/6516).
-- A phone `lib/` module that imports `@repo/theme` and nothing else fenced, for the same reason. The
-  three that exist are in the list above; a new one is caught only once it is named there.
-- Anything that isn't an import: a value handed over in props, a route named in a string. CSS has its
-  own check, below.
+- Anything that isn't an import: a value handed over in props or through a context, a route named in
+  a string. The new tree draws under the legacy root until the shell brief (#6447) gives it its own,
+  so a paint legacy mounted there (the avatar paint above) reaches a new screen unless the new tree
+  mounts its own over it. CSS has its own check, below.
+- A raw colour written as data in a shared package: the role palette and the event-type hues in
+  `@repo/validation` and the accent presets in `@repo/hooks` are stored values (a role's colour, a
+  chapter's seed), which is why they are there. Whether the new tree draws with them is each family
+  brief's to settle; the token lint holds the new tree's own files, not a value a package hands it.
+
+*Changed 2026-12-01 ([#6515](https://github.com/frapplive/Frapp/issues/6515)): until then this list
+opened with what a shared package reaches inside `packages/`. `@repo/hooks` read the legacy theme
+(its avatar tint and default chapter colour, and two glyph-name types), so the chain rule had to stop
+at the app's own legacy. It also listed a phone `lib/` module that imports only `@repo/theme`, which
+the chain rule now catches without being named a look module. The chain rule's own cost as the new
+tree grows is [#6516](https://github.com/frapplive/Frapp/issues/6516).*
 
 ### Tokens
 
