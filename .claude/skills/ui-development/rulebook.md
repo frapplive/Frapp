@@ -398,8 +398,12 @@ These cause most of the iterations, so they come first.
   on the meeting's page), and the boards light the row a page lives under: an event's page and a
   meeting's page light Calendar (R3Event, R7Meeting), Documents lights Resources (R4Docs), and
   Recruitment, which More holds, lights More (R14Board). The two specs above walk the legacy routes
-  (`app/(dashboard)` on web, the files directly in `app/(app)` on the phone), so a page in the new
-  tree is not checked by them.*
+  for their title, close and sidebar row (`app/(dashboard)` on web, the files directly in `app/(app)`
+  on the phone). They can't read the new shell yet, so each also lists every page in the new tree
+  (`app/(frapp)` on web, `app/(app)/(frapp)` on the phone) and fails one that isn't named in its
+  `NEW_TREE_OWES` with what its stage must add: a new page there fails until it is named, or until
+  the walk is taught the new shell. The address spec below holds a new-tree page to the address
+  table in the same way.*
 - **Everything that draws its own back arrow or X has an address; Back does what that arrow does.** A folder, a
   record, an editor, a Settings page or a named view is in the web address's query, so Back, a reload and a shared
   link land on it (Paul, 2026-11-25, #6034; `spec/ui/web-dashboard/README.md` § Addresses). Every route and
