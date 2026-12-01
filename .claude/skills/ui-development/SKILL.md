@@ -206,7 +206,7 @@ constraints web habits most often break:
   `ClientPolicyGate` > `OverlayLayer` > `BottomSheetModalProvider`. The gate is the minimum-version prompt and
   must stay outside the sheet provider, or an open sheet draws over it. `OverlayLayer`
   (`components/overlay-layer.tsx`, mounted by the gate inside what its prompt covers) draws
-  whole-window overlays such as the glass item menu over the app and every sheet; what it draws
+  whole-window overlays such as the legacy phone's glass item menu (the new tree's menu is solid, principle 24) over the app and every sheet; what it draws
   gets only the providers above it, not a screen's own context or the sheet provider's
   ([`patterns.md` § Overlays](../../../spec/ui/mobile/patterns.md#overlays)). Figtree loads there behind a splash hold.
 - Expo Go is the local run path (`npm run start -w apps/mobile`, then scan from a device or

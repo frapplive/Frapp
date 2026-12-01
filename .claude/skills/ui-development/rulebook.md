@@ -69,10 +69,9 @@ These cause most of the iterations, so they come first.
     beside chat (11-12), overlay side cards (11-19), message previews on chat home's channel rows (11-07),
     a switcher over a list or a boxed switch for a page's views (11-24, § 2), and every board the
     reference manifest lists as not exported (11-28 to 11-30).
-    *Open with Paul (2026-12-01, audit of Stage 0, #6440): the boxed switch for a page's views is the
-    one item here in question, because the picked boards draw one (R2Month, R15Required, R9bRecord);
-    see § 2. Build nothing on either until it is recorded on #6445. A switcher over a list is still
-    banned.*
+    *Changed (2026-12-01) by Paul (#6445): in the new app a page's views are a rounded switch in the
+    header, as the picked boards draw it (R2Schedule, R2Month, R15Required, R15Profile); the legacy `ViewLabels`
+    rule binds legacy screens only; a switcher over a list is still banned.*
 11. **One screen at a time in a concept round.** Never start the next screen while Paul reviews the
     current one. (11-28)
 12. **Mobbin first.** Before drawing, study how apps people already use handle the screen and its flow,
@@ -97,7 +96,7 @@ These cause most of the iterations, so they come first.
   switcher things for channel and messages like this ever again … too intrusive, draw attention", on a
   draft that put a Channels / Messages switch above the channel list. Nothing sits over a list to change
   what it lists: a different list is a different row or page (Messages has its own row). Where one page
-  has two or three views (Mine / Everyone's, Documents / Backwork) they are plain words beside the title,
+  has two or three views (Mine / Whole chapter, Documents / Backwork) they are plain words beside the title,
   the current one in the foreground colour and weight and the others muted, with no box, fill or accent,
   and a member with one view sees none. The component is `ViewLabels`, inside `PageViews` on a web page
   header and as `ScreenShell`'s `views` on a phone screen
@@ -105,11 +104,11 @@ These cause most of the iterations, so they come first.
   the sweep of the switches already on screen is #5947. **lint** rejects the segmented control in a page
   or screen header; one drawn over a list in the body is the same defect, caught in review.
   (11-24, #5943)
-  *Open with Paul (2026-12-01, audit of Stage 0, #6440): the boards he picked on 11-28 to 11-30 draw a
-  page's views as a rounded switch (R2Month and R15Required: Schedule, Month, Tasks in the header and
-  Mine, Whole chapter under it; R9bRecord: About, Points, Hours), and brief #6445 lists a "View switch"
-  component; whether a page's views are a rounded switch or plain words is on a decision card. Build
-  nothing on either until it is recorded on #6445. A switcher over a list is still banned.*
+  *Changed (2026-12-01) by Paul (#6445): in the new app a page's views are a rounded switch in the
+  header, as the picked boards draw it (R2Schedule, R2Month, R15Required, R15Profile): Calendar's Schedule,
+  Month and Tasks, Mine and Whole chapter, Profile's About, Points and Hours. It is one small switch,
+  the current view on the held grey, never the chapter's colour. The legacy `ViewLabels` rule and its
+  lint bind legacy screens only; a switcher over a list is still banned.*
 - **One create button, one look, everywhere.** Every "New …" action is the same shared component with
   the same icon, style and wording pattern ("New event", "New minutes", "New task"), on web and phone.
   A filled pill on one page and an outlined button on the next is a defect. On web it is
@@ -208,7 +207,8 @@ These cause most of the iterations, so they come first.
   `spec/ui/mobile/screens.md`).
 - **Every row with actions has a menu:** right-click on web, long-press with a haptic on the phone, in
   Frapp's own glass menu (`ItemActionsMenu`, `GlassMenu`, web `RowMenu`). No hover-only pins. Delete is
-  red and last. (11-06, 11-18, P7.4)
+  red and last. (11-06, 11-18, P7.4) *Changed (2026-12-01) by Paul (#6445): the rule stands, and the
+  glass menu is the legacy phone's; in the new app a menu is a solid floating layer (§ 7).*
 - **Reorder by dragging with feel** (the held row lifts and tilts, rows slide apart, a slot shows where it
   lands), on both platforms. Up and down arrows read as cheap: "arrows" were called bad on 11-19. (11-11,
   11-19)
@@ -366,10 +366,9 @@ These cause most of the iterations, so they come first.
   (picked): glass chrome on every platform, not only the phone: the web sidebar, bars, headers and menus
   are glass, and anything read sits on a solid floating pane. Nothing glass inside content still holds.
   A floating layer (a menu, a popover, a dialog) casts a soft dark shadow, as the boards draw it.*
-  *Open with Paul (2026-12-01, audit of Stage 0, #6440): every board draws menus, popovers and dialogs
-  solid with a soft shadow; whether a menu is glass is on a decision card. Build nothing on either
-  until it is recorded on #6445.* The phone's "glass menu" in § 3 and § 9 (`GlassMenu`,
-  `ItemActionsMenu`) is the legacy tree's component; the new tree's menu waits on the same answer.
+  *Changed (2026-12-01) by Paul (#6445): menus, popovers and dialogs are solid, as the boards draw
+  them; glass is the sidebar, bars, headers and the tab bar.* The phone's "glass menu" in § 3 and § 9
+  (`GlassMenu`, `ItemActionsMenu`) is the legacy phone's menu, which the new tree does not follow.
 - **Status colours and shapes match across apps.** (P6.2)
 - **Motion comes from the four shared classes** (micro-feedback, standard transition, context shift,
   signature) in `foundations.md` § 11, never a one-off duration or curve. Signature is only for the few
@@ -433,7 +432,7 @@ the plan and the screens still to migrate are #5739. A site not yet migrated is 
   swatches only for a look (accent,
   background, density). Never a hand-drawn radio list, and never filter chips used as a form picker.
 - **lint** (partly) **Acting on a thing:** one action menu. Web: `RowMenu` (right-click plus the row's ⋯) and
-  `ActionMenuButton` (a header's ⋯), the same entries. Phone: the glass menu, `useItemMenu` for a row's
+  `ActionMenuButton` (a header's ⋯), the same entries. Phone: the glass menu (the legacy phone's; the new app's menu is solid, § 7, 2026-12-01), `useItemMenu` for a row's
   long-press and `openItemMenu` from any other press (a ⋯, a value row, a repeating item's "this one or
   all upcoming"). The phone has no other menu system: no iOS system sheet, no Android dialog list (Paul,
   11-20: the system menus "take up almost the whole screen"). Most used first, at most three groups, Delete red and last and confirmed.
@@ -462,10 +461,9 @@ the plan and the screens still to migrate are #5739. A site not yet migrated is 
   Alumni, All / Unread) is a view, not a filter, and its views are the plain labels beside the title
   (§ 2), `ViewLabels` on both apps. *Changed 11-24 by Paul: until then this read "a segmented view switch"; the boxed switch is no
   longer a way to change views.*
-  *Open with Paul (2026-12-01, audit of Stage 0, #6440): the picked boards draw these views as a rounded
-  switch (R9bRecord: Actives, Alumni; R2Month and R15Required: Schedule, Month, Tasks and Mine, Whole
-  chapter), and brief #6445 lists a "View switch" component; see § 2. Build nothing on either until it
-  is recorded on #6445.*
+  *Changed (2026-12-01) by Paul (#6445): in the new app a page's views are a rounded switch in the
+  header, as the picked boards draw it (R2Schedule, R2Month, R15Required, R15Profile); the legacy `ViewLabels`
+  rule binds legacy screens only; a switcher over a list is still banned.*
 - **Creating and editing:** a borderless title plus property rows (§ 2), on the record itself when
   editing, saved per row. **Phone commit is the floating glass action bar** from task approval
   (`TaskActionBar`; Paul, 11-20: "i like the one for the task approval a lot and how it has options
