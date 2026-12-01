@@ -273,7 +273,10 @@ export function canIndentAgendaItem(
     item.indented !== true &&
     above !== undefined &&
     agendaSectionOf(above) === agendaSectionOf(item) &&
-    !(below?.indented === true && agendaSectionOf(below) === agendaSectionOf(item))
+    !(
+      below?.indented === true &&
+      agendaSectionOf(below) === agendaSectionOf(item)
+    )
   );
 }
 
@@ -488,7 +491,10 @@ export function agendaCheckOffOpen(start: unknown, now: Date): boolean {
  * item tabled or un-tabled anywhere, is not one.
  */
 export function agendaItemsChanged(
-  next: readonly Pick<EventAgendaItem, "id" | "text" | "indented" | "section">[],
+  next: readonly Pick<
+    EventAgendaItem,
+    "id" | "text" | "indented" | "section"
+  >[],
   stored: readonly Pick<
     EventAgendaItem,
     "id" | "text" | "indented" | "section"

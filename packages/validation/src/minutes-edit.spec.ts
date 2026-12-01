@@ -236,7 +236,13 @@ describe("withAgendaTabled (#6478)", () => {
       withAgendaTabled(
         [row("Hand-tabled")],
         [
-          { id: "a", text: "Budget", done: false, tabled: true, tabled_from: from },
+          {
+            id: "a",
+            text: "Budget",
+            done: false,
+            tabled: true,
+            tabled_from: from,
+          },
           { id: "b", text: "Rush", done: true },
         ],
       ),

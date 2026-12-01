@@ -1245,7 +1245,7 @@ describe('MeetingService', () => {
         expect(second.content.tabled).toEqual([tabled('Formal budget', null)]);
       });
 
-      it("keeps what the agenda marked Tabled, and drops it once un-marked (#6478)", async () => {
+      it('keeps what the agenda marked Tabled, and drops it once un-marked (#6478)', async () => {
         events.set(CHAPTER_EVENT.id, {
           ...CHAPTER_EVENT,
           agenda: [

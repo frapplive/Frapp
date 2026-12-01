@@ -638,13 +638,15 @@ describe("The agenda's outline (#6478)", () => {
 
   it("reads to a member as an outline, New business last", () => {
     render(
-      <EventAgendaSection agenda={outline} canEdit={false} onChange={vi.fn()} />,
+      <EventAgendaSection
+        agenda={outline}
+        canEdit={false}
+        onChange={vi.fn()}
+      />,
     );
-    expect(
-      screen
-        .getAllByRole("listitem")
-        .map((li) => li.textContent),
-    ).toEqual(["1.Budget", "a.Line items", "2.Rush recap", "3.Formal venue"]);
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(
+      ["1.Budget", "a.Line items", "2.Rush recap", "3.Formal venue"],
+    );
     expect(
       screen.getByRole("group", { name: "New business" }),
     ).toBeInTheDocument();
@@ -653,9 +655,7 @@ describe("The agenda's outline (#6478)", () => {
   it("indents and outdents from the row menu and with Tab on the grip", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(
-      <EventAgendaSection agenda={outline} canEdit onChange={onChange} />,
-    );
+    render(<EventAgendaSection agenda={outline} canEdit onChange={onChange} />);
     await user.click(
       screen.getByRole("button", { name: 'More for "Rush recap"' }),
     );
@@ -717,9 +717,7 @@ describe("The agenda's outline (#6478)", () => {
       />,
     );
     expect(screen.queryByLabelText("Add an agenda item")).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Reorder Budget" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reorder Budget" })).toBeNull();
     expect(
       screen.getByRole("button", { name: "Reorder Formal venue" }),
     ).toBeInTheDocument();
@@ -736,12 +734,7 @@ describe("The agenda's outline (#6478)", () => {
 
   it("offers an editor an empty New business that says what goes there", () => {
     render(
-      <EventAgendaSection
-        agenda={[]}
-        canEdit
-        newBusiness
-        onChange={vi.fn()}
-      />,
+      <EventAgendaSection agenda={[]} canEdit newBusiness onChange={vi.fn()} />,
     );
     expect(
       screen.getByText("Items raised at the meeting go here"),

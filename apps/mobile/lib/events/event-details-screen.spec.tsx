@@ -1743,9 +1743,11 @@ describe("Event details agenda and attachments (#4934)", () => {
     permissions = ["members:view", "events:update"];
     const tree = render();
     const [first, second] = agendaRows(tree);
-    // The first item can't go up, the last can't go down.
+    // The first item can't go up, the last can't go down; each of the
+    // row's ⋯ actions is offered by name too (#6478).
     expect(first!.props.accessibilityActions).toEqual([
       { name: "moveDown", label: "Move down" },
+      { name: "menu:remove", label: "Remove" },
     ]);
     act(() =>
       second!.props.onAccessibilityAction({
@@ -1753,6 +1755,156 @@ describe("Event details agenda and attachments (#4934)", () => {
       }),
     );
     expect(lastAgendaOrder()).toEqual(["a2", "a1"]);
+  });
+
+  describe("the outline: sub-items, Tabled and New business (#6478)", () => {
+    const OUTLINED = {
+      ...WITH_LISTS,
+      agenda: [
+        { id: "a1", text: "Budget", done: false },
+        { id: "a2", text: "Line items", done: false, indented: true },
+        { id: "a3", text: "Rush", done: false, tabled: true },
+        {
+          id: "n1",
+          text: "Formal venue",
+          done: false,
+          section: "new_business",
+        },
+      ],
+    };
+    type Item = { id: string; indented?: boolean; tabled?: boolean };
+
+    function lastUpdate(current: unknown[]) {
+      const [field, update] = listsChange.mock.calls.at(-1) as [
+        string,
+        (current: unknown[]) => Item[],
+      ];
+      expect(field).toBe("agenda");
+      return update(current);
+    }
+
+    function more(tree: ReactTestRenderer, text: string) {
+      const button = tree.root.find(
+        (node) =>
+          node.props.accessibilityLabel === `More for "${text}"` &&
+          typeof node.props.onPress === "function",
+      );
+      act(() => button.props.onPress());
+      const menu = menus.last as {
+        actions: { label: string; run: () => void }[];
+      };
+      return menu.actions;
+    }
+
+    it("reads the outline to a member: markers, the badge and New business", () => {
+      event = OUTLINED;
+      const tree = render();
+      expect(labelled(tree, "1. Budget")).toHaveLength(1);
+      expect(labelled(tree, "a. Line items")).toHaveLength(1);
+      expect(labelled(tree, "Tabled: Rush")).toHaveLength(1);
+      expect(screenText(tree)).toContain("New business");
+      expect(labelled(tree, "3. Formal venue")).toHaveLength(1);
+      // No ⋯ for a member.
+      expect(labelled(tree, 'More for "Budget"')).toHaveLength(0);
+    });
+
+    it("draws a sub-item one step in under its item", () => {
+      event = { ...OUTLINED, ...NOT_STARTED };
+      permissions = ["members:view", "events:update"];
+      const rows = agendaRows(render());
+      const indent = (row: (typeof rows)[number]) =>
+        (row.props.style as unknown[])
+          .flat()
+          .some(
+            (style) =>
+              !!style &&
+              typeof style === "object" &&
+              "marginLeft" in (style as object),
+          );
+      expect(rows.map(indent)).toEqual([false, true, false, false]);
+    });
+
+    it("indents and outdents from the row's ⋯ before the start", () => {
+      event = { ...OUTLINED, ...NOT_STARTED };
+      permissions = ["members:view", "events:update"];
+      const tree = render();
+      const own = more(tree, "Line items");
+      // Not tabled before the meeting has started.
+      expect(own.map((action) => action.label)).toEqual(["Outdent", "Remove"]);
+      act(() => own[0]!.run());
+      expect(lastUpdate(OUTLINED.agenda).find((i) => i.id === "a2")).toEqual({
+        id: "a2",
+        text: "Line items",
+        done: false,
+      });
+      const rush = more(tree, "Rush");
+      act(() => rush.find((action) => action.label === "Indent")!.run());
+      expect(
+        lastUpdate(OUTLINED.agenda).find((i) => i.id === "a3")?.indented,
+      ).toBe(true);
+    });
+
+    it("tables an item once started, and keeps New business open", () => {
+      event = OUTLINED;
+      permissions = ["members:view", "events:update"];
+      const tree = render();
+      // The agenda's own items take only the Tabled mark.
+      const budget = more(tree, "Budget");
+      expect(budget.map((action) => action.label)).toEqual(["Mark tabled"]);
+      act(() => budget[0]!.run());
+      expect(
+        lastUpdate(OUTLINED.agenda).find((i) => i.id === "a1")?.tabled,
+      ).toBe(true);
+      expect(more(tree, "Rush").map((action) => action.label)).toEqual([
+        "Remove Tabled mark",
+      ]);
+      // A tabled item shows the badge, not a checkbox.
+      expect(screenText(tree)).toContain("Tabled");
+      expect(
+        tree.root.findAll(
+          (node) =>
+            node.props.accessibilityRole === "checkbox" &&
+            node.props.accessibilityLabel === "Rush",
+        ),
+      ).toHaveLength(0);
+      // No add on the agenda's own part; New business still takes one.
+      expect(labelled(tree, "Add an agenda item")).toHaveLength(0);
+      const field = tree.root.find(
+        (node) =>
+          node.props.accessibilityLabel === "Add a new business item" &&
+          typeof node.props.onSubmitEditing === "function",
+      );
+      act(() => field.props.onChangeText("Venue deposit"));
+      act(() =>
+        tree.root
+          .find(
+            (node) =>
+              node.props.accessibilityLabel === "Add a new business item" &&
+              typeof node.props.onSubmitEditing === "function",
+          )
+          .props.onSubmitEditing(),
+      );
+      expect(lastUpdate(OUTLINED.agenda).at(-1)).toMatchObject({
+        text: "Venue deposit",
+        section: "new_business",
+      });
+      expect(more(tree, "Formal venue").map((action) => action.label)).toEqual([
+        "Mark tabled",
+        "Remove",
+      ]);
+      expect(screenText(tree)).toMatch(/0 of 3 done · 1 tabled/);
+    });
+
+    it("offers an editor an empty New business where the chapter keeps minutes", () => {
+      event = { ...WITH_LISTS, ...NOT_STARTED };
+      permissions = ["members:view", "events:update"];
+      enabledModules = { meetings: true };
+      const text = screenText(render());
+      expect(text).toContain("New business");
+      expect(text).toContain("Items raised at the meeting go here");
+      enabledModules = { meetings: false };
+      expect(screenText(render())).not.toContain("New business");
+    });
   });
 
   it("holds the checkboxes until the meeting starts, and says why once", () => {

@@ -293,7 +293,9 @@ export function EventAgendaSection({
       {reshape && !full ? (
         <AgendaAddField
           label="Add an agenda item"
-          placeholder={ownRows.length === 0 ? "Add the first item" : "Add an item"}
+          placeholder={
+            ownRows.length === 0 ? "Add the first item" : "Add an item"
+          }
           value={draft}
           onValueChange={setDraft}
           disabled={locked}
@@ -301,7 +303,11 @@ export function EventAgendaSection({
         />
       ) : null}
       {showNewBusiness ? (
-        <div role="group" aria-labelledby={`${lockNoteId}-nb`} className="grid gap-1 pt-2">
+        <div
+          role="group"
+          aria-labelledby={`${lockNoteId}-nb`}
+          className="grid gap-1 pt-2"
+        >
           <h4 id={`${lockNoteId}-nb`} className={SUBHEADING}>
             New business
           </h4>

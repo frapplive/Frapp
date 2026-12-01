@@ -27,8 +27,8 @@ describe('keepAgendaServerFields', () => {
       keepAgendaServerFields(
         sent ?? [],
         [
-        { id: 'a1', text: 'Formal budget', done: false, tabled_from: FROM },
-        { id: 'a2', text: 'Dues', done: false },
+          { id: 'a1', text: 'Formal budget', done: false, tabled_from: FROM },
+          { id: 'a2', text: 'Dues', done: false },
         ],
         true,
       ),
@@ -104,7 +104,13 @@ describe('the agenda outline on a save (#6478)', () => {
   it('stores New business last and never indents the first item of a part', () => {
     expect(
       normalizeAgenda([
-        { id: 'n', text: 'Late', done: false, section: 'new_business', indented: true },
+        {
+          id: 'n',
+          text: 'Late',
+          done: false,
+          section: 'new_business',
+          indented: true,
+        },
         { id: 'a', text: 'First', done: false, indented: true },
       ]),
     ).toEqual([

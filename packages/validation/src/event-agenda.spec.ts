@@ -222,15 +222,16 @@ describe("the agenda's outline (#6478)", () => {
     ]);
     expect(
       addAgendaItem(agenda, " Late  item ", "new_business", "m").at(-1),
-    ).toEqual({ id: "m", text: "Late item", done: false, section: "new_business" });
+    ).toEqual({
+      id: "m",
+      text: "Late item",
+      done: false,
+      section: "new_business",
+    });
   });
 
   it("leaves a removed parent's sub-items under the item above", () => {
-    const agenda = [
-      item("a"),
-      item("b"),
-      item("b1", { indented: true }),
-    ];
+    const agenda = [item("a"), item("b"), item("b1", { indented: true })];
     expect(ids(removeAgendaItem(agenda, "b"))).toEqual(["a", "-b1"]);
     expect(ids(removeAgendaItem(agenda.slice(1), "b"))).toEqual(["b1"]);
   });
@@ -292,9 +293,9 @@ describe("the agenda's outline (#6478)", () => {
     ).toBe(false);
     expect(agendaItemsChanged(stored.slice(0, 2), stored)).toBe(false);
     // Tabling is a check-off-style change.
-    expect(
-      agendaItemsChanged(toggleAgendaTabled(stored, "a"), stored),
-    ).toBe(false);
+    expect(agendaItemsChanged(toggleAgendaTabled(stored, "a"), stored)).toBe(
+      false,
+    );
     // Indenting, or moving an item out of the agenda's part: locked.
     expect(agendaItemsChanged(indentAgendaItem(stored, "b"), stored)).toBe(
       true,

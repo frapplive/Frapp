@@ -289,6 +289,39 @@ describe("MinutesEditor", () => {
     ).toBeUndefined();
   });
 
+  it("keeps a row the agenda marked Tabled, with no remove (#6478)", () => {
+    state.agenda = [];
+    const tree = render(
+      meeting(
+        {
+          tabled: [
+            {
+              text: "Formal budget",
+              first_meeting_id: null,
+              first_start_time: null,
+              times: 1,
+              agenda_item_id: "a1",
+            },
+            {
+              text: "Dues",
+              first_meeting_id: null,
+              first_start_time: null,
+              times: 1,
+            },
+          ],
+        },
+        ["tabled"],
+      ),
+      true,
+    );
+    expect(screenText(tree)).toContain(
+      MINUTES_EDITOR_COPY.tabled.markedOnAgenda,
+    );
+    // Only the row the minute-taker added comes off here.
+    expect(button(tree, MINUTES_EDITOR_COPY.tabled.remove(1))).toBeUndefined();
+    expect(button(tree, MINUTES_EDITOR_COPY.tabled.remove(2))).toBeDefined();
+  });
+
   it("takes a vote count as whole numbers only", () => {
     const tree = render(
       meeting({ decisions: [{ text: "Dues rise", vote: null }] }),
