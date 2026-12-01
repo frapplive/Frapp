@@ -96,7 +96,7 @@ These cause most of the iterations, so they come first.
   switcher things for channel and messages like this ever again … too intrusive, draw attention", on a
   draft that put a Channels / Messages switch above the channel list. Nothing sits over a list to change
   what it lists: a different list is a different row or page (Messages has its own row). Where one page
-  has two or three views (Mine / Whole chapter, Documents / Backwork) they are plain words beside the title,
+  has two or three views (Mine / Everyone's, Documents / Backwork) they are plain words beside the title,
   the current one in the foreground colour and weight and the others muted, with no box, fill or accent,
   and a member with one view sees none. The component is `ViewLabels`, inside `PageViews` on a web page
   header and as `ScreenShell`'s `views` on a phone screen
