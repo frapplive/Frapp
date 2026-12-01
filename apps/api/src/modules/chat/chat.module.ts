@@ -1,4 +1,8 @@
 import { Module } from '@nestjs/common';
+import { TaskMentionService } from '../../application/services/task-mention.service';
+import { TaskAudienceService } from '../../application/services/task-audience.service';
+import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface';
+import { SupabaseTaskRepository } from '../../infrastructure/supabase/repositories/supabase-task.repository';
 import { AuthModule } from '../auth/auth.module';
 import { ChatService } from '../../application/services/chat.service';
 import { ChatAttachmentService } from '../../application/services/chat-attachment.service';
@@ -281,6 +285,12 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
       useClass: SupabaseChatSidebarRepository,
     },
     { provide: STORAGE_PROVIDER, useClass: SupabaseStorageService },
+    // A task mentioned in a message reminds its assignee, and each reader's
+    // chip names it only to someone who may read it (#6485). Here rather than
+    // in TaskModule, which imports this module: the send it follows is here.
+    TaskMentionService,
+    TaskAudienceService,
+    { provide: TASK_REPOSITORY, useClass: SupabaseTaskRepository },
   ],
   // ChatReportService for `ScheduledJobsModule`'s hourly sweep of report
   // evidence whose release did not finish (#2481).
@@ -296,6 +306,8 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     GifService,
     ChatBackgroundService,
     ChatBookmarkService,
+    // The task chip's read, `GET /v1/tasks/mentions` (TaskModule, #6485).
+    TaskMentionService,
   ],
 })
 export class ChatModule {}

@@ -146,7 +146,8 @@ export const NOTIFICATION_CATEGORIES = [
   {
     key: "tasks",
     label: "Tasks",
-    description: "Tasks assigned to you, due soon, overdue, or completed.",
+    description:
+      "Tasks assigned to you, due soon, overdue, completed, or a reminder from chat.",
     defaultEnabled: true,
   },
   {

@@ -57,6 +57,7 @@ import {
   usePermissionList,
   useRosterCatchUp,
   useViewerUserId,
+  useRefreshTaskMentionsAfterSend,
   type GifResult,
 } from "@repo/hooks";
 import { can } from "@repo/validation";
@@ -120,6 +121,7 @@ import { threadLayout } from "@/lib/chat/thread-layout";
 import { useFloatingDay } from "@/lib/chat/floating-day";
 import { FloatingDay, ThreadTopFloat } from "./floating-day";
 import { useComposerStaging } from "@/lib/chat/use-composer-staging";
+import { useTaskMentionsOn } from "@/components/chat/task-mention-picker";
 import { scheduleRefusal } from "@/lib/chat/schedule-send";
 import { useScheduleSend } from "@/components/chat/use-schedule-send";
 import {
@@ -440,6 +442,8 @@ export function MessageThreadScreen({
     [sendGif, gifs.provider],
   );
   const { edit } = writes;
+  // The sender's own task chips read again once a send counted its reminder.
+  const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
   // Edit opens in this composer, as it does in the channel's: the same strip,
   // the same unchanged-save and empty-save rules (`useComposerStaging`).
   const staging = useComposerStaging({
@@ -454,6 +458,7 @@ export function MessageThreadScreen({
     send: sendReply,
     sendInFlight: () => false,
     edit,
+    onSent: refreshTaskMentions,
   });
   // Scheduling a reply into this thread (#5005): a long press on Send, as in
   // the channel, and the line above the composer for this thread's own
@@ -474,8 +479,10 @@ export function MessageThreadScreen({
       writeBlocked: null,
     }),
     picksFor: staging.picksFor,
+    bodyFor: staging.bodyFor,
     setDraft,
   });
+  const taskMentions = useTaskMentionsOn();
   const { onChangeText: stagingChangeText, isEditing } = staging;
   const onChangeText = useCallback(
     (next: string) => {
@@ -1148,6 +1155,9 @@ export function MessageThreadScreen({
             onChangeText={onChangeText}
             onSend={staging.submit}
             onPickMember={staging.addMentionPick}
+            taskMentions={taskMentions}
+            onPickTask={staging.addTaskPick}
+            taskPickLabels={staging.taskPickLabels}
             dictationTarget={`${channelId}|${rootId}`}
             tidyDictation={
               !!openChannel && !isDirectChannel(openChannel.channel)

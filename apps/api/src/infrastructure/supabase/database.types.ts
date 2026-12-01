@@ -160,6 +160,7 @@ import type {
   TaskExtensionRequest,
   TaskGroup,
   TaskPhoto,
+  TaskReminder,
   TaskSeries,
   TaskSubtask,
   TenantSlug,
@@ -382,6 +383,7 @@ export interface Database {
       task_extension_requests: TableDefinition<TaskExtensionRequest>;
       task_groups: TableDefinition<TaskGroup>;
       task_photos: TableDefinition<TaskPhoto>;
+      task_reminders: TableDefinition<TaskReminder>;
       task_series: TableDefinition<TaskSeries>;
       task_subtasks: TableDefinition<TaskSubtask>;
       tasks: TableDefinition<Task>;
@@ -1452,6 +1454,23 @@ export interface Database {
           p_term: string | null;
         };
         Returns: Json;
+      };
+      /**
+       * `20261201185031` (#6485). Records one chat reminder about a task, or
+       * answers false when it isn't counted: the sender reminded about it
+       * within the window already, or this message already counted.
+       */
+      record_task_reminder: {
+        Args: {
+          p_chapter_id: string;
+          p_task_id: string;
+          p_group_id: string | null;
+          p_sender_id: string;
+          p_assignee_id: string;
+          p_message_id: string;
+          p_window_seconds: number;
+        };
+        Returns: boolean;
       };
       /**
        * `20261119181810` (#5471). Undoes a minutes reminder the API could not

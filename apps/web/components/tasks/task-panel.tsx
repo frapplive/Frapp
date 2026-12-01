@@ -39,6 +39,7 @@ import {
   taskGroupLabel,
   taskNeedsSignOff,
   taskRepeatDraftFromRule,
+  remindedTimesLabel,
   taskFirstDue,
   taskRepeatRuleOf,
   taskFieldSaveScope,
@@ -527,8 +528,7 @@ function TaskPanelBody({
             ) : null
           }
           below={
-            extensionView.lines.length > 0 ||
-            (editable && task.due_date) ? (
+            extensionView.lines.length > 0 || (editable && task.due_date) ? (
               <div className="grid gap-1 px-2 pb-1">
                 {extensionView.lines.map((line) => (
                   <p
@@ -1457,6 +1457,7 @@ function StatusActions({
   const sentBack = isSentBack(task);
   const needsSignOff = taskNeedsSignOff(task);
   const autoSignedOff = taskSignedOffAutomatically(task);
+  const reminded = remindedTimesLabel(task.reminder_count);
   // Fails closed, as the list does: an unknown viewer might be the assignee.
   const cannotConfirm = isMine || viewerUnknown;
   const controls = gate.controlProps(pending);
@@ -1543,6 +1544,13 @@ function StatusActions({
           </Button>
         ) : null}
       </div>
+      {reminded ? (
+        // How many times chat has nudged whoever has it (#6485), a quiet
+        // fact under the status, the way the chip in chat says it.
+        <p className="text-caption text-muted-foreground" data-task-reminded>
+          {reminded}
+        </p>
+      ) : null}
       {canManage && isMine && status === "COMPLETED" && !task.points_awarded ? (
         <p className="text-caption text-muted-foreground">
           You can&apos;t confirm your own task.

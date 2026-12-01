@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import type { JSONContent } from "@tiptap/react";
+import { ReactNodeViewRenderer, type JSONContent } from "@tiptap/react";
 import Mention from "@tiptap/extension-mention";
 import { Extension, type Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -8,12 +8,16 @@ import type { EditorView } from "@tiptap/pm/view";
 import { useChapterRoster, useMentionRoles } from "@repo/hooks";
 import {
   findMentionSpans,
+  findTaskMentionSpans,
   mentionPicksIn,
+  taskMentionToken,
   spacedMentionNames,
   type MentionChipTest,
   type MentionPick,
 } from "@repo/validation";
 import { MENTION_CHIP } from "./chip";
+import { createTaskMentionSuggestion } from "./task-mention-suggestion";
+import { TaskMentionNodeView } from "./task-mention-node-view";
 import {
   createMentionSuggestion,
   type MentionRoleEntry,
@@ -193,6 +197,40 @@ const PickedMention = Mention.extend({
 });
 
 /**
+ * The `+` task mention (#6485, `spec/behavior/chat/README.md` § Mentioning a
+ * task): a node of its own beside `mention`, so it never rides `@`'s picks.
+ * It draws the task chip (`TaskMentionNodeView`, the timeline's own chip
+ * without its link) and writes the task's address, `taskMentionToken(id)`,
+ * into the text the editor sends, so `getText` is the body as it is stored.
+ * `label` is the title as picked, which the chip shows until its read lands.
+ * Backspace over it gives back the `+`, as Backspace over `@Name` gives `@`.
+ */
+const TaskMention = Mention.extend({
+  name: "taskMention",
+  renderText({ node }) {
+    const id: unknown = node.attrs.id;
+    return typeof id === "string" && id ? taskMentionToken(id) : "";
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(TaskMentionNodeView, { as: "span" });
+  },
+});
+
+/**
+ * The task node with its `+` search. `enabledRef` reads true while the
+ * chapter has Tasks on (and its modules are known); while false, `+` opens
+ * nothing. The node itself is always there, so a draft or a message holding a
+ * task's address opens with its chip either way.
+ */
+export function chatTaskMentionExtension(
+  enabledRef: { current: boolean } = { current: false },
+) {
+  return TaskMention.configure({
+    suggestion: createTaskMentionSuggestion(enabledRef),
+  });
+}
+
+/**
  * The picks of each channel's unsent draft, for this tab (#3835). The draft
  * itself is saved as text (`useChannelDraft`), so a composer rebuilt from it,
  * after a channel switch remounts it, has chips with no member ids. These are
@@ -285,16 +323,38 @@ export function buildEditDoc(
   const names = chips && "names" in chips ? chips.names : [];
   text.split("\n").forEach((line, index) => {
     if (index > 0) content.push({ type: "hardBreak" });
+    // Each task's address a task chip (#6485), and each `@` the row chips a
+    // mention, in the order they sit in the line.
+    const spans: Array<
+      { start: number; end: number } & (
+        { kind: "mention"; token: string } | { kind: "task"; taskId: string }
+      )
+    > = [
+      ...findTaskMentionSpans(line).map((span) => ({
+        kind: "task" as const,
+        ...span,
+      })),
+      ...(chips ? findMentionSpans(line, { names, accept: chips }) : []).map(
+        (span) => ({ kind: "mention" as const, ...span }),
+      ),
+    ].sort((a, b) => a.start - b.start);
     let at = 0;
-    const spans = chips ? findMentionSpans(line, { names, accept: chips }) : [];
     for (const span of spans) {
+      if (span.start < at) continue;
       if (span.start > at) {
         content.push({ type: "text", text: line.slice(at, span.start) });
       }
-      content.push({
-        type: "mention",
-        attrs: { id: span.token, label: span.token },
-      });
+      content.push(
+        span.kind === "task"
+          ? {
+              type: "taskMention",
+              attrs: { id: span.taskId, mentionSuggestionChar: "+" },
+            }
+          : {
+              type: "mention",
+              attrs: { id: span.token, label: span.token },
+            },
+      );
       at = span.end;
     }
     if (at < line.length) content.push({ type: "text", text: line.slice(at) });

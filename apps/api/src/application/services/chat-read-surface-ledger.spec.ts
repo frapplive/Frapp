@@ -875,6 +875,14 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 6,
     entries: [MEMBER_TEXT],
   },
+  // A chat reminder about a task (#6485): "Winston reminded you" over the
+  // task's title, sent only to its assignee after the send checked they can
+  // read the channel and haven't blocked the sender. It quotes no message
+  // text; the count is `notifyUser` and the `notify` helper.
+  'application/services/task-mention.service.ts': {
+    calls: 2,
+    entries: [MEMBER_TEXT],
+  },
   // The one `notifyUser` behind TaskService's and OpenTaskService's pushes
   // (`notifyQuietly`, 2026-11-18); its callers above say what each push
   // names: the task as an officer titled it, and a member's name.
