@@ -1,12 +1,8 @@
-import { ReactRenderer } from "@tiptap/react";
 import type { SuggestionOptions } from "@tiptap/suggestion";
 import { memberAvatarHue, memberAvatarTint } from "@repo/hooks";
 import { mentionPickerRows } from "@repo/validation";
-import {
-  MentionList,
-  type MentionListHandle,
-  type MentionSuggestionItem,
-} from "./mention-list";
+import { MentionList, type MentionSuggestionItem } from "./mention-list";
+import { suggestionPopupRender } from "./suggestion-list";
 
 /** Roster shape this module needs — a subset of `MemberRosterEntryDto`. */
 export interface MentionRosterEntry {
@@ -112,36 +108,13 @@ export function createMentionSuggestion(
         query,
         askRef.current,
       ),
-    render: () => {
-      let component: ReactRenderer<MentionListHandle> | null = null;
-      let unmount: (() => void) | null = null;
-
-      return {
-        onStart: (props) => {
-          component = new ReactRenderer(MentionList, {
-            props,
-            editor: props.editor,
-          });
-          unmount = props.mount(component.element);
-        },
-        onUpdate: (props) => {
-          component?.updateProps(props);
-        },
-        onKeyDown: (props) => {
-          if (props.event.key === "Escape") {
-            unmount?.();
-            unmount = null;
-            return true;
-          }
-          return component?.ref?.onKeyDown(props) ?? false;
-        },
-        onExit: () => {
-          unmount?.();
-          unmount = null;
-          component?.destroy();
-          component = null;
-        },
-      };
-    },
+    render: suggestionPopupRender(
+      MentionList,
+      ({ items, command, loading }) => ({
+        items,
+        command,
+        loading,
+      }),
+    ),
   };
 }

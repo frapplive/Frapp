@@ -1,4 +1,3 @@
-import { ReactRenderer } from "@tiptap/react";
 import type {
   SuggestionMatch,
   SuggestionOptions,
@@ -6,11 +5,8 @@ import type {
 } from "@tiptap/suggestion";
 import type { MentionNodeAttrs } from "@tiptap/extension-mention";
 import { activeTaskMentionQuery } from "@repo/validation";
-import {
-  TaskMentionList,
-  type TaskMentionListHandle,
-  type TaskMentionPickAttrs,
-} from "./task-mention-list";
+import { TaskMentionList } from "./task-mention-list";
+import { suggestionPopupRender } from "./suggestion-list";
 
 /**
  * Where a `+` search sits before the caret, by the shared rule
@@ -49,9 +45,9 @@ export function findTaskSuggestionMatch({
  * No `command`, as in the `@` suggestion: the Mention extension's default
  * inserts the node with a trailing space.
  */
-export function createTaskMentionSuggestion(
-  enabledRef: { current: boolean },
-): Omit<SuggestionOptions<unknown, MentionNodeAttrs>, "editor"> {
+export function createTaskMentionSuggestion(enabledRef: {
+  current: boolean;
+}): Omit<SuggestionOptions<unknown, MentionNodeAttrs>, "editor"> {
   return {
     char: "+",
     allowSpaces: true,
@@ -59,41 +55,9 @@ export function createTaskMentionSuggestion(
       enabledRef.current ? findTaskSuggestionMatch(config) : null,
     // The list reads its own rows (`useTaskMentionOptions`) from the query.
     items: () => [],
-    render: () => {
-      let component: ReactRenderer<
-        TaskMentionListHandle,
-        { query: string; command: (attrs: TaskMentionPickAttrs) => void }
-      > | null = null;
-      let unmount: (() => void) | null = null;
-      return {
-        onStart: (props) => {
-          component = new ReactRenderer(TaskMentionList, {
-            props: { query: props.query, command: props.command },
-            editor: props.editor,
-          });
-          unmount = props.mount(component.element);
-        },
-        onUpdate: (props) => {
-          component?.updateProps({
-            query: props.query,
-            command: props.command,
-          });
-        },
-        onKeyDown: (props) => {
-          if (props.event.key === "Escape") {
-            unmount?.();
-            unmount = null;
-            return true;
-          }
-          return component?.ref?.onKeyDown(props) ?? false;
-        },
-        onExit: () => {
-          unmount?.();
-          unmount = null;
-          component?.destroy();
-          component = null;
-        },
-      };
-    },
+    render: suggestionPopupRender(TaskMentionList, ({ query, command }) => ({
+      query,
+      command,
+    })),
   };
 }

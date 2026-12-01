@@ -1,19 +1,16 @@
 "use client";
 
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from "react";
-import type { SuggestionKeyDownProps } from "@tiptap/suggestion";
+import { forwardRef, useRef } from "react";
 import type { MemberAvatarTint } from "@repo/hooks";
 import { ASK_COPY, mentionRoleHint } from "@repo/validation";
 import { FrappCrest } from "@/components/ask/frapp-crest";
 import { RolesGlyph } from "@/components/layout/nav-glyphs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn, initials } from "@/lib/utils";
+import {
+  useSuggestionListKeys,
+  type SuggestionListHandle,
+} from "./suggestion-list";
 
 /** One roster member, or one role, as offered to the `@`-mention popup. */
 export interface MentionSuggestionItem {
@@ -52,9 +49,7 @@ export interface MentionSuggestionItem {
   memberId?: string | null;
 }
 
-export interface MentionListHandle {
-  onKeyDown: (props: SuggestionKeyDownProps) => boolean;
-}
+export type MentionListHandle = SuggestionListHandle;
 
 /**
  * The fields of `@tiptap/suggestion`'s `SuggestionProps` this popup actually
@@ -100,58 +95,12 @@ export const MentionList = forwardRef<MentionListHandle, MentionListProps>(
     }
     const displayItems = loading ? lastItemsRef.current : items;
 
-    const [selectedIndex, setSelectedIndex] = useState(0);
-
-    // The item list changes on every keystroke (re-filtered); keep the
-    // highlight in bounds rather than pointing at a row that scrolled away.
-    useEffect(() => {
-      setSelectedIndex(0);
-    }, [displayItems]);
-
-    const listRef = useRef<HTMLDivElement>(null);
-
-    // Clamped synchronously, not just by the effect above: the effect only
-    // fires *after* a render where `displayItems` has already shrunk, so a
-    // keydown arriving in that one-render window would otherwise read past
-    // the end of the new array. Cheap to just clamp on every render instead
-    // of trusting the effect to always win the race.
-    const clampedIndex = Math.min(selectedIndex, displayItems.length - 1);
-
-    // Keyboard nav moves `clampedIndex` without any pointer involvement, so
-    // nothing else scrolls the row into view — without this, arrowing past
-    // the ~5 rows the `max-h-64` container shows at once leaves the
-    // highlighted option invisible while Enter/Tab still act on it.
-    useEffect(() => {
-      listRef.current
-        ?.querySelector('[role="option"][aria-selected="true"]')
-        ?.scrollIntoView({ block: "nearest" });
-    }, [clampedIndex]);
-
-    const selectItem = (index: number) => {
-      const item = displayItems[index];
-      if (item) command(item);
-    };
-
-    useImperativeHandle(ref, () => ({
-      onKeyDown: ({ event }) => {
-        if (displayItems.length === 0) return false;
-        if (event.key === "ArrowUp") {
-          setSelectedIndex(
-            (clampedIndex + displayItems.length - 1) % displayItems.length,
-          );
-          return true;
-        }
-        if (event.key === "ArrowDown") {
-          setSelectedIndex((clampedIndex + 1) % displayItems.length);
-          return true;
-        }
-        if (event.key === "Enter" || event.key === "Tab") {
-          selectItem(clampedIndex);
-          return true;
-        }
-        return false;
-      },
-    }));
+    const {
+      selectedIndex: clampedIndex,
+      setSelectedIndex,
+      pick: selectItem,
+      listRef,
+    } = useSuggestionListKeys(ref, displayItems, command);
 
     if (displayItems.length === 0) {
       return (

@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from "react";
-import type { SuggestionKeyDownProps } from "@tiptap/suggestion";
+import { forwardRef } from "react";
 import { Check } from "lucide-react";
 import {
   taskDueLine,
@@ -15,6 +8,10 @@ import {
   type TaskMentionOption,
 } from "@repo/hooks";
 import { cn } from "@/lib/utils";
+import {
+  useSuggestionListKeys,
+  type SuggestionListHandle,
+} from "./suggestion-list";
 
 /** What a pick from the `+` list puts on the task node. */
 export interface TaskMentionPickAttrs {
@@ -24,9 +21,7 @@ export interface TaskMentionPickAttrs {
   label: string;
 }
 
-export interface TaskMentionListHandle {
-  onKeyDown: (props: SuggestionKeyDownProps) => boolean;
-}
+export type TaskMentionListHandle = SuggestionListHandle;
 
 export interface TaskMentionListProps {
   /** The text after the `+`; the list reads the tasks for it itself. */
@@ -51,45 +46,14 @@ export const TaskMentionList = forwardRef<
   TaskMentionListProps
 >(function TaskMentionList({ query, command }, ref) {
   const { options, isLoading } = useTaskMentionOptions(query);
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  // A new list (another keystroke) starts at its first row, set during
-  // render so the highlight never points into the last list for a frame.
-  const [listedFor, setListedFor] = useState(options);
-  if (listedFor !== options) {
-    setListedFor(options);
-    setSelectedIndex(0);
-  }
-  const clampedIndex = Math.min(selectedIndex, options.length - 1);
-  const listRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    listRef.current
-      ?.querySelector('[role="option"][aria-selected="true"]')
-      ?.scrollIntoView?.({ block: "nearest" });
-  }, [clampedIndex]);
-
-  const selectItem = (index: number) => {
-    const option = options[index];
-    if (option) command({ id: option.id, label: option.title });
-  };
-
-  useImperativeHandle(ref, () => ({
-    onKeyDown: ({ event }) => {
-      if (options.length === 0) return false;
-      if (event.key === "ArrowUp") {
-        setSelectedIndex((clampedIndex + options.length - 1) % options.length);
-        return true;
-      }
-      if (event.key === "ArrowDown") {
-        setSelectedIndex((clampedIndex + 1) % options.length);
-        return true;
-      }
-      if (event.key === "Enter" || event.key === "Tab") {
-        selectItem(clampedIndex);
-        return true;
-      }
-      return false;
-    },
-  }));
+  const {
+    selectedIndex: clampedIndex,
+    setSelectedIndex,
+    pick: selectItem,
+    listRef,
+  } = useSuggestionListKeys(ref, options, (option) =>
+    command({ id: option.id, label: option.title }),
+  );
 
   if (options.length === 0) {
     // While the tasks load, the box holds its place with nothing in it to
