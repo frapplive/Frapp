@@ -46,6 +46,8 @@ import {
 import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { isInvokedDirectly } from "./ci/lib/invoked-directly.mjs";
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO_URL = "https://github.com/frapplive/Frapp";
 const TOKENS_TS = "packages/theme/src/tokens.ts";
@@ -864,7 +866,7 @@ export async function generate(argv = [], overrides = {}) {
   return { out: args.out, files: [...files.keys()], warnings };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isInvokedDirectly(import.meta.url)) {
   try {
     const { out, files, warnings } = await generate(process.argv.slice(2));
     for (const warning of warnings) console.warn(`warning: ${warning}`);
