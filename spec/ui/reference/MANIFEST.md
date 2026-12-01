@@ -18,7 +18,7 @@ Paul's concept canvases for the new Frapp, frozen in the repo on 2026-12-01 for 
 
 ## Files
 
-- `app/<Board>.html` and `app/<Board>.png`, with `app.css` (and `app-light.css` for the parked light board) beside them. Open the HTML straight from disk; it needs no server. The PNG is a 1x render, its colours reduced to a palette to keep the repo small.
+- `app/<Board>.html` and `app/<Board>.png`, with `app.css` (and `app-light.css` for the parked light board) beside them. Open the HTML straight from disk; it needs no server. It does need the network for its typeface: every board loads Figtree from Google Fonts, and where that host can't be reached (offline, or a sandbox whose allowlist lacks `fonts.googleapis.com` and `fonts.gstatic.com`) the HTML falls back to the system face, so text widths and line breaks shift. Read sizes, wrapping and line breaks from the PNG then, which shows the board in Figtree. The PNG is a 1x render, its colours reduced to a palette to keep the repo small.
 - `onboarding/<Board>.html` and `onboarding/<Board>.png`, with `onb.css` and the walkthrough's frames in `paths/`. On the canvas many onboarding boards play; here each is drawn at its first screen, and [O-Paths](onboarding/O-Paths.html) shows every flow step by step.
 - The chapter on every board is the made-up "Northfield" at "State University", and every person is made up. The boards that captured real staging screens are not exported.
 - The export and this manifest were generated from the canvases' files by two scripts kept in Paul's project folder (`ui-cutover-2026-12-01/export_reference.mjs` and `build_manifest.py`). Re-export only on Paul's word; a board changed by hand here no longer matches his canvas.
