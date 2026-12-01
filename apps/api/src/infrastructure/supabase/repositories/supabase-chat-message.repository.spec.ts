@@ -728,3 +728,46 @@ describe('SupabaseChatMessageRepository — Activity’s cards in one read (#606
     ).rejects.toThrow('boom');
   });
 });
+
+describe('SupabaseChatMessageRepository — a deleted message is no pin (2026-12-01)', () => {
+  const PINNED = 'c0ffee00-0000-4000-8000-0000000b1a01';
+  const PINNED_DELETED = 'c0ffee00-0000-4000-8000-0000000b1a02';
+  let repo: SupabaseChatMessageRepository;
+
+  beforeEach(() => {
+    const harness = createTenantHarness({
+      tables: {
+        chat_channels: [
+          inA({ id: CHANNEL_A, name: 'general', type: 'PUBLIC' }),
+        ],
+        chat_messages: [
+          {
+            ...message(PINNED, CHANNEL_A, CHAPTER_A, null, 'TEXT'),
+            is_pinned: true,
+            pinned_at: '2026-01-02T00:00:00.000Z',
+          },
+          {
+            ...message(PINNED_DELETED, CHANNEL_A, CHAPTER_A, null, 'TEXT'),
+            is_pinned: true,
+            pinned_at: '2026-01-03T00:00:00.000Z',
+            is_deleted: true,
+          },
+        ],
+      },
+      untenantedTables: ['chat_messages'],
+      parentTenant: {
+        chat_messages: { column: 'channel_id', table: 'chat_channels' },
+      },
+    });
+    repo = new SupabaseChatMessageRepository(harness.client);
+  });
+
+  it('lists only pins whose message is still there', async () => {
+    const pins = await repo.findPinnedByChannel(CHANNEL_A);
+    expect(pins.map((pin) => pin.id)).toEqual([PINNED]);
+  });
+
+  it('counts only those toward the cap', async () => {
+    await expect(repo.countPinnedByChannel(CHANNEL_A)).resolves.toBe(1);
+  });
+});

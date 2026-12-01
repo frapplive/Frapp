@@ -31,25 +31,31 @@ export interface DeletableMessage {
  * Every message that isn't deleted is. A deleted one is only while it is a
  * thread parent with a reply left to read: `reply_count` counts deleted
  * replies too, so it also needs `last_reply`, the newest reply that isn't
- * deleted. `null` there means none is left (or the server withheld a
- * blocked replier's), while `undefined` is a row from a server that predates
- * the field, read as having one so its replies stay reachable.
+ * deleted. `normalizeRow` reads an absent one as `null`: no reply left, or a
+ * read that withheld a blocked replier's (then the parent goes too, with the
+ * only reply the viewer could have read).
  */
 export function drawnInConversation(message: DeletableMessage): boolean {
   if (!message.is_deleted) return true;
   const thread = message.thread;
   if (!thread || thread.reply_count <= 0) return false;
-  return thread.last_reply !== null;
+  return thread.last_reply != null;
 }
 
 /**
- * The rows a conversation draws, in their order, without the deleted messages
- * it leaves out (`drawnInConversation`). Returns the same array when nothing
- * is left out, so a memo keyed on it doesn't churn.
+ * Whether the loaded messages reach back to a read cursor: the oldest of them,
+ * drawn or not, is at or before it. The "New messages" divider reads its rows
+ * for this, and a deleted message is not among them, so a window whose only
+ * read messages were deleted since would otherwise send it paging history
+ * for a cursor it already holds.
  */
-export function withoutDeletedRows<R extends { message: DeletableMessage }>(
-  rows: R[],
-): R[] {
-  if (rows.every((row) => drawnInConversation(row.message))) return rows;
-  return rows.filter((row) => drawnInConversation(row.message));
+export function loadedReachesCursor(
+  messages: readonly { created_at: string }[],
+  mark: { lastReadAt: string } | null,
+): boolean {
+  const oldest = messages[0];
+  if (!mark || !oldest) return false;
+  const at = Date.parse(oldest.created_at);
+  const cursor = Date.parse(mark.lastReadAt);
+  return Number.isFinite(at) && Number.isFinite(cursor) && at <= cursor;
 }

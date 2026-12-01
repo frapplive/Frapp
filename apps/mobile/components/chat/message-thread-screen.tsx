@@ -26,7 +26,7 @@ import {
   type BlockState,
   type ThreadRow,
 } from "@repo/chat-core/blocks";
-import { withoutDeletedRows } from "@repo/chat-core/deleted";
+import { drawnInConversation } from "@repo/chat-core/deleted";
 import { forwardTargetOf } from "@repo/chat-core/forward";
 import {
   channelAllowsThreadReplies,
@@ -300,9 +300,11 @@ export function MessageThreadScreen({
   // A deleted reply leaves the thread, as a deleted message leaves the channel.
   const rows = useMemo(
     () =>
-      withoutDeletedRows(
-        applyBlockList(thread.messages, blockState, viewerId).rows,
-      ),
+      applyBlockList(
+        thread.messages.filter(drawnInConversation),
+        blockState,
+        viewerId,
+      ).rows,
     [thread.messages, blockState, viewerId],
   );
   // Newest at the bottom: the list is inverted, as s05's is.
@@ -369,9 +371,19 @@ export function MessageThreadScreen({
     () => (rootRow ? [rootRow, ...rows] : rows),
     [rootRow, rows],
   );
+  const deletedReplyIds = useMemo(
+    () =>
+      new Set(
+        thread.messages
+          .filter((message) => !drawnInConversation(message))
+          .map((message) => message.id),
+      ),
+    [thread.messages],
+  );
   const { state: formFill, message: filledRow } = useFormFillHost(
     hostRows,
     channelId,
+    deletedReplyIds,
   );
   const formFillOpen = formFill.messageId !== null;
 

@@ -264,6 +264,7 @@ import { WelcomeCard } from "@/components/onboarding/welcome-card";
 import { SetupChecklistSection } from "./setup-checklist";
 import { NowCard } from "@/components/events/now-card";
 import { ChannelMenu } from "./channel-menu";
+import { pinnedMessages } from "./pins-popover";
 import { useIsNarrow } from "@/lib/use-is-narrow";
 import { AllThreadsPopover } from "./all-threads-popover";
 import {
@@ -1641,8 +1642,12 @@ export function ChatShell({
   // tombstone), and ones it cannot vouch for yet (held, not drawn at all).
   const hiddenPins = useMemo(
     () => ({
-      blocked: thread.rows.filter(
-        (row) => row.visibility === "tombstone" && row.message.is_pinned,
+      // Through `pinnedMessages`, so a deleted parent still drawn for its
+      // replies is no more a pin here than on the panel.
+      blocked: pinnedMessages(
+        thread.rows
+          .filter((row) => row.visibility === "tombstone")
+          .map((row) => row.message),
       ).length,
       // A deleted message is not drawn either, but it is gone, not held.
       held: channel.messages.filter(

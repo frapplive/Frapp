@@ -847,13 +847,14 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
   Attachments for deleted messages are removed from Storage.
   - **A deleted message leaves the conversation** (Paul, 2026-12-01): neither client draws a row for it in a channel, a DM or a message thread, so the messages either side read as if it was never sent, and one sender's run joins up again across it.
     Two places still say it was deleted, because each would otherwise point at nothing: a reply's quote of it reads "[message deleted]" (and does not jump, since there is no row to jump to), and a message-thread parent with a reply left to read (`thread.last_reply` not null) stays as the placeholder carrying its thread card, the only way into those replies.
-    One rule for both clients: `drawnInConversation` and `withoutDeletedRows` in `packages/chat-core/src/deleted.ts`, applied where each client's thread hook hands out its rows (`use-thread-block-list.ts`) and to a message thread's replies.
+    One rule for both clients: `drawnInConversation` in `packages/chat-core/src/deleted.ts`, applied before the block list classifies a conversation's messages (`use-thread-block-list.ts`, and a message thread's replies), so a deleted message is neither a row nor counted as held.
     A deleted message is not pinned anywhere: the Pinned lists leave it out, and `GET /v1/channels/:id/pins` and the pin cap skip it.
-    A jump to one (a Saved row, a link) says "That message was deleted." on web.
+    A jump to one (a Saved row, a link, a push) says "That message was deleted." on both clients rather than paging history for it; an open form page on a deleted form card closes; a loaded window that is all deleted messages reads older pages until there is something to draw, rather than showing the channel's start.
+    A thread's reply count still includes deleted replies, so its card and divider can count more replies than it draws ([#6504](https://github.com/frapplive/Frapp/issues/6504)).
     Search, the channel's last line and unread counts already skipped deleted messages.
   - **What a delete removes** (#1575): the text (`content`), the card's data (`payload`: an event's name, times and place, a poll's question and options, a task's fields, for every card kind), `metadata` (except an imported row's `discord_import_id`, which its import purge selects on;
     an imported row's `payload` is its Discord archive sidecar, not a card, and keeps only `source` and `author_username`, the handle the import backfills read), any flag, any Activity link indexed from the text, and the attachments' bytes (below).
-    The row stays as a tombstone with its id, `kind`, sender, time, pin and thread counts, so it draws in place.
+    The row stays as a tombstone with its id, `kind`, sender, time, pin and thread counts, so a reply's quote, a thread parent's card and the counts can still read it; it draws only as a thread parent with replies left (above).
     Every API read serves a deleted message this way whatever the row holds (`redactDeletedMessage`, applied by the shared reader `maskBlockedMessages` and by the unpin, delete and send-retry answers), and the Realtime UPDATE echo of the delete carries the cleared row.
     A deleted message takes no further writes that could carry its data again: no edit, flag, pin, reaction, vote or card response, and a poll close that lands after the delete writes nothing.
   - **What it does not remove:** reactions and card responses (`chat_message_actions`: who reacted, and which option id each member voted, with the options' text gone), `mentions` (member ids), replies (each its own message, deleted on its own), a report's snapshot of the message, which is the officer's evidence (§ Report and block), and a push already delivered to a phone while the phone app stays closed: a push can't be recalled.
@@ -1530,7 +1531,7 @@ Where the sections below describe the owed parts, they describe what is owed —
   There is no surface, API route, or repository method that answers "who reported me".
   The tables' zero-policy RLS (below) is what makes that structural rather than a matter of review.
   - **One inference is accepted rather than prevented** (owner decision 2026-09-22, taken with § Officer action's option 1).
-    When an officer removes a reported message from a **1:1 DM**, its sender sees the message replaced by `[message deleted]` — and a 1:1 DM has exactly one other reader, while no officer can reach a DM any other way.
+    When an officer removes a reported message from a **1:1 DM**, its sender sees the message disappear (it read `[message deleted]` in its place until 2026-12-01) — and a 1:1 DM has exactly one other reader, while no officer can reach a DM any other way.
     So the sender can deduce who reported it.
     Nothing names the reporter; the removal itself is the tell.
     It is the price of letting the chapter act on a DM report at all: the option that avoided it (no officer removal in DMs) left the harassing content in the recipient's history.

@@ -41,6 +41,10 @@ import {
 } from "@repo/chat-core/blocks";
 import { forwardTargetOf } from "@repo/chat-core/forward";
 import {
+  drawnInConversation,
+  loadedReachesCursor,
+} from "@repo/chat-core/deleted";
+import {
   channelAllowsReplies,
   channelAllowsThreads,
   messageCanStartThread,
@@ -878,8 +882,20 @@ function ChannelThreadScreen() {
     },
   );
   const { next: nextImportant, markSeen: markImportantSeen } = important;
+  // Loaded messages the conversation leaves out as deleted: a jump to one
+  // (a Saved row, a push, a catch-up point) says so instead of paging.
+  const deletedIds = useMemo(
+    () =>
+      new Set(
+        messages
+          .filter((message) => !drawnInConversation(message))
+          .map((message) => message.id),
+      ),
+    [messages],
+  );
   const { jumpToImportant } = useJumpToImportant({
     rows: inverted,
+    deletedIds,
     resetKey: channelId,
     hasOlder,
     isLoadingOlder,
@@ -1129,6 +1145,14 @@ function ChannelThreadScreen() {
   const handleLoadOlder = useCallback(() => {
     void loadOlder();
   }, [loadOlder]);
+  // A loaded window whose every message was deleted draws no rows, so no list
+  // is there to reach its end and ask for older ones: ask here instead, page
+  // by page, until a message to draw arrives or the history runs out.
+  const onlyDeletedLoaded =
+    thread.rows.length === 0 && thread.heldCount === 0 && messages.length > 0;
+  useEffect(() => {
+    if (onlyDeletedLoaded) handleEndReached();
+  }, [onlyDeletedLoaded, handleEndReached]);
 
   // The "New messages" divider and the pill pointing to it (#6052), from what
   // the counts said as the channel opened (`arrival`), on the thread's rows
@@ -1163,7 +1187,10 @@ function ChannelThreadScreen() {
     channelKey: channelId,
     mark: newMessages,
     rows: newMessagesRows,
-    hasOlder,
+    // Whether the loaded window reaches the read cursor is read off every
+    // loaded message: a deleted one is not drawn, so it isn't in the rows, but
+    // it still proves the window reaches back that far.
+    hasOlder: hasOlder && !loadedReachesCursor(messages, newMessages),
     isLoadingOlder,
     olderError,
     scrollToRow: scrollRowToTop,
@@ -2025,6 +2052,7 @@ function ChannelThreadScreen() {
   const { state: formFill, message: filledRow } = useFormFillHost(
     thread.rows,
     channelId,
+    deletedIds,
   );
   const overlayOpen = imageViewerOpen || formFill.messageId !== null;
 
@@ -2278,7 +2306,19 @@ function ChannelThreadScreen() {
               contentContainerStyle={styles.channelStartSlot}
               keyboardShouldPersistTaps="handled"
             >
-              {channelStart ??
+              {onlyDeletedLoaded && hasOlder ? (
+                // Every loaded message was deleted and older history
+                // remains: not the channel's start. The effect beside
+                // `handleLoadOlder` is reading the next page; the edge says
+                // so, or offers Retry when that read failed.
+                <ThreadHistoryEdge
+                  hasOlder
+                  isLoadingOlder={isLoadingOlder}
+                  olderError={olderError}
+                  onLoadOlder={handleLoadOlder}
+                />
+              ) : (
+                (channelStart ??
                 (channelQuery.isFetching ? null : (
                   <ThreadHistoryEdge
                     hasOlder={false}
@@ -2286,7 +2326,8 @@ function ChannelThreadScreen() {
                     olderError={false}
                     onLoadOlder={handleLoadOlder}
                   />
-                ))}
+                )))
+              )}
               {/* Asked of Frapp in a channel with no messages yet (#4713). */}
               <AskTurnsUnder
                 placement={askPlacement}
