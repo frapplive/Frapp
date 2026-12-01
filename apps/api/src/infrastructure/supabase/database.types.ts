@@ -53,6 +53,8 @@ import type {
   ChatFormResponse,
   ChatForwardedMessage,
   ChatLinkMemberState,
+  ChatLinkPreview,
+  ChatLinkPreviewRow,
   ChatMemberBlock,
   ChatMessage,
   ChatMessageAction,
@@ -116,6 +118,7 @@ import type {
   MemberNudgeSettings,
   MemberThreadRow,
   MessageReaction,
+  NewFrappPreview,
   Notification,
   NotificationPreference,
   OpenTask,
@@ -177,6 +180,7 @@ import type {
 import type { RushCandidateTableRow } from '#domain/entities/rush-candidate.entity';
 import type { ActivityMemberReads } from '#domain/repositories/activity-item-read.repository.interface';
 import type { ActivityEventReads } from '#domain/repositories/event.repository.interface';
+import type { ActivityMinutesReadRows } from '#domain/repositories/meeting.repository.interface';
 import type { RushBidConfirmation } from '#domain/repositories/rush-bid.repository.interface';
 import type { StripeWebhookClaimOutcome } from '#domain/repositories/stripe-webhook-event.repository.interface';
 
@@ -272,6 +276,7 @@ export interface Database {
       chat_channels: TableDefinition<ChatChannel>;
       chat_form_responses: TableDefinition<ChatFormResponse>;
       chat_link_member_states: TableDefinition<ChatLinkMemberState>;
+      chat_link_previews: TableDefinition<ChatLinkPreviewRow>;
       chat_member_blocks: TableDefinition<ChatMemberBlock>;
       chat_message_actions: TableDefinition<ChatMessageAction>;
       chat_message_attachments: TableDefinition<ChatMessageAttachment>;
@@ -332,6 +337,7 @@ export interface Database {
       member_nudges: TableDefinition<MemberNudge>;
       members: TableDefinition<Member>;
       message_reactions: TableDefinition<MessageReaction>;
+      new_frapp_preview: TableDefinition<NewFrappPreview>;
       notification_preferences: TableDefinition<NotificationPreference>;
       notifications: TableDefinition<Notification>;
       open_tasks: TableDefinition<OpenTask>;
@@ -439,6 +445,23 @@ export interface Database {
           p_reminder_limit: number;
         };
         Returns: ActivityMemberReads;
+      };
+      /**
+       * `20261130231253` (#6061 step 2). Activity's Minutes reads (which
+       * ended meetings have minutes or are marked "No minutes", the caller's
+       * drafts and their facts, the caller's note rows) in one round trip;
+       * service role only.
+       */
+      activity_minutes_reads: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_ended_event_ids: string[];
+          p_draft_limit: number;
+          p_live_since: string;
+          p_notes: boolean;
+        };
+        Returns: ActivityMinutesReadRows;
       };
       /**
        * `20261128043840` (#6061). Every task list Activity draws for one
@@ -594,6 +617,31 @@ export interface Database {
       chat_corpus_window_channels: {
         Args: { p_chapter_id: string; p_window_ids: string[] };
         Returns: { window_id: string; channel_id: string }[];
+      };
+      /**
+       * `20261130215144` (#4806). Stores a link preview read's card on the
+       * message and ends its row, only while the row still waits for that
+       * URL under that claim. One row: whether it was stored, and the image
+       * an earlier read stored that this one replaced. Service role only.
+       */
+      chat_link_preview_finish: {
+        Args: {
+          p_message_id: string;
+          p_url: string;
+          p_attempts: number;
+          p_preview: ChatLinkPreview | null;
+          p_image_path: string | null;
+        };
+        Returns: { stored: boolean; replaced_image_path: string | null }[];
+      };
+      /**
+       * `20261130215144` (#4806). The sender's "Remove preview": clears the
+       * card and marks the row `gone`, within the chapter. True when a card
+       * was cleared. Service role only.
+       */
+      chat_link_preview_remove: {
+        Args: { p_chapter_id: string; p_message_id: string };
+        Returns: boolean;
       };
       /**
        * `20261127184653` (#6123). The chat messages created at or after

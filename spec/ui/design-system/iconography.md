@@ -7,8 +7,8 @@
 ## 1. Canonical Style — Signet Duotone
 
 All Signet-reskinned surfaces draw icons with the duotone recipe locked in the
-[design-system reference](reference/signet-design-system.dc.html) and rendered
-throughout the [Canvas screens](reference/canvas-screens.dc.html). On web the
+design-system reference (retired board, deleted 2026-12-01 by #6441) and rendered
+throughout the Canvas screens (retired board, deleted 2026-12-01 by #6441). On web the
 recipe is one module — [`apps/web/components/ui/duotone.tsx`](../../../apps/web/components/ui/duotone.tsx)
 — which every stroke-recipe glyph composes, so a surface cannot drift off it
 while looking like it complies. On mobile it is
@@ -431,6 +431,7 @@ composer controls, 16px in card eyebrows and inline metadata (§2).
 | Send a message: an up arrow, stroke only at 2.4 on the accent-filled round button, the web face of mobile's `↑` (2026-11-06) | `SendArrowGlyph` |
 | Jump to latest, on the round control over the thread's bottom-right corner: a down arrow, `SendArrowGlyph` turned over, the web face of mobile's `↓` (2026-11-12) | `JumpToLatestGlyph` |
 | New unreads, on the channel list's pill over its top or bottom edge: the same up and down arrows, pointing to where the unread channels are, the web face of mobile's `↑` and `↓` (#6045, 2026-11-25) | `SendArrowGlyph`, `JumpToLatestGlyph` |
+| Play a video link's card (#6410, 2026-12-01): a solid triangle, white on the round dark button over the thumbnail, the path of the phone's recorder `PlayGlyph` (`control-glyphs.tsx`), which the phone's card draws | `PlayGlyph` |
 | Announcement | `AnnouncementGlyph` |
 | `#chapter-audit` / audit row (channel removed 2026-11-21) | `AuditGlyph` |
 | Private / role-gated channel | `LockGlyph` |
@@ -621,7 +622,7 @@ draw their path data from `MARK_GLYPH_PATHS` (`@repo/theme/nav-glyphs`), which
 mobile's s12 draws too (`apps/mobile/components/documents/document-glyphs.tsx`,
 in the More family's strokes, solid while on since #4289), so the two apps keep one pin and one star.
 
-[`canvas-screens.dc.html`](reference/canvas-screens.dc.html) marks every
+`canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441) marks every
 document row on **s12** (the Documents screen) and **s21** (the upload sheet)
 with a file glyph, which `/documents` did not (the rows carried no glyph at
 all), so the leading marker was added with the pack change rather than left

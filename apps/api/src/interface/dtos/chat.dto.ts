@@ -31,6 +31,8 @@ import {
   CHAT_NOTIFICATION_LEVELS,
   type ChatChapterLevel,
   type ChatMessageFlag,
+  VIDEO_EMBED_PROVIDERS,
+  type VideoEmbedProvider,
 } from '@repo/validation';
 import { POSITION_MAX } from '#domain/constants/field-limits';
 import {
@@ -1277,6 +1279,24 @@ export class ResolveAuthorAvatarsDto {
  */
 const MAX_ATTACHMENT_MESSAGES_PER_REQUEST = 50;
 
+/**
+ * `GET :id/messages/link-preview-images` (#4806): the same id list as the
+ * attachments batch, for the same 50-message page.
+ */
+export class ListLinkPreviewImagesQueryDto {
+  @ApiProperty({
+    type: String,
+    description:
+      'Comma-separated IDs of messages in this channel whose preview images to sign, at most 50. Each id is a key of the answer; null where there is no image to show.',
+  })
+  @Transform(({ value }: { value: unknown }) => splitIdList(value))
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(MAX_ATTACHMENT_MESSAGES_PER_REQUEST)
+  @IsUUID(undefined, { each: true })
+  message_ids: string[];
+}
+
 export class ListMessagesAttachmentsQueryDto {
   @ApiProperty({
     type: String,
@@ -1420,6 +1440,63 @@ export class ForwardedMessageDto {
       'Set by a read that masks: true when the viewer blocked the original’s author, with the content, GIF, name and count withheld; false when cleared. Absent on the Realtime echo, which carries the copy raw: a client applies its own list.',
   })
   sender_blocked?: boolean;
+}
+
+/** The video a link preview card plays inline (#6410). */
+export class ChatVideoEmbedDto {
+  @ApiProperty({ enum: VIDEO_EMBED_PROVIDERS })
+  provider: VideoEmbedProvider;
+
+  @ApiProperty({
+    description: 'The video’s id on the provider, of that provider’s id shape.',
+  })
+  id: string;
+}
+
+/**
+ * A message's link preview card (#4806), `chat_messages.link_preview`: what
+ * the API read of the page the message links, never the member's client.
+ */
+export class ChatLinkPreviewDto {
+  @ApiProperty({ description: 'The link the card is for.' })
+  url: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The page’s title, at most 200 characters. Null only on a video card (`embed`) whose page could not be read.',
+  })
+  title: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The site’s own name (`og:site_name`); a client shows the host without it.',
+  })
+  site_name: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The page’s description, at most 300 characters.',
+  })
+  description: string | null;
+
+  @ApiProperty({
+    description:
+      'The page’s image is held; its signed URL is `GET /v1/channels/{id}/messages/link-preview-images`.',
+  })
+  has_image: boolean;
+
+  @ApiPropertyOptional({
+    type: () => ChatVideoEmbedDto,
+    nullable: true,
+    description:
+      'The video the link is, for a YouTube, Instagram or TikTok link (#6410). A client builds the provider’s player from it, never from `url`.',
+  })
+  embed?: ChatVideoEmbedDto | null;
 }
 
 /**
@@ -1594,6 +1671,15 @@ export class ChatMessageDto {
       'Set when this message is a forward (#4864): a copy of the original, built by the server. `content` is then the forwarder’s comment, and may be empty. Null on every other row, on a deleted forward, and on a masked row. A read that masks withholds the copy when the viewer blocked the original’s author (`sender_blocked: true` inside it).',
   })
   forwarded_from?: ForwardedMessageDto | null;
+
+  @ApiProperty({
+    type: () => ChatLinkPreviewDto,
+    nullable: true,
+    required: false,
+    description:
+      'The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain.',
+  })
+  link_preview?: ChatLinkPreviewDto | null;
 
   @ApiProperty()
   created_at: string;

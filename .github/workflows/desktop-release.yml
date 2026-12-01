@@ -1,38 +1,63 @@
 name: Desktop release
 
 # Builds, signs and publishes a desktop app (apps/desktop, ADR-29), and moves
-# its update channels (#4843). Run by hand; the runbook is
+# its update channels (#4843). The runbook is
 # docs/ops/deployment/desktop-releases.md.
 #
-# There are two apps, and `environment` picks which this run is about
-# (apps/desktop/src/shared/variant.ts): `staging` is Frapp Staging, which
-# opens app.staging.frapp.live and updates from staging's API and bucket;
-# `production` is Frapp. They share nothing a release writes, so a run for one
-# never moves the other. Staging is the default: it is where the chapter is.
+# There are two apps (apps/desktop/src/shared/variant.ts): Frapp Staging,
+# which opens app.staging.frapp.live and updates from staging's API and
+# bucket, and Frapp, the production app. They share nothing a release writes,
+# so publishing one never moves the other. The chapter is on Frapp Staging.
 #
-#   release  builds the version in apps/desktop/package.json on macOS and
-#            Windows, signs both, notarizes the Mac app, uploads the files and
-#            points the BETA channel at them (for production, after Paul
-#            approves the `production` gate). Nothing an ordinary install
-#            reads moves.
-#   point    points a channel at a version already published: the promotion
-#            to everyone (same files, nothing rebuilt), a staged one, or
-#            pulling a release back to the one before.
+# ── Automatic, after every staging deploy (#6409) ───────────────────────────
+# Like the phone's Staging app workflow, this runs after each successful
+# Deploy staging, for the commit it shipped (read from the deploy's run title,
+# `staging <sha>`). `plan` fingerprints the desktop wrapper
+# (scripts/ci/desktop-fingerprint.mjs: apps/desktop, its packaging tools, the
+# bundled libraries, this file) and compares it with what is already out
+# (scripts/ci/plan-desktop-release.mjs, whose header has the rules):
+#   - what Frapp Staging's latest channel offers: nothing builds. Most merges
+#     are web changes, and the app is a window on the web app.
+#   - anything else: Frapp Staging is built, signed and given to everyone
+#     (beta and latest) with no click, and Frapp is built and signed beside it
+#     and kept for Deploy production, which publishes it inside its own
+#     approval (scripts/ci/desktop-production.mjs). Production's GitHub
+#     environment here would be a second approval click. A wrapper pulled
+#     back by hand stays off until it changes.
+# The version is assigned: package.json's major.minor, and the commit count
+# of the released commit as the patch. Nobody raises it by hand.
+#
+# ── By hand (workflow_dispatch) ─────────────────────────────────────────────
+#   release  builds the app `environment` names on the OSes `platforms` names,
+#            from `main`'s tip or the commit of main `commit` names, signs it,
+#            and points that app's BETA channel at it (for production, after
+#            Paul approves the `production` gate).
+#   point    points a channel at a version already published: a promotion, a
+#            staged one, or pulling a release back to the one before.
 #
 # Three kinds of job, on purpose:
-#   - `build` installs the lockfile and compiles, with no secret in reach.
+#   - `plan` and `build` hold no secret. `plan` reads the commit and runs
+#     nothing from it, and reads staging's bucket (so it runs in the `staging`
+#     environment, which has no reviewers); `build` installs the lockfile and
+#     compiles.
 #   - `sign` holds the Apple and Azure signing secrets, which live in the
 #     `automation` environment (main only, no reviewers, so signing needs no
 #     click). It installs only electron-builder, from its own lockfile
 #     (tools/desktop-release), with no install scripts.
-#   - `publish` and `point` run in the GitHub environment the run is for,
-#     because each Google project accepts this repository's sign-in only from
-#     a job in its own environment (scripts/gcp/bootstrap.sh); `production`
-#     also brings its reviewer gate. The signing secrets never reach them.
+#   - `publish` and `point` run in the GitHub environment of the app they
+#     write, because each Google project accepts this repository's sign-in
+#     only from a job in its own environment (scripts/gcp/bootstrap.sh);
+#     `production` also brings its reviewer gate. The signing secrets never
+#     reach them.
 #
+# Failures email the owner through an `incident` alert (`alert`, below).
 # Unsigned packaging on every PR stays in desktop-build.yml.
 
 on:
+  workflow_run:
+    workflows: ["Deploy staging"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       environment:
@@ -46,7 +71,7 @@ on:
         options: [release, point]
         default: release
       platforms:
-        description: "Which computers: all, or one OS on its own (mac ships while the Windows certificate is pending)"
+        description: "Which computers: all, or one OS on its own"
         type: choice
         options: [all, mac, windows]
         default: all
@@ -56,87 +81,212 @@ on:
         options: [latest, beta]
         default: latest
       version:
-        description: "point only: a published version, like 0.2.0"
+        description: "point only: a published version, like 0.1.2972"
         type: string
         default: ""
       percent:
         description: "point only: offer it to this percent of installs first (blank or 100 is everyone)"
         type: string
         default: ""
+      commit:
+        description: "release only: a full commit id of main to build (blank is main's tip), such as the one production shipped"
+        type: string
+        default: ""
 
-# One at a time per app: two runs moving the same feeds would race.
+# One run at a time per app: two runs moving the same feeds would race. An
+# automatic run is Frapp Staging's. GitHub keeps one waiting run per group, so
+# a newer staging deploy's run replaces one still waiting; the newest commit
+# still gets its run.
 concurrency:
-  group: desktop-release-${{ inputs.environment }}
+  group: desktop-release-${{ inputs.environment || 'staging' }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
-# What differs between the two apps, each line picked by `environment`. Anything
-# but `production` gets staging's value, so no slip can aim a staging run at
-# production. A test holds these to the API, the Cloud Shell script and the
-# packaging files (scripts/ci/__tests__/desktop-publish.test.mjs).
-env:
-  # The bucket scripts/gcp/desktop-downloads.sh makes for the environment
-  # (DESKTOP_RELEASES_BUCKET_* in scripts/gcp/lib.sh).
-  DESKTOP_BUCKET: ${{ inputs.environment == 'production' && 'frapp-live-downloads' || 'frapp-live-downloads-staging' }}
-  # Where a released app asks for updates: its environment's API route in
-  # front of that bucket. Only this workflow gives a build the address
-  # (electron-builder.base.yml sets `publish: null`), so only a signed build
-  # ever updates itself.
-  DESKTOP_UPDATE_URL: ${{ inputs.environment == 'production' && 'https://api.frapp.live/v1/desktop/updates' || 'https://api-staging.frapp.live/v1/desktop/updates' }}
-  # The packaging file, and the names it gives the app and its installer.
-  DESKTOP_BUILDER_CONFIG: ${{ inputs.environment == 'production' && 'electron-builder.yml' || 'electron-builder.staging.yml' }}
-  DESKTOP_APP_NAME: ${{ inputs.environment == 'production' && 'Frapp' || 'Frapp Staging' }}
-  DESKTOP_APP_ID: ${{ inputs.environment == 'production' && 'live.frapp.desktop' || 'live.frapp.desktop.staging' }}
-  DESKTOP_INSTALLER_PREFIX: ${{ inputs.environment == 'production' && 'Frapp-Setup-' || 'Frapp-Staging-Setup-' }}
+# What differs between the two apps is picked per job, by the app the job
+# builds (`matrix.variant`) or writes (`needs.plan.outputs.publish`,
+# `inputs.environment`). Anything but `production` gets staging's value, so
+# no slip can aim a staging run at production. A test holds these to the API,
+# the Cloud Shell script and the packaging files
+# (scripts/ci/__tests__/desktop-publish.test.mjs).
 
 jobs:
+  # What this run builds and publishes, decided from the commit's files and
+  # what staging's bucket offers. No secret: it reads the commit (a second
+  # checkout, never run), the bucket, and GitHub's list of kept builds.
+  plan:
+    name: decide what to build
+    # A staging deploy that failed, or was skipped because CI was red, shipped
+    # nothing for the app to follow. A dispatch builds only from main.
+    if: |
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.action == 'release' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    # Staging's Google project takes this repository's sign-in only from a job
+    # in its environment, and an automatic run reads its bucket. No reviewers.
+    environment: staging
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Reads the signed builds earlier runs kept.
+      actions: read
+      # Signs in to Google Cloud as staging's deployer, to read the bucket.
+      id-token: write
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      fingerprint: ${{ steps.plan.outputs.fingerprint }}
+      version: ${{ steps.plan.outputs.version }}
+      entries: ${{ steps.plan.outputs.entries }}
+      variants: ${{ steps.plan.outputs.variants }}
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      # The title reaches the shell through `env`, never interpolated into the
+      # script, and only a full commit id passes (as in staging-app.yml).
+      - name: Name the commit
+        id: commit
+        env:
+          EVENT: ${{ github.event_name }}
+          DISPATCHED: ${{ inputs.commit || github.sha }}
+          DEPLOY_TITLE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            SHA="$DISPATCHED"
+          else
+            SHA="${DEPLOY_TITLE#staging }"
+          fi
+          if ! printf '%s' "$SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::The commit must be a full 40-character commit id (from the staging deploy's title, or the commit input)."
+            exit 1
+          fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Before the second checkout, so the action loads from this ref.
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      # The commit's files, read by the fingerprint and nothing else.
+      - name: Check out the commit to plan
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.commit.outputs.sha }}
+          path: planned
+          persist-credentials: false
+
+      - name: Read the provider ids
+        id: ids
+        env:
+          TARGET_ENVIRONMENT: staging
+        run: node scripts/ci/provider-ids.mjs
+
+      # A run by hand must name a commit of main; the plan checks.
+      - name: Plan
+        id: plan
+        env:
+          DESKTOP_BUCKET: frapp-live-downloads-staging
+          CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
+          CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
+          MODE: ${{ github.event_name == 'workflow_run' && 'auto' || 'release' }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          PLATFORMS: ${{ inputs.platforms }}
+          SHA: ${{ steps.commit.outputs.sha }}
+          TREE: planned
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/plan-desktop-release.mjs
+
   # Compiles the shell with the full install, and holds no secret: `npm ci`
   # runs other people's install scripts, so it never shares a job with a
-  # certificate. The compiled output is the same on every OS.
+  # certificate. The compiled output is the same on every OS; one per app,
+  # from one install.
   build:
     name: compile the shell
-    if: inputs.action == 'release' && github.ref == 'refs/heads/main'
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # The planned commit, which an automatic run's deploy shipped (`main`
+      # may have moved since).
       - name: Checkout
         uses: actions/checkout@v7
-
-      - name: Setup Node and install dependencies
-        uses: ./.github/actions/node-setup
         with:
-          install: ci
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+
+      # Hand-written, not ./.github/actions/node-setup: the workspace is the
+      # planned commit, and a local action would load from that tree (as in
+      # staging-app.yml). Matches node-setup's step (`node-setup-action.test.mjs`).
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
 
       # The variant is written into the compiled shell here, and nowhere
-      # later: it decides which web app the build opens.
+      # later: it decides which web app the build opens. Each app the plan
+      # signs gets its own copy, `desktop-dist-<variant>`.
       - name: Build the shell
         env:
-          FRAPP_DESKTOP_VARIANT: ${{ inputs.environment == 'production' && 'production' || 'staging' }}
-        run: npm run build -w apps/desktop
+          VARIANTS: ${{ needs.plan.outputs.variants }}
+        run: |
+          set -euo pipefail
+          for variant in staging production; do
+            case "$VARIANTS" in *"\"$variant\""*) ;; *) continue ;; esac
+            rm -rf apps/desktop/dist
+            FRAPP_DESKTOP_VARIANT="$variant" npm run build -w apps/desktop
+            mkdir -p "$RUNNER_TEMP/dist"
+            cp -R apps/desktop/dist "$RUNNER_TEMP/dist/$variant"
+          done
 
-      - name: Upload the compiled shell
+      - name: Upload the compiled shell (staging)
+        if: contains(fromJSON(needs.plan.outputs.variants), 'staging')
         uses: actions/upload-artifact@v7
         with:
-          name: desktop-dist
-          path: apps/desktop/dist
+          name: desktop-dist-staging
+          path: ${{ runner.temp }}/dist/staging
           if-no-files-found: error
           retention-days: 7
+          overwrite: true
+
+      - name: Upload the compiled shell (production)
+        if: contains(fromJSON(needs.plan.outputs.variants), 'production')
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-dist-production
+          path: ${{ runner.temp }}/dist/production
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
 
   # Packages and signs without the workspace install: the app ships no
   # node_modules (electron-builder.base.yml), so packaging needs only the compiled
   # shell and electron-builder itself.
   sign:
-    name: package and sign (${{ matrix.os }})
-    needs: build
+    name: package and sign (${{ matrix.variant }}, ${{ matrix.os }})
+    needs: [plan, build]
     strategy:
+      # One OS failing never holds the other back: `publish` puts out
+      # whichever signed, and the plan retries the other next time.
       fail-fast: false
       matrix:
-        # One OS on its own when the run names it: its job needs only its own
-        # signing secrets, so the Mac app does not wait on the Windows ones.
-        os: ${{ fromJSON(inputs.platforms == 'mac' && '["macos-latest"]' || inputs.platforms == 'windows' && '["windows-latest"]' || '["macos-latest","windows-latest"]') }}
-    runs-on: ${{ matrix.os }}
+        # The plan's { variant, os, runner } entries: each app on each OS
+        # that needs a build.
+        include: ${{ fromJSON(needs.plan.outputs.entries) }}
+    runs-on: ${{ matrix.runner }}
     environment:
       name: automation
       deployment: false
@@ -144,9 +294,27 @@ jobs:
     permissions:
       contents: read
       actions: read
+    env:
+      # Where a released app asks for updates: its environment's API route in
+      # front of its bucket. Only this workflow gives a build the address
+      # (electron-builder.base.yml sets `publish: null`), so only a signed
+      # build ever updates itself.
+      DESKTOP_UPDATE_URL: ${{ matrix.variant == 'production' && 'https://api.frapp.live/v1/desktop/updates' || 'https://api-staging.frapp.live/v1/desktop/updates' }}
+      # The packaging file, and the names it gives the app and its installer.
+      DESKTOP_BUILDER_CONFIG: ${{ matrix.variant == 'production' && 'electron-builder.yml' || 'electron-builder.staging.yml' }}
+      DESKTOP_APP_NAME: ${{ matrix.variant == 'production' && 'Frapp' || 'Frapp Staging' }}
+      DESKTOP_APP_ID: ${{ matrix.variant == 'production' && 'live.frapp.desktop' || 'live.frapp.desktop.staging' }}
+      DESKTOP_INSTALLER_PREFIX: ${{ matrix.variant == 'production' && 'Frapp-Setup-' || 'Frapp-Staging-Setup-' }}
+      # The version the plan assigned, which the build carries instead of
+      # package.json's.
+      DESKTOP_VERSION: ${{ needs.plan.outputs.version }}
     steps:
+      # The planned commit's packaging files, images and tool lockfile.
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
 
       # Before anything is installed, and by name only: a missing secret must
       # stop the run here, because electron-builder skips signing and
@@ -197,23 +365,26 @@ jobs:
             exit 1
           fi
 
+      # Hand-written for the same reason as in `build`.
       - name: Setup Node
-        uses: ./.github/actions/node-setup
+        uses: actions/setup-node@v7
         with:
-          install: none
+          node-version: 24
+          package-manager-cache: false
 
       - name: Fetch the compiled shell
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name desktop-dist --dir apps/desktop/dist
+          VARIANT: ${{ matrix.variant }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "desktop-dist-$VARIANT" --dir apps/desktop/dist
 
       # The compiled shell says which app it is (scripts/bundle.mjs). A staging
       # name on a shell that opens production, or the reverse, stops here.
       - name: Check the compiled shell is the app this run packages
         shell: bash
         env:
-          EXPECTED: ${{ inputs.environment == 'production' && 'production' || 'staging' }}
+          EXPECTED: ${{ matrix.variant == 'production' && 'production' || 'staging' }}
         run: test "$(node -p "require('./apps/desktop/dist/variant.json').name")" = "$EXPECTED"
 
       # electron-builder and its whole dependency tree, at the versions and
@@ -253,7 +424,7 @@ jobs:
           printf '%s' "$APPLE_API_KEY_P8" > "$key"
           APPLE_API_KEY="$key" node ../../tools/desktop-release/node_modules/electron-builder/cli.js \
             --mac --publish never --config "$DESKTOP_BUILDER_CONFIG" \
-            "-c.electronVersion=$ELECTRON_VERSION" \
+            "-c.electronVersion=$ELECTRON_VERSION" "-c.extraMetadata.version=$DESKTOP_VERSION" \
             -c.publish.provider=generic "-c.publish.url=$DESKTOP_UPDATE_URL"
 
       # Gatekeeper's own verdict, so a build that was quietly left unsigned
@@ -268,6 +439,9 @@ jobs:
           # The app this run was asked for, not its twin: the two install side
           # by side only while each keeps its own id.
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = "$DESKTOP_APP_ID"
+          # The assigned version, which installs compare to decide on an update.
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$DESKTOP_VERSION"
+          grep -q "^version: $DESKTOP_VERSION\$" release/latest-mac.yml
           # The update address, without which this build would never update.
           grep -q "^url: $DESKTOP_UPDATE_URL\$" "$app/Contents/Resources/app-update.yml"
           codesign --verify --deep --strict --verbose=2 "$app"
@@ -293,7 +467,7 @@ jobs:
         run: |
           node ../../tools/desktop-release/node_modules/electron-builder/cli.js \
             --win --publish never --config "$DESKTOP_BUILDER_CONFIG" \
-            "-c.electronVersion=$ELECTRON_VERSION" \
+            "-c.electronVersion=$ELECTRON_VERSION" "-c.extraMetadata.version=$DESKTOP_VERSION" \
             -c.publish.provider=generic "-c.publish.url=$DESKTOP_UPDATE_URL" \
             "-c.win.azureSignOptions.publisherName=$PUBLISHER_NAME" \
             "-c.win.azureSignOptions.endpoint=$SIGNING_ENDPOINT" \
@@ -311,8 +485,9 @@ jobs:
         env:
           PUBLISHER_NAME: ${{ secrets.AZURE_SIGNING_PUBLISHER_NAME }}
         run: |
-          $installers = Get-ChildItem release -Filter "$($env:DESKTOP_INSTALLER_PREFIX)*.exe"
-          if ($installers.Count -eq 0) { throw 'No installer was built.' }
+          $installers = Get-ChildItem release -Filter "$($env:DESKTOP_INSTALLER_PREFIX)$($env:DESKTOP_VERSION).exe"
+          if ($installers.Count -eq 0) { throw "No installer of $($env:DESKTOP_VERSION) was built." }
+          if ((Get-Content release/latest.yml -Raw) -notmatch "(?m)^version: $([regex]::Escape($env:DESKTOP_VERSION))\s*$") { throw "latest.yml is not for $($env:DESKTOP_VERSION)." }
           foreach ($installer in $installers) {
             $signature = Get-AuthenticodeSignature $installer.FullName
             if ($signature.Status -ne 'Valid') { throw "$($installer.Name) is not validly signed: $($signature.Status)" }
@@ -330,30 +505,63 @@ jobs:
             if ($text -notmatch '(?m)^publisherName:') { throw "$($config.FullName) names no publisher, so installs would skip the publisher check." }
           }
 
+      # The release's record (desktop-publish.mjs `readRecord`): which wrapper
+      # and commit this version is, kept with it in the bucket.
+      - name: Record what was built
+        shell: bash
+        env:
+          FINGERPRINT: ${{ needs.plan.outputs.fingerprint }}
+          COMMIT: ${{ needs.plan.outputs.sha }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          node -e 'const e = process.env; process.stdout.write(JSON.stringify({ fingerprint: e.FINGERPRINT, version: e.DESKTOP_VERSION, commit: e.COMMIT, app: e.VARIANT }) + "\n")' \
+            > apps/desktop/release/wrapper.json
+
+      # Frapp Staging's files are for this run's `publish`. Frapp's are kept
+      # 90 days under the wrapper's fingerprint, where Deploy production finds
+      # them (scripts/ci/desktop-production.mjs); a run by hand for production
+      # publishes from the same artifact.
       - name: Upload the signed files
         uses: actions/upload-artifact@v7
         with:
-          name: desktop-release-${{ runner.os }}
+          name: ${{ matrix.variant == 'production' && format('desktop-production-signed-{0}-{1}', matrix.os, needs.plan.outputs.fingerprint) || format('desktop-release-staging-{0}', matrix.os) }}
           path: |
             apps/desktop/release/*.dmg
             apps/desktop/release/*.zip
             apps/desktop/release/*.exe
             apps/desktop/release/latest*.yml
+            apps/desktop/release/wrapper.json
           if-no-files-found: error
-          retention-days: 30
+          retention-days: ${{ matrix.variant == 'production' && 90 || 30 }}
+          overwrite: true
 
+  # Puts out what signed. An automatic run gives Frapp Staging to everyone
+  # (beta and latest) on each OS whose build signed, and records it; a run by
+  # hand puts its app on beta. A version's files are never replaced once a
+  # channel names it, and until then a re-run writes over a dead run's
+  # leftovers (desktop-publish.mjs `release`), so "Re-run failed jobs" is the
+  # retry.
   publish:
-    name: publish to the beta channel
-    needs: sign
+    name: publish ${{ needs.plan.outputs.publish }}
+    needs: [plan, sign]
+    # A run by hand publishes only when every OS it asked for signed, as
+    # before. An automatic one publishes whichever OSes signed, so one failing
+    # never holds the other back; the failed one is built again next time,
+    # because staging's latest still offers another wrapper there.
+    if: ${{ !cancelled() && needs.plan.outputs.publish != '' && (needs.sign.result == 'success' || (github.event_name == 'workflow_run' && needs.sign.result == 'failure')) }}
     runs-on: ubuntu-latest
     # The only place the environment's Google project takes this repository's
-    # sign-in. For production it is also Paul's approval.
-    environment: ${{ inputs.environment }}
+    # sign-in. For production (by hand only) it is also Paul's approval.
+    environment: ${{ needs.plan.outputs.publish }}
     timeout-minutes: 30
     permissions:
       contents: read
       actions: read
       id-token: write
+    env:
+      # The bucket scripts/gcp/desktop-downloads.sh makes for the environment
+      # (DESKTOP_RELEASES_BUCKET_* in scripts/gcp/lib.sh).
+      DESKTOP_BUCKET: ${{ needs.plan.outputs.publish == 'production' && 'frapp-live-downloads' || 'frapp-live-downloads-staging' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -361,25 +569,38 @@ jobs:
       - name: Read the provider ids
         id: ids
         env:
-          TARGET_ENVIRONMENT: ${{ inputs.environment }}
+          TARGET_ENVIRONMENT: ${{ needs.plan.outputs.publish }}
         run: node scripts/ci/provider-ids.mjs
 
+      # Whichever OSes signed. None (every sign job failed) leaves nothing to
+      # publish; the failed jobs already red the run and raise the alert.
       - name: Fetch the signed files
+        id: files
         env:
           GH_TOKEN: ${{ github.token }}
+          PATTERN: ${{ needs.plan.outputs.publish == 'production' && 'desktop-production-signed-*' || 'desktop-release-staging-*' }}
         run: |
           mkdir -p "$RUNNER_TEMP/desktop-release"
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'desktop-release-*' --dir "$RUNNER_TEMP/artifacts"
+          if ! gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern "$PATTERN" --dir "$RUNNER_TEMP/artifacts"; then
+            echo "::warning::No signed files to publish."
+            echo "any=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           find "$RUNNER_TEMP/artifacts" -type f -exec mv {} "$RUNNER_TEMP/desktop-release/" \;
           ls -l "$RUNNER_TEMP/desktop-release"
+          echo "any=true" >> "$GITHUB_OUTPUT"
 
-      - name: Upload and point the beta channel at it
+      - name: Upload and point the channels at it
+        id: publish
+        if: steps.files.outputs.any == 'true'
         env:
           DESKTOP_RELEASE_DIR: ${{ runner.temp }}/desktop-release
           CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
           CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
-          PLATFORMS: ${{ inputs.platforms }}
-        run: node scripts/ci/desktop-publish.mjs release --platforms "$PLATFORMS"
+          PLATFORMS: ${{ github.event_name == 'workflow_run' && 'found' || inputs.platforms }}
+          CHANNELS: ${{ github.event_name == 'workflow_run' && 'beta,latest' || 'beta' }}
+        run: node scripts/ci/desktop-publish.mjs release --platforms "$PLATFORMS" --channels "$CHANNELS"
+
 
   point:
     name: point ${{ inputs.channel }} at ${{ inputs.version }}
@@ -390,6 +611,8 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    env:
+      DESKTOP_BUCKET: ${{ inputs.environment == 'production' && 'frapp-live-downloads' || 'frapp-live-downloads-staging' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -409,3 +632,45 @@ jobs:
           CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
           CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
         run: node scripts/ci/desktop-publish.mjs point --channel "$CHANNEL" --version "$VERSION" --percent "$PERCENT" --platforms "$PLATFORMS"
+
+  # Emails the owner when a release fails, as a failed phone build does
+  # (Paul, 2026-11-30): one `incident` alert, assigned to him, commented only
+  # when what fails changes, closed by the next automatic run whose jobs all
+  # succeed (scripts/ci/mobile-release-alert.mjs). Not on a branch's dispatch.
+  alert:
+    name: Email the owner if the desktop release failed
+    needs: [plan, build, sign, publish]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.plan.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # The alert issue, and this attempt's jobs to name the failed steps.
+      issues: write
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Raise or close the alert
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ALERT_CONFIG: desktop-release
+          NEEDS: ${{ toJSON(needs) }}
+          BUILD: ${{ github.event_name == 'workflow_run' && 'auto' || 'manual' }}
+          # The wrapper, so a failure that keeps happening on one wrapper is
+          # one email, not one per merge.
+          RUNTIME: ${{ needs.plan.outputs.fingerprint }}
+          SHA: ${{ needs.plan.outputs.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: node scripts/ci/mobile-release-alert.mjs

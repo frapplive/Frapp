@@ -1840,6 +1840,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/channels/{id}/messages/link-preview-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed URLs for link preview images on several messages, keyed by message id */
+        get: operations["ChatController_listLinkPreviewImages_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/channels/{id}/messages/{messageId}/attachments": {
         parameters: {
             query?: never;
@@ -1974,6 +1991,23 @@ export interface paths {
         post?: never;
         /** Remove a message's flag (its sender, whoever added it, or channels:manage) */
         delete: operations["ChatController_clearMessageFlag_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/messages/{messageId}/link-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a message's link preview card (its sender only) */
+        delete: operations["ChatController_removeLinkPreview_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7247,6 +7281,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/new-frapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the caller’s new Frapp preview switch
+         * @description Whether the caller is on the preview allowlist, and whether their switch is on. An account not on the allowlist reads `{ allowed: false, on: false }` and is shown no switch.
+         */
+        get: operations["NewFrappPreviewController_get_v1"];
+        /**
+         * Turn the caller’s new Frapp preview on or off
+         * @description Only for an account on the preview allowlist. Idempotent. The web app mirrors the answer into its `frapp_new` cookie.
+         */
+        put: operations["NewFrappPreviewController_set_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/ask": {
         parameters: {
             query?: never;
@@ -10528,6 +10586,26 @@ export interface components {
             /** @description Set by a read that masks: true when the viewer blocked this replier, with `content` withheld (empty) and `kind` null; false when cleared. Absent on the Realtime echo, which carries the preview raw: a client applies its own list. */
             sender_blocked?: boolean;
         };
+        ChatVideoEmbedDto: {
+            /** @enum {string} */
+            provider: "youtube" | "instagram" | "tiktok";
+            /** @description The video’s id on the provider, of that provider’s id shape. */
+            id: string;
+        };
+        ChatLinkPreviewDto: {
+            /** @description The link the card is for. */
+            url: string;
+            /** @description The page’s title, at most 200 characters. Null only on a video card (`embed`) whose page could not be read. */
+            title: string | null;
+            /** @description The site’s own name (`og:site_name`); a client shows the host without it. */
+            site_name: string | null;
+            /** @description The page’s description, at most 300 characters. */
+            description: string | null;
+            /** @description The page’s image is held; its signed URL is `GET /v1/channels/{id}/messages/link-preview-images`. */
+            has_image: boolean;
+            /** @description The video the link is, for a YouTube, Instagram or TikTok link (#6410). A client builds the provider’s player from it, never from `url`. */
+            embed?: components["schemas"]["ChatVideoEmbedDto"] | null;
+        };
         ChatMessageDto: {
             /** Format: uuid */
             id: string;
@@ -10588,6 +10666,8 @@ export interface components {
             thread_last_reply?: components["schemas"]["ChatThreadLastReplyDto"] | null;
             /** @description Set when this message is a forward (#4864): a copy of the original, built by the server. `content` is then the forwarder’s comment, and may be empty. Null on every other row, on a deleted forward, and on a masked row. A read that masks withholds the copy when the viewer blocked the original’s author (`sender_blocked: true` inside it). */
             forwarded_from?: components["schemas"]["ForwardedMessageDto"] | null;
+            /** @description The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain. */
+            link_preview?: components["schemas"]["ChatLinkPreviewDto"] | null;
             created_at: string;
             /** @description Whether the server masked this row against the caller’s block list. Present on **every** row, not only the masked ones: an absent-means-false flag cannot distinguish “this server does not mask” from “this message is fine”. Not sufficient on its own — rows arriving over the Realtime `postgres_changes` echo carry no viewer, so a client must also apply the list from `GET /v1/chat/blocks`. */
             sender_blocked: boolean;
@@ -10720,6 +10800,8 @@ export interface components {
             thread_last_reply?: components["schemas"]["ChatThreadLastReplyDto"] | null;
             /** @description Set when this message is a forward (#4864): a copy of the original, built by the server. `content` is then the forwarder’s comment, and may be empty. Null on every other row, on a deleted forward, and on a masked row. A read that masks withholds the copy when the viewer blocked the original’s author (`sender_blocked: true` inside it). */
             forwarded_from?: components["schemas"]["ForwardedMessageDto"] | null;
+            /** @description The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain. */
+            link_preview?: components["schemas"]["ChatLinkPreviewDto"] | null;
             created_at: string;
             /** @description Whether the server masked this row against the caller’s block list. Present on **every** row, not only the masked ones: an absent-means-false flag cannot distinguish “this server does not mask” from “this message is fine”. Not sufficient on its own — rows arriving over the Realtime `postgres_changes` echo carry no viewer, so a client must also apply the list from `GET /v1/chat/blocks`. */
             sender_blocked: boolean;
@@ -15927,6 +16009,16 @@ export interface components {
              * @enum {string}
              */
             status: "posted" | "duplicate";
+        };
+        NewFrappPreviewDto: {
+            /** @description Whether the caller is on the preview allowlist and so sees the "New Frapp" switch. False for every account not added by hand on staging. */
+            allowed: boolean;
+            /** @description Whether the switch is on, so the caller sees the new app. Always false when `allowed` is false. */
+            on: boolean;
+        };
+        SetNewFrappPreviewDto: {
+            /** @description Turn the new app on (true) or off (false). */
+            on: boolean;
         };
         AskDiagnosticsDto: {
             /** @description Whether this chapter is the one the beta diagnostics window may be turned on for. */
@@ -21172,6 +21264,41 @@ export interface operations {
             };
         };
     };
+    ChatController_listLinkPreviewImages_v1: {
+        parameters: {
+            query: {
+                /** @description Comma-separated IDs of messages in this channel whose preview images to sign, at most 50. Each id is a key of the answer; null where there is no image to show. */
+                message_ids: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string | null;
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ChatController_listMessageAttachments_v1: {
         parameters: {
             query?: never;
@@ -21478,6 +21605,36 @@ export interface operations {
         };
     };
     ChatController_clearMessageFlag_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_removeLinkPreview_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -33361,6 +33518,73 @@ export interface operations {
             };
             /** @description The configured channel is gone or archived. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NewFrappPreviewController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewFrappPreviewDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NewFrappPreviewController_set_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetNewFrappPreviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewFrappPreviewDto"];
+                };
+            };
+            /** @description The caller is not on the preview allowlist (`new_frapp.not_allowed`). Nothing is written. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,5 +1,10 @@
 import { config as reactInternalConfig } from "@repo/eslint-config/react-internal";
-import { mobileUiSyntaxExcept, TEST_FILES } from "@repo/eslint-config/ui-rules";
+import {
+  mobileUiSyntaxExcept,
+  NEW_TREE_FILES,
+  newTreeMobileSyntax,
+  TEST_FILES,
+} from "@repo/eslint-config/ui-rules";
 
 /**
  * A dynamic `import()` of a non-Expo-Go native module (see the rule below).
@@ -7,9 +12,9 @@ import { mobileUiSyntaxExcept, TEST_FILES } from "@repo/eslint-config/ui-rules";
  */
 const nativeModuleImport = {
   selector:
-    "ImportExpression > Literal[value=/^(@stripe\\/stripe-react-native|react-native-keyboard-controller|expo-notifications|expo-apple-authentication|expo-audio|expo-speech-recognition|@react-native-google-signin\\/google-signin)($|\\/)/]",
+    "ImportExpression > Literal[value=/^(@stripe\\/stripe-react-native|react-native-keyboard-controller|expo-notifications|expo-apple-authentication|expo-audio|expo-speech-recognition|react-native-webview|@react-native-google-signin\\/google-signin)($|\\/)/]",
   message:
-    "Dynamic import() of a non-Expo-Go native module is still an import. Go through the isolation module (@/lib/payments/stripe, @/lib/keyboard, @/lib/notifications/push, @/lib/apple-auth, @/lib/google-auth, @/lib/minutes/recorder/device, @/lib/dictation/speech).",
+    "Dynamic import() of a non-Expo-Go native module is still an import. Go through the isolation module (@/lib/payments/stripe, @/lib/keyboard, @/lib/notifications/push, @/lib/apple-auth, @/lib/google-auth, @/lib/minutes/recorder/device, @/lib/dictation/speech, @/lib/webview).",
 };
 
 /** @type {import("eslint").Linter.Config[]} */
@@ -119,6 +124,11 @@ export default [
                 "Import via @/lib/dictation/speech. The package reads its native module at import, which crashes Expo Go, and on web it would run the browser's recogniser, which Ask doesn't offer.",
             },
             {
+              group: ["react-native-webview", "react-native-webview/*"],
+              message:
+                "Import via @/lib/webview. A store build from before #6431 has no native WebView, and the package reads its native module at import, which also kills expo export --platform web.",
+            },
+            {
               group: [
                 "expo-apple-authentication",
                 "expo-apple-authentication/*",
@@ -136,6 +146,22 @@ export default [
             },
           ],
         },
+      ],
+    },
+  },
+  {
+    // The new tree (UI cutover, #6440) draws from its own tokens only: no
+    // raw colour, no bare number for a radius, a space or a type size. Its
+    // token sheet, frapp/theme.ts, is where those values are written. Restates
+    // the native-module guard, as below.
+    files: NEW_TREE_FILES,
+    ignores: ["frapp/theme.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...mobileUiSyntaxExcept([]),
+        ...newTreeMobileSyntax,
+        nativeModuleImport,
       ],
     },
   },

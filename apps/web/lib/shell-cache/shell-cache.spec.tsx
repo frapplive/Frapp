@@ -195,6 +195,85 @@ describe("keeping and offering (#5049)", () => {
     ]);
   });
 
+  it("keeps Activity as the member's own lists: no chat text, nobody else's words (#6131)", async () => {
+    const client = new QueryClient();
+    const stop = keepShellAnswers(client, A);
+    const task = { id: "t-1", title: "Book the venue" };
+    await client.fetchQuery({
+      queryKey: ["activity", "chapter-1"],
+      queryFn: () => ({
+        needs_you: {
+          tasks: [task],
+          task_confirmations: [task],
+          task_extensions: [{ id: "x-1", reason: "My grandmother is ill" }],
+          hours_approvals: [{ id: "h-1", description: "Therapy volunteering" }],
+          polls: [{ question: "Q?", message: { body: "A DM's text" } }],
+          cards: [{ title: "Sign-up" }],
+          // A field the answer gains later isn't kept until someone says so.
+          something_new: ["kept by nobody"],
+        },
+        coming_up: [{ id: "e-1", name: "Chapter" }],
+        links: [{ url: "https://dm.example/private", title: "From a DM" }],
+        reminders: [{ id: "r-1", preview: "Remind me about this DM" }],
+        minutes: { to_write: [], drafts: [], taking_notes: [] },
+        made_by_you: {
+          polls: [{ question: "Mine?", message: { body: "text" } }],
+          tasks: [task],
+          task_items: [],
+          task_items_total: 0,
+          events: [],
+        },
+        needs_you_count: 3,
+        unavailable: ["links"],
+        week: { start: "s", end: "e" },
+        unread_since: null,
+        something_new: "kept by nobody",
+      }),
+    });
+    stop();
+    const kept = readShellRows(A).get("activity")?.data;
+    expect(kept).toEqual({
+      needs_you: {
+        tasks: [task],
+        task_confirmations: [task],
+        task_extensions: [],
+        hours_approvals: [],
+        polls: [],
+        cards: [],
+      },
+      coming_up: [{ id: "e-1", name: "Chapter" }],
+      links: [],
+      reminders: [],
+      minutes: { to_write: [], drafts: [], taking_notes: [] },
+      made_by_you: {
+        polls: [],
+        tasks: [task],
+        task_items: [],
+        task_items_total: 0,
+        events: [],
+      },
+      needs_you_count: 3,
+      unavailable: ["links"],
+      week: { start: "s", end: "e" },
+      unread_since: null,
+    });
+    const stored = Object.values(localStorage).join("");
+    for (const text of ["DM", "grandmother", "Therapy", "Sign-up", "nobody"]) {
+      expect(stored).not.toContain(text);
+    }
+  });
+
+  it("keeps no Activity row for an answer that isn't the read's shape", async () => {
+    const client = new QueryClient();
+    const stop = keepShellAnswers(client, A);
+    await client.fetchQuery({
+      queryKey: ["activity", "chapter-1"],
+      queryFn: () => ({ needs_you: null }),
+    });
+    stop();
+    expect(readShellRows(A).has("activity")).toBe(false);
+  });
+
   it("doesn't write an unchanged answer again on a refetch", async () => {
     const client = new QueryClient();
     const stop = keepShellAnswers(client, A);

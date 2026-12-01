@@ -18,6 +18,7 @@ import {
   Tag,
   MessageSquareOff,
   Timer,
+  Unlink,
   Trash2,
 } from "lucide-react";
 import {
@@ -68,6 +69,7 @@ import {
 } from "@repo/chat-core/flags";
 import { MessageAttachments } from "./message-attachments";
 import { MessageReminderMenu } from "./message-reminder-menu";
+import { LinkPreviewCard } from "./link-preview-card";
 import { MessageGifImage } from "./message-gif";
 import { ForwardedCard } from "./forwarded-card";
 import { QuotedMessage, replyPreviewText } from "./reply-quote";
@@ -78,6 +80,7 @@ import {
   canForwardMessage,
   canReportMessage,
   canEditMessage,
+  canRemoveLinkPreview,
   isOwnMessage,
   EDITED_MARKER,
   isCardMessage,
@@ -299,6 +302,8 @@ export interface MessageItemProps {
   ) => Promise<void>;
   /** Own message, or any message when the viewer holds `channels:manage`. */
   onDelete?: (messageId: string) => void;
+  /** The sender's Remove preview on a message showing a link card (#4806). */
+  onRemoveLinkPreview?: (message: ChatMessage) => void;
   /** A poll card's Close poll, on the viewer's own open poll (#3794). */
   onClosePoll?: (messageId: string) => void;
   /**
@@ -502,6 +507,7 @@ export function MessageItem({
   onAct,
   onEdit,
   onDelete,
+  onRemoveLinkPreview,
   onClosePoll,
   onCloseCard,
   onFlag,
@@ -660,6 +666,9 @@ export function MessageItem({
   const canForward = canForwardMessage(message) && !!onForward;
   // Time out (#6006): moderation, so after Report and before Block.
   const canTimeOut = !!onTimeOut && canTimeOutSender(message, viewerId, true);
+  // Remove preview (#4806): the sender's, beside Forward.
+  const canRemovePreview =
+    !!onRemoveLinkPreview && canRemoveLinkPreview(message, viewerId);
   // Mute in #channel (#6334): beside Time out, its chapter-wide sibling.
   const canMute = !!mute && canMuteSender(message, viewerId, true);
 
@@ -970,6 +979,20 @@ export function MessageItem({
       nameFor={nameFor}
       rosterLoading={rosterLoading}
       viewerId={viewerId}
+    />
+  ) : null;
+
+  /*
+   * The link preview card (#4806), under the body. The server clears it on a
+   * deleted or masked row; the deleted check covers a cached row the delete
+   * hasn't reached yet.
+   */
+  const linkPreview = message.is_deleted ? null : message.link_preview;
+  const linkPreviewCard = linkPreview ? (
+    <LinkPreviewCard
+      preview={linkPreview}
+      channelId={message.channel_id}
+      messageId={message.id}
     />
   ) : null;
 
@@ -1303,7 +1326,12 @@ export function MessageItem({
             <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
         ) : null}
-        {canForward || canReport || canTimeOut || canMute || canBlock ? (
+        {canForward ||
+        canRemovePreview ||
+        canReport ||
+        canTimeOut ||
+        canMute ||
+        canBlock ? (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <button
@@ -1322,7 +1350,15 @@ export function MessageItem({
                   Forward
                 </DropdownMenuItem>
               ) : null}
-              {canForward &&
+              {canRemovePreview ? (
+                <DropdownMenuItem
+                  onSelect={() => onRemoveLinkPreview?.(message)}
+                >
+                  <Unlink aria-hidden="true" />
+                  Remove preview
+                </DropdownMenuItem>
+              ) : null}
+              {(canForward || canRemovePreview) &&
               (canReport || canTimeOut || canMute || canBlock) ? (
                 <DropdownMenuSeparator />
               ) : null}
@@ -1709,6 +1745,7 @@ export function MessageItem({
                 ) : null}
                 {bubble}
                 {forwardedCard}
+                {linkPreviewCard}
                 {attachments}
                 {trailingOnOwnLine && trailing && !isEditing ? (
                   <div className="mt-1 leading-5 [&>span]:ml-0">{trailing}</div>
@@ -2012,6 +2049,7 @@ export function MessageItem({
                 body
               )}
               {forwardedCard}
+              {linkPreviewCard}
               {attachments}
               {trailingOnOwnLine && trailing && !isEditing ? (
                 <div className="mt-1 leading-5 [&>span]:ml-0">{trailing}</div>

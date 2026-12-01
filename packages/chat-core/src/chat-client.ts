@@ -1299,6 +1299,27 @@ export async function setMessageFlag(
   );
 }
 
+export interface RemoveLinkPreviewArgs extends RowTarget {
+  messageId: string;
+}
+
+/**
+ * The sender's "Remove preview" (#4806): the card goes for everyone and the
+ * link stays plain. Not optimistic, like `editMessage`: the row the server
+ * returns is the confirmation, and everyone else's timeline drops the card
+ * from the Realtime UPDATE echo.
+ */
+export async function removeLinkPreview(
+  ctx: ChatActionContext,
+  args: RemoveLinkPreviewArgs,
+): Promise<void> {
+  await writeHeldRow(ctx, args, "Couldn't remove preview", () =>
+    ctx.apiClient.DELETE("/v1/channels/messages/{messageId}/link-preview", {
+      params: { path: { messageId: args.messageId } },
+    }),
+  );
+}
+
 export interface SetMessagePinnedArgs extends RowTarget {
   messageId: string;
   /** `true` pins the message for the channel, `false` unpins it. */

@@ -341,7 +341,9 @@ describe("unticked, a run is what it was", () => {
   // `automation`, which has no reviewers (agent-infra.md § GitHub
   // environments and bootstrap secrets).
   it("adds no Approve click: the mobile jobs name automation, never production", () => {
-    for (const j of workflowJobs(CALLER)) {
+    // `desktop` is the one job here that names production (#6409); the fence
+    // test holds it to needing only `validate`, so it shares deploy's click.
+    for (const j of workflowJobs(CALLER).filter((job) => job.jobId !== "desktop")) {
       assert.equal(j.keys.has("environment"), false, `deploy-production.yml job "${j.jobId}" names an environment`);
     }
     const jobs = workflowJobs(CALLED);

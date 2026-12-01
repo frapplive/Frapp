@@ -342,6 +342,7 @@ function channelState(
     })),
     edit: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
+    removePreview: vi.fn(async () => {}),
     closePoll: vi.fn(async () => {}),
     closeCard: vi.fn(async () => {}),
     flag: vi.fn(async () => {}),

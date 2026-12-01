@@ -56,6 +56,7 @@ export * from './meeting-no-minutes.entity';
 export * from './meeting.entity';
 export * from './member-nudge.entity';
 export * from './member.entity';
+export * from './new-frapp-preview.entity';
 export * from './notification.entity';
 export * from './open-task.entity';
 export * from './photo-album.entity';

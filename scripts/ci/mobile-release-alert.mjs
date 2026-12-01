@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Emails the owner when an app release run fails: the Staging app workflow
-// (`staging-app.yml`, after every staging deploy) and Deploy production's app
-// release (its `mobile-plan`, `mobile` and `ota` jobs).
+// (`staging-app.yml`, after every staging deploy), Deploy production's app
+// release (its `mobile-plan`, `mobile` and `ota` jobs), and the desktop apps'
+// releases (`desktop-release.yml`, and Deploy production's `desktop` job,
+// #6409).
 //
 // Why it exists (Paul, 2026-11-18, "I need to know about that sooner"): a
 // staging merge added the Associated Domains entitlement to Frapp Staging, and
@@ -24,7 +26,8 @@
 // Env inputs:
 //   GITHUB_TOKEN       — required (issues: write, actions: read)
 //   GITHUB_REPOSITORY  — required, owner/repo
-//   ALERT_CONFIG       — required, `staging-app` or `production-mobile`
+//   ALERT_CONFIG       — required, `staging-app`, `production-mobile`,
+//                        `desktop-release` or `production-desktop`
 //   NEEDS              — required, `toJSON(needs)` from the workflow
 //   BUILD              — the run's build choice (`auto`, `ios`, ...). Staging:
 //                        `inputs.build || 'auto'`; production: `inputs.mobile_build`
@@ -115,9 +118,68 @@ export const PRODUCTION_MOBILE_CONFIG = {
   closesOn: "the next Deploy production with `mobile_build: auto` whose app release jobs all succeed",
 };
 
+const DESKTOP_DOC = "docs/ops/deployment/desktop-releases.md";
+
+/** The desktop apps' releases: `desktop-release.yml`, automatic after each staging deploy (#6409). */
+export const DESKTOP_RELEASE_CONFIG = {
+  name: "desktop-release",
+  workflowLabel: "Desktop release",
+  workflowFile: ".github/workflows/desktop-release.yml",
+  // Skipped when the staging deploy shipped nothing, or for a `point` run.
+  gateJob: "plan",
+  // RUNTIME is the wrapper's fingerprint here.
+  runtimeLabel: "Wrapper",
+  jobs: {
+    plan: "decide whether the desktop wrapper changed",
+    build: "compile the desktop shell",
+    sign: "package and sign the desktop app (Mac: sign and notarize; Windows: Azure Artifact Signing)",
+    publish: "publish Frapp Staging's desktop app to its update channels",
+  },
+  alert: defineAlert({
+    title: "Desktop releases are failing — computers with Frapp are not getting wrapper changes",
+    labels: ["area:ci", "P1"],
+  }),
+  impact:
+    "Installed desktop apps stay on the version they have. A failed Frapp Staging build or publish " +
+    "leaves the chapter's computers behind; a failed Frapp (production) build leaves Deploy production " +
+    "nothing to publish for this wrapper. The web app itself is unaffected.",
+  howToFix:
+    `Open the failed step's log from the run link and re-run the run: a re-run of one commit keeps its ` +
+    `version, and a channel is always given the version's kept feed, so its checksums match the bucket's files. A Windows sign-in error is ` +
+    `usually an expired \`AZURE_CLIENT_SECRET\`; a Mac signing error, the Developer ID certificate (${DESKTOP_DOC} § 2).`,
+  closesOn: "the next automatic Desktop release run in which every job that ran succeeds",
+};
+
+/** Deploy production's desktop step: `deploy-production.yml`'s `desktop` job. */
+export const PRODUCTION_DESKTOP_CONFIG = {
+  name: "production-desktop",
+  workflowLabel: "Deploy production",
+  workflowFile: ".github/workflows/deploy-production.yml",
+  // Skipped on a dry run or a migrations-only run.
+  gateJob: "desktop",
+  jobs: {
+    desktop: "publish the shipped commit's desktop wrapper to Frapp's update channels",
+  },
+  alert: defineAlert({
+    title: "Deploy production's desktop release failed — Frapp on computers may be behind production",
+    labels: ["area:ci", "P1"],
+  }),
+  impact:
+    "The web and the API shipped (or the deploy itself failed, which its own alert covers), but Frapp's " +
+    "desktop app did not get this commit's wrapper, so installed copies keep the one they have.",
+  howToFix:
+    `Open the failed step's log. "No signed Frapp build of wrapper ..." means no staging run kept a signed ` +
+    `production build of it (expired after 90 days, or never built): run Desktop release by hand with ` +
+    `environment production and commit set to the commit the log names (blank would build main's tip, ` +
+    `which production may not have shipped), then point latest at the version it prints (${DESKTOP_DOC}).`,
+  closesOn: "the next Deploy production whose desktop job succeeds",
+};
+
 export const ALERT_CONFIGS = {
   [STAGING_APP_CONFIG.name]: STAGING_APP_CONFIG,
   [PRODUCTION_MOBILE_CONFIG.name]: PRODUCTION_MOBILE_CONFIG,
+  [DESKTOP_RELEASE_CONFIG.name]: DESKTOP_RELEASE_CONFIG,
+  [PRODUCTION_DESKTOP_CONFIG.name]: PRODUCTION_DESKTOP_CONFIG,
 };
 
 const MARKER_PREFIX = "<!-- mobile-release-failing:";
@@ -173,10 +235,10 @@ function describeFailure(config, classified, failedSteps) {
   return lines;
 }
 
-function context({ sha, runtime, runUrl }) {
+function context({ sha, runtime, runUrl, runtimeLabel = "Runtime" }) {
   return [
     sha ? `Commit: \`${sha}\`` : "",
-    runtime ? `Runtime: \`${runtime}\`` : "",
+    runtime ? `${runtimeLabel}: \`${runtime}\`` : "",
     runUrl ? `Run: ${runUrl}` : "",
   ].filter(Boolean);
 }
@@ -193,7 +255,7 @@ export function buildIssueBody(config, classified, { failedSteps = [], sha = "",
     "",
     `This alert comments only when what fails changes, and closes on ${config.closesOn}.`,
     "",
-    ...context({ sha, runtime, runUrl }),
+    ...context({ sha, runtime, runUrl, runtimeLabel: config.runtimeLabel }),
     "",
     marker(classified, runtime),
   ].join("\n");
@@ -205,12 +267,12 @@ export function buildCommentBody(config, classified, { failedSteps = [], sha = "
     "",
     ...describeFailure(config, classified, failedSteps),
     "",
-    ...context({ sha, runtime, runUrl }),
+    ...context({ sha, runtime, runUrl, runtimeLabel: config.runtimeLabel }),
   ].join("\n");
 }
 
 export function buildRecoveryBody(config, { sha = "", runtime = "", runUrl = "" } = {}) {
-  return [`**Recovered.** A ${config.workflowLabel} run released the app with every job green.`, "", ...context({ sha, runtime, runUrl })].join("\n");
+  return [`**Recovered.** A ${config.workflowLabel} run released the app with every job green.`, "", ...context({ sha, runtime, runUrl, runtimeLabel: config.runtimeLabel })].join("\n");
 }
 
 function defaultWriteSummary(markdown) {

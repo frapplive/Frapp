@@ -1,6 +1,6 @@
 # The owner's UI rulebook
 
-Every UI ruling Paul has given, from 2026-11-04 to 2026-11-26, as rules you follow without being told
+Every UI ruling Paul has given, from 2026-11-04 to 2026-11-30, as rules you follow without being told
 again. He has said most of these more than once, and the reason this file exists is his message of
 2026-11-19: "I'M SO SO TIRED OF TELLING YOU THE SAME STUFF EVERY FUCKING TIME AND ITERATING ON EVERY
 FUCKING UI CHANGE … it's like a never ending loop of fix one problem and find 4 more that you fix to a
@@ -8,15 +8,23 @@ mediocre level."
 
 How to read it:
 
-- The eight checks every screen passes are [`spec/ui/design-system/principles.md`](../../../spec/ui/design-system/principles.md)
-  (P1 to P8). This file doesn't restate them. It holds the concrete rulings behind them, cited by check
-  id where one exists, so a rule here is never weaker than the check it refines.
+- The principles and the eight checks every screen passes (P1 to P8) are [`principles.md`](principles.md).
+  This file doesn't restate them. It holds the concrete rulings behind them, cited by check id where one
+  exists, so a rule here is never weaker than the check it refines.
+- **The cutover (2026-12-01).** The app is being rebuilt in a new look in a fenced new tree
+  ([`ui-cutover`](../ui-cutover/SKILL.md)). The look is the picked boards in
+  `spec/ui/reference/` and the rulings in its `MANIFEST.md`; where a
+  picked board draws something differently from a line here, the board wins and the line is fixed in the
+  PR that builds that screen. The rulings about behaviour, words, states and process carry over whole.
+  The component names below (`PageActions`, `NewButton`, `RowMenu`, `ScreenShell` …) are the legacy
+  UI's; the new tree keeps the rule and uses its own component for the job, never an import of these.
+  Look rules the new design reversed are marked **Changed (2026-12-01)** with the rule that replaced them.
 - This is an index of rulings, one line each. Where a spec under `spec/ui/` owns the detail (sizes,
   row anatomy, motion, copy), the spec is canonical and the line here points at it. When Paul gives a
   new ruling, the PR that acts on it changes the owning spec and adds or edits its line here; if the two
   ever disagree, the spec wins and the disagreement is fixed in that PR (`AGENTS.md` § Spec vs code).
-- A rule here beats a pattern already on screen. The repo is mid-rebuild, so code that breaks a rule is
-  debt, not precedent (`AGENTS.md` § Tech debt protocol).
+- A rule here beats a pattern already on screen. Legacy code that breaks a rule is debt, not precedent
+  (`AGENTS.md` § Tech debt protocol).
 - Dates are 2026. A ruling marked **changed** replaced an earlier one; the earlier one is gone, don't
   bring it back.
 - Rules marked **lint** are enforced by `packages/eslint-config/ui-rules.js`. The rest are on you and the
@@ -30,7 +38,7 @@ These cause most of the iterations, so they come first.
 
 1. **Fix the class, not the instance.** When Paul names one problem on one screen, find every screen
    with the same problem, on web and on the phone, and fix them together or file the rest
-   ([review checklist § Sibling sweep](review-checklist.md#2-sibling-sweep)). Never fix only the one he
+   ([review checklist § Sibling sweep](review-checklist.md#3-sibling-sweep)). Never fix only the one he
    named. (11-19)
 2. **Real use, not the literal ask.** "Looks and sounds good from a high level, but once you actually use
    features as intended, they suck." Frame each feature around who uses it, how often, at real scale,
@@ -53,10 +61,18 @@ These cause most of the iterations, so they come first.
 8. **Stop handing Paul options.** Recommend one and build it. A real decision goes on its own decision
    card with a recommended option, never only in prose. (11-17, 11-19)
 9. **Show it.** A visual change gets a before/after page of the real screens (`SKILL.md` § Proposing a
-   UI change). A changed documented pattern updates its spec in the same PR. (11-05)
+   UI change). A changed documented pattern updates its spec in the same PR. (11-05) *Changed 11-23 by
+   Paul: the page comes at planning, as a concept; no screenshots after building, only the agent's own
+   look.* *Changed (2026-12-01): a cutover screen's concept is its picked reference board, so it gets no
+   page of its own; its PR names the board and every departure from it (Paul, 11-30).*
 10. **Don't re-propose what Paul already rejected:** the gray surface ladder (11-11), removing pages
     beside chat (11-12), overlay side cards (11-19), message previews on chat home's channel rows (11-07),
-    a switcher over a list or a boxed switch for a page's views (11-24, § 2).
+    a switcher over a list or a boxed switch for a page's views (11-24, § 2), and every board the
+    reference manifest lists as not exported (11-28 to 11-30).
+11. **One screen at a time in a concept round.** Never start the next screen while Paul reviews the
+    current one. (11-28)
+12. **Mobbin first.** Before drawing, study how apps people already use handle the screen and its flow,
+    many per pattern, and name them in the PR. (11-27, 11-30; principle 31)
 
 ## 2. Page layout
 
@@ -105,7 +121,7 @@ These cause most of the iterations, so they come first.
   ran under its count and the title vanished. The title and the views keep their room and the actions
   fold first (glyphs, then one View menu); a board's columns share the width and empty ones fold; a table
   drops its least-read columns before its ⋯ scrolls off; a row's title never gives way to its facts.
-  The widths to capture are in [`review-checklist.md`](review-checklist.md) § 1. (11-24)
+  The widths to capture are in [`review-checklist.md`](review-checklist.md) § 2. (11-24)
 - **Keep pages beside chat (the split).** Only Settings, which needs the room, is full width and opens
   its tools inside itself, not in drawers. (11-11, 11-12) *Changed 11-25 by Paul (#6032): both Settings
   pages, Chapter settings and the member's own, take the full width, so a rail stands as a column.*
@@ -114,7 +130,10 @@ These cause most of the iterations, so they come first.
   under its button; a name opens a profile popout; the bell is a popover; Catch me up is inline in the
   channel. (11-12, 11-19)
 - **Rare controls a couple of taps away behind `⋯`**, never on the header or the row: settings, mute
-  state, rename, move, report. Don't expose everything at once. (11-06, P3.4, P3.5)
+  state, rename, move, report. Don't expose everything at once. (11-06, P3.4, P3.5) A rare action
+  never gets a loud button: Edit profile lives in the "..." menu. (11-30)
+- **A thing has one page, and every action on it lives there**, however you arrive; a row only opens it
+  and keeps at most its one most-used action. (11-28, principle 1)
 - **Destructive actions never sit in a record's body or footer.** An action aimed at a person lives in
   the header's `⋯`, comes last, and is never offered against yourself. A big red "Remove member" card
   on a profile is the anti-pattern. (11-11)
@@ -196,6 +215,14 @@ These cause most of the iterations, so they come first.
   yourself). A destructive step uses `useConfirmDialog`.
 - **Never "are you sure" on leaving a form. Keep the draft** (Gmail, Linear): Back, Escape, click-away or
   leaving the page keeps it; Cancel and Save drop it (`useKeptFormDraft`, `useKeptSheetDraft`). (11-13)
+  *Changed 11-30 by Paul (11:01 AM): leaving still keeps the draft, and now marks it; Cancel, the X or
+  anything else that would throw the draft away asks first ("Discard your changes?"), only when work would
+  be lost.*
+- **A main action is greyed until its requirement is met**, Mark done until the proof link is added, on
+  every screen and platform. (11-28, principle 13)
+- **No bare control whose result is a guess.** A choice is named (attendance is Here, Late, Excused);
+  one named button opens a section's edit state ("Edit attendance") rather than a verb on every row.
+  Known icons (compose, pencil, plus) need no word. (11-28, 11-30, principles 17 to 19)
 - **Validate on blur or submit, never per keystroke.** Placeholders never contradict other fields; don't
   ask for the same thing twice. (11-06, P4.5)
 - **Text is centred in its box**, inputs and points included: off-centre text was "a common issue ALL
@@ -207,6 +234,7 @@ These cause most of the iterations, so they come first.
 - **Show nothing for an option that's off** (quiet hours off shows no times). (11-06)
 - **One shared picker per job:** the "Who" picker (people with checkboxes, then groups or roles) and
   "Who's coming" (Everyone else first, then a row per role). Don't build another. (11-12, 11-18)
+  *Changed 11-30 by Paul: groups are removed, so the "Who" picker is people, then roles.*
 - **Never give a person a raw token, UUID or link to paste.** Offer email entry or the share sheet with a
   copy button. (11-06)
 
@@ -222,6 +250,8 @@ These cause most of the iterations, so they come first.
   up. (11-05, P1.3, P1.4) A place with nothing in it yet says what will be there: its glyph on a tile in
   its hue, a short title, one line, and the one action that starts it, not a card (phone
   `place-empty-state.tsx`; web has no shared one yet). (11-19, #5574)
+- **Status is a symbol, the word on tap or hover:** a green check circle, a yellow waiting clock, a grey
+  dash for excused, a red cross for absent. No text pills for status. (11-30, principle 7)
 - **One connection indicator**, the pill in the sidebar's head (in the top bar below `lg`). Never draw your
   own offline notice. (11-06; changed 11-24, #5946)
 - **Plain-words errors:** what happened and what to do, never a permission key, status code or raw
@@ -261,18 +291,24 @@ These cause most of the iterations, so they come first.
   Settings row 36 on a mouse; 44 for touch), through the `h-control-*` tokens, never a literal `h-9`.
   "All the bubbles just feel way too big." (11-05, foundations §9) *Changed 11-26 by Paul: "buttons in
   general have been too big for too long", so the mouse column moved one step denser after Claude,
-  Discord, Slack and Linear; labels stay 14 and touch stays 44 (#6115).*
+  Discord, Slack and Linear; labels stay 14 and touch stays 44 (#6115).* *Changed (2026-12-01): the
+  scale above is the legacy UI's. The new tree's sizes, radii and type come from the picked boards
+  (sidebar rows 40, channel rows 36, body text 15, panes rounded 20) through the new design system's
+  tokens (cutover Stage 1); compact still holds, and lint rejects a literal size in the new tree.*
 - **Section titles are small, muted and in sentence case**, with a fold chevron after the name: "Pinned ⌄",
   as Claude and Discord draw them. Never bold capitals or letter-spacing. `EYEBROW` in `text-muted` on
   web, `eyebrowStyle` in `muted` on the phone. "can we make the section titles smaller? more like claude
-  and discord." (11-26, #6115)
+  and discord." (11-26, #6115) *Changed (2026-12-01): the boards keep small, muted, sentence-case
+  titles, so the rule stands; `EYEBROW` and `eyebrowStyle` are legacy and the new tree draws its own.*
 - **No giant full-width buttons.** A button is sized to its label, from the control size scale, never
   stretched across a profile, card, panel or page body. A person's profile puts Message beside the other
   actions as a compact button (iMessage, Slack and Linear profiles), not a bar under the name. Web and phone
   alike. Full width stays only on single-column sign-in and setup forms (Linear, Notion, Slack sign-in);
   sheet commits are the floating glass action bar since Paul's call of 11-20 (§ 9). "Not a big huge
   button guy." (11-20, #5708)
-- **Near-black neutral surfaces**, no warm yellow. On the phone every card sits one surface step down;
+- **Near-black neutral surfaces**, no warm yellow. *Changed (2026-12-01): the boards set a near-black
+  ground with Frapp's colour wash at the top behind glass chrome, solid raised panes on it (principles
+  23 and 24); dark only until after the beta (11-30, 3:22 PM).* On the phone every card sits one surface step down;
   tinted tiles only on You. (11-05, 11-11, 11-13) *Changed 11-30 in #5311 by shawnatomklein-eng, from Paul's
   "there's just a lot of lack of color on the activity page" (11-17): Activity's and the Calendar's lead tiles
   wear their kind's hue (an event its type's), never the state; `foundations.md` § A place's hue.*
@@ -280,17 +316,32 @@ These cause most of the iterations, so they come first.
   full-height `border` line; a page's sections (a summary card, then To do, then a list) are split by a
   hairline or sit in a bordered group, never by a heading and a gap alone. The fill steps stay soft; the
   line does the separating, at `--border` (18% white since 11-20). Phone alike: a section is a
-  `ListSection` or a card, each edged. "more hairlines. I cant tell surfaces apart" (11-20)
+  `ListSection` or a card, each edged. "more hairlines. I cant tell surfaces apart" (11-20) *Changed
+  (2026-12-01), from Paul's pick of 11-28: panes no longer meet at a shared line. Each is a solid,
+  rounded pane floating with space around the edges and between panes (the gap separates them), edged
+  by a faint line; "what I like most is the space around the edges and the general floating feel with
+  space between each component" (principle 23).*
 - **The accent goes only where `foundations.md` § Where the accent goes allows it.** Scrollbars, mention
-  chips, hover fills and icons blend in. (11-05, 11-06)
+  chips, hover fills and icons blend in. (11-05, 11-06) *Changed 11-27 and 11-28 by Paul: the chapter's
+  colour marks only what is selected, on or a link, plus the chapter's mark; the main button is white;
+  Frapp's gold only where Frapp speaks as itself; an event's colour comes from its type, from a fixed set
+  (principle 25).*
 - **Mobile chrome is floating glass** (the Bevel direction): glass tab pill, round glass "+", glass back
-  capsule; nothing glass inside content; no glows or shadows. (11-05, 11-06)
+  capsule; nothing glass inside content; no glows or shadows. (11-05, 11-06) *Changed 11-28 by Paul
+  (picked): glass chrome on every platform, not only the phone: the web sidebar, bars, headers and menus
+  are glass, and anything read sits on a solid floating pane. Nothing glass inside content still holds.
+  A floating layer (a menu, a popover, a dialog) casts a soft dark shadow, as the boards draw it.*
 - **Status colours and shapes match across apps.** (P6.2)
 - **Motion comes from the four shared classes** (micro-feedback, standard transition, context shift,
   signature) in `foundations.md` § 11, never a one-off duration or curve. Signature is only for the few
   deliberate fun moments its catalog lists. (11-05, 11-06)
 - **Icons are drawn glyphs** from the duotone set, consistent per meaning across the app ("just be
-  consistent"). (11-05)
+  consistent"). (11-05) *Changed (2026-12-01): consistency stands; the glyphs are the line symbols the
+  boards draw, set by the new design system (Stage 1), and reactions and markers are line symbols too
+  (principle 10).*
+- **Simplicity to a degree.** A moment that matters (joining, a bid, the first day) gets real art,
+  motion and care, drawn in full detail; a bare screen with a gradient and a button is "past that
+  degree". (11-30, principle 28)
 
 ## 8. Navigation and gestures
 

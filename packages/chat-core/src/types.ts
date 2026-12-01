@@ -13,6 +13,8 @@ import {
   isChatMessageFlag,
   isDecodableThumbhash,
   type ChatMessageFlag,
+  videoEmbedOf,
+  type VideoEmbed,
 } from "@repo/validation";
 
 export const CHAT_MESSAGE_QUERY_ROOT = "chat" as const;
@@ -181,6 +183,8 @@ export interface RawChatMessage {
   thread_last_reply?: RawThreadLastReply | null;
   /** The copy of the message this row forwards (#4864); see `ChatMessage.forwarded_from`. */
   forwarded_from?: RawForwardedFrom | null;
+  /** The card for the message's first link (#4806); see `ChatMessage.link_preview`. */
+  link_preview?: unknown;
   /**
    * Whether the server evaluated the viewer's block list and found this row's
    * sender on it (#2257, `spec/behavior/chat/README.md` § The masking contract).
@@ -327,6 +331,15 @@ export interface ChatMessage {
    * hand-built message need not name it; `normalizeRow` always sets it.
    */
   forwarded_from?: ForwardedFrom | null;
+  /**
+   * The card for the message's first link (#4806), read by the API from the
+   * page, never by this client; `null` while unread, when the page has
+   * nothing to show, after the sender removed it, and on a deleted or masked
+   * row, where the link shows plain. Arrives on the row's Realtime UPDATE
+   * echo, as an edit does. Optional so a hand-built message need not name
+   * it; `normalizeRow` always sets it.
+   */
+  link_preview?: LinkPreview | null;
   /**
    * Whether the **server** masked this row for the viewer, set on every row
    * rather than only the masked ones (#2257).
@@ -577,6 +590,48 @@ export interface ForwardedFrom {
   sender_blocked: boolean;
 }
 
+/** A message's link preview card (#4806), as `chat_messages.link_preview`. */
+export interface LinkPreview {
+  url: string;
+  /** Null only on a video card whose page the server could not read. */
+  title: string | null;
+  site_name: string | null;
+  description: string | null;
+  /** Its image is held; `useLinkPreviewImage` signs it. */
+  has_image: boolean;
+  /**
+   * The video the link is (#6410), read through `videoEmbedOf`, so a client
+   * only ever builds a known provider's player from it.
+   */
+  embed: VideoEmbed | null;
+}
+
+const str = (value: unknown): string | null =>
+  typeof value === "string" && value.length > 0 ? value : null;
+
+/**
+ * A row's link preview card, or `null` when it carries none or one this
+ * client can't draw: without an http(s) URL there is no card, and without a
+ * title there is one only for a video it can play.
+ */
+export function linkPreviewOf(raw: unknown): LinkPreview | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const url = str(r.url);
+  const title = str(r.title);
+  const embed = videoEmbedOf(r.embed);
+  if (!url || !/^https?:\/\//i.test(url)) return null;
+  if (!title && !embed) return null;
+  return {
+    url,
+    title,
+    site_name: str(r.site_name),
+    description: str(r.description),
+    has_image: r.has_image === true,
+    embed,
+  };
+}
+
 /**
  * A forward's copy of its original, or `null` when the row carries none or
  * one this client can't read: without the original's id there is no copy.
@@ -698,6 +753,8 @@ export function normalizeRow(row: RawChatMessage): ChatMessage {
     thread_root_id: row.thread_root_id ?? null,
     thread: threadSummaryOf(row),
     forwarded_from: forwardedFromOf(row.forwarded_from),
+    // A deleted row draws no card, whatever an older echo carried.
+    link_preview: row.is_deleted ? null : linkPreviewOf(row.link_preview),
     // Absent means the row reached us by a path with no viewer to mask against
     // (the Postgres Changes echo), never "the sender is fine" — see
     // `RawChatMessage.sender_blocked`.
@@ -771,6 +828,7 @@ export function toRawRow(message: ChatMessage): RawChatMessage {
     thread_recent_sender_ids: message.thread?.recent_sender_ids ?? [],
     thread_last_reply: message.thread?.last_reply ?? null,
     forwarded_from: message.forwarded_from ?? null,
+    link_preview: message.link_preview ?? null,
     ...(message._blockEvaluated
       ? { sender_blocked: message.sender_blocked }
       : {}),
@@ -1016,6 +1074,8 @@ export function optimisticMessage(args: {
     // A forward is sent by its own route, which answers with the server's
     // row; nothing optimistic carries a copy.
     forwarded_from: null,
+    // The server reads the page after the send; the echo brings the card.
+    link_preview: null,
     is_pinned: false,
     pinned_at: null,
     flag: null,

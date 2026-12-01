@@ -1,9 +1,12 @@
 import { nextJsConfig } from "@repo/eslint-config/next-js";
 import {
+  NEW_TREE_FILES,
+  newTreeWebSyntax,
   TEST_FILES,
   webUiSyntax,
   webUiSyntaxExcept,
 } from "@repo/eslint-config/ui-rules";
+import betterTailwind from "eslint-plugin-better-tailwindcss";
 
 /** @type {import("eslint").Linter.Config[]} */
 export default [
@@ -27,6 +30,14 @@ export default [
     },
   },
   {
+    // Loaded by next.config.js in Node and by the switch in the browser: the
+    // cookie helpers touch `document` only when they're called there.
+    files: ["frapp/preview.js"],
+    languageOptions: {
+      globals: { document: "readonly", window: "readonly" },
+    },
+  },
+  {
     files: ["components/ui/**/*.tsx"],
     rules: {
       "react/prop-types": "off",
@@ -39,6 +50,19 @@ export default [
     files: ["**/*.{js,jsx,ts,tsx}"],
     rules: {
       "no-restricted-syntax": ["error", ...webUiSyntax],
+    },
+  },
+  {
+    // The new tree (UI cutover, #6440) draws from its own tokens only:
+    // no raw colour, no arbitrary value, and no class its own sheet
+    // (frapp/frapp.css, every class `fr:`-prefixed) doesn't define, so a
+    // legacy token like `bg-background` can't leak in either.
+    files: NEW_TREE_FILES,
+    plugins: { "better-tailwindcss": betterTailwind },
+    settings: { "better-tailwindcss": { entryPoint: "frapp/frapp.css" } },
+    rules: {
+      "no-restricted-syntax": ["error", ...webUiSyntax, ...newTreeWebSyntax],
+      "better-tailwindcss/no-unknown-classes": "error",
     },
   },
   {

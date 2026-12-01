@@ -15,7 +15,10 @@ export interface IMeetingNotesRepository {
     meetingId: string,
     userId: string,
   ): Promise<MeetingNote | null>;
-  /** The meetings `userId` takes notes on, in this chapter. */
+  /**
+   * The meetings `userId` takes notes on, in this chapter. Restated in SQL by
+   * `activity_minutes_reads` (`notes`), and changes with it.
+   */
   findByUser(chapterId: string, userId: string): Promise<MeetingNote[]>;
   /**
    * Writes the member's notes, making them a note-taker if they weren't.

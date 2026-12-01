@@ -7,6 +7,8 @@ import type {
   TablesUpdate,
 } from '../database.types';
 import type {
+  ActivityMinutesReadOptions,
+  ActivityMinutesReadRows,
   IMeetingRepository,
   MeetingWrite,
 } from '#domain/repositories/meeting.repository.interface';
@@ -115,38 +117,22 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
     return data ?? [];
   }
 
-  async findEventIdsWithMinutes(
-    chapterId: string,
-    eventIds: readonly string[],
-  ): Promise<Set<string>> {
-    if (eventIds.length === 0) return new Set();
-    const { data, error } = await this.supabase
-      .from('meetings')
-      .select('event_id')
-      .eq('chapter_id', chapterId)
-      .in('event_id', [...eventIds]);
-    if (error) throw new SupabaseQueryError(error);
-    return new Set(
-      (data ?? []).flatMap((row) => (row.event_id ? [row.event_id] : [])),
-    );
-  }
-
-  async findDraftsBy(
+  async readActivityMinutes(
     chapterId: string,
     userId: string,
-    limit: number,
-  ): Promise<Meeting[]> {
-    const { data, error } = await this.supabase
-      .from('meetings')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .eq('created_by', userId)
-      .eq('status', 'draft')
-      .order('event_start_time', { ascending: false })
-      .order('created_at', { ascending: false })
-      .limit(limit);
+    options: ActivityMinutesReadOptions,
+  ): Promise<ActivityMinutesReadRows> {
+    const { data, error } = await this.supabase.rpc('activity_minutes_reads', {
+      p_chapter_id: chapterId,
+      p_user_id: userId,
+      p_ended_event_ids: [...new Set(options.endedEventIds)],
+      p_draft_limit: options.draftLimit,
+      p_live_since: options.liveSince,
+      p_notes: options.notes,
+    });
     if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    if (!data) throw new Error('activity_minutes_reads returned nothing');
+    return data;
   }
 
   async findRecordedIds(

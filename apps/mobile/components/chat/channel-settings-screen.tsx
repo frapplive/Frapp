@@ -336,7 +336,7 @@ function ChannelSettings({
       return;
     }
     if (isEmptyChannelAccessChoice(draft)) {
-      // Kept, so the officer can add someone or pick Everyone.
+      // Kept, so the officer can add someone or open it to everyone.
       setFailure(channelAccessIncompleteLine(accessOptions));
       return;
     }

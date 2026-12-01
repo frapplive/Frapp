@@ -72,6 +72,7 @@ import {
   type ClosableCardKind,
   setMessageFlag as setMessageFlagAction,
   deleteMessage as deleteMessageAction,
+  removeLinkPreview as removeLinkPreviewAction,
   discardOutboxRow,
   editMessage as editMessageAction,
   flushOutbox,
@@ -178,6 +179,11 @@ export interface UseChatChannelResult {
   ) => Promise<void>;
   /** Own message, or any message with `channels:manage` (server-enforced). */
   delete: (messageId: string, threadRootId?: string | null) => Promise<void>;
+  /** The sender's Remove preview (#4806). Toasts and rejects on failure. */
+  removePreview: (
+    messageId: string,
+    threadRootId?: string | null,
+  ) => Promise<void>;
   /**
    * Closes the viewer's own poll card early (#3794); creator-only on the
    * server. Toasts and rejects on failure.
@@ -704,6 +710,18 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     [channelId, ctx],
   );
 
+  const removePreviewCb = useCallback(
+    async (messageId: string, threadRootId?: string | null) => {
+      if (!channelId) return;
+      await removeLinkPreviewAction(ctx, {
+        channelId,
+        messageId,
+        threadRootId,
+      });
+    },
+    [channelId, ctx],
+  );
+
   // A poll card's Close poll (#3794). Pessimistic like delete; the action
   // toasts a refusal and rethrows.
   const closePollCb = useCallback(
@@ -917,6 +935,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     unreact: unreactCb,
     edit: editCb,
     delete: deleteCb,
+    removePreview: removePreviewCb,
     closePoll: closePollCb,
     closeCard: closeCardCb,
     flag: flagCb,

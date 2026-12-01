@@ -72,6 +72,7 @@ import {
   setMessageFlag as setMessageFlagAction,
   setMessagePinned as setMessagePinnedAction,
   deleteMessage,
+  removeLinkPreview,
   discardOutboxRow,
   editMessage,
   flushOutbox,
@@ -339,6 +340,11 @@ export interface UseChatChannelResult {
    * server says so. Rejects with a member-facing message on failure.
    */
   remove: (messageId: string) => Promise<void>;
+  /**
+   * The sender's Remove preview (#4806): the card goes when the server row
+   * lands. Rejects with a member-facing message on failure.
+   */
+  removePreview: (messageId: string) => Promise<void>;
   /**
    * Closes the viewer's own poll card early (#3794). Pessimistic like
    * `remove`: the card draws closed when the server row lands. Rejects with a
@@ -1192,6 +1198,20 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     [channelId, ctx],
   );
 
+  const removePreview = useCallback(
+    async (messageId: string) => {
+      if (!channelId || !ctx) {
+        throw new MemberFacingError("Couldn't remove preview. Try again.");
+      }
+      await withFailureMessage(
+        (onError) =>
+          removeLinkPreview({ ...ctx, onError }, { channelId, messageId }),
+        "Couldn't remove preview. Try again.",
+      );
+    },
+    [channelId, ctx],
+  );
+
   const closePoll = useCallback(
     async (messageId: string) => {
       if (!channelId || !ctx) {
@@ -1510,6 +1530,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     trackEventCard: trackEventCardHere,
     edit,
     remove,
+    removePreview,
     closePoll,
     closeCard,
     flag,

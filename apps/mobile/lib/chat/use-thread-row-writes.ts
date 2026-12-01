@@ -5,6 +5,7 @@ import {
   closeCard as closeCardAction,
   type ClosableCardKind,
   deleteMessage,
+  removeLinkPreview,
   editMessage,
   react as reactAction,
   unreact as unreactAction,
@@ -45,6 +46,8 @@ export interface ThreadRowWrites {
   ) => Promise<void>;
   /** Rejects with the member-facing reason, for the confirm's alert. */
   remove: (messageId: string) => Promise<void>;
+  /** The sender's Remove preview (#4806); rejects with the member-facing reason. */
+  removePreview: (messageId: string) => Promise<void>;
   /** Rejects with the member-facing reason, for the confirm's alert. */
   closePoll: (messageId: string) => Promise<void>;
   /** Rejects with the member-facing reason, for the confirm's alert. */
@@ -231,6 +234,25 @@ export function useThreadRowWrites({
     [ctx, channelId, targetOf, settle],
   );
 
+  const removePreview = useCallback(
+    async (messageId: string) => {
+      const failure = "Couldn't remove preview. Try again.";
+      if (!ctx) throw new MemberFacingError(failure);
+      await settle(
+        messageId,
+        withFailureMessage(
+          (onError) =>
+            removeLinkPreview(
+              { ...ctx, onError },
+              { channelId, messageId, threadRootId: targetOf(messageId) },
+            ),
+          failure,
+        ),
+      );
+    },
+    [ctx, channelId, targetOf, settle],
+  );
+
   const closePoll = useCallback(
     async (messageId: string) => {
       const failure = "Couldn't close poll. Try again.";
@@ -280,6 +302,7 @@ export function useThreadRowWrites({
     act,
     edit,
     remove,
+    removePreview,
     closePoll,
     closeCard,
     reactionError,

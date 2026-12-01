@@ -177,3 +177,19 @@ export function bareUrls(text: string): BareUrl[] {
   }
   return found;
 }
+
+/**
+ * What a link preview card (#4806) names its site by: the site's own name
+ * when the page gives one, else the link's host without a leading `www.`.
+ */
+export function linkPreviewSiteLabel(preview: {
+  url: string;
+  site_name: string | null;
+}): string {
+  if (preview.site_name) return preview.site_name;
+  try {
+    return new URL(preview.url).hostname.replace(/^www\./i, "");
+  } catch {
+    return preview.url;
+  }
+}

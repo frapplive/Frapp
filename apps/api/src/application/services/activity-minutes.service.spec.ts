@@ -73,13 +73,29 @@ const notesRow = (meetingId: string, added: boolean) => ({
 function build() {
   // The events Activity hands in for To write (`EventService.activityReads`).
   const ended = jest.fn().mockResolvedValue([] as Event[]);
+  // What the one Minutes read returns (`MeetingService.activityReads`).
+  const reads = {
+    withMinutes: new Set<string>(),
+    noMinutes: new Set<string>(),
+    drafts: {
+      rows: [] as Meeting[],
+      facts: new Map<string, MeetingListFacts>(),
+    },
+    notes: [] as ReturnType<typeof notesRow>[],
+  };
   const meetings = {
-    eventIdsWithMinutes: jest.fn().mockResolvedValue(new Set()),
-    ownDrafts: jest.fn().mockResolvedValue({ rows: [], facts: new Map() }),
+    activityReads: jest.fn(
+      async (
+        _chapterId: string,
+        _userId: string,
+        options: { notes: boolean },
+      ) => ({
+        ...reads,
+        notes: options.notes ? reads.notes : [],
+      }),
+    ),
     draftsVisibleTo: jest.fn().mockResolvedValue([]),
   };
-  const noMinutes = { listFor: jest.fn().mockResolvedValue([]) };
-  const notes = { findByUser: jest.fn().mockResolvedValue([]) };
   const memberRepo = {
     findChapterMemberIdentities: jest.fn().mockResolvedValue([
       { user_id: ME, display_name: 'Me Member' },
@@ -95,8 +111,6 @@ function build() {
   };
   const service = new ActivityMinutesService(
     meetings as never,
-    noMinutes as never,
-    notes as never,
     memberRepo as never,
     userRepo as never,
   );
@@ -106,7 +120,7 @@ function build() {
     permissions: readonly string[],
     now: number,
   ) => service.listFor(chapterId, userId, permissions, now, ended);
-  return { listFor, ended, meetings, noMinutes, notes, userRepo };
+  return { listFor, ended, meetings, reads, userRepo };
 }
 
 describe('ActivityMinutesService (#5949)', () => {
@@ -156,43 +170,41 @@ describe('ActivityMinutesService (#5949)', () => {
     });
 
     it('leaves out a meeting with minutes by anyone, a draft the member can’t read included', async () => {
-      const { listFor, ended, meetings } = build();
+      const { listFor, ended, meetings, reads } = build();
       ended.mockResolvedValue([
         event('theirs', 'Chapter meeting', 2),
         event('open', 'Exec meeting', 3),
       ]);
       // Another officer's draft: only its existence is asked.
-      meetings.eventIdsWithMinutes.mockResolvedValue(new Set(['theirs']));
+      reads.withMinutes.add('theirs');
 
       const minutes = await listFor(CHAPTER, ME, RECORDER, NOW);
 
-      expect(meetings.eventIdsWithMinutes).toHaveBeenCalledWith(CHAPTER, [
-        'theirs',
-        'open',
-      ]);
+      // One read, asking about only the meetings that ended in the window.
+      expect(meetings.activityReads).toHaveBeenCalledTimes(1);
+      expect(meetings.activityReads).toHaveBeenCalledWith(CHAPTER, ME, {
+        endedEventIds: ['theirs', 'open'],
+        draftLimit: 50,
+        notes: true,
+      });
       expect(minutes.to_write.map((row) => row.event_id)).toEqual(['open']);
     });
 
     it('leaves out a meeting marked "No minutes"', async () => {
-      const { listFor, ended, noMinutes } = build();
+      const { listFor, ended, reads } = build();
       ended.mockResolvedValue([
         event('marked', 'Chapter meeting', 2),
         event('open', 'Exec meeting', 3),
       ]);
-      noMinutes.listFor.mockResolvedValue([{ event_id: 'marked' }]);
+      reads.noMinutes.add('marked');
 
       const minutes = await listFor(CHAPTER, ME, RECORDER, NOW);
 
-      // Only the meetings in the window, not the chapter's whole history.
-      expect(noMinutes.listFor).toHaveBeenCalledWith(
-        CHAPTER,
-        expect.arrayContaining(['marked', 'open']),
-      );
       expect(minutes.to_write.map((row) => row.event_id)).toEqual(['open']);
     });
 
     it('gives a member without meetings:record no rows to write, and reads no calendar for them', async () => {
-      const { listFor, ended, meetings, noMinutes } = build();
+      const { listFor, ended, meetings } = build();
       ended.mockResolvedValue([event('open', 'Chapter meeting', 2)]);
 
       const minutes = await listFor(
@@ -204,32 +216,38 @@ describe('ActivityMinutesService (#5949)', () => {
 
       expect(minutes.to_write).toEqual([]);
       expect(ended).not.toHaveBeenCalled();
-      expect(meetings.eventIdsWithMinutes).not.toHaveBeenCalled();
-      expect(noMinutes.listFor).not.toHaveBeenCalled();
+      expect(meetings.activityReads).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        expect.objectContaining({ endedEventIds: [] }),
+      );
     });
 
-    it('asks nothing more when no meeting ended in the window', async () => {
-      const { listFor, meetings, noMinutes } = build();
+    it('asks about no events when no meeting ended in the window', async () => {
+      const { listFor, meetings } = build();
 
       const minutes = await listFor(CHAPTER, ME, RECORDER, NOW);
 
       expect(minutes.to_write).toEqual([]);
-      expect(meetings.eventIdsWithMinutes).not.toHaveBeenCalled();
-      expect(noMinutes.listFor).not.toHaveBeenCalled();
+      expect(meetings.activityReads).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        expect.objectContaining({ endedEventIds: [] }),
+      );
     });
   });
 
   describe('drafts', () => {
     it('lists the member’s own drafts with where each stands, naming another member recording it', async () => {
-      const { listFor, meetings, userRepo } = build();
-      meetings.ownDrafts.mockResolvedValue({
+      const { listFor, meetings, reads, userRepo } = build();
+      reads.drafts = {
         rows: [draft('mine'), draft('recorded'), draft('untouched')],
         facts: new Map([
           ['mine', facts({ recording_by: ME })],
           ['recorded', facts({ recording_by: OTHER })],
           ['untouched', facts({ started: false })],
         ]),
-      });
+      };
 
       const minutes = await listFor(
         CHAPTER,
@@ -238,7 +256,11 @@ describe('ActivityMinutesService (#5949)', () => {
         NOW,
       );
 
-      expect(meetings.ownDrafts).toHaveBeenCalledWith(CHAPTER, ME, 50);
+      expect(meetings.activityReads).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        expect.objectContaining({ draftLimit: 50 }),
+      );
       expect(userRepo.findDisplayIdentitiesByIds).toHaveBeenCalledWith([OTHER]);
       expect(
         minutes.drafts.map((row) => [
@@ -257,7 +279,7 @@ describe('ActivityMinutesService (#5949)', () => {
 
   describe('taking notes', () => {
     it('lists the drafts the member was added to or joined, newest meeting first', async () => {
-      const { listFor, meetings, notes } = build();
+      const { listFor, meetings, reads } = build();
       meetings.draftsVisibleTo.mockResolvedValue([
         othersDraft('older', 5),
         // An officer who records minutes may join any draft; one they have
@@ -272,12 +294,12 @@ describe('ActivityMinutesService (#5949)', () => {
           meeting_type: 'standards' as Meeting['meeting_type'],
         }),
       ]);
-      notes.findByUser.mockResolvedValue([
+      reads.notes = [
         notesRow('older', false),
         notesRow('newer', true),
         notesRow('mine', false),
         notesRow('standards', true),
-      ]);
+      ];
 
       const minutes = await listFor(CHAPTER, ME, RECORDER, NOW);
 
@@ -298,17 +320,14 @@ describe('ActivityMinutesService (#5949)', () => {
     });
 
     it('lists only what a member without meetings:record was added to', async () => {
-      const { listFor, meetings, notes } = build();
+      const { listFor, meetings, reads } = build();
       meetings.draftsVisibleTo.mockResolvedValue([
         othersDraft('added'),
         othersDraft('joined'),
       ]);
       // A notes row nobody added them to: they could join only while they
       // recorded minutes.
-      notes.findByUser.mockResolvedValue([
-        notesRow('added', true),
-        notesRow('joined', false),
-      ]);
+      reads.notes = [notesRow('added', true), notesRow('joined', false)];
 
       const minutes = await listFor(
         CHAPTER,
@@ -323,12 +342,12 @@ describe('ActivityMinutesService (#5949)', () => {
     });
 
     it('reads no drafts when the member has no notes anywhere, and none for an editor', async () => {
-      const { listFor, meetings, notes } = build();
+      const { listFor, meetings, reads } = build();
 
       await listFor(CHAPTER, ME, RECORDER, NOW);
       expect(meetings.draftsVisibleTo).not.toHaveBeenCalled();
 
-      notes.findByUser.mockResolvedValue([notesRow('added', true)]);
+      reads.notes = [notesRow('added', true)];
       const minutes = await listFor(
         CHAPTER,
         ME,
@@ -336,17 +355,27 @@ describe('ActivityMinutesService (#5949)', () => {
         NOW,
       );
       expect(minutes.taking_notes).toEqual([]);
+      // An editor's note rows aren't read at all.
+      expect(meetings.activityReads).toHaveBeenLastCalledWith(
+        CHAPTER,
+        ME,
+        expect.objectContaining({ notes: false }),
+      );
       expect(meetings.draftsVisibleTo).not.toHaveBeenCalled();
     });
 
     it('reads no note-taking on a server with AI off, where its routes don’t exist', async () => {
       process.env.AI_ENABLED = 'false';
-      const { listFor, notes } = build();
-      notes.findByUser.mockResolvedValue([notesRow('added', true)]);
+      const { listFor, meetings, reads } = build();
+      reads.notes = [notesRow('added', true)];
 
       const minutes = await listFor(CHAPTER, ME, RECORDER, NOW);
 
-      expect(notes.findByUser).not.toHaveBeenCalled();
+      expect(meetings.activityReads).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        expect.objectContaining({ notes: false }),
+      );
       expect(minutes.taking_notes).toEqual([]);
     });
   });

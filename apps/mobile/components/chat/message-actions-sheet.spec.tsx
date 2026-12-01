@@ -94,6 +94,7 @@ function render(
     onReply?: (messageId: string) => void;
     onStartThread?: (messageId: string) => void;
     onEdit?: (messageId: string) => void;
+    onRemovePreview?: (messageId: string) => void;
     onDelete?: (messageId: string) => void;
     onMention?: (messageId: string) => void;
     onMarkUnread?: (messageId: string) => void;
@@ -445,6 +446,19 @@ describe("MessageActionsSheet — reply, edit and delete (#2775)", () => {
     expect(hasRow(tree, "Edit message")).toBe(false);
     expect(hasRow(tree, "Delete message")).toBe(true);
     expect(hasRow(tree, "Report message")).toBe(true);
+  });
+
+  it("offers Remove preview only where the target allows it (#4806)", () => {
+    const onRemovePreview = vi.fn();
+    expect(
+      hasRow(render(OWN, undefined, { onRemovePreview }), "Remove preview"),
+    ).toBe(false);
+    const tree = render({ ...OWN, canRemovePreview: true }, undefined, {
+      onRemovePreview,
+    });
+    expect(hasRow(tree, "Remove preview")).toBe(true);
+    pressByLabel(tree, "Remove preview");
+    expect(onRemovePreview).toHaveBeenCalledWith("m9");
   });
 
   it("hands each row's message to the thread", () => {

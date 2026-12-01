@@ -69,6 +69,7 @@ import { ThreadChip, threadCardMiddle } from "./thread-chip";
 import { initialsFor } from "@/lib/chat/display-name";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { MessageAttachments } from "./message-attachments";
+import { LinkPreviewCard } from "./link-preview-card";
 import { MessageGifImage } from "./message-gif";
 import {
   linkA11yActions,
@@ -965,6 +966,19 @@ export function MessageItem({
     />
   ) : null;
 
+  // The link preview card (#4806), under the body. The server clears it on a
+  // deleted or masked row; the deleted check covers a cached row the delete
+  // hasn't reached yet.
+  const linkPreview = message.is_deleted ? null : message.link_preview;
+  const linkPreviewCard = linkPreview ? (
+    <LinkPreviewCard
+      preview={linkPreview}
+      channelId={message.channel_id}
+      messageId={message.id}
+      onLongPress={onOpenActions}
+    />
+  ) : null;
+
   // Parsed once per content, for the body and for its links' accessibility
   // actions, so the actions name exactly the links drawn.
   const hasContent = !message.is_deleted && message.content.trim().length > 0;
@@ -1134,6 +1148,7 @@ export function MessageItem({
           </View>
         ) : null}
         {forwardedCard}
+        {linkPreviewCard}
         {attachments && pending ? (
           <View style={styles.pendingFiles}>{attachments}</View>
         ) : (
@@ -1207,6 +1222,7 @@ export function MessageItem({
         </View>
       ) : null}
       {forwardedCard}
+      {linkPreviewCard}
       {attachments && pending ? (
         <View style={styles.pendingFiles}>{attachments}</View>
       ) : (

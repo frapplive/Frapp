@@ -559,6 +559,8 @@ export interface MessageTimelineProps {
     mentionPicks?: readonly MentionPick[],
   ) => Promise<void>;
   onDelete?: (messageId: string) => void;
+  /** The sender's Remove preview (#4806); see `MessageItemProps`. */
+  onRemoveLinkPreview?: (message: ChatMessage) => void;
   /** A poll card's Close poll, on the viewer's own open poll (#3794). */
   onClosePoll?: (messageId: string) => void;
   /**
@@ -692,6 +694,7 @@ export const MessageTimeline = forwardRef<
     onAct,
     onEdit,
     onDelete,
+    onRemoveLinkPreview,
     onClosePoll,
     onCloseCard,
     onFlag,
@@ -1608,6 +1611,7 @@ export const MessageTimeline = forwardRef<
                     onAct={onAct}
                     onEdit={onEdit}
                     onDelete={onDelete}
+                    onRemoveLinkPreview={onRemoveLinkPreview}
                     onClosePoll={onClosePoll}
                     onCloseCard={onCloseCard}
                     onFlag={onFlag}

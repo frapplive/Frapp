@@ -240,6 +240,8 @@ export interface MessageActionsTarget {
    */
   forward?: ForwardTarget;
   canEdit: boolean;
+  /** The sender's Remove preview on a message showing a link card (#4806). */
+  canRemovePreview?: boolean;
   /**
    * Someone else's message in a channel the viewer can post in: Mention puts
    * `@Name` in the draft.
@@ -364,6 +366,8 @@ export interface MessageActionsSheetProps {
   onStartThread?: (messageId: string) => void;
   /** Start editing this message in the composer. */
   onEdit?: (messageId: string) => void;
+  /** Remove this message's link preview card, for everyone (#4806). */
+  onRemovePreview?: (messageId: string) => void;
   /** Confirm, then delete, this message. */
   onDelete?: (messageId: string) => void;
   /** Put `@Sender` in the composer's draft. */
@@ -408,6 +412,7 @@ export const MessageActionsSheet = forwardRef<
     onReply,
     onStartThread,
     onEdit,
+    onRemovePreview,
     onDelete,
     onMention,
     onTimeOut,
@@ -815,7 +820,8 @@ export const MessageActionsSheet = forwardRef<
           {target?.canReply ||
           (target?.canStartThread && onStartThread) ||
           (target?.forward && nameFor) ||
-          target?.canEdit ? (
+          target?.canEdit ||
+          (target?.canRemovePreview && onRemovePreview) ? (
             <ListSection>
               {target.canReply ? (
                 <ListRow
@@ -839,6 +845,13 @@ export const MessageActionsSheet = forwardRef<
                   label="Edit message"
                   action
                   onPress={() => handOff(onEdit)}
+                />
+              ) : null}
+              {target.canRemovePreview && onRemovePreview ? (
+                <ListRow
+                  label="Remove preview"
+                  action
+                  onPress={() => handOff(onRemovePreview)}
                 />
               ) : null}
             </ListSection>
