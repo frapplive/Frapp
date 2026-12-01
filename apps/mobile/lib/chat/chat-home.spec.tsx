@@ -442,6 +442,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   resetChatLaunchForTests,
   settleChatLaunch,
+  takeChatLaunch,
 } from "@/lib/chat/last-channel";
 import {
   WELCOME_DUE_STORAGE_KEY,
@@ -2391,6 +2392,69 @@ describe("Chat home opens the last channel on launch", () => {
     act(() => __refocus());
     await settle();
     expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
+  });
+
+  /** A stored channel whose read is still out, answered by `answer()`. */
+  function pendingRead() {
+    let answer = () => {};
+    vi.mocked(AsyncStorage.getItem).mockReturnValue(
+      new Promise<string | null>((resolve) => {
+        answer = () => resolve("c-general");
+      }),
+    );
+    return () => answer();
+  }
+
+  it("does not land a jump still reading when launch went to the new Frapp (#6443)", async () => {
+    // Chat home has claimed the jump and is reading storage when the preview
+    // switch answers on and the launch redirect opens the new Frapp. The read
+    // answering afterwards must not open the channel over it, and it can
+    // answer before chat home has drawn again to learn it lost focus.
+    const answer = pendingRead();
+    answered();
+    render();
+    await settle();
+    takeChatLaunch();
+    answer();
+    await settle();
+    expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
+  });
+
+  it("does not land a jump still reading when the member leaves chat home", async () => {
+    const { __blur, __refocus } = expoRouter as unknown as {
+      __blur: () => void;
+      __refocus: () => void;
+    };
+    const answer = pendingRead();
+    answered();
+    render();
+    await settle();
+    act(() => __blur());
+    answer();
+    await settle();
+    expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
+    act(() => __refocus());
+    await settle();
+    expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
+  });
+
+  it("still lands a new member whose launch went to the new Frapp earlier", async () => {
+    // Only a jump claimed before the new Frapp took the launch is stopped:
+    // the welcome landing is claimed whenever chat home first shows after.
+    resetChatLaunchForTests(Date.now() - 60_000);
+    takeChatLaunch();
+    answered();
+    vi.mocked(AsyncStorage.getItem).mockImplementation(async (key) =>
+      key === WELCOME_DUE_STORAGE_KEY
+        ? `${VIEWER}:chapter-1:${Date.now()}`
+        : null,
+    );
+    render();
+    await settle();
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith({
+      pathname: "/chat-thread",
+      params: { channelId: "c-general", landing: "1" },
+    });
   });
 
   it("lands a new member fresh from s03 in the chapter's channel, once (#5627)", async () => {

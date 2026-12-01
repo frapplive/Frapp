@@ -36,6 +36,8 @@ const IP = '203.0.113.42';
 const STACK = 'Error: boom\n    at Object.<anonymous>';
 
 const FIXTURES = [USER_UUID, EMAIL, IP, STACK, 'secret-invite'];
+// posthog-node 6 sends every analytics event to capture v1.
+const CAPTURE_PATH = '/i/v1/analytics/events';
 
 function startRuntime(
   transport: RecordingPosthogTransport,
@@ -92,9 +94,9 @@ describe('PosthogRuntime', () => {
 
     await batchRecorded;
     expect(fetchStarted).toBe(1);
-    expect(transport.calls.some((call) => call.url.includes('/batch'))).toBe(
-      true,
-    );
+    expect(
+      transport.calls.some((call) => call.url.includes(CAPTURE_PATH)),
+    ).toBe(true);
 
     release?.({ status: 1 });
     await runtime.flush();
@@ -117,6 +119,19 @@ describe('PosthogRuntime', () => {
     await expect(runtime.forget(HEX)).resolves.toBe(true);
   });
 
+  // Capture v1 answers per event, so a 2xx can still drop the sentinel (a
+  // quota, an invalid option); that must not read as delivered.
+  it('reports forget false when a 2xx capture answer drops the event', async () => {
+    const transport = new RecordingPosthogTransport(FIXTURES);
+    transport.setMode({ type: 'drop', details: 'quota_limited' });
+    const runtime = startRuntime(transport);
+
+    await expect(runtime.forget(HEX)).resolves.toBe(false);
+    expect(
+      transport.calls.some((call) => call.url.includes(CAPTURE_PATH)),
+    ).toBe(true);
+  });
+
   it('reports forget false after a persistent network error', async () => {
     const transport = new RecordingPosthogTransport(FIXTURES);
     transport.setMode({ type: 'network' });
@@ -136,7 +151,9 @@ describe('PosthogRuntime', () => {
     });
     await runtime.flush();
 
-    const batch = transport.calls.find((call) => call.url.includes('/batch'));
+    const batch = transport.calls.find((call) =>
+      call.url.includes(CAPTURE_PATH),
+    );
     expect(batch).toBeDefined();
     expect(batch?.decodedBody).not.toContain(USER_UUID);
     expect(batch?.decodedBody).not.toContain(EMAIL);
@@ -163,24 +180,28 @@ describe('PosthogRuntime', () => {
     });
     await runtime.flush();
 
-    const batch = transport.calls.find((call) => call.url.includes('/batch'));
-    const sent = (
+    const batch = transport.calls.find((call) =>
+      call.url.includes(CAPTURE_PATH),
+    );
+    const events = (
       JSON.parse(batch!.decodedBody) as {
-        batch: { properties: Record<string, unknown> }[];
+        batch: {
+          properties: Record<string, unknown>;
+          options?: Record<string, unknown>;
+        }[];
       }
-    ).batch.map((event) => event.properties);
-    expect(sent).toHaveLength(2);
-    expect(sent[0]).toMatchObject({
+    ).batch;
+    expect(events).toHaveLength(2);
+    expect(events[0].properties).toMatchObject({
       result_count: 2,
       app: 'web',
       $groups: { chapter: chapterGroup },
     });
-    expect(sent[0]).not.toHaveProperty('$process_person_profile');
-    expect(sent[1]).toMatchObject({
-      app: 'web',
-      $process_person_profile: false,
-    });
-    expect(sent[1]).not.toHaveProperty('$groups');
+    expect(events[0].properties).not.toHaveProperty('$process_person_profile');
+    expect(events[0].options?.process_person_profile).not.toBe(false);
+    expect(events[1].properties).toMatchObject({ app: 'web' });
+    expect(events[1].options).toMatchObject({ process_person_profile: false });
+    expect(events[1].properties).not.toHaveProperty('$groups');
   });
 
   it('allowlists sentry-error-correlated properties and drops the rest', async () => {
@@ -202,16 +223,30 @@ describe('PosthogRuntime', () => {
     });
     await runtime.flush();
 
-    const batch = transport.calls.find((call) => call.url.includes('/batch'));
+    const batch = transport.calls.find((call) =>
+      call.url.includes(CAPTURE_PATH),
+    );
     expect(batch?.decodedBody).toContain(SENTRY_ERROR_CORRELATED_EVENT);
     expect(batch?.decodedBody).toContain('evt_1');
     expect(batch?.decodedBody).not.toContain('database exploded');
     expect(batch?.decodedBody).not.toContain(STACK);
     expect(batch?.decodedBody).not.toContain('secret-invite');
     expect(batch?.decodedBody).not.toContain('password');
+    // posthog-node 6 sets `$geoip_disable` before beforeSend, so the
+    // allowlist must keep it, and the rebuilt message must keep `options`.
+    const [event] = (
+      JSON.parse(batch!.decodedBody) as {
+        batch: {
+          properties: Record<string, unknown>;
+          options?: Record<string, unknown>;
+        }[];
+      }
+    ).batch;
+    expect(event.properties.$geoip_disable).toBe(true);
+    expect(event.options).toMatchObject({ process_person_profile: false });
   });
 
-  it('exports sanitized logs independently of /batch/ and without raw ids', async () => {
+  it('exports sanitized logs independently of capture and without raw ids', async () => {
     const transport = new RecordingPosthogTransport(FIXTURES);
     const runtime = startRuntime(transport);
 

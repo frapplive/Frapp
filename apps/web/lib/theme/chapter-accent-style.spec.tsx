@@ -3,8 +3,9 @@ import { join } from "node:path";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
-  deriveSignetPalette,
-  signetAccentSemanticVars,
+  deriveChapterPalette,
+  legacyAccentSemanticVars,
+  withLegacyPaletteKeys,
 } from "@repo/chapter-theme";
 
 import {
@@ -17,8 +18,8 @@ import { ChapterAccentStyle } from "./chapter-accent-style";
 
 const CHAPTER = "22222222-2222-4222-8222-222222222222";
 const MEMBER = "11111111-1111-4111-8111-111111111111";
-const TOKENS = signetAccentSemanticVars(
-  deriveSignetPalette("#3E7BFA").palette,
+const TOKENS = legacyAccentSemanticVars(
+  withLegacyPaletteKeys(deriveChapterPalette("#3E7BFA").palette),
 ) as Record<AccentTokenName, string>;
 
 describe("ChapterAccentStyle", () => {

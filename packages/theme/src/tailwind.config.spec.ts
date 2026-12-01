@@ -3,8 +3,9 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  deriveSignetPalette,
-  signetAccentSemanticVars,
+  deriveChapterPalette,
+  legacyAccentSemanticVars,
+  withLegacyPaletteKeys,
 } from "@repo/chapter-theme";
 import { describe, expect, it } from "vitest";
 
@@ -274,8 +275,8 @@ describe("the tokens chapter branding rewrites accept the accent engine's hex", 
    * Re-pointed from the legacy `derivePalette` at the #920 slice-9 cutover. The
    * comment here used to say to delete this describe along with that engine, on
    * the assumption the overlap would empty out. It did not empty — it moved:
-   * `deriveSignetPalette` persists hex exactly as its predecessor did, and
-   * `signetAccentSemanticVars` lands it on `--primary` and `--ring`, which the
+   * `deriveChapterPalette` persists hex exactly as its predecessor did, and
+   * `legacyAccentSemanticVars` lands it on `--primary` and `--ring`, which the
    * preset reads. #1143's defect is reachable through the new path, so the
    * guard survives its subject.
    *
@@ -283,7 +284,9 @@ describe("the tokens chapter branding rewrites accept the accent engine's hex", 
    * import `@repo/theme`.
    */
   const chapterTokens = Object.keys(
-    signetAccentSemanticVars(deriveSignetPalette("#C9A56F").palette),
+    legacyAccentSemanticVars(
+      withLegacyPaletteKeys(deriveChapterPalette("#C9A56F").palette),
+    ),
   );
   const readByPreset = chapterTokens.filter((token) =>
     references.some((r) => r.token === token),

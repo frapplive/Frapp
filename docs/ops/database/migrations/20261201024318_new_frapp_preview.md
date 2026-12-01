@@ -15,7 +15,7 @@ Adds `new_frapp_preview`, the allowlist and per-account switch for previewing th
 
 ## Rollback
 
-Revert the API first (it reads the table on every `GET /v1/users/me/new-frapp`, which answers 500 without it), then drop the table with a forward migration ([playbook](../../db-rollback-playbook.md#3-undo-one-migration)). It holds only who may preview and whether their switch is on, which the allowlist insert recreates.
+Revert the API first (it reads the table on every `GET /v1/users/me/new-frapp`, which answers 500 without it), then drop the trigger, the function and the table, in that order, with a forward migration ([playbook](../../db-rollback-playbook.md#3-undo-one-migration)). The order matters: the trigger sits on `public.users` and its function deletes from the table, so dropping only the table succeeds and then every account deletion fails (`anonymize_user` sets `deleted_at`, the trigger fires, and the table is gone). The cutover's sweep uses the same three statements ([`spec/ui/cutover.md` § Dropping the table](../../../../spec/ui/cutover.md#dropping-the-table)). The table holds only who may preview and whether their switch is on, which the allowlist insert recreates.
 
 ```sql
 drop trigger if exists users_drop_new_frapp_preview on public.users;

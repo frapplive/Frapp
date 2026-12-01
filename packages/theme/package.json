@@ -5,6 +5,8 @@
   "private": true,
   "exports": {
     "./tailwind": "./src/tailwind.config.ts",
+    "./tokens": "./src/tokens.ts",
+    "./frapp.css": "./src/frapp.css",
     "./signet.css": "./src/signet.css",
     "./signet": "./src/signet.ts",
     "./glass": "./src/glass.ts",
@@ -19,7 +21,8 @@
     "lint": "eslint . --max-warnings 0",
     "check-types": "tsc --noEmit",
     "test": "vitest run",
-    "test:cov": "vitest run --coverage"
+    "test:cov": "vitest run --coverage",
+    "tokens:write": "UPDATE_FRAPP_CSS=1 vitest run src/tokens.spec.ts"
   },
   "dependencies": {
     "@repo/color": "*"
@@ -29,7 +32,7 @@
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
     "@tailwindcss/postcss": "^4.3.5",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "postcss": "^8.5.32",
     "tailwindcss": "^4.3.3",
     "typescript": "npm:@typescript/typescript6@6.0.2",

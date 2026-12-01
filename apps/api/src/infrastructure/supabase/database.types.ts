@@ -1751,7 +1751,7 @@ export interface Database {
         }[];
       };
       /**
-       * `20261201175116` (#6438). Turns a channel's "Keep a photo album" on
+       * `20261201193755` (#6438). Turns a channel's "Keep a photo album" on
        * (reusing or making its album, then adding the channel's photos once)
        * or off; returns the album's id, or null turning off a channel with
        * none. Raises 42501 for a channel not open to the whole chapter.

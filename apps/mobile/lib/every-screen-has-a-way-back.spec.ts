@@ -63,3 +63,61 @@ describe("every pushed phone screen has a way back", () => {
     expect(drawn).toBe(true);
   });
 });
+
+/**
+ * The new tree's routes (`app/(app)/(frapp)`, the UI cutover) are not walked
+ * above: that walk reads one folder, and looks for the current app's back
+ * row and close button, which a new screen can't import
+ * (`spec/ui/cutover.md` § The fence). The new tree has no back control of its
+ * own until Stage 1 builds its components. Until the walk can look for that
+ * one, a new route is named here with what its stage owes this rule, or
+ * fails.
+ */
+const NEW_TREE = path.join(APP, "(frapp)");
+
+const NEW_TREE_OWES: Readonly<Record<string, string>> = {
+  "x/messages":
+    "Stage 0's empty pane, and a tab of the new shell: nothing is under it " +
+    "to go back to. Its header's Current Frapp leaves the preview. Stage 2, " +
+    "which builds Messages, removes this line; the first pushed screen in " +
+    "the new tree teaches this walk the new back row instead of joining it.",
+  "x/glass-test":
+    "The glass test (#3545): a temporary screen with its own Back in its " +
+    "glass header. Deleted once #3545 has its answer, and this line with it.",
+};
+
+/** Each route file under the new tree, as its path without the extension. */
+function newTreeRoutes(dir: string = NEW_TREE, prefix = ""): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isDirectory()) {
+      return newTreeRoutes(
+        path.join(dir, entry.name),
+        `${prefix}${entry.name}/`,
+      );
+    }
+    return entry.name.endsWith(".tsx") && !entry.name.startsWith("_")
+      ? [`${prefix}${entry.name.replace(/\.tsx$/, "")}`]
+      : [];
+  });
+}
+
+const NEW_TREE_ROUTES = newTreeRoutes();
+
+describe("every new-tree phone screen is walked, or named with what it owes", () => {
+  it("finds the new tree's routes", () => {
+    expect(NEW_TREE_ROUTES.length).toBeGreaterThan(0);
+  });
+
+  it.each(NEW_TREE_ROUTES)("%s is named with what its stage owes", (route) => {
+    expect(
+      NEW_TREE_OWES[route],
+      `${route} is a new-tree route this walk can't check yet. Teach the ` +
+        "walk the new tree's back control, or name the route in " +
+        "NEW_TREE_OWES with what its stage must add.",
+    ).toBeTruthy();
+  });
+
+  it.each(Object.keys(NEW_TREE_OWES))("%s is still a route", (route) => {
+    expect(NEW_TREE_ROUTES).toContain(route);
+  });
+});

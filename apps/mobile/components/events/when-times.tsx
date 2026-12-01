@@ -472,7 +472,8 @@ export function WhenRow({
   onChange,
   platform = Platform.OS,
 }: {
-  label: "Starts" | "Ends";
+  /** "Starts", "Ends", or a list's own ("Time 2", New Find a time). */
+  label: string;
   value: Date;
   now: Date;
   minimumDate: Date;

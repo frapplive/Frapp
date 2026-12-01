@@ -20,6 +20,10 @@ import {
   signupClaimSlotIds,
 } from '#domain/utils/signup-card-rules';
 import { isCardClosed } from '#domain/utils/card-closing';
+import {
+  AVAILABILITY_ACTION_TYPE,
+  normalizeAvailabilityAnswers,
+} from '#domain/utils/find-time-card-rules';
 import { isReactionActionType } from '#domain/utils/message-action-types';
 import {
   CHAT_MESSAGE_ACTION_REPOSITORY,
@@ -81,9 +85,12 @@ function assertCardPollVoteAllowed(
 /** The refusal of a claim on a closed sign-up card (#3926 step 2). */
 const SIGNUPS_CLOSED = 'Sign-ups are closed';
 
+/** The refusal of an answer on a closed or scheduled Find a time card (#6335). */
+const FIND_TIME_CLOSED = 'Find a time is closed';
+
 /**
- * The channel operation a card action is checked as (#4695). A poll vote and
- * a sign-up claim are `'answer'`, as a form's answers are: refused in an
+ * The channel operation a card action is checked as (#4695). A poll vote, a
+ * sign-up claim and Find a time's answers (#6335) are `'answer'`, as a form's answers are: refused in an
  * archived channel and in the audit log, where the card can't be closed
  * either, but open to every reader, as the cards on web and the phone offer
  * them. A vote is not `'vote'`, which would also apply who can post and so
@@ -94,7 +101,8 @@ const SIGNUPS_CLOSED = 'Sign-ups are closed';
 function cardActionOperation(actionType: string): 'answer' | 'react' | 'read' {
   if (
     actionType === CARD_VOTE_ACTION_TYPE ||
-    actionType === SIGNUP_ACTION_TYPE
+    actionType === SIGNUP_ACTION_TYPE ||
+    actionType === AVAILABILITY_ACTION_TYPE
   ) {
     return 'answer';
   }
@@ -191,6 +199,10 @@ export class ChatReactionService {
    *   malformed list or an unknown slot, 409 on a full slot. A headcount
    *   (step 2) takes at most one slot and an optional `payload.note`, and a
    *   closed card refuses every claim with a 400.
+   * - Find a time answers (#6335): `action_type === "availability"` takes
+   *   `payload.answers`, the member's whole map of time to yes, maybe or no,
+   *   and changes in place as a vote does. 400 on a message that isn't a Find
+   *   a time card, an unknown time or answer, or a closed card.
    */
   async recordMessageAction(
     messageId: string,
@@ -224,6 +236,8 @@ export class ChatReactionService {
       ? {}
       : (input.payload ?? {});
     const isVote = input.action_type === CARD_VOTE_ACTION_TYPE;
+    const isAvailability = input.action_type === AVAILABILITY_ACTION_TYPE;
+    let stored = payload;
 
     // A claim on a sign-up card (#3926) has its own write: the slot limits are
     // checked against everyone else's claims under a lock on the card, which
@@ -249,24 +263,50 @@ export class ChatReactionService {
       assertCardPollVoteAllowed(message.payload, payload);
     }
 
+    // A member's answers on a Find a time card (#6335), stored rebuilt from
+    // the known times. The card is the Events module's (it ends in an event),
+    // so it is frozen with that module as a poll is with Polls.
+    if (isAvailability) {
+      if (message.kind !== 'find_time') {
+        throw new BadRequestException('Message is not a Find a time card');
+      }
+      assertModuleEnabled(enabledModules, 'events');
+      if (isCardClosed(message.payload)) {
+        throw new BadRequestException(FIND_TIME_CLOSED);
+      }
+      const checked = normalizeAvailabilityAnswers(message.payload, payload);
+      if ('error' in checked) throw new BadRequestException(checked.error);
+      stored = { answers: checked.answers };
+    }
+
     try {
       const action = await this.actionRepo.create({
         message_id: messageId,
         user_id: userId,
         action_type: input.action_type,
-        payload,
+        payload: stored,
       });
       return { action, deduplicated: false };
     } catch (error) {
       if (!(error instanceof ChatMessageActionDuplicateError)) throw error;
 
-      if (isVote) {
-        const updated = await this.actionRepo.updateForVote(
-          messageId,
-          userId,
-          input.action_type,
-          payload,
-        );
+      if (isVote || isAvailability) {
+        // Find a time lists members in the order they first answered, so
+        // its change keeps the row's `created_at`; a vote change bumps it.
+        const updated = isAvailability
+          ? await this.actionRepo.updateForVote(
+              messageId,
+              userId,
+              input.action_type,
+              stored,
+              true,
+            )
+          : await this.actionRepo.updateForVote(
+              messageId,
+              userId,
+              input.action_type,
+              stored,
+            );
         if (!updated) throw error;
         return { action: updated, deduplicated: false, updated: true };
       }

@@ -27,6 +27,8 @@ import {
   TASK_PROOF_KINDS,
   TASK_SUGGESTION_AUDIENCES,
   TASK_TITLE_MAX_LENGTH,
+  AI_SUGGESTION_DISMISS_REASONS,
+  type AiSuggestionDismissReasonCode,
   NEXT_AGENDA_OUTCOMES,
   type NextAgendaOutcomeKind,
   type TaskProofKind,
@@ -327,23 +329,54 @@ export class NewEventSuggestionAcceptDto {
   point_value?: number;
 }
 
-/** Why a suggestion was dismissed, for the analytics event only. Never stored. */
-const AI_SUGGESTION_DISMISS_REASONS = ['already_doing'] as const;
-export type AiSuggestionDismissReason =
-  (typeof AI_SUGGESTION_DISMISS_REASONS)[number];
+export type AiSuggestionDismissReason = AiSuggestionDismissReasonCode;
 
 export class DismissAiSuggestionDto {
   @ApiPropertyOptional({
     enum: AI_SUGGESTION_DISMISS_REASONS,
     description:
-      '`already_doing`: the chapter is already doing what was suggested. Left out for a plain dismissal.',
+      'Why, when the member said: `already_doing` (the chapter already does what was suggested), `not_a_task`, `already_done`, `wrong_details` (wrong person, day or words) or `other`. Kept as a code in the change log (2026-12-01). Left out for a plain dismissal.',
   })
   @IsOptional()
   @IsIn(AI_SUGGESTION_DISMISS_REASONS)
   reason?: AiSuggestionDismissReason;
 }
 
+/**
+ * What the card filled in where the suggestion said nothing (2026-12-01),
+ * so the change log compares what the officer saved with what they were
+ * shown. Never changes what the accept makes: that is the edits alone.
+ */
+export class AiSuggestionGuessDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'The member the card suggested where the suggestion named nobody.',
+  })
+  @IsOptional()
+  @IsUUID()
+  assignee_id?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'The due day (YYYY-MM-DD) the card suggested where the suggestion named none.',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  due_date?: string;
+}
+
 export class AcceptAiSuggestionDto {
+  @ApiPropertyOptional({
+    type: AiSuggestionGuessDto,
+    description:
+      'What the card guessed where the suggestion said nothing, for the change log only (2026-12-01).',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AiSuggestionGuessDto)
+  guessed?: AiSuggestionGuessDto;
+
   @ApiPropertyOptional({
     type: TaskSuggestionEditsDto,
     description: 'Changes to a suggested task, for edit-then-accept.',
@@ -390,6 +423,14 @@ export class AiSuggestionDecideItemDto extends AcceptAiSuggestionDto {
   @ApiProperty({ enum: ['accept', 'dismiss'] })
   @IsIn(['accept', 'dismiss'])
   action: 'accept' | 'dismiss';
+
+  @ApiPropertyOptional({
+    enum: AI_SUGGESTION_DISMISS_REASONS,
+    description: 'With `dismiss`: why, as `POST …/dismiss` takes it.',
+  })
+  @IsOptional()
+  @IsIn(AI_SUGGESTION_DISMISS_REASONS)
+  reason?: AiSuggestionDismissReason;
 }
 
 export class DecideAiSuggestionsDto {

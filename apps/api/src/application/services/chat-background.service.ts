@@ -60,8 +60,8 @@ export interface ResolvedChatBackground {
    * Whether the Holiday season (#6149) may swap this background: the
    * chapter's switch on a chapter-default read, and always false for a
    * channel's own choice or a DM, which the season never touches. The
-   * clients swap a Plain chapter default for Holiday from Dec 1 to 26 by the
-   * viewer's own date (`withHolidaySeason` in `@repo/validation`); the API
+   * clients swap a Plain chapter default for Holiday from Dec 1 to 26, and on
+   * Hanukkah's dates (#6521), by the viewer's own date (`withHolidaySeason` in `@repo/validation`); the API
    * never swaps it.
    */
   holiday_season: boolean;

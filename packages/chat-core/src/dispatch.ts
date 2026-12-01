@@ -23,6 +23,7 @@ import {
   type SlashCommand,
 } from "./integrations";
 import { buildPollMessage, type PollPayload } from "./polls";
+import type { FindTimePayload } from "./find-times";
 import {
   sendMessage,
   insertLocalPlaceholder,
@@ -245,18 +246,38 @@ export function postPoll(
   );
 }
 
+/**
+ * Post a Find a time card (#6335) from its form, through the outbox as a poll
+ * is, so it queues offline and the form keeps its draft until it's posted.
+ * The outcomes are {@link postPoll}'s.
+ */
+export function postFindTime(
+  ctx: ChatActionContext,
+  channelId: string,
+  card: { content: string; payload: FindTimePayload },
+): Promise<PostFormCardResult> {
+  return postFormCard(
+    ctx,
+    channelId,
+    "find_time",
+    card,
+    "Couldn't post Find a time. Try again.",
+  );
+}
+
 type PostFormCardResult =
   | { ok: true; warning?: string }
   | { ok: false; error: string; cause?: unknown };
 
 /**
- * The one way a + form posts a card that queues like a message: a poll.
+ * The one way a + form posts a card that queues like a message: a poll or a
+ * Find a time.
  * Never rejects; the outcomes are `postPoll`'s.
  */
 async function postFormCard(
   ctx: ChatActionContext,
   channelId: string,
-  kind: "poll",
+  kind: "poll" | "find_time",
   card: { content: string; payload: object },
   failureCopy: string,
 ): Promise<PostFormCardResult> {

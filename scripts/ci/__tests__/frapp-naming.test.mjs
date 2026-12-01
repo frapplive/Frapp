@@ -29,10 +29,10 @@
 //
 // WHAT IS NOT COPY. Identifiers stay until the internals series after the
 // beta: the `--signet-*` tokens and role names, `SignetMark`, `SignetCrest`,
-// `SignetTokens`, `SIGNET_ENGINE_VERSION`, `@repo/theme/signet`,
-// `signet-emblem-B.png`. The palette engine's server log lines name the
-// design system's accent ("Signet accent contrast below AA"), the one phrase
-// the API walk lets through. The binary's permanent identifiers are
+// `SignetTokens`, `@repo/theme/signet`, `signet-emblem-B.png`. The accent
+// engine left that list on 2026-12-01 (#6444): its exports say "chapter
+// palette", its server log lines say "Chapter accent", and the API walk lets
+// no phrase through any more. The binary's permanent identifiers are
 // mobile-permanent-identifiers'; which permission prompts exist is
 // scripts/check-mobile-native-declarations.mjs'.
 //
@@ -143,9 +143,6 @@ function files(name) {
 // COPY_WALKS. `reach` names files each walk must keep, so a root can't be
 // dropped or narrowed without failing.
 
-/** Where a design-system "Signet" starts in the API: the palette engine's accent log lines. */
-export const API_DESIGN_SYSTEM_PHRASE = /^Signet accent (?:contrast|fill)\b/;
-
 export const COPY_WALKS = [
   {
     surface: "mobile",
@@ -159,11 +156,9 @@ export const COPY_WALKS = [
     walk: "api",
     extra: ["apps/api/openapi.json"],
     bans: [SIGNET, SIGNET_DOWNLOAD_NAME],
-    allow: API_DESIGN_SYSTEM_PHRASE,
     reach: ["apps/api/src/main.ts", "apps/api/src/application/services/report-export.service.ts"],
   },
   {
-    // Unlike the API, the dashboard ships no design-system phrase.
     surface: "web",
     walk: "web",
     bans: [SIGNET, SIGNET_DOWNLOAD_NAME],
@@ -198,11 +193,7 @@ export const COPY_WALKS = [
 
 /** `file:line` for each banned copy match in `files` under one COPY_WALKS row. */
 export function copyProblems(row, list) {
-  return row.bans.flatMap((ban) =>
-    copyMatches(list, ban)
-      .filter(({ text, match }) => !row.allow?.test(text.slice(match.index)))
-      .map(({ rel, line }) => `${rel}:${line}`),
-  );
+  return row.bans.flatMap((ban) => copyMatches(list, ban).map(({ rel, line }) => `${rel}:${line}`));
 }
 
 function copyWalkFiles(row) {
@@ -958,24 +949,24 @@ test("the table keeps its floors and roots", () => {
 // or narrowed; the line rule itself is ./helpers/copy-lines.mjs's, tested in
 // copy-lines.test.mjs.
 
-test("the API lets the design-system accent phrase through, and nothing after it", () => {
+test("the API walk lets no Signet phrase through, the palette log lines included", () => {
+  // Until #6444 the palette engine's two log lines ("Signet accent contrast
+  // below AA", "Signet accent fill below 3:1") were let through by pattern.
+  // They say "Chapter accent" now, so the old wording fails like any other.
   const api = COPY_WALKS.find((row) => row.surface === "api");
   const rel = "apps/api/src/application/services/chapter-palette.ts";
-  const allowed = [
+  const reported = [
     "logger.warn(`Signet accent contrast below AA ${where}`);",
     "logger.warn(`Signet accent fill below 3:1 ${where}`);",
-  ];
-  assert.deepEqual(copyProblems(api, [{ rel, source: allowed.join("\n") }]), []);
-  const reported = [
-    "const a = 'Signet accent';",
     "const b = 'Signet support will reply';",
     "description: 'Signet §8 contrast checks below AA for this save.',",
     "throw new Error('Signet could not read that Discord server.');",
   ];
-  assert.deepEqual(copyProblems(api, [{ rel, source: reported.join("\n") }]), [`${rel}:1`, `${rel}:2`, `${rel}:3`, `${rel}:4`]);
-  // The web walk has no such phrase.
-  const web = COPY_WALKS.find((row) => row.surface === "web");
-  assert.deepEqual(copyProblems(web, [{ rel, source: allowed[0] }]), [`${rel}:1`]);
+  assert.deepEqual(
+    copyProblems(api, [{ rel, source: reported.join("\n") }]),
+    reported.map((_, index) => `${rel}:${index + 1}`),
+  );
+  assert.deepEqual(copyProblems(api, [{ rel, source: "logger.warn(`Chapter accent contrast below AA ${where}`);" }]), []);
 });
 
 test("a signet- download name fails every walk that bans it", () => {

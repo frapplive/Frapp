@@ -1,8 +1,8 @@
-> **TARGET STATE — partly shipped.** This document specifies the Signet design system the product is being built toward; the mobile app and the web dashboard shell implement it today, and the remaining web screen families land per the #920 slices. Sequencing is tracked in GitHub Issues — do not file spec-vs-implementation drift issues against it.
+> **LEGACY since 2026-12-01.** This folder specifies Signet, the legacy design system. In the app (web, phone, desktop) it binds legacy code only, which the UI cutover (epic [#6440](https://github.com/frapplive/Frapp/issues/6440)) freezes to bug fixes and then deletes; nothing new in the app is designed from it. The new look is the picked boards in [`../reference/`](../reference/MANIFEST.md), which rank first ([`../README.md` § Precedence](../README.md#precedence)), and the cutover's Stage 1 rewrites this folder for the new design system. The marketing site is outside the cutover: it still ships on these tokens and keeps its own boards ([`../landing/README.md`](../landing/README.md)). Until 2026-12-01 this banner called Signet the target state the product was being built toward.
 
 # Signet design system
 
-> The rules shared by every Signet surface: direction, guardrails, component ownership, state completeness, entitlement gating, accessibility, motion, and the quality gate. Token values live in the sibling docs below; the committed HTML references are the visual truth.
+> The rules shared by every Signet surface: direction, guardrails, component ownership, state completeness, entitlement gating, accessibility, motion, and the quality gate. Token values live in the sibling docs below; the committed HTML references were the visual truth until #6441 deleted them on 2026-12-01.
 
 **Scope.** The *process* standards — component ownership (§3), state completeness (§4), entitlement gating (§5), accessibility (§6), motion discipline (§7), the quality gate (§8), and the behavioral bans in §2 — bind **every** UI surface, including [`../landing/README.md`](../landing/README.md). The *visual* specification — §1, the visual bans in §2, and the token docs below — binds **every** surface: mobile, the web dashboard ([`../web-dashboard/README.md`](../web-dashboard/README.md)) and, since the token cutover merged ([#2366](https://github.com/pdcarlson/Frapp/issues/2366)), the landing. The carve-out that used to sit here is gone, and [`foundations.md`](foundations.md) §1 owns the wording of where [#2364](https://github.com/pdcarlson/Frapp/issues/2364) has got to — restating it here is what let this sentence go stale once already.
 
@@ -21,7 +21,7 @@ Principles:
 5. **Chat is home.** The mobile app opens into chat; the global "Ask" entry is the signature AI affordance.
 6. **Every surface ships its states.** Skeleton, empty, and error are designed variants, not afterthoughts (§4).
 
-Visual truth and precedence (references beat docs, Canvas beats the system panels) are defined in [`../README.md`](../README.md).
+Precedence is defined in [`../README.md` § Precedence](../README.md#precedence): the picked boards in `../reference/` rank first, and this folder binds legacy code only. Until 2026-12-01 the rule was that the two boards in this folder's `reference/` beat these docs, and Canvas beat the system panels; both boards are deleted, and [`../README.md` § The cutover](../README.md#the-cutover) says how to read them as they were.
 
 ### The family
 
@@ -31,7 +31,8 @@ complete, so add the row in the same change that adds the file.
 | Doc | Owns |
 | --- | --- |
 | [`principles.md`](../../../.claude/skills/ui-development/principles.md) | Moved 2026-12-01 to the `ui-development` skill: Frapp's UI principles and the P1 to P8 yes/no checks every screen passes ([`principles.md`](principles.md) is a pointer) |
-| [`foundations.md`](foundations.md) | Neutral ladder, semantic colors, type scale, radius map, spacing grid |
+| [`tokens.md`](tokens.md) | The new UI tree's tokens (UI cutover, #6444): what each group is for, the rules, and where the reference boards were rounded. The values are in `packages/theme/src/tokens.ts` |
+| [`foundations.md`](foundations.md) | Legacy UI: neutral ladder, semantic colors, type scale, radius map, spacing grid |
 | [`components.md`](components.md) | Buttons, inputs, cards, badges, sheets, tabs, and their variants |
 | [`iconography.md`](iconography.md) | Duotone icon recipe, sizing, usage |
 | [`writing.md`](writing.md) | UX writing: microcopy, errors, empty states, tone |

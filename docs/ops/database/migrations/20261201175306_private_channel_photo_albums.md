@@ -25,7 +25,7 @@ Photos: a private channel's album, readable only by the channel's readers ([#643
 
 ## Rollback
 
-Revert only if the reads misbehave. **The API must not go back to a revision before this migration's while members-only albums exist.** Its routes by id don't check the reader (see Promoter notes). So handle those albums first, then restore the old reads with a forward migration. The step is deleting them, not unlinking them. An unlinked album (`channel_id` null) is chapter-wide under both the old reads and the new. Deleting their rows leaves their uploaded files in the `photos` bucket, so list them first if they should go too. Then drop the four-argument reads and re-run section 4 of `20261129223009_photo_albums.sql` and sections 2–3 of `20261201175116_channel_photo_albums.sql` ([playbook](../../db-rollback-playbook.md#decision-matrix)).
+Revert only if the reads misbehave. **The API must not go back to a revision before this migration's while members-only albums exist.** Its routes by id don't check the reader (see Promoter notes). So handle those albums first, then restore the old reads with a forward migration. The step is deleting them, not unlinking them. An unlinked album (`channel_id` null) is chapter-wide under both the old reads and the new. Deleting their rows leaves their uploaded files in the `photos` bucket, so list them first if they should go too. Then drop the four-argument reads and re-run section 4 of `20261129223009_photo_albums.sql` and sections 2–3 of `20261201193755_channel_photo_albums.sql` ([playbook](../../db-rollback-playbook.md#decision-matrix)).
 
 ```sql
 drop trigger if exists trg_chat_channels_hide_closed_album on public.chat_channels;

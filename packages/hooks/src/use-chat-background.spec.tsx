@@ -15,6 +15,7 @@ import {
   chatBackgroundKeys,
   useChapterChatBackground,
   useChatBackground,
+  useHanukkahCandles,
   useRequestChatBackgroundPhotoUrl,
   useSetChannelBackground,
   useSetChapterChatBackground,
@@ -331,6 +332,60 @@ describe("the Holiday season", () => {
       source: "channel",
     });
     await waitFor(() => expect(result.current.data?.background).toBe("plain"));
+  });
+
+  it("draws it as Hanukkah's blue and silver on Hanukkah's dates (#6521)", async () => {
+    const { result } = readOn("2026-12-10T12:00:00", plainDefault);
+    await waitFor(() => expect(result.current.data?.paint).toBe("hanukkah"));
+    expect(result.current.data?.background).toBe("holiday");
+  });
+
+  it("draws evergreen Holiday after Hanukkah (Dec 13 to 26)", async () => {
+    const { result } = readOn("2026-12-20T12:00:00", plainDefault);
+    await waitFor(() => expect(result.current.data?.paint).toBe("holiday"));
+  });
+
+  function candlesOn(date: string, holidaySeason: boolean) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(date));
+    const client = {
+      GET: vi.fn().mockResolvedValue(
+        ok({
+          background: "plain",
+          photo_url: null,
+          holiday_season: holidaySeason,
+        }),
+      ),
+    };
+    return renderHook(
+      () => ({
+        candles: useHanukkahCandles(),
+        loaded: useChapterChatBackground().isSuccess,
+      }),
+      { wrapper: wrapper(client) },
+    );
+  }
+
+  it("lights the menorah after names to the night, from the chapter's switch (#6521)", async () => {
+    const { result } = candlesOn("2026-12-06T20:00:00", true);
+    await waitFor(() => expect(result.current.candles).toBe(3));
+  });
+
+  it("puts out the menorah with the switch, and after Hanukkah", async () => {
+    const off = candlesOn("2026-12-06T20:00:00", false);
+    await waitFor(() => expect(off.result.current.loaded).toBe(true));
+    expect(off.result.current.candles).toBeNull();
+    const after = candlesOn("2026-12-20T12:00:00", true);
+    await waitFor(() => expect(after.result.current.loaded).toBe(true));
+    expect(after.result.current.candles).toBeNull();
+  });
+
+  it("draws Plain on Hanukkah where the chapter turned the season off", async () => {
+    const { result } = readOn("2026-12-10T12:00:00", {
+      ...plainDefault,
+      holiday_season: false,
+    });
+    await waitFor(() => expect(result.current.data?.paint).toBe("plain"));
   });
 
   function setup() {

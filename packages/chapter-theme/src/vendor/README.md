@@ -51,7 +51,7 @@ curl -sSL -o /tmp/gen.tsx \
 
 Diff it against everything below this file's header block. If it has changed,
 re-vendor, update the commit SHA and date above, and re-run the palette tests —
-[`../signet.spec.ts`](../signet.spec.ts) asserts contrast holds by construction,
+[`../engine.spec.ts`](../engine.spec.ts) asserts contrast holds by construction,
 which is exactly what a generator change could break.
 
 ### Lint and type rules

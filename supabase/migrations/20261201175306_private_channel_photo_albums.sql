@@ -1,7 +1,7 @@
 -- Photos: a private channel's album (#6438, decided in #6439 option A;
 -- spec/behavior/photos.md § A channel's album).
 --
--- 20261201175116 let an open channel keep a photo album. This lets any
+-- 20261201193755 let an open channel keep a photo album. This lets any
 -- channel a member reads keep one (open, limited to some roles, or private;
 -- never a DM, a group DM or the audit log), and makes the album's readers
 -- exactly the channel's readers:
@@ -265,7 +265,7 @@ begin
   end if;
 end $$;
 
--- As 20261201175116's, with the channel check widened as above. The API
+-- As 20261201193755's, with the channel check widened as above. The API
 -- checks `channels:manage`, that the officer reads the channel, and that it
 -- can keep an album before it calls; the rule is repeated here so a slip
 -- there can't link a DM or the audit log (it raises instead).
@@ -388,7 +388,7 @@ end $$;
 -- becomes of the album is Paul's call (#6508). The channel's own chat photos leave
 -- with their messages through the cascade, as before. An open channel's
 -- album is left to the foreign key and stays, unlinked and listed, as
--- 20261201175116 decided.
+-- 20261201193755 decided.
 
 create or replace function public.hide_closed_channel_photo_album()
 returns trigger

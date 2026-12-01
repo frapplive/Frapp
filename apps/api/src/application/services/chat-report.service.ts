@@ -1020,7 +1020,8 @@ export class ChatReportService {
  * A sign-up sheet card (`kind: 'signup'`, #3926) is read the same way: its
  * title on its own line if it differs from `content`, then its details and
  * each slot's name as `- ` lines. A form card (`kind: 'form'`, step 3) is
- * too: its description, then each question followed by its options.
+ * too: its description, then each question followed by its options. A Find
+ * a time card (`kind: 'find_time'`, #6335) keeps its title and details.
  *
  * Polls come in two shapes, and both are read: web's `/poll` and New poll
  * dialog and mobile's New poll sheet post `kind: 'poll'` with `payload.options: [{ id, label }]`
@@ -1130,6 +1131,9 @@ function pollText(
   // question and each option. Members' answers are private and never on the
   // card, so a report of the card carries none of them.
   if (message.kind === 'form') return formText(message.payload);
+  // Find a time (#6335): its title and details are member-written; its
+  // proposed times are instants the card draws, not text, so they stay out.
+  if (message.kind === 'find_time') return findTimeText(message.payload);
   let card: unknown;
   if (message.kind === 'poll') card = message.payload;
   else if (message.type === 'POLL') card = message.metadata;
@@ -1172,6 +1176,17 @@ function signupText(
     if (typeof label === 'string') labels.push(label);
   }
   return { question: typeof title === 'string' ? title : null, labels };
+}
+
+function findTimeText(
+  card: unknown,
+): { question: string | null; labels: string[] } | null {
+  if (!card || typeof card !== 'object') return null;
+  const { title, note } = card as { title?: unknown; note?: unknown };
+  return {
+    question: typeof title === 'string' ? title : null,
+    labels: typeof note === 'string' && note.trim() !== '' ? [note] : [],
+  };
 }
 
 function formText(

@@ -20,8 +20,8 @@ type FailedContrastCheck = { role: string; against: string; ratio: number };
 
 /**
  * Names the surface a server-reported §8 contrast failure was measured
- * against, for the fixed four checks `deriveSignetPalette` can return
- * (`packages/chapter-theme/src/signet.ts`). Falls back to the raw values for
+ * against, for the fixed four checks `deriveChapterPalette` can return
+ * (`packages/chapter-theme/src/engine.ts`). Falls back to the raw values for
  * a shape a future engine change adds — never hides a real failure behind an
  * unrecognized pair.
  */

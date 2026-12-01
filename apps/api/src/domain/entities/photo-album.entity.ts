@@ -1,7 +1,7 @@
 /**
  * Photos (#6263, `spec/behavior/photos.md`): chapter photo albums.
  * Migration `20261129223009_photo_albums.sql`; a channel's album,
- * `20261201175116` and `20261201175306` (#6438).
+ * `20261201193755` and `20261201175306` (#6438).
  */
 
 /**

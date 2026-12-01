@@ -52,6 +52,7 @@ import {
   CHAT_BACKGROUND_LABELS,
   CHAT_CATCH_UP_COPY,
   type ChatBackgroundKey,
+  type ChatBackgroundPaintKey,
 } from "@repo/validation";
 import { channelDensityDetail } from "@repo/chat-core/density";
 import {
@@ -198,7 +199,7 @@ type ChannelMenuProps = {
     /** The channel's own choice; null when it follows the chapter default. */
     value: ChatBackgroundKey | null;
     /** The chapter default, for the "Chapter default" swatch. */
-    inheritPreview?: ChatBackgroundKey;
+    inheritPreview?: ChatBackgroundPaintKey;
     letters: string;
     saving: boolean;
     error: string | null;

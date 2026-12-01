@@ -5,12 +5,23 @@ import { ChatBackground, paintStyle } from "./chat-background";
 
 const state = vi.hoisted(() => ({
   data: undefined as
-    | { background: string; source: string; photo_url: string | null }
+    | {
+        background: string;
+        source: string;
+        photo_url: string | null;
+        paint?: string;
+      }
     | undefined,
 }));
 
 vi.mock("@repo/hooks", () => ({
-  useChatBackground: () => ({ data: state.data }),
+  // The hook's `paint` is `background` unless Hanukkah applies (#6521).
+  useChatBackground: () => ({
+    data: state.data && {
+      ...state.data,
+      paint: state.data.paint ?? state.data.background,
+    },
+  }),
   useCurrentChapter: () => ({ data: { name: "Beta Theta Pi", branding: {} } }),
 }));
 vi.mock("@/lib/stores/chapter-store", () => ({
@@ -77,6 +88,20 @@ describe("ChatBackground (#3973)", () => {
     expect(decodeURIComponent(snow!.style.backgroundImage)).toContain(
       "<circle",
     );
+  });
+
+  it("draws chapter Holiday in Hanukkah's blue and silver, with the same falling snow (#6521)", () => {
+    state.data = {
+      background: "holiday",
+      source: "chapter",
+      photo_url: null,
+      paint: "hanukkah",
+    };
+    const { container } = render(<ChatBackground channelId="ch-1" />);
+    expect(layer(container)?.dataset.chatBackground).toBe("hanukkah");
+    expect(
+      container.querySelector("[data-chat-snowfall]")?.classList,
+    ).toContain("chat-snowfall");
   });
 
   it("keeps the snow, still, in a swatch's paint", () => {

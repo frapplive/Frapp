@@ -298,6 +298,9 @@ const HTTP_LEDGER: Record<string, Entry> = {
   // #3926: its creator's own sign-up card, or a `channels:manage` holder
   // closing anyone's, as Close poll is.
   ChatController_closeCard_v1: OFFICER_MODERATION,
+  // #6335: its organizer's own Find a time, or a `channels:manage` holder
+  // scheduling anyone's, as Close is; it returns the card it stamped.
+  ChatController_scheduleFindTime_v1: OFFICER_MODERATION,
   ChatFormController_getOwnResponse_v1: OWN_FORM_ANSWERS,
   ChatFormController_saveResponse_v1: OWN_FORM_ANSWERS,
   // #3926 step 4: every member's answers, for the form's creator only. A
