@@ -154,6 +154,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Grads can post in any channel whose settings let them, not only in their own channel and DMs.",
       "The Calendar marks an event that's on right now.",
       "Channel settings now say Open to everyone or Only chosen roles, and name who each channel reaches.",
+      "YouTube, Instagram and TikTok links in chat play right in the message: tap the video to start it.",
     ],
     web: [
       "Hover a chat message's time to see its full date and time.",
