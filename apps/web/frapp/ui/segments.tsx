@@ -4,6 +4,8 @@ import * as RadixTabs from "@radix-ui/react-tabs";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
+import { usePaneHeaderNarrow } from "./narrow";
+import { Picker } from "./picker";
 
 /**
  * The boards' segment (`.seg`), in its three jobs. One drawing: a rounded
@@ -158,7 +160,10 @@ function Segments<T extends string>({
 
 /**
  * A page's views, for the page header. A page with one view draws no switch:
- * pass one option, or none, and nothing renders.
+ * pass one option, or none, and nothing renders. In a header that has folded
+ * to its narrow form, three or more views fold to one picker that shows the
+ * current view, so the title keeps its room (rulebook § 2, 11-24); two views
+ * stay a switch.
  */
 export function ViewSwitch<T extends string>({
   views,
@@ -176,7 +181,23 @@ export function ViewSwitch<T extends string>({
   size?: SegmentSize;
   className?: string;
 }) {
+  const narrow = usePaneHeaderNarrow();
   if (views.length < 2) return null;
+  if (narrow && views.length > 2) {
+    return (
+      <Picker
+        label={label}
+        value={value}
+        onChange={onChange}
+        align="end"
+        options={views.map((view) => ({
+          value: view.value,
+          label:
+            view.count === undefined ? view.label : `${view.label} ${view.count}`,
+        }))}
+      />
+    );
+  }
   return (
     <Segments
       role="tablist"

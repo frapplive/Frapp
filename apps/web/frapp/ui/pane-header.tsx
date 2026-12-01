@@ -1,14 +1,7 @@
 "use client";
 
 import { ChevronLeft, ListFilter, Search, X } from "lucide-react";
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { size } from "@repo/theme/tokens";
 import {
   backLabel,
@@ -23,6 +16,7 @@ import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 import { IconButton } from "./icon-button";
 import { MoreMenu, type MenuEntry } from "./menu";
+import { PaneHeaderNarrowContext, usePaneHeaderNarrow } from "./narrow";
 import { Popover } from "./popover";
 
 /**
@@ -34,20 +28,14 @@ import { Popover } from "./popover";
  *
  * Every slot is optional, and what a member can't use isn't drawn. The title
  * keeps its room: as the pane narrows towards the width chat leaves it
- * (576), search folds to its symbol and Filter to its symbol, and the title
- * truncates before any control leaves the header (rulebook § 2, 11-24).
+ * (576), search folds to its symbol, Filter to its symbol, and a switch of
+ * three or more views to one picker, and only then does the title truncate
+ * (rulebook § 2, 11-24). No control ever leaves the header.
  *
  * A page under another shows where it came from: `back` draws the crumb in
  * place of the big title, and the page's own name is its content's first
  * line, drawn by the page (R3Task).
  */
-const PaneHeaderNarrowContext = createContext(false);
-
-/** Whether the header a control sits in has folded to its narrow form. */
-export function usePaneHeaderNarrow(): boolean {
-  return useContext(PaneHeaderNarrowContext);
-}
-
 /** Folds below this: the pane beside chat, and a little above it. */
 const FOLD_WIDTH = size.paneNarrow + size.row * 2;
 
@@ -160,7 +148,7 @@ export function PaneHeader({
             ) : (
               <h1
                 className={cn(
-                  "fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate",
+                  "fr:m-0 fr:min-w-16 fr:flex-1 fr:truncate",
                   compact ? "fr:text-title" : "fr:text-display",
                 )}
               >

@@ -1,7 +1,7 @@
 "use client";
 
 import * as RadixDialog from "@radix-ui/react-dialog";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { cn } from "./cn";
 import { useLayerHost } from "./layer-host";
 
@@ -46,12 +46,23 @@ export function Dialog({
   children?: ReactNode;
 }) {
   const host = useLayerHost();
+  // Opened by state, not by a Radix trigger, so Radix has nothing to give
+  // the focus back to: remember what had it, and return it on close.
+  const opener = useRef<HTMLElement | null>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal container={host}>
         <RadixDialog.Overlay className="fr:fixed fr:inset-0 fr:z-scrim fr:bg-scrim fr:backdrop-blur-scrim fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none" />
         <RadixDialog.Content
           aria-describedby={undefined}
+          onOpenAutoFocus={() => {
+            const active = document.activeElement;
+            opener.current = active instanceof HTMLElement ? active : null;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            opener.current?.focus();
+          }}
           className={cn(
             "fr:fixed fr:top-1/2 fr:left-1/2 fr:z-dialog fr:max-h-full fr:max-w-full fr:-translate-x-1/2 fr:-translate-y-1/2 fr:overflow-y-auto fr:rounded-pane fr:border fr:border-line-strong fr:bg-raised fr:px-6 fr:pt-5 fr:pb-4.5 fr:font-sans fr:text-body fr:text-text fr:shadow-dialog fr:outline-none fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none",
             DIALOG_SIZE_CLASSES[size],

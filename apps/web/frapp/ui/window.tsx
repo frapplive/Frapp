@@ -1,6 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "./cn";
+import { HoverWords } from "./hover-word";
 import { LayerHost } from "./layer-host";
+import { Toaster } from "./toast";
 import { Wash } from "./wash";
 
 /**
@@ -12,7 +14,8 @@ import { Wash } from "./wash";
  * It is also where the chapter's colour is set: `accent` takes the palette's
  * variables (`chapterAccentVars`), and every floating layer portals into the
  * layer host inside this element, so a menu or a dialog draws in the
- * chapter's colour too.
+ * chapter's colour too. The one toaster and the hover words' timing live
+ * here as well.
  */
 export function Window({
   accent,
@@ -33,7 +36,12 @@ export function Window({
       )}
     >
       <Wash />
-      <LayerHost>{children}</LayerHost>
+      <LayerHost>
+        <HoverWords>
+          {children}
+          <Toaster />
+        </HoverWords>
+      </LayerHost>
     </div>
   );
 }
