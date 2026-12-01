@@ -30,9 +30,10 @@ import { useActivityRereadOnTab } from "@/lib/activity/use-activity-reread";
 import { useServesChapterFeatures } from "@/lib/tenant-kind";
 import { TabLabel } from "@/components/tab-glyphs";
 import {
+  channelUnreadMarkSpoken,
   unreadConversationsSpoken,
-  useUnreadConversationCount,
-} from "@/lib/chat/unread-conversations";
+  useTabUnread,
+} from "@/lib/chat/tab-unread";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import {
   FLOATING_TAB_BAR,
@@ -43,6 +44,7 @@ import { GLASS_PRESSED, GLASS_SCRIM } from "@/lib/glass-paint";
 import { selectionHaptic } from "@/lib/haptics";
 import type { QuickActionKey } from "@/lib/quick-actions";
 import { typeRole, useFrappTheme } from "@/lib/theme";
+import { createUnreadDotStyles } from "@/components/unread-dot";
 
 /**
  * The four tabs, in order (`spec/ui/mobile/navigation.md` § Tab bar): Chat,
@@ -96,9 +98,15 @@ export function GlassTabBar({
   });
   // Messages' tab carries the count of conversations with anything unread,
   // which Chat home's Messages door carried until the tab replaced it (#5310).
-  const unreadConversations = useUnreadConversationCount();
+  // Chat's tab carries a dot when a channel's row draws unread, and the count
+  // of mentions in mention red instead (#6469). Both marks are one pass over
+  // the counts the rows draw (`lib/chat/tab-unread.ts`).
+  const { conversations: unreadConversations, channels: channelMark } =
+    useTabUnread();
   const unreadConversationsLabel =
     unreadConversationsSpoken(unreadConversations);
+  const channelMarkLabel = channelUnreadMarkSpoken(channelMark);
+  const dotStyles = createUnreadDotStyles(tokens);
   const reduceMotion = useReducedMotion();
   const { shown, available, save, ready } = useQuickActions();
   // The status a member picked (#3845) shows on the You tab's avatar, so the
@@ -113,8 +121,7 @@ export function GlassTabBar({
   const focusedRoute = state.routes[state.index];
   useActivityRereadOnTab(focusedRoute.key, focusedRoute.name === "activity");
 
-  const unreadConversationsBadge =
-    unreadConversations > 99 ? "99+" : String(unreadConversations);
+  const unreadConversationsBadge = capCount(unreadConversations);
 
   // Open on the tab it was opened from: moving to another tab closes it. The
   // close is kept, so coming back to the tab doesn't open it again (state
@@ -288,13 +295,15 @@ export function GlassTabBar({
                 accessibilityRole="tab"
                 accessibilityState={{ selected: focused }}
                 accessibilityLabel={
-                  name === "activity" && needsYou
-                    ? `${label}, ${needsYou.spoken}`
-                    : name === "messages" && unreadConversationsLabel
-                      ? `${label}, ${unreadConversationsLabel}`
-                      : name === "you" && youStatus
-                        ? `${label}, ${youStatus}`
-                        : label
+                  name === "index" && channelMarkLabel
+                    ? `${label}, ${channelMarkLabel}`
+                    : name === "activity" && needsYou
+                      ? `${label}, ${needsYou.spoken}`
+                      : name === "messages" && unreadConversationsLabel
+                        ? `${label}, ${unreadConversationsLabel}`
+                        : name === "you" && youStatus
+                          ? `${label}, ${youStatus}`
+                          : label
                 }
                 testID={`tab-${route.name}`}
                 onPress={() => {
@@ -320,6 +329,36 @@ export function GlassTabBar({
                         (iconography.md §1 rule 2). */}
                 {focused ? <View style={styles.activeCapsule} /> : null}
                 {options.tabBarIcon?.({ focused, color, size: 24 })}
+                {name === "index" && channelMark?.kind === "mentions" ? (
+                  // Mention red, as Messages' count is: a mention addresses
+                  // the member (foundations.md §5).
+                  <View
+                    testID="tab-chat-badge"
+                    pointerEvents="none"
+                    style={[
+                      styles.badge,
+                      { backgroundColor: tokens.color.semantic.mention },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.badgeText,
+                        { color: tokens.color.semantic.mentionForeground },
+                      ]}
+                    >
+                      {capCount(channelMark.count)}
+                    </Text>
+                  </View>
+                ) : null}
+                {name === "index" && channelMark?.kind === "unread" ? (
+                  // Plain unread is the rows' neutral dot, no number, as
+                  // Slack's Home and Discord's server icon mark it.
+                  <View
+                    testID="tab-chat-dot"
+                    pointerEvents="none"
+                    style={[dotStyles.dot, styles.dot]}
+                  />
+                ) : null}
                 {name === "activity" && needsYou ? (
                   // A count is not direct address, so it is house gold, never
                   // the accent or mention red (components.md § App bar chips),
@@ -425,6 +464,11 @@ export function GlassTabBar({
   );
 }
 
+/** A badge's count, stopping at 99+ (P5). */
+function capCount(count: number): string {
+  return count > 99 ? "99+" : String(count);
+}
+
 /** The panel's entrance: from a third of its size at the +, to full. */
 function growFromPlus() {
   "worklet";
@@ -480,6 +524,13 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",
+  },
+  // The unread dot sits where a badge's leading edge would, beside the glyph.
+  dot: {
+    position: "absolute",
+    top: 6,
+    left: "50%",
+    marginLeft: 8,
   },
   badgeText: {
     ...typeRole({ size: 11, weight: 700 }),
