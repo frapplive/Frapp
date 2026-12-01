@@ -221,3 +221,4 @@ A change that can show where it happened shows there, not in a toast (P4.7).
 ## Not built yet
 
 A switch, a checkbox and a radio are drawn on the boards and belong to the first screen family that needs one.
+The components only the phone has (its tab bar, its action bar, its sheet and its screen header) are added here with [#6446](https://github.com/frapplive/Frapp/issues/6446), under the names it gives them.
