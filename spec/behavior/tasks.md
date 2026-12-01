@@ -254,7 +254,25 @@ On mobile's task board only the row's checkbox changes a task; a tap elsewhere o
 - The task's creator is notified when the task is marked COMPLETED (unless they are the one who marked it, or have since left the chapter) — the same creator-not-fan-out rule as the OVERDUE notification above.
 - For a task due on a day, the two due-date reminders above are sent by a daily scheduled sweep, in the assignee's own morning ([`notifications.md` § Daily Task and Invoice Reminders](notifications.md#daily-task-and-invoice-reminders)), each at most once per task: delivery is recorded in `scheduled_notification_dispatches`, so re-running a sweep, or running it on several API instances, cannot duplicate a reminder. A task that went overdue more than 7 days ago is not retro-notified.
 - Assignee is notified when completion is confirmed (and points are awarded).
+- Assignee is notified when a member reminds them by mentioning the task in chat (§ Reminders from chat).
 - A request for more time an officer has to decide reaches the task's creator and the officers in the group it is from, and the member hears the answer (§ Asking for more time). One approved at once sends no push.
+
+## Reminders from chat
+
+(#6485, asked by Winston 2026-12-01; the mention itself is [`chat/README.md` § Mentioning a task](chat/README.md#mentioning-a-task).)
+
+- **A mention reminds.** A member's own text message that mentions a task pushes and notifies its assignee: "Winston reminded you" over the task's title, opening the message (its thread, for a thread reply). It goes out after the message commits, from the send itself (`TaskMentionService.remindFrom`), so a retried send never reminds twice, and a server post or a card never reminds. A scheduled message reminds when it posts. An edit that adds a mention doesn't remind, as an edit doesn't notify a new `@`.
+- **At most one counted reminder per task per sender per hour** (`TASK_REMINDER_WINDOW_SECONDS`). A further mention inside the hour still draws the chip, but pings and counts nothing. The database holds the limit (`record_task_reminder` takes a lock per task and sender), so two sends at once can't both count.
+- **No ping and no count when:**
+  - the sender can't read the task (§ Visibility): pasting a task's link doesn't let a member ping someone about a task they can't see;
+  - the sender is the assignee;
+  - the task is done or confirmed;
+  - the assignee can't read the channel (the chip still shows, to whoever may see it);
+  - the assignee has blocked the sender ([`chat/README.md` § Report and block](chat/README.md#report-and-block)).
+  A task up for grabs is an open posting, not a task, until someone claims it (§ Up for grabs), so the search never offers one and nothing is unassigned.
+- **A task for everyone** (§ Tasks for everyone): a mention targets the one copy picked, and reminds that copy's member. The search lists each copy a member can see (an officer sees every copy, each with its member), so reminding a group means mentioning each copy. Reminding every copy-holder not yet done from one mention would ping a whole chapter from one tap.
+- **Its push is a Tasks push**: the member's Tasks switch in Settings → Notifications governs it, as their other task pushes are (there is no switch for being mentioned; a chat `@` rides the chat push, which has none). It is sent whatever the channel's notification level, as a mention is, and follows quiet hours like any NORMAL push. The member may also get the message's own chat push when the channel is at All messages.
+- **The count.** Each counted reminder is a `task_reminders` row (sender, message, assignee, time) and adds one to `tasks.reminder_count`, kept by the row's insert trigger (`20261201034840_task_reminders`). Every task read carries `reminder_count`; both apps show "Reminded N times" (`remindedTimesLabel`, hidden at 0) on the task's page (web's task panel, the phone's task screen) and on its chat chip, to everyone who may see the task. Nothing resets it: reassigning the task, a new due date, deleting the message or the sender leaving keeps the count, since it records reminders that were sent.
 
 ## Visibility
 
