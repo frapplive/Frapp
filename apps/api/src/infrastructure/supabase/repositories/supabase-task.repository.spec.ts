@@ -415,6 +415,32 @@ describe('SupabaseTaskRepository — tenant scope', () => {
     expect(harness.rpcCalls[0].args).toMatchObject({ p_chapter_id: CHAPTER_B });
   });
 
+  it('recordReminder passes the chapter to the RPC and reads its answer', async () => {
+    harness = createTenantHarness({
+      tables: seed(),
+      rpc: { record_task_reminder: { data: true } },
+    });
+    repo = new SupabaseTaskRepository(harness.client);
+
+    const counted = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.recordReminder({
+        chapter_id: CHAPTER_B,
+        task_id: TASK_B,
+        sender_id: 'sender',
+        assignee_id: 'assignee',
+        message_id: 'message',
+        window_seconds: 3600,
+      }),
+    );
+
+    expect(counted).toBe(true);
+    expect(harness.rpcCalls[0].args).toMatchObject({
+      p_chapter_id: CHAPTER_B,
+      p_task_id: TASK_B,
+      p_window_seconds: 3600,
+    });
+  });
+
   it('reopenCompletion moves an unconfirmed completion back and clears completed_at', async () => {
     harness = createTenantHarness({
       tables: {

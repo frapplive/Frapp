@@ -53,6 +53,7 @@ describe('ChatService', () => {
   let mockTierRepo: ChatServiceFixture['mockTierRepo'];
   let mockCategoryRepo: ChatServiceFixture['mockCategoryRepo'];
   let mockUserRepo: ChatServiceFixture['mockUserRepo'];
+  let mockTaskMentions: ChatServiceFixture['mockTaskMentions'];
   beforeEach(async () => {
     ({
       service,
@@ -73,6 +74,7 @@ describe('ChatService', () => {
       mockTierRepo,
       mockCategoryRepo,
       mockUserRepo,
+      mockTaskMentions,
     } = await createChatServiceFixture());
   });
 
@@ -3801,6 +3803,46 @@ describe('ChatService', () => {
       expect(mockMessageRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({ kind: 'loading' }),
       );
+    });
+
+    describe('task mentions (#6485)', () => {
+      const send = (extra: Record<string, unknown> = {}) =>
+        service.sendMessage({
+          chapter_id: 'ch-1',
+          channel_id: 'ch-chan-1',
+          sender_id: 'user-1',
+          content: 'do this https://app.frapp.live/activity?task=0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f',
+          ...extra,
+        });
+
+      it('hands a committed text message to the reminder pass', async () => {
+        mockMessageRepo.create.mockResolvedValue(baseMessage);
+        await send({ thread_root_id: null });
+        expect(mockTaskMentions.remindFrom).toHaveBeenCalledWith({
+          id: baseMessage.id,
+          chapter_id: 'ch-1',
+          channel_id: 'ch-chan-1',
+          sender_id: 'user-1',
+          content: expect.stringContaining('activity?task='),
+          thread_root_id: null,
+        });
+      });
+
+      it('never reminds from a server post', async () => {
+        mockMessageRepo.create.mockResolvedValue(baseMessage);
+        await send({ system_originated: true });
+        expect(mockTaskMentions.remindFrom).not.toHaveBeenCalled();
+      });
+
+      it('never reminds again on a retried send', async () => {
+        const clientId = '33333333-3333-4333-8333-333333333333';
+        mockMessageRepo.create.mockRejectedValue(
+          new ChatMessageDuplicateError('ch-chan-1', 'user-1', clientId),
+        );
+        mockMessageRepo.findByClientMessageId.mockResolvedValue(baseMessage);
+        await send({ client_message_id: clientId });
+        expect(mockTaskMentions.remindFrom).not.toHaveBeenCalled();
+      });
     });
 
     it('returns the existing row with deduplicated:true on a client_message_id retry', async () => {

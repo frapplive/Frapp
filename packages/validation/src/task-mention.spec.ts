@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vitest";
+import {
+  activeTaskMentionQuery,
+  draftWithTaskPick,
+  extractTaskMentionIds,
+  findTaskMentionSpans,
+  plainTaskMentions,
+  remindedTimesLabel,
+  taskIdOfMentionHref,
+  taskMentionSuggestions,
+  taskMentionToken,
+  taskPickLabel,
+  TASK_MENTIONS_MAX,
+  withTaskPicksApplied,
+} from "./task-mention";
+
+const A = "0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f";
+const B = "1b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f";
+const tokenA = taskMentionToken(A);
+
+describe("taskMentionToken", () => {
+  it("is the task's production address", () => {
+    expect(tokenA).toBe(`https://app.frapp.live/activity?task=${A}`);
+  });
+
+  it("reads back from a link's own address, and nothing else", () => {
+    expect(taskIdOfMentionHref(tokenA)).toBe(A);
+    expect(taskIdOfMentionHref(`${tokenA}&view=all`)).toBeNull();
+    expect(
+      taskIdOfMentionHref(`https://staging.frapp.live/activity?task=${A}`),
+    ).toBeNull();
+    expect(taskIdOfMentionHref("https://app.frapp.live/activity?task=nope")).toBeNull();
+  });
+});
+
+describe("findTaskMentionSpans", () => {
+  it("finds a token at the start, after a space, and before punctuation", () => {
+    const body = `${tokenA} and ${taskMentionToken(B)}.`;
+    expect(findTaskMentionSpans(body).map((s) => s.taskId)).toEqual([A, B]);
+    const [first] = findTaskMentionSpans(`hey ${tokenA}!`);
+    expect(first).toMatchObject({ start: 4, end: 4 + tokenA.length });
+  });
+
+  it("leaves a task link inside a Markdown link, backticks, or with more after it", () => {
+    expect(findTaskMentionSpans(`[x](${tokenA})`)).toEqual([]);
+    expect(findTaskMentionSpans(`\`${tokenA}\``)).toEqual([]);
+    expect(findTaskMentionSpans(`${tokenA}&view=all`)).toEqual([]);
+    expect(findTaskMentionSpans(`${tokenA}abc`)).toEqual([]);
+  });
+
+  it("folds the id to lower case", () => {
+    const upper = `https://app.frapp.live/activity?task=${A.toUpperCase()}`;
+    expect(findTaskMentionSpans(upper)[0]?.taskId).toBe(A);
+  });
+});
+
+describe("extractTaskMentionIds", () => {
+  it("names each task once, in order", () => {
+    expect(
+      extractTaskMentionIds(`${tokenA} ${taskMentionToken(B)} ${tokenA}`),
+    ).toEqual([A, B]);
+  });
+
+  it("skips a fenced code block", () => {
+    expect(extractTaskMentionIds("```\n" + tokenA + "\n```")).toEqual([]);
+  });
+
+  it("stops at the cap", () => {
+    const ids = Array.from(
+      { length: TASK_MENTIONS_MAX + 3 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+    );
+    expect(
+      extractTaskMentionIds(ids.map(taskMentionToken).join(" ")),
+    ).toHaveLength(TASK_MENTIONS_MAX);
+  });
+});
+
+describe("plainTaskMentions", () => {
+  it("reads every token as 'a task' and never a title", () => {
+    expect(plainTaskMentions(`please do ${tokenA} today`)).toBe(
+      "please do a task today",
+    );
+    expect(plainTaskMentions("no tokens")).toBe("no tokens");
+  });
+});
+
+describe("activeTaskMentionQuery", () => {
+  const at = (text: string) => activeTaskMentionQuery(text, text.length);
+
+  it("opens on a bare + and on + then a letter, spaces after included", () => {
+    expect(at("+")).toEqual({ start: 0, query: "", end: 1 });
+    expect(at("hey +book the")).toEqual({ start: 4, query: "book the", end: 13 });
+  });
+
+  it("never opens on +1, math, C++, or a + after a letter", () => {
+    expect(at("+1")).toBeNull();
+    expect(at("that's +1 from me")).toBeNull();
+    expect(at("a+b")).toBeNull();
+    expect(at("C++")).toBeNull();
+    expect(at("2 + 2")).toBeNull();
+    expect(at("+$5")).toBeNull();
+  });
+
+  it("closes on a new line, and on a run longer than a search", () => {
+    expect(at("+book\n")).toBeNull();
+    expect(at(`+${"a".repeat(41)}`)).toBeNull();
+  });
+});
+
+describe("taskMentionSuggestions", () => {
+  const tasks = [
+    { id: "1", title: "Book the venue", done: true, due_date: "2026-12-01" },
+    { id: "2", title: "Venue deposit", done: false, due_date: null },
+    { id: "3", title: "Call the venue", done: false, due_date: "2026-12-03" },
+    { id: "4", title: "Buy cups", done: false, due_date: "2026-12-02" },
+  ];
+
+  it("lists open tasks first, then by due date", () => {
+    expect(taskMentionSuggestions(tasks, "").map((t) => t.id)).toEqual([
+      "4",
+      "3",
+      "2",
+      "1",
+    ]);
+  });
+
+  it("searches every word, title starts first", () => {
+    expect(taskMentionSuggestions(tasks, "venue").map((t) => t.id)).toEqual([
+      "2",
+      "3",
+      "1",
+    ]);
+    expect(taskMentionSuggestions(tasks, "the ven").map((t) => t.id)).toEqual([
+      "3",
+      "1",
+    ]);
+  });
+});
+
+describe("a plain-text draft's picks", () => {
+  it("writes the label, then sends the token in its place", () => {
+    const text = "hey +bo";
+    const active = activeTaskMentionQuery(text, text.length)!;
+    const pick = { task_id: A, label: taskPickLabel("Book the venue") };
+    const drafted = draftWithTaskPick(text, active, pick);
+    expect(drafted.text).toBe("hey +Book the venue ");
+    expect(drafted.caret).toBe(drafted.text.length);
+    expect(withTaskPicksApplied(`${drafted.text}please`, [pick])).toBe(
+      `hey ${tokenA} please`,
+    );
+  });
+
+  it("leaves a label the member edited as plain text", () => {
+    const pick = { task_id: A, label: "+Book the venue" };
+    expect(withTaskPicksApplied("hey +Book the venues", [pick])).toBe(
+      "hey +Book the venues",
+    );
+    expect(withTaskPicksApplied("hey +Book the", [pick])).toBe("hey +Book the");
+  });
+
+  it("cuts a long title", () => {
+    expect(taskPickLabel("x".repeat(80))).toHaveLength(61);
+  });
+});
+
+describe("remindedTimesLabel", () => {
+  it("hides at zero and counts after", () => {
+    expect(remindedTimesLabel(0)).toBeNull();
+    expect(remindedTimesLabel(null)).toBeNull();
+    expect(remindedTimesLabel(1)).toBe("Reminded 1 time");
+    expect(remindedTimesLabel(4)).toBe("Reminded 4 times");
+  });
+});

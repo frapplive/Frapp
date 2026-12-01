@@ -70,6 +70,7 @@ const ROSTER = [
   'GET search',
   'GET semesters',
   'GET tasks',
+  'GET tasks/mentions',
   'GET threads',
   'GET users/me/permissions',
 ];

@@ -63,8 +63,26 @@ export interface TaskListQuery extends TaskListFilter {
   limit?: number;
 }
 
+/** One chat reminder about a task, as `recordReminder` writes it (#6485). */
+export interface TaskReminderInput {
+  chapter_id: string;
+  task_id: string;
+  sender_id: string;
+  assignee_id: string;
+  message_id: string;
+  /** The limit's window: one counted reminder per task per sender inside it. */
+  window_seconds: number;
+}
+
 export interface ITaskRepository {
   findById(id: string, chapterId: string): Promise<Task | null>;
+  /**
+   * Record a chat reminder (#6485), or answer false when it isn't counted:
+   * the sender reminded about this task inside the window already, or this
+   * message counted already. The database holds the limit, so two sends at
+   * once can't both count.
+   */
+  recordReminder(input: TaskReminderInput): Promise<boolean>;
   /** The chapter's tasks among `ids`, in no particular order; missing ids are left out. */
   findByIds(chapterId: string, ids: string[]): Promise<Task[]>;
   /** The chapter's tasks that match `query`, newest first. */
