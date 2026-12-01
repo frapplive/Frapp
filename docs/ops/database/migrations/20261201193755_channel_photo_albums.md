@@ -1,4 +1,4 @@
-# 20261201175116_channel_photo_albums.sql
+# 20261201193755_channel_photo_albums.sql
 
 <!-- One page per migration: its promotion entry and its rollback recipe.
      check:migration-safety reads the two headings below. Shared procedure
