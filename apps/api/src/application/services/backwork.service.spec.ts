@@ -23,6 +23,10 @@ import type {
 } from '#domain/repositories/backwork.repository.interface';
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import type { IStorageProvider } from '#domain/adapters/storage.interface';
+import {
+  CLEAN_PHOTO,
+  downloadsGeotaggedPhoto,
+} from '#test/helpers/geotagged-photo.fixture';
 import type {
   BackworkResource,
   BackworkDepartment,
@@ -38,6 +42,7 @@ const UPLOADED_NAMES = [
   'same.pdf',
   'leak.pdf',
   'logo.png',
+  'scan.jpg',
 ];
 
 describe('BackworkService', () => {
@@ -512,6 +517,45 @@ describe('BackworkService', () => {
           tags: [],
         }),
       );
+    });
+
+    describe('a photo carrying its location (#6470)', () => {
+      const scan = 'chapters/ch-1/backwork/res-3/scan.jpg';
+      const confirmScan = () =>
+        service.confirmUpload({
+          chapter_id: 'ch-1',
+          uploader_id: 'user-1',
+          storage_path: scan,
+          file_hash: 'scan-hash',
+        });
+
+      beforeEach(() => {
+        mockStorageProvider.downloadFile = downloadsGeotaggedPhoto();
+        mockResourceRepo.findByFileHash.mockResolvedValue(null);
+        mockResourceRepo.create.mockResolvedValue(baseResource);
+      });
+
+      it('is stripped in the backwork bucket before the row is created', async () => {
+        await confirmScan();
+
+        expect(mockStorageProvider.uploadFile).toHaveBeenCalledWith(
+          'backwork',
+          scan,
+          CLEAN_PHOTO,
+          'image/jpeg',
+        );
+        expect(
+          mockStorageProvider.uploadFile.mock.invocationCallOrder[0],
+        ).toBeLessThan(mockResourceRepo.create.mock.invocationCallOrder[0]);
+      });
+
+      it('is not rewritten when another row already files the path', async () => {
+        mockResourceRepo.countByStoragePath.mockResolvedValue(1);
+
+        await expect(confirmScan()).rejects.toThrow(ConflictException);
+        expect(mockStorageProvider.uploadFile).not.toHaveBeenCalled();
+        expect(mockResourceRepo.create).not.toHaveBeenCalled();
+      });
     });
 
     it('should reject duplicate file hash (409 Conflict)', async () => {

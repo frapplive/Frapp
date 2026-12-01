@@ -131,6 +131,80 @@ describe("TextRenderer formatting", () => {
     expect(link).toHaveAttribute("href", "/settings");
   });
 
+  // #2862: a URL pasted on its own links on web, by the rule mobile runs.
+  it("links a bare URL on each line, leaving the prose around it as text", () => {
+    const { container } = render(
+      <TextRenderer
+        message={message(
+          "Windows: https://api.example.test/v1/downloads/windows\nMac: https://api.example.test/v1/downloads/mac",
+        )}
+      />,
+    );
+    const links = [...container.querySelectorAll("a")];
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      "https://api.example.test/v1/downloads/windows",
+      "https://api.example.test/v1/downloads/mac",
+    ]);
+    for (const link of links) {
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
+      // A long URL wraps inside the bubble.
+      expect(link).toHaveClass("break-words");
+    }
+    expect(container.textContent).toContain("Windows: ");
+  });
+
+  it("gives a bare URL's trailing punctuation and unopened paren back to the sentence", () => {
+    const { container } = render(
+      <TextRenderer
+        message={message(
+          "Go to https://example.com/rush. (or https://example.com/a_(b)) ok?",
+        )}
+      />,
+    );
+    expect(
+      [...container.querySelectorAll("a")].map((a) => a.getAttribute("href")),
+    ).toEqual(["https://example.com/rush", "https://example.com/a_(b)"]);
+    expect(container.textContent).toContain("rush. (or");
+    expect(container.textContent).toContain("a_(b)) ok?");
+  });
+
+  it("links a bare URL holding an emphasis pair as typed", () => {
+    const { container } = render(
+      <TextRenderer message={message("https://example.com/pkg/__init__.py")} />,
+    );
+    expect(container.querySelector("a")).toHaveAttribute(
+      "href",
+      "https://example.com/pkg/__init__.py",
+    );
+    expect(container.querySelector("strong")).toBeNull();
+  });
+
+  it("leaves a URL in code, and a non-web scheme, unlinked", () => {
+    const { container } = render(
+      <TextRenderer
+        message={message(
+          "`https://example.com/code` and javascript:alert(1) and www.example.com",
+        )}
+      />,
+    );
+    expect(container.querySelector("a")).toBeNull();
+    expect(container.querySelector("code")).toHaveTextContent(
+      "https://example.com/code",
+    );
+  });
+
+  it("links a bare URL and still chips a mention beside it", () => {
+    const { container } = render(
+      <TextRenderer message={message("@Brothers see https://example.com/x")} />,
+    );
+    expect(container.querySelector("a")).toHaveAttribute(
+      "href",
+      "https://example.com/x",
+    );
+    expect(container.querySelector("mark")).toHaveTextContent("@Brothers");
+  });
+
   it("never injects raw HTML from message content", () => {
     const { container } = render(
       <TextRenderer

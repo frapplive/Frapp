@@ -444,6 +444,49 @@ describe('makeTask: an action item made a task from the minutes (#6062)', () => 
     );
   });
 
+  it('describes the task with the item’s details (Paul, 2026-12-01)', async () => {
+    const { service, tasks, meetings, itemTasks } = build();
+    itemTasks.listForMeeting.mockResolvedValueOnce([]).mockResolvedValue([
+      {
+        item_key: actionItemKey(
+          'Send the two reimbursement items to Mark Holloway',
+        ),
+        task_id: 't-new',
+      },
+    ]);
+    tasks.doneMarks.mockResolvedValue(new Map([['t-new', mark]]));
+    meetings.get.mockResolvedValue({
+      meeting: meeting({
+        content: {
+          action_items: [
+            {
+              text: 'Send the two reimbursement items to Mark Holloway',
+              details: 'Mark Holloway is the house corporation treasurer.',
+              owner_user_id: null,
+              due_date: null,
+            },
+          ],
+        },
+      }),
+    });
+    await service.makeTask(
+      CHAPTER,
+      OFFICER,
+      MEETING,
+      0,
+      {
+        text: 'Send the two reimbursement items to Mark Holloway',
+        assignee_ids: [JAKE],
+      },
+      MODULES,
+    );
+    expect(tasks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: 'Mark Holloway is the house corporation treasurer.',
+      }),
+    );
+  });
+
   it('gives several members each their own copy, with the words and day sent', async () => {
     const OTHER = '44444444-4444-4444-8444-444444444444';
     const { service, tasks, itemTasks } = build();

@@ -20,8 +20,10 @@ to a mediocre level." Every thread builds its screen from its own brief, so a ru
 never reached the next. These files are where his rulings now live, and every UI change follows them
 without being told:
 
-1. **Before designing, read [`rulebook.md`](rulebook.md) in full** (every ruling Paul has given, by
-   theme) and [`principles.md`](../../../spec/ui/design-system/principles.md) (the P1 to P8 checks). A
+1. **Before designing, read [`principles.md`](principles.md)** (what good UI means for Frapp, and the
+   P1 to P8 checks) **and [`rulebook.md`](rulebook.md) in full** (every ruling Paul has given, by
+   theme). During the cutover, also load [`ui-cutover`](../ui-cutover/SKILL.md): the look comes from the
+   picked reference boards, new UI goes only in the new tree, and legacy UI gets bug fixes only. A
    brief that contradicts a ruling is built only when Paul asked for it, or when Shawn, Winston or Evan
    is deliberately trying something new as `AGENTS.md` § ADR discipline allows; either way the PR names
    the ruling it changes and edits its line. A coordinator's brief that contradicts one by accident
@@ -37,7 +39,9 @@ without being told:
 
 ### Shared components, by job
 
-Reach for these before writing markup. A screen that hand-builds one of these jobs fails P8.
+Reach for these before writing markup. A screen that hand-builds one of these jobs fails P8. These are
+the legacy UI's components, for legacy bug fixes; the new tree may not import them and gets its own for
+each job in cutover Stage 1.
 
 | Job                            | Web (`apps/web/components/`)                                                                           | Phone (`apps/mobile/components/`)                                                                              |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -56,8 +60,8 @@ Reach for these before writing markup. A screen that hand-builds one of these jo
 | Filtering a list               | `shared/filter-menu.tsx` `FilterMenu` + `ActiveFilterChips` (`shared/filter-chip.tsx` is legacy, #5739) | `filter-sheet.tsx` `FilterSheet` + `ActiveFilterChips` (`filter-chips.tsx` is legacy, #6235)                   |
 
 Where frontend code lives and the conventions that aren't obvious from reading it. For which
-tokens and typefaces are current, which reference board is visual truth, and how a cutover
-works, see [`signet-cutover`](../signet-cutover/SKILL.md). For realtime subscriptions, connection
+the new look comes from, what the cutover's fence allows and how a cutover deletes what it replaces,
+see [`ui-cutover`](../ui-cutover/SKILL.md). For realtime subscriptions, connection
 state, and topic teardown, see [`realtime-resilience`](../realtime-resilience/SKILL.md).
 
 ## Architecture overview
@@ -241,6 +245,10 @@ Propose only when the person asked to see options first, or a coordinator brief 
 pass. Otherwise build the change, name in the PR the comparable apps it borrows from, and show the
 before and after as [`AGENTS.md` § Operating mindset](../../../AGENTS.md#operating-mindset) says.
 The rules below hold for that before/after too.
+
+During the cutover ([`ui-cutover`](../ui-cutover/SKILL.md)), a screen a picked reference board draws
+needs no proposal: the board is its concept. Screens no board draws are gathered on one sheet per stage
+for Paul's one look before they are built (Paul, 2026-11-30).
 
 Owner rule, 2026-11-08, after a proposal page drew its screens from memory: placeholder phones and
 an invented Profile left nothing to judge. A proposal is a mock, but a mock of the real app.

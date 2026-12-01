@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   noTaskRepeatDraft,
   suggestTaskOwner,
+  suggestionContext,
   sameTaskWho,
   taskWhoOf,
   taskWhoSuggestionFields,
@@ -149,8 +150,9 @@ export interface RowGuess {
 
 /**
  * Frapp's suggestion for who and when, where the minutes said neither
- * (`spec/behavior/meetings.md` § Suggested tasks): the one member the item's
- * words name, and a week after the meeting. Last year's tasks name nobody on
+ * (`spec/behavior/meetings.md` § Suggested tasks): the one member the item
+ * names as its doer (never one it is sent to or about), and a week after the
+ * meeting. Last year's tasks name nobody on
  * purpose (#3930).
  */
 export function suggestionGuess(
@@ -714,6 +716,7 @@ function SuggestedTaskRow({
     );
   }
 
+  const context = suggestionContext(task.description, item.quote);
   return (
     <div
       aria-busy={pending || undefined}
@@ -733,6 +736,12 @@ function SuggestedTaskRow({
           {item.quote && item.quote !== task.title ? (
             <p className="break-words text-caption text-muted-foreground">
               “{item.quote}”
+            </p>
+          ) : null}
+          {/* The context the task carries as its description. */}
+          {context ? (
+            <p className="line-clamp-3 break-words text-caption text-muted-foreground">
+              {context}
             </p>
           ) : null}
         </div>

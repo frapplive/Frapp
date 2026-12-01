@@ -22,6 +22,7 @@ import { Type } from 'class-transformer';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
   MEETING_DATES_MAX_ITEMS,
   MEETING_DECISION_HEADLINE_MAX_LENGTH,
   MEETING_DRAFT_FAILURES,
@@ -124,6 +125,18 @@ export class MeetingActionItemDto {
   @MinLength(1)
   @MaxLength(MEETING_ITEM_TEXT_MAX_LENGTH)
   text: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
+    description:
+      "The context the person doing it needs; the suggested task's description. A save that leaves it out keeps the stored item's.",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH)
+  details?: string | null;
 
   @ApiProperty({
     type: String,
@@ -634,6 +647,12 @@ export class MeetingDraftVersionDto {
   from: string;
   @ApiProperty() quote: string;
   @ApiProperty() text: string;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'An action item version’s context, as on an action item.',
+  })
+  details?: string | null;
   @ApiProperty({ type: MeetingVoteDto, nullable: true })
   vote: MeetingVoteDto | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true })

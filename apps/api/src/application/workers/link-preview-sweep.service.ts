@@ -116,26 +116,29 @@ export class LinkPreviewSweepService {
       }
       tally.read += 1;
       const result = await this.fetcher.fetchPreview(row.url);
+      // A short link (`vm.tiktok.com/…`) is a video only once a redirect
+      // takes it to one (#6474); the allowlist is the same gate either way.
+      const video = embed ?? firstVideo(result.addresses);
       if (result.outcome === 'failed') {
         tally.failed += 1;
         reasons.add(result.reason);
         // Out of tries: the plain link (or the bare video card), for good.
         if (
           claimed.attempts >= MAX_LINK_PREVIEW_ATTEMPTS &&
-          (await this.storeWithoutPage(claimed, embed))
+          (await this.storeWithoutPage(claimed, video))
         ) {
           tally.carded += 1;
         }
         continue;
       }
       if (result.outcome === 'none') {
-        if (await this.storeWithoutPage(claimed, embed)) tally.carded += 1;
+        if (await this.storeWithoutPage(claimed, video)) tally.carded += 1;
         continue;
       }
       const { preview } = result;
       const imagePath = await this.copyFirstImage(claimed, [
         preview.image_url,
-        embed && videoEmbedThumbnailUrl(embed),
+        video && videoEmbedThumbnailUrl(video),
       ]);
       const card: ChatLinkPreview = {
         url: row.url,
@@ -143,7 +146,7 @@ export class LinkPreviewSweepService {
         site_name: preview.site_name,
         description: preview.description,
         has_image: imagePath !== null,
-        ...(embed ? { embed } : {}),
+        ...(video ? { embed: video } : {}),
       };
       if (await this.store(claimed, card, imagePath)) tally.carded += 1;
     }
@@ -298,6 +301,15 @@ export class LinkPreviewSweepService {
       return false;
     }
   }
+}
+
+/** The first of these addresses that is a video, or null (#6474). */
+function firstVideo(addresses: readonly string[]): VideoEmbed | null {
+  for (const address of addresses) {
+    const video = videoEmbedFromUrl(address);
+    if (video) return video;
+  }
+  return null;
 }
 
 /**
