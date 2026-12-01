@@ -113,6 +113,7 @@ export * from "./use-calendar-feed";
 export * from "./use-channel-jump";
 export * from "./use-chapter-directory";
 export * from "./use-chapter-role-colors";
+export * from "./use-chapter-accent";
 export * from "./use-chapters";
 export * from "./use-chat";
 export * from "./use-chat-background";

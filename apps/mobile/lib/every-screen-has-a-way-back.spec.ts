@@ -68,10 +68,11 @@ describe("every pushed phone screen has a way back", () => {
  * The new tree's routes (`app/(app)/(frapp)`, the UI cutover) are not walked
  * above: that walk reads one folder, and looks for the current app's back
  * row and close button, which a new screen can't import
- * (`spec/ui/cutover.md` § The fence). The new tree has no back control of its
- * own until Stage 1 builds its components. Until the walk can look for that
- * one, a new route is named here with what its stage owes this rule, or
- * fails.
+ * (`spec/ui/cutover.md` § The fence). Since Stage 1 (#6446) the new tree has
+ * its own: the `Header` component's `lead`, a back arrow or a close. A new
+ * route passes when the screen it draws (a component under `frapp/` that its
+ * route file imports) gives its `Header` one. A route that can't pass that
+ * way is named here with what its stage owes this rule, or fails.
  */
 const NEW_TREE = path.join(APP, "(frapp)");
 
@@ -79,8 +80,7 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   "x/messages":
     "Stage 0's empty pane, and a tab of the new shell: nothing is under it " +
     "to go back to. Its header's Current Frapp leaves the preview. Stage 2, " +
-    "which builds Messages, removes this line; the first pushed screen in " +
-    "the new tree teaches this walk the new back row instead of joining it.",
+    "which builds Messages, removes this line.",
   "x/glass-test":
     "The glass test (#3545): a temporary screen with its own Back in its " +
     "glass header. Deleted once #3545 has its answer, and this line with it.",
@@ -103,18 +103,44 @@ function newTreeRoutes(dir: string = NEW_TREE, prefix = ""): string[] {
 
 const NEW_TREE_ROUTES = newTreeRoutes();
 
+/** The new tree's back control: its `Header`, led by a back arrow or a close. */
+const NEW_BACK_CONTROL = /<Header\b[^>]*?\blead="(?:back|close)"/s;
+
+/** Whether a new route's screen, a `frapp/` component it imports, draws one. */
+function drawsNewBackControl(route: string): boolean {
+  const source = readFileSync(path.join(NEW_TREE, `${route}.tsx`), "utf8");
+  return [...source.matchAll(/from "@\/(frapp\/[^"]+)"/g)].some(([, spec]) => {
+    const file = path.join(ROOT, `${spec}.tsx`);
+    return (
+      existsSync(file) && NEW_BACK_CONTROL.test(readFileSync(file, "utf8"))
+    );
+  });
+}
+
 describe("every new-tree phone screen is walked, or named with what it owes", () => {
   it("finds the new tree's routes", () => {
     expect(NEW_TREE_ROUTES.length).toBeGreaterThan(0);
   });
 
-  it.each(NEW_TREE_ROUTES)("%s is named with what its stage owes", (route) => {
-    expect(
-      NEW_TREE_OWES[route],
-      `${route} is a new-tree route this walk can't check yet. Teach the ` +
-        "walk the new tree's back control, or name the route in " +
-        "NEW_TREE_OWES with what its stage must add.",
-    ).toBeTruthy();
+  it.each(NEW_TREE_ROUTES)(
+    "%s draws a header with a way back, or is named with what its stage owes",
+    (route) => {
+      expect(
+        drawsNewBackControl(route) || Boolean(NEW_TREE_OWES[route]),
+        `${route} is a new-tree route whose screen gives its Header no ` +
+          'lead="back" or lead="close". Give it one, or name the route in ' +
+          "NEW_TREE_OWES with what its stage must add.",
+      ).toBe(true);
+    },
+  );
+
+  it("passes the gallery by its header, not by a line here", () => {
+    expect(drawsNewBackControl("x/gallery")).toBe(true);
+    expect(NEW_TREE_OWES).not.toHaveProperty("x/gallery");
+  });
+
+  it("does not pass a screen whose header has no way back", () => {
+    expect(drawsNewBackControl("x/messages")).toBe(false);
   });
 
   it.each(Object.keys(NEW_TREE_OWES))("%s is still a route", (route) => {

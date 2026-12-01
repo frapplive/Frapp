@@ -1,0 +1,195 @@
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  runOnJS,
+  SlideInDown,
+  SlideOutDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FRAPP_UI_COPY } from "@repo/validation";
+import { color, motion, radius, size, space, text } from "../theme";
+import { Layer } from "./layer";
+import { Symbol, type SymbolName } from "./symbol";
+
+/** How far down a drag must go, or how fast, before letting go closes the sheet. */
+const CLOSE_DISTANCE = size.floatingBar;
+const CLOSE_VELOCITY = 900;
+
+type SheetProps = {
+  open: boolean;
+  onClose: () => void;
+  /** What the sheet is, for a screen reader: "New", "Status". */
+  label: string;
+  children: ReactNode;
+};
+
+/**
+ * A short sheet over what is under it: one pick, or the plus (R10Phones,
+ * R9bPhones). Solid, like every layer that is read (Paul, 2026-12-01). A
+ * page with sections to fill in is a pushed screen, never a sheet
+ * (rulebook § 8).
+ *
+ * It closes by a tap outside, a drag down on the handle, Android's back
+ * button, or a screen reader's escape gesture. It carries no Cancel
+ * (rulebook § 4).
+ */
+export function Sheet({ open, onClose, label, children }: SheetProps) {
+  const insets = useSafeAreaInsets();
+  const dragged = useSharedValue(0);
+  const drag = Gesture.Pan()
+    .onChange((event) => {
+      dragged.set(Math.max(0, event.translationY));
+    })
+    .onEnd((event) => {
+      if (
+        event.translationY > CLOSE_DISTANCE ||
+        event.velocityY > CLOSE_VELOCITY
+      ) {
+        runOnJS(onClose)();
+      }
+      dragged.set(withTiming(0, { duration: motion.standard.duration }));
+    });
+  const follow = useAnimatedStyle(() => ({
+    transform: [{ translateY: dragged.get() }],
+  }));
+  if (!open) return null;
+  return (
+    <Layer onBack={onClose}>
+      <Animated.View
+        style={styles.scrim}
+        entering={FadeIn.duration(motion.standard.duration)}
+        exiting={FadeOut.duration(motion.standard.duration)}
+      >
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          accessibilityRole="button"
+          accessibilityLabel={FRAPP_UI_COPY.close}
+          onPress={onClose}
+        />
+      </Animated.View>
+      <Animated.View
+        style={[
+          styles.sheet,
+          { paddingBottom: Math.max(insets.bottom, space[6]) },
+          follow,
+        ]}
+        entering={SlideInDown.duration(motion.context.duration).reduceMotion(
+          ReduceMotion.System,
+        )}
+        exiting={SlideOutDown.duration(motion.standard.duration).reduceMotion(
+          ReduceMotion.System,
+        )}
+        accessibilityViewIsModal
+        accessibilityLabel={label}
+        onAccessibilityEscape={onClose}
+      >
+        <GestureDetector gesture={drag}>
+          <View style={styles.handle}>
+            <View style={styles.grab} />
+          </View>
+        </GestureDetector>
+        {children}
+      </Animated.View>
+    </Layer>
+  );
+}
+
+export type QuickAction = {
+  key: string;
+  label: string;
+  symbol: SymbolName;
+  onPress: () => void;
+};
+
+/**
+ * The plus sheet's grid: the things a member starts most, three to a row,
+ * each a round tile with its words under it (R10Phones, "The plus").
+ */
+export function QuickActions({ actions }: { actions: readonly QuickAction[] }) {
+  return (
+    <View style={styles.grid}>
+      {actions.map((action) => (
+        <Pressable
+          key={action.key}
+          accessibilityRole="button"
+          accessibilityLabel={action.label}
+          onPress={action.onPress}
+          style={styles.cell}
+        >
+          {({ pressed }) => (
+            <>
+              <View style={[styles.tile, pressed && styles.tilePressed]}>
+                <Symbol name={action.symbol} size="large" />
+              </View>
+              <Text style={styles.cellLabel} numberOfLines={1}>
+                {action.label}
+              </Text>
+            </>
+          )}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  scrim: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: color.scrim,
+  },
+  sheet: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderTopWidth: 1,
+    borderColor: color.lineStrong,
+    backgroundColor: color.raised,
+  },
+  handle: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: space[2],
+    paddingBottom: space[2],
+  },
+  grab: {
+    width: size.grabWidth,
+    height: size.grabHeight,
+    borderRadius: radius.bar,
+    backgroundColor: color.controlEdge,
+  },
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    rowGap: space[5],
+    paddingTop: space[4],
+    paddingHorizontal: space[4.5],
+    paddingBottom: space[2],
+  },
+  cell: { width: "33.333%", alignItems: "center", gap: space[2] },
+  tile: {
+    width: size.quickAction,
+    height: size.quickAction,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: color.lineStrong,
+    backgroundColor: color.fillActive,
+  },
+  tilePressed: { backgroundColor: color.held },
+  cellLabel: { ...text("meta", "semibold"), color: color.text },
+});

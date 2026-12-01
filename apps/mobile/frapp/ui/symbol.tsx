@@ -1,0 +1,93 @@
+import type { ComponentProps } from "react";
+import { Feather } from "@expo/vector-icons";
+import { color, size } from "../theme";
+
+/**
+ * The new Frapp's line symbols on the phone, named for what they mean, so a
+ * meaning has one glyph everywhere and the set can change in this one file.
+ *
+ * The glyphs are Feather's, the line set already in the phone's
+ * dependencies. Web's new tree draws Lucide, which grew out of Feather, so
+ * the two apps draw the same shapes under these names (P6.2).
+ */
+const GLYPH = {
+  back: "chevron-left",
+  close: "x",
+  more: "more-horizontal",
+  plus: "plus",
+  search: "search",
+  filter: "sliders",
+  notifications: "bell",
+  open: "chevron-right",
+  expand: "chevron-down",
+  check: "check",
+
+  chat: "message-circle",
+  calendar: "calendar",
+  messages: "send",
+  profile: "user",
+  channel: "hash",
+  people: "users",
+  folder: "folder",
+  settings: "settings",
+
+  event: "calendar",
+  task: "check-circle",
+  message: "send",
+  hours: "clock",
+  upload: "upload",
+  minutes: "file-text",
+  photo: "image",
+  poll: "bar-chart-2",
+
+  edit: "edit-2",
+  compose: "edit",
+  camera: "camera",
+  reply: "corner-up-left",
+  forward: "corner-up-right",
+  copy: "copy",
+  link: "link",
+  remind: "clock",
+  report: "flag",
+  delete: "trash-2",
+  retry: "refresh-cw",
+
+  done: "check-circle",
+  waiting: "clock",
+  excused: "minus-circle",
+  absent: "x-circle",
+  problem: "alert-circle",
+} as const satisfies Record<string, ComponentProps<typeof Feather>["name"]>;
+
+export type SymbolName = keyof typeof GLYPH;
+
+const SIZE = {
+  small: size.iconSmall,
+  regular: size.icon,
+  large: size.iconLarge,
+} as const;
+
+/**
+ * One symbol. Decorative by default: the control or the row it sits in
+ * carries the words, so a screen reader skips the glyph.
+ */
+export function Symbol({
+  name,
+  size: step = "regular",
+  tint = color.text,
+}: {
+  name: SymbolName;
+  size?: keyof typeof SIZE;
+  /** A colour token; the text colour when not given. */
+  tint?: string;
+}) {
+  return (
+    <Feather
+      name={GLYPH[name]}
+      size={SIZE[step]}
+      color={tint}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    />
+  );
+}

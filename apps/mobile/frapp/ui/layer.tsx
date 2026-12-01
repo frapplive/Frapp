@@ -1,0 +1,109 @@
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from "react";
+import { BackHandler, StyleSheet, View } from "react-native";
+
+/**
+ * Where the new Frapp draws what floats over a screen: a sheet, a menu, a
+ * dialog (#6446).
+ *
+ * React Native's `Modal` is its own native window, which draws over the
+ * app's update prompt, so the app bans it
+ * (`spec/ui/mobile/patterns.md` § Overlays), and the current app's overlay
+ * layer is legacy the new tree may not import. So the new tree has its own:
+ * {@link LayerHost} sits inside the provider, above every new screen and its
+ * tab bar, and a {@link Layer} anywhere below hands it something to draw
+ * there. What a layer draws gets the provider's context (the chapter's
+ * colour, the accessibility settings), not the context of the screen that
+ * opened it.
+ */
+type Layers = {
+  put: (id: string, node: ReactNode) => void;
+  drop: (id: string) => void;
+};
+
+const LayerContext = createContext<Layers | null>(null);
+
+export function LayerHost({ children }: { children: ReactNode }) {
+  // Insertion order is drawing order: the layer opened last is on top.
+  const [layers, setLayers] = useState<ReadonlyMap<string, ReactNode>>(
+    () => new Map(),
+  );
+  const api = useMemo<Layers>(
+    () => ({
+      put: (id, node) =>
+        setLayers((before) => {
+          const next = new Map(before);
+          next.set(id, node);
+          return next;
+        }),
+      drop: (id) =>
+        setLayers((before) => {
+          if (!before.has(id)) return before;
+          const next = new Map(before);
+          next.delete(id);
+          return next;
+        }),
+    }),
+    [],
+  );
+  return (
+    <LayerContext value={api}>
+      <View style={styles.fill}>
+        {children}
+        {[...layers].map(([id, node]) => (
+          <View
+            key={id}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="box-none"
+          >
+            {node}
+          </View>
+        ))}
+      </View>
+    </LayerContext>
+  );
+}
+
+/**
+ * Draws `children` over the whole screen, in the host. `onBack` is what
+ * Android's back button does while the layer is up (close it): the top
+ * layer answers first, and the screen under it doesn't go back (P7.1).
+ */
+export function Layer({
+  children,
+  onBack,
+}: {
+  children: ReactNode;
+  onBack?: () => void;
+}) {
+  const host = useContext(LayerContext);
+  const id = useId();
+  useEffect(() => {
+    host?.put(id, children);
+  }, [host, id, children]);
+  useEffect(() => () => host?.drop(id), [host, id]);
+  useEffect(() => {
+    if (!onBack) return;
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        onBack();
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [onBack]);
+  // No host (a component drawn outside the provider, as a spec may): in place.
+  return host ? null : <>{children}</>;
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+});

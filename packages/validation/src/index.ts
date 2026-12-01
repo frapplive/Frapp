@@ -188,6 +188,7 @@ export * from "./mentions";
 export * from "./message-link";
 export * from "./message-text";
 // The minutes' section editor, shared by the web and the phone (#4412).
+export * from "./frapp-ui-copy";
 export * from "./minutes-edit";
 // Minutes drafted first: start, drafting and review, in both apps' words.
 export * from "./minutes-flow";

@@ -16,11 +16,12 @@ const router = vi.hoisted(() => ({
 
 vi.mock("expo-router", () => ({
   Redirect: "Redirect",
-  Slot: "Slot",
+  Stack: "Stack",
   useRouter: () => router,
 }));
 vi.mock("@repo/hooks", () => ({ useNewFrappPreview: () => read.value }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
+vi.mock("@/frapp/ui/provider", () => ({ FrappUi: "FrappUi" }));
 
 import NewFrappLayout from "@/app/(app)/(frapp)/x/_layout";
 
@@ -48,8 +49,22 @@ describe("the new Frapp's route guard on the phone", () => {
 
   it("draws the shell for an account whose switch is on", () => {
     read.value = { isPending: false, data: { allowed: true, on: true } };
-    expect(draw().root.findAllByType("FrappShell" as never)).toHaveLength(1);
+    const drawn = draw();
+    expect(drawn.root.findAllByType("FrappShell" as never)).toHaveLength(1);
     expect(router.dismissTo).not.toHaveBeenCalled();
+    // The provider is over the shell, so the tab bar reads the chapter's
+    // colour and the layers draw over it.
+    const provider = drawn.root.findByType("FrappUi" as never);
+    expect(provider.findAllByType("FrappShell" as never)).toHaveLength(1);
+  });
+
+  it("puts every new route in one stack that goes back by the platform's gesture", () => {
+    read.value = { isPending: false, data: { allowed: true, on: true } };
+    const stack = draw().root.findByType("Stack" as never);
+    expect(stack.props.screenOptions).toMatchObject({
+      headerShown: false,
+      gestureEnabled: true,
+    });
   });
 
   it.each([

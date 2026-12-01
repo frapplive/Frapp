@@ -182,11 +182,23 @@ export const faceTint = [
 export const glass = {
   fill: "rgba(21, 20, 25, 0.56)",
   fillSolid: "rgba(21, 20, 25, 0.92)",
+  /**
+   * The tint handed to the system's own glass where a phone has it (iOS 26):
+   * half the fill, because that material brings its own dimming.
+   */
+  fillSystem: "rgba(21, 20, 25, 0.28)",
   edge: "rgba(255, 255, 255, 0.1)",
   /** Backdrop blur radius, in px. */
   blur: 26,
   /** White at the top of the sheen, fading to nothing by `sheenStop`. */
   sheen: "rgba(255, 255, 255, 0.07)",
+  /**
+   * The same sheen as a colour and an opacity, for a renderer that takes a
+   * gradient stop's two apart (the phone's). `tokens.spec.ts` holds them to
+   * `sheen`.
+   */
+  sheenTint: "#ffffff",
+  sheenOpacity: 0.07,
   sheenStop: 0.46,
   /** Blur under a dialog's or a sheet's scrim, in px. */
   scrimBlur: 6,
@@ -273,6 +285,16 @@ export const size = {
   screenPad: 22,
   /** The phone's floating tab bar and action bar. */
   floatingBar: 62,
+  /** A tab in the phone's tab bar: the pill its glyph and label sit on. */
+  tab: 48,
+  /** The grab handle at the top of a phone sheet. */
+  grabWidth: 40,
+  grabHeight: 4,
+  /** A round tile in the phone's plus sheet: one thing to start. */
+  quickAction: 56,
+  /** A menu, and the widest a dialog gets on a phone. */
+  menu: 236,
+  dialogPhone: 320,
 
   /** A sidebar row, a channel row, and a channel row when the list is long. */
   navRow: 40,
@@ -441,6 +463,8 @@ export const opacity = {
   disabled: 0.38,
   /** Someone who is away: their face, dimmed. */
   away: 0.55,
+  /** A filled control under a finger: the phone's answer to a press. */
+  pressed: 0.8,
 } as const;
 
 export type OpacityToken = keyof typeof opacity;
