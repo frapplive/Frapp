@@ -17,7 +17,8 @@ import {
  * read it. A second model call could only reword it, and would add a cost, a
  * consent question, a way to fail and a second place for a line in the notes
  * to be followed as an instruction. So a proposal is the action item, as
- * posted: the same owner, the same day, and never points.
+ * posted: its words as the title, its details as the description, the same
+ * owner, the same day, and never points.
  */
 
 export interface MinutesTaskProposal {
@@ -51,13 +52,22 @@ export function actionItemKey(text: string): string {
 }
 
 /**
- * A title that had to be cut keeps its whole line in the description;
- * otherwise there is none. The minutes it came from are the task's
+ * The task's description: the item's context from the minutes (`details`,
+ * Paul, 2026-12-01: "short, clear, actionable" titles with the context in
+ * the description), after the whole line when the title had to be cut.
+ * None when there is neither. The minutes it came from are the task's
  * `meeting_id` (#5562), named on screen as the meeting is called now, never
  * written into the text, where a renamed meeting would leave its old name.
  */
-export function descriptionFrom(text: string, title: string): string | null {
-  return title === text ? null : text;
+export function descriptionFrom(
+  text: string,
+  title: string,
+  details?: string | null,
+): string | null {
+  const parts = [title === text ? '' : text, details?.trim() ?? ''].filter(
+    Boolean,
+  );
+  return parts.length > 0 ? parts.join('\n\n') : null;
 }
 
 /**
@@ -82,7 +92,7 @@ export function taskProposalsFromMinutes(
       dedupeKey,
       payload: {
         title,
-        description: descriptionFrom(text, title),
+        description: descriptionFrom(text, title, item.details),
         assignee_id: item.owner_user_id,
         due_date: item.due_date,
       },

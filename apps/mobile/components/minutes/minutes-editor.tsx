@@ -27,6 +27,7 @@ import {
   MEETING_COPY,
   MEETING_DATES_MAX_ITEMS,
   MEETING_DECISION_HEADLINE_MAX_LENGTH,
+  MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
   MEETING_ITEM_TEXT_MAX_LENGTH,
   MEETING_LIST_MAX_ITEMS,
   MEETING_NOTE_TAKERS_COPY,
@@ -561,6 +562,13 @@ function ActionItemsEditor({
               />
             }
           >
+            <GrowingField
+              label={copy.details(index + 1)}
+              placeholder={copy.detailsPlaceholder}
+              value={item.details ?? ""}
+              maxLength={MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH}
+              onChangeText={(details) => set(index, { details })}
+            />
             <NotesQuote quote={quoteFor(item.text)} />
             <View style={styles.factRow}>
               <Text style={styles.factLabel}>{copy.who}</Text>

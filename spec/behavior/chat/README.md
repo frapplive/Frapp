@@ -540,13 +540,13 @@ The client renders this; the server stores raw text.
   A code block and each item of an unwrapped list or quote take their own lines, and a code block is set apart from the text around it by a blank line.
   Both clients take that layout from `packages/chat-core/src/markdown-flow.ts`, which counts the line endings typed between blocks and writes each break out once: mobile draws the body as one `Text`, and web draws it as one inline flow under `white-space: pre-wrap`, with a code block as a full-width inline block.
   Before that, web drew every single newline as a blank line and opened a list or quote with an empty line ([#2934](https://github.com/pdcarlson/Frapp/issues/2934)).
-- **Mobile also links a bare `http(s)` URL**, by `bareUrls` in `packages/chat-core/src/links.ts` through `remarkBareUrls` (#2775).
+- **Both clients also link a bare `http(s)` URL**, by `bareUrls` in `packages/chat-core/src/links.ts` through `remarkBareUrls` (mobile since #2775, web since #2862).
+  It ends at whitespace, gives back trailing sentence punctuation (`.` `,` `!` `?` and the like) and a closing bracket it didn't open, and wraps inside the bubble when it is long.
+  On web a link opens in a new tab; the desktop app sends it to the default browser (`decideNavigation` in `apps/desktop/src/shared/navigation.ts`).
   A URL in code, or in a link's own label, stays as it is.
   A URL is measured on the body as typed, so one holding a `__` or `*` pair (`…/__init__.py`) links as far as it runs, though the parser read the pair as emphasis; what follows it reads as typed, as in plain text.
   The measurement runs through prose and emphasis only, and stops before code, a link or an image.
   A phone has no page to resolve a relative link against, so mobile also requires a scheme (`isOpenableHref`), and each link is also a named accessibility action on the message.
-- **Web does not link a bare URL yet**, only `[text](url)` and `<url>` ([#2862](https://github.com/pdcarlson/Frapp/issues/2862)).
-  `remarkBareUrls` is the shared rule it can adopt.
 
 A message whose formatting nests too deep renders as its raw text, exactly as typed, with no formatting.
 The limit is 32 levels of the parsed message, counting the paragraph and its text: about 30 block quotes inside one another, or 15 nested list levels, since each list level takes two.

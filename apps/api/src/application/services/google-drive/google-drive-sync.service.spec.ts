@@ -24,6 +24,10 @@ import {
   folderPath,
   planFile,
 } from './google-drive-sync.service';
+import {
+  CLEAN_PHOTO,
+  GEOTAGGED_PHOTO,
+} from '#test/helpers/geotagged-photo.fixture';
 
 const NOW = new Date('2026-11-16T15:00:00.000Z');
 const ROOT = 'root-folder-id';
@@ -251,6 +255,65 @@ describe('GoogleDriveSyncService', () => {
         skipped_count: 0,
         last_error: null,
       }),
+    );
+  });
+
+  it('files a Drive photo without its location, sized as stored (#6470)', async () => {
+    tree[ROOT] = [
+      item({
+        name: 'Party.jpg',
+        mimeType: 'image/jpeg',
+        size: GEOTAGGED_PHOTO.byteLength,
+      }),
+    ];
+    drive.download.mockResolvedValue(GEOTAGGED_PHOTO);
+
+    await service.process(connection(), NOW);
+
+    expect(storage.uploadFile).toHaveBeenCalledWith(
+      'documents',
+      expect.stringMatching(/\/Party\.jpg$/),
+      CLEAN_PHOTO,
+      'image/jpeg',
+    );
+    expect(documents.create).toHaveBeenCalledWith(
+      expect.objectContaining({ byte_size: CLEAN_PHOTO.byteLength }),
+    );
+    expect(storage.uploadFile.mock.invocationCallOrder[0]).toBeLessThan(
+      documents.create.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('replaces a changed Drive photo without its location (#6470)', async () => {
+    tree[ROOT] = [
+      item({
+        name: 'Party.jpg',
+        mimeType: 'image/jpeg',
+        size: GEOTAGGED_PHOTO.byteLength,
+        modifiedTime: '2026-11-16T00:00:00.000Z',
+      }),
+    ];
+    documents.findDriveCopies.mockResolvedValue([
+      copy({
+        title: 'Party',
+        storage_path: 'chapters/ch-1/documents/old/Party.jpg',
+        content_type: 'image/jpeg',
+      }),
+    ]);
+    drive.download.mockResolvedValue(GEOTAGGED_PHOTO);
+
+    await service.process(connection(), NOW);
+
+    expect(storage.uploadFile).toHaveBeenCalledWith(
+      'documents',
+      expect.stringMatching(/\/Party\.jpg$/),
+      CLEAN_PHOTO,
+      'image/jpeg',
+    );
+    expect(documents.updateDriveCopy).toHaveBeenCalledWith(
+      'doc-1',
+      'ch-1',
+      expect.objectContaining({ byte_size: CLEAN_PHOTO.byteLength }),
     );
   });
 

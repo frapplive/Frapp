@@ -48,6 +48,10 @@ import {
 } from '@repo/validation';
 import { memberFixture, userFixture } from '#test/helpers/entity-fixtures';
 import { frappLinkRepoMocks } from '#test/helpers/frapp-link-repos.fixture';
+import {
+  CLEAN_PHOTO,
+  downloadsGeotaggedPhoto,
+} from '#test/helpers/geotagged-photo.fixture';
 import { FrappLinkChecker } from './frapp-link/frapp-link-checker.service';
 
 /** A send-back's caller: an officer who isn't the assignee (#5917). */
@@ -95,6 +99,8 @@ describe('TaskService', () => {
       | 'getSignedDownloadUrl'
       | 'listFiles'
       | 'deleteFiles'
+      | 'downloadFile'
+      | 'uploadFile'
     >
   >;
 
@@ -240,6 +246,8 @@ describe('TaskService', () => {
       getSignedDownloadUrl: jest.fn().mockResolvedValue('https://view'),
       listFiles: jest.fn().mockResolvedValue([]),
       deleteFiles: jest.fn().mockResolvedValue(undefined),
+      downloadFile: jest.fn().mockResolvedValue(null),
+      uploadFile: jest.fn().mockResolvedValue(undefined),
     };
 
     mockChatService = {
@@ -4664,6 +4672,36 @@ describe('TaskService', () => {
         await expect(
           createWith({ reference_photo_paths: [REF] }),
         ).rejects.toThrow('already attached');
+      });
+
+      it("strips the photo's location in the tasks bucket before the task is written (#6470)", async () => {
+        uploaded(REF);
+        mockStorage.downloadFile = downloadsGeotaggedPhoto();
+        mockTaskRepo.createPhotos.mockResolvedValue([]);
+
+        await createWith({ reference_photo_paths: [REF] });
+
+        expect(mockStorage.uploadFile).toHaveBeenCalledWith(
+          'tasks',
+          REF,
+          CLEAN_PHOTO,
+          'image/jpeg',
+        );
+        expect(mockStorage.uploadFile.mock.invocationCallOrder[0]).toBeLessThan(
+          mockTaskRepo.create.mock.invocationCallOrder[0],
+        );
+      });
+
+      it('does not rewrite a photo another task already holds (#6470)', async () => {
+        uploaded(REF);
+        mockStorage.downloadFile = downloadsGeotaggedPhoto();
+        mockTaskRepo.isPhotoPathInUse.mockResolvedValue(true);
+
+        await expect(
+          createWith({ reference_photo_paths: [REF] }),
+        ).rejects.toThrow('already attached');
+        expect(mockStorage.uploadFile).not.toHaveBeenCalled();
+        expect(mockTaskRepo.create).not.toHaveBeenCalled();
       });
 
       it.each([

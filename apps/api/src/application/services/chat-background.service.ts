@@ -38,6 +38,7 @@ import {
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { ChannelAccessService } from './channel-access.service';
+import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
 const BRANDING_BUCKET = 'branding';
 /**
@@ -400,6 +401,13 @@ export class ChatBackgroundService {
         'storage_path does not reference an uploaded photo',
       );
     }
+    // Every member of the channel sees a background; it keeps no location
+    // (#6470).
+    await stripUploadedPhotoMetadata(
+      this.storageProvider,
+      BRANDING_BUCKET,
+      storagePath,
+    );
     return storagePath;
   }
 

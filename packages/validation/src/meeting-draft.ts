@@ -25,7 +25,7 @@ export const MEETING_NOTES_MAX_LENGTH = 160_000;
 export const MEETING_DRAFT_SOURCES_MAX_LENGTH = 200_000;
 
 /** The prompt this build ships, stamped on the usage ledger. */
-export const MEETING_DRAFT_PROMPT_VERSION = "minutes-draft@v11";
+export const MEETING_DRAFT_PROMPT_VERSION = "minutes-draft@v12";
 
 const DueDate = z
   .string()
@@ -71,6 +71,12 @@ export const MeetingDraftOutputSchema = z.object({
   action_items: z.array(
     z.object({
       text: z.string(),
+      /**
+       * The context the person doing it needs, from the sources: becomes
+       * the task's description. Optional so a reply from before it still
+       * fits.
+       */
+      details: z.string().optional(),
       /** The owner's full name as the roster writes it, or null. */
       owner: z.string().nullable(),
       due_date: DueDate,
@@ -142,6 +148,8 @@ export const MeetingDraftOutputSchema = z.object({
             source: z.string(),
             quote: z.string(),
             text: z.string(),
+            /** An action item version's context, as on `action_items`. */
+            details: z.string().optional(),
             vote: z
               .object({
                 for: z.number(),
@@ -272,6 +280,8 @@ export const MeetingDraftVersionSchema = z.object({
   from: z.string(),
   quote: z.string(),
   text: z.string(),
+  /** An action item version's context (`MeetingActionItem.details`). */
+  details: z.string().nullable().optional(),
   vote: z
     .object({
       for: z.number().int(),

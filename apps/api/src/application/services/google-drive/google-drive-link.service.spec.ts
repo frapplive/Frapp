@@ -18,6 +18,10 @@ import {
   GoogleDriveLinkService,
   parseDriveFileLink,
 } from './google-drive-link.service';
+import {
+  CLEAN_PHOTO,
+  GEOTAGGED_PHOTO,
+} from '#test/helpers/geotagged-photo.fixture';
 
 const NOW = new Date('2026-11-17T20:00:00.000Z');
 const EMAIL = 'frapp-docs@cs-project-6vw9f5xp.iam.gserviceaccount.com';
@@ -38,6 +42,15 @@ const googleDoc = (over: Partial<GoogleDriveItem> = {}): GoogleDriveItem => ({
   trashed: false,
   ...over,
 });
+
+/** A phone photo in Drive whose bytes still carry where it was taken (#6470). */
+const drivePhoto = (over: Partial<GoogleDriveItem> = {}): GoogleDriveItem =>
+  googleDoc({
+    name: 'Party.jpg',
+    mimeType: 'image/jpeg',
+    size: GEOTAGGED_PHOTO.byteLength,
+    ...over,
+  });
 
 const doc = (over: Partial<ChapterDocument> = {}): ChapterDocument => ({
   id: 'doc-1',
@@ -230,6 +243,26 @@ describe('GoogleDriveLinkService', () => {
       expect(added.drive_link_status).toBe('active');
     });
 
+    it('files a Drive photo without its location, sized as stored (#6470)', async () => {
+      drive.getItem.mockResolvedValue(drivePhoto());
+      drive.download.mockResolvedValue(GEOTAGGED_PHOTO);
+
+      await service.add('ch-1', 'user-1', { link: DOC_LINK }, NOW);
+
+      expect(storage.uploadFile).toHaveBeenCalledWith(
+        'documents',
+        expect.stringMatching(/\/Party\.jpg$/),
+        CLEAN_PHOTO,
+        'image/jpeg',
+      );
+      expect(documentRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ byte_size: CLEAN_PHOTO.byteLength }),
+      );
+      expect(storage.uploadFile.mock.invocationCallOrder[0]).toBeLessThan(
+        documentRepo.create.mock.invocationCallOrder[0],
+      );
+    });
+
     it('asks a file not open to anyone with the link for the chapter’s code', async () => {
       drive.getItem.mockResolvedValue(googleDoc({ permissionIds: ['0123'] }));
 
@@ -377,6 +410,26 @@ describe('GoogleDriveLinkService', () => {
       expect(storage.deleteFile).toHaveBeenCalledWith(
         'documents',
         'chapters/ch-1/documents/old/Bylaws.pdf',
+      );
+    });
+
+    it('copies an edited Drive photo again without its location (#6470)', async () => {
+      drive.getItem.mockResolvedValue(
+        drivePhoto({ modifiedTime: '2026-11-17T19:30:00.000Z' }),
+      );
+      drive.download.mockResolvedValue(GEOTAGGED_PHOTO);
+
+      await expect(service.process(link(), NOW)).resolves.toBe('updated');
+      expect(storage.uploadFile).toHaveBeenCalledWith(
+        'documents',
+        expect.stringMatching(/\/Party\.jpg$/),
+        CLEAN_PHOTO,
+        'image/jpeg',
+      );
+      expect(documentRepo.updateDriveCopy).toHaveBeenCalledWith(
+        'doc-1',
+        'ch-1',
+        expect.objectContaining({ byte_size: CLEAN_PHOTO.byteLength }),
       );
     });
 
