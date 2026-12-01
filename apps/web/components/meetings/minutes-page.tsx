@@ -72,6 +72,7 @@ import {
   meetingDraftQuote,
   MINUTES_AUTOSAVE_MS,
   minutesTablingOffers,
+  meetingTabledNote,
   tabledRowFromAgenda,
   type MeetingDraftQuote,
   MEETING_NOTE_TAKERS_COPY,
@@ -1540,7 +1541,7 @@ function TabledEditor({
         </div>
       ) : null}
       {items.map((item, index) => {
-        const from = meetingTabledFromLabel(item);
+        const note = meetingTabledNote(item, meetingTabledFromLabel(item));
         return (
           <div key={index} className="space-y-1">
             <div className="flex items-start gap-2">
@@ -1575,17 +1576,8 @@ function TabledEditor({
                 </IconButton>
               )}
             </div>
-            {from || item.agenda_item_id ? (
-              <p className="text-caption text-muted-foreground">
-                {[
-                  from,
-                  item.agenda_item_id
-                    ? MINUTES_EDITOR_COPY.tabled.markedOnAgenda
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
+            {note ? (
+              <p className="text-caption text-muted-foreground">{note}</p>
             ) : null}
           </div>
         );

@@ -49,6 +49,8 @@ import {
   normalizeAgendaText,
   addAgendaItem,
   AGENDA_NEW_BUSINESS_EMPTY_COPY,
+  AGENDA_TABLED_COPY,
+  agendaProgressLabel,
   agendaOutlineRows,
   canIndentAgendaItem,
   canOutdentAgendaItem,
@@ -56,6 +58,7 @@ import {
   moveAgendaItem,
   outdentAgendaItem,
   removeAgendaItem,
+  stepAgendaItem,
   toggleAgendaItem,
   toggleAgendaTabled,
   type AgendaOutlineRow,
@@ -269,8 +272,6 @@ function EventAgendaSection({
   if (agenda.length === 0 && !reshape && !showBusiness) return null;
 
   const full = agenda.length >= EVENT_AGENDA_MAX;
-  const tabled = agenda.filter((item) => item.tabled).length;
-  const done = agenda.filter((item) => item.done && !item.tabled).length;
   const showChecks = canEdit && checkable;
   // Said once, not on every box: nothing to check off before the start.
   const waiting = showChecks && !checkOffOpen && agenda.length > 0;
@@ -283,10 +284,7 @@ function EventAgendaSection({
         <View style={styles.headerRow}>
           <Text style={styles.sectionLabel}>Agenda</Text>
           {agenda.length > 0 && checkOffOpen && checkable ? (
-            <Text style={styles.caption}>
-              {done} of {agenda.length - tabled} done
-              {tabled > 0 ? ` · ${tabled} tabled` : ""}
-            </Text>
+            <Text style={styles.caption}>{agendaProgressLabel(agenda)}</Text>
           ) : null}
         </View>
       )}
@@ -573,7 +571,9 @@ function AgendaPart({
         if (canTable) {
           actions.push({
             key: "table",
-            label: item.tabled ? "Remove Tabled mark" : "Mark tabled",
+            label: item.tabled
+              ? AGENDA_TABLED_COPY.unmark
+              : AGENDA_TABLED_COPY.mark,
             run: () =>
               onChange((current) => toggleAgendaTabled(current, item.id)),
           });
@@ -604,7 +604,9 @@ function AgendaPart({
             onMeasure={measure}
             onDragStart={onDragStart}
             onDrop={onDrop}
-            onMove={(to) => move(index, to)}
+            onStep={(direction) =>
+              onChange((current) => stepAgendaItem(current, item.id, direction))
+            }
             onToggle={() =>
               onChange((current) => toggleAgendaItem(current, item.id))
             }
@@ -652,7 +654,7 @@ function AgendaRow({
   onMeasure,
   onDragStart,
   onDrop,
-  onMove,
+  onStep,
   onToggle,
 }: {
   row: AgendaOutlineRow;
@@ -669,7 +671,8 @@ function AgendaRow({
   onMeasure: (index: number, box: AgendaRowBox) => void;
   onDragStart: () => void;
   onDrop: (from: number, to: number) => void;
-  onMove: (to: number) => void;
+  /** One step up or down its part (`stepAgendaItem`): Move up and Move down. */
+  onStep: (direction: "up" | "down") => void;
   onToggle: () => void;
 }) {
   const { item } = row;
@@ -746,21 +749,21 @@ function AgendaRow({
   );
   const badge = (
     <View style={styles.tabledBadge}>
-      <Text style={styles.tabledBadgeText}>Tabled</Text>
+      <Text style={styles.tabledBadgeText}>{AGENDA_TABLED_COPY.badge}</Text>
     </View>
   );
 
   const own = canEdit
     ? [
         ...(index > 0
-          ? [{ name: "moveUp", label: "Move up", run: () => onMove(index - 1) }]
+          ? [{ name: "moveUp", label: "Move up", run: () => onStep("up") }]
           : []),
         ...(index < count - 1
           ? [
               {
                 name: "moveDown",
                 label: "Move down",
-                run: () => onMove(index + 1),
+                run: () => onStep("down"),
               },
             ]
           : []),
@@ -831,9 +834,12 @@ function AgendaRow({
           accessibilityHint={
             checkOffOpen ? undefined : AGENDA_CHECK_OFF_LOCKED_COPY
           }
-          disabled={locked || !checkOffOpen}
+          // Before the start the box waits, but a long-press still opens
+          // the row's menu (Indent, Remove), so the press is held, not the
+          // whole Pressable.
+          disabled={locked || (!checkOffOpen && !onLongPress)}
           accessibilityLabel={item.text}
-          onPress={onToggle}
+          onPress={checkOffOpen && !locked ? onToggle : undefined}
           onLongPress={onLongPress}
           style={styles.row}
         >
@@ -856,7 +862,7 @@ function AgendaRow({
           disabled={!onLongPress}
           accessibilityLabel={
             tabled
-              ? `Tabled: ${item.text}`
+              ? `${AGENDA_TABLED_COPY.badge}: ${item.text}`
               : item.done
                 ? `Done: ${item.text}`
                 : `${row.marker}. ${item.text}`

@@ -417,6 +417,26 @@ describe('EventService — agenda and attachments', () => {
       });
     });
 
+    it("keeps a New business item an older phone build's stale copy leaves out", async () => {
+      mockEventRepo.findById.mockResolvedValue({
+        ...started,
+        agenda: [
+          ...started.agenda,
+          { id: 'n1', text: 'Formal', done: false, section: 'new_business' },
+        ],
+      });
+      await service.update('evt-1', 'ch-1', {
+        agenda: [{ ...started.agenda[0], done: true }, started.agenda[1]],
+      });
+      expect(mockEventRepo.update).toHaveBeenCalledWith('evt-1', 'ch-1', {
+        agenda: [
+          { ...started.agenda[0], done: true },
+          started.agenda[1],
+          { id: 'n1', text: 'Formal', done: false, section: 'new_business' },
+        ],
+      });
+    });
+
     it('refuses a suggestion added to its agenda', async () => {
       await expect(
         service.appendAgendaItem('evt-1', 'ch-1', {
@@ -427,6 +447,22 @@ describe('EventService — agenda and attachments', () => {
       ).rejects.toEqual(locked);
       expect(mockEventRepo.update).not.toHaveBeenCalled();
     });
+  });
+
+  it('adds a suggestion ahead of New business (#6478)', async () => {
+    mockEventRepo.findById.mockResolvedValue({
+      ...upcoming,
+      agenda: [
+        { id: 'a1', text: 'Vote', done: false },
+        { id: 'n1', text: 'Formal', done: false, section: 'new_business' },
+      ],
+    });
+    const saved = await service.appendAgendaItem('evt-1', 'ch-1', {
+      id: 'a2',
+      text: 'Tabled matter',
+      done: false,
+    });
+    expect(saved.map((item) => item.id)).toEqual(['a1', 'a2', 'n1']);
   });
 
   describe('update', () => {

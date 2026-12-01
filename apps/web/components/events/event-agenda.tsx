@@ -1,6 +1,13 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   CirclePause,
   GripVertical,
@@ -23,6 +30,9 @@ import {
   addAgendaItem,
   AGENDA_CHECK_OFF_LOCKED_COPY,
   AGENDA_NEW_BUSINESS_EMPTY_COPY,
+  AGENDA_TABLED_COPY,
+  agendaProgressLabel,
+  agendaSectionOf,
   agendaOutlineRows,
   canIndentAgendaItem,
   canOutdentAgendaItem,
@@ -30,6 +40,7 @@ import {
   moveAgendaItem,
   outdentAgendaItem,
   removeAgendaItem,
+  stepAgendaItem,
   toggleAgendaTabled,
   type AgendaOutlineRow,
   type EventAgendaSection as AgendaPartKey,
@@ -173,9 +184,8 @@ export function EventMeetingLists({
  * grip to move it within its part (the grip's arrow keys do the same; a
  * top-level item moves with its sub-items), and acts on it from its row menu
  * (right-click, or the ⋯): Indent under the item above, Outdent, Mark
- * tabled once the meeting has started, and Remove. Tab and Shift-Tab on a
- * focused grip indent and outdent, as an outline in Notion or Google Docs
- * does. The checkboxes wait for the meeting to start (`agendaCheckOffOpen`);
+ * tabled once the meeting has started, and Remove. Ctrl+] and Ctrl+[ on a
+ * focused grip indent and outdent, as in Google Docs. The checkboxes wait for the meeting to start (`agendaCheckOffOpen`);
  * from then on the agenda's own items only check off and table, while New
  * business stays open. `checkable={false}` is the event form's list
  * (`AgendaDraftList`): a new event has nothing to check off yet.
@@ -253,8 +263,6 @@ export function EventAgendaSection({
   }
 
   const full = agenda.length >= EVENT_AGENDA_MAX;
-  const tabled = agenda.filter((item) => item.tabled).length;
-  const done = agenda.filter((item) => item.done && !item.tabled).length;
   const showChecks = canEdit && checkable;
   // Said once, not on every box: nothing to check off before the start.
   const waiting = showChecks && !checkOffOpen && agenda.length > 0;
@@ -265,10 +273,7 @@ export function EventAgendaSection({
         <div className="flex items-baseline justify-between gap-2">
           <h3 className={HEADING}>Agenda</h3>
           {agenda.length > 0 && checkOffOpen && checkable ? (
-            <span className={LABEL}>
-              {done} of {agenda.length - tabled} done
-              {tabled > 0 ? ` · ${tabled} tabled` : ""}
-            </span>
+            <span className={LABEL}>{agendaProgressLabel(agenda)}</span>
           ) : null}
         </div>
       )}
@@ -379,6 +384,20 @@ function AgendaPart({
   onChange: (update: (current: EventAgendaItem[]) => EventAgendaItem[]) => void;
 }) {
   const [said, setSaid] = useState("");
+  // The row whose grip takes focus back once a keyboard move or a nesting
+  // has redrawn the list: by id, since a group moves past several rows.
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (!focusId) return;
+    setFocusId(null);
+    const grips =
+      listRef.current?.querySelectorAll<HTMLElement>("[data-agenda-grip]") ??
+      [];
+    for (const grip of grips) {
+      if (grip.dataset.agendaGrip === focusId) grip.focus();
+    }
+  }, [focusId, rows]);
   const sortable = useSortableList({
     count: rows.length,
     disabled: locked || !reshape,
@@ -388,6 +407,7 @@ function AgendaPart({
       const moved = rows[from]?.item.id;
       const onto = rows[to]?.item.id;
       if (!moved || !onto) return;
+      setSaid("");
       onChange((current) => moveAgendaItem(current, moved, onto));
     },
   });
@@ -399,6 +419,7 @@ function AgendaPart({
         ? indentAgendaItem(current, item.id)
         : outdentAgendaItem(current, item.id),
     );
+    setFocusId(item.id);
     setSaid(
       inward
         ? `${item.text}, indented under the item above`
@@ -406,9 +427,23 @@ function AgendaPart({
     );
   }
 
+  // One step up or down for the keyboard: a top-level item passes the whole
+  // group next to it (`stepAgendaItem`), so the arrows never split one.
+  function step(item: EventAgendaItem, direction: "up" | "down") {
+    onChange((current) => stepAgendaItem(current, item.id, direction));
+    setFocusId(item.id);
+    // Said as a drag's move is: where it landed in its part.
+    const after = agendaOutlineRows(
+      stepAgendaItem(agenda, item.id, direction),
+      agendaSectionOf(item),
+    );
+    const at = after.findIndex((row) => row.item.id === item.id);
+    setSaid(`${item.text}, ${at + 1} of ${after.length}`);
+  }
+
   return (
     <>
-      <ol aria-label={label} className="grid">
+      <ol ref={listRef} aria-label={label} className="grid">
         {rows.map(({ item, depth, marker }, index) => {
           const indentable = reshape && canIndentAgendaItem(agenda, item.id);
           const outdentable = reshape && canOutdentAgendaItem(agenda, item.id);
@@ -442,7 +477,9 @@ function AgendaPart({
                   {
                     type: "item" as const,
                     key: "table",
-                    label: item.tabled ? "Remove Tabled mark" : "Mark tabled",
+                    label: item.tabled
+                      ? AGENDA_TABLED_COPY.unmark
+                      : AGENDA_TABLED_COPY.mark,
                     icon: CirclePause,
                     disabled: locked,
                     onSelect: () =>
@@ -484,15 +521,17 @@ function AgendaPart({
             >
               {reshape ? (
                 <AgendaGrip
+                  itemId={item.id}
                   handle={sortable.handleProps(index, item.text)}
                   dragging={sortable.dragging === index}
+                  onStep={(direction) => step(item, direction)}
                   onIndent={indentable ? () => nest(item, true) : undefined}
                   onOutdent={outdentable ? () => nest(item, false) : undefined}
                 />
               ) : null}
               {item.tabled ? (
                 <Badge variant="warning" className="shrink-0">
-                  Tabled
+                  {AGENDA_TABLED_COPY.badge}
                 </Badge>
               ) : showChecks ? (
                 <label className={dashboardCheckboxHitAreaClassName}>
@@ -529,7 +568,9 @@ function AgendaPart({
                 {!showChecks && item.done && !item.tabled ? (
                   <span className="sr-only">Done: </span>
                 ) : null}
-                {item.tabled ? <span className="sr-only">Tabled: </span> : null}
+                {item.tabled ? (
+                  <span className="sr-only">{AGENDA_TABLED_COPY.badge}: </span>
+                ) : null}
                 {item.text}
                 {item.tabled_from ? (
                   <TabledFromLink from={item.tabled_from} />
@@ -561,18 +602,24 @@ function AgendaPart({
 }
 
 /**
- * A row's grip: drag it, or move it with the arrow keys (`useSortableList`).
- * Tab indents and Shift-Tab outdents when the row can go that way, as an
- * outline does; otherwise the keys move focus as usual.
+ * A row's grip: drag it (`useSortableList`), or move it a step with the
+ * arrow keys (`stepAgendaItem`, a group at a time). Ctrl+] and Ctrl+[ (⌘ on
+ * a Mac) indent and outdent, Google Docs' indent keys. Tab is left to move
+ * focus: the grip is a stop in the page's tab order, so taking Tab would
+ * re-nest every row a keyboard user passed (WCAG 2.1.2).
  */
 function AgendaGrip({
+  itemId,
   handle,
   dragging,
+  onStep,
   onIndent,
   onOutdent,
 }: {
+  itemId: string;
   handle: ReturnType<ReturnType<typeof useSortableList>["handleProps"]>;
   dragging: boolean;
+  onStep: (direction: "up" | "down") => void;
   onIndent?: () => void;
   onOutdent?: () => void;
 }) {
@@ -580,13 +627,21 @@ function AgendaGrip({
     <button
       type="button"
       {...handle}
+      data-agenda-grip={itemId}
       onKeyDown={(event) => {
-        if (event.key === "Tab" && !event.shiftKey && onIndent) {
+        if (handle.disabled) return;
+        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          event.preventDefault();
+          onStep(event.key === "ArrowUp" ? "up" : "down");
+          return;
+        }
+        const chord = event.ctrlKey || event.metaKey;
+        if (chord && event.key === "]" && onIndent) {
           event.preventDefault();
           onIndent();
           return;
         }
-        if (event.key === "Tab" && event.shiftKey && onOutdent) {
+        if (chord && event.key === "[" && onOutdent) {
           event.preventDefault();
           onOutdent();
           return;

@@ -652,7 +652,7 @@ describe("The agenda's outline (#6478)", () => {
     ).toBeInTheDocument();
   });
 
-  it("indents and outdents from the row menu and with Tab on the grip", async () => {
+  it("indents and outdents from the row menu and with Ctrl+] and Ctrl+[ on the grip", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(<EventAgendaSection agenda={outline} canEdit onChange={onChange} />);
@@ -661,12 +661,29 @@ describe("The agenda's outline (#6478)", () => {
     );
     await user.click(await screen.findByRole("menuitem", { name: "Indent" }));
     screen.getByRole("button", { name: "Reorder Line items" }).focus();
-    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    await user.keyboard("{Control>}[[{/Control}");
     const runs = applied(onChange, outline);
     expect(at(runs, 0).find((item) => item.id === "a3")?.indented).toBe(true);
     expect(at(runs, 1).find((item) => item.id === "a2")?.indented).toBe(
       undefined,
     );
+  });
+
+  it("leaves Tab to move focus, and steps a parent past a whole group", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<EventAgendaSection agenda={outline} canEdit onChange={onChange} />);
+    const grip = screen.getByRole("button", { name: "Reorder Rush recap" });
+    grip.focus();
+    await user.tab();
+    expect(grip).not.toHaveFocus();
+    screen.getByRole("button", { name: "Reorder Budget" }).focus();
+    await user.keyboard("{ArrowDown}");
+    expect(
+      at(applied(onChange, outline), 0).map((item) =>
+        item.indented ? `-${item.id}` : item.id,
+      ),
+    ).toEqual(["a3", "a1", "-a2", "n1"]);
   });
 
   it("once started, tables an item from its menu and shows the badge", async () => {

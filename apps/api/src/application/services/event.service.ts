@@ -787,6 +787,7 @@ export class EventService {
         agenda,
         existing.agenda,
         outlineSent === true,
+        agendaCheckOffOpen(input.start_time ?? existing.start_time, new Date()),
       );
       // Judged on the list as it will be stored, so a build that drops the
       // outline isn't read as moving an item out of New business.

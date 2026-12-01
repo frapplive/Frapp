@@ -4,6 +4,7 @@ import type { GeofenceCoordinate } from '#domain/entities/study.entity';
 import {
   agendaOutlineOf,
   agendaProblem,
+  agendaSectionOf,
   normalizeAgendaOutline,
   normalizeAgendaText,
   readAgendaTabledFrom,
@@ -369,15 +370,28 @@ export function normalizeAgenda(
  * outline (`outlineSent` false, #6478), each item's `indented`, `tabled`
  * and `section`, so a phone build from before it never drops them. A new
  * item from such a build is a top-level item of the agenda's own part.
+ *
+ * Once the meeting has started (`started`), such a build can only check
+ * items off, so a New business item missing from its save was added by
+ * someone else after its copy was read: it is kept rather than taken off.
  */
 export function keepAgendaServerFields(
   next: readonly EventAgendaItem[],
   stored: readonly EventAgendaItem[] | null | undefined,
   outlineSent: boolean,
+  started = false,
 ): EventAgendaItem[] {
   const byId = new Map((stored ?? []).map((item) => [item.id, item]));
-  return normalizeAgendaOutline(
-    next.map((item) => {
+  const sentIds = new Set(next.map((item) => item.id));
+  const unseen =
+    !outlineSent && started
+      ? (stored ?? []).filter(
+          (item) =>
+            agendaSectionOf(item) === 'new_business' && !sentIds.has(item.id),
+        )
+      : [];
+  return normalizeAgendaOutline([
+    ...next.map((item) => {
       const before = byId.get(item.id);
       const base = withAgendaOutline(
         { id: item.id, text: item.text, done: item.done },
@@ -390,7 +404,8 @@ export function keepAgendaServerFields(
       const from = before ? readAgendaTabledFrom(before.tabled_from) : null;
       return from ? { ...base, tabled_from: from } : base;
     }),
-  );
+    ...unseen,
+  ]);
 }
 
 function assertUniqueIds(

@@ -898,8 +898,11 @@ export class MeetingService {
         );
       }
       // What the agenda marked Tabled stays on the list (#6478): a save or
-      // a draft that left one out gets it back.
-      write.content = withEventTabled({ ...stored, ...patch }, event);
+      // a draft that left one out gets it back. Only until the minutes are
+      // posted: from then on they say what they said when posted.
+      const merged = { ...stored, ...patch };
+      write.content =
+        meeting.status === 'posted' ? merged : withEventTabled(merged, event);
     }
     if (event) {
       write.event_name = event.name;
@@ -955,7 +958,8 @@ export class MeetingService {
         posted_by: userId,
         updated_by: userId,
         // Posted with what the agenda marked Tabled since the last save
-        // (#6478), so every reader of the stored minutes finds it.
+        // (#6478), so every reader of the stored minutes finds it. After
+        // this the agenda's marks no longer change them.
         content: withEventTabled(readMeetingContent(meeting.content), event),
         ...(event
           ? { event_name: event.name, event_start_time: event.start_time }
@@ -1407,9 +1411,13 @@ export class MeetingService {
         : null;
     return {
       meeting,
-      // Read with what the agenda marked Tabled (#6478), so the minutes
-      // show an item marked since they were last saved.
-      content: withEventTabled(readMeetingContent(meeting.content), event),
+      // A draft reads with what the agenda marked Tabled (#6478), so it
+      // shows an item marked since it was last saved. Posted minutes read
+      // as posted: a mark made later doesn't change the record.
+      content:
+        meeting.status === 'posted'
+          ? readMeetingContent(meeting.content)
+          : withEventTabled(readMeetingContent(meeting.content), event),
       sections,
       attendees,
       event_end_time: event?.end_time ?? null,

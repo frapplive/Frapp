@@ -9,7 +9,9 @@ import {
   moveAgendaItem,
   normalizeAgendaOutline,
   outdentAgendaItem,
+  agendaProgressLabel,
   removeAgendaItem,
+  stepAgendaItem,
   toggleAgendaTabled,
   type EventAgendaItem,
   agendaWithPending,
@@ -276,6 +278,49 @@ describe("the agenda's outline (#6478)", () => {
     // Never across the two parts.
     const parts = [item("a"), item("n", { section: "new_business" })];
     expect(moveAgendaItem(parts, "n", "a")).toEqual(parts);
+  });
+
+  it("steps an item one place for the keyboard, a parent past a whole group", () => {
+    const agenda = [
+      item("a"),
+      item("a1", { indented: true }),
+      item("b"),
+      item("n", { section: "new_business" }),
+    ];
+    // Down from a parent passes its own sub-items and the next group.
+    expect(ids(stepAgendaItem(agenda, "a", "down"))).toEqual([
+      "b",
+      "a",
+      "-a1",
+      "n",
+    ]);
+    expect(ids(stepAgendaItem(agenda, "b", "up"))).toEqual([
+      "b",
+      "a",
+      "-a1",
+      "n",
+    ]);
+    // A sub-item passes one row, taking the item above as its parent.
+    expect(ids(stepAgendaItem(agenda, "a1", "down"))).toEqual([
+      "a",
+      "b",
+      "-a1",
+      "n",
+    ]);
+    // Never out of its part.
+    expect(ids(stepAgendaItem(agenda, "b", "down"))).toEqual(ids(agenda));
+    expect(ids(stepAgendaItem(agenda, "n", "up"))).toEqual(ids(agenda));
+  });
+
+  it("counts progress without the tabled items", () => {
+    expect(
+      agendaProgressLabel([
+        item("a", { done: true }),
+        item("b", { tabled: true }),
+        item("c"),
+      ]),
+    ).toBe("1 of 2 done · 1 tabled");
+    expect(agendaProgressLabel([item("a")])).toBe("0 of 1 done");
   });
 
   it("locks only the agenda's own part once started", () => {

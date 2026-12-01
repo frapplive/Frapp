@@ -1278,6 +1278,31 @@ describe('MeetingService', () => {
         expect(after.content.tabled).toEqual([tabled('Dues', null)]);
       });
 
+      it("posts with the agenda's marks, and a later mark leaves posted minutes alone (#6478)", async () => {
+        events.set(CHAPTER_EVENT.id, {
+          ...CHAPTER_EVENT,
+          agenda: [
+            { id: 'a1', text: 'Formal budget', done: false, tabled: true },
+          ],
+        });
+        const posted = await service.post(
+          CHAPTER,
+          'mtg-1',
+          SECRETARY,
+          meeting().updated_at,
+        );
+        const row = { ...tabled('Formal budget', null), agenda_item_id: 'a1' };
+        expect(posted.content.tabled).toEqual([row]);
+        expect(rows.get('mtg-1')?.content).toMatchObject({ tabled: [row] });
+        // Un-marked a week later: the posted record still says it.
+        events.set(CHAPTER_EVENT.id, {
+          ...CHAPTER_EVENT,
+          agenda: [{ id: 'a1', text: 'Formal budget', done: false }],
+        });
+        const read = await service.get(CHAPTER, 'mtg-1', SECRETARY);
+        expect(read.content.tabled).toEqual([row]);
+      });
+
       it('keeps a carried item’s first date and count when a draft lists it again', async () => {
         const EARLIER = '0a000000-0000-4000-8000-000000000001';
         rows.set(EARLIER, meeting({ id: EARLIER }));

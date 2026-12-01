@@ -482,6 +482,61 @@ export function agendaCheckOffOpen(start: unknown, now: Date): boolean {
 }
 
 /**
+ * The agenda with the item moved one step up or down its part, as the
+ * keyboard's arrows and a screen reader's Move up and Move down do (#6478):
+ * a top-level item, with its sub-items, past the whole of the item next to
+ * it; a sub-item past the one row next to it, taking the item above it as
+ * its parent. At either end of its part it stays.
+ */
+export function stepAgendaItem(
+  items: readonly EventAgendaItem[],
+  id: string,
+  direction: "up" | "down",
+): EventAgendaItem[] {
+  const ordered = normalizeAgendaOutline(items);
+  const index = ordered.findIndex((item) => item.id === id);
+  const item = ordered[index];
+  if (!item) return ordered;
+  const section = agendaSectionOf(item);
+  const inPart = (at: number) => {
+    const other = ordered[at];
+    return other !== undefined && agendaSectionOf(other) === section
+      ? other
+      : undefined;
+  };
+  let onto: EventAgendaItem | undefined;
+  if (item.indented) {
+    onto = inPart(direction === "up" ? index - 1 : index + 1);
+  } else if (direction === "down") {
+    onto = inPart(index + agendaBlock(ordered, index));
+  } else if (index > 0 && inPart(index - 1)) {
+    onto = inPart(topLevelIndex(ordered, index - 1));
+  }
+  return onto ? moveAgendaItem(ordered, id, onto.id) : ordered;
+}
+
+/** What the agenda says about tabling, on both apps (#6478). */
+export const AGENDA_TABLED_COPY = {
+  badge: "Tabled",
+  mark: "Mark tabled",
+  unmark: "Remove Tabled mark",
+} as const;
+
+/**
+ * The agenda's progress once the meeting has started: tabled items are put
+ * off, not left undone, so they leave the total and are counted apart
+ * ("2 of 4 done · 1 tabled").
+ */
+export function agendaProgressLabel(
+  items: readonly Pick<EventAgendaItem, "done" | "tabled">[],
+): string {
+  const tabled = items.filter((item) => item.tabled === true).length;
+  const done = items.filter((item) => item.done && item.tabled !== true).length;
+  const base = `${done} of ${items.length - tabled} done`;
+  return tabled > 0 ? `${base} · ${tabled} tabled` : base;
+}
+
+/**
  * Whether `next` adds, removes, moves, rewords or re-nests an item of the
  * agenda's own part of `stored`, rather than only checking items off or
  * tabling them. Once a meeting has started its agenda is locked to

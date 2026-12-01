@@ -143,16 +143,19 @@ export function tabledRowFromAgenda(item: EventAgendaItem): MeetingTabledItem {
  * Tabled on it (#6478, `spec/behavior/meetings.md` § Tabled items). The
  * agenda's mark is the source for its own items:
  *
- * - each marked item has one row, found by its id (`agenda_item_id`), else
- *   by its words (a row the minute-taker or the draft wrote for the same
- *   matter, which takes the link), else added at the end with the item's
- *   lineage (`tabledRowFromAgenda`), so a hand-edit or a draft never drops
- *   one, and a phone build that loses the link gets it back;
+ * - each marked item is on the list: by a row carrying its id
+ *   (`agenda_item_id`), or by a row with the same words that the
+ *   minute-taker or the draft wrote, which counts for it but stays theirs
+ *   (it takes no link); otherwise a linked row is added at the end with the
+ *   item's lineage (`tabledRowFromAgenda`), so a hand-edit or a draft never
+ *   drops one;
  * - a linked row whose item the agenda no longer marks (un-marked, or
  *   removed from the agenda) comes off, since un-marking is how one is
- *   taken back.
+ *   taken back. A linked row a phone build saved without its link reads
+ *   as one with the same words, so it is kept and not added twice.
  *
- * Rows nobody linked are the minute-taker's and are left as they are. The
+ * Rows nobody linked are the minute-taker's and are left as they are, so
+ * un-marking never takes off a row someone wrote. The
  * list stays within `MEETING_TABLED_MAX_ITEMS`: a marked item past it is
  * not added (an agenda holds as many items as the list does, so only a list
  * already full of other matters meets it).
@@ -171,16 +174,28 @@ export function withAgendaTabled(
   for (const item of marked) {
     if (out.some((row) => row.agenda_item_id === item.id)) continue;
     const key = agendaMatterKey(item.text);
-    const same = out.findIndex(
-      (row) => !row.agenda_item_id && agendaMatterKey(row.text) === key,
-    );
-    if (same >= 0) {
-      out[same] = { ...out[same]!, agenda_item_id: item.id };
-    } else if (out.length < MEETING_TABLED_MAX_ITEMS) {
+    if (out.some((row) => agendaMatterKey(row.text) === key)) continue;
+    if (out.length < MEETING_TABLED_MAX_ITEMS) {
       out.push({ ...tabledRowFromAgenda(item), agenda_item_id: item.id });
     }
   }
   return out;
+}
+
+/**
+ * The note under a Tabled row in the minutes editor, on both apps: where it
+ * was first tabled, and that the agenda's mark keeps it (#6478). `null`
+ * when there is neither.
+ */
+export function meetingTabledNote(
+  item: MeetingTabledItem,
+  fromLabel: string | null,
+): string | null {
+  const parts = [
+    fromLabel,
+    item.agenda_item_id ? MINUTES_EDITOR_COPY.tabled.markedOnAgenda : null,
+  ].filter((part): part is string => Boolean(part));
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 /** A vote count as typed: a whole number from 0 to the most a chapter seats. */

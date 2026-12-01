@@ -257,13 +257,15 @@ describe("withAgendaTabled (#6478)", () => {
     ]);
   });
 
-  it("links a row with the same words rather than adding a second", () => {
+  it("counts a hand-written row with the same words, and leaves it theirs", () => {
+    const marked = [{ id: "a", text: "Budget", done: false, tabled: true }];
+    expect(withAgendaTabled([row("budget.")], marked)).toEqual([
+      row("budget."),
+    ]);
+    // Un-marking never takes off a row someone wrote.
     expect(
-      withAgendaTabled(
-        [row("budget.")],
-        [{ id: "a", text: "Budget", done: false, tabled: true }],
-      ),
-    ).toEqual([row("budget.", { agenda_item_id: "a" })]);
+      withAgendaTabled([row("budget.")], [{ ...marked[0]!, tabled: false }]),
+    ).toEqual([row("budget.")]);
   });
 
   it("puts back a linked row a save dropped, and takes off an un-marked one", () => {

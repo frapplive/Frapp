@@ -1922,7 +1922,13 @@ describe("Event details agenda and attachments (#4934)", () => {
         node.props.accessibilityRole === "checkbox",
     );
     expect(boxes).toHaveLength(2);
-    for (const box of boxes) expect(box.props.disabled).toBe(true);
+    // The box waits (no press, and says so to a screen reader), while a
+    // long-press still opens the row's menu (#6478).
+    for (const box of boxes) {
+      expect(box.props.accessibilityState.disabled).toBe(true);
+      expect(box.props.onPress).toBeUndefined();
+      expect(box.props.onLongPress).toEqual(expect.any(Function));
+    }
     const text = screenText(tree);
     expect(text.split(AGENDA_CHECK_OFF_LOCKED_COPY).length - 1).toBe(1);
     // No "done" count before there is anything to count.

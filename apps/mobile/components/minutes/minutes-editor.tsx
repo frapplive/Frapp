@@ -38,6 +38,7 @@ import {
   clampMeetingVote,
   meetingSectionLabel,
   meetingTabledFromLabel,
+  meetingTabledNote,
   minutesAddableSections,
   minutesAttendanceDetail,
   minutesEditorSections,
@@ -881,7 +882,7 @@ function TabledEditor({
         </View>
       ) : null}
       {items.map((item, index) => {
-        const from = meetingTabledFromLabel(item);
+        const note = meetingTabledNote(item, meetingTabledFromLabel(item));
         // Marked Tabled on the agenda (#6478): the agenda's mark keeps it
         // here, so it has no ×; un-marking it on the agenda takes it off.
         const fromAgenda = !!item.agenda_item_id;
@@ -910,13 +911,7 @@ function TabledEditor({
               />
             }
           >
-            {from || fromAgenda ? (
-              <Text style={styles.note}>
-                {[from, fromAgenda ? copy.markedOnAgenda : null]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </Text>
-            ) : null}
+            {note ? <Text style={styles.note}>{note}</Text> : null}
           </ItemCard>
         );
       })}
