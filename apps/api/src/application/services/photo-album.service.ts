@@ -462,9 +462,7 @@ export class PhotoAlbumService {
           'storage_path' in row
             ? [
                 row.storage_path,
-                ...(row.preview_storage_path
-                  ? [row.preview_storage_path]
-                  : []),
+                ...(row.preview_storage_path ? [row.preview_storage_path] : []),
               ]
             : [],
         ),

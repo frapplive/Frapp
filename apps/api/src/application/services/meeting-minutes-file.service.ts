@@ -185,7 +185,11 @@ export class MeetingMinutesFileService implements OnModuleInit {
     );
     // A photographed page of minutes is saved without the place it was
     // taken (#6470). Only an editor of these minutes reaches here.
-    await stripUploadedPhotoMetadata(this.storage, DOCUMENTS_BUCKET, storagePath);
+    await stripUploadedPhotoMetadata(
+      this.storage,
+      DOCUMENTS_BUCKET,
+      storagePath,
+    );
     const { saved, replaced } = await this.files.replace({
       meeting_id: meetingId,
       chapter_id: chapterId,

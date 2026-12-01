@@ -254,10 +254,7 @@ export class BackworkService {
    * Then, once the path is known to be no other row's, a photo's location
    * metadata is removed from the object (#6470).
    */
-  private async claimUnusedStoragePath(
-    chapterId: string,
-    storagePath: string,
-  ) {
+  private async claimUnusedStoragePath(chapterId: string, storagePath: string) {
     await assertUploadedPathUnder(
       this.storageProvider,
       BACKWORK_BUCKET,

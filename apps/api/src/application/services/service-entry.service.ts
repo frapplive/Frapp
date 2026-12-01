@@ -413,11 +413,7 @@ export class ServiceEntryService {
       ? await this.serviceEntryRepo.findByProofPath(input.chapter_id, proofPath)
       : null;
     if (proofPath && !existing) {
-      await this.claimProofPath(
-        input.chapter_id,
-        input.user_id,
-        proofPath,
-      );
+      await this.claimProofPath(input.chapter_id, input.user_id, proofPath);
     }
 
     const entry =
