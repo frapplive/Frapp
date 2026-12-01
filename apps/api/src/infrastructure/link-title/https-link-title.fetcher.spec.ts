@@ -500,8 +500,29 @@ describe('HttpsLinkTitleFetcher previews (#4806)', () => {
         description: 'What it is about',
         image_url: 'https://www.example.com/img/cover.jpg',
       },
+      finalUrl: PAGE,
     });
     expect(net.optionsSeen[0].headers).not.toHaveProperty('cookie');
+  });
+
+  it('gives the address a short link lands on, card or not (#6474)', async () => {
+    const SHORT = 'https://vm.tiktok.com/ZMabc123/';
+    const VIDEO = 'https://www.tiktok.com/@frapp/video/7412345678901234567';
+    const net = fakeNetwork({
+      [SHORT]: { status: 301, headers: { location: `${VIDEO}?_r=1` } },
+      [`${VIDEO}?_r=1`]: { status: 403, headers: HTML, body: '' },
+    });
+    await expect(
+      new HttpsLinkTitleFetcher(net).fetchPreview(SHORT),
+    ).resolves.toEqual({ outcome: 'none', finalUrl: `${VIDEO}?_r=1` });
+
+    const landed = fakeNetwork({
+      [SHORT]: { status: 302, headers: { location: VIDEO } },
+      [VIDEO]: { status: 200, headers: HTML, body: head },
+    });
+    await expect(
+      new HttpsLinkTitleFetcher(landed).fetchPreview(SHORT),
+    ).resolves.toMatchObject({ outcome: 'preview', finalUrl: VIDEO });
   });
 
   it('never connects to a host that resolves to a private address', async () => {

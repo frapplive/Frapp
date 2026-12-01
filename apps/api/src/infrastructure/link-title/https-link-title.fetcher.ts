@@ -280,7 +280,8 @@ export class HttpsLinkTitleFetcher
    * {@link publicUrl} rather than the sign-up list, so any public site.
    */
   async fetchPreview(url: string): Promise<LinkPreviewResult> {
-    return this.read(
+    const landed: { url?: URL } = {};
+    const result = await this.read(
       url,
       publicUrl,
       HTML_ACCEPT,
@@ -290,9 +291,17 @@ export class HttpsLinkTitleFetcher
           await readHead(response, charsetOf(type)),
           finalUrl,
         );
-        return preview === null ? NONE : { outcome: 'preview', preview };
+        return preview === null
+          ? NONE
+          : { outcome: 'preview' as const, preview, finalUrl: finalUrl.href };
       },
+      landed,
     );
+    // A short link's video id is only in the address it redirects to (#6474).
+    if (result.outcome === 'none' && landed.url) {
+      return { outcome: 'none', finalUrl: landed.url.href };
+    }
+    return result;
   }
 
   /**
@@ -321,7 +330,8 @@ export class HttpsLinkTitleFetcher
    * every address its host resolves to checked in the connection, redirects
    * followed by hand at most {@link LINK_TITLE_MAX_REDIRECTS} times, and one
    * deadline over the whole chain. `onPage` reads a `200`; anything else ends
-   * the read here.
+   * the read here. `landed`, when given, gets the address that answered with
+   * something other than a redirect (a `200` or a `4xx`).
    */
   private async read<T>(
     url: string,
@@ -332,6 +342,7 @@ export class HttpsLinkTitleFetcher
       contentType: string,
       finalUrl: URL,
     ) => Promise<T | typeof NONE>,
+    landed?: { url?: URL },
   ): Promise<T | typeof NONE | ReadFailed> {
     const controller = new AbortController();
     const timer = setTimeout(
@@ -355,6 +366,7 @@ export class HttpsLinkTitleFetcher
         if (status === 429 || status >= 500) {
           return { outcome: 'failed', reason: 'server-error' };
         }
+        if (landed) landed.url = target;
         if (status !== 200) return NONE;
         try {
           return await onPage(response, type, target);

@@ -30,6 +30,7 @@ const PAGE: LinkPreviewResult = {
     description: null,
     image_url: 'https://cdn.example.com/a.png',
   },
+  finalUrl: 'https://example.com/a',
 };
 
 function build() {
@@ -373,5 +374,79 @@ describe('LinkPreviewSweepService video links (#6410)', () => {
       'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
     ]);
     expect(previews.finish.mock.calls[0][1]).toMatchObject({ has_image: true });
+  });
+});
+
+describe('LinkPreviewSweepService TikTok short links (#6474)', () => {
+  const SHORT = 'https://vm.tiktok.com/ZMabc123/';
+  const LANDED =
+    'https://www.tiktok.com/@frapp/video/7412345678901234567?_r=1&_t=xyz';
+  const TIKTOK = { provider: 'tiktok', id: '7412345678901234567' };
+
+  it('plays a short link whose redirect lands on a video', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 0, SHORT)]);
+    fetcher.fetchPreview.mockResolvedValue({ ...PAGE, finalUrl: LANDED });
+
+    await expect(service.sweep(NOW)).resolves.toMatchObject({ carded: 1 });
+    expect(previews.finish.mock.calls[0][1]).toEqual({
+      url: SHORT,
+      title: 'A good read',
+      site_name: 'Example',
+      description: null,
+      has_image: true,
+      embed: TIKTOK,
+    });
+  });
+
+  it('stores the bare TikTok card when the landed page shows nothing', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 0, SHORT)]);
+    fetcher.fetchPreview.mockResolvedValue({
+      outcome: 'none',
+      finalUrl: LANDED,
+    });
+
+    await expect(service.sweep(NOW)).resolves.toMatchObject({ carded: 1 });
+    expect(previews.finish).toHaveBeenCalledWith(
+      row('m1', 1, SHORT),
+      {
+        url: SHORT,
+        title: null,
+        site_name: 'TikTok',
+        description: null,
+        has_image: false,
+        embed: TIKTOK,
+      },
+      null,
+    );
+  });
+
+  it('gives a short link that lands anywhere else no embed', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 0, SHORT)]);
+    fetcher.fetchPreview.mockResolvedValue({
+      ...PAGE,
+      finalUrl: 'https://www.tiktok.com/explore',
+    });
+
+    await service.sweep(NOW);
+    expect(previews.finish.mock.calls[0][1]).not.toHaveProperty('embed');
+  });
+
+  it('ends a short link whose reads run out as the plain link', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 2, SHORT)]);
+    fetcher.fetchPreview.mockResolvedValue({
+      outcome: 'failed',
+      reason: 'timeout',
+    });
+
+    await service.sweep(NOW);
+    expect(previews.finish).toHaveBeenCalledWith(
+      row('m1', 3, SHORT),
+      null,
+      null,
+    );
   });
 });

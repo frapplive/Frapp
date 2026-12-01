@@ -22,10 +22,15 @@ export interface LinkPreviewPage {
  *   address), it redirects too often, it answers a 4xx or something other
  *   than HTML, or it has no title worth showing.
  * - `failed`: the read broke on the way, so trying again may still work.
+ *
+ * `finalUrl` is the address that answered once redirects were followed, so a
+ * short link (`vm.tiktok.com/…`) can still be matched as a video (#6474). It
+ * is there whenever a page answered with something other than a redirect, and
+ * absent when the read was refused or ran past the redirect limit.
  */
 export type LinkPreviewResult =
-  | { outcome: 'preview'; preview: LinkPreviewPage }
-  | { outcome: 'none' }
+  | { outcome: 'preview'; preview: LinkPreviewPage; finalUrl: string }
+  | { outcome: 'none'; finalUrl?: string }
   | { outcome: 'failed'; reason: LinkReadFailure };
 
 /** What one read of a page's image came to; `none` and `failed` as above. */

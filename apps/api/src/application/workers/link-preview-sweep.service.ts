@@ -128,14 +128,18 @@ export class LinkPreviewSweepService {
         }
         continue;
       }
+      // A short link (`vm.tiktok.com/…`) is a video only once its redirect
+      // lands on one (#6474); the allowlist is the same gate either way.
+      const video =
+        embed ?? (result.finalUrl ? videoEmbedFromUrl(result.finalUrl) : null);
       if (result.outcome === 'none') {
-        if (await this.storeWithoutPage(claimed, embed)) tally.carded += 1;
+        if (await this.storeWithoutPage(claimed, video)) tally.carded += 1;
         continue;
       }
       const { preview } = result;
       const imagePath = await this.copyFirstImage(claimed, [
         preview.image_url,
-        embed && videoEmbedThumbnailUrl(embed),
+        video && videoEmbedThumbnailUrl(video),
       ]);
       const card: ChatLinkPreview = {
         url: row.url,
@@ -143,7 +147,7 @@ export class LinkPreviewSweepService {
         site_name: preview.site_name,
         description: preview.description,
         has_image: imagePath !== null,
-        ...(embed ? { embed } : {}),
+        ...(video ? { embed: video } : {}),
       };
       if (await this.store(claimed, card, imagePath)) tally.carded += 1;
     }
