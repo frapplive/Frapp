@@ -237,15 +237,23 @@ test("mobile: one action menu, never the system's", async () => {
   );
 });
 
-// The new tree's fence (UI cutover, #6440; `spec/ui/cutover.md`): only its own
-// tokens. An arbitrary Tailwind value and a raw colour fail in the new tree
-// and pass in legacy, which keeps its own rules until the flip deletes it.
-/** Every message a snippet gets, with its rule, for the rules beyond syntax. */
-async function allHits(app, file, code) {
+// The new tree's fence (UI cutover, #6440): only its own tokens.
+// `spec/ui/cutover.md` § The fence states what the lint catches and what it
+// leaves alone; each line of that has a case here, firing in the new tree and
+// not in legacy, which keeps its own rules until the flip deletes it.
+
+/** A snippet's fence messages (the syntax rules and the class check), with their rule. */
+async function fenceHits(app, file, code) {
   const eslint = linter(app);
   const filePath = path.join(REPO_ROOT, "apps", app, file);
   const [result] = await eslint.lintText(code, { filePath });
-  return result.messages.map((m) => `${m.ruleId}: ${m.message}`);
+  return result.messages
+    .filter(
+      (m) =>
+        m.ruleId === "no-restricted-syntax" ||
+        m.ruleId?.startsWith("better-tailwindcss/"),
+    )
+    .map((m) => `${m.ruleId}: ${m.message}`);
 }
 
 const NEW_WEB_FILES = ["frapp/zz-ui-rules-probe.tsx", "app/(frapp)/x/zz-probe/page.tsx"];
@@ -254,68 +262,260 @@ const NEW_MOBILE_FILES = [
   "app/(app)/(frapp)/x/zz-ui-rules-probe.tsx",
 ];
 
-test("web new tree: tokens only", async () => {
-  const cases = [
-    ['export const A = () => <div className="fr:p-[13px]" />;', "No arbitrary Tailwind value"],
-    ['export const A = () => <div className="fr:bg-[#111]" />;', "No arbitrary Tailwind value"],
-    ["export const c = (x: string) => `${x} fr:w-(--w)`;", "No arbitrary Tailwind value"],
-    ['export const A = () => <div style={{ color: "#0b0a0d" }} />;', "colour tokens only"],
-    ['export const c = "rgb(0 0 0 / 0.5)";', "colour tokens only"],
-    // A class the new sheet doesn't define: a legacy token, or a stock colour.
-    ['export const A = () => <div className="bg-background" />;', "Unknown class"],
-    ['export const A = () => <div className="fr:bg-red-500" />;', "Unknown class"],
-  ];
-  for (const file of NEW_WEB_FILES) {
+const div = (className) => `export const A = () => <div className="${className}" />;`;
+
+async function expectEach(app, files, cases) {
+  for (const file of files) {
     for (const [code, words] of cases) {
-      const hits = await allHits("web", file, code);
+      const hits = await fenceHits(app, file, code);
       assert.ok(has(hits, words), `expected "${words}" in ${file} for: ${code}\n${hits}`);
     }
   }
-  const legal = [
-    'export const A = () => <div className="fr:bg-pane fr:p-4 fr:text-muted" />;',
-    // A bracketed variant selects, it doesn't style; a link's anchor isn't a colour.
-    'export const A = () => <a href="#add" className="fr:data-[state=open]:bg-held">x</a>;',
-  ];
-  for (const code of legal) {
-    assert.deepEqual(await allHits("web", NEW_WEB_FILES[0], code), [], code);
+}
+
+async function expectNone(app, file, cases, hitsOf = fenceHits) {
+  for (const code of cases) {
+    assert.deepEqual(await hitsOf(app, file, code), [], code);
   }
+}
+
+const ARBITRARY = "No arbitrary Tailwind value";
+const COLOUR = "colour tokens only";
+const UNKNOWN = "Unknown class";
+
+test("web new tree: no arbitrary value, raw colour or unknown class", async () => {
+  await expectEach("web", NEW_WEB_FILES, [
+    [div("fr:p-[13px]"), ARBITRARY],
+    [div("fr:bg-[#111]"), ARBITRARY],
+    ["export const c = (x: string) => `${x} fr:w-(--w)`;", ARBITRARY],
+    // No `-` before the bracket: an arbitrary property, with or without a
+    // variant, and an arbitrary or variable alpha.
+    [div("fr:[color:#111]"), ARBITRARY],
+    [div("fr:[color:#111]"), COLOUR],
+    [div("fr:[padding:13px]"), ARBITRARY],
+    [div("fr:hover:[color:red]"), ARBITRARY],
+    [div("fr:bg-pane/[0.37]"), ARBITRARY],
+    [div("fr:bg-pane/(--x)"), ARBITRARY],
+    // A constant is read like any other string.
+    ['export const c = "fr:flex fr:[color:red]";', ARBITRARY],
+    ['export const A = () => <div style={{ color: "#0b0a0d" }} />;', COLOUR],
+    ['export const c = "rgb(0 0 0 / 0.5)";', COLOUR],
+    // A class the new sheet doesn't define: a legacy token, or a stock colour.
+    [div("bg-background"), UNKNOWN],
+    [div("fr:bg-red-500"), UNKNOWN],
+  ]);
+  await expectNone("web", NEW_WEB_FILES[0], [
+    div("fr:bg-pane fr:p-4 fr:text-muted"),
+    // A bracketed variant selects, it doesn't style; a link's anchor isn't a
+    // colour, and a route's `[id]` isn't a class.
+    'export const A = () => <a href="#add" className="fr:data-[state=open]:bg-held">x</a>;',
+    'export const A = () => <a href="/members/[id]" className="fr:group/row fr:p-2.5">x</a>;',
+    'export const route = "/x/members/[id]/edit";',
+  ]);
   // Legacy keeps its own rules: the same arbitrary value and hex pass there.
   assert.deepEqual(
     await uiHits(
       "web",
       WEB_FILE,
-      'export const A = () => <div className="p-[13px]" style={{ color: "#0b0a0d" }} />;',
+      'export const A = () => <div className="p-[13px] [color:#111] bg-pane/50 z-10" style={{ color: "#0b0a0d", padding: 13 }} />;',
     ),
     [],
   );
 });
 
-test("mobile new tree: tokens only", async () => {
-  const cases = [
-    ['export const s = { color: "#0b0a0d" };', "colour tokens only"],
-    ['export const s = { backgroundColor: "rgba(0, 0, 0, 0.5)" };', "colour tokens only"],
-    ["export const s = { borderRadius: 12 };", "size tokens only"],
-    ["export const s = { paddingHorizontal: 16 };", "size tokens only"],
-    ["export const s = { marginTop: -4 };", "size tokens only"],
-    ["export const s = { fontSize: 15 };", "size tokens only"],
-  ];
-  for (const file of NEW_MOBILE_FILES) {
-    for (const [code, words] of cases) {
-      const hits = await uiHits("mobile", file, code);
-      assert.ok(has(hits, words), `expected "${words}" in ${file} for: ${code}\n${hits}`);
-    }
-  }
-  // Zero is not a size, and a token is legal.
+test("web new tree: no alpha after a slash, and no bare number for motion, a layer or an opacity", async () => {
+  const MODIFIER = 'No number after "/"';
+  const BARE = "No bare number";
+  await expectEach("web", NEW_WEB_FILES, [
+    [div("fr:bg-pane/50"), MODIFIER],
+    [div("fr:hover:text-text/70"), MODIFIER],
+    [div("fr:border-line/5"), MODIFIER],
+    [div("fr:duration-150"), BARE],
+    [div("fr:delay-75"), BARE],
+    [div("fr:z-10"), BARE],
+    [div("fr:-z-10"), BARE],
+    [div("fr:opacity-50"), BARE],
+    [div("fr:hover:opacity-50"), BARE],
+    [div("fr:backdrop-opacity-50"), BARE],
+    ['export const FADE_CLASS = "fr:transition fr:duration-150";', BARE],
+  ]);
+  // The syntax rules only: the named steps arrive with the tokens (#6444), so
+  // the class check doesn't know them yet.
+  await expectNone(
+    "web",
+    NEW_WEB_FILES[0],
+    [
+      // A fraction is a layout, not an alpha.
+      div("fr:w-1/2 fr:basis-2/3 fr:-translate-x-1/2 fr:aspect-16/9"),
+      div("fr:duration-micro fr:delay-micro fr:z-float fr:opacity-disabled"),
+      // Not restricted: border, outline and ring widths, grid columns, line
+      // clamps, and the spacing scale.
+      div("fr:border-2 fr:outline-2 fr:ring-2 fr:grid-cols-3 fr:line-clamp-2 fr:w-67 fr:p-2.5"),
+    ],
+    uiHits,
+  );
+});
+
+test("web new tree: a style object, an SVG's paint and a colour keyword", async () => {
+  const STYLE = "a style object carries only values the code works out";
+  const PAINT = "No raw paint on an SVG";
+  await expectEach("web", NEW_WEB_FILES, [
+    ['export const A = () => <div style={{ color: "white" }} />;', STYLE],
+    ["export const A = () => <div style={{ padding: 13 }} />;", STYLE],
+    ['export const A = () => <div style={{ padding: "13px" }} />;', STYLE],
+    ["export const A = () => <div style={{ borderRadius: 7 }} />;", STYLE],
+    ["export const A = () => <div style={{ top: -4 }} />;", STYLE],
+    ["export const A = () => <div style={{ width: `13px` }} />;", STYLE],
+    ['export const A = () => <div style={{ display: "none" }} />;', STYLE],
+    [
+      'export const A = () => <div style={{ background: "linear-gradient(red, blue)" }} />;',
+      STYLE,
+    ],
+    [
+      "export const A = ({ on }: { on: boolean }) => <div style={{ margin: on ? 12 : 16 }} />;",
+      STYLE,
+    ],
+    [
+      "export const A = ({ h }: { h: number }) => <div style={{ height: h + 8 }} />;",
+      STYLE,
+    ],
+    ['export const A = () => <svg><path fill="black" /></svg>;', PAINT],
+    ['export const A = () => <svg><path stroke="tomato" /></svg>;', PAINT],
+    ['export const A = () => <svg><stop stopColor={"#fff"} /></svg>;', PAINT],
+    ['export const A = () => <svg><feFlood floodColor="red" /></svg>;', PAINT],
+    // A colour keyword under a key or a prop that takes a colour.
+    ['export const tone = { color: "white" };', COLOUR],
+    ['export const tone = { "background": "black" };', COLOUR],
+    ['export const tone = (on: boolean) => ({ borderColor: on ? "tomato" : undefined });', COLOUR],
+    ['export const A = () => <i color="tomato" />;', COLOUR],
+  ]);
+  await expectNone("web", NEW_WEB_FILES[0], [
+    // What the code works out, zero, and a read of a token.
+    "export const A = ({ h, on }: { h: number; on: boolean }) => <div style={{ height: h, width: `${h}px`, top: 0, left: on ? h : 0 }} />;",
+    'export const A = () => <div style={{ color: "currentColor", background: "transparent", outlineColor: "var(--fr-color-line)" }} />;',
+    'export const A = () => <svg><path fill="none" stroke="currentColor" strokeWidth={1.5} /><rect fill="url(#fade)" /></svg>;',
+    // The word is only a colour where a colour goes.
+    'export const copy = "white"; export const v = { variant: "red", color: "primary", label: "Black" };',
+    'export const A = () => <i title="white" />;',
+  ]);
+});
+
+test("web new tree: a class reaches a className only from where lint reads it", async () => {
+  const UNREAD = "Lint can't read the classes";
+  const A = "export const A = ({ on }: { on: boolean }) =>";
+  await expectEach("web", NEW_WEB_FILES, [
+    // A constant named for what it holds is read, whatever its shape.
+    ['const ROW_CLASS = "bg-background fr:flex"; export const A = () => <div className={ROW_CLASS} />;', UNKNOWN],
+    ['const rowClasses = { on: "fr:flex shadow-lg", off: "fr:hidden" }; ' + `${A} <div className={on ? rowClasses.on : rowClasses.off} />;`, UNKNOWN],
+    ['const rowClass = (on: boolean) => (on ? "fr:flex shadow-lg" : "fr:hidden"); ' + `${A} <div className={rowClass(on)} />;`, UNKNOWN],
+    ['const ROWS = [{ label: "Messages", rowClass: "bg-background" }]; export const A = () => <>{ROWS.map((row) => <p key={row.label} className={row.rowClass}>{row.label}</p>)}</>;', UNKNOWN],
+    // The helpers the plugin knows.
+    [`${A} <div className={cn("fr:flex", on && "bg-background")} />;`, UNKNOWN],
+    [`${A} <div className={clsx("fr:flex", { "shadow-lg": on })} />;`, UNKNOWN],
+    ['const buttonClass = cva("fr:flex bg-background", { variants: { size: { sm: "fr:p-1" } } }); export const A = () => <button className={buttonClass({ size: "sm" })} />;', UNKNOWN],
+    ['const buttonClass = cva("fr:flex", { variants: { size: { sm: "shadow-lg" } } }); export const A = () => <button className={buttonClass({ size: "sm" })} />;', UNKNOWN],
+    ['export const A = () => <Row iconClassName="bg-background" />;', UNKNOWN],
+    // Anything else can't feed a className: lint would never see inside it.
+    ['const ROW = "bg-background"; export const A = () => <div className={ROW} />;', UNREAD],
+    [`const ROW = "bg-background"; ${A} <div className={on ? ROW : "fr:flex"} />;`, UNREAD],
+    [`const ROW = "bg-background"; ${A} <div className={cn("fr:flex", on && ROW)} />;`, UNREAD],
+    ["const ROW = \"bg-background\"; export const A = () => <div className={`fr:flex ${ROW}`} />;", UNREAD],
+    ['const row = { look: "bg-background" }; export const A = () => <div className={row.look} />;', UNREAD],
+    ['const look = () => "bg-background"; export const A = () => <div className={look()} />;', UNREAD],
+    ['const button = cva("fr:flex"); export const A = () => <button className={button()} />;', UNREAD],
+    ['function rowClass(on: boolean) { return on ? "bg-background" : "fr:flex"; } ' + `${A} <div className={rowClass(on)} />;`, UNREAD],
+  ]);
+  await expectNone("web", NEW_WEB_FILES[0], [
+    'const ROW_CLASS = "fr:flex fr:bg-pane"; export const A = () => <div className={ROW_CLASS} />;',
+    // A component passes its own `className` prop on.
+    'export const A = ({ className, on }: { className?: string; on: boolean }) => <div className={cn("fr:flex", on ? "fr:bg-pane" : undefined, className)} />;',
+    'export const A = (props: { className?: string }) => <div className={props.className ?? "fr:flex"} />;',
+    // A condition is not a class.
+    'const ROWS = [{ label: "Messages", href: "/messages" }]; export const A = ({ at }: { at: string }) => <>{ROWS.map((row) => <a key={row.href} href={row.href} className={row.href === at ? "fr:text-chapter" : "fr:text-muted"}>{row.label}</a>)}</>;',
+  ]);
+  // Legacy names its constants as it likes.
   assert.deepEqual(
     await uiHits(
-      "mobile",
-      NEW_MOBILE_FILES[0],
-      "export const s = { margin: 0, padding: space(4), borderRadius: radius.pane };",
+      "web",
+      WEB_FILE,
+      'const ROW = "bg-background"; export const A = () => <div className={ROW} />;',
     ),
     [],
   );
+});
+
+const SIZE = "size tokens only";
+const TYPE = "Set type with the theme's text()";
+
+test("mobile new tree: tokens only", async () => {
+  await expectEach("mobile", NEW_MOBILE_FILES, [
+    ['export const s = { color: "#0b0a0d" };', COLOUR],
+    ['export const s = { backgroundColor: "rgba(0, 0, 0, 0.5)" };', COLOUR],
+    // Any string under a colour key is a colour written raw.
+    ['export const s = { backgroundColor: "white" };', COLOUR],
+    ['export const s = { borderColor: "transparent" };', COLOUR],
+    ['export const s = { shadowColor: "black" };', COLOUR],
+    ['export const s = { "color": "white" };', COLOUR],
+    ['export const s = { ["tintColor"]: "white" };', COLOUR],
+    ['export const s = { color: `#${"fff"}` };', COLOUR],
+    ['export const s = (on: boolean) => ({ backgroundColor: on ? "white" : color.pane });', COLOUR],
+    ['export const A = () => <Feather name="hash" color="white" />;', COLOUR],
+    ["export const s = { borderRadius: 12 };", SIZE],
+    ["export const s = { paddingHorizontal: 16 };", SIZE],
+    ["export const s = { marginTop: -4 };", SIZE],
+    ["export const s = { fontSize: 15 };", SIZE],
+    // However the key is written.
+    ['export const s = { "margin": 9 };', SIZE],
+    ['export const s = { ["gap"]: 6 };', SIZE],
+    // A box's size and place, and tracking.
+    ["export const s = { width: 13 };", SIZE],
+    ["export const s = { minHeight: 44 };", SIZE],
+    ["export const s = { top: 7 };", SIZE],
+    ["export const s = { insetInlineStart: 8 };", SIZE],
+    ["export const s = { letterSpacing: 0.4 };", SIZE],
+    // A number written beside a token is still written.
+    ["export const s = { borderRadius: space(3) + 2 };", SIZE],
+    ["export const s = { gap: space[2] + 2 };", SIZE],
+    ["export const s = { fontSize: 1 * 15 };", SIZE],
+    ["export const s = (a: boolean) => ({ padding: a ? 12 : 16 });", SIZE],
+    ["export const s = (a: boolean) => ({ height: a ? size.row : 40 });", SIZE],
+    // The face carries the weight.
+    ['export const s = { fontWeight: "600" };', TYPE],
+    ["export const s = { fontWeight: weight.bold };", TYPE],
+    ['export const s = { fontFamily: "Figtree_600SemiBold" };', TYPE],
+  ]);
   // The token sheet is where values are written; legacy keeps its own rules.
-  const raw = 'export const s = { color: "#0b0a0d", borderRadius: 12 };';
+  const raw =
+    'export const s = { color: "white", borderRadius: 12, width: 13, fontWeight: "600", fontFamily: "Figtree_600SemiBold", gap: space(3) + 2 };';
   assert.deepEqual(await uiHits("mobile", "frapp/theme.ts", raw), []);
   assert.deepEqual(await uiHits("mobile", MOBILE_FILE, raw), []);
+});
+
+// The token API (#6444) is read in every one of these shapes. A rule that
+// starts flagging one of them has broken the theme for every screen.
+test("mobile new tree: every way of reading a token stays legal", async () => {
+  await expectNone("mobile", NEW_MOBILE_FILES[0], [
+    "export const s = { padding: space[2] };",
+    "export const s = { gap: space[2.5] };",
+    "export const s = { height: size.row, minHeight: size.row };",
+    "export const s = { borderRadius: radius.pane };",
+    'export const s = { ...text("body", "bold") };',
+    'export const s = { ...text("body") };',
+    'export const s = { ...elevation("float") };',
+    "export const s = { borderWidth: StyleSheet.hairlineWidth, borderTopWidth: StyleSheet.hairlineWidth };",
+    "export const s = { backgroundColor: color.pane, color: accent.text, borderColor: color.line };",
+    // Stage 0's theme: a call.
+    "export const s = { margin: space(4), gap: space(1) };",
+    "export const s = { ...type.title, fontFamily: font.bold };",
+    // Tokens combined, negated or chosen between, with no number written.
+    "export const s = (on: boolean) => ({ marginTop: -space[1], padding: on ? space[2] : space[3], height: size.row + space[2] });",
+    "export const s = (insets: { bottom: number }) => ({ paddingBottom: tabBarHeight + insets.bottom });",
+    // A comparison beside a colour is not a colour.
+    'export const s = { backgroundColor: Platform.OS === "android" ? color.glassSolid : color.glass };',
+    'export const A = ({ tint }: { tint: string }) => <><Feather name="hash" color={tint} /><BlurView tint="dark" /></>;',
+    // Zero is not a size, a percentage is a string, and these keys aren't sizes.
+    'export const s = { margin: 0, left: 0, right: 0, width: "100%", flex: 1, opacity: 0.5, zIndex: 2, aspectRatio: 1.5, borderWidth: 1 };',
+    // The word is only a colour under a colour key.
+    'export const label = "white"; export const o = { tone: "black", title: "Calendar" };',
+  ]);
 });

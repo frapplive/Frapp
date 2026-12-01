@@ -150,10 +150,10 @@ export default [
     },
   },
   {
-    // The new tree (UI cutover, #6440) draws from its own tokens only: no
-    // raw colour, no bare number for a radius, a space or a type size. Its
-    // token sheet, frapp/theme.ts, is where those values are written. Restates
-    // the native-module guard, as below.
+    // The new tree (UI cutover, #6440) draws from its own tokens only
+    // (spec/ui/cutover.md § The fence): no colour, size or face written where
+    // a token belongs. Its token sheet, frapp/theme.ts, is where those values
+    // are written. Restates the native-module guard, as below.
     files: NEW_TREE_FILES,
     ignores: ["frapp/theme.ts"],
     rules: {
