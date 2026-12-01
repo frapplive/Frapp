@@ -344,6 +344,10 @@ These cause most of the iterations, so they come first.
   (picked): glass chrome on every platform, not only the phone: the web sidebar, bars, headers and menus
   are glass, and anything read sits on a solid floating pane. Nothing glass inside content still holds.
   A floating layer (a menu, a popover, a dialog) casts a soft dark shadow, as the boards draw it.*
+  *Open with Paul (2026-12-01, audit of Stage 0, #6440): every board draws menus, popovers and dialogs
+  solid with a soft shadow; whether a menu is glass is on a decision card. Build nothing on either
+  until it is recorded on #6445.* The phone's "glass menu" in § 3 and § 9 (`GlassMenu`,
+  `ItemActionsMenu`) is the legacy tree's component; the new tree's menu waits on the same answer.
 - **Status colours and shapes match across apps.** (P6.2)
 - **Motion comes from the four shared classes** (micro-feedback, standard transition, context shift,
   signature) in `foundations.md` § 11, never a one-off duration or curve. Signature is only for the few

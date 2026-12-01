@@ -43,7 +43,7 @@ This is the one home of Frapp's UI principles. The first part says what good loo
 ## 5. The look
 
 23. **Space around the edges, things floating with gaps between them.** "What I like most is the space around the edges and the general floating feel with space between each component", like VS Code. (2026-11-28)
-24. **Glass chrome, solid floating panes.** Sidebar, bars, headers and menus are glass; anything you read sits on a solid raised pane. (Picked 2026-11-28)
+24. **Glass chrome, solid floating panes.** Sidebar, bars, headers and menus are glass; anything you read sits on a solid raised pane. (Picked 2026-11-28) *Open with Paul (2026-12-01, audit of Stage 0, #6440): every board draws menus, popovers and dialogs solid with a soft shadow; whether a menu is glass is on a decision card. Build nothing on either until it is recorded on #6445.*
 25. **Colour has jobs.** The chapter's colour marks selected, on and links, plus the chapter's mark. The main button is white. Frapp's gold only where Frapp speaks as itself. Colour per event type from a fixed set. (2026-11-27, 2026-11-28)
 26. **Dark only until after the beta.** Light mode is drawn and parked. (Picked 2026-11-30)
 27. **A viewer gives its space to the content.** A file fills the pane; details hide behind More. (2026-11-28)
