@@ -71,7 +71,7 @@ end;
 $$;
 
 comment on function public.ai_suggestion_change_fields_ok(jsonb) is
-  'True when a change log''s fields are at most 40 snake_case names, each {verdict: kept|changed|added|removed} with optional proposed, saved and delta_minutes holding only numbers, booleans, nulls, uuids or arrays (at most 200) of numbers and uuids, and an optional boolean guessed. No text. See 20261122221259_ai_suggestion_changes.sql and 20261201043011_ai_suggestion_change_guess_and_reason.sql.';
+  'True when a change log''s fields are at most 40 snake_case names, each {verdict: kept|changed|added|removed} with optional proposed, saved and delta_minutes holding only numbers, booleans, nulls, uuids or arrays (at most 200) of numbers and uuids, and an optional boolean guessed. No text. See 20261122221259_ai_suggestion_changes.sql and 20261201182648_ai_suggestion_change_guess_and_reason.sql.';
 
 -- 2. ------------------------------------------------------------------------
 
@@ -87,4 +87,4 @@ alter table public.ai_suggestion_changes
   );
 
 comment on column public.ai_suggestion_changes.reason is
-  'Why it was dismissed, as a code (not_a_task, already_done, to_agenda, ...), when the member said. See 20261201043011_ai_suggestion_change_guess_and_reason.sql.';
+  'Why it was dismissed, as a code (not_a_task, already_done, to_agenda, ...), when the member said. See 20261201182648_ai_suggestion_change_guess_and_reason.sql.';
