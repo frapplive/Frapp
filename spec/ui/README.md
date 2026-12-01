@@ -34,6 +34,7 @@ not by the Governs column here. No CI check asserts this table is complete or it
 | Spec | Governs | Status |
 | ---- | ------- | ------ |
 | [`reference/`](reference/MANIFEST.md) | The new look: every board from the app and onboarding concept canvases, with its status and Paul's picks | Active, ranks first |
+| [`cutover.md`](cutover.md) | The cutover's mechanics: where the new tree lives, the preview switch, the fence, and how the flip moves routes | Active until the flip |
 | [`design-system/`](design-system/README.md) | Tokens and rules of the legacy design system | Legacy; rewritten in cutover Stage 1 |
 | [`mobile/`](mobile/README.md) | Legacy mobile app: screen inventory, navigation, interaction patterns | Legacy; deleted or rewritten by the cutover |
 | [`web-dashboard/`](web-dashboard/README.md) | Legacy web app: shell, nav, page grammar, per-route decisions, data contracts | Legacy; deleted or rewritten by the cutover |
