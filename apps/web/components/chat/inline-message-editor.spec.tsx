@@ -1,3 +1,4 @@
+import { createRef } from "react";
 import { render } from "@testing-library/react";
 import { PluginKey } from "@tiptap/pm/state";
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -46,7 +47,10 @@ vi.mock("@repo/hooks", () => ({
   useMentionRoles: () => ({ data: [] }),
 }));
 
-import { InlineMessageEditor } from "./inline-message-editor";
+import {
+  InlineMessageEditor,
+  type InlineMessageEditorHandle,
+} from "./inline-message-editor";
 
 const PAUL = { user_id: "u-paul", display_name: "Paul Carlson" };
 const SHAWN = { user_id: "u-shawn", display_name: "Shawn Lee" };
@@ -214,6 +218,48 @@ describe("InlineMessageEditor", () => {
       "placeholder",
     );
     expect(options.autofocus).toBe(false);
+  });
+
+  it("mounts its @ list in the host's modal and closes an open list through its handle (#6525)", () => {
+    const ref = createRef<InlineMessageEditorHandle>();
+    const props = {
+      value: "hi ",
+      mentionContainer: "[data-spec-modal]",
+      onChange: vi.fn(),
+      onSave: vi.fn(),
+      onCancel: vi.fn(),
+    };
+    const { rerender } = render(<InlineMessageEditor ref={ref} {...props} />);
+    const mention = captured
+      .at(-1)!
+      .extensions.find((extension) => extension.name === "mention") as unknown as {
+      options: { suggestion: Record<string, unknown> };
+    };
+    expect(mention.options.suggestion.container).toBe("[data-spec-modal]");
+    // A real editor from the extensions the component built, with the list's
+    // drawing stubbed (jsdom draws no popup), handed back by `useEditor`.
+    const started = vi.fn();
+    const configured = (
+      mention as unknown as {
+        configure: (o: unknown) => unknown;
+      }
+    ).configure({
+      suggestion: { ...mention.options.suggestion, render: () => ({ onStart: started }) },
+    });
+    const editor = new Editor({
+      extensions: [chatTextKit(), configured as never],
+      content: buildEditDoc("hi "),
+    });
+    fake.current = Object.assign(editor, { setEditable: vi.fn() });
+    rerender(<InlineMessageEditor ref={ref} {...props} />);
+    editor.commands.focus("end");
+    expect(ref.current!.closeMentionList()).toBe(false);
+    editor.commands.insertContent("@sh");
+    expect(started).toHaveBeenCalledTimes(1);
+    // The handle's key is the list's: it finds the list open and closes it.
+    expect(ref.current!.closeMentionList()).toBe(true);
+    expect(ref.current!.closeMentionList()).toBe(false);
+    editor.destroy();
   });
 
   it("reports what the member typed, as the text Save sends", () => {

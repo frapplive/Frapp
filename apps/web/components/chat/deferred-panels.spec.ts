@@ -41,6 +41,8 @@ const STATIC_IMPORTERS = [
   "deferred-panels.tsx",
   "deferred-panel.tsx",
   "deferred-inline-editor.tsx",
+  // Mounted by the chat shell up front; its message is the Edit box (#6525).
+  "forward-message-dialog.tsx",
 ];
 
 function resolve(specifier: string): string {

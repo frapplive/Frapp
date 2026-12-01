@@ -51,7 +51,7 @@ const mocks = vi.hoisted(() => ({
   listOpen: false,
 }));
 
-vi.mock("./inline-message-editor", () => ({
+vi.mock("./deferred-inline-editor", () => ({
   InlineMessageEditor: forwardRef(function StubEditor(
     props: {
       ariaLabel: string;
@@ -314,6 +314,26 @@ describe("ForwardMessageDialog (#4907)", () => {
         FORWARD_TOO_LONG_BODY,
       );
       expect(mocks.forward).not.toHaveBeenCalled();
+    });
+    it("counts as the API does: a trailing line break past the limit is too long, emoji are one each", async () => {
+      mocks.forward.mockResolvedValue({ id: "m2" });
+      open();
+      await userEvent.click(screen.getByRole("radio", { name: "#random" }));
+      const props = mocks.editorProps as {
+        onChange: (text: string, picks: unknown[]) => void;
+      };
+      act(() =>
+        props.onChange("x".repeat(CHAT_MESSAGE_CONTENT_MAX_LENGTH) + "\n", []),
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Send" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        FORWARD_TOO_LONG_BODY,
+      );
+      expect(mocks.forward).not.toHaveBeenCalled();
+      // 6,000 emoji: 12,000 UTF-16 units, but 6,000 characters to the API.
+      act(() => props.onChange("\u{1F355}".repeat(6_000), []));
+      await userEvent.click(screen.getByRole("button", { name: "Send" }));
+      expect(mocks.forward).toHaveBeenCalledTimes(1);
     });
   });
 });

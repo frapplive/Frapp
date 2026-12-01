@@ -4,6 +4,7 @@ import {
   POINTS_ADJUSTMENT_MAX,
   POINTS_REASON_MAX_LENGTH,
   SERVICE_DESCRIPTION_MAX_LENGTH,
+  apiTextLength,
 } from "./field-limits";
 import { SendChatMessageSchema } from "./index";
 import {
@@ -81,5 +82,19 @@ describe("field refusals", () => {
     expect(
       copyForServerMessage("Keep the connection open longer than 5 seconds."),
     ).toBeNull();
+  });
+});
+
+describe("apiTextLength (#6525)", () => {
+  it("counts as the API's @MaxLength does: an emoji or a presented symbol is one", () => {
+    expect(apiTextLength("hi")).toBe(2);
+    expect(apiTextLength("\u{1F355}")).toBe(1); // a surrogate pair
+    expect(apiTextLength("\u2764\uFE0F")).toBe(1); // a heart with its emoji selector
+    expect(apiTextLength("\u{1F355}".repeat(6_000))).toBe(6_000);
+  });
+
+  it("trims nothing, since the API measures what is sent", () => {
+    expect(apiTextLength("x\n")).toBe(2);
+    expect(apiTextLength("  x  ")).toBe(5);
   });
 });

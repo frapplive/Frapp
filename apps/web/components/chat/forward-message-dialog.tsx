@@ -24,6 +24,8 @@ import {
 } from "@repo/hooks/forward-destinations";
 import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+  apiTextLength,
+  tooLongRefusal,
   type MentionPick,
 } from "@repo/validation";
 import { Button } from "@/components/ui/button";
@@ -40,13 +42,19 @@ import { FOCUS_RING_OFFSET_HAS_VISIBLE } from "@/components/ui/focus";
 import { useToast } from "@/lib/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ForwardedCard } from "./forwarded-card";
-import {
-  InlineMessageEditor,
-  type InlineMessageEditorHandle,
-} from "./inline-message-editor";
+// Deferred, as the Edit box is (#5050): the chat shell mounts this dialog's
+// module on every dashboard route, and the editor brings Tiptap with it.
+import { InlineMessageEditor } from "./deferred-inline-editor";
+import type { InlineMessageEditorHandle } from "./inline-message-editor";
 
-/** Said when the message is over the limit a post has. */
-export const FORWARD_TOO_LONG_BODY = `Your message is over ${CHAT_MESSAGE_CONTENT_MAX_LENGTH.toLocaleString("en-US")} characters. Shorten it to forward.`;
+/**
+ * Said when the message is over the limit a post has, in the API's own words
+ * for a field past its limit.
+ */
+export const FORWARD_TOO_LONG_BODY = tooLongRefusal(
+  "your message",
+  CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+);
 
 /**
  * Forward to (#4907, `spec/behavior/chat/README.md` § Forward), web's half of
@@ -65,7 +73,8 @@ export const FORWARD_TOO_LONG_BODY = `Your message is over ${CHAT_MESSAGE_CONTEN
  * forward can't ask. The list mounts inside the dialog, which blocks the
  * pointer everywhere else, and Escape with it open closes the list only.
  *
- * The conversations, the search and the failure wording are
+ * The conversations, the search and the failure wording (but the too-long
+ * line, which is the API's own `tooLongRefusal`) are
  * `@repo/hooks/forward-destinations`', the phone's own, so both pickers offer
  * the same places (postable only, no hidden DMs, no audit log) and say the
  * same things.
@@ -133,7 +142,8 @@ export function ForwardMessageDialog({
 
   async function send() {
     if (!target || !destination || sending) return;
-    if (comment.trim().length > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
+    // Measured as the API measures it: what is sent, untrimmed.
+    if (apiTextLength(comment) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
       setFailure(FORWARD_TOO_LONG_BODY);
       return;
     }

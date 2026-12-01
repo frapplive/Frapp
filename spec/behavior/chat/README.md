@@ -972,7 +972,7 @@ WhatsApp marks the copy "Forwarded".
   Forward is to become pick-then-go, the way Telegram and WhatsApp work: the picker asks only where, and picking a channel or DM opens that conversation with the forwarded message staged above the normal composer as a quote the member can remove, so their note is typed in the composer with every composer rule, and Send posts the forward with the note.
   Removing the staged quote, or leaving, forwards nothing.
   Shawn (`shawnatomklein-eng`) asked for it; it changes the picker-with-comment flow recorded above (#4864/#4907).
-  Legacy UI is frozen to bug fixes during the UI cutover, so it is built in the new chat (cutover Stage 2, #6450) on web and phone, and the two bullets above describe the app until that ships.
+  Legacy UI is frozen to bug fixes during the UI cutover, so it is built in the new chat (cutover Stage 2, #6450) on web and phone, and the Where bullet above describes the app until that ships (what is sent, below, doesn't change).
 - **What is sent.**
   `POST /v1/channels/messages/{messageId}/forward` with `channel_id`, an optional `content` and the comment's `mention_picks` creates one ordinary text message in the destination, sent by the forwarder.
   Its `content` is the comment, which may be empty, and its `forwarded_from` is a snapshot of the original: `message_id`, `channel_id`, `sender_id`, `author_name`, `content`, `gif`, `attachment_count`, `created_at` and `deleted`.
