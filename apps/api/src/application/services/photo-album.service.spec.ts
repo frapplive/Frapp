@@ -885,10 +885,10 @@ describe('PhotoAlbumService (#6263)', () => {
     it("caps the channel album in the database at the album's own cap", () => {
       // The trigger and set_channel_photo_album copy ALBUM_PHOTOS_MAX as a
       // literal; a change to the constant has to move them too.
-      // 20261201175306 redefines both, so each file holds the pair.
+      // 20261201193846 redefines both, so each file holds the pair.
       for (const file of [
         '20261201193755_channel_photo_albums.sql',
-        '20261201175306_private_channel_photo_albums.sql',
+        '20261201193846_private_channel_photo_albums.sql',
       ]) {
         const sql = readFileSync(
           join(__dirname, '../../../../../supabase/migrations', file),

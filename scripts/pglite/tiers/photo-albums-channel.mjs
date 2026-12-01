@@ -16,7 +16,7 @@ import { db, miss } from "../harness.mjs";
 //   - a full album (500) takes no more, and the photo still posts;
 //   - deleting a followed open channel succeeds and leaves its album unlinked;
 //   - a channel with a who-can-see list links, and one limited after it was
-//     linked keeps adding (both since 20261201175306, #6439 A).
+//     linked keeps adding (both since 20261201193846, #6439 A).
 //
 // Everything runs inside one transaction and is rolled back.
 console.log(
@@ -229,12 +229,12 @@ console.log(
       unlinked,
     );
 
-    // 20261201175306 (#6439 A) lets a channel with a who-can-see list keep
+    // 20261201193846 (#6439 A) lets a channel with a who-can-see list keep
     // an album whose readers are the channel's; the read side of that is in
     // photo-albums-private-channel.mjs.
     const gated = await setAlbum(GATED, true, "officers");
     check(
-      "a channel with a who-can-see list can be linked since 20261201175306",
+      "a channel with a who-can-see list can be linked since 20261201193846",
       typeof gated === "string",
       gated,
     );

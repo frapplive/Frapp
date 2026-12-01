@@ -1356,7 +1356,7 @@ export interface Database {
       };
       /**
        * `20261129223009` (#6263). Every album of the chapter with the photo
-       * count and cover the reader sees; service role only. `20261201175306`
+       * count and cover the reader sees; service role only. `20261201193846`
        * (#6438): an album linked to a channel shows only for a channel open
        * to the whole chapter or one in `p_readable_channel_ids`.
        */
@@ -1996,7 +1996,7 @@ export interface Database {
        * (every album's with `p_album_id` null): uploads, and pulled photos
        * whose message stands in a channel still open to the whole chapter;
        * none by an author in `p_hidden_user_ids`. Service role only.
-       * `20261201175306` (#6438): an album linked to a channel shows only for
+       * `20261201193846` (#6438): an album linked to a channel shows only for
        * a channel open to the whole chapter or one in
        * `p_readable_channel_ids`, and a photo from a channel that isn't open
        * only in that channel's own album.

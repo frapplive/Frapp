@@ -1,7 +1,7 @@
 /**
  * Photos (#6263, `spec/behavior/photos.md`): chapter photo albums.
  * Migration `20261129223009_photo_albums.sql`; a channel's album,
- * `20261201193755` and `20261201175306` (#6438).
+ * `20261201193755` and `20261201193846` (#6438).
  */
 
 /**
@@ -24,7 +24,7 @@ export interface PhotoAlbum {
   follows_channel: boolean;
   /**
    * Set when its channel was deleted while not open to the whole chapter:
-   * the album then shows to nobody (`20261201175306`). Optional so a row
+   * the album then shows to nobody (`20261201193846`). Optional so a row
    * read before that migration still types.
    */
   channel_deleted_at?: string | null;
