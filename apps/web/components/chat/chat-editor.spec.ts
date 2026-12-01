@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
 import { chatText, chatTextKit, toggleTitleLine } from "./chat-editor";
 
-let editor: Editor | null = null;
+// Every editor a test builds, so none outlives it: an undestroyed one's
+// DOM observer fires after jsdom is torn down ("document is not defined").
+const editors: Editor[] = [];
 afterEach(() => {
-  editor?.destroy();
-  editor = null;
+  for (const editor of editors.splice(0)) editor.destroy();
 });
 
 /** An editor holding `lines` as one paragraph of hard-broken lines, as the composer's do. */
@@ -15,10 +16,11 @@ function editorWith(lines: string[]): Editor {
     ...(index > 0 ? [{ type: "hardBreak" }] : []),
     ...(line ? [{ type: "text", text: line }] : []),
   ]);
-  editor = new Editor({
+  const editor = new Editor({
     extensions: [chatTextKit()],
     content: { type: "doc", content: [{ type: "paragraph", content }] },
   });
+  editors.push(editor);
   return editor;
 }
 

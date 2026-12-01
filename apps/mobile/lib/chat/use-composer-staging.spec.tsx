@@ -187,9 +187,11 @@ describe("useComposerStaging — reply", () => {
   it("sends a typed /title as the title it stands for (#6415)", () => {
     const { result, input } = setup({ draft: " /title3 Agenda\n- dues " });
     act(() => result.current.submit());
+    // A failed send puts back what the member typed, the command and all.
     expect(input.send).toHaveBeenCalledWith("### Agenda\n- dues", {
       mentionPicks: [],
       replyToId: null,
+      restoreText: " /title3 Agenda\n- dues ",
     });
   });
 
