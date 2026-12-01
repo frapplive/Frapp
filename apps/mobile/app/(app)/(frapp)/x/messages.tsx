@@ -9,6 +9,7 @@ export default function NewFrappMessages() {
   return (
     <EmptyMessages
       leaving={setPreview.isPending}
+      onGlassTest={() => router.push("/x/glass-test")}
       onBack={() =>
         setPreview.mutate(false, { onSuccess: () => router.replace("/") })
       }

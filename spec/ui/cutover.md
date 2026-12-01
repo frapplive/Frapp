@@ -13,8 +13,11 @@ and how the flip moves it into place. Why and in what order is the `ui-cutover` 
 | --- | --- | --- |
 | Screens, shell, components | `frapp/` | `frapp/` |
 | Routes | `app/(frapp)/x/<route>/page.tsx` | `app/(app)/(frapp)/x/<route>.tsx` |
-| Tokens | `frapp/frapp.css` (Tailwind 4, every class `fr:`-prefixed) | `frapp/theme.ts` |
+| Tokens | `@repo/theme/frapp.css`, loaded by `frapp/frapp.css` (Tailwind 4, every class `fr:`-prefixed) | `@repo/theme/tokens`, through `frapp/theme.ts` |
 | What a member's address bar or link shows | `/<route>`, the same as today | `/x/<route>` inside the app |
+
+The tokens have one source for both apps and the desktop frame, `packages/theme/src/tokens.ts`
+([`design-system/tokens.md`](design-system/tokens.md)); neither app writes a value of its own.
 
 Every new route sits under the `/x` prefix, so the new tree and legacy can both serve `/messages` until
 the flip. On web the prefix never shows: a switched-on browser asking for `/messages` is served

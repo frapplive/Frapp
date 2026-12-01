@@ -1,5 +1,6 @@
 import { Redirect, Slot } from "expo-router";
 import { useNewFrappPreview } from "@repo/hooks";
+import { FrappFonts } from "@/frapp/fonts";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 
 /**
@@ -13,8 +14,10 @@ export default function NewFrappLayout() {
   if (preview.isPending) return null;
   if (!preview.data?.on) return <Redirect href="/" />;
   return (
-    <FrappShell>
-      <Slot />
-    </FrappShell>
+    <FrappFonts>
+      <FrappShell>
+        <Slot />
+      </FrappShell>
+    </FrappFonts>
   );
 }

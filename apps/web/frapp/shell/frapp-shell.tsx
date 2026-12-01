@@ -35,10 +35,10 @@ const ROWS: readonly { label: string; href: string; icon: LucideIcon }[] = [
 export function FrappShell({ children }: { children: ReactNode }) {
   const pathname = realPathFor(usePathname());
   return (
-    <div className="fr:fixed fr:inset-0 fr:flex fr:gap-3 fr:bg-ground fr:p-3 fr:font-sans fr:text-body fr:text-text">
+    <div className="fr:fixed fr:inset-0 fr:flex fr:gap-pane-gap fr:bg-ground fr:p-window-inset fr:font-sans fr:text-body fr:text-text">
       <nav
         aria-label="Frapp"
-        className="fr:flex fr:w-67 fr:shrink-0 fr:flex-col fr:gap-1 fr:rounded-pane fr:border fr:border-glass-edge fr:bg-glass fr:p-2.5 fr:backdrop-blur-glass"
+        className="fr:flex fr:w-sidebar fr:shrink-0 fr:flex-col fr:gap-1 fr:rounded-pane fr:border fr:border-chrome-glass-edge fr:bg-chrome-glass fr:bg-chrome-glass-sheen fr:p-2.5 fr:backdrop-blur-chrome-glass"
       >
         {ROWS.map((row) => {
           const current =
@@ -50,11 +50,11 @@ export function FrappShell({ children }: { children: ReactNode }) {
               aria-current={current ? "page" : undefined}
               className={
                 current
-                  ? "fr:flex fr:h-10 fr:items-center fr:gap-3 fr:rounded-row fr:bg-chapter-wash fr:px-3 fr:text-row fr:font-semibold fr:text-chapter"
-                  : "fr:flex fr:h-10 fr:items-center fr:gap-3 fr:rounded-row fr:px-3 fr:text-row fr:font-semibold fr:text-muted"
+                  ? "fr:flex fr:h-nav-row fr:items-center fr:gap-3 fr:rounded-control fr:bg-accent-subtle-bg fr:px-3 fr:text-body fr:font-semibold fr:text-accent-text"
+                  : "fr:flex fr:h-nav-row fr:items-center fr:gap-3 fr:rounded-control fr:px-3 fr:text-body fr:font-semibold fr:text-text-muted"
               }
             >
-              <row.icon aria-hidden="true" className="fr:size-5" />
+              <row.icon aria-hidden="true" className="fr:size-icon" />
               {row.label}
             </Link>
           );
@@ -86,9 +86,9 @@ function LeavePreview() {
           },
         })
       }
-      className="fr:flex fr:h-10 fr:w-full fr:items-center fr:gap-3 fr:rounded-row fr:px-3 fr:text-row fr:text-muted fr:disabled:text-faint"
+      className="fr:flex fr:h-nav-row fr:w-full fr:items-center fr:gap-3 fr:rounded-control fr:px-3 fr:text-body fr:text-text-muted fr:disabled:text-text-faint"
     >
-      <Undo2 aria-hidden="true" className="fr:size-5" />
+      <Undo2 aria-hidden="true" className="fr:size-icon" />
       Back to the current Frapp
     </button>
   );
