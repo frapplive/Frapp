@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   PRODUCTION_NATIVE_APP,
   STAGING_NATIVE_APP,
+  STAGING_TESTFLIGHT_URL,
   STORE_LISTING_URLS,
 } from "@repo/validation";
 import { appInstallUrl, installSource } from "./app-install";
@@ -22,17 +23,22 @@ describe("appInstallUrl", () => {
     );
   });
 
-  it("falls back to the store listing for the store app, and to none for Frapp Staging", () => {
+  it("falls back to each app's own link: the store listings, Frapp Staging's TestFlight", () => {
     expect(appInstallUrl("ios", PRODUCTION_NATIVE_APP, none)).toBe(
       STORE_LISTING_URLS.ios,
     );
     expect(appInstallUrl("android", PRODUCTION_NATIVE_APP, none)).toBe(
       STORE_LISTING_URLS.android,
     );
-    expect(appInstallUrl("ios", STAGING_NATIVE_APP, none)).toBeNull();
+    expect(appInstallUrl("ios", STAGING_NATIVE_APP, none)).toBe(
+      STAGING_TESTFLIGHT_URL,
+    );
+    // No tester link recorded for staging Android yet: no button, never the
+    // store app's listing.
+    expect(appInstallUrl("android", STAGING_NATIVE_APP, none)).toBeNull();
   });
 
-  it("ignores a value that isn't an https URL", () => {
+  it("ignores a value that isn't an https URL, and uses the app's own link", () => {
     for (const ios of [
       "",
       "testflight.apple.com/join/x",
@@ -42,7 +48,7 @@ describe("appInstallUrl", () => {
     ]) {
       expect(
         appInstallUrl("ios", STAGING_NATIVE_APP, { ios, android: undefined }),
-      ).toBeNull();
+      ).toBe(STAGING_TESTFLIGHT_URL);
     }
   });
 });
