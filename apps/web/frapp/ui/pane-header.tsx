@@ -220,9 +220,6 @@ export function NewButton({
  * says how many, so nobody has to remember what they picked (P4.6). In a
  * folded header it is its symbol alone.
  */
-const FILTER_ON_CLASS =
-  "fr:border-accent-border fr:bg-accent-subtle-bg fr:text-accent-text fr:enabled:hover:bg-accent-subtle-bg";
-
 export function FilterButton({
   count = 0,
   children,
@@ -242,15 +239,15 @@ export function FilterButton({
         narrow ? (
           <IconButton
             label={filterButtonLabel(count)}
-            className={cn(on && "fr:text-accent-text")}
+            tone={on ? "on" : "plain"}
           >
             <ListFilter aria-hidden="true" />
           </IconButton>
         ) : (
           <Button
             size="small"
+            variant={on ? "quietOn" : "quiet"}
             aria-label={filterButtonLabel(count)}
-            className={cn(on && FILTER_ON_CLASS)}
           >
             <ListFilter aria-hidden="true" className="fr:size-icon-small" />
             {CONTROL_WORDS.filter}

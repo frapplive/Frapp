@@ -18,13 +18,17 @@ import { FOCUS_CLASS } from "./focus";
  * state the boards draw (a type that is picked, a step that is complete).
  */
 const CHIP_BASE_CLASS =
-  "fr:inline-flex fr:h-chip fr:shrink-0 fr:items-center fr:gap-1.5 fr:border fr:px-2.5 fr:text-meta fr:font-semibold fr:whitespace-nowrap";
+  "fr:inline-flex fr:h-chip fr:shrink-0 fr:items-center fr:gap-1.5 fr:border fr:text-meta fr:font-semibold fr:whitespace-nowrap";
 
 const CHIP_TONE_CLASSES = {
   plain: "fr:border-line-strong fr:text-text",
   on: "fr:border-accent-border fr:bg-accent-subtle-bg fr:text-accent-text",
   ok: "fr:border-ok-edge fr:bg-ok-wash fr:text-ok",
 } as const;
+
+/** A picked chip is always the plain tone on the field's fill: `cn` doesn't merge. */
+const CHIP_PICKED_CLASS =
+  "fr:rounded-full fr:border-line-strong fr:bg-fill-field fr:pr-1 fr:pl-2.5 fr:text-text";
 
 export type ChipTone = keyof typeof CHIP_TONE_CLASSES;
 
@@ -53,9 +57,9 @@ export function Chip({
   children: ReactNode;
 }) {
   const shown = pressed ? "on" : tone;
-  const shapeClass = onRemove
-    ? "fr:rounded-full fr:bg-fill-field fr:pr-1"
-    : "fr:rounded-chip";
+  const lookClass = onRemove
+    ? CHIP_PICKED_CLASS
+    : cn("fr:rounded-chip fr:px-2.5", CHIP_TONE_CLASSES[shown]);
   const body = (
     <>
       {lead}
@@ -70,8 +74,7 @@ export function Chip({
         onClick={onPress}
         className={cn(
           CHIP_BASE_CLASS,
-          CHIP_TONE_CLASSES[shown],
-          shapeClass,
+          lookClass,
           "fr:cursor-pointer fr:transition-colors fr:hover:bg-fill-hover fr:aria-pressed:hover:bg-accent-subtle-bg",
           FOCUS_CLASS,
           className,
@@ -83,7 +86,7 @@ export function Chip({
   }
   return (
     <span
-      className={cn(CHIP_BASE_CLASS, CHIP_TONE_CLASSES[shown], shapeClass, className)}
+      className={cn(CHIP_BASE_CLASS, lookClass, className)}
     >
       {body}
       {onRemove ? (

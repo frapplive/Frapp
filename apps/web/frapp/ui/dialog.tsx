@@ -62,7 +62,7 @@ export function Dialog({
             {title}
           </RadixDialog.Title>
           {line ? (
-            <p className="fr:m-0 fr:mt-1.5 fr:text-label fr:text-text-muted">
+            <p className="fr:mx-0 fr:mt-1.5 fr:mb-0 fr:text-label fr:text-text-muted">
               {line}
             </p>
           ) : null}

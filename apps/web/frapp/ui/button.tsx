@@ -13,6 +13,8 @@ import { HoverWord } from "./hover-word";
  * - `quiet`: everything else that is worded: Cancel, Edit, Send back.
  * - `danger`: the confirming press of something that destroys ("Delete",
  *   "Remove"), inside the dialog that asked. Never on a page.
+ * - `quietOn`: a quiet button whose thing is on, in the chapter's colour
+ *   (the Filter button with filters on).
  * - `quietDanger`: a quiet button in red words, for the press that throws
  *   work away ("Discard") beside the one that keeps it.
  *
@@ -31,6 +33,8 @@ const BUTTON_VARIANT_CLASSES = {
     "fr:border-control-edge fr:bg-transparent fr:text-text fr:enabled:hover:bg-fill-hover fr:enabled:active:bg-fill-active fr:data-[state=open]:bg-fill-active",
   danger:
     "fr:border-transparent fr:bg-bad fr:text-on-bad fr:enabled:hover:bg-bad-hover fr:enabled:active:bg-bad-pressed",
+  quietOn:
+    "fr:border-accent-border fr:bg-accent-subtle-bg fr:text-accent-text fr:enabled:hover:bg-accent-subtle-bg",
   quietDanger:
     "fr:border-control-edge fr:bg-transparent fr:text-bad fr:enabled:hover:bg-fill-hover fr:enabled:active:bg-fill-active",
 } as const;

@@ -96,7 +96,7 @@ export function DraftRestored({
     >
       {UNSAVED_CHANGES_WORDS.draftRestored}
       <span aria-hidden="true">·</span>
-      <LinkButton onClick={onDiscard} className="fr:text-meta">
+      <LinkButton onClick={onDiscard} size="meta">
         {UNSAVED_CHANGES_WORDS.discard}
       </LinkButton>
     </p>

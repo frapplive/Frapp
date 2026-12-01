@@ -92,8 +92,9 @@ export function Row({
       className={cn(
         "fr:relative fr:flex fr:items-center fr:gap-3.5 fr:border-t fr:border-line fr:px-4 fr:transition-colors fr:first:border-t-0",
         ROW_SIZE_CLASSES[size],
-        opens && "fr:hover:bg-fill-hover fr:has-[:active]:bg-fill-active",
-        current && "fr:bg-held",
+        current
+          ? "fr:bg-held"
+          : opens && "fr:hover:bg-fill-hover fr:has-[:active]:bg-fill-active",
         className,
       )}
     >

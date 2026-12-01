@@ -520,9 +520,9 @@ function Popovers() {
       </Sample>
       <Sample label="Filter button: off, and with two filters on">
         <FilterButton>
-          <EmptyLine className="fr:px-0 fr:py-0">
+          <p className="fr:m-0 fr:text-label fr:text-text-muted">
             {"The page's filters go here."}
-          </EmptyLine>
+          </p>
         </FilterButton>
         <FilterButton count={2}>
           <div className="fr:flex fr:flex-wrap fr:gap-2">
@@ -711,7 +711,7 @@ function Headers() {
 function Surfaces() {
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
-      <Sample stack label="Glass: chrome only. This bar sits over the window's wash where the gallery is scrolled to the top; a menu, a popover and a dialog are solid.">
+      <Sample stack label="Glass: chrome only. The sidebar beside this pane is Glass over the Wash; inside a solid pane it has nothing to show through. A menu, a popover and a dialog are solid.">
         <Glass className="fr:flex fr:h-nav-row fr:items-center fr:gap-3 fr:rounded-control fr:px-3 fr:text-body fr:font-semibold fr:text-text-muted">
           <CalendarDays aria-hidden="true" className="fr:size-icon" />
           Calendar

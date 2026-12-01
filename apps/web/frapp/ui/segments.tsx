@@ -21,7 +21,11 @@ const TRACK_CLASS =
   "fr:rounded-full fr:border fr:border-line fr:bg-fill-hover fr:p-0.5";
 
 const SEGMENT_CLASS =
-  "fr:inline-flex fr:cursor-pointer fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-full fr:border-0 fr:bg-transparent fr:font-semibold fr:whitespace-nowrap fr:text-text-muted fr:transition-colors fr:select-none fr:hover:text-text fr:disabled:cursor-default fr:disabled:text-text-off";
+  "fr:inline-flex fr:cursor-pointer fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-full fr:border-0 fr:font-semibold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:text-text-off";
+
+/** A segment that is not the held one. `cn` doesn't merge, so held and not held are whole lists. */
+const SEGMENT_REST_CLASS =
+  "fr:bg-transparent fr:text-text-muted fr:hover:text-text";
 
 const SEGMENT_SIZE_CLASSES = {
   base: "fr:h-control-small fr:px-3.5 fr:text-label",
@@ -136,7 +140,7 @@ function Segments<T extends string>({
             className={cn(
               SEGMENT_CLASS,
               SEGMENT_SIZE_CLASSES[size],
-              held && SEGMENT_HELD_CLASSES[tone],
+              held ? SEGMENT_HELD_CLASSES[tone] : SEGMENT_REST_CLASS,
               stretch && "fr:min-w-0 fr:flex-1",
               FOCUS_CLASS,
             )}
@@ -253,7 +257,7 @@ export function Tabs<T extends string>({
             className={cn(
               SEGMENT_CLASS,
               SEGMENT_SIZE_CLASSES.base,
-              "fr:min-w-0 fr:flex-1 fr:data-[state=active]:bg-held fr:data-[state=active]:text-text",
+              "fr:min-w-0 fr:flex-1 fr:bg-transparent fr:text-text-muted fr:hover:text-text fr:data-[state=active]:bg-held fr:data-[state=active]:text-text",
               FOCUS_CLASS,
             )}
           >

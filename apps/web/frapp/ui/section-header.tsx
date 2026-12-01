@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 
@@ -68,14 +68,19 @@ export function SectionHeader({
  * in the chapter's colour, which is what the colour is for.
  */
 export function LinkButton({
+  size = "label",
   className,
   ...props
-}: React.ComponentPropsWithRef<"button">) {
+}: ComponentPropsWithRef<"button"> & {
+  /** The type role of the line it sits in. */
+  size?: "label" | "meta";
+}) {
   return (
     <button
       type="button"
       className={cn(
-        "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-label fr:font-semibold fr:text-accent-text fr:hover:underline",
+        "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:font-semibold fr:text-accent-text fr:hover:underline",
+        size === "label" ? "fr:text-label" : "fr:text-meta",
         FOCUS_CLASS,
         className,
       )}

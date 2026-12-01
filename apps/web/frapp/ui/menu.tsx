@@ -49,7 +49,7 @@ const MENU_CLASS = cn(
 );
 
 const MENU_ITEM_CLASS =
-  "fr:flex fr:min-h-menu-row fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-tile fr:px-2.5 fr:py-1.5 fr:text-label fr:font-medium fr:text-text fr:outline-none fr:select-none fr:data-[highlighted]:bg-fill-active fr:data-[disabled]:cursor-default fr:data-[disabled]:text-text-off";
+  "fr:flex fr:min-h-menu-row fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-tile fr:px-2.5 fr:py-1.5 fr:text-label fr:font-medium fr:outline-none fr:select-none fr:data-[highlighted]:bg-fill-active fr:data-[disabled]:cursor-default fr:data-[disabled]:text-text-off";
 
 const MENU_SEPARATOR_CLASS = "fr:mx-1 fr:my-1.5 fr:h-px fr:bg-line";
 
@@ -130,7 +130,7 @@ export function Menu({
                 key={entryKey(entry, index)}
                 disabled={entry.disabled}
                 onSelect={entry.onSelect}
-                className={cn(MENU_ITEM_CLASS, entry.danger && "fr:text-bad")}
+                className={cn(MENU_ITEM_CLASS, entry.danger ? "fr:text-bad" : "fr:text-text")}
               >
                 <EntryBody entry={entry} />
               </RadixDropdown.Item>
@@ -176,7 +176,7 @@ export function ContextMenu({
                 key={entryKey(entry, index)}
                 disabled={entry.disabled}
                 onSelect={entry.onSelect}
-                className={cn(MENU_ITEM_CLASS, entry.danger && "fr:text-bad")}
+                className={cn(MENU_ITEM_CLASS, entry.danger ? "fr:text-bad" : "fr:text-text")}
               >
                 <EntryBody entry={entry} />
               </RadixContext.Item>

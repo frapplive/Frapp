@@ -75,7 +75,7 @@ const WEEKDAYS = Array.from({ length: 7 }, (_, index) => {
 });
 
 const DAY_CLASS =
-  "fr:grid fr:size-control fr:cursor-pointer fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-meta fr:font-semibold fr:tabular-nums fr:transition-colors fr:aria-disabled:cursor-default";
+  "fr:grid fr:size-control fr:cursor-pointer fr:place-items-center fr:rounded-full fr:border-0 fr:p-0 fr:font-sans fr:text-meta fr:font-semibold fr:tabular-nums fr:transition-colors fr:aria-disabled:cursor-default";
 
 export function DateField({
   value,
@@ -113,7 +113,8 @@ export function DateField({
       onOpenChange={setOpen}
       width="content"
       label={label}
-      className="fr:gap-2 fr:px-3 fr:pt-3 fr:pb-3"
+      padded={false}
+      className="fr:grid fr:gap-2 fr:p-3"
       trigger={
         <PickerPill
           shown={value ? formatWeekdayDay(value, today) : null}
@@ -279,8 +280,8 @@ function Month({
                       : picked
                         ? "fr:bg-held fr:text-text"
                         : quiet
-                          ? "fr:text-text-off"
-                          : "fr:text-text",
+                          ? "fr:bg-transparent fr:text-text-off"
+                          : "fr:bg-transparent fr:text-text",
                     pickedToday && "fr:ring-2 fr:ring-text",
                     plain && "fr:hover:bg-fill-hover",
                     FOCUS_CLASS,
