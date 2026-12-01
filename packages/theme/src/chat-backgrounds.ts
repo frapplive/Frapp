@@ -5,7 +5,9 @@
  * values come from the chat concept page's backgrounds (Plain, Gold glow,
  * Midnight, Game day, Letters), and Holiday (#6149), which a channel that
  * follows a Plain chapter default shows from Dec 1 to 26 unless an officer
- * turned the season off (`withHolidaySeason` in `@repo/validation`); the
+ * turned the season off (`withHolidaySeason` in `@repo/validation`), and
+ * Hanukkah's blue and silver (#6521), which chapter Holiday draws on
+ * Hanukkah's dates (`withHanukkah`); the
  * keys are `CHAT_BACKGROUND_BUILT_INS` in
  * `@repo/validation`.
  *
@@ -20,7 +22,17 @@ import { mixHex } from "@repo/color";
 import { signetDarkTokens } from "./signet";
 
 export type ChatBackgroundBuiltInKey =
-  "plain" | "gold-glow" | "midnight" | "game-day" | "letters" | "holiday";
+  | "plain"
+  | "gold-glow"
+  | "midnight"
+  | "game-day"
+  | "letters"
+  | "holiday"
+  /**
+   * Not a stored key or a picker swatch: what chapter Holiday draws on
+   * Hanukkah's dates (#6521; `withHanukkah` in `@repo/validation`).
+   */
+  | "hanukkah";
 
 export type ChatBackgroundLayer =
   /** A full-bleed gradient of opaque stops, at `angle` degrees (CSS convention). */
@@ -84,6 +96,7 @@ export interface ChatBackgroundPaint {
 
 const GOLD = "#DDB844";
 const CRANBERRY = "#C4283F";
+const SILVER = "#C9D3E0";
 
 /**
  * Holiday's flakes on its 160px tile: sixteen, from 1 to 2.2px, spread so no
@@ -215,6 +228,54 @@ export const CHAT_BACKGROUND_PAINTS: Record<
         ry: 0.5,
         color: CRANBERRY,
         alpha: 0.08,
+        fade: 0.6,
+      },
+      {
+        kind: "snow",
+        tile: 160,
+        flakes: SNOW_FLAKES,
+        color: "#FFFFFF",
+        alpha: 0.1,
+        fallSeconds: 24,
+      },
+    ],
+  },
+  // Hanukkah (#6521): Holiday's layout in deep blue, a soft silver glow from
+  // the top right and a fainter one from the bottom left, and the same light
+  // snow, falling the same way. Silver is far brighter than cranberry: glows
+  // at 0.07 put `muted` text at 4.22:1 on the brightest pixel (a flake on
+  // both glows on the top stop), so they sit at 0.05 and 0.03, for 4.68:1
+  // (the AA guard measures it).
+  hanukkah: {
+    base: "#060B1A",
+    layers: [
+      {
+        kind: "linear",
+        angle: 170,
+        stops: [
+          { offset: 0, color: "#0C1734" },
+          { offset: 0.5, color: "#091127" },
+          { offset: 1, color: "#060B1A" },
+        ],
+      },
+      {
+        kind: "radial",
+        cx: 0.9,
+        cy: 0,
+        rx: 1.1,
+        ry: 0.7,
+        color: SILVER,
+        alpha: 0.05,
+        fade: 0.6,
+      },
+      {
+        kind: "radial",
+        cx: 0,
+        cy: 1,
+        rx: 0.8,
+        ry: 0.5,
+        color: SILVER,
+        alpha: 0.03,
         fade: 0.6,
       },
       {

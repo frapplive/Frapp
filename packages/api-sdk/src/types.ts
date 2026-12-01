@@ -2530,7 +2530,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Turn the Holiday season (a Plain default shows Holiday, Dec 1 to 26) on or off for the chapter */
+        /** Turn the Holiday season (a Plain default shows Holiday, Dec 1 to 26 and on Hanukkah's dates) on or off for the chapter */
         put: operations["ChatBackgroundController_setHolidaySeason_v1"];
         post?: never;
         delete?: never;
@@ -11194,7 +11194,7 @@ export interface components {
             source: "channel" | "chapter" | "none";
             /** @description A signed URL for the photo when `background` is `photo`; null otherwise, or when signing failed (draw plain). */
             photo_url: string | null;
-            /** @description Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 by the viewer's local date; the API never swaps the key. */
+            /** @description Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 and on Hanukkah's dates (#6521) by the viewer's local date; the API never swaps the key. */
             holiday_season: boolean;
         };
         SetChannelBackgroundDto: {
@@ -11222,7 +11222,7 @@ export interface components {
             /** @enum {string} */
             background: "plain" | "gold-glow" | "midnight" | "game-day" | "letters" | "holiday" | "photo";
             photo_url: string | null;
-            /** @description Whether the chapter shows Holiday in place of a Plain default from Dec 1 to 26 (#6149). The clients apply the season by the viewer's local date; the API never swaps the key. */
+            /** @description Whether the chapter shows Holiday in place of a Plain default from Dec 1 to 26 and on Hanukkah's dates (#6149, #6521). The clients apply the season by the viewer's local date; the API never swaps the key. */
             holiday_season: boolean;
         };
         SetChapterChatBackgroundDto: {
@@ -11235,7 +11235,7 @@ export interface components {
             storage_path?: string;
         };
         SetChatBackgroundHolidaySeasonDto: {
-            /** @description On: a Plain default shows Holiday from Dec 1 to 26. Off: it stays Plain. */
+            /** @description On: a Plain default shows Holiday from Dec 1 to 26 and on Hanukkah's dates. Off: it stays Plain. */
             enabled: boolean;
         };
         ReorderChannelsDto: {

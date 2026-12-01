@@ -56,8 +56,9 @@ import {
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import { MemberAvatar } from "@/components/member-avatar";
 import {
-  HollySprig,
+  NameFlair,
   SantaHat,
+  useHanukkahCandlesOn,
   useHolidayFlairOn,
 } from "@/components/chat/holiday-flair";
 import { SkeletonBlock } from "@/components/state-block";
@@ -459,6 +460,7 @@ export function MessageRowFrame({
   // `@repo/hooks`: `sender_id` is nullable, so an imported archive message has
   // no roster entry and names its author in `author_name`.
   const holidayFlair = useHolidayFlairOn();
+  const hanukkahCandles = useHanukkahCandlesOn();
   const isSystem = message.sender_id === SYSTEM_SENDER_ID;
   const { authorName, authorLabel, roleColor, namePending, avatarPending } =
     rowAuthor(message, nameFor, viewerId, roleColorFor, rosterLoading);
@@ -644,7 +646,7 @@ export function MessageRowFrame({
                   </Text>
                 )}
                 {holidayFlair && !isSystem && !namePending ? (
-                  <HollySprig />
+                  <NameFlair candles={hanukkahCandles} />
                 ) : null}
                 <Text style={styles.time}>{time}</Text>
                 {flag ? (
@@ -1379,6 +1381,7 @@ function BubbleRowFrame({
   const mentionsViewer =
     !!viewerId && !message.is_deleted && message.mentions.includes(viewerId);
   const holidayFlair = useHolidayFlairOn();
+  const hanukkahCandles = useHanukkahCandlesOn();
   const isSystem = message.sender_id === SYSTEM_SENDER_ID;
   const { authorName, authorLabel, roleColor, namePending, avatarPending } =
     rowAuthor(message, nameFor, viewerId, roleColorFor, rosterLoading);
@@ -1472,7 +1475,7 @@ function BubbleRowFrame({
                 </Text>
               )}
               {holidayFlair && !mine && !isSystem && !namePending ? (
-                <HollySprig />
+                <NameFlair candles={hanukkahCandles} />
               ) : null}
               <Text style={styles.time}>{time}</Text>
               {flag ? (

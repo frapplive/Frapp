@@ -29,8 +29,9 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ADDRESSED_ROW } from "@/components/shared/addressed-row";
 import {
-  HollySprig,
+  NameFlair,
   SantaHat,
+  useHanukkahCandlesOn,
   useHolidayFlairOn,
 } from "@/components/chat/holiday-flair";
 import { useMentionChips } from "@repo/hooks/mention-chips";
@@ -535,6 +536,7 @@ export function MessageItem({
   // `author_name` and has no roster entry at all, and the old
   // `message.sender_id.slice(...)` fallbacks below threw on it.
   const holidayFlair = useHolidayFlairOn();
+  const hanukkahCandles = useHanukkahCandlesOn();
   const authorName = resolveAuthorName(message, nameFor);
   // While the roster is loading, an author it hasn't named yet draws a
   // placeholder name and a neutral avatar disc rather than a fake identity
@@ -1096,7 +1098,10 @@ export function MessageItem({
     ) : (
       avatarCircle
     );
-  const holly = holidayFlair && !isSystemPost ? <HollySprig /> : null;
+  const nameFlair =
+    holidayFlair && !isSystemPost ? (
+      <NameFlair candles={hanukkahCandles} />
+    ) : null;
   const renderer = (
     <MentionOpenerContext.Provider value={onOpenProfile ? openMention : null}>
       <MessageRenderer
@@ -1724,7 +1729,7 @@ export function MessageItem({
                         {authorLabel}
                       </AuthorName>
                     )}
-                    {mine ? null : holly}
+                    {mine ? null : nameFlair}
                     <time
                       dateTime={message.created_at}
                       title={fullTime}
@@ -1995,7 +2000,7 @@ export function MessageItem({
                   >
                     {authorLabel}
                   </AuthorName>
-                  {holly}
+                  {nameFlair}
                   <time
                     dateTime={message.created_at}
                     title={fullTime}
