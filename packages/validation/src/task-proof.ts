@@ -103,14 +103,16 @@ const PUBLIC_HOSTNAME =
   /^(?:[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
 
 /**
- * Top-level names reserved for a device or network of its own (RFC 6761,
- * RFC 6762, ICANN's `.internal`), which resolve nowhere on the open web.
+ * Top-level names reserved for a device or network of its own, or for
+ * documentation (RFC 6761, RFC 6762, ICANN's `.internal`), which resolve
+ * nowhere on the open web (#5909).
  */
 const PRIVATE_TLDS = new Set([
   "localhost",
   "local",
   "test",
   "invalid",
+  "example",
   "internal",
 ]);
 
@@ -141,7 +143,7 @@ export function normalizeProofLink(value: string): string | null {
  * Whether a proof link names a public site an officer's phone can open:
  * http or https on a dotted name ending in a top-level domain. A link to a
  * name that resolves nowhere (`https://test`, `https://localhost`, an IP
- * address, a `.local` or `.test` name) opened in the officer's browser as "server can't be found"
+ * address, a `.local`, `.test` or `.example` name) opened in the officer's browser as "server can't be found"
  * (#5882), so Mark done refuses one, and a stored one shows as text rather
  * than a chip that opens.
  */
