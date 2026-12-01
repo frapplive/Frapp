@@ -55,25 +55,19 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     },
   };
 });
-// Messages' count has its own spec (`lib/chat/unread-conversations.spec.tsx`);
-// the bar only draws and names it (#5310).
+// Both chat marks have their own spec (`lib/chat/tab-unread.spec.tsx`); the
+// bar only draws and names them (#5310, #6469).
 const unreadConversations = vi.hoisted(() => ({ count: 0 }));
-vi.mock("@/lib/chat/unread-conversations", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/chat/unread-conversations")>()),
-  useUnreadConversationCount: () => unreadConversations.count,
-}));
-
-// Chat's mark has its own spec (`lib/chat/unread-channels.spec.tsx`); the bar
-// only draws and names it (#6469).
 const channelMark = vi.hoisted(() => ({
   value: null as
-    | { kind: "mentions"; count: number }
-    | { kind: "unread" }
-    | null,
+    { kind: "mentions"; count: number } | { kind: "unread" } | null,
 }));
-vi.mock("@/lib/chat/unread-channels", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/chat/unread-channels")>()),
-  useChannelUnreadMark: () => channelMark.value,
+vi.mock("@/lib/chat/tab-unread", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat/tab-unread")>()),
+  useTabUnread: () => ({
+    conversations: unreadConversations.count,
+    channels: channelMark.value,
+  }),
 }));
 
 // The You tab's avatar has its own spec (`you-tab-avatar.spec.tsx`); the bar
@@ -361,10 +355,24 @@ describe("the bar (#3344)", () => {
   // #6469: Chat's tab marks unread channel messages, a dot for plain unread
   // and a mention-red count for mentions.
   it("marks Chat's tab with a dot for unread, a red count for mentions, and says it", () => {
+    // Every mark in the bar, so a mark drawn under another tab too shows up.
     const find = (tree: ReactTestRenderer, id: string) =>
       tree.root.findAll(
         (node) => typeof node.type === "string" && node.props.testID === id,
       );
+    // The tab a mark is drawn in.
+    const tabOf = (node: Node): string | undefined => {
+      for (let at: Node | null = node; at; at = at.parent) {
+        if (
+          typeof at.props.testID === "string" &&
+          at.props.testID.startsWith("tab-") &&
+          (at.type as unknown) === "Pressable"
+        ) {
+          return at.props.testID;
+        }
+      }
+      return undefined;
+    };
     try {
       channelMark.value = null;
       let tree = render("activity");
@@ -374,8 +382,10 @@ describe("the bar (#3344)", () => {
 
       channelMark.value = { kind: "unread" };
       tree = render("activity");
-      const [dot] = find(tree, "tab-chat-dot");
-      expect(dot).toBeDefined();
+      const dots = find(tree, "tab-chat-dot");
+      expect(dots).toHaveLength(1);
+      const [dot] = dots;
+      expect(tabOf(dot!)).toBe("tab-index");
       expect(flat(dot!.props.style).backgroundColor).toBe(
         signetDarkTokens.color.text.foreground,
       );
@@ -384,7 +394,10 @@ describe("the bar (#3344)", () => {
 
       channelMark.value = { kind: "mentions", count: 2 };
       tree = render("activity");
-      const [pill] = find(tree, "tab-chat-badge");
+      const pills = find(tree, "tab-chat-badge");
+      expect(pills).toHaveLength(1);
+      const [pill] = pills;
+      expect(tabOf(pill!)).toBe("tab-index");
       expect(flat(pill!.props.style).backgroundColor).toBe(
         signetDarkTokens.color.semantic.mention,
       );

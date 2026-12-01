@@ -30,13 +30,10 @@ import { useActivityRereadOnTab } from "@/lib/activity/use-activity-reread";
 import { useServesChapterFeatures } from "@/lib/tenant-kind";
 import { TabLabel } from "@/components/tab-glyphs";
 import {
-  unreadConversationsSpoken,
-  useUnreadConversationCount,
-} from "@/lib/chat/unread-conversations";
-import {
   channelUnreadMarkSpoken,
-  useChannelUnreadMark,
-} from "@/lib/chat/unread-channels";
+  unreadConversationsSpoken,
+  useTabUnread,
+} from "@/lib/chat/tab-unread";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import {
   FLOATING_TAB_BAR,
@@ -101,12 +98,13 @@ export function GlassTabBar({
   });
   // Messages' tab carries the count of conversations with anything unread,
   // which Chat home's Messages door carried until the tab replaced it (#5310).
-  const unreadConversations = useUnreadConversationCount();
+  // Chat's tab carries a dot when a channel's row draws unread, and the count
+  // of mentions in mention red instead (#6469). Both marks are one pass over
+  // the counts the rows draw (`lib/chat/tab-unread.ts`).
+  const { conversations: unreadConversations, channels: channelMark } =
+    useTabUnread();
   const unreadConversationsLabel =
     unreadConversationsSpoken(unreadConversations);
-  // Chat's tab carries a dot when a channel the member hasn't muted has
-  // anything unread, and the count of mentions in mention red instead (#6469).
-  const channelMark = useChannelUnreadMark();
   const channelMarkLabel = channelUnreadMarkSpoken(channelMark);
   const dotStyles = createUnreadDotStyles(tokens);
   const reduceMotion = useReducedMotion();
@@ -300,12 +298,12 @@ export function GlassTabBar({
                   name === "index" && channelMarkLabel
                     ? `${label}, ${channelMarkLabel}`
                     : name === "activity" && needsYou
-                    ? `${label}, ${needsYou.spoken}`
-                    : name === "messages" && unreadConversationsLabel
-                      ? `${label}, ${unreadConversationsLabel}`
-                      : name === "you" && youStatus
-                        ? `${label}, ${youStatus}`
-                        : label
+                      ? `${label}, ${needsYou.spoken}`
+                      : name === "messages" && unreadConversationsLabel
+                        ? `${label}, ${unreadConversationsLabel}`
+                        : name === "you" && youStatus
+                          ? `${label}, ${youStatus}`
+                          : label
                 }
                 testID={`tab-${route.name}`}
                 onPress={() => {
