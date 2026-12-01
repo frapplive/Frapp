@@ -31,6 +31,8 @@ import {
   CHAT_NOTIFICATION_LEVELS,
   type ChatChapterLevel,
   type ChatMessageFlag,
+  VIDEO_EMBED_PROVIDERS,
+  type VideoEmbedProvider,
 } from '@repo/validation';
 import { POSITION_MAX } from '#domain/constants/field-limits';
 import {
@@ -1440,6 +1442,17 @@ export class ForwardedMessageDto {
   sender_blocked?: boolean;
 }
 
+/** The video a link preview card plays inline (#6410). */
+export class ChatVideoEmbedDto {
+  @ApiProperty({ enum: VIDEO_EMBED_PROVIDERS })
+  provider: VideoEmbedProvider;
+
+  @ApiProperty({
+    description: 'The video’s id on the provider, of that provider’s id shape.',
+  })
+  id: string;
+}
+
 /**
  * A message's link preview card (#4806), `chat_messages.link_preview`: what
  * the API read of the page the message links, never the member's client.
@@ -1448,8 +1461,13 @@ export class ChatLinkPreviewDto {
   @ApiProperty({ description: 'The link the card is for.' })
   url: string;
 
-  @ApiProperty({ description: 'The page’s title, at most 200 characters.' })
-  title: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The page’s title, at most 200 characters. Null only on a video card (`embed`) whose page could not be read.',
+  })
+  title: string | null;
 
   @ApiProperty({
     type: String,
@@ -1471,6 +1489,14 @@ export class ChatLinkPreviewDto {
       'The page’s image is held; its signed URL is `GET /v1/channels/{id}/messages/link-preview-images`.',
   })
   has_image: boolean;
+
+  @ApiPropertyOptional({
+    type: () => ChatVideoEmbedDto,
+    nullable: true,
+    description:
+      'The video the link is, for a YouTube, Instagram or TikTok link (#6410). A client builds the provider’s player from it, never from `url`.',
+  })
+  embed?: ChatVideoEmbedDto | null;
 }
 
 /**

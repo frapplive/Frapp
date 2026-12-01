@@ -32,7 +32,7 @@
         "test/**/*.ts",
         // Compile-time checks: tsc type-checks them, nothing imports them.
         "src/infrastructure/supabase/database.types.insert-check.ts",
-        "src/interface/dtos/service-input-coverage.ts",
+        "src/interface/dtos/service-input-coverage.type-check.ts",
       ],
       "project": ["src/**/*.ts", "test/**/*.ts"],
       // Transitive packages of @supabase/supabase-js, imported for a type and

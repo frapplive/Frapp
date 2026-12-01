@@ -942,7 +942,9 @@ describe("ChannelSettingsPage — the who can see and who can post pages", () =>
     render(page("ch-1", "post"));
 
     const post = screen.getByRole("group", { name: "Who can post" });
-    fireEvent.click(within(post).getByRole("radio", { name: "Chosen roles" }));
+    fireEvent.click(
+      within(post).getByRole("radio", { name: "Only chosen roles" }),
+    );
     fireEvent.click(
       within(post).getByRole("button", { name: "Add to who can post" }),
     );
@@ -966,7 +968,9 @@ describe("ChannelSettingsPage — the who can see and who can post pages", () =>
     render(page("ch-1", "see"));
 
     const see = screen.getByRole("group", { name: "Who can see" });
-    fireEvent.click(within(see).getByRole("radio", { name: "Chosen roles" }));
+    fireEvent.click(
+      within(see).getByRole("radio", { name: "Only chosen roles" }),
+    );
     fireEvent.click(
       within(see).getByRole("button", { name: "Add to who can see" }),
     );
@@ -984,7 +988,9 @@ describe("ChannelSettingsPage — the who can see and who can post pages", () =>
     render(page("ch-1", "see"));
 
     const see = screen.getByRole("group", { name: "Who can see" });
-    fireEvent.click(within(see).getByRole("radio", { name: "Chosen roles" }));
+    fireEvent.click(
+      within(see).getByRole("radio", { name: "Only chosen roles" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
@@ -1002,7 +1008,9 @@ describe("ChannelSettingsPage — the who can see and who can post pages", () =>
     render(page("ch-3", "see"));
 
     const see = screen.getByRole("group", { name: "Who can see" });
-    fireEvent.click(within(see).getByRole("radio", { name: "Everyone" }));
+    fireEvent.click(
+      within(see).getByRole("radio", { name: "Open to everyone" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
@@ -1019,7 +1027,9 @@ describe("ChannelSettingsPage — the who can see and who can post pages", () =>
 
     const see = screen.getByRole("group", { name: "Who can see" });
     expect(within(see).getByText("Executive board")).toBeInTheDocument();
-    expect(within(see).getByText(/Reaches 2 people/)).toBeInTheDocument();
+    expect(
+      within(see).getByText(/2 people · nobody else sees it/),
+    ).toBeInTheDocument();
   });
 
   it("still shows a chosen list when the options never loaded", () => {

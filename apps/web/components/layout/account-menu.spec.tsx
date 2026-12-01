@@ -24,9 +24,16 @@ vi.mock("next/link", () => ({
 }));
 
 const useCurrentUser = vi.fn();
+// The new Frapp preview switch (#6443): off and not allowed unless a test
+// puts the account on the allowlist.
+const newFrappPreview = vi.hoisted(() => ({
+  data: { allowed: false, on: false } as { allowed: boolean; on: boolean },
+}));
 vi.mock("@repo/hooks", () => ({
   useCurrentUser: () => useCurrentUser(),
   useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
+  useNewFrappPreview: () => ({ data: newFrappPreview.data, isSuccess: true }),
+  useSetNewFrappPreview: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 const signOutCurrentSession = vi.fn().mockResolvedValue(undefined);
@@ -333,6 +340,27 @@ describe("AccountMenu", () => {
     expect(
       screen.getByRole("menuitem", { name: "What's new" }),
     ).toBeInTheDocument();
+  });
+
+  it("shows New Frapp only to an account on the preview allowlist (#6443)", async () => {
+    const user = userEvent.setup();
+    newFrappPreview.data = { allowed: false, on: false };
+    const { unmount } = render(
+      <AccountMenu variant="foot" switcher={ONE_CHAPTER} />,
+    );
+    await user.click(screen.getByRole("button", { name: /account menu/i }));
+    expect(
+      screen.queryByRole("menuitem", { name: "New Frapp" }),
+    ).not.toBeInTheDocument();
+    unmount();
+
+    newFrappPreview.data = { allowed: true, on: false };
+    render(<AccountMenu variant="foot" switcher={ONE_CHAPTER} />);
+    await user.click(screen.getByRole("button", { name: /account menu/i }));
+    expect(
+      screen.getByRole("menuitem", { name: "New Frapp" }),
+    ).toBeInTheDocument();
+    newFrappPreview.data = { allowed: false, on: false };
   });
 
   it("holds the chapter's group too: one menu for the member and the chapter (#5946)", async () => {

@@ -29,7 +29,12 @@ jobs:
       # URLs; options are passed as CLI args (no lychee.toml) to stay
       # version-stable across lychee releases.
       #
-      # design-system/reference holds committed design-tool HTML exports. They
+      # spec/ui/reference/app and spec/ui/reference/onboarding hold the cutover's
+      # board exports (#6441): rendered HTML whose in-page anchors and font
+      # links resolve only in a browser, so they are excluded as link sources;
+      # spec/ui/reference/MANIFEST.md, one level up, stays checked.
+      #
+      # Until 2026-12-01 design-system/reference held committed design-tool HTML exports. They
       # are consumed as source text, not rendered — their runtime scaffolding
       # (support.js, ios-frame.jsx) is deliberately not committed, so they carry
       # references that resolve nowhere. Excluding them as link *sources* keeps
@@ -87,5 +92,5 @@ jobs:
       - name: Check internal markdown links
         uses: lycheeverse/lychee-action@v2
         with:
-          args: "--offline --include-fragments --no-progress --exclude-path spec/ui/design-system/reference --exclude-path spec/ui/web-dashboard/reference/web-framework.dc.html --exclude-path spec/ui/landing/reference/canvas docs spec .claude AGENTS.md README.md CONTRIBUTING.md apps/web/AGENTS.md apps/landing/AGENTS.md .github/pull_request_template.md"
+          args: "--offline --include-fragments --no-progress --exclude-path spec/ui/reference/app --exclude-path spec/ui/reference/onboarding --exclude-path spec/ui/landing/reference/canvas docs spec .claude AGENTS.md README.md CONTRIBUTING.md apps/web/AGENTS.md apps/landing/AGENTS.md .github/pull_request_template.md"
           fail: true

@@ -7299,6 +7299,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/new-frapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the caller’s new Frapp preview switch
+         * @description Whether the caller is on the preview allowlist, and whether their switch is on. An account not on the allowlist reads `{ allowed: false, on: false }` and is shown no switch.
+         */
+        get: operations["NewFrappPreviewController_get_v1"];
+        /**
+         * Turn the caller’s new Frapp preview on or off
+         * @description Only for an account on the preview allowlist. Idempotent. The web app mirrors the answer into its `frapp_new` cookie.
+         */
+        put: operations["NewFrappPreviewController_set_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/ask": {
         parameters: {
             query?: never;
@@ -10580,17 +10604,25 @@ export interface components {
             /** @description Set by a read that masks: true when the viewer blocked this replier, with `content` withheld (empty) and `kind` null; false when cleared. Absent on the Realtime echo, which carries the preview raw: a client applies its own list. */
             sender_blocked?: boolean;
         };
+        ChatVideoEmbedDto: {
+            /** @enum {string} */
+            provider: "youtube" | "instagram" | "tiktok";
+            /** @description The video’s id on the provider, of that provider’s id shape. */
+            id: string;
+        };
         ChatLinkPreviewDto: {
             /** @description The link the card is for. */
             url: string;
-            /** @description The page’s title, at most 200 characters. */
-            title: string;
+            /** @description The page’s title, at most 200 characters. Null only on a video card (`embed`) whose page could not be read. */
+            title: string | null;
             /** @description The site’s own name (`og:site_name`); a client shows the host without it. */
             site_name: string | null;
             /** @description The page’s description, at most 300 characters. */
             description: string | null;
             /** @description The page’s image is held; its signed URL is `GET /v1/channels/{id}/messages/link-preview-images`. */
             has_image: boolean;
+            /** @description The video the link is, for a YouTube, Instagram or TikTok link (#6410). A client builds the provider’s player from it, never from `url`. */
+            embed?: components["schemas"]["ChatVideoEmbedDto"] | null;
         };
         ChatMessageDto: {
             /** Format: uuid */
@@ -16014,6 +16046,16 @@ export interface components {
              * @enum {string}
              */
             status: "posted" | "duplicate";
+        };
+        NewFrappPreviewDto: {
+            /** @description Whether the caller is on the preview allowlist and so sees the "New Frapp" switch. False for every account not added by hand on staging. */
+            allowed: boolean;
+            /** @description Whether the switch is on, so the caller sees the new app. Always false when `allowed` is false. */
+            on: boolean;
+        };
+        SetNewFrappPreviewDto: {
+            /** @description Turn the new app on (true) or off (false). */
+            on: boolean;
         };
         AskDiagnosticsDto: {
             /** @description Whether this chapter is the one the beta diagnostics window may be turned on for. */
@@ -33577,6 +33619,73 @@ export interface operations {
             };
             /** @description The configured channel is gone or archived. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NewFrappPreviewController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewFrappPreviewDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NewFrappPreviewController_set_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetNewFrappPreviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewFrappPreviewDto"];
+                };
+            };
+            /** @description The caller is not on the preview allowlist (`new_frapp.not_allowed`). Nothing is written. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

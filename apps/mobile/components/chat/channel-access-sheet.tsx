@@ -3,7 +3,10 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { BottomSheetModal, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { SignetTokens } from "@repo/theme/signet";
 import {
+  CHANNEL_ACCESS_MODE_LABELS,
   channelAccessOptionsPhrase,
+  channelAccessSummaryLine,
+  peopleCount,
   type ChannelAccessOption,
   type ChannelAccessQuestion,
 } from "@repo/hooks/channel-access";
@@ -25,8 +28,6 @@ import {
 import { Segmented } from "@/components/segmented";
 import {
   channelAccessRows,
-  channelAccessSummaryLine,
-  peopleCount,
   type ChannelAccessRow as Row,
 } from "@/lib/chat/channel-access-rows";
 import { CheckGlyph } from "@/components/tasks/task-glyphs";
@@ -42,10 +43,15 @@ export const CHANNEL_ACCESS_TITLE: Record<ChannelAccessQuestion, string> = {
 
 type Mode = "everyone" | "chosen";
 
-const MODE_OPTIONS: readonly { value: Mode; label: string }[] = [
-  { value: "everyone", label: "Everyone" },
-  { value: "chosen", label: "Chosen roles" },
-];
+function modeOptionsFor(
+  question: ChannelAccessQuestion,
+): { value: Mode; label: string }[] {
+  const labels = CHANNEL_ACCESS_MODE_LABELS[question];
+  return [
+    { value: "everyone", label: labels.everyone },
+    { value: "chosen", label: labels.chosen },
+  ];
+}
 
 export interface ChannelAccessSheetProps {
   question: ChannelAccessQuestion;
@@ -81,8 +87,9 @@ export interface ChannelAccessSheetProps {
 /**
  * Who can see a channel, or who can post in it (#3702), on the phone: a tall
  * step stacked over Channel settings or the New channel sheet, as Who's coming
- * stacks over New event. Same two answers as web's Chat settings
- * (`channel-access-field.tsx`): Everyone, or chosen tiers and roles.
+ * stacks over New event. Same two answers, in the same words, as web's Chat
+ * settings (`channel-access-field.tsx`, `CHANNEL_ACCESS_MODE_LABELS`): open
+ * to everyone, or only the chosen tiers and roles.
  *
  * Chosen is a checklist rather than web's chips and Add menu: on a phone a
  * tick in a list is one tap and shows every answer in place, as iOS Settings'
@@ -155,13 +162,11 @@ function ChannelAccessBody({
   const findLabel = `Find a ${channelAccessOptionsPhrase(options)}`;
 
   const lockedSet = new Set(locked);
-  const modeOptions = everyoneLabel
-    ? MODE_OPTIONS.map((option) =>
-        option.value === "everyone"
-          ? { ...option, label: everyoneLabel }
-          : option,
-      )
-    : MODE_OPTIONS;
+  const modeOptions = modeOptionsFor(question).map((option) =>
+    option.value === "everyone" && everyoneLabel
+      ? { ...option, label: everyoneLabel }
+      : option,
+  );
 
   function toggle(entry: string) {
     const current = value ?? [];
@@ -200,7 +205,7 @@ function ChannelAccessBody({
           value,
           options,
           optionsState === "ready",
-          { everyone: everyoneLine, always: alwaysLine },
+          { everyone: everyoneLine, always: alwaysLine, addVerb: "Pick" },
         )}
       </Text>
       {searchable ? (

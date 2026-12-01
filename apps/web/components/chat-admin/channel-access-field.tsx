@@ -10,10 +10,12 @@ import { pausedRead } from "@/components/shared/async-states";
 import { SearchablePicker } from "@/components/shared/searchable-picker";
 
 import {
+  CHANNEL_ACCESS_MODE_LABELS,
   channelAccessKindHeading,
   channelAccessOptionsPhrase,
-  channelAccessReach,
+  channelAccessSummaryLine,
   compareChannelAccessKinds,
+  peopleCount,
   type ChannelAccessOption,
   type ChannelAccessQuestion,
 } from "@repo/hooks/channel-access";
@@ -51,28 +53,20 @@ export function channelAccessOptionsState(query: {
 const EVERYONE = "everyone";
 const CHOSEN = "chosen";
 
-const MODE_OPTIONS: Record<
-  ChannelAccessQuestion,
-  readonly { value: typeof EVERYONE | typeof CHOSEN; label: string }[]
-> = {
-  see: [
-    { value: EVERYONE, label: "Everyone" },
-    { value: CHOSEN, label: "Chosen roles" },
-  ],
-  post: [
-    { value: EVERYONE, label: "Everyone who can see it" },
-    { value: CHOSEN, label: "Chosen roles" },
-  ],
-};
+function modeOptionsFor(
+  question: ChannelAccessQuestion,
+): { value: typeof EVERYONE | typeof CHOSEN; label: string }[] {
+  const labels = CHANNEL_ACCESS_MODE_LABELS[question];
+  return [
+    { value: EVERYONE, label: labels.everyone },
+    { value: CHOSEN, label: labels.chosen },
+  ];
+}
 
 const QUESTION_LABEL: Record<ChannelAccessQuestion, string> = {
   see: "Who can see",
   post: "Who can post",
 };
-
-function peopleCount(count: number): string {
-  return `${count} ${count === 1 ? "person" : "people"}`;
-}
 
 /**
  * One of a channel's two questions (#3722): who can see it, or who can post.
@@ -84,9 +78,11 @@ function peopleCount(count: number): string {
  *
  * The Add menu is searchable and grouped by kind (tiers first, then roles),
  * each with the people it reaches, because an imported chapter can carry a
- * hundred roles. Under the chips, how many people the list reaches, each
- * counted once, so an officer setting a pledge-class channel sees "14 people"
- * rather than having to add it up.
+ * hundred roles. Under the switch, who the answer reaches, each counted once
+ * and said in words (`channelAccessSummaryLine`, shared with the phone), so
+ * an officer setting a pledge-class channel sees "14 people · nobody else
+ * sees it" rather than having to add it up, and an open channel says it is
+ * the whole chapter.
  *
  * The President's `*` passes every list, so it is said, not listed.
  */
@@ -99,6 +95,7 @@ export function ChannelAccessField({
   optionsState,
   disabled = false,
   everyoneLabel,
+  everyoneLine,
   locked = [],
   alwaysLine,
   canChoose = true,
@@ -118,6 +115,12 @@ export function ChannelAccessField({
    * everyone: a document file's "Same as folder" (#3642 piece 1).
    */
   everyoneLabel?: string;
+  /**
+   * The line under the open choice, in its own words, where `everyoneLabel`
+   * renames it. Left out there, the open choice has no line: "Same as
+   * folder" says it already.
+   */
+  everyoneLine?: string;
   /**
    * Entries every list this member writes keeps: a document list keeps the
    * setter's tier and those above. They start a new list and join a stored
@@ -153,14 +156,21 @@ export function ChannelAccessField({
     (option) => !chosenSet.has(option.entry) && !option.hidden,
   );
   const label = QUESTION_LABEL[question];
-  const modeOptions = MODE_OPTIONS[question].map((option) =>
+  const modeOptions = modeOptionsFor(question).map((option) =>
     option.value === EVERYONE && everyoneLabel
       ? { ...option, label: everyoneLabel }
       : option,
   );
-  const always =
-    alwaysLine ??
-    `The President can always ${question === "see" ? "see it" : "post"}.`;
+  const summary =
+    mode === EVERYONE && everyoneLabel && !everyoneLine
+      ? null
+      : channelAccessSummaryLine(
+          question,
+          value === null ? null : chosen,
+          options,
+          optionsState === "ready",
+          { everyone: everyoneLine, always: alwaysLine, addVerb: "Add" },
+        );
 
   function remove(entry: string) {
     onChange(
@@ -206,50 +216,44 @@ export function ChannelAccessField({
         />
       </div>
       {mode === CHOSEN ? (
-        <>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {chosen.map((entry) => {
-              const option = byEntry.get(entry);
-              return (
-                <AccessChip
-                  key={entry}
-                  option={option}
-                  fallbackName={
-                    optionsState === "ready"
-                      ? "A removed role"
-                      : optionsState === "loading"
-                        ? "Loading"
-                        : "Unavailable"
-                  }
-                  removeLabel={`Remove ${option?.name ?? "this entry"} from ${label.toLowerCase()}`}
-                  onRemove={
-                    !editable || lockedSet.has(entry)
-                      ? undefined
-                      : () => remove(entry)
-                  }
-                />
-              );
-            })}
-            {!editable ? null : (
-              <AddEntry
-                label={label}
-                options={remaining}
-                optionsState={optionsState}
-                onAdd={add}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {chosen.map((entry) => {
+            const option = byEntry.get(entry);
+            return (
+              <AccessChip
+                key={entry}
+                option={option}
+                fallbackName={
+                  optionsState === "ready"
+                    ? "A removed role"
+                    : optionsState === "loading"
+                      ? "Loading"
+                      : "Unavailable"
+                }
+                removeLabel={`Remove ${option?.name ?? "this entry"} from ${label.toLowerCase()}`}
+                onRemove={
+                  !editable || lockedSet.has(entry)
+                    ? undefined
+                    : () => remove(entry)
+                }
               />
-            )}
-          </div>
-          <p className="text-caption text-muted-foreground" aria-live="polite">
-            {chosen.length === 0
-              ? question === "see"
-                ? `Add a ${channelAccessOptionsPhrase(options)}. Until you do, only the President can see it.`
-                : `Add a ${channelAccessOptionsPhrase(options)}. Until you do, only the President can post.`
-              : optionsState === "ready"
-                ? `Reaches ${peopleCount(channelAccessReach(chosen, options))}. ${always}`
-                : always}
-          </p>
-        </>
+            );
+          })}
+          {!editable ? null : (
+            <AddEntry
+              label={label}
+              options={remaining}
+              optionsState={optionsState}
+              onAdd={add}
+            />
+          )}
+        </div>
       ) : null}
+      {summary === null ? null : (
+        <p className="text-caption text-muted-foreground" aria-live="polite">
+          {summary}
+        </p>
+      )}
     </div>
   );
 }

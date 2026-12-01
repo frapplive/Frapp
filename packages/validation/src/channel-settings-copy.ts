@@ -48,7 +48,7 @@ export const CHANNEL_SETTINGS_COPY = {
    * "tier or role".
    */
   accessIncomplete: (kinds: string) =>
-    `Add a ${kinds} to each chosen list, or pick Everyone.`,
+    `Add a ${kinds} to each chosen list, or open it to everyone.`,
 } as const;
 
 /** The access group's footnote: whether the channel still follows its category. */

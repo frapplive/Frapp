@@ -24275,6 +24275,93 @@
         ]
       }
     },
+    "/v1/users/me/new-frapp": {
+      "get": {
+        "description": "Whether the caller is on the preview allowlist, and whether their switch is on. An account not on the allowlist reads `{ allowed: false, on: false }` and is shown no switch.",
+        "operationId": "NewFrappPreviewController_get_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewFrappPreviewDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the caller’s new Frapp preview switch",
+        "tags": [
+          "Users"
+        ]
+      },
+      "put": {
+        "description": "Only for an account on the preview allowlist. Idempotent. The web app mirrors the answer into its `frapp_new` cookie.",
+        "operationId": "NewFrappPreviewController_set_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetNewFrappPreviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewFrappPreviewDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not on the preview allowlist (`new_frapp.not_allowed`). Nothing is written."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Turn the caller’s new Frapp preview on or off",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
     "/v1/ai/ask": {
       "get": {
         "description": "Whether questions and answers are being kept by the beta diagnostics window, which a client must show before it sends a question.",
@@ -33658,6 +33745,27 @@
           "created_at"
         ]
       },
+      "ChatVideoEmbedDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "youtube",
+              "instagram",
+              "tiktok"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The video’s id on the provider, of that provider’s id shape."
+          }
+        },
+        "required": [
+          "provider",
+          "id"
+        ]
+      },
       "ChatLinkPreviewDto": {
         "type": "object",
         "properties": {
@@ -33667,7 +33775,8 @@
           },
           "title": {
             "type": "string",
-            "description": "The page’s title, at most 200 characters."
+            "nullable": true,
+            "description": "The page’s title, at most 200 characters. Null only on a video card (`embed`) whose page could not be read."
           },
           "site_name": {
             "type": "string",
@@ -33682,6 +33791,16 @@
           "has_image": {
             "type": "boolean",
             "description": "The page’s image is held; its signed URL is `GET /v1/channels/{id}/messages/link-preview-images`."
+          },
+          "embed": {
+            "nullable": true,
+            "description": "The video the link is, for a YouTube, Instagram or TikTok link (#6410). A client builds the provider’s player from it, never from `url`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatVideoEmbedDto"
+              }
+            ]
           }
         },
         "required": [
@@ -48833,6 +48952,35 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "NewFrappPreviewDto": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "description": "Whether the caller is on the preview allowlist and so sees the \"New Frapp\" switch. False for every account not added by hand on staging."
+          },
+          "on": {
+            "type": "boolean",
+            "description": "Whether the switch is on, so the caller sees the new app. Always false when `allowed` is false."
+          }
+        },
+        "required": [
+          "allowed",
+          "on"
+        ]
+      },
+      "SetNewFrappPreviewDto": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "Turn the new app on (true) or off (false)."
+          }
+        },
+        "required": [
+          "on"
         ]
       },
       "AskDiagnosticsDto": {

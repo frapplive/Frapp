@@ -26,7 +26,7 @@ export type ChapterBrandColors = { accent?: string };
  * The interface layer's `BrandingDto` remains the request-time class-validator
  * surface — the application layer may not import it (dependency-cruiser
  * `api-application-not-to-interface`), and the controllers are where the two
- * meet; `interface/dtos/service-input-coverage.ts` is what proves the DTO's
+ * meet; `interface/dtos/service-input-coverage.type-check.ts` is what proves the DTO's
  * keys are all present here.
  *
  * **Known divergence, not introduced here:** `ChapterBrandingSchema` accepts a

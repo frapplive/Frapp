@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeRow } from "@repo/chat-core/types";
@@ -130,5 +130,101 @@ describe("MessageItem link preview card (#4806)", () => {
     expect(
       screen.queryByRole("menuitem", { name: "Remove preview" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("MessageItem video card (#6410)", () => {
+  const REEL = {
+    url: "https://www.instagram.com/reel/C9xYz_AbC-1/",
+    title: null,
+    site_name: "Instagram",
+    description: null,
+    has_image: false,
+    embed: { provider: "instagram", id: "C9xYz_AbC-1" },
+  };
+  const VIDEO = {
+    ...CARD,
+    url: "https://youtu.be/dQw4w9WgXcQ",
+    title: "Chapter recap",
+    embed: { provider: "youtube", id: "dQw4w9WgXcQ" },
+  };
+
+  beforeEach(() => {
+    imageQuery.current = {
+      data: "https://storage.example/signed.jpg",
+      isPending: false,
+    };
+  });
+
+  it("asks the provider for nothing until Play, then plays in the row", async () => {
+    const card = renderRow(message({ card: VIDEO }))!;
+    // Before the click: the API's thumbnail and a button, no iframe and no
+    // address on the provider anywhere in the row.
+    expect(card.querySelector("iframe")).toBeNull();
+    expect(card.innerHTML).not.toMatch(/youtube-nocookie|ytimg|googlevideo/);
+    const thumb = card.querySelector("[data-slot=link-preview-play] img");
+    expect(thumb?.getAttribute("src")).toBe("https://storage.example/signed.jpg");
+
+    await userEvent.click(
+      within(card).getByRole("button", { name: "Play Chapter recap" }),
+    );
+    const frame = card.querySelector("iframe");
+    expect(frame?.getAttribute("src")).toBe(
+      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1&rel=0",
+    );
+    expect(frame?.getAttribute("sandbox")).not.toMatch(/allow-top-navigation/);
+    expect(card.querySelector("[data-slot=link-preview-play]")).toBeNull();
+  });
+
+  it("draws a reel the server couldn't read as Instagram and Play", async () => {
+    const card = renderRow(message({ card: REEL }))!;
+    expect(within(card).getByText("Instagram")).toBeTruthy();
+    expect(within(card).queryByRole("link")).toBeNull();
+    expect(card.querySelector("iframe")).toBeNull();
+
+    await userEvent.click(
+      within(card).getByRole("button", { name: "Play Instagram video" }),
+    );
+    expect(card.querySelector("iframe")?.getAttribute("src")).toBe(
+      "https://www.instagram.com/p/C9xYz_AbC-1/embed/",
+    );
+  });
+
+  it("asks Instagram and TikTok for nothing before the click either", () => {
+    for (const card of [
+      REEL,
+      {
+        ...CARD,
+        url: "https://www.tiktok.com/@a/video/7234567890123456789",
+        title: "A dance",
+        embed: { provider: "tiktok", id: "7234567890123456789" },
+      },
+    ]) {
+      const row = renderRow(message({ card }))!;
+      expect(row.querySelector("iframe")).toBeNull();
+      // The posted link is the row's text; nothing the browser would load
+      // from the provider is in it.
+      expect(row.innerHTML).not.toMatch(
+        /\/embed\/|player\/v1|cdninstagram|tiktokcdn/,
+      );
+      cleanup();
+    }
+  });
+
+  it("never builds a player from an embed it can't trust", () => {
+    const card = renderRow(
+      message({
+        card: { ...VIDEO, embed: { provider: "youtube", id: "x\"><script>" } },
+      }),
+    )!;
+    expect(card.querySelector("[data-slot=link-preview-play]")).toBeNull();
+  });
+
+  it("draws no card for an untitled one whose embed it can't trust", () => {
+    expect(
+      renderRow(
+        message({ card: { ...REEL, embed: { provider: "evil", id: "abcde" } } }),
+      ),
+    ).toBeNull();
   });
 });

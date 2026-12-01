@@ -38,6 +38,9 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/no-access",
   "/welcome",
   "/start-council",
+  // The new Frapp's pages (#6443, `frapp/preview.js`), for a direct visit;
+  // its real URLs are gated by their own entries above.
+  "/x",
 ];
 
 function needsAuth(pathname: string) {
@@ -256,7 +259,7 @@ export const config = {
     "/dashboard/:path*",
     {
       source:
-        "/((?:activity|members|alumni|roles|events|tasks|service|documents|backwork|discord-import|geofences|study|chat|chat-admin|points|billing|reports|profile|preferences|settings|ask|meetings|messages|rush|photos|whats-new|chapters|affiliations)(?:/.*)?)",
+        "/((?:activity|members|alumni|roles|events|tasks|service|documents|backwork|discord-import|geofences|study|chat|chat-admin|points|billing|reports|profile|preferences|settings|ask|meetings|messages|rush|photos|whats-new|chapters|affiliations|x)(?:/.*)?)",
       missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],

@@ -181,3 +181,21 @@ test("each workflow's alert job names its config and needs every job the config 
     for (const read of Object.keys(config.jobs)) assert.ok(needs.includes(read), `${job} needs ${read}`);
   }
 });
+
+// The desktop alerts (#6409) read the jobs their workflow's alert job needs:
+// a job the config names that the workflow lacks would always read skipped.
+test("the desktop alert configs name the jobs their workflows' alert jobs wait on", async () => {
+  const { ALERT_CONFIGS } = await import("../mobile-release-alert.mjs");
+  const needsOf = (file, job) => {
+    const text = readFileSync(join(ROOT, ".github/workflows", file), "utf8");
+    const block = text.slice(text.indexOf(`\n  ${job}:\n`));
+    return /^ {4}needs: \[([^\]]+)\]$/m.exec(block)[1].split(",").map((name) => name.trim());
+  };
+  const release = ALERT_CONFIGS["desktop-release"];
+  assert.deepEqual(Object.keys(release.jobs), needsOf("desktop-release.yml", "alert"));
+  assert.match(readFileSync(join(ROOT, ".github/workflows/desktop-release.yml"), "utf8"), /ALERT_CONFIG: desktop-release$/m);
+  const production = ALERT_CONFIGS["production-desktop"];
+  assert.deepEqual(Object.keys(production.jobs), needsOf("deploy-production.yml", "desktop-outcome").filter((job) => job !== "validate"));
+  assert.match(readFileSync(join(ROOT, ".github/workflows/deploy-production.yml"), "utf8"), /ALERT_CONFIG: production-desktop$/m);
+  assert.notEqual(release.alert.title, production.alert.title);
+});

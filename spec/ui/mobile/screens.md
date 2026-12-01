@@ -9,7 +9,7 @@
 > The 23 locked Canvas screens mapped to expo-router paths, plus the pre-Signet screens they replace.
 > The mapping is total: every current file under `apps/mobile/app` is accounted for.
 
-Visual truth: [`../design-system/reference/canvas-screens.dc.html`](../design-system/reference/canvas-screens.dc.html).
+Visual truth: `../design-system/reference/canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441).
 Screen ids (`s01`…`s23`) and Canvas labels below match that file's `data-screen-label` attributes exactly.
 
 ## Route conventions

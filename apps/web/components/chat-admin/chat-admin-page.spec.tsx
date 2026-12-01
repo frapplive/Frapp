@@ -321,10 +321,10 @@ describe("ChatAdminPage — the category tree (#5727)", () => {
       },
     ]);
     render(<ChatAdminPage />);
-    expect(toggle("Chapter")).toHaveTextContent("Everyone can see and post");
-    expect(toggle("Exec")).toHaveTextContent(
-      "Seen by Executive board. Posts: everyone who can see it",
+    expect(toggle("Chapter")).toHaveTextContent(
+      "Open: everyone sees and posts",
     );
+    expect(toggle("Exec")).toHaveTextContent("Only Executive board");
   });
 
   it("says a category with no channels is empty when opened", () => {
@@ -531,7 +531,9 @@ describe("ChatAdminPage — a category's ⋯ menu", () => {
     ).toBeInTheDocument();
     // Nothing changed yet, so Save access has nothing to send.
     const see = screen.getByRole("group", { name: "Who can see" });
-    fireEvent.click(within(see).getByRole("radio", { name: "Chosen roles" }));
+    fireEvent.click(
+      within(see).getByRole("radio", { name: "Only chosen roles" }),
+    );
     // An empty chosen list is refused.
     expect(screen.getByRole("button", { name: "Save access" })).toBeDisabled();
     fireEvent.click(
@@ -706,7 +708,9 @@ describe("ChatAdminPage — the create panel", () => {
       target: { value: "exec-board" },
     });
     const see = screen.getByRole("group", { name: "Who can see" });
-    fireEvent.click(within(see).getByRole("radio", { name: "Chosen roles" }));
+    fireEvent.click(
+      within(see).getByRole("radio", { name: "Only chosen roles" }),
+    );
     // Nothing chosen yet: the panel won't create a channel nobody can see.
     expect(
       screen.getByRole("button", { name: "Create channel" }),
@@ -718,7 +722,9 @@ describe("ChatAdminPage — the create panel", () => {
       await screen.findByRole("option", { name: /Executive board/ }),
     );
     expect(
-      within(see).getByText("Reaches 2 people.", { exact: false }),
+      within(see).getByText("2 people · nobody else sees it.", {
+        exact: false,
+      }),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Create channel" }));

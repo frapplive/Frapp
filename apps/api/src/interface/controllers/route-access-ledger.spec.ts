@@ -135,6 +135,10 @@ const USER_ROUTES: Record<string, string> = {
   'InviteController.listMine': 'Invites addressed to the caller.',
   'InviteController.askForNewLink':
     "Asks a dead invite's sender for a new link; the caller is in no chapter the invite names yet.",
+  'NewFrappPreviewController.get':
+    "The caller's own new Frapp preview switch (#6443).",
+  'NewFrappPreviewController.set':
+    "The caller's own new Frapp preview switch (#6443); the service refuses anyone not on the allowlist.",
   'NotificationController.registerPushToken': "The caller's own device token.",
   'NotificationController.removePushToken': "The caller's own device token.",
   'NotificationController.getPreferences':

@@ -1,10 +1,7 @@
 import {
   channelAccessKindHeading,
-  channelAccessOptionsPhrase,
-  channelAccessReach,
   compareChannelAccessKinds,
   type ChannelAccessOption,
-  type ChannelAccessQuestion,
 } from "@repo/hooks/channel-access";
 import { matchesWordStarts, normalizeWords } from "@repo/hooks/fuzzy-match";
 
@@ -17,40 +14,6 @@ import { matchesWordStarts, normalizeWords } from "@repo/hooks/fuzzy-match";
 export type ChannelAccessRow =
   | { kind: "heading"; key: string; label: string }
   | { kind: "option"; key: string; option: ChannelAccessOption };
-
-export function peopleCount(count: number): string {
-  return `${count} ${count === 1 ? "person" : "people"}`;
-}
-
-/** The line under the switch: what the answer means, in a sentence. */
-export function channelAccessSummaryLine(
-  question: ChannelAccessQuestion,
-  value: readonly string[] | null,
-  options: readonly ChannelAccessOption[],
-  optionsReady: boolean,
-  /**
-   * A document's own sentences (#5216): what the open choice means (a file
-   * follows its folder) and who passes every list (its uploader too).
-   */
-  lines: { everyone?: string; always?: string } = {},
-): string {
-  const verb = question === "see" ? "see it" : "post";
-  const always = lines.always ?? `The President can always ${verb}.`;
-  if (value === null) {
-    return (
-      lines.everyone ??
-      (question === "see"
-        ? "Everyone in the chapter can see it."
-        : "Everyone who can see it can post.")
-    );
-  }
-  if (value.length === 0) {
-    return `Pick a ${channelAccessOptionsPhrase(options)}. Until you do, only the President can ${verb}.`;
-  }
-  return optionsReady
-    ? `Reaches ${peopleCount(channelAccessReach(value, options))}. ${always}`
-    : always;
-}
 
 /**
  * The rows a visit shows: tiers, then roles, each under its heading, with the
