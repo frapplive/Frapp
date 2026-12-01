@@ -1,8 +1,8 @@
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: a channel that keeps a photo album (20261201042353)
+// ─── Functional: a channel that keeps a photo album (20261201175116)
 //
-// 20261201042353 (#6438) links an album to a channel. This tier drives what
+// 20261201175116 (#6438) links an album to a channel. This tier drives what
 // the API and chat lean on:
 //
 //   - `set_channel_photo_album` on makes the album once, adds the channel's
@@ -19,7 +19,7 @@ import { db, miss } from "../harness.mjs";
 //
 // Everything runs inside one transaction and is rolled back.
 console.log(
-  "\n=== Functional: a channel that keeps a photo album (20261201042353) ===",
+  "\n=== Functional: a channel that keeps a photo album (20261201175116) ===",
 );
 {
   const id = (n) => `c6438000-0000-4000-8000-${String(n).padStart(12, "0")}`;
