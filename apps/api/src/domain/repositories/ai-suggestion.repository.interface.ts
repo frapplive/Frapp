@@ -232,14 +232,21 @@ export interface IAiSuggestionRepository {
   }): Promise<AiSuggestionChange[]>;
 
   /**
-   * The field verdicts of these suggestions' change log rows, codes only
-   * (never the sealed words): how a minutes draft learns which earlier
-   * action items officers reworded or gave to someone else (2026-12-01).
+   * These suggestions' change log rows as codes (never the sealed words):
+   * the decision, the field verdicts and the dismiss reason. How a minutes
+   * draft learns which earlier action items officers made tasks, reworded,
+   * gave to someone else or dismissed (2026-12-01). A suggestion whose row
+   * is gone (a No on the AI sheet, past 90 days) has none.
    */
-  listChangeFields(
+  listChangeCodes(
     chapterId: string,
     suggestionIds: readonly string[],
-  ): Promise<Pick<AiSuggestionChange, 'suggestion_id' | 'fields'>[]>;
+  ): Promise<
+    Pick<
+      AiSuggestionChange,
+      'suggestion_id' | 'decision' | 'fields' | 'reason'
+    >[]
+  >;
 
   /**
    * Takes a person's words out of every suggestion that quotes them, in every

@@ -26,12 +26,17 @@ import {
   type MinutesCarriedItem,
   type MinutesTaskOutcome,
 } from '#domain/utils/minutes-context';
-import { actionItemKey } from '#domain/utils/minutes-task-proposals';
+import { taskProposalsFromMinutes } from '#domain/utils/minutes-task-proposals';
 import {
   AI_SUGGESTION_REPOSITORY,
   type IAiSuggestionRepository,
 } from '#domain/repositories/ai-suggestion.repository.interface';
 import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
+import {
+  MEETING_ACTION_ITEM_TASK_REPOSITORY,
+  type IMeetingActionItemTaskRepository,
+} from '#domain/repositories/meeting-action-item-task.repository.interface';
+import { SystemPermissions } from '#domain/constants/permissions';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import type {
   MinutesAgendaItem,
@@ -39,12 +44,26 @@ import type {
 } from '#domain/utils/minutes-draft';
 import { MeetingService } from './meeting.service';
 import { EventService } from './event.service';
+import { RbacService } from './rbac.service';
 
 /**
  * How many posted minutes of tonight's type before tonight are read to find
  * the few with the same audience: the most rows a draft's background loads.
  */
 const EARLIER_MINUTES_READ = 25;
+
+/**
+ * Dismissals that say nothing about whether an item was a task: sent to the
+ * next meeting's agenda, or dismissed as already done, already being done
+ * or wrongly filled in (`AiSuggestionDismissReasonCode`). The draft's
+ * background leaves them out (#6492).
+ */
+const SAYS_NOTHING_OF_TASK: ReadonlySet<string> = new Set([
+  'to_agenda',
+  'already_done',
+  'already_doing',
+  'wrong_details',
+]);
 
 /** What a draft is told from outside tonight's sources. */
 export interface MeetingDraftContext {
@@ -92,6 +111,9 @@ export class MeetingDraftContextService {
     private readonly events: EventService,
     @Inject(AI_SUGGESTION_REPOSITORY)
     private readonly suggestions: IAiSuggestionRepository,
+    @Inject(MEETING_ACTION_ITEM_TASK_REPOSITORY)
+    private readonly itemTasks: IMeetingActionItemTaskRepository,
+    private readonly rbac: RbacService,
   ) {}
 
   async contextFor(
@@ -146,6 +168,7 @@ export class MeetingDraftContextService {
     );
     const taskOutcomes = await this.taskOutcomes(
       chapterId,
+      userId,
       earlier.map((entry) => entry.row),
     );
     return {
@@ -163,61 +186,93 @@ export class MeetingDraftContextService {
    * What officers did with the action items of these earlier minutes that
    * Frapp suggested as tasks (2026-12-01, #6492; Paul picked building it
    * before dismiss reasons exist): made a task, reworded or given to someone
-   * else, or dismissed. The item's words are its posted minutes', which the
-   * officer may read; the change log gives codes only, never its sealed
-   * words, and nothing says who decided. Waiting and expired suggestions say
-   * nothing. Newest meeting first, at most half of `TASK_OUTCOMES_MAX` of
-   * each kind. A read that fails leaves them out, never the background.
+   * else, or dismissed. Only for a member who may manage tasks, since only
+   * they see suggested tasks and the tasks made of them. The item's words
+   * are its posted minutes', which the member may read. A decision counts
+   * only while its change log record stands (codes only, never its sealed
+   * words, and nothing says who decided), so a No on the AI sheet and the
+   * record's 90 days end it. A task made from the item in the minutes
+   * counts as made whatever its suggestion says; one sent to the next
+   * agenda, or dismissed as already done, being done or wrongly filled in,
+   * says nothing about whether it was a task. Waiting and expired
+   * suggestions say nothing either. Newest meeting first, each item once
+   * (its newest decision), at most half of `TASK_OUTCOMES_MAX` of each kind.
+   * A read that fails leaves them out, never the background.
    */
   private async taskOutcomes(
     chapterId: string,
+    userId: string,
     earlier: readonly Meeting[],
   ): Promise<MinutesTaskOutcome[]> {
     try {
+      const allowed = await this.rbac.memberHasAnyPermission(
+        chapterId,
+        userId,
+        [SystemPermissions.TASKS_MANAGE],
+      );
+      if (!allowed) return [];
+      const newestFirst = [...earlier].sort((a, b) =>
+        (b.event_start_time ?? '').localeCompare(a.event_start_time ?? ''),
+      );
       const perMeeting = await Promise.all(
-        earlier.map((row) =>
-          this.suggestions.listKeyedForSource(
-            chapterId,
-            { type: 'meeting', id: row.id },
-            'task',
-          ),
+        newestFirst.map((row) =>
+          Promise.all([
+            this.suggestions.listKeyedForSource(
+              chapterId,
+              { type: 'meeting', id: row.id },
+              'task',
+            ),
+            this.itemTasks.listForMeeting(chapterId, row.id),
+          ]),
         ),
       );
-      const accepted = perMeeting
-        .flat()
-        .filter((row) => row.status === 'accepted')
+      const decided = perMeeting
+        .flatMap(([rows]) => rows)
+        .filter(
+          (row) => row.status === 'accepted' || row.status === 'dismissed',
+        )
         .map((row) => row.id);
-      const fields = new Map(
-        (await this.suggestions.listChangeFields(chapterId, accepted)).map(
-          (row) => [row.suggestion_id, row.fields],
+      const records = new Map(
+        (await this.suggestions.listChangeCodes(chapterId, decided)).map(
+          (record) => [record.suggestion_id, record],
         ),
       );
       const half = Math.floor(TASK_OUTCOMES_MAX / 2);
       const kept = { task: 0, dismissed: 0 };
+      const seen = new Set<string>();
       const out: MinutesTaskOutcome[] = [];
-      earlier.forEach((row, index) => {
+      newestFirst.forEach((row, index) => {
+        const [rows, links] = perMeeting[index];
         const byKey = new Map<string, AiSuggestion>();
-        for (const suggestion of perMeeting[index]) {
+        for (const suggestion of rows) {
           if (suggestion.dedupe_key) {
             byKey.set(suggestion.dedupe_key, suggestion);
           }
         }
-        const seen = new Set<string>();
-        for (const item of readMeetingContent(row.content).action_items) {
-          const text = item.text.trim();
-          const key = actionItemKey(text);
-          if (!text || seen.has(key)) continue;
-          seen.add(key);
+        const madeHere = new Set(
+          links.flatMap((link) =>
+            link.task_id || link.task_group_id ? [link.item_key] : [],
+          ),
+        );
+        for (const { dedupeKey: key, quote: text } of taskProposalsFromMinutes(
+          row.content,
+        )) {
+          if (seen.has(key)) continue;
           const suggestion = byKey.get(key);
-          const outcome =
-            suggestion?.status === 'accepted'
+          const record = suggestion ? records.get(suggestion.id) : undefined;
+          const outcome = madeHere.has(key)
+            ? 'task'
+            : record?.decision === 'accepted'
               ? 'task'
-              : suggestion?.status === 'dismissed'
+              : record?.decision === 'dismissed' &&
+                  !SAYS_NOTHING_OF_TASK.has(record.reason ?? '')
                 ? 'dismissed'
                 : null;
-          if (!outcome || kept[outcome] >= half) continue;
+          if (!outcome) continue;
+          seen.add(key);
+          if (kept[outcome] >= half) continue;
           kept[outcome] += 1;
-          const changed = fields.get(suggestion!.id) ?? {};
+          const changed = record?.decision === 'accepted' ? record.fields : {};
           out.push({
             text,
             outcome,
@@ -337,10 +392,6 @@ export async function sameAudienceMinutes(
   });
 }
 
-/**
- * Last meeting's open action items: its own, then the ones its minutes
- * carried over and still list as open, each once.
- */
 function verdictOf(field: unknown): string | null {
   return field && typeof field === 'object' && 'verdict' in field
     ? String(field.verdict)
@@ -358,6 +409,10 @@ function reassignedIn(field: unknown): boolean {
   return (field as { guessed?: unknown }).guessed !== true;
 }
 
+/**
+ * Last meeting's open action items: its own, then the ones its minutes
+ * carried over and still list as open, each once.
+ */
 function carriedFrom(
   last: Meeting,
   roster: readonly MinutesRosterMember[],

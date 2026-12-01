@@ -409,14 +409,19 @@ export class SupabaseAiSuggestionRepository implements IAiSuggestionRepository {
     return data ?? [];
   }
 
-  async listChangeFields(
+  async listChangeCodes(
     chapterId: string,
     suggestionIds: readonly string[],
-  ): Promise<Pick<AiSuggestionChange, 'suggestion_id' | 'fields'>[]> {
+  ): Promise<
+    Pick<
+      AiSuggestionChange,
+      'suggestion_id' | 'decision' | 'fields' | 'reason'
+    >[]
+  > {
     if (suggestionIds.length === 0) return [];
     const { data, error } = await this.supabase
       .from('ai_suggestion_changes')
-      .select('suggestion_id, fields')
+      .select('suggestion_id, decision, fields, reason')
       .eq('chapter_id', chapterId)
       .in('suggestion_id', [...suggestionIds]);
     if (error) throw new SupabaseQueryError(error);

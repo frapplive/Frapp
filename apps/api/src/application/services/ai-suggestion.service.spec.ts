@@ -309,7 +309,7 @@ class FakeRepo implements IAiSuggestionRepository {
     return before - this.changes.length;
   });
 
-  listChangeFields = jest.fn(
+  listChangeCodes = jest.fn(
     async (chapterId: string, suggestionIds: readonly string[]) =>
       this.changes
         .filter(
@@ -317,7 +317,12 @@ class FakeRepo implements IAiSuggestionRepository {
             c.chapter_id === chapterId &&
             suggestionIds.includes(c.suggestion_id),
         )
-        .map((c) => ({ suggestion_id: c.suggestion_id, fields: c.fields })),
+        .map((c) => ({
+          suggestion_id: c.suggestion_id,
+          decision: c.decision,
+          fields: c.fields,
+          reason: c.reason,
+        })),
   );
 
   listRecentChanges = jest.fn(

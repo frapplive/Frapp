@@ -9,6 +9,7 @@ import {
   backgroundBlock,
   checkFollowUps,
   echoChecker,
+  outcomeCopyChecker,
   followUpGaps,
   followUpLines,
   mergeFollowUps,
@@ -341,6 +342,57 @@ describe('the background in the prompt', () => {
     ).toEqual({ text: 'The bus is booked.', dropped: 1 });
   });
 
+  it('keeps a sentence tonight’s agenda says, though earlier minutes said it too', () => {
+    const background = {
+      ...BACKGROUND,
+      taskOutcomes: [
+        {
+          text: 'Follow up with the venue about the spring formal deposit',
+          outcome: 'task' as const,
+          reworded: false,
+          reassigned: false,
+        },
+      ],
+    };
+    const sentence =
+      'Follow up with the venue about the spring formal deposit: it is due Friday.';
+    expect(echoChecker(background, NOTES)(sentence).dropped).toBe(1);
+    expect(
+      echoChecker(
+        background,
+        NOTES,
+        'Follow up with the venue about the spring formal deposit',
+      )(sentence),
+    ).toEqual({ text: sentence, dropped: 0 });
+  });
+
+  it('finds an action item copied from an earlier task outcome (#6492)', () => {
+    const background = {
+      ...BACKGROUND,
+      taskOutcomes: [
+        {
+          text: 'Everyone bring a canned good to the next meeting',
+          outcome: 'dismissed' as const,
+          reworded: false,
+          reassigned: false,
+        },
+      ],
+    };
+    const copies = outcomeCopyChecker(background, NOTES);
+    expect(copies('Everyone bring a canned good to the next meeting')).toBe(
+      true,
+    );
+    expect(copies('Book the charter bus by Friday')).toBe(false);
+    // Said tonight, it is tonight's.
+    expect(
+      outcomeCopyChecker(
+        background,
+        `${NOTES}\neveryone bring a canned good to the next meeting`,
+      )('Everyone bring a canned good to the next meeting'),
+    ).toBe(false);
+    expect(outcomeCopyChecker(undefined, NOTES)('anything')).toBe(false);
+  });
+
   it('gives the notes pass names to spell, nothing to write up', () => {
     const content = String(
       buildMinutesNotesPrompt(request()).messages[0].content,
@@ -599,6 +651,46 @@ describe('a draft with a background (#5477)', () => {
     expect(verified.review.follow_ups[2].status).toBe('not_mentioned');
     expect(verified.review.gaps).toContain(
       '3 drafted sentences repeated earlier minutes rather than tonight’s notes, so they were taken out.',
+    );
+  });
+
+  it('drops an action item worded from an earlier task outcome, though its quote is real (#6492)', () => {
+    const verified = verifyMinutesDraft(
+      output({
+        action_items: [
+          {
+            text: 'Everyone bring a canned good to the next meeting',
+            owner: null,
+            due_date: null,
+            quote: 'Caleb: washer still not ordered, will do it this week',
+          },
+          {
+            text: 'Caleb orders the washer this week',
+            owner: null,
+            due_date: null,
+            quote: 'Caleb: washer still not ordered, will do it this week',
+          },
+        ],
+      }),
+      request({
+        background: {
+          ...BACKGROUND,
+          taskOutcomes: [
+            {
+              text: 'Everyone bring a canned good to the next meeting',
+              outcome: 'dismissed',
+              reworded: false,
+              reassigned: false,
+            },
+          ],
+        },
+      }),
+    );
+    expect(verified.content.action_items?.map((item) => item.text)).toEqual([
+      'Caleb orders the washer this week',
+    ]);
+    expect(verified.review.gaps).toContain(
+      'A drafted sentence repeated earlier minutes rather than tonight\u2019s notes, so it was taken out.',
     );
   });
 

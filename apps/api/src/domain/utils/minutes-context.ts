@@ -559,6 +559,31 @@ const COMMON = new Set([
   'with',
 ]);
 
+/**
+ * Whether a drafted action item copies one the background lists as an
+ * earlier suggested task's outcome (six words in a row of it) that neither
+ * a source nor tonight's agenda says (#6492). That list shows the drafter
+ * how officers treated such lines, never what tonight's items are, and the
+ * prose check (`echoChecker`) doesn't read the action items.
+ */
+export function outcomeCopyChecker(
+  background: MinutesBackground | undefined,
+  sourcesText: string,
+  agendaText = '',
+): (text: string) => boolean {
+  const claims = new Set<string>();
+  for (const item of background?.taskOutcomes ?? []) {
+    for (const run of shingles(words(item.text))) claims.add(run);
+  }
+  if (claims.size === 0) return () => false;
+  const said = new Set([
+    ...shingles(words(sourcesText)),
+    ...shingles(words(agendaText)),
+  ]);
+  return (text) =>
+    [...shingles(words(text))].some((run) => claims.has(run) && !said.has(run));
+}
+
 function words(text: string): string[] {
   return text
     .normalize('NFKC')
@@ -594,8 +619,9 @@ function sentencesOf(line: string): string[] {
  * per draft from the background and tonight's sources. A drafted sentence
  * goes when it
  *
- * - repeats a carried action item (six words in a row of it) that no
- *   source says, or
+ * - repeats an earlier action item, carried or decided as a task (six
+ *   words in a row of it), that neither a source nor tonight's agenda
+ *   says, or
  * - names an earlier topic (two telling words or more) when tonight's
  *   sources hold fewer than half of that topic's telling words, so a topic
  *   tonight never discussed isn't written up as if it were.
@@ -607,12 +633,15 @@ function sentencesOf(line: string): string[] {
 export function echoChecker(
   background: MinutesBackground | undefined,
   sourcesText: string,
+  agendaText = '',
 ): (section: string) => { text: string; dropped: number } {
   const unchanged = (section: string) => ({ text: section, dropped: 0 });
   if (!hasBackground(background)) return unchanged;
   const claims = new Set<string>();
   // An earlier action item, carried or decided as a task, is never
-  // written as tonight's unless a source says it.
+  // written as tonight's unless a source or tonight's agenda says it: an
+  // agenda item the drafter follows is tonight's, whatever earlier minutes
+  // called it.
   for (const item of [
     ...background.carried,
     ...(background.taskOutcomes ?? []),
@@ -620,7 +649,10 @@ export function echoChecker(
     for (const run of shingles(words(item.text))) claims.add(run);
   }
   const sourceWords = words(sourcesText);
-  const said = shingles(sourceWords);
+  const said = new Set([
+    ...shingles(sourceWords),
+    ...shingles(words(agendaText)),
+  ]);
   const heard = new Set(sourceWords);
   const topics = [
     ...new Set(background.meetings.flatMap((meeting) => meeting.topics)),

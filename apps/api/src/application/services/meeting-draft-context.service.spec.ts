@@ -12,6 +12,10 @@ import type { EventService } from './event.service';
 import type { IAiSuggestionRepository } from '#domain/repositories/ai-suggestion.repository.interface';
 import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
 import { actionItemKey } from '#domain/utils/minutes-task-proposals';
+import type { IMeetingActionItemTaskRepository } from '#domain/repositories/meeting-action-item-task.repository.interface';
+import type { MeetingActionItemTaskLink } from '#domain/entities/meeting-action-item-task.entity';
+import type { RbacService } from './rbac.service';
+import { SystemPermissions } from '#domain/constants/permissions';
 
 const CHAPTER = 'ch-1';
 const FORMAL_FROM = {
@@ -88,8 +92,20 @@ function setup(options: {
   tonight?: Event | null;
   /** Suggested tasks by the minutes they came from. */
   suggested?: Record<string, Partial<AiSuggestion>[]>;
-  changeFields?: Record<string, Record<string, unknown>>;
+  /** Change log records by suggestion id. */
+  records?: Record<
+    string,
+    {
+      decision: 'accepted' | 'dismissed';
+      fields?: Record<string, unknown>;
+      reason?: string | null;
+    }
+  >;
+  /** Tasks made from the minutes' items, by the minutes. */
+  links?: Record<string, Partial<MeetingActionItemTaskLink>[]>;
   suggestionsFail?: boolean;
+  /** Whether the member drafting may manage tasks; yes unless said. */
+  managesTasks?: boolean;
 }) {
   const meetings = {
     listPostedBefore: jest.fn().mockResolvedValue(options.earlier),
@@ -121,28 +137,46 @@ function setup(options: {
   };
   const suggestions = {
     listKeyedForSource: jest.fn(
-      (_chapter: string, source: { type: string; id: string }) =>
+      (chapter: string, source: { type: string; id: string }) =>
         options.suggestionsFail
           ? Promise.reject(new Error('read failed'))
-          : Promise.resolve(options.suggested?.[source.id] ?? []),
+          : Promise.resolve(
+              chapter === CHAPTER ? (options.suggested?.[source.id] ?? []) : [],
+            ),
     ),
-    listChangeFields: jest.fn((_chapter: string, ids: readonly string[]) =>
+    listChangeCodes: jest.fn((chapter: string, ids: readonly string[]) =>
       Promise.resolve(
         ids
-          .filter((id) => options.changeFields?.[id])
+          .filter((id) => chapter === CHAPTER && options.records?.[id])
           .map((id) => ({
             suggestion_id: id,
-            fields: options.changeFields![id],
+            decision: options.records![id].decision,
+            fields: options.records![id].fields ?? {},
+            reason: options.records![id].reason ?? null,
           })),
       ),
+    ),
+  };
+  const itemTasks = {
+    listForMeeting: jest.fn((chapter: string, meetingId: string) =>
+      Promise.resolve(
+        chapter === CHAPTER ? (options.links?.[meetingId] ?? []) : [],
+      ),
+    ),
+  };
+  const rbac = {
+    memberHasAnyPermission: jest.fn(() =>
+      Promise.resolve(options.managesTasks ?? true),
     ),
   };
   const service = new MeetingDraftContextService(
     meetings as unknown as MeetingService,
     events as unknown as EventService,
     suggestions as unknown as IAiSuggestionRepository,
+    itemTasks as unknown as IMeetingActionItemTaskRepository,
+    rbac as unknown as RbacService,
   );
-  return { service, meetings, events, suggestions };
+  return { service, meetings, events, suggestions, itemTasks, rbac };
 }
 
 describe('MeetingDraftContextService (#5477)', () => {
@@ -552,6 +586,12 @@ describe('MeetingDraftContextService task outcomes (#6492)', () => {
     { text: 'Email the alumni list', owner_user_id: PRIYA, due_date: null },
     { text: 'Order the composite', owner_user_id: null, due_date: null },
     { text: 'Still waiting on this one', owner_user_id: null, due_date: null },
+    {
+      text: 'Call the venue about parking',
+      owner_user_id: PRIYA,
+      due_date: null,
+    },
+    { text: 'Print the new bylaws', owner_user_id: null, due_date: null },
   ];
   const last = minutes('m-last', 'evt-last', '2026-11-03', {
     content: { action_items: ITEMS },
@@ -565,9 +605,19 @@ describe('MeetingDraftContextService task outcomes (#6492)', () => {
     status,
     dedupe_key: actionItemKey(text),
   });
+  const outcomesFor = async (options: Parameters<typeof setup>[0]) => {
+    const parts = setup(options);
+    const context = await parts.service.contextFor(
+      CHAPTER,
+      TONIGHT,
+      SECRETARY,
+      ROSTER,
+    );
+    return { ...parts, outcomes: context.background?.taskOutcomes, context };
+  };
 
   it('lists what officers did with each suggested task, codes only', async () => {
-    const { service, suggestions } = setup({
+    const { outcomes, suggestions, rbac } = await outcomesFor({
       earlier: [last],
       events: [event('evt-last')],
       suggested: {
@@ -578,32 +628,46 @@ describe('MeetingDraftContextService task outcomes (#6492)', () => {
           suggestion('s3', 'Email the alumni list', 'accepted'),
           suggestion('s4', 'Order the composite', 'accepted'),
           suggestion('s5', 'Still waiting on this one', 'pending'),
+          suggestion('s6', 'Call the venue about parking', 'accepted'),
+          suggestion('s7', 'Print the new bylaws', 'accepted'),
         ],
       },
-      changeFields: {
+      records: {
         s1: {
-          title: { verdict: 'changed' },
-          assignee_ids: { verdict: 'kept' },
+          decision: 'accepted',
+          fields: {
+            title: { verdict: 'changed' },
+            assignee_ids: { verdict: 'kept' },
+          },
         },
+        s2: { decision: 'dismissed' },
         s3: {
-          title: { verdict: 'kept' },
-          assignee_ids: { verdict: 'changed' },
+          decision: 'accepted',
+          fields: {
+            title: { verdict: 'kept' },
+            assignee_ids: { verdict: 'changed' },
+          },
         },
         // The minutes named nobody: overriding Frapp's guess is not the
         // minutes being wrong.
         s4: {
-          title: { verdict: 'kept' },
-          assignee_ids: { verdict: 'changed', guessed: true },
+          decision: 'accepted',
+          fields: { assignee_ids: { verdict: 'changed', guessed: true } },
+        },
+        // The owner the minutes named was taken off: someone else does it.
+        s6: {
+          decision: 'accepted',
+          fields: { assignee_ids: { verdict: 'removed' } },
+        },
+        // The minutes named nobody and the officer picked someone: the
+        // minutes weren't wrong either.
+        s7: {
+          decision: 'accepted',
+          fields: { assignee_ids: { verdict: 'added' } },
         },
       },
     });
-    const context = await service.contextFor(
-      CHAPTER,
-      TONIGHT,
-      SECRETARY,
-      ROSTER,
-    );
-    expect(context.background?.taskOutcomes).toEqual([
+    expect(outcomes).toEqual([
       {
         text: 'Book the bus for the formal',
         outcome: 'task',
@@ -628,38 +692,219 @@ describe('MeetingDraftContextService task outcomes (#6492)', () => {
         reworded: false,
         reassigned: false,
       },
+      {
+        text: 'Call the venue about parking',
+        outcome: 'task',
+        reworded: false,
+        reassigned: true,
+      },
+      {
+        text: 'Print the new bylaws',
+        outcome: 'task',
+        reworded: false,
+        reassigned: false,
+      },
     ]);
-    // Only the accepted ones' verdicts are read.
-    expect(suggestions.listChangeFields).toHaveBeenCalledWith(CHAPTER, [
+    // Only decided suggestions' records are read, in this chapter.
+    expect(suggestions.listChangeCodes).toHaveBeenCalledWith(CHAPTER, [
       's1',
+      's2',
       's3',
       's4',
+      's6',
+      's7',
+    ]);
+    expect(rbac.memberHasAnyPermission).toHaveBeenCalledWith(
+      CHAPTER,
+      SECRETARY,
+      [SystemPermissions.TASKS_MANAGE],
+    );
+  });
+
+  it('says nothing of a decision whose record is gone (a No, 90 days)', async () => {
+    const { outcomes } = await outcomesFor({
+      earlier: [last],
+      events: [event('evt-last')],
+      suggested: {
+        'm-last': [
+          suggestion('s1', 'Book the bus for the formal', 'accepted'),
+          suggestion('s2', 'Everyone pay dues by Friday', 'dismissed'),
+        ],
+      },
+      records: {},
+    });
+    expect(outcomes).toBeUndefined();
+  });
+
+  it('leaves out dismissals that say nothing of whether it was a task', async () => {
+    const { outcomes } = await outcomesFor({
+      earlier: [last],
+      events: [event('evt-last')],
+      suggested: {
+        'm-last': [
+          suggestion('s1', 'Book the bus for the formal', 'dismissed'),
+          suggestion('s2', 'Everyone pay dues by Friday', 'dismissed'),
+          suggestion('s3', 'Email the alumni list', 'dismissed'),
+          suggestion('s4', 'Order the composite', 'dismissed'),
+          suggestion('s6', 'Call the venue about parking', 'dismissed'),
+        ],
+      },
+      records: {
+        s1: { decision: 'dismissed', reason: 'to_agenda' },
+        s2: { decision: 'dismissed', reason: 'not_a_task' },
+        s3: { decision: 'dismissed', reason: 'already_done' },
+        s4: { decision: 'dismissed', reason: 'already_doing' },
+        s6: { decision: 'dismissed', reason: 'wrong_details' },
+      },
+    });
+    expect(outcomes).toEqual([
+      {
+        text: 'Everyone pay dues by Friday',
+        outcome: 'dismissed',
+        reworded: false,
+        reassigned: false,
+      },
+    ]);
+  });
+
+  it('counts a task made from the minutes as made, whatever its suggestion says', async () => {
+    const { outcomes } = await outcomesFor({
+      earlier: [last],
+      events: [event('evt-last')],
+      suggested: {
+        'm-last': [
+          suggestion('s1', 'Book the bus for the formal', 'dismissed'),
+        ],
+      },
+      records: { s1: { decision: 'dismissed' } },
+      links: {
+        'm-last': [
+          {
+            item_key: actionItemKey('Book the bus for the formal'),
+            task_id: 'task-1',
+            task_group_id: null,
+          },
+          // Made for several people, the copy it was made with since gone.
+          {
+            item_key: actionItemKey('Order the composite'),
+            task_id: null,
+            task_group_id: 'group-1',
+          },
+          // A claim whose task is still being made, or is gone with no group.
+          {
+            item_key: actionItemKey('Email the alumni list'),
+            task_id: null,
+            task_group_id: null,
+          },
+        ],
+      },
+    });
+    expect(outcomes).toEqual([
+      {
+        text: 'Book the bus for the formal',
+        outcome: 'task',
+        reworded: false,
+        reassigned: false,
+      },
+      {
+        text: 'Order the composite',
+        outcome: 'task',
+        reworded: false,
+        reassigned: false,
+      },
+    ]);
+  });
+
+  it('gives none to a member who may not manage tasks', async () => {
+    const { outcomes, suggestions } = await outcomesFor({
+      earlier: [last],
+      events: [event('evt-last')],
+      suggested: {
+        'm-last': [suggestion('s1', 'Book the bus for the formal', 'accepted')],
+      },
+      records: { s1: { decision: 'accepted' } },
+      managesTasks: false,
+    });
+    expect(outcomes).toBeUndefined();
+    expect(suggestions.listKeyedForSource).not.toHaveBeenCalled();
+  });
+
+  it('reads the newest meeting first and lists each item once', async () => {
+    // Tonight's series comes first in the background, but an older meeting
+    // of it doesn't speak over a newer one of another series.
+    const older = minutes('m-older', 'evt-older', '2026-10-27', {
+      content: {
+        action_items: [
+          {
+            text: 'Book the bus for the formal',
+            owner_user_id: null,
+            due_date: null,
+          },
+        ],
+      },
+    });
+    const newer = minutes('m-newer', 'evt-newer', '2026-11-03', {
+      content: {
+        action_items: [
+          {
+            text: 'Book the bus for the formal',
+            owner_user_id: null,
+            due_date: null,
+          },
+          {
+            text: 'Book the bus for the formal!',
+            owner_user_id: null,
+            due_date: null,
+          },
+        ],
+      },
+    });
+    const { outcomes } = await outcomesFor({
+      earlier: [newer, older],
+      events: [
+        event('evt-older'),
+        event('evt-newer', { parent_event_id: 'series-2' }),
+      ],
+      suggested: {
+        'm-older': [
+          suggestion('s-old', 'Book the bus for the formal', 'accepted'),
+        ],
+        'm-newer': [
+          suggestion('s-new', 'Book the bus for the formal', 'dismissed'),
+        ],
+      },
+      records: {
+        's-old': { decision: 'accepted' },
+        's-new': { decision: 'dismissed' },
+      },
+    });
+    expect(outcomes).toEqual([
+      {
+        text: 'Book the bus for the formal',
+        outcome: 'dismissed',
+        reworded: false,
+        reassigned: false,
+      },
     ]);
   });
 
   it('keeps the background when the suggestions cannot be read', async () => {
-    const { service } = setup({
+    const { outcomes, context } = await outcomesFor({
       earlier: [last],
       events: [event('evt-last')],
       suggestionsFail: true,
     });
-    const context = await service.contextFor(
-      CHAPTER,
-      TONIGHT,
-      SECRETARY,
-      ROSTER,
-    );
     expect(context.background?.meetings).toHaveLength(1);
-    expect(context.background?.taskOutcomes).toBeUndefined();
+    expect(outcomes).toBeUndefined();
   });
 
-  it('keeps at most ten of each kind', async () => {
+  it('keeps at most ten of each kind, each counted apart', async () => {
     const many = Array.from({ length: 14 }, (_, i) => ({
       text: `Item number ${i}`,
       owner_user_id: null,
       due_date: null,
     }));
-    const { service } = setup({
+    const { outcomes } = await outcomesFor({
       earlier: [
         minutes('m-many', 'evt-many', '2026-11-03', {
           content: { action_items: many },
@@ -668,16 +913,17 @@ describe('MeetingDraftContextService task outcomes (#6492)', () => {
       events: [event('evt-many')],
       suggested: {
         'm-many': many.map((item, i) =>
-          suggestion(`s${i}`, item.text, 'dismissed'),
+          suggestion(`s${i}`, item.text, i < 11 ? 'dismissed' : 'accepted'),
         ),
       },
+      records: Object.fromEntries(
+        many.map((_, i) => [
+          `s${i}`,
+          { decision: i < 11 ? ('dismissed' as const) : ('accepted' as const) },
+        ]),
+      ),
     });
-    const context = await service.contextFor(
-      CHAPTER,
-      TONIGHT,
-      SECRETARY,
-      ROSTER,
-    );
-    expect(context.background?.taskOutcomes).toHaveLength(10);
+    expect(outcomes?.filter((o) => o.outcome === 'dismissed')).toHaveLength(10);
+    expect(outcomes?.filter((o) => o.outcome === 'task')).toHaveLength(3);
   });
 });

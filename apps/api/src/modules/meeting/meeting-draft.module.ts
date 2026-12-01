@@ -35,6 +35,8 @@ import { MeetingModule } from './meeting.module';
 import { EventModule } from '../event/event.module';
 import { AI_SUGGESTION_REPOSITORY } from '#domain/repositories/ai-suggestion.repository.interface';
 import { SupabaseAiSuggestionRepository } from '../../infrastructure/supabase/repositories/supabase-ai-suggestion.repository';
+import { MEETING_ACTION_ITEM_TASK_REPOSITORY } from '#domain/repositories/meeting-action-item-task.repository.interface';
+import { SupabaseMeetingActionItemTaskRepository } from '../../infrastructure/supabase/repositories/supabase-meeting-action-item-task.repository';
 import { MEETING_NEXT_AGENDA_ITEM_REPOSITORY } from '#domain/repositories/meeting-next-agenda-item.repository.interface';
 import { SupabaseMeetingNextAgendaItemRepository } from '../../infrastructure/supabase/repositories/supabase-meeting-next-agenda-item.repository';
 
@@ -81,6 +83,11 @@ import { SupabaseMeetingNextAgendaItemRepository } from '../../infrastructure/su
     {
       provide: AI_SUGGESTION_REPOSITORY,
       useClass: SupabaseAiSuggestionRepository,
+    },
+    // And the tasks made from those minutes' action items (#6062).
+    {
+      provide: MEETING_ACTION_ITEM_TASK_REPOSITORY,
+      useClass: SupabaseMeetingActionItemTaskRepository,
     },
     {
       provide: MEETING_NOTES_REPOSITORY,
