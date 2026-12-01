@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean } from 'class-validator';
+import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 
 /**
  * The caller's new Frapp preview switch (#6443). `allowed: false` means the
@@ -21,6 +21,6 @@ export class NewFrappPreviewDto {
 
 export class SetNewFrappPreviewDto {
   @ApiProperty({ description: 'Turn the new app on (true) or off (false).' })
-  @IsBoolean()
+  @IsStrictBoolean()
   on: boolean;
 }
