@@ -311,12 +311,12 @@ updates:
       # says in as many words that typechecking the vendored file is what
       # surfaces "a breaking change in colorjs.io's API, found on resync".
       # Moving this pin means re-vendoring the generator from upstream at a
-      # commit that itself moved, then re-running `signet.spec.ts` — a resync,
+      # commit that itself moved, then re-running `engine.spec.ts` — a resync,
       # not a bump. Ignoring it here keeps that decision a human one.
       #
       # Only `colorjs.io` is listed. The generator's two other pins are left
       # under Dependabot on purpose: `@radix-ui/colors` is exact-pinned but its
-      # scales are exactly what `signet.spec.ts` checks, so a bad bump fails
+      # scales are exactly what `engine.spec.ts` checks, so a bad bump fails
       # loudly, and `bezier-easing` is a caret range upstream chose itself
       # (`^2.1.0`) — only its 3.x is unusable here, and a major arrives as its
       # own reviewable PR rather than inside the group.

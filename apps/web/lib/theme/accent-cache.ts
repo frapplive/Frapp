@@ -6,7 +6,7 @@
  *
  * `signet.css` bakes the house default into the accent slot — `--primary:
  * #DDB844` and its six siblings, the `#DDB844` seed run through
- * `deriveSignetPalette` exactly as a chapter with no accent of its own resolves
+ * `deriveChapterPalette` exactly as a chapter with no accent of its own resolves
  * (`spec/ui/design-system/accent-engine.md` §3). Those values are in the
  * stylesheet, so they paint the instant the `<head>` CSS lands. A chapter that
  * *has* an accent only gets it from `use-chapter-theme.ts`, which reads
@@ -82,7 +82,7 @@
 /**
  * The semantic tokens a cached row holds, in the order it stores them.
  *
- * Exactly `signetAccentSemanticVars`' output keys, and deliberately a **fixed
+ * Exactly `legacyAccentSemanticVars`' output keys, and deliberately a **fixed
  * order stored as an array** rather than an object: the names are a third of
  * the payload and they never vary, so spelling them once here rather than once
  * per cookie is most of the difference between a row that is worth sending on
@@ -166,7 +166,7 @@ export interface CachedAccent {
 /**
  * The one value shape a cached token may have: a six-digit hex colour.
  *
- * `deriveSignetPalette` emits exactly this for all seven semantic roles (each
+ * `deriveChapterPalette` emits exactly this for all seven semantic roles (each
  * goes through `normalizeHex`), so it rejects nothing the engine can
  * legitimately write. The engine's other output — the `--signet-accent-*-alpha`
  * family — is **eight**-digit `#RRGGBBAA`, and the bridge does not map it, so

@@ -30,7 +30,7 @@ import {
   type DispatchThreshold,
 } from '#domain/entities';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { SIGNET_ENGINE_VERSION } from '@repo/chapter-theme';
+import { CHAPTER_PALETTE_ENGINE_VERSION } from '@repo/chapter-theme';
 import {
   CHECK_IN_GRACE_MINUTES,
   RUSH_STALE_DAYS_DEFAULT,
@@ -470,8 +470,9 @@ export class ScheduledJobsService {
    * before this an engine change reached only the chapters that saved after it
    * shipped. The #2541 fill floor made that an accessibility gap: a dark-accent
    * row written before it paints a sub-3:1 `accent-primary`. Each palette now
-   * carries the version that wrote it, and bumping `SIGNET_ENGINE_VERSION` puts
-   * every older row back in this sweep's candidate set.
+   * carries the version that wrote it, and bumping
+   * `CHAPTER_PALETTE_ENGINE_VERSION` puts every older row back in this sweep's
+   * candidate set.
    *
    * Derivation is `buildChapterPalette`, the same builder every writer uses,
    * seeded from `branding.colors.accent`, the same seed the recompute endpoint
@@ -496,7 +497,7 @@ export class ScheduledJobsService {
     failed: number;
   }> {
     const chapters = await this.repository.findChaptersWithStalePalette(
-      SIGNET_ENGINE_VERSION,
+      CHAPTER_PALETTE_ENGINE_VERSION,
     );
 
     let recomputed = 0;
@@ -531,7 +532,7 @@ export class ScheduledJobsService {
 
     if (chapters.length > 0) {
       this.logger.log(
-        `palette sweep: recomputed ${recomputed}/${chapters.length} stale palettes to engine v${SIGNET_ENGINE_VERSION}` +
+        `palette sweep: recomputed ${recomputed}/${chapters.length} stale palettes to engine v${CHAPTER_PALETTE_ENGINE_VERSION}` +
           (superseded > 0
             ? `; ${superseded} changed during the sweep and were left to their newer write`
             : '') +

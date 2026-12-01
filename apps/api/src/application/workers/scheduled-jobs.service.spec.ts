@@ -13,7 +13,7 @@ import { EventExcuseService } from '../services/event-excuse.service';
 import { TaskService } from '../services/task.service';
 import { RbacService } from '../services/rbac.service';
 import { SCHEDULED_JOBS_REPOSITORY } from '#domain/repositories/scheduled-jobs.repository.interface';
-import { SIGNET_ENGINE_VERSION } from '@repo/chapter-theme';
+import { CHAPTER_PALETTE_ENGINE_VERSION } from '@repo/chapter-theme';
 import { buildChapterPalette } from '../services/chapter-palette';
 
 // The beta list, controllable per test: the sweep's own rules are pinned with
@@ -1798,7 +1798,7 @@ describe('ScheduledJobsService', () => {
       await service.sweepStalePalettes();
 
       expect(findChaptersWithStalePalette).toHaveBeenCalledWith(
-        SIGNET_ENGINE_VERSION,
+        CHAPTER_PALETTE_ENGINE_VERSION,
       );
     });
 
@@ -1817,7 +1817,7 @@ describe('ScheduledJobsService', () => {
         { id: 'chap-crimson', seed: '#8B0000' },
         {
           theme_palette: buildChapterPalette({ accent: '#8B0000' }).palette,
-          theme_palette_engine_version: SIGNET_ENGINE_VERSION,
+          theme_palette_engine_version: CHAPTER_PALETTE_ENGINE_VERSION,
         },
       );
       // No accent picked is the house seed, per accent-engine.md §3.
@@ -1825,9 +1825,18 @@ describe('ScheduledJobsService', () => {
         { id: 'chap-house', seed: null },
         {
           theme_palette: buildChapterPalette({}).palette,
-          theme_palette_engine_version: SIGNET_ENGINE_VERSION,
+          theme_palette_engine_version: CHAPTER_PALETTE_ENGINE_VERSION,
         },
       );
+      // Both key sets, so a row the sweep rewrites keeps painting on phone
+      // builds that read the legacy keys (`chapter-palette.spec.ts` holds the
+      // whole map; this is that the sweep writes it).
+      const [, columns] = writeRecomputedPalette.mock.calls[0] as [
+        unknown,
+        { theme_palette: Record<string, string> },
+      ];
+      expect(columns.theme_palette['--accent-primary']).toBe('#D75748');
+      expect(columns.theme_palette['--signet-accent-primary']).toBe('#D75748');
     });
 
     it('counts a lost compare-and-set apart from a failure, and leaves the row to its newer write', async () => {

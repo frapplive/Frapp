@@ -1,6 +1,7 @@
 import {
-  deriveSignetPalette,
-  SIGNET_ENGINE_VERSION,
+  CHAPTER_PALETTE_ENGINE_VERSION,
+  deriveChapterPalette,
+  withLegacyPaletteKeys,
 } from '@repo/chapter-theme';
 import type { ChapterBranding } from '@repo/validation';
 
@@ -40,8 +41,8 @@ export type ChapterBrandColors = { accent?: string };
 export type ChapterBrandingInput = NonNullable<ChapterBranding>;
 
 /**
- * One Signet §8 check that came back below its floor: 4.5:1 for a text role
- * (`failedContrastChecks`), 3:1 for the `accent-primary` fill or its
+ * One accent-engine §8 check that came back below its floor: 4.5:1 for a text
+ * role (`failedContrastChecks`), 3:1 for the `accent-primary` fill or its
  * `accent-hover` shade (`failedFillChecks`).
  */
 export type FailedContrastCheck = {
@@ -51,16 +52,24 @@ export type FailedContrastCheck = {
 };
 
 export type ChapterPaletteBuild = {
-  /** The Signet accent role map, keyed `--signet-*`. */
+  /**
+   * The accent role map as stored and served: the engine's `--accent-*` keys,
+   * and each one again under its legacy `--signet-accent-*` name (see
+   * `buildChapterPalette`).
+   */
   palette: Record<string, string>;
   /**
-   * `SIGNET_ENGINE_VERSION` of the engine that produced `palette`. Persisted
-   * beside it, never without it: see `chapterPaletteColumns`.
+   * `CHAPTER_PALETTE_ENGINE_VERSION` of the engine that produced `palette`.
+   * Persisted beside it, never without it: see `chapterPaletteColumns`.
    */
   engineVersion: number;
   /** True when the accent seed failed to parse and house gold was substituted. */
   invalidSeed: boolean;
-  /** Signet contrast checks that came back below AA. Empty in the normal case. */
+  /**
+   * Text-contrast checks that came back below AA, under the engine's role
+   * names. Empty in the normal case. A route that returns them to a client
+   * sends `disclosedContrastChecks` instead.
+   */
   failedContrastChecks: FailedContrastCheck[];
   /**
    * `accent-primary` and `accent-hover` fill checks that came back below the
@@ -86,10 +95,21 @@ export type ChapterPaletteBuild = {
  *
  * **The map is always produced.** `accent-engine.md` §3 defines the no-accent
  * case as the house seed run through the same pipeline, not as an absent
- * palette, and `deriveSignetPalette` resolves an absent or unparseable seed to
- * house gold on its own. There is no longer a conditional half: before slice 9
- * the legacy map was produced only when a brand colour was supplied, so a
- * palette could hold one map or both.
+ * palette, and `deriveChapterPalette` resolves an absent or unparseable seed
+ * to house gold on its own. There is no longer a conditional half: before
+ * slice 9 a second token map was produced only when a brand colour was
+ * supplied, so a palette could hold one map or both.
+ *
+ * **Both key sets, added here and nowhere else.** The engine returns the
+ * `--accent-*` keys. Phone builds already in the stores read the same roles
+ * under `--signet-accent-*` (`apps/mobile/lib/chapter-branding.ts`), so the
+ * map written is `withLegacyPaletteKeys(...)`: every key twice, with equal
+ * values. Every path that stores or returns a palette takes it from this
+ * build, so none maps keys itself. The legacy keys go when every build in
+ * `apps/mobile/store/shipped-builds.json` reads the new ones. The contract
+ * types `theme_palette` as a free-form object, so
+ * `check:api-breaking:shipped` cannot see a dropped key:
+ * `chapter-palette.spec.ts` is what fails.
  *
  * **Never throws, and no writer catches it if it did.** All three writers call
  * it bare: `ChapterOnboardingService.buildPalette`,
@@ -106,19 +126,44 @@ export type ChapterPaletteBuild = {
 export function buildChapterPalette(
   colors: ChapterBrandColors,
 ): ChapterPaletteBuild {
-  const signet = deriveSignetPalette(colors.accent);
+  const derived = deriveChapterPalette(colors.accent);
 
   return {
-    palette: { ...signet.palette },
-    engineVersion: SIGNET_ENGINE_VERSION,
-    invalidSeed: signet.invalidSeed,
-    failedContrastChecks: signet.contrastChecks
+    palette: { ...withLegacyPaletteKeys(derived.palette) },
+    engineVersion: CHAPTER_PALETTE_ENGINE_VERSION,
+    invalidSeed: derived.invalidSeed,
+    failedContrastChecks: derived.contrastChecks
       .filter((check) => !check.passes)
       .map(({ role, against, ratio }) => ({ role, against, ratio })),
-    failedFillChecks: signet.fillChecks
+    failedFillChecks: derived.fillChecks
       .filter((check) => !check.passes)
       .map(({ role, against, ratio }) => ({ role, against, ratio })),
   };
+}
+
+/**
+ * A build's failed text-contrast checks as a response sends them: the same
+ * checks, with each role named by its legacy `--signet-accent-*` key.
+ *
+ * The values of `failedContrastChecks[].role` and `.against` are read, not
+ * only shown: the legacy Settings accent tab picks its sentence by comparing
+ * them (`describeFailedContrastCheck` in
+ * `apps/web/components/settings/settings-accent-tab.tsx`), and falls back to
+ * printing the raw names for a pair it does not know. That screen is frozen,
+ * so the names it was written against stay on the wire until it is deleted at
+ * the cutover sweep (#6461); the routes then return
+ * `build.failedContrastChecks` as it is. A hex `against` passes through.
+ */
+export function disclosedContrastChecks(
+  build: ChapterPaletteBuild,
+): FailedContrastCheck[] {
+  const legacyName = (name: string) =>
+    name.startsWith('--accent-') ? name.replace('--', '--signet-') : name;
+  return build.failedContrastChecks.map(({ role, against, ratio }) => ({
+    role: legacyName(role),
+    against: legacyName(against),
+    ratio,
+  }));
 }
 
 /**
@@ -187,7 +232,7 @@ export function logChapterPaletteWarnings(
   // behaviour under us — worth a log trace either way (#1183).
   if (build.failedContrastChecks.length > 0) {
     logger.warn(
-      `Signet accent contrast below AA ${where}: ${build.failedContrastChecks
+      `Chapter accent contrast below AA ${where}: ${build.failedContrastChecks
         .map((c) => `${c.role} on ${c.against} = ${belowFloor(c.ratio)}:1`)
         .join(', ')}`,
     );
@@ -197,7 +242,7 @@ export function logChapterPaletteWarnings(
   // stopped working.
   if (build.failedFillChecks.length > 0) {
     logger.warn(
-      `Signet accent fill below 3:1 ${where}: ${build.failedFillChecks
+      `Chapter accent fill below 3:1 ${where}: ${build.failedFillChecks
         .map((c) => `${c.role} on ${c.against} = ${belowFloor(c.ratio)}:1`)
         .join(', ')}`,
     );

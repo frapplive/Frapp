@@ -171,7 +171,7 @@ export class ChapterOnboardingService {
       // Royal Blue for a chapter that had chosen something else. `branding` is
       // authoritative; this mirrors it into the column in the same INSERT.
       ...(colors.accent ? { accent_color: colors.accent } : {}),
-      // Always present now: `buildChapterPalette` yields at least the Signet
+      // Always present now: `buildChapterPalette` yields at least the accent
       // map even for a chapter that supplied no colours, because §3 defines the
       // no-accent case as the house seed run through the same pipeline. The
       // conditional spread this replaced could never be false. Stamped with

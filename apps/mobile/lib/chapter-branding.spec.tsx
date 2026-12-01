@@ -386,7 +386,7 @@ describe("useChapterBranding accent source", () => {
 /**
  * The role choice is the whole safety argument, so pin the role *name* here and
  * let the engine's own suite prove the contrast property
- * (`packages/chapter-theme/src/signet.spec.ts`).
+ * (`packages/chapter-theme/src/engine.spec.ts`).
  *
  * The split is deliberate: `apps/mobile/package.json` is a frozen hotspot file
  * and does not declare `@repo/chapter-theme`, so importing the
