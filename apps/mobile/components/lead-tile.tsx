@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { SignetTokens } from "@repo/theme/signet";
-import { memberAvatarTint } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { SkeletonBlock } from "@/components/state-block";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { useRaisedSurfaces } from "@/lib/surfaces";

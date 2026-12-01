@@ -13,7 +13,6 @@
  * (`useChapterRoster`, cached app-wide), so the notifications path adds no
  * read of its own (#3728).
  */
-import type { NavGlyphName } from "@repo/theme/nav-glyphs";
 import { dayDelta, parseInstantOrBareLocalNoon } from "@repo/formatting";
 import {
   findMentionSpans,
@@ -83,11 +82,12 @@ export const NOTIFICATION_TILE_HUE: Record<NotificationTileKind, RoleColorHex> =
     other: roleColor("slate"),
   };
 
-/** Each tile's glyph, from the shared nav set both surfaces draw. */
-export const NOTIFICATION_TILE_GLYPH: Record<
-  NotificationTileKind,
-  NavGlyphName
-> = {
+/**
+ * The name of each tile's glyph. A name, not a drawing: each UI tree indexes
+ * its own glyph set with it (legacy: `NAV_GLYPHS` in `@repo/theme/nav-glyphs`),
+ * and its type checker holds the name to a real key there (#6515).
+ */
+export const NOTIFICATION_TILE_GLYPH = {
   tasks: "tasks",
   events: "events",
   billing: "billing",
@@ -98,7 +98,7 @@ export const NOTIFICATION_TILE_GLYPH: Record<
   // The weekly recap push (#4985) opens Activity.
   recap: "activity",
   other: "activity",
-};
+} as const satisfies Record<NotificationTileKind, string>;
 
 /** A kind drawn as a person with a badge on their face's corner. */
 export type NotificationPersonKind = Exclude<
@@ -108,13 +108,13 @@ export type NotificationPersonKind = Exclude<
 
 /**
  * What a person row's corner badge holds (#4476), read by both clients so a
- * kind wears one badge everywhere: a typed mark, a glyph from the shared nav
- * set, or the announcement megaphone, which each platform draws itself (the
- * nav set has none). A DM wears Direct messages' own glyph, the place it
- * lives, as a tile wears its screen's.
+ * kind wears one badge everywhere: a typed mark, the name of a glyph each
+ * UI tree draws from its own set, or the announcement megaphone, which each
+ * platform draws itself (the legacy nav set has none). A DM wears Direct
+ * messages' own glyph, the place it lives, as a tile wears its screen's.
  */
 export type NotificationBadge =
-  { mark: string } | { glyph: NavGlyphName } | { announcement: true };
+  { mark: string } | { glyph: "direct" | "chat" } | { announcement: true };
 
 export const NOTIFICATION_BADGE: Record<
   NotificationPersonKind,

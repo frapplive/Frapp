@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { signetDarkTokens } from "@repo/theme/signet";
+import { HOUSE_SEED } from "@repo/chapter-theme/accent-vars";
 import {
   DEFAULT_CHAPTER_ACCENT,
   EMPTY_CHAPTER_IDENTITY,
@@ -16,10 +16,12 @@ import {
 } from "./chapter-identity";
 
 describe("DEFAULT_CHAPTER_ACCENT", () => {
-  it("is the Signet house seed, read from the token rather than copied", () => {
-    // Equality with the token, not a hex literal: a seed change must move this
-    // without anyone editing a test (#2102).
-    expect(DEFAULT_CHAPTER_ACCENT).toBe(signetDarkTokens.color.gold.seed);
+  it("is the accent engine's house seed, read from it rather than copied", () => {
+    // Equality with the engine's seed, not a hex literal: a seed change must
+    // move this without anyone editing a test (#2102). The legacy theme's own
+    // copy of the seed is held to the same value in `@repo/theme`'s
+    // `signet.css.spec.ts`, so legacy draws the default it always did (#6515).
+    expect(DEFAULT_CHAPTER_ACCENT).toBe(HOUSE_SEED);
     expect(EMPTY_CHAPTER_IDENTITY.colorAccent).toBe(DEFAULT_CHAPTER_ACCENT);
   });
 

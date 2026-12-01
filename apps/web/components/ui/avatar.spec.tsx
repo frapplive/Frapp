@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { memberAvatarTint } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { describe, expect, it } from "vitest";
 
 import { Avatar, AvatarFallback } from "./avatar";

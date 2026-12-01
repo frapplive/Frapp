@@ -1,5 +1,4 @@
 import type { components } from "@repo/api-sdk";
-import type { NavGlyphName } from "@repo/theme/nav-glyphs";
 import {
   MEETING_LIST_COPY,
   MEETING_NOTE_TAKERS_COPY,
@@ -106,12 +105,18 @@ export type ActivityGlyph =
   | "minutes";
 
 /**
- * The shared nav glyph each kind draws (`@repo/theme/nav-glyphs`), so a row
- * draws the same shape as the place its record lives (`iconography.md` §6.2):
- * a task the Tasks glyph, hours the Service glyph. One map for web and the
- * phone, so the two can't name different shapes for one kind.
+ * The name of the shape each kind draws, so a row draws the same shape as the
+ * place its record lives (`iconography.md` §6.2): a task the Tasks glyph,
+ * hours the Service glyph. One map for web and the phone, so the two can't
+ * name different shapes for one kind.
+ *
+ * These are names, not drawings: this package imports no tree's glyph set
+ * (#6515). Each UI tree indexes its own set with them (legacy:
+ * `NAV_GLYPHS` in `@repo/theme/nav-glyphs`), and the type checker holds every
+ * name here to a real key there, the way `ReleaseNoteArea` in
+ * `@repo/validation` is held.
  */
-export const ACTIVITY_GLYPH_NAV: Record<ActivityGlyph, NavGlyphName> = {
+export const ACTIVITY_GLYPH_NAV = {
   task: "tasks",
   confirm: "confirm",
   hours: "service",
@@ -122,7 +127,7 @@ export const ACTIVITY_GLYPH_NAV: Record<ActivityGlyph, NavGlyphName> = {
   form: "form",
   reminder: "schedule",
   minutes: "meetings",
-};
+} as const satisfies Record<ActivityGlyph, string>;
 
 /**
  * The hue a row's lead tile wears (#5311, Paul: "there's just a lot of lack

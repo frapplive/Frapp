@@ -6,7 +6,6 @@ import {
   closesAtHasPassed,
   formatDueLabel,
 } from "@repo/formatting";
-import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 import {
   ACTIVITY_GLYPH_NAV,
   activityArchiveGroups,
@@ -271,9 +270,9 @@ describe("sign-up and form cards (#3926 step 4)", () => {
     expect(todoRows(activity(), NOW)).toEqual([]);
   });
 
-  it("draws the sign-up and form glyphs from the shared set", () => {
-    expect(NAV_GLYPHS[ACTIVITY_GLYPH_NAV.signup]).toBeDefined();
-    expect(NAV_GLYPHS[ACTIVITY_GLYPH_NAV.form]).toBeDefined();
+  it("names the sign-up and form glyphs", () => {
+    expect(ACTIVITY_GLYPH_NAV.signup).toBe("signup");
+    expect(ACTIVITY_GLYPH_NAV.form).toBe("form");
   });
 });
 
@@ -917,9 +916,12 @@ describe("activityLinkKind", () => {
 });
 
 describe("ACTIVITY_GLYPH_NAV", () => {
-  it("names a shape in the shared nav set for every kind", () => {
+  it("names a shape for every kind", () => {
+    // That each name is a real glyph is each UI tree's to hold: both legacy
+    // apps index `NAV_GLYPHS` with this map, so a name their set lacks fails
+    // their type check. This package imports no glyph set (#6515).
     for (const name of Object.values(ACTIVITY_GLYPH_NAV)) {
-      expect(NAV_GLYPHS[name]).toBeDefined();
+      expect(name).toMatch(/^[a-z][A-Za-z]*$/);
     }
     // A task and a confirmation read apart at a glance.
     expect(ACTIVITY_GLYPH_NAV.confirm).not.toBe(ACTIVITY_GLYPH_NAV.task);

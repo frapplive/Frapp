@@ -7,7 +7,8 @@ import { FrappThemeProvider } from "@/lib/theme";
 import { signetDarkTokens } from "@repo/theme/signet";
 import { inSheet, skeletonBarFills } from "@/test/sheet-skeleton";
 import { ChannelMemberSheet, MemberRows } from "./channel-member-sheet";
-import { memberAvatarHue, memberAvatarTint } from "@repo/hooks";
+import { memberAvatarHue } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { MemberAvatar } from "@/components/member-avatar";
 import {
   PRESENCE_NOT_READY,

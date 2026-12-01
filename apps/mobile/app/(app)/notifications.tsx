@@ -10,7 +10,6 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import {
-  memberAvatarTint,
   useActiveChapterId,
   useClearNotifications,
   useChapterRoster,
@@ -21,6 +20,7 @@ import {
   useNowDate,
   useViewerUserId,
 } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import {
   NOTIFICATION_BADGE,
   NOTIFICATION_KIND_LABEL,
