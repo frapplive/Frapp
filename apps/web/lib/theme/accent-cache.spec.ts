@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  deriveSignetPalette,
-  signetAccentSemanticVars,
+  deriveChapterPalette,
+  legacyAccentSemanticVars,
+  withLegacyPaletteKeys,
 } from "@repo/chapter-theme";
 
 import {
@@ -35,8 +36,8 @@ const NOW = 1_757_000_000_000;
 
 /** A real chapter accent, straight out of the engine. */
 function tokensForSeed(seed: string): Record<AccentTokenName, string> {
-  return signetAccentSemanticVars(
-    deriveSignetPalette(seed).palette,
+  return legacyAccentSemanticVars(
+    withLegacyPaletteKeys(deriveChapterPalette(seed).palette),
   ) as Record<AccentTokenName, string>;
 }
 

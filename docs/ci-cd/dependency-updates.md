@@ -303,7 +303,7 @@ components) produced 24 type errors in a file that must not be hand-edited, taki
 That is the gate doing its job: the `noUncheckedIndexedAccess: false` note in that package's
 `tsconfig.json` says outright that typechecking the vendored file is what surfaces "a breaking change
 in `colorjs.io`'s API, found on resync". Moving the pin means re-vendoring the generator from an
-upstream commit that also moved and re-running `signet.spec.ts` — a resync, not a bump. The ignore
+upstream commit that also moved and re-running `engine.spec.ts` — a resync, not a bump. The ignore
 entry keeps that a human decision instead of a weekly red PR. The generator's other two pins stay
 under Dependabot; the reasoning for each is in
 [`packages/chapter-theme/src/vendor/README.md`](../../packages/chapter-theme/src/vendor/README.md).

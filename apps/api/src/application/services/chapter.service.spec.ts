@@ -6,7 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { deriveSignetPalette } from '@repo/chapter-theme';
+import { deriveChapterPalette } from '@repo/chapter-theme';
 import * as chapterTheme from '@repo/chapter-theme';
 import { CHAPTER_SEED, ChapterService } from './chapter.service';
 
@@ -1058,16 +1058,16 @@ describe('ChapterService', () => {
     // A plain try/finally, not a trailing `mockRestore()` call: an assertion
     // failure below would otherwise skip the restore and leak the queued
     // stub into whichever test runs next in file order.
-    const deriveSpy = jest.spyOn(chapterTheme, 'deriveSignetPalette');
+    const deriveSpy = jest.spyOn(chapterTheme, 'deriveChapterPalette');
     try {
       deriveSpy.mockReturnValueOnce({
-        palette: { '--signet-accent-text': '#222222' } as any,
+        palette: { '--accent-text': '#222222' } as any,
         resolvedSeed: '#222222',
         invalidSeed: false,
         fillChecks: [],
         contrastChecks: [
           {
-            role: '--signet-accent-text',
+            role: '--accent-text',
             against: '#0E0D0B',
             ratio: 2.1,
             passes: false,
@@ -1083,12 +1083,14 @@ describe('ChapterService', () => {
         'user-1',
       );
 
+      // Disclosed under the legacy role name the Settings accent tab matches
+      // on (`disclosedContrastChecks`); logged under the engine's.
       expect(result.failedContrastChecks).toEqual([
         { role: '--signet-accent-text', against: '#0E0D0B', ratio: 2.1 },
       ]);
       expect(loggerWarnSpy).toHaveBeenCalledWith(
         expect.stringContaining(
-          'Signet accent contrast below AA for chapter ch-1: --signet-accent-text on #0E0D0B = 2.10:1',
+          'Chapter accent contrast below AA for chapter ch-1: --accent-text on #0E0D0B = 2.10:1',
         ),
       );
       // The save still succeeds — §8 forbids a runtime substitution here.
@@ -1107,15 +1109,15 @@ describe('ChapterService', () => {
     const loggerWarnSpy = jest
       .spyOn((service as any).logger, 'warn')
       .mockImplementation(() => undefined);
-    const deriveSpy = jest.spyOn(chapterTheme, 'deriveSignetPalette');
+    const deriveSpy = jest.spyOn(chapterTheme, 'deriveChapterPalette');
     try {
       deriveSpy.mockReturnValueOnce({
-        palette: { '--signet-accent-primary': '#8B0000' } as any,
+        palette: { '--accent-primary': '#8B0000' } as any,
         resolvedSeed: '#8B0000',
         invalidSeed: false,
         fillChecks: [
           {
-            role: '--signet-accent-primary',
+            role: '--accent-primary',
             against: '--popover',
             ratio: 1.5,
             passes: false,
@@ -1133,7 +1135,7 @@ describe('ChapterService', () => {
       expect(result.failedContrastChecks).toEqual([]);
       expect(loggerWarnSpy).toHaveBeenCalledWith(
         expect.stringContaining(
-          'Signet accent fill below 3:1 for chapter ch-1: --signet-accent-primary on --popover = 1.50:1',
+          'Chapter accent fill below 3:1 for chapter ch-1: --accent-primary on --popover = 1.50:1',
         ),
       );
       expect(mockChapterRepo.update).toHaveBeenCalled();
@@ -1382,14 +1384,17 @@ describe('ChapterService', () => {
       { theme_palette?: Record<string, string> },
     ];
     const palette = patch.theme_palette ?? {};
-    // Derived from the NEW accent — not the stored one.
-    expect(palette['--signet-accent-primary']).toBeDefined();
-    expect(palette['--signet-accent-primary']).not.toBe(
-      deriveSignetPalette('#8B0000').palette['--signet-accent-primary'],
-    );
-    expect(palette['--signet-accent-primary']).toBe(
-      deriveSignetPalette('#0C5C3D').palette['--signet-accent-primary'],
-    );
+    // Derived from the NEW accent — not the stored one. Under both key sets:
+    // the new tree reads the first, shipped phone builds the second.
+    for (const key of ['--accent-primary', '--signet-accent-primary']) {
+      expect(palette[key]).toBeDefined();
+      expect(palette[key]).not.toBe(
+        deriveChapterPalette('#8B0000').palette['--accent-primary'],
+      );
+      expect(palette[key]).toBe(
+        deriveChapterPalette('#0C5C3D').palette['--accent-primary'],
+      );
+    }
   });
 
   it('stamps the recomputed palette with the engine that wrote it (#1165)', async () => {
@@ -1409,7 +1414,7 @@ describe('ChapterService', () => {
     ];
     expect(patch.theme_palette).toBeDefined();
     expect(patch.theme_palette_engine_version).toBe(
-      chapterTheme.SIGNET_ENGINE_VERSION,
+      chapterTheme.CHAPTER_PALETTE_ENGINE_VERSION,
     );
   });
 

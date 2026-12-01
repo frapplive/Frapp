@@ -22,7 +22,7 @@ jest.mock('@repo/org-archetypes', () => ({
   getArchetype: jest.fn((key: string) => ({ key, label: key })),
 }));
 jest.mock('@repo/chapter-theme', () => ({
-  // Mirrors the real DeriveSignetPaletteResult shape. Returning a partial
+  // Mirrors the real DeriveChapterPaletteResult shape. Returning a partial
   // object here hid a live defect once: the service read a result field
   // unguarded, threw, and the try/catch onboarding then had turned that into a
   // silently missing theme_palette. #1147 removed that try/catch, so a throw
@@ -30,14 +30,14 @@ jest.mock('@repo/chapter-theme', () => ({
   // `logChapterPaletteWarnings` (chapter-palette.ts, not mocked) read
   // `invalidSeed` and iterate `contrastChecks` and `fillChecks`. Keep this in
   // step with packages/chapter-theme.
-  deriveSignetPalette: jest.fn(() => ({
-    palette: { '--signet-accent-primary': '#C49A3A' },
+  deriveChapterPalette: jest.fn(() => ({
+    palette: { '--accent-primary': '#C49A3A' },
     resolvedSeed: '#F2B72E',
     invalidSeed: false,
     fillChecks: [],
     contrastChecks: [
       {
-        role: '--signet-accent-text',
+        role: '--accent-text',
         against: '#0E0D0B',
         ratio: 7.2,
         passes: true,
@@ -46,9 +46,14 @@ jest.mock('@repo/chapter-theme', () => ({
   })),
   // The real constant, not a stand-in: a writer that dropped the stamp would
   // otherwise persist `undefined` here and still pass (#1165).
-  SIGNET_ENGINE_VERSION: jest.requireActual<{ SIGNET_ENGINE_VERSION: number }>(
-    '@repo/chapter-theme',
-  ).SIGNET_ENGINE_VERSION,
+  CHAPTER_PALETTE_ENGINE_VERSION: jest.requireActual<{
+    CHAPTER_PALETTE_ENGINE_VERSION: number;
+  }>('@repo/chapter-theme').CHAPTER_PALETTE_ENGINE_VERSION,
+  // The real bridge: `buildChapterPalette` stores the engine's map under both
+  // key sets, so the double has to carry the function that adds the second.
+  withLegacyPaletteKeys: jest.requireActual<
+    typeof import('@repo/chapter-theme')
+  >('@repo/chapter-theme').withLegacyPaletteKeys,
 }));
 // Only the policy version is stubbed; `@repo/validation` stays real, because
 // the seeding path validates every candidate row with the actual
@@ -89,8 +94,8 @@ import { chapterFixture } from '#test/helpers/entity-fixtures';
 
 // Read from the real package, not the mock above: compared against the mocked
 // value, a mock that dropped the constant would make both sides `undefined`.
-const { SIGNET_ENGINE_VERSION } = jest.requireActual<{
-  SIGNET_ENGINE_VERSION: number;
+const { CHAPTER_PALETTE_ENGINE_VERSION } = jest.requireActual<{
+  CHAPTER_PALETTE_ENGINE_VERSION: number;
 }>('@repo/chapter-theme');
 
 const SYSTEM_SENDER_ID = '00000000-0000-0000-0000-000000000000';
@@ -291,23 +296,31 @@ describe('ChapterOnboardingService', () => {
     });
   });
 
-  describe('Signet accent map', () => {
-    it('persists the Signet map alone — no legacy token survives', async () => {
+  describe('accent map', () => {
+    it('persists the accent map under both key sets, and nothing else', async () => {
       await service.onboard('user-1', directoryDto);
 
       const [, payload] = chapterService.create.mock.calls[0];
+      // What the engine returned, and the same role again under the key
+      // shipped phone builds read (`buildChapterPalette`).
       expect(payload.config.theme_palette).toMatchObject({
+        '--accent-primary': '#C49A3A',
         '--signet-accent-primary': '#C49A3A',
       });
-      // The #920 slice-9 cutover deleted `derivePalette`, so the column now
-      // holds one map rather than two merged together. Asserted by prefix
-      // rather than by naming the eight dead keys: a reintroduced legacy
-      // writer would not necessarily pick the same names.
+      // The #920 slice-9 cutover deleted `derivePalette`, so the column holds
+      // the accent roles and no other token map. Asserted by prefix rather
+      // than by naming the eight dead keys: a reintroduced writer would not
+      // necessarily pick the same names.
       const written = Object.keys(
         payload.config.theme_palette as Record<string, string>,
       );
       expect(written.length).toBeGreaterThan(0);
-      expect(written.every((key) => key.startsWith('--signet-'))).toBe(true);
+      expect(
+        written.every(
+          (key) =>
+            key.startsWith('--accent-') || key.startsWith('--signet-accent-'),
+        ),
+      ).toBe(true);
     });
 
     it('stamps the palette with the engine that wrote it (#1165)', async () => {
@@ -317,11 +330,11 @@ describe('ChapterOnboardingService', () => {
       // one of the pre-stamp rows it exists to recompute.
       const [, payload] = chapterService.create.mock.calls[0];
       expect(payload.config.theme_palette_engine_version).toBe(
-        SIGNET_ENGINE_VERSION,
+        CHAPTER_PALETTE_ENGINE_VERSION,
       );
     });
 
-    it('writes the Signet map even when the chapter picked no colors', async () => {
+    it('writes the accent map even when the chapter picked no colors', async () => {
       // `accent-engine.md` §3 defines the no-accent case as the house seed run
       // through the same pipeline, not as an absent palette — so the map is
       // written for every chapter, with no conditional half.
@@ -334,36 +347,37 @@ describe('ChapterOnboardingService', () => {
 
       const [, payload] = chapterService.create.mock.calls[0];
       expect(payload.config.theme_palette).toMatchObject({
+        '--accent-primary': '#C49A3A',
         '--signet-accent-primary': '#C49A3A',
       });
     });
 
     it('seeds the engine from the branding accent, not a third read path', async () => {
-      const { deriveSignetPalette } = jest.requireMock<{
-        deriveSignetPalette: jest.Mock;
+      const { deriveChapterPalette } = jest.requireMock<{
+        deriveChapterPalette: jest.Mock;
       }>('@repo/chapter-theme');
-      deriveSignetPalette.mockClear();
+      deriveChapterPalette.mockClear();
 
       await service.onboard('user-1', directoryDto);
 
       // #795: `chapters.accent_color` is a second source for this fact and can
       // disagree. Until that decision lands, no new read path.
-      expect(deriveSignetPalette).toHaveBeenCalledWith('#C9A56F');
+      expect(deriveChapterPalette).toHaveBeenCalledWith('#C9A56F');
     });
 
     it('logs a failed fill floor like the other two writers (#2541)', async () => {
       // Onboarding used to log only a substituted seed, so a broken lift wrote
       // a sub-3:1 fill for every new chapter and nothing recorded it.
-      const { deriveSignetPalette } = jest.requireMock<{
-        deriveSignetPalette: jest.Mock;
+      const { deriveChapterPalette } = jest.requireMock<{
+        deriveChapterPalette: jest.Mock;
       }>('@repo/chapter-theme');
-      deriveSignetPalette.mockReturnValueOnce({
-        palette: { '--signet-accent-primary': '#8B0000' },
+      deriveChapterPalette.mockReturnValueOnce({
+        palette: { '--accent-primary': '#8B0000' },
         resolvedSeed: '#8B0000',
         invalidSeed: false,
         fillChecks: [
           {
-            role: '--signet-accent-primary',
+            role: '--accent-primary',
             against: '--popover',
             ratio: 1.5,
             passes: false,
@@ -378,18 +392,18 @@ describe('ChapterOnboardingService', () => {
       await service.onboard('user-1', directoryDto);
 
       expect(warn).toHaveBeenCalledWith(
-        'Signet accent fill below 3:1 during onboarding: --signet-accent-primary on --popover = 1.50:1',
+        'Chapter accent fill below 3:1 during onboarding: --accent-primary on --popover = 1.50:1',
       );
     });
 
     it('logs a substituted seed with the accent it was given (#840)', async () => {
       // Nothing else records it: the chapter is onboarded in plausible house
       // gold, so without this line the wrong brand colour goes unnoticed.
-      const { deriveSignetPalette } = jest.requireMock<{
-        deriveSignetPalette: jest.Mock;
+      const { deriveChapterPalette } = jest.requireMock<{
+        deriveChapterPalette: jest.Mock;
       }>('@repo/chapter-theme');
-      deriveSignetPalette.mockReturnValueOnce({
-        palette: { '--signet-accent-primary': '#DDB844' },
+      deriveChapterPalette.mockReturnValueOnce({
+        palette: { '--accent-primary': '#DDB844' },
         resolvedSeed: '#DDB844',
         invalidSeed: true,
         fillChecks: [],
