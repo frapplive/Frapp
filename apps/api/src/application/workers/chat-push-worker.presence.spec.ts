@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { TaskMentionService } from '../services/task-mention.service';
+import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import * as Sentry from '@sentry/nestjs';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -86,6 +88,8 @@ describe('ChatPushWorkerService — presence channels and the fan-out span', () 
     const mod = await Test.createTestingModule({
       providers: [
         ChatPushWorkerService,
+        { provide: TaskMentionService, useValue: { remindFrom: jest.fn().mockResolvedValue([]) } },
+        { provide: CHAPTER_REPOSITORY, useValue: { findById: jest.fn().mockResolvedValue({ enabled_modules: null }) } },
         ...profilePhotoProviders(),
         ChannelCacheService,
         {

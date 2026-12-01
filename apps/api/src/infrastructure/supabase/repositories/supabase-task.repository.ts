@@ -246,6 +246,7 @@ export class SupabaseTaskRepository implements ITaskRepository {
     const { data, error } = await this.supabase.rpc('record_task_reminder', {
       p_chapter_id: input.chapter_id,
       p_task_id: input.task_id,
+      p_group_id: input.group_id,
       p_sender_id: input.sender_id,
       p_assignee_id: input.assignee_id,
       p_message_id: input.message_id,

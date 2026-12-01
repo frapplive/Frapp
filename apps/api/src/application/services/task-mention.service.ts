@@ -69,9 +69,14 @@ export type TaskReminderSkip =
   | 'blocked'
   | 'limited';
 
-/** What the pass did for one mentioned task. */
+/**
+ * What the pass did for one person a mentioned task would remind: the task's
+ * assignee, or each copy's member for a task for everyone. `user_id` is null
+ * only for a task the sender can't see, which reminds nobody.
+ */
 export interface TaskReminderOutcome {
   task_id: string;
+  user_id: string | null;
   reminded: boolean;
   skipped?: TaskReminderSkip;
 }
@@ -91,9 +96,12 @@ const isDone = (task: Pick<Task, 'status' | 'confirmed_at'>): boolean =>
  * when the sender may read the task too: a member can't ping someone about a
  * task they can't see by pasting its link.
  *
- * Provided by `ChatModule`, beside the send it follows, because `TaskModule`
- * already imports `ChatModule`: the rule is restated here over the same
- * `TaskAudienceService` read rather than reached through `TaskService`.
+ * The push worker runs {@link remindFrom} for each message it fans out
+ * (`ChatPushWorkerService`), before the chat push, so a member it reminds gets
+ * the reminder in place of that message's chat push (Winston, 2026-12-01: one
+ * push, not two). `ChatModule` provides it too, for the chip's read. The read
+ * rule is `mayReadTask`, shared with `TaskService`, which this can't reach:
+ * `TaskModule` imports `ChatModule`.
  */
 @Injectable()
 export class TaskMentionService {
@@ -200,15 +208,17 @@ export class TaskMentionService {
   }
 
   /**
-   * Remind the assignee of each task a just-sent message mentions, and count
-   * it (#6485). Never throws: the message has already committed, so a failure
-   * here is reported and costs only the reminder.
+   * Remind the assignee of each task a posted message mentions, and count it
+   * (#6485): for a task for everyone, every copy's member not yet done, each
+   * copy counting one. Never throws: the message has already committed, so a
+   * failure here is reported and costs only the reminder.
    *
    * No reminder, and no count, while the chapter has Tasks off, or when the
-   * sender can't read the task, is its
-   * assignee, the task is done or confirmed, the assignee can't read the
-   * channel or has blocked the sender, or the sender reminded about it within
-   * the hour ({@link TASK_REMINDER_WINDOW_SECONDS}). The chip still draws.
+   * sender can't read the task; and per person when they are the sender,
+   * their copy is done or confirmed, they can't read the channel or have
+   * blocked the sender, or the sender reminded about the task (or its group)
+   * from another message within the hour ({@link TASK_REMINDER_WINDOW_SECONDS}).
+   * The chip still draws.
    */
   async remindFrom(message: PostedMessage): Promise<TaskReminderOutcome[]> {
     // A chapter with Tasks off reminds nobody: its chips can't be read
@@ -238,69 +248,86 @@ export class TaskMentionService {
     const byId = new Map(found.map((task) => [task.id.toLowerCase(), task]));
     const senderMayRead = this.reader(chapterId, senderId);
     const outcomes: TaskReminderOutcome[] = [];
+    const groupsDone = new Set<string>();
     let senderName: Promise<string | null> | null = null;
 
     for (const id of ids) {
       const task = byId.get(id);
-      const skip = (skipped: TaskReminderSkip) =>
-        outcomes.push({ task_id: id, reminded: false, skipped });
       // A task that is gone or another chapter's reads as unseen: the sender
       // learns nothing about it either way.
       if (!task || !(await senderMayRead(task))) {
-        skip('unseen');
+        outcomes.push({ task_id: id, user_id: null, reminded: false, skipped: 'unseen' });
         continue;
       }
-      // A task up for grabs is an open posting, not a task, until claimed,
-      // so a mentioned task always has an assignee; kept for a row that
-      // somehow has none.
-      if (!task.assignee_id) {
-        skip('unassigned');
-        continue;
+      // A task for everyone reminds every copy's member not yet done (Winston,
+      // 2026-12-01), once per message however many of its copies it names.
+      let copies: Task[] = [task];
+      if (task.group_id) {
+        if (groupsDone.has(task.group_id)) continue;
+        groupsDone.add(task.group_id);
+        copies = await this.tasks.findGroupCopies(chapterId, [task.group_id]);
       }
-      if (task.assignee_id === senderId) {
-        skip('self');
-        continue;
-      }
-      if (isDone(task)) {
-        skip('done');
-        continue;
-      }
-      if (
-        !(await this.channelAccess.canRead(
-          message.channel_id,
+      for (const copy of copies) {
+        const skip = (skipped: TaskReminderSkip) =>
+          outcomes.push({
+            task_id: copy.id,
+            user_id: copy.assignee_id ?? null,
+            reminded: false,
+            skipped,
+          });
+        // A task up for grabs is an open posting, not a task, until claimed,
+        // so a mentioned task always has an assignee; kept for a row that
+        // somehow has none.
+        if (!copy.assignee_id) {
+          skip('unassigned');
+          continue;
+        }
+        if (copy.assignee_id === senderId) {
+          skip('self');
+          continue;
+        }
+        if (isDone(copy)) {
+          skip('done');
+          continue;
+        }
+        if (
+          !(await this.channelAccess.canRead(
+            message.channel_id,
+            chapterId,
+            copy.assignee_id,
+          ))
+        ) {
+          skip('cannot-read-channel');
+          continue;
+        }
+        const audience = await this.chatBlocks.filterOutBlockers(
           chapterId,
-          task.assignee_id,
-        ))
-      ) {
-        skip('cannot-read-channel');
-        continue;
+          senderId,
+          [copy.assignee_id],
+        );
+        if (audience.length === 0) {
+          skip('blocked');
+          continue;
+        }
+        const counted = await this.tasks.recordReminder({
+          chapter_id: chapterId,
+          task_id: copy.id,
+          group_id: copy.group_id ?? null,
+          sender_id: senderId,
+          assignee_id: copy.assignee_id,
+          message_id: message.id,
+          window_seconds: TASK_REMINDER_WINDOW_SECONDS,
+        });
+        if (!counted) {
+          skip('limited');
+          continue;
+        }
+        senderName ??= this.namesOf([senderId]).then(
+          (names) => names.get(senderId) ?? null,
+        );
+        await this.notify(message, copy, await senderName);
+        outcomes.push({ task_id: copy.id, user_id: copy.assignee_id, reminded: true });
       }
-      const audience = await this.chatBlocks.filterOutBlockers(
-        chapterId,
-        senderId,
-        [task.assignee_id],
-      );
-      if (audience.length === 0) {
-        skip('blocked');
-        continue;
-      }
-      const counted = await this.tasks.recordReminder({
-        chapter_id: chapterId,
-        task_id: task.id,
-        sender_id: senderId,
-        assignee_id: task.assignee_id,
-        message_id: message.id,
-        window_seconds: TASK_REMINDER_WINDOW_SECONDS,
-      });
-      if (!counted) {
-        skip('limited');
-        continue;
-      }
-      senderName ??= this.namesOf([senderId]).then(
-        (names) => names.get(senderId) ?? null,
-      );
-      await this.notify(message, task, await senderName);
-      outcomes.push({ task_id: id, reminded: true });
     }
     return outcomes;
   }

@@ -426,6 +426,7 @@ describe('SupabaseTaskRepository — tenant scope', () => {
       repo.recordReminder({
         chapter_id: CHAPTER_B,
         task_id: TASK_B,
+        group_id: null,
         sender_id: 'sender',
         assignee_id: 'assignee',
         message_id: 'message',

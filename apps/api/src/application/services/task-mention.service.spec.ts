@@ -61,6 +61,7 @@ function setup(
     canRead?: boolean;
     blocked?: boolean;
     counted?: boolean;
+    copies?: readonly Task[];
   } = {},
 ) {
   const tasks = {
@@ -68,6 +69,9 @@ function setup(
       (options.tasks ?? [task()]).filter((t) => ids.includes(t.id)),
     ),
     recordReminder: jest.fn(async () => options.counted ?? true),
+    findGroupCopies: jest.fn(async (_chapter: string, groupIds: string[]) =>
+      (options.copies ?? []).filter((t) => groupIds.includes(t.group_id ?? '')),
+    ),
   };
   const users = {
     findByIds: jest.fn(async (ids: string[]) =>
@@ -165,10 +169,13 @@ describe('TaskMentionService.remindFrom', () => {
   it('reminds the assignee once, counted, opening the message', async () => {
     const { service, tasks, notifications } = setup({ managers: [SENDER] });
     const outcomes = await service.remindFrom(message(body));
-    expect(outcomes).toEqual([{ task_id: TASK, reminded: true }]);
+    expect(outcomes).toEqual([
+      { task_id: TASK, user_id: ASSIGNEE, reminded: true },
+    ]);
     expect(tasks.recordReminder).toHaveBeenCalledWith({
       chapter_id: CHAPTER,
       task_id: TASK,
+      group_id: null,
       sender_id: SENDER,
       assignee_id: ASSIGNEE,
       message_id: 'message-1',
@@ -209,9 +216,76 @@ describe('TaskMentionService.remindFrom', () => {
   ] as const)('pings and counts nothing when %s', async (_why, opts, skipped) => {
     const { service, tasks, notifications } = setup(opts);
     const outcomes = await service.remindFrom(message(body));
-    expect(outcomes).toEqual([{ task_id: TASK, reminded: false, skipped }]);
+    expect(outcomes).toEqual([
+      expect.objectContaining({ task_id: TASK, reminded: false, skipped }),
+    ]);
     expect(notifications.notifyUser).not.toHaveBeenCalled();
     if (skipped !== 'limited') expect(tasks.recordReminder).not.toHaveBeenCalled();
+  });
+
+  describe('a task for everyone (Winston, 2026-12-01)', () => {
+    const GROUP = 'group-1';
+    const ALICE = 'alice-1';
+    const BOB = 'bob-1';
+    const CAROL = 'carol-1';
+    const copies = [
+      task({ id: TASK, group_id: GROUP, assignee_id: ALICE }),
+      task({ id: OTHER, group_id: GROUP, assignee_id: BOB }),
+      task({
+        id: '2b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f',
+        group_id: GROUP,
+        assignee_id: CAROL,
+        status: TaskStatus.COMPLETED,
+      }),
+      task({
+        id: '3b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f',
+        group_id: GROUP,
+        assignee_id: SENDER,
+      }),
+    ];
+
+    it('reminds every copy-holder not done, each copy counting, the limit per group', async () => {
+      const { service, tasks, notifications } = setup({
+        managers: [SENDER],
+        tasks: copies,
+        copies,
+      });
+      const outcomes = await service.remindFrom(message(body));
+      expect(outcomes).toEqual([
+        { task_id: TASK, user_id: ALICE, reminded: true },
+        { task_id: OTHER, user_id: BOB, reminded: true },
+        expect.objectContaining({ user_id: CAROL, reminded: false, skipped: 'done' }),
+        expect.objectContaining({ user_id: SENDER, reminded: false, skipped: 'self' }),
+      ]);
+      expect(notifications.notifyUser).toHaveBeenCalledTimes(2);
+      expect(tasks.recordReminder).toHaveBeenCalledWith(
+        expect.objectContaining({ task_id: OTHER, group_id: GROUP, assignee_id: BOB }),
+      );
+    });
+
+    it('reminds a group once when a message names two of its copies', async () => {
+      const { service, notifications } = setup({
+        managers: [SENDER],
+        tasks: copies,
+        copies,
+      });
+      await service.remindFrom(
+        message(`${taskMentionToken(TASK)} and ${taskMentionToken(OTHER)}`),
+      );
+      expect(notifications.notifyUser).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the no-ping rules per person', async () => {
+      const { service, notifications } = setup({
+        managers: [SENDER],
+        tasks: copies,
+        copies,
+        blocked: true,
+      });
+      const outcomes = await service.remindFrom(message(body));
+      expect(outcomes.filter((o) => o.reminded)).toEqual([]);
+      expect(notifications.notifyUser).not.toHaveBeenCalled();
+    });
   });
 
   it('reminds nobody while the chapter has Tasks off', async () => {

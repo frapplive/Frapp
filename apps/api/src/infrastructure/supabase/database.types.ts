@@ -1462,6 +1462,7 @@ export interface Database {
         Args: {
           p_chapter_id: string;
           p_task_id: string;
+          p_group_id: string | null;
           p_sender_id: string;
           p_assignee_id: string;
           p_message_id: string;

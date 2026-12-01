@@ -4,12 +4,14 @@
 -- WHAT CHANGES
 --
 -- `task_reminders`, one row per counted reminder: a member mentioned a task in
--- a chat message, and its assignee was pinged. Who sent it, the message it was
+-- a chat message, and its assignee was pinged (for a task for everyone, each
+-- open copy's member, one row each). Who sent it, the message it was
 -- in, who was reminded and when. The API writes it, through
 -- `record_task_reminder`, only after its own checks (the sender can see the
 -- task, it is open, the assignee isn't the sender and can read the channel);
 -- the function owns the one rule a check-then-insert would race: at most one
--- counted reminder per task per sender per hour.
+-- counted reminder per task (per group, for a task for everyone) per sender
+-- per hour.
 --
 -- `tasks.reminder_count`, the number of those rows, kept by a trigger so every
 -- read of a task carries it without a join. Additive only: one row per
@@ -32,6 +34,8 @@ create table if not exists public.task_reminders (
   sender_id uuid references public.users(id) on delete set null,
   assignee_id uuid references public.users(id) on delete set null,
   message_id uuid references public.chat_messages(id) on delete set null,
+  -- A copy of a task for everyone: the limit is per sender per group.
+  group_id uuid references public.task_groups(id) on delete set null,
   created_at timestamptz not null default now(),
   -- A retried send is the same message: it can't count a second time.
   constraint task_reminders_task_message_key unique (task_id, message_id)
@@ -39,9 +43,13 @@ create table if not exists public.task_reminders (
 
 alter table public.task_reminders enable row level security;
 
--- The hourly limit's read: this task's reminders from this sender, newest first.
+-- The hourly limit's reads: this task's, or this group's, reminders from
+-- this sender, newest first.
 create index if not exists idx_task_reminders_task_sender
   on public.task_reminders (task_id, sender_id, created_at desc);
+create index if not exists idx_task_reminders_group_sender
+  on public.task_reminders (group_id, sender_id, created_at desc)
+  where group_id is not null;
 create index if not exists idx_task_reminders_chapter
   on public.task_reminders (chapter_id);
 create index if not exists idx_task_reminders_sender
@@ -113,12 +121,16 @@ create trigger tasks_mark_google_calendar_due_on_update
   execute function public.google_calendar_mark_chapter_due();
 
 -- Record one reminder, or answer false when it isn't counted: the sender
--- reminded about this task within `p_window` already, or this message
--- already counted. The advisory lock serializes one sender's sends about one
--- task, so two at once can't both pass the window check.
+-- reminded about this task (or, for a copy of a task for everyone, any copy of
+-- its group) within the window from another message already, or this message
+-- already counted for this task. One message reminds every open copy of a
+-- group, so its own rows never hold it back. The advisory lock serializes one
+-- sender's sends about one task or group, so two at once can't both pass the
+-- window check.
 create or replace function public.record_task_reminder(
   p_chapter_id uuid,
   p_task_id uuid,
+  p_group_id uuid,
   p_sender_id uuid,
   p_assignee_id uuid,
   p_message_id uuid,
@@ -133,21 +145,28 @@ declare
   inserted integer;
 begin
   perform pg_advisory_xact_lock(
-    hashtextextended('task_reminder:' || p_task_id::text || ':' || p_sender_id::text, 0)
+    hashtextextended(
+      'task_reminder:' || coalesce(p_group_id, p_task_id)::text || ':' || p_sender_id::text,
+      0
+    )
   );
   if exists (
     select 1
       from public.task_reminders
-     where task_id = p_task_id
-       and sender_id = p_sender_id
+     where sender_id = p_sender_id
+       and (
+         task_id = p_task_id
+         or (p_group_id is not null and group_id = p_group_id)
+       )
+       and message_id is distinct from p_message_id
        and created_at > now() - make_interval(secs => p_window_seconds)
   ) then
     return false;
   end if;
   insert into public.task_reminders
-    (chapter_id, task_id, sender_id, assignee_id, message_id)
+    (chapter_id, task_id, group_id, sender_id, assignee_id, message_id)
   values
-    (p_chapter_id, p_task_id, p_sender_id, p_assignee_id, p_message_id)
+    (p_chapter_id, p_task_id, p_group_id, p_sender_id, p_assignee_id, p_message_id)
   on conflict on constraint task_reminders_task_message_key do nothing;
   get diagnostics inserted = row_count;
   return inserted > 0;
@@ -156,18 +175,18 @@ $$;
 
 -- Service role only. The roles are absent in bare Postgres (PGlite in CI),
 -- so each is guarded.
-revoke execute on function public.record_task_reminder(uuid, uuid, uuid, uuid, uuid, integer) from public;
+revoke execute on function public.record_task_reminder(uuid, uuid, uuid, uuid, uuid, uuid, integer) from public;
 
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke execute on function public.record_task_reminder(uuid, uuid, uuid, uuid, uuid, integer) from anon;
+    revoke execute on function public.record_task_reminder(uuid, uuid, uuid, uuid, uuid, uuid, integer) from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    revoke execute on function public.record_task_reminder(uuid, uuid, uuid, uuid, uuid, integer) from authenticated;
+    revoke execute on function public.record_task_reminder(uuid, uuid, uuid, uuid, uuid, uuid, integer) from authenticated;
   end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
-    grant execute on function public.record_task_reminder(uuid, uuid, uuid, uuid, uuid, integer) to service_role;
+    grant execute on function public.record_task_reminder(uuid, uuid, uuid, uuid, uuid, uuid, integer) to service_role;
   end if;
 end
 $$;

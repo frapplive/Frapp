@@ -26,7 +26,6 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
 import type { ChatChannel, ChatMessage } from '#domain/entities/chat.entity';
 import { memberFixture } from './entity-fixtures';
 import { ChatService } from '../../src/application/services/chat.service';
-import { TaskMentionService } from '../../src/application/services/task-mention.service';
 import { CHAT_THREAD_REPOSITORY } from '#domain/repositories/chat-thread.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import { ChatMentionService } from '../../src/application/services/chat-mention.service';
@@ -306,9 +305,6 @@ export async function createChatServiceFixture() {
     findDisplayIdentitiesByIds: jest.fn().mockResolvedValue([]),
   };
 
-  // A task mention's reminder (#6485): nothing mentioned by default.
-  const mockTaskMentions = { remindFrom: jest.fn().mockResolvedValue([]) };
-
   // Defaults: caller is a member of the chapter, channel resolves, no special
   // permissions. Individual tests override to exercise denial paths.
   mockChannelRepo.findById.mockResolvedValue(baseChannel);
@@ -377,7 +373,6 @@ export async function createChatServiceFixture() {
       },
       { provide: CHAT_THREAD_REPOSITORY, useValue: mockThreadRepo },
       { provide: USER_REPOSITORY, useValue: mockUserRepo },
-      { provide: TaskMentionService, useValue: mockTaskMentions },
     ],
   }).compile();
 
@@ -409,7 +404,6 @@ export async function createChatServiceFixture() {
     mockScheduledRepo,
     mockThreadRepo,
     mockUserRepo,
-    mockTaskMentions,
   };
 }
 

@@ -1,4 +1,6 @@
 import { Test } from '@nestjs/testing';
+import { TaskMentionService } from '../services/task-mention.service';
+import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import * as Sentry from '@sentry/nestjs';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -60,6 +62,8 @@ describe('ChatPushWorkerService', () => {
   let claim: jest.Mock;
   let purgeBefore: jest.Mock;
   let findPushRouting: jest.Mock;
+  // Task reminders a message carries (#6485): nobody reminded by default.
+  const taskMentionsStub = { remindFrom: jest.fn() };
 
   /** Display names the sender lookup answers with; anyone else has none. */
   const NAMES: Record<string, string> = {
@@ -88,6 +92,7 @@ describe('ChatPushWorkerService', () => {
 
   beforeEach(async () => {
     notifyUser = jest.fn().mockResolvedValue(undefined);
+    taskMentionsStub.remindFrom.mockReset().mockResolvedValue([]);
     findDisplayIdentitiesByIds = jest.fn(async (ids: string[]) =>
       ids
         .filter((id) => NAMES[id])
@@ -149,6 +154,8 @@ describe('ChatPushWorkerService', () => {
     const mod = await Test.createTestingModule({
       providers: [
         ChatPushWorkerService,
+        { provide: TaskMentionService, useValue: taskMentionsStub },
+        { provide: CHAPTER_REPOSITORY, useValue: { findById: jest.fn().mockResolvedValue({ enabled_modules: null }) } },
         ...profilePhotoProviders(),
         { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
         { provide: USER_REPOSITORY, useValue: { findDisplayIdentitiesByIds } },
@@ -392,6 +399,55 @@ describe('ChatPushWorkerService', () => {
       ).resolves.toBeUndefined();
 
       expect(notifyUser).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('task reminders (#6485)', () => {
+    const TOKEN =
+      'https://app.frapp.live/activity?task=0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f';
+    const send = (content: string) =>
+      service.handleMessage({
+        id: 'm-task',
+        channel_id: ANNOUNCEMENT_CHANNEL.id,
+        sender_id: 'sender',
+        content,
+        kind: 'text',
+        mentions: [],
+        created_at: '',
+      });
+
+    it('pushes a reminded assignee the reminder only, never the chat push too', async () => {
+      service.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
+      setMembers(['sender', 'a', 'b']);
+      taskMentionsStub.remindFrom.mockResolvedValue([
+        { task_id: 't', user_id: 'a', reminded: true },
+      ]);
+      await send(`can you ${TOKEN}`);
+      expect(taskMentionsStub.remindFrom).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'm-task',
+          sender_id: 'sender',
+          enabled_modules: null,
+        }),
+      );
+      expect(notifyUser.mock.calls.map(([to]) => to)).toEqual(['b']);
+    });
+
+    it('still pushes the chat push to an assignee whose reminder did not count', async () => {
+      service.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
+      setMembers(['sender', 'a', 'b']);
+      taskMentionsStub.remindFrom.mockResolvedValue([
+        { task_id: 't', user_id: 'a', reminded: false, skipped: 'limited' },
+      ]);
+      await send(`again ${TOKEN}`);
+      expect(notifyUser.mock.calls.map(([to]) => to).sort()).toEqual(['a', 'b']);
+    });
+
+    it('runs no reminder pass for a message with no task in it', async () => {
+      service.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
+      setMembers(['sender', 'a']);
+      await send('see you at 8 +1');
+      expect(taskMentionsStub.remindFrom).not.toHaveBeenCalled();
     });
   });
 
@@ -2424,6 +2480,8 @@ describe('ChatPushWorkerService', () => {
       const mod = await Test.createTestingModule({
         providers: [
           ChatPushWorkerService,
+          { provide: TaskMentionService, useValue: taskMentionsStub },
+          { provide: CHAPTER_REPOSITORY, useValue: { findById: jest.fn().mockResolvedValue({ enabled_modules: null }) } },
           ...profilePhotoProviders(),
           { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
           {

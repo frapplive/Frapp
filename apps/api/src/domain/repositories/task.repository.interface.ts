@@ -67,6 +67,8 @@ export interface TaskListQuery extends TaskListFilter {
 export interface TaskReminderInput {
   chapter_id: string;
   task_id: string;
+  /** A copy of a task for everyone: the limit is then per sender per group. */
+  group_id: string | null;
   sender_id: string;
   assignee_id: string;
   message_id: string;

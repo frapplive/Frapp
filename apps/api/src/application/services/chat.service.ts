@@ -101,7 +101,6 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 import { chatPushPreview } from './chat-push-preview';
 import type { MessageGif } from './gif.service';
 import { NotificationService } from './notification.service';
-import { TaskMentionService } from './task-mention.service';
 
 const MAX_PINNED_MESSAGES = 50;
 // `required_permissions` and `is_read_only` were how a page from before #3722
@@ -445,8 +444,6 @@ export class ChatService {
     // A forward's copy names the original's author as they were then (#4864).
     @Inject(USER_REPOSITORY)
     private readonly users: IUserRepository,
-    // A task mentioned in a sent message reminds its assignee (#6485).
-    private readonly taskMentions: TaskMentionService,
   ) {}
 
   // ── Channels ─────────────────────────────────────────────────────────
@@ -1463,22 +1460,6 @@ export class ChatService {
             error,
           }),
         );
-    }
-
-    // A task mentioned in a member's own text reminds its assignee and counts
-    // (#6485, `spec/behavior/tasks.md` § Reminders from chat). After the
-    // commit and never on the duplicate path above, so a retried send can't
-    // remind twice; never for a server post or a card. It never throws.
-    if (input.system_originated !== true && kind === 'text') {
-      await this.taskMentions.remindFrom({
-        id: message.id,
-        chapter_id: input.chapter_id,
-        channel_id: input.channel_id,
-        sender_id: input.sender_id,
-        content: input.content,
-        thread_root_id: threadRootId,
-        enabled_modules: input.enabled_modules ?? null,
-      });
     }
 
     // No push is sent from here. The push worker handles every

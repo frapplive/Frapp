@@ -30,6 +30,7 @@ describeIntegration('Task reminders against live PostgREST', () => {
     repo.recordReminder({
       chapter_id: chapterId,
       task_id: taskId,
+      group_id: null,
       sender_id: from,
       assignee_id: assignee,
       message_id: message,
@@ -133,5 +134,58 @@ describeIntegration('Task reminders against live PostgREST', () => {
     // Past the window it counts again.
     expect(await remind(sender, messages[3]!, 0)).toBe(true);
     expect(await count()).toBe(3);
+  });
+
+  it('holds the limit per sender per group, while one message reminds every copy', async () => {
+    const groupId = randomUUID();
+    const copies = [randomUUID(), randomUUID()];
+    assertOk(
+      'task_groups',
+      (
+        await supabase.from('task_groups').insert({
+          id: groupId,
+          chapter_id: chapterId,
+          created_by: sender,
+          audience: 'everyone',
+        } as never)
+      ).error,
+    );
+    assertOk(
+      'group copies',
+      (
+        await supabase.from('tasks').insert(
+          copies.map((id, i) => ({
+            id,
+            chapter_id: chapterId,
+            title: 'Clean the kitchen',
+            assignee_id: i === 0 ? assignee : otherSender,
+            created_by: sender,
+            due_date: '2999-01-01',
+            group_id: groupId,
+          })) as never,
+        )
+      ).error,
+    );
+    const remindCopy = (copy: string, message: string) =>
+      repo.recordReminder({
+        chapter_id: chapterId,
+        task_id: copy,
+        group_id: groupId,
+        sender_id: sender,
+        assignee_id: assignee,
+        message_id: message,
+        window_seconds: 3600,
+      });
+    try {
+      // One message reminds both copies.
+      expect(await remindCopy(copies[0]!, messages[0]!)).toBe(true);
+      expect(await remindCopy(copies[1]!, messages[0]!)).toBe(true);
+      // Another message inside the hour reminds neither copy.
+      expect(await remindCopy(copies[1]!, messages[1]!)).toBe(false);
+    } finally {
+      await supabase.from('task_reminders').delete().in('task_id', copies);
+      await supabase.from('tasks').delete().in('id', copies);
+      await supabase.from('task_groups').delete().eq('id', groupId);
+    }
   });
 });

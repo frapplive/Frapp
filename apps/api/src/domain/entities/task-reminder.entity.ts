@@ -10,5 +10,7 @@ export interface TaskReminder {
   sender_id: string | null;
   assignee_id: string | null;
   message_id: string | null;
+  /** Set on a copy of a task for everyone: the limit is per sender per group. */
+  group_id: string | null;
   created_at: string;
 }
