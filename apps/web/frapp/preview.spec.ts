@@ -10,8 +10,10 @@ import {
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation/web-addresses";
 import {
+  CURRENT_APP_PARAM,
   LEGACY_ADDRESS_PARAMS,
   NEW_FRAPP_COOKIE,
+  currentAppAddress,
   newFrappRedirects,
   newFrappRewrites,
   realPathFor,
@@ -28,15 +30,19 @@ describe("new Frapp preview routing", () => {
       {
         source: "/messages",
         has: [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }],
-        missing: ["channel", "thread", "message", "new"].map((key) => ({
-          type: "query",
-          key,
-        })),
+        missing: [
+          CURRENT_APP_PARAM,
+          "channel",
+          "thread",
+          "message",
+          "new",
+        ].map((key) => ({ type: "query", key })),
         destination: "/x/messages",
       },
       {
         source: "/messages/:path+",
         has: [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }],
+        missing: [{ type: "query", key: CURRENT_APP_PARAM }],
         destination: "/x/messages/:path+",
       },
     ]);
@@ -67,6 +73,26 @@ describe("new Frapp preview routing", () => {
     ])("with the cookie on, %s stays on today's page", (address) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBeNull();
     });
+
+    // The gate's way out when it can't clear the cookie (`preview-gate.tsx`):
+    // if a rewrite took this address too, the gate would be sent back to
+    // itself.
+    it.each([
+      ["/messages", ""],
+      ["/messages", "?channel=x"],
+      ["/messages/a", ""],
+      ["/messages/a/b", "?page=2"],
+    ])(
+      "with the cookie on, %s%s marked for today's app stays there",
+      (pathname, search) => {
+        const address = currentAppAddress(pathname, search);
+        expect(new URL(address, "http://frapp.test").pathname).toBe(pathname);
+        for (const [key, value] of new URLSearchParams(search)) {
+          expect(new URL(address, "http://frapp.test").searchParams.get(key)).toBe(value);
+        }
+        expect(servedFrom(newFrappRewrites(), address, ON)).toBeNull();
+      },
+    );
 
     it.each(["/messages", "/messages/a", "/messages?channel=x"])(
       "without the cookie, %s stays on today's page",
