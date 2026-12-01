@@ -191,8 +191,8 @@ export function buildWhoDirectory(input: {
   viewerUserId: string | null | undefined;
   /**
    * Keep alumni among the people. Off for a task, which an alumnus never
-   * gets; on for New message (#6190), since alumni may post in direct
-   * conversations (`spec/behavior/alumni.md`).
+   * gets; on for New message (#6190), since alumni take part in direct
+   * conversations like anyone (`spec/behavior/alumni.md`).
    */
   alumni?: boolean;
 }): WhoDirectory {

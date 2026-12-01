@@ -1,5 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { desktopReleaseObject } from '#domain/constants/desktop-updates';
+import {
+  DESKTOP_PLATFORMS,
+  desktopInstallerInFeed,
+  desktopLatestFeed,
+  desktopReleaseObject,
+  type DesktopPlatform,
+} from '#domain/constants/desktop-updates';
 import {
   DESKTOP_RELEASE_STORE,
   type IDesktopReleaseStore,
@@ -15,6 +21,13 @@ export const PUBLISHED_FRESH_MS = 60 * 1000;
  * read of the bucket per window however many are asked for.
  */
 export const PUBLISHED_RECHECK_MS = 10 * 1000;
+
+/** How long the answer to "what is the newest installer" is kept. */
+export const DOWNLOADS_FRESH_MS = 60 * 1000;
+
+/** The installer everyone gets on a platform, or null when none is out. */
+export type DesktopDownload = { version: string; file: string } | null;
+export type DesktopDownloads = Record<DesktopPlatform, DesktopDownload>;
 
 /**
  * Where the desktop app downloads a release file from (#4843): a
@@ -32,6 +45,10 @@ export class DesktopUpdateService {
   >();
   private published: { names: Set<string>; readAt: number } | null = null;
   private listing: Promise<Set<string>> | null = null;
+  private downloadsRead: {
+    at: number;
+    value: Promise<DesktopDownloads>;
+  } | null = null;
 
   constructor(
     @Inject(DESKTOP_RELEASE_STORE)
@@ -67,6 +84,50 @@ export class DesktopUpdateService {
       if (this.links.get(object) === pending) this.links.delete(object);
       throw error;
     }
+  }
+
+  /**
+   * The newest installer per platform: what the `latest` feed names, when
+   * the bucket holds both the feed and the file. A version still on `beta`
+   * only is not offered. Kept for a minute, so the web app's banner and a
+   * shared download link cost one read of each feed a minute between them.
+   * Throws `DesktopReleaseStoreError` when the store can't answer; a failed
+   * read is not kept.
+   */
+  downloads(now = Date.now()): Promise<DesktopDownloads> {
+    const kept = this.downloadsRead;
+    if (kept && now - kept.at < DOWNLOADS_FRESH_MS) return kept.value;
+    const value = this.readDownloads(now);
+    const read = { at: now, value };
+    this.downloadsRead = read;
+    value.catch(() => {
+      if (this.downloadsRead === read) this.downloadsRead = null;
+    });
+    return value;
+  }
+
+  private async readDownloads(now: number): Promise<DesktopDownloads> {
+    const entries = await Promise.all(
+      DESKTOP_PLATFORMS.map(async (platform) => {
+        return [platform, await this.readDownload(platform, now)] as const;
+      }),
+    );
+    return Object.fromEntries(entries) as DesktopDownloads;
+  }
+
+  private async readDownload(
+    platform: DesktopPlatform,
+    now: number,
+  ): Promise<DesktopDownload> {
+    const feed = desktopReleaseObject(desktopLatestFeed(platform));
+    if (!feed || !(await this.isPublished(feed, now))) return null;
+    const text = await this.store.readText(feed);
+    if (text === null) return null;
+    const installer = desktopInstallerInFeed(text, platform);
+    if (!installer) return null;
+    const object = desktopReleaseObject(installer.file);
+    if (!object || !(await this.isPublished(object, now))) return null;
+    return installer;
   }
 
   private async isPublished(object: string, now: number): Promise<boolean> {

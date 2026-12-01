@@ -10,6 +10,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   CHAPTER_PROFILE_PERMISSIONS,
   CHAT_REPORT_QUEUE_PERMISSIONS,
+  CREATE_CHANNEL_PERMISSIONS,
 } from "@repo/validation";
 import { CHAT_REPORTS_NOTIFICATION_SCREEN } from "@repo/hooks";
 import { cardFilledContainers } from "@/tests/card-surfaces";
@@ -184,7 +185,8 @@ const CHANNELS_STALE =
 beforeEach(() => {
   vi.clearAllMocks();
   mockOffline.value = false;
-  permissions.current = [];
+  // An officer who can make channels; a test narrows it where it matters.
+  permissions.current = [...CREATE_CHANNEL_PERMISSIONS];
   reads.channels = settled(CHANNELS);
   reads.categories = settled(CATEGORIES);
   reads.accessOptions = settled(ACCESS_OPTIONS);
@@ -225,6 +227,16 @@ describe("ChatAdminPage — on the page surface (#2500, #6031)", () => {
       expect(el.tagName).toBe("UL");
     }
     expect(screen.queryByText(/Create, edit, and delete channels/)).toBeNull();
+  });
+
+  it("offers no New channel to a role with channels:manage but not channels:create (#5849)", () => {
+    permissions.current = ["channels:manage"];
+    render(<ChatAdminPage />);
+
+    expect(
+      within(channelsRegion()).queryByRole("button", { name: "New channel" }),
+    ).toBeNull();
+    expect(toggle("Chapter")).toBeInTheDocument();
   });
 
   it("draws no channel editor, pins or report queue of its own", () => {

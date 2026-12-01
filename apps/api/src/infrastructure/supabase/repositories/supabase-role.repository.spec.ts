@@ -159,6 +159,52 @@ describe('SupabaseRoleRepository — tenant scope', () => {
     });
   });
 
+  // #4596: the reorder runs in the `reorder_roles` RPC, which checks the
+  // list the API read under its lock; a refusal there is a stale list (409).
+  it('reorder passes the writes and the list as read to reorder_roles', async () => {
+    harness = createTenantHarness({
+      tables: seed(),
+      rpc: { reorder_roles: { data: [{ id: ROLE_B, display_order: 2 }] } },
+    });
+    repo = new SupabaseRoleRepository(harness.client);
+
+    const written = await repo.reorder(
+      CHAPTER_B,
+      [{ id: ROLE_B, display_order: 2 }],
+      [
+        {
+          id: ROLE_B,
+          display_order: 1,
+          tier_id: null,
+          self_assignable: false,
+        },
+      ],
+    );
+
+    expect(written).toEqual([{ id: ROLE_B, display_order: 2 }]);
+    expect(harness.rpcCalls[0].args).toEqual({
+      p_chapter_id: CHAPTER_B,
+      p_ids: [ROLE_B],
+      p_orders: [2],
+      p_list_ids: [ROLE_B],
+      p_list_orders: [1],
+      p_list_tier_ids: [null],
+      p_list_self_assignable: [false],
+    });
+  });
+
+  it('reorder answers stale when reorder_roles refuses the list', async () => {
+    harness = createTenantHarness({
+      tables: seed(),
+      rpc: {
+        reorder_roles: { error: { code: '23514', message: 'refused' } },
+      },
+    });
+    repo = new SupabaseRoleRepository(harness.client);
+
+    await expect(repo.reorder(CHAPTER_A, [], [])).resolves.toBe('stale');
+  });
+
   it('delete answers null when the chapter has no such role', async () => {
     harness = createTenantHarness({
       tables: seed(),

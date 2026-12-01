@@ -593,6 +593,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/roles/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder the roles in one list
+         * @description One list's roles (a tier's, the roles outside the tiers, or the roles members pick themselves) in their new order, with the order the caller planned from, saved in one transaction (#4596). Every role whose place changes must rank below the caller's own. 400 when the ids aren't one list or name the Everyone role; 409 when the list no longer reads as `previous_role_ids` (another officer moved, added or removed a role in it). Order breaks ties within a tier, so it can change a member's title and name color and who may claim a vacant presidency.
+         */
+        put: operations["RbacController_reorder_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/roles/{id}": {
         parameters: {
             query?: never;
@@ -1820,6 +1840,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/channels/{id}/messages/link-preview-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed URLs for link preview images on several messages, keyed by message id */
+        get: operations["ChatController_listLinkPreviewImages_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/channels/{id}/messages/{messageId}/attachments": {
         parameters: {
             query?: never;
@@ -1954,6 +1991,23 @@ export interface paths {
         post?: never;
         /** Remove a message's flag (its sender, whoever added it, or channels:manage) */
         delete: operations["ChatController_clearMessageFlag_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/messages/{messageId}/link-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a message's link preview card (its sender only) */
+        delete: operations["ChatController_removeLinkPreview_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4727,7 +4781,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's own chat timeout in this chapter: until when they can't post or react in channels, or nulls */
+        /** The caller's own chat moderation in this chapter: until when they can't post or react in channels (or nulls), and the channels they're muted in */
         get: operations["ChatTimeoutController_mine_v1"];
         put?: never;
         post?: never;
@@ -4750,6 +4804,42 @@ export interface paths {
         post?: never;
         /** Lift a member's chat timeout early. Under the same rank rule as setting one. */
         delete: operations["ChatTimeoutController_lift_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{id}/chat-mutes/everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mute a member in every channel of the chapter until unmuted (#6334): they can't post, reply or react in any channel; DMs are untouched. Only a member ranked below you, never the President. */
+        put: operations["ChatTimeoutController_muteEverywhere_v1"];
+        post?: never;
+        /** Lift a member's every-channel mute. Under the same rank rule as muting. */
+        delete: operations["ChatTimeoutController_unmuteEverywhere_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{id}/chat-mutes/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mute a member in one channel until unmuted (#6334): they can't post, reply or react there. Only a member ranked below you, never the President, in a channel you can read. */
+        put: operations["ChatTimeoutController_mute_v1"];
+        post?: never;
+        /** Unmute a member in one channel. Under the same rank rule as muting. */
+        delete: operations["ChatTimeoutController_unmute_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5898,6 +5988,40 @@ export interface paths {
         };
         /** A desktop release file or update feed: redirects to a time-limited download link */
         get: operations["DesktopUpdateController_file_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/desktop/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest desktop installer for each kind of computer */
+        get: operations["DesktopDownloadController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/desktop/downloads/{platform}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest desktop installer for a platform: redirects to a time-limited download link */
+        get: operations["DesktopDownloadController_download_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9130,6 +9254,12 @@ export interface components {
             /** @description Create the role already marked for members to join and leave themselves (#4958, #5736). It must be safe to pick, as `PATCH` checks: outside the tiers (`tier_id` null or absent) and holding no permission beyond `channels:read:<slug>` (400 `role.self_assignable_tiered` or `role.self_assignable_permissions`). Defaults to false. */
             self_assignable?: boolean;
         };
+        ReorderRolesDto: {
+            /** @description Every role in one list (a tier's roles, the roles outside the tiers, or the roles members pick themselves), in its new order, first at the top. Not the Everyone role. */
+            role_ids: string[];
+            /** @description The same roles in the order the caller planned the move from. 409 when the list no longer reads this way (another officer moved, added or removed a role in it since). */
+            previous_role_ids: string[];
+        };
         UpdateRoleDto: {
             /** @description Must contain something besides whitespace. */
             name?: string;
@@ -9215,6 +9345,15 @@ export interface components {
             visibility: "self" | "chapter" | "exec" | "president";
             value: string | null;
         };
+        ChatMuteEntryDto: {
+            /**
+             * Format: uuid
+             * @description The muted channel, or null for every channel.
+             */
+            channel_id: string | null;
+            /** @description The reason the officer gave, shown to the member and to officers who can mute. */
+            reason: string | null;
+        };
         MemberProfileDto: {
             id: string;
             user_id: string;
@@ -9266,6 +9405,10 @@ export interface components {
             chat_timeout_until?: string | null;
             /** @description The reason the officer gave, under the same rule. */
             chat_timeout_reason?: string | null;
+            /** @description Whether the requesting viewer may mute or unmute this member in a channel (PUT/DELETE /v1/members/{id}/chat-mutes/{channelId}): they hold members:mute, it is not their own profile, the member is not the President, and the member ranks below them. Present only on single-member reads. */
+            viewer_can_mute?: boolean;
+            /** @description The member's mutes, each a channel id or null for every channel. Set only for the member themselves and for a viewer who can mute, and only for channels that viewer reads; empty otherwise. */
+            chat_mutes?: components["schemas"]["ChatMuteEntryDto"][];
         };
         MemberRosterEntryDto: {
             /** @description users.id — the id chat carries as sender_id */
@@ -10437,6 +10580,18 @@ export interface components {
             /** @description Set by a read that masks: true when the viewer blocked this replier, with `content` withheld (empty) and `kind` null; false when cleared. Absent on the Realtime echo, which carries the preview raw: a client applies its own list. */
             sender_blocked?: boolean;
         };
+        ChatLinkPreviewDto: {
+            /** @description The link the card is for. */
+            url: string;
+            /** @description The page’s title, at most 200 characters. */
+            title: string;
+            /** @description The site’s own name (`og:site_name`); a client shows the host without it. */
+            site_name: string | null;
+            /** @description The page’s description, at most 300 characters. */
+            description: string | null;
+            /** @description The page’s image is held; its signed URL is `GET /v1/channels/{id}/messages/link-preview-images`. */
+            has_image: boolean;
+        };
         ChatMessageDto: {
             /** Format: uuid */
             id: string;
@@ -10497,6 +10652,8 @@ export interface components {
             thread_last_reply?: components["schemas"]["ChatThreadLastReplyDto"] | null;
             /** @description Set when this message is a forward (#4864): a copy of the original, built by the server. `content` is then the forwarder’s comment, and may be empty. Null on every other row, on a deleted forward, and on a masked row. A read that masks withholds the copy when the viewer blocked the original’s author (`sender_blocked: true` inside it). */
             forwarded_from?: components["schemas"]["ForwardedMessageDto"] | null;
+            /** @description The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain. */
+            link_preview?: components["schemas"]["ChatLinkPreviewDto"] | null;
             created_at: string;
             /** @description Whether the server masked this row against the caller’s block list. Present on **every** row, not only the masked ones: an absent-means-false flag cannot distinguish “this server does not mask” from “this message is fine”. Not sufficient on its own — rows arriving over the Realtime `postgres_changes` echo carry no viewer, so a client must also apply the list from `GET /v1/chat/blocks`. */
             sender_blocked: boolean;
@@ -10629,6 +10786,8 @@ export interface components {
             thread_last_reply?: components["schemas"]["ChatThreadLastReplyDto"] | null;
             /** @description Set when this message is a forward (#4864): a copy of the original, built by the server. `content` is then the forwarder’s comment, and may be empty. Null on every other row, on a deleted forward, and on a masked row. A read that masks withholds the copy when the viewer blocked the original’s author (`sender_blocked: true` inside it). */
             forwarded_from?: components["schemas"]["ForwardedMessageDto"] | null;
+            /** @description The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain. */
+            link_preview?: components["schemas"]["ChatLinkPreviewDto"] | null;
             created_at: string;
             /** @description Whether the server masked this row against the caller’s block list. Present on **every** row, not only the masked ones: an absent-means-false flag cannot distinguish “this server does not mask” from “this message is fine”. Not sufficient on its own — rows arriving over the Realtime `postgres_changes` echo carry no viewer, so a client must also apply the list from `GET /v1/chat/blocks`. */
             sender_blocked: boolean;
@@ -13292,13 +13451,15 @@ export interface components {
             /** @description Photos posted in a channel the whole chapter can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped. */
             chat_attachment_ids?: string[];
         };
-        ChatTimeoutStateDto: {
+        MyChatModerationDto: {
             /**
              * Format: date-time
              * @description Until when the caller can't post or react in the chapter's channels; null when they can.
              */
             until: string | null;
             reason: string | null;
+            /** @description The caller's mutes: each a channel, or null for every channel, they can't post, reply or react in until an officer unmutes them. Empty when none. */
+            mutes: components["schemas"]["ChatMuteEntryDto"][];
         };
         SetChatTimeoutDto: {
             /**
@@ -13318,6 +13479,22 @@ export interface components {
             reason: string | null;
             /** Format: uuid */
             member_id: string;
+        };
+        SetChatMuteDto: {
+            /** @description Shown to the member and to officers who can mute. Optional. */
+            reason?: string | null;
+        };
+        MemberChatMuteDto: {
+            /** Format: uuid */
+            member_id: string;
+            /**
+             * Format: uuid
+             * @description The channel, or null for every channel.
+             */
+            channel_id: string | null;
+            /** @description Whether they are muted there now. */
+            muted: boolean;
+            reason: string | null;
         };
         RushCandidateViewDto: {
             /** Format: uuid */
@@ -14294,6 +14471,22 @@ export interface components {
         };
         ResolveFrappLinksResponseDto: {
             links: components["schemas"]["FrappLinkResolvedDto"][];
+        };
+        DesktopDownloadDto: {
+            /**
+             * @description The version, like `0.2.0`
+             * @example 0.2.0
+             */
+            version: string;
+            /**
+             * @description The installer's file name. `GET /v1/desktop/downloads/{platform}` redirects to it.
+             * @example Frapp-Setup-0.2.0.exe
+             */
+            file: string;
+        };
+        DesktopDownloadsDto: {
+            windows: components["schemas"]["DesktopDownloadDto"] | null;
+            mac: components["schemas"]["DesktopDownloadDto"] | null;
         };
         CreatePollDto: {
             /** @description Poll question */
@@ -18365,6 +18558,36 @@ export interface operations {
             };
         };
     };
+    RbacController_reorder_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderRolesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     RbacController_delete_v1: {
         parameters: {
             query?: never;
@@ -21036,6 +21259,41 @@ export interface operations {
             };
         };
     };
+    ChatController_listLinkPreviewImages_v1: {
+        parameters: {
+            query: {
+                /** @description Comma-separated IDs of messages in this channel whose preview images to sign, at most 50. Each id is a key of the answer; null where there is no image to show. */
+                message_ids: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string | null;
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ChatController_listMessageAttachments_v1: {
         parameters: {
             query?: never;
@@ -21342,6 +21600,36 @@ export interface operations {
         };
     };
     ChatController_clearMessageFlag_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_removeLinkPreview_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -27732,7 +28020,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChatTimeoutStateDto"];
+                    "application/json": components["schemas"]["MyChatModerationDto"];
                 };
             };
             /** @description Error */
@@ -27797,6 +28085,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberChatTimeoutDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_muteEverywhere_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetChatMuteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_unmuteEverywhere_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_mute_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetChatMuteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_unmute_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
                 };
             };
             /** @description Error */
@@ -30523,6 +30941,77 @@ export interface operations {
                 content?: never;
             };
             /** @description Not a file a release publishes */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This API cannot reach the releases bucket */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    DesktopDownloadController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopDownloadsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    DesktopDownloadController_download_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: "windows" | "mac";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The download link, in `Location` */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No version has been released to everyone on this platform */
             404: {
                 headers: {
                     [name: string]: unknown;

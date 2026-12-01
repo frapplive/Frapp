@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DesktopUpdateService } from '../../application/services/desktop-update/desktop-update.service';
+import { DesktopDownloadController } from '../../interface/controllers/desktop-download.controller';
 import { DesktopUpdateController } from '../../interface/controllers/desktop-update.controller';
 import { GcsSignedUrlClient } from '../../infrastructure/google/gcs-signed-url.client';
 import { desktopReleasesBucket } from '#domain/constants/desktop-updates';
@@ -16,12 +17,13 @@ export function desktopReleaseStore(
 }
 
 /**
- * `GET /v1/desktop/updates/:file`: the desktop app's update address (#4843).
+ * `GET /v1/desktop/updates/:file`: the desktop app's update address (#4843),
+ * and `GET /v1/desktop/downloads`: where a person gets the app (#6423).
  * Each deployment serves its own environment's bucket: production Frapp's,
  * staging Frapp Staging's.
  */
 @Module({
-  controllers: [DesktopUpdateController],
+  controllers: [DesktopUpdateController, DesktopDownloadController],
   providers: [
     DesktopUpdateService,
     { provide: DESKTOP_RELEASE_STORE, useFactory: () => desktopReleaseStore() },

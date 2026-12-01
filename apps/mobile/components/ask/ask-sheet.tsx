@@ -744,8 +744,8 @@ function createStyles(tokens: SignetTokens) {
       // One line at the field's 44pt, five before it scrolls.
       maxHeight: FIELD_LINE_HEIGHT * FIELD_MAX_LINES + 2 * fieldPaddingY,
       // Top and bottom set apart, not `paddingVertical`: iOS gives a multiline
-      // input a default top inset that only an explicit `paddingTop` replaces
-      // (`chat-composer.tsx`, the same field shape). The negative margin
+      // input a default top inset that only an explicit `paddingTop` replaces.
+      // The negative margin
       // undoes the row's bottom padding, which is the mic's.
       paddingTop: fieldPaddingY,
       paddingBottom: fieldPaddingY,

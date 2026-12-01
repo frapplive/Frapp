@@ -515,7 +515,7 @@ const CHAPTER_NAMES = new Set([
 export class CreateTaskActTool implements ActTool {
   readonly name = 'create_task';
   readonly description =
-    'Create a task for members to do. Uses title, people (the members it is for), date (the day it is due), start_time (the time it is due, when one was said) and details.';
+    'Create a task for members to do. Uses title, people (the members it is for), date (the day it is due; null when none was said, since a task may have no due date, though one claimed by one of several needs a day), start_time (the time it is due, when one was said) and details.';
   readonly permission = SystemPermissions.TASKS_MANAGE;
   readonly module = 'tasks';
   readonly effect = 'propose' as const;
@@ -539,7 +539,18 @@ export class CreateTaskActTool implements ActTool {
     if (read === null) return { status: 'unclear', missing: 'audience' };
     const { who, notes } = read;
 
-    const dueDate = parseLocalDate(plan.date) ? plan.date : null;
+    // A time with no day is today's, as the task form reads it ("by 9pm").
+    const dueDate = parseLocalDate(plan.date)
+      ? plan.date
+      : parseLocalTime(plan.start_time)
+        ? localDateIn(context.now, context.timeZone)
+        : null;
+    // A task up for grabs needs a day, since whoever claims it gets it by
+    // then (`spec/behavior/tasks.md`): sent back for one rather than a card
+    // Confirm would refuse.
+    if (!dueDate && who?.kind === 'someone') {
+      return { status: 'unclear', missing: 'date' };
+    }
     const dueAt =
       dueDate && parseLocalTime(plan.start_time)
         ? (zonedTimeToUtc(

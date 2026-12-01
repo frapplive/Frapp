@@ -71,7 +71,8 @@ describe('RbacService', () => {
 
     mockRoleRepo = {
       findById: jest.fn(),
-      findByChapter: jest.fn(),
+      reorder: jest.fn(),
+      findByChapter: jest.fn().mockResolvedValue([]),
       findByIds: jest.fn(),
       findByChapterAndName: jest.fn(),
       findByChapterAndSystemKey: jest.fn(),
@@ -443,6 +444,32 @@ describe('RbacService', () => {
         role_name: 'Custom Updated',
       },
     });
+  });
+
+  // FRAPP-API-1T: the web role page sends only what changed, so Save role on
+  // an untouched role arrives as `{}`. PostgREST answers an empty PATCH with
+  // no rows (406 PGRST116), which surfaced as a 500.
+  it('returns the role unchanged, with no write and no audit row, when nothing is sent', async () => {
+    const role: Role = roleFixture();
+    mockRoleRepo.findById.mockResolvedValue(role);
+
+    const result = await service.update('role-1', 'ch-1', ACTOR, {});
+
+    expect(result).toEqual(role);
+    expect(mockRoleRepo.update).not.toHaveBeenCalled();
+    expect(mockChapterAuditLogService.record).not.toHaveBeenCalled();
+  });
+
+  it('treats a lone system_key as nothing to write', async () => {
+    const role: Role = roleFixture();
+    mockRoleRepo.findById.mockResolvedValue(role);
+
+    const result = await service.update('role-1', 'ch-1', ACTOR, {
+      system_key: SystemRoleKeys.ALUMNI,
+    });
+
+    expect(result).toEqual(role);
+    expect(mockRoleRepo.update).not.toHaveBeenCalled();
   });
 
   describe('update audit diff (#2599)', () => {

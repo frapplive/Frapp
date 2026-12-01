@@ -559,6 +559,8 @@ export interface MessageTimelineProps {
     mentionPicks?: readonly MentionPick[],
   ) => Promise<void>;
   onDelete?: (messageId: string) => void;
+  /** The sender's Remove preview (#4806); see `MessageItemProps`. */
+  onRemoveLinkPreview?: (message: ChatMessage) => void;
   /** A poll card's Close poll, on the viewer's own open poll (#3794). */
   onClosePoll?: (messageId: string) => void;
   /**
@@ -585,6 +587,8 @@ export interface MessageTimelineProps {
   onBlock?: (message: ChatMessage) => void;
   /** Time out a message's sender (#6006); see `MessageItem`. */
   onTimeOut?: (message: ChatMessage) => void;
+  /** Mute in #channel on a message's sender (#6334), as `MessageItem` takes it. */
+  mute?: { label: string; onSelect: (message: ChatMessage) => void };
   /** A row's Forward (#4907); see `MessageItemProps`. */
   onForward?: (message: ChatMessage) => void;
   /** Opens a member's profile by `users.id` (#3726); see `MessageItemProps`. */
@@ -690,6 +694,7 @@ export const MessageTimeline = forwardRef<
     onAct,
     onEdit,
     onDelete,
+    onRemoveLinkPreview,
     onClosePoll,
     onCloseCard,
     onFlag,
@@ -701,6 +706,7 @@ export const MessageTimeline = forwardRef<
     onReport,
     onBlock,
     onTimeOut,
+    mute,
     onForward,
     onOpenProfile,
     isMember,
@@ -1605,6 +1611,7 @@ export const MessageTimeline = forwardRef<
                     onAct={onAct}
                     onEdit={onEdit}
                     onDelete={onDelete}
+                    onRemoveLinkPreview={onRemoveLinkPreview}
                     onClosePoll={onClosePoll}
                     onCloseCard={onCloseCard}
                     onFlag={onFlag}
@@ -1616,6 +1623,7 @@ export const MessageTimeline = forwardRef<
                     onReport={onReport}
                     onBlock={onBlock}
                     onTimeOut={onTimeOut}
+                    mute={mute}
                     onForward={onForward}
                     onOpenProfile={onOpenProfile}
                     isMember={isMember}

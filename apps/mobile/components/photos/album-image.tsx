@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import type { AlbumPhotoImage } from "@repo/hooks";
 import type { SignetTokens } from "@repo/theme/signet";
 import { PhotosGlyph } from "@/components/more/more-glyphs";
 import { PhotoImage } from "@/components/photo-image";
+import { PhotoPagerStatus } from "@/components/photo-pager";
 import { useFrappTheme } from "@/lib/theme";
 
 /**
@@ -14,6 +16,11 @@ import { useFrappTheme } from "@/lib/theme";
  * The URLs are signed and re-minted on every read, so the disk cache is keyed
  * by `cacheKey` (the photo's id), and a re-read draws from disk rather than
  * downloading the same photo again.
+ *
+ * `full`, in the pager, the original falls back to the smaller copy, and a
+ * photo with neither says so in the pager's words (`PhotoPagerStatus`)
+ * rather than leaving the page black. That is remembered by URL, so the
+ * fresh signed URL a refetch hands back is tried again.
  *
  * `image` null draws the empty album's tile: the Photos glyph on the card
  * step, so an album with nothing in it still holds its square.
@@ -34,6 +41,7 @@ export function AlbumImage({
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   if (!image) {
     return (
       <View style={[style, styles.empty]}>
@@ -45,17 +53,21 @@ export function AlbumImage({
     ? { uri: image.preview_url, cacheKey: `album-photo:${cacheKey}:preview` }
     : null;
   const original = { uri: image.url, cacheKey: `album-photo:${cacheKey}` };
+  if (full && failedUrl === image.url) {
+    return <PhotoPagerStatus failed style={style} />;
+  }
   // The viewer draws the original over the smaller copy the grid already
   // holds; a grid draws the copy, falling back to the original.
   return (
     <PhotoImage
       source={full ? original : (preview ?? original)}
-      fallback={!full && preview ? original : undefined}
+      fallback={(full ? preview : preview && original) ?? undefined}
       thumbhash={image.thumbhash}
       placeholderSource={full ? preview : null}
       placeholderContentFit={contentFit}
       contentFit={contentFit}
       recyclingKey={cacheKey}
+      onFailed={full ? () => setFailedUrl(image.url) : undefined}
       style={[styles.ground, style]}
     />
   );

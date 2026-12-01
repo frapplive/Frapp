@@ -46,6 +46,8 @@ const h = vi.hoisted(() => ({
   // #6029: the structure the phone now changes, as web does.
   createTier: vi.fn<(input: unknown) => Promise<object>>(async () => ({})),
   reorderTiers: vi.fn<(ids: unknown) => Promise<object>>(async () => ({})),
+  // #4596: Move up and Move down send the list's new order in one request.
+  reorderRoles: vi.fn<(ids: unknown) => Promise<object>>(async () => ({})),
   deleteTier: vi.fn<(id: unknown) => Promise<object>>(async () => ({})),
   deleteRole: vi.fn<(id: unknown) => Promise<object>>(async () => ({})),
   transfer: vi.fn<(input: unknown) => Promise<object>>(async () => ({})),
@@ -101,6 +103,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useChapterChatBackground: () =>
       ok({ background: "midnight", photo_url: null }),
     useUpdateRole: () => ({ mutateAsync: h.updateRole, isPending: false }),
+    useReorderRoles: () => ({
+      mutateAsync: h.reorderRoles,
+      isPending: false,
+    }),
     useChapterRoleColors: () => [],
     useViewerDisplayName: () => "Marcus Ellison",
     useUpdateRoleTier: () => ({ mutateAsync: h.updateTier, isPending: false }),
@@ -302,6 +308,7 @@ beforeEach(() => {
     { user_id: "u3", role_ids: ["r-bro"] },
   ];
   h.updateRole.mockClear().mockResolvedValue({});
+  h.reorderRoles.mockClear().mockResolvedValue({});
   h.updateTier.mockClear().mockResolvedValue({});
   h.aiConsent = null;
   h.rolesUpdatedAt = 0;
@@ -1186,14 +1193,11 @@ describe("Roles' structure on the phone (#6029)", () => {
       "Delete role",
     ]);
     await act(async () => pickItemMenuAction("Move down"));
-    expect(h.updateRole).toHaveBeenCalledWith({
-      id: "r-tres",
-      body: { display_order: 1 },
+    expect(h.reorderRoles).toHaveBeenCalledWith({
+      roleIds: ["r-sec", "r-tres"],
+      previousRoleIds: ["r-tres", "r-sec"],
     });
-    expect(h.updateRole).toHaveBeenCalledWith({
-      id: "r-sec",
-      body: { display_order: 0 },
-    });
+    expect(h.updateRole).not.toHaveBeenCalled();
   });
 
   it("moves a role to another tier, and deletes one after asking", async () => {
@@ -1361,9 +1365,9 @@ describe("Roles' structure on the phone (#6029)", () => {
       "Delete role",
     ]);
     await act(async () => pickItemMenuAction("Move up"));
-    expect(h.updateRole).toHaveBeenCalledWith({
-      id: "r-sec",
-      body: { display_order: 0 },
+    expect(h.reorderRoles).toHaveBeenCalledWith({
+      roleIds: ["r-sec", "r-tres"],
+      previousRoleIds: ["r-tres", "r-sec"],
     });
   });
 });

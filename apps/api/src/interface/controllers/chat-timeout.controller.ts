@@ -15,6 +15,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ChatTimeoutService } from '../../application/services/chat-timeout.service';
+import { ChatMuteService } from '../../application/services/chat-mute.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -27,17 +28,21 @@ import {
 } from '../decorators/current-user.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
-  ChatTimeoutStateDto,
+  MemberChatMuteDto,
   MemberChatTimeoutDto,
+  MyChatModerationDto,
+  SetChatMuteDto,
   SetChatTimeoutDto,
 } from '../dtos/chat-timeout.dto';
 
 /**
- * Chat timeouts (#6006, `spec/behavior/chat/README.md` § Timeouts): an
- * officer holding `members:timeout` stops a member ranked below them from
- * posting or reacting in the chapter's channels for a while, and can lift it.
- * `ChatTimeoutService` applies the rank rule; `ChannelAccessService` enforces
- * the timeout on every channel write.
+ * Chat timeouts (#6006, `spec/behavior/chat/README.md` § Timeouts) and mutes
+ * (#6334, § Mutes). An officer holding `members:timeout` stops a member
+ * ranked below them from posting or reacting in the chapter's channels for a
+ * while; one holding `members:mute` stops them in one channel until
+ * unmuted. Either can be lifted. `ChatTimeoutService` and `ChatMuteService`
+ * apply the shared rank rule (`chat-moderation.ts`); `ChannelAccessService`
+ * enforces both on every channel write.
  *
  * `@FreeTier()` because chat is a free module (`ChatController` carries the
  * same): moderating it can't wait on billing.
@@ -52,19 +57,26 @@ import {
 @TenantKinds('chapter', 'council')
 @Controller()
 export class ChatTimeoutController {
-  constructor(private readonly timeouts: ChatTimeoutService) {}
+  constructor(
+    private readonly timeouts: ChatTimeoutService,
+    private readonly mutes: ChatMuteService,
+  ) {}
 
   @Get('chat/timeout')
   @ApiOperation({
     summary:
-      "The caller's own chat timeout in this chapter: until when they can't post or react in channels, or nulls",
+      "The caller's own chat moderation in this chapter: until when they can't post or react in channels (or nulls), and the channels they're muted in",
   })
-  @ApiOkResponse({ type: ChatTimeoutStateDto })
+  @ApiOkResponse({ type: MyChatModerationDto })
   async mine(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
-  ) {
-    return this.timeouts.mine(chapterId, userId);
+  ): Promise<MyChatModerationDto> {
+    const [timeout, mutes] = await Promise.all([
+      this.timeouts.mine(chapterId, userId),
+      this.mutes.mine(chapterId, userId),
+    ]);
+    return { ...timeout, mutes };
   }
 
   @Put('members/:id/chat-timeout')
@@ -102,5 +114,93 @@ export class ChatTimeoutController {
     @Param('id', ParseUUIDPipe) memberId: string,
   ) {
     return this.timeouts.lift({ chapterId, memberId, actorUserId: userId });
+  }
+
+  // Before the `:channelId` routes, so `everywhere` never reaches their
+  // UUID check.
+  @Put('members/:id/chat-mutes/everywhere')
+  @ApiOperation({
+    summary:
+      "Mute a member in every channel of the chapter until unmuted (#6334): they can't post, reply or react in any channel; DMs are untouched. Only a member ranked below you, never the President.",
+  })
+  @ApiOkResponse({ type: MemberChatMuteDto })
+  @RequirePermissions(SystemPermissions.MEMBERS_MUTE)
+  async muteEverywhere(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) memberId: string,
+    @Body() dto: SetChatMuteDto,
+  ) {
+    return this.mutes.mute({
+      chapterId,
+      memberId,
+      channelId: null,
+      actorUserId: userId,
+      reason: dto.reason ?? null,
+    });
+  }
+
+  @Delete('members/:id/chat-mutes/everywhere')
+  @ApiOperation({
+    summary:
+      "Lift a member's every-channel mute. Under the same rank rule as muting.",
+  })
+  @ApiOkResponse({ type: MemberChatMuteDto })
+  @RequirePermissions(SystemPermissions.MEMBERS_MUTE)
+  async unmuteEverywhere(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) memberId: string,
+  ) {
+    return this.mutes.unmute({
+      chapterId,
+      memberId,
+      channelId: null,
+      actorUserId: userId,
+    });
+  }
+
+  @Put('members/:id/chat-mutes/:channelId')
+  @ApiOperation({
+    summary:
+      "Mute a member in one channel until unmuted (#6334): they can't post, reply or react there. Only a member ranked below you, never the President, in a channel you can read.",
+  })
+  @ApiOkResponse({ type: MemberChatMuteDto })
+  @RequirePermissions(SystemPermissions.MEMBERS_MUTE)
+  async mute(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) memberId: string,
+    @Param('channelId', ParseUUIDPipe) channelId: string,
+    @Body() dto: SetChatMuteDto,
+  ) {
+    return this.mutes.mute({
+      chapterId,
+      memberId,
+      channelId,
+      actorUserId: userId,
+      reason: dto.reason ?? null,
+    });
+  }
+
+  @Delete('members/:id/chat-mutes/:channelId')
+  @ApiOperation({
+    summary:
+      'Unmute a member in one channel. Under the same rank rule as muting.',
+  })
+  @ApiOkResponse({ type: MemberChatMuteDto })
+  @RequirePermissions(SystemPermissions.MEMBERS_MUTE)
+  async unmute(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) memberId: string,
+    @Param('channelId', ParseUUIDPipe) channelId: string,
+  ) {
+    return this.mutes.unmute({
+      chapterId,
+      memberId,
+      channelId,
+      actorUserId: userId,
+    });
   }
 }

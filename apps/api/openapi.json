@@ -1814,6 +1814,47 @@
         ]
       }
     },
+    "/v1/roles/order": {
+      "put": {
+        "description": "One list's roles (a tier's, the roles outside the tiers, or the roles members pick themselves) in their new order, with the order the caller planned from, saved in one transaction (#4596). Every role whose place changes must rank below the caller's own. 400 when the ids aren't one list or name the Everyone role; 409 when the list no longer reads as `previous_role_ids` (another officer moved, added or removed a role in it). Order breaks ties within a tier, so it can change a member's title and name color and who may claim a vacant presidency.",
+        "operationId": "RbacController_reorder_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderRolesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reorder the roles in one list",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      }
+    },
     "/v1/roles/{id}": {
       "patch": {
         "description": "Only a role ranked below the caller's own, and only granting permissions the caller holds (#4071). Send `permissions` (the whole list), or `tier_id` and `permission_overrides`, not both.",
@@ -5675,6 +5716,65 @@
         ]
       }
     },
+    "/v1/channels/{id}/messages/link-preview-images": {
+      "get": {
+        "operationId": "ChatController_listLinkPreviewImages_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "message_ids",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated IDs of messages in this channel whose preview images to sign, at most 50. Each id is a key of the answer; null where there is no image to show.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Signed URLs for link preview images on several messages, keyed by message id",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/channels/{id}/messages/{messageId}/attachments": {
       "get": {
         "operationId": "ChatController_listMessageAttachments_v1",
@@ -6179,6 +6279,52 @@
           }
         ],
         "summary": "Remove a message's flag (its sender, whoever added it, or channels:manage)",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/channels/messages/{messageId}/link-preview": {
+      "delete": {
+        "operationId": "ChatController_removeLinkPreview_v1",
+        "parameters": [
+          {
+            "name": "messageId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatMessageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a message's link preview card (its sender only)",
         "tags": [
           "Chat"
         ]
@@ -15878,7 +16024,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ChatTimeoutStateDto"
+                  "$ref": "#/components/schemas/MyChatModerationDto"
                 }
               }
             }
@@ -15899,7 +16045,7 @@
             "bearer": []
           }
         ],
-        "summary": "The caller's own chat timeout in this chapter: until when they can't post or react in channels, or nulls",
+        "summary": "The caller's own chat moderation in this chapter: until when they can't post or react in channels (or nulls), and the channels they're muted in",
         "tags": [
           "Chat"
         ]
@@ -16000,6 +16146,222 @@
           }
         ],
         "summary": "Lift a member's chat timeout early. Under the same rank rule as setting one.",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/members/{id}/chat-mutes/everywhere": {
+      "put": {
+        "operationId": "ChatTimeoutController_muteEverywhere_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetChatMuteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChatMuteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mute a member in every channel of the chapter until unmuted (#6334): they can't post, reply or react in any channel; DMs are untouched. Only a member ranked below you, never the President.",
+        "tags": [
+          "Chat"
+        ]
+      },
+      "delete": {
+        "operationId": "ChatTimeoutController_unmuteEverywhere_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChatMuteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lift a member's every-channel mute. Under the same rank rule as muting.",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/members/{id}/chat-mutes/{channelId}": {
+      "put": {
+        "operationId": "ChatTimeoutController_mute_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channelId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetChatMuteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChatMuteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mute a member in one channel until unmuted (#6334): they can't post, reply or react there. Only a member ranked below you, never the President, in a channel you can read.",
+        "tags": [
+          "Chat"
+        ]
+      },
+      "delete": {
+        "operationId": "ChatTimeoutController_unmute_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channelId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChatMuteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unmute a member in one channel. Under the same rank rule as muting.",
         "tags": [
           "Chat"
         ]
@@ -19964,6 +20326,82 @@
           }
         },
         "summary": "A desktop release file or update feed: redirects to a time-limited download link",
+        "tags": [
+          "Desktop updates"
+        ]
+      }
+    },
+    "/v1/desktop/downloads": {
+      "get": {
+        "operationId": "DesktopDownloadController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopDownloadsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The newest desktop installer for each kind of computer",
+        "tags": [
+          "Desktop updates"
+        ]
+      }
+    },
+    "/v1/desktop/downloads/{platform}": {
+      "get": {
+        "operationId": "DesktopDownloadController_download_v1",
+        "parameters": [
+          {
+            "name": "platform",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "windows",
+                "mac"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "The download link, in `Location`"
+          },
+          "404": {
+            "description": "No version has been released to everyone on this platform"
+          },
+          "503": {
+            "description": "This API cannot reach the releases bucket"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The newest desktop installer for a platform: redirects to a time-limited download link",
         "tags": [
           "Desktop updates"
         ]
@@ -29617,6 +30055,31 @@
           "permissions"
         ]
       },
+      "ReorderRolesDto": {
+        "type": "object",
+        "properties": {
+          "role_ids": {
+            "description": "Every role in one list (a tier's roles, the roles outside the tiers, or the roles members pick themselves), in its new order, first at the top. Not the Everyone role.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "previous_role_ids": {
+            "description": "The same roles in the order the caller planned the move from. 409 when the list no longer reads this way (another officer moved, added or removed a role in it since).",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "role_ids",
+          "previous_role_ids"
+        ]
+      },
       "UpdateRoleDto": {
         "type": "object",
         "properties": {
@@ -29867,6 +30330,26 @@
           "value"
         ]
       },
+      "ChatMuteEntryDto": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The muted channel, or null for every channel."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "The reason the officer gave, shown to the member and to officers who can mute."
+          }
+        },
+        "required": [
+          "channel_id",
+          "reason"
+        ]
+      },
       "MemberProfileDto": {
         "type": "object",
         "properties": {
@@ -29991,6 +30474,17 @@
             "type": "string",
             "nullable": true,
             "description": "The reason the officer gave, under the same rule."
+          },
+          "viewer_can_mute": {
+            "type": "boolean",
+            "description": "Whether the requesting viewer may mute or unmute this member in a channel (PUT/DELETE /v1/members/{id}/chat-mutes/{channelId}): they hold members:mute, it is not their own profile, the member is not the President, and the member ranks below them. Present only on single-member reads."
+          },
+          "chat_mutes": {
+            "description": "The member's mutes, each a channel id or null for every channel. Set only for the member themselves and for a viewer who can mute, and only for channels that viewer reads; empty otherwise.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMuteEntryDto"
+            }
           }
         },
         "required": [
@@ -33164,6 +33658,40 @@
           "created_at"
         ]
       },
+      "ChatLinkPreviewDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The link the card is for."
+          },
+          "title": {
+            "type": "string",
+            "description": "The page’s title, at most 200 characters."
+          },
+          "site_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The site’s own name (`og:site_name`); a client shows the host without it."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "The page’s description, at most 300 characters."
+          },
+          "has_image": {
+            "type": "boolean",
+            "description": "The page’s image is held; its signed URL is `GET /v1/channels/{id}/messages/link-preview-images`."
+          }
+        },
+        "required": [
+          "url",
+          "title",
+          "site_name",
+          "description",
+          "has_image"
+        ]
+      },
       "ChatMessageDto": {
         "type": "object",
         "properties": {
@@ -33328,6 +33856,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ForwardedMessageDto"
+              }
+            ]
+          },
+          "link_preview": {
+            "nullable": true,
+            "description": "The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatLinkPreviewDto"
               }
             ]
           },
@@ -33754,6 +34292,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ForwardedMessageDto"
+              }
+            ]
+          },
+          "link_preview": {
+            "nullable": true,
+            "description": "The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatLinkPreviewDto"
               }
             ]
           },
@@ -41241,7 +41789,7 @@
           }
         }
       },
-      "ChatTimeoutStateDto": {
+      "MyChatModerationDto": {
         "type": "object",
         "properties": {
           "until": {
@@ -41253,11 +41801,19 @@
           "reason": {
             "type": "string",
             "nullable": true
+          },
+          "mutes": {
+            "description": "The caller's mutes: each a channel, or null for every channel, they can't post, reply or react in until an officer unmutes them. Empty when none.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMuteEntryDto"
+            }
           }
         },
         "required": [
           "until",
-          "reason"
+          "reason",
+          "mutes"
         ]
       },
       "SetChatTimeoutDto": {
@@ -41306,6 +41862,46 @@
           "until",
           "reason",
           "member_id"
+        ]
+      },
+      "SetChatMuteDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "Shown to the member and to officers who can mute. Optional."
+          }
+        }
+      },
+      "MemberChatMuteDto": {
+        "type": "object",
+        "properties": {
+          "member_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The channel, or null for every channel."
+          },
+          "muted": {
+            "type": "boolean",
+            "description": "Whether they are muted there now."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "member_id",
+          "channel_id",
+          "muted",
+          "reason"
         ]
       },
       "RushCandidateViewDto": {
@@ -44245,6 +44841,52 @@
         },
         "required": [
           "links"
+        ]
+      },
+      "DesktopDownloadDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The version, like `0.2.0`",
+            "example": "0.2.0"
+          },
+          "file": {
+            "type": "string",
+            "description": "The installer's file name. `GET /v1/desktop/downloads/{platform}` redirects to it.",
+            "example": "Frapp-Setup-0.2.0.exe"
+          }
+        },
+        "required": [
+          "version",
+          "file"
+        ]
+      },
+      "DesktopDownloadsDto": {
+        "type": "object",
+        "properties": {
+          "windows": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DesktopDownloadDto"
+              }
+            ]
+          },
+          "mac": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DesktopDownloadDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "windows",
+          "mac"
         ]
       },
       "CreatePollDto": {

@@ -223,6 +223,48 @@ describe('GcsSignedUrlClient', () => {
     });
   });
 
+  it("reads a feed's text as the runtime identity, and null for one the bucket lacks", async () => {
+    const fetchMock = respond({
+      ...healthy,
+      '/o/desktop%2Flatest.yml?alt=media': () =>
+        new Response('version: 0.2.0\n'),
+      '/o/desktop%2Flatest-mac.yml?alt=media': () =>
+        new Response('', { status: 404 }),
+    });
+    const client = new GcsSignedUrlClient(BUCKET);
+
+    await expect(client.readText('desktop/latest.yml')).resolves.toBe(
+      'version: 0.2.0\n',
+    );
+    await expect(client.readText('desktop/latest-mac.yml')).resolves.toBeNull();
+    const read = fetchMock.mock.calls.find(([url]) =>
+      String(url).includes('alt=media'),
+    );
+    expect(String(read?.[0])).toBe(
+      'https://storage.googleapis.com/storage/v1/b/frapp-live-downloads/o/desktop%2Flatest.yml?alt=media',
+    );
+    expect((read?.[1] as RequestInit).headers).toMatchObject({
+      Authorization: 'Bearer runtime-token',
+    });
+  });
+
+  it('fails a read with a named reason when Google refuses it, and refuses a large object', async () => {
+    respond({
+      ...healthy,
+      '/o/desktop%2Flatest.yml': () => new Response('{}', { status: 403 }),
+      '/o/desktop%2Fbeta.yml': () => new Response('x'.repeat(70 * 1024)),
+    });
+    const client = new GcsSignedUrlClient(BUCKET);
+    const refused = await client
+      .readText('desktop/latest.yml')
+      .catch((error: unknown) => error);
+    expect((refused as DesktopReleaseStoreError).reason).toBe('read_403');
+    const large = await client
+      .readText('desktop/beta.yml')
+      .catch((error: unknown) => error);
+    expect((large as DesktopReleaseStoreError).reason).toBe('read_too_large');
+  });
+
   it('answers an empty set for a bucket no release has reached', async () => {
     respond({ ...healthy, '/storage/v1/b/': () => Response.json({}) });
     await expect(

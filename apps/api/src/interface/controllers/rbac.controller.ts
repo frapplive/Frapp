@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -31,6 +32,7 @@ import {
 import {
   CreateRoleDto,
   UpdateRoleDto,
+  ReorderRolesDto,
   TransferPresidencyDto,
   PresidencyClaimStatusDto,
   PermissionCatalogEntryDto,
@@ -77,6 +79,27 @@ export class RbacController {
     @Body() dto: CreateRoleDto,
   ) {
     return this.rbacService.createAsMember(chapterId, userId, dto);
+  }
+
+  // Declared before `:id` routes so `order` is never read as a role id.
+  @Put('order')
+  @ApiOperation({
+    summary: 'Reorder the roles in one list',
+    description:
+      "One list's roles (a tier's, the roles outside the tiers, or the roles members pick themselves) in their new order, with the order the caller planned from, saved in one transaction (#4596). Every role whose place changes must rank below the caller's own. 400 when the ids aren't one list or name the Everyone role; 409 when the list no longer reads as `previous_role_ids` (another officer moved, added or removed a role in it). Order breaks ties within a tier, so it can change a member's title and name color and who may claim a vacant presidency.",
+  })
+  @RequirePermissions(SystemPermissions.ROLES_MANAGE)
+  async reorder(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: ReorderRolesDto,
+  ) {
+    return this.rbacService.reorderAsMember(
+      chapterId,
+      userId,
+      dto.role_ids,
+      dto.previous_role_ids,
+    );
   }
 
   @Patch(':id')

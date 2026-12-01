@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { CHAT_TIMED_OUT_REFUSAL } from "@repo/validation";
+import { CHAT_MUTED_REFUSAL, CHAT_TIMED_OUT_REFUSAL } from "@repo/validation";
 import { QueryClient } from "@tanstack/react-query";
 import {
   actOnCard,
@@ -131,6 +131,37 @@ describe("react", () => {
 
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({ description: CHAT_TIMED_OUT_REFUSAL }),
+    );
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["chat-timeout"] });
+  });
+
+  // A mute (#6334) reads the same way, and re-reads the same query, which
+  // carries the member's mutes beside their timeout.
+  it("words a mute's refusal as one, and re-reads the member's moderation", async () => {
+    const apiClient = {
+      POST: vi.fn().mockResolvedValue({
+        data: null,
+        error: {
+          statusCode: 403,
+          code: "chat.muted",
+          message: "anything the server says",
+        },
+        response: { status: 403 },
+      }),
+    };
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const ctx = buildCtx({
+      apiClient: apiClient as unknown as ChatActionContext["apiClient"],
+      queryClient,
+      toast,
+      onError,
+    });
+
+    await react(ctx, { channelId: "chan-1", messageId: "msg-1", emoji: "👍" });
+
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ description: CHAT_MUTED_REFUSAL }),
     );
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["chat-timeout"] });
   });

@@ -31,4 +31,10 @@ export interface IDesktopReleaseStore {
    * sits directly under the releases prefix, and nothing kept deeper.
    */
   publishedObjects(): Promise<Set<string>>;
+
+  /**
+   * One small object's text (a feed), or null when the bucket does not hold
+   * it. Never used for a release file itself.
+   */
+  readText(object: string): Promise<string | null>;
 }

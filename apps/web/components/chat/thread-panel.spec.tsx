@@ -176,6 +176,7 @@ function makeWrites() {
     unreact: vi.fn(async () => undefined),
     edit: vi.fn(async () => undefined),
     delete: vi.fn(async () => undefined),
+    removePreview: vi.fn(async () => undefined),
     closePoll: vi.fn(async () => undefined),
     closeCard: vi.fn(async () => undefined),
     act: vi.fn(async () => undefined),

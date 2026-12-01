@@ -118,9 +118,8 @@ describe('ChatBookmarkService', () => {
       // — and an announcement is exactly the kind of message a member wants to
       // keep. A bookmark authors nothing in the channel, so `'read'` is the
       // correct gate. The default is asserted rather than assumed: a later
-      // edit passing `'post'` here would silently remove announcements,
-      // read-only channels and every alumni-restricted channel from the
-      // feature, and no other test would notice.
+      // edit passing `'post'` here would silently remove announcements and
+      // read-only channels from the feature, and no other test would notice.
       await service.bookmarkMessage(MESSAGE, CHAPTER, USER);
 
       const call = mockChannelAccess.assertMessageAccess.mock.calls[0];

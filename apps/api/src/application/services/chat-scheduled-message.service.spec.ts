@@ -396,6 +396,20 @@ describe('ChatScheduledMessageService', () => {
       });
     });
 
+    // So is a mute (#6334): the member can post there once unmuted.
+    it('marks a chat mute not_sendable, not no_access', async () => {
+      chat.sendMessage.mockRejectedValue(
+        new ForbiddenException({
+          code: 'chat.muted',
+          message: "You're muted in this channel.",
+        }),
+      );
+      await expect(service.deliver(row())).resolves.toMatchObject({
+        outcome: 'failed',
+        reason: 'not_sendable',
+      });
+    });
+
     it('marks any other refusal not_sendable', async () => {
       chat.sendMessage.mockRejectedValue(new BadRequestException());
       await expect(service.deliver(row())).resolves.toMatchObject({

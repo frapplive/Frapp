@@ -147,6 +147,7 @@ describe('ChapterService', () => {
 
     mockRoleRepo = {
       findById: jest.fn(),
+      reorder: jest.fn(),
       findByChapter: jest.fn(),
       findByIds: jest.fn(),
       findByChapterAndName: jest.fn(),
@@ -558,7 +559,8 @@ describe('ChapterService', () => {
     // The base role is Actives (Paul, 2026-11-21); Everyone is the floor,
     // outside the tiers, with the directory and nothing private.
     expect(byKey(SystemRoleKeys.MEMBER)?.name).toBe('Actives');
-    expect(byKey(SystemRoleKeys.MEMBER)?.tier_id).toBe('tier-3');
+    // The Moderators tier (#6334) sits above the members.
+    expect(byKey(SystemRoleKeys.MEMBER)?.tier_id).toBe('tier-4');
     expect(byKey(SystemRoleKeys.EVERYONE)).toMatchObject({
       name: 'Everyone',
       tier_id: null,
@@ -937,6 +939,7 @@ describe('ChapterService', () => {
           'tier:tier-2',
           'tier:tier-3',
           'tier:tier-4',
+          'tier:tier-5',
         ].sort(),
         who_can_post: null,
         is_read_only: false,

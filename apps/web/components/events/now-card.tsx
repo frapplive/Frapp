@@ -76,17 +76,26 @@ export function NowCard({ className }: { className?: string }) {
 export function EventNowPill({
   event,
   now,
+  liveOnly = false,
+  className,
 }: {
   event: Parameters<typeof eventNowPill>[0];
   now: number;
+  /**
+   * Only while the event is on, never "Ended": the Calendar's agenda row
+   * (#5781), whose day and time already say when it was.
+   */
+  liveOnly?: boolean;
+  className?: string;
 }) {
   const pill = eventNowPill(event, new Date(now));
-  if (!pill) return null;
+  if (!pill || (liveOnly && !pill.live)) return null;
   return (
     <span
       data-testid="event-now-pill"
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-caption",
+        className,
         pill.live
           ? "border-success/60 font-semibold text-success"
           : "border-border text-muted-foreground",

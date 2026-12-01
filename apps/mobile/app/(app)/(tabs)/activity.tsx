@@ -16,7 +16,12 @@ import {
   View,
 } from "react-native";
 import type { SignetTokens } from "@repo/theme/signet";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import {
+  useFocusEffect,
+  useIsFocused,
+  useLocalSearchParams,
+  useRouter,
+} from "expo-router";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
   ACTIVITY_ARCHIVE_EMPTY,
@@ -228,7 +233,11 @@ function ActivityHold() {
 function ActivityScreen() {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
-  const activity = useActivity();
+  // Fresh only while in front: the tab stays mounted under the others and
+  // under what it pushes, and held never fresh there, every return to the app
+  // read the whole page for a screen nobody was looking at (#6061). Coming
+  // back to it reads it (`useActivityReread`, below).
+  const activity = useActivity({ inFront: useIsFocused() });
   // The shared 30s clock the poll cards read: a poll whose time runs out
   // leaves the list within a tick, without a re-read (#4258), and the days
   // stay current while the page is open.

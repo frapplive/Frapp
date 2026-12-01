@@ -13,6 +13,8 @@ const STORAGE_API = `https://${STORAGE_HOST}/storage/v1`;
 /** A listing is read at most this many pages deep (1,000 objects a page). */
 const LIST_PAGES = 10;
 const TIMEOUT_MS = 10_000;
+/** The most a feed read keeps: feeds are a few hundred bytes. */
+const MAX_TEXT_BYTES = 64 * 1024;
 /** How long a link works: long enough to start a download, never to share. */
 export const SIGNED_URL_TTL_SECONDS = 3600;
 /** A token is renewed this long before Google says it expires. */
@@ -122,6 +124,33 @@ export class GcsSignedUrlClient implements IDesktopReleaseStore {
       pageToken = body.nextPageToken;
     }
     return names;
+  }
+
+  async readText(object: string): Promise<string | null> {
+    const response = await this.send(
+      `${STORAGE_API}/b/${this.bucket}/o/${encodeURIComponent(object)}?alt=media`,
+      { headers: { Authorization: `Bearer ${await this.runtimeToken()}` } },
+      'read',
+    );
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new DesktopReleaseStoreError(`read_${response.status}`);
+    }
+    // A feed is a few hundred bytes; anything large is not one.
+    const length = Number(response.headers.get('content-length') ?? 0);
+    if (length > MAX_TEXT_BYTES) {
+      throw new DesktopReleaseStoreError('read_too_large');
+    }
+    try {
+      const text = await response.text();
+      if (text.length > MAX_TEXT_BYTES) {
+        throw new DesktopReleaseStoreError('read_too_large');
+      }
+      return text;
+    } catch (error) {
+      if (error instanceof DesktopReleaseStoreError) throw error;
+      throw new DesktopReleaseStoreError('read_unreadable');
+    }
   }
 
   async signedReadUrl(

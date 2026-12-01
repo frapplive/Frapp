@@ -3,8 +3,8 @@ import {
   can,
   canAll,
   canAny,
+  canCreateChannel,
 } from "@repo/validation";
-import { canCreateChannel } from "@/lib/chat/create-channel";
 
 /**
  * Who sees Chapter settings on the phone, and which of its groups (#4074).

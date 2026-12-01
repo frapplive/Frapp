@@ -61,6 +61,7 @@ import {
 } from "@repo/hooks";
 import { can } from "@repo/validation";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
+import { errorCopy } from "@repo/hooks/error-copy";
 import { SignetTokens } from "@repo/theme/signet";
 import {
   ASK_COPY,
@@ -265,6 +266,7 @@ export function MessageThreadScreen({
   const timeoutHere = useChatTimeoutHere(openChannel?.channel ?? null);
   const timedOutHint = timeoutHere.hint;
   const timeOutTargetFor = timeoutHere.targetFor;
+  const muteTargetFor = timeoutHere.muteTargetFor;
   const channelTitle = threadTitleFor(openChannel, channelQuery.isFetching);
 
   // The viewer's block list, as s05 applies it: a held row isn't drawn, a
@@ -610,7 +612,8 @@ export function MessageThreadScreen({
 
   // A reaction chip's tap and the sheet's quick row tick once, here where the
   // member acted, as the channel's do.
-  const { react, unreact, act, remove, closePoll, closeCard } = writes;
+  const { react, unreact, act, remove, removePreview, closePoll, closeCard } =
+    writes;
   const onReact = useCallback(
     (messageId: string, emoji: string) => {
       selectionHaptic();
@@ -642,6 +645,16 @@ export function MessageThreadScreen({
   const onDelete = useCallback(
     (messageId: string) => confirmDeleteMessage(() => remove(messageId)),
     [remove],
+  );
+  // Remove preview (#4806): no confirm, as Slack's and Discord's have none;
+  // the card goes when the server's row lands.
+  const onRemovePreview = useCallback(
+    (messageId: string) => {
+      removePreview(messageId).catch((error: unknown) => {
+        Alert.alert("Couldn't remove preview", errorCopy(error));
+      });
+    },
+    [removePreview],
   );
 
   // A quote's tap scrolls to the message it quotes when the thread holds it.
@@ -749,11 +762,17 @@ export function MessageThreadScreen({
           viewerId,
         ),
         canEdit: actions.canEdit,
+        canRemovePreview: actions.canRemovePreview,
         canMention: false,
         canDelete: actions.canDelete,
         canReport: actions.canReport,
         blockUserId: actions.canBlock ? message.sender_id : null,
         timeOut: timeOutTargetFor(
+          message,
+          viewerId,
+          resolveAuthorName(message, nameFor),
+        ),
+        mute: muteTargetFor(
           message,
           viewerId,
           resolveAuthorName(message, nameFor),
@@ -779,6 +798,7 @@ export function MessageThreadScreen({
       refetchRoster,
       nameFor,
       timeOutTargetFor,
+      muteTargetFor,
     ],
   );
   // Save message on the root and on replies (#3723), as web's thread panel
@@ -1192,12 +1212,14 @@ export function MessageThreadScreen({
         viewerId={viewerId}
         onSenderDeparted={markDeparted}
         onEdit={staging.startEdit}
+        onRemovePreview={onRemovePreview}
         onDelete={onDelete}
         onReact={onReact}
         onUnreact={onUnreact}
         onSetSaved={setSaved}
         onRemind={remind}
         onTimeOut={timeoutHere.open}
+        onMute={timeoutHere.openMute}
       />
       {timeoutHere.sheet}
       <FormFillPage state={formFill} message={filledRow} nameFor={nameFor} />

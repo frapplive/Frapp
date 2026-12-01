@@ -106,7 +106,7 @@ export function useEvent(id: string) {
 const LOST_ANSWER_STATUSES = new Set([502, 503, 504]);
 
 export const EVENT_CREATE_UNCONFIRMED =
-  "The server didn't confirm it. Check the Events calendar before trying again: the event may already be there.";
+  "The server didn't confirm it. Check the Calendar before trying again: the event may already be there.";
 
 export function useCreateEvent() {
   const client = useFrappClient();

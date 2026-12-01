@@ -109,6 +109,7 @@ import {
   replyAskRefusal,
   can,
   canAll,
+  canCreateChannel,
   isAnnouncementChannel,
   CHAT_CATCH_UP_OFFER_AT,
   chatCatchUpOfferLine,
@@ -286,6 +287,15 @@ import {
   TimeoutMemberDialog,
   type TimeoutTarget,
 } from "@/components/members/timeout-member-dialog";
+import {
+  MuteMemberDialog,
+  type MuteTarget,
+} from "@/components/members/mute-member-dialog";
+import {
+  CHAT_MUTE_COPY,
+  chatMuteNotice,
+  muteOfferedIn,
+} from "@repo/chat-core/chat-mute";
 import {
   chatTimeoutNotice,
   timeOutOfferedIn,
@@ -962,9 +972,7 @@ export function ChatShell({
     useState(initialChannelId);
   // An unreachable channel this panel took off the address itself: the
   // address then naming none is not a new target.
-  const [droppedChannelId, setDroppedChannelId] = useState<string | null>(
-    null,
-  );
+  const [droppedChannelId, setDroppedChannelId] = useState<string | null>(null);
   /**
    * Which of the two columns is on screen below `lg`.
    *
@@ -1832,6 +1840,9 @@ export function ChatShell({
     "channels:manage",
     permissionsPayload?.permissions,
   );
+  // New channel takes `channels:create` as well (#5849), or the form would
+  // fail on save for a role holding `channels:manage` alone.
+  const canCreateChannels = canCreateChannel(permissionsPayload?.permissions);
 
   // Chat timeouts (#6006): Time out on a message's sender, in a channel, for
   // a viewer holding `members:timeout`; and the viewer's own timeout, which
@@ -1855,11 +1866,37 @@ export function ChatShell({
   );
   const myTimeout = useMyChatTimeout();
   const timeoutNow = useNowDate();
-  const timeoutNotice = chatTimeoutNotice(
-    myTimeout.data,
+  // Chat mutes (#6334): Mute in #channel beside Time out, for a viewer
+  // holding `members:mute`; and the viewer's own mute here, whose banner
+  // takes the composer's place as a timeout's does (a timeout's first: it
+  // reaches every channel, and says until when).
+  const muteHere = muteOfferedIn(
+    can("members:mute", permissionsPayload?.permissions),
     activeChannel,
-    timeoutNow,
   );
+  const [muteTarget, setMuteTarget] = useState<MuteTarget | null>(null);
+  const muteChannelId = activeChannel?.id ?? null;
+  const muteChannelName = activeChannel?.name ?? "";
+  const muteAction = useMemo(
+    () =>
+      muteHere && muteChannelId
+        ? {
+            label: CHAT_MUTE_COPY.menu,
+            onSelect: (message: ChatMessage) => {
+              if (!message.sender_id) return;
+              setMuteTarget({
+                userId: message.sender_id,
+                name: resolveAuthorName(message, nameFor) ?? "this member",
+                channel: { id: muteChannelId, name: muteChannelName },
+              });
+            },
+          }
+        : undefined,
+    [muteHere, muteChannelId, muteChannelName, nameFor],
+  );
+  const timeoutNotice =
+    chatTimeoutNotice(myTimeout.data, activeChannel, timeoutNow) ??
+    chatMuteNotice(myTimeout.data?.mutes, activeChannel);
 
   // Chat backgrounds (#3973): the open channel's, for the menu's picker.
   const channelBackground = useChatBackground(activeChannel?.id ?? null);
@@ -3444,6 +3481,7 @@ export function ChatShell({
     react: channelReact,
     unreact: channelUnreact,
     edit: channelEdit,
+    removePreview: channelRemovePreview,
     act: channelAct,
   } = channel;
   const threadWrites = useMemo<ThreadRowWrites>(
@@ -3452,6 +3490,7 @@ export function ChatShell({
       unreact: channelUnreact,
       edit: channelEdit,
       delete: handleDeleteMessage,
+      removePreview: channelRemovePreview,
       closePoll: handleClosePoll,
       closeCard: handleCloseCard,
       act: channelAct,
@@ -3461,6 +3500,7 @@ export function ChatShell({
       channelUnreact,
       channelEdit,
       channelAct,
+      channelRemovePreview,
       handleDeleteMessage,
       handleClosePoll,
       handleCloseCard,
@@ -3959,7 +3999,7 @@ export function ChatShell({
                 // that order (#5947), so their rows always drag.
                 reorder={direct ? undefined : railReorder}
                 onCreateChannel={
-                  canManageChannel && !direct
+                  canCreateChannels && !direct
                     ? (categoryId) => setCreateChannelIn(categoryId)
                     : undefined
                 }
@@ -4059,6 +4099,7 @@ export function ChatShell({
           onReport={handleReport}
           onBlock={handleBlock}
           onTimeOut={timeOutHere ? handleTimeOut : undefined}
+          mute={muteAction}
           timeoutNotice={timeoutNotice}
           onForward={handleForward}
           onOpenProfile={openProfile}
@@ -4863,7 +4904,7 @@ export function ChatShell({
                   }
                   // An edit authorizes as a post (`spec/behavior/chat/README.md`
                   // § Channels → Channel-access enforcement), so a member who can't
-                  // post here, such as an alumnus in an ordinary channel, isn't
+                  // post here, such as one left off a who-can-post list, isn't
                   // offered one (#2775).
                   onEdit={
                     activeChannel?.can_post !== false
@@ -4872,6 +4913,10 @@ export function ChatShell({
                       : undefined
                   }
                   onDelete={handleDeleteMessage}
+                  onRemoveLinkPreview={(message) =>
+                    // The action toasts a refusal itself; nothing to add here.
+                    void channel.removePreview(message.id).catch(() => {})
+                  }
                   onClosePoll={handleClosePoll}
                   onCloseCard={handleTimelineCloseCard}
                   onFlag={(messageId, flag) =>
@@ -4886,6 +4931,7 @@ export function ChatShell({
                   onReport={handleReport}
                   onBlock={handleBlock}
                   onTimeOut={timeOutHere ? handleTimeOut : undefined}
+                  mute={muteAction}
                   onForward={handleForward}
                   onOpenProfile={openProfile}
                   isMember={isMember}
@@ -5126,7 +5172,7 @@ export function ChatShell({
 
       {catchUp.dialogs}
       {confirmDialog}
-      {canManageChannel ? (
+      {canCreateChannels ? (
         <CreateChannelSheet
           open={createChannelIn !== undefined}
           docked="here"
@@ -5188,6 +5234,10 @@ export function ChatShell({
       <TimeoutMemberDialog
         target={timeoutTarget}
         onClose={() => setTimeoutTarget(null)}
+      />
+      <MuteMemberDialog
+        target={muteTarget}
+        onClose={() => setMuteTarget(null)}
       />
       {/* Mounted only while open: its channel and roster reads have no
           work to do for a closed dialog. */}

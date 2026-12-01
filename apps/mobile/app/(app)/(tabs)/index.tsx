@@ -70,7 +70,11 @@ import {
   resolveAuthorName,
 } from "@repo/hooks";
 import { channelPreviewLine } from "@repo/chat-core/channel-preview";
-import { can, type SidebarSectionKey } from "@repo/validation";
+import {
+  can,
+  canCreateChannel,
+  type SidebarSectionKey,
+} from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
 import { ChapterMark } from "@/components/chapter-mark";
 import { useAnchoredMenu } from "@/components/anchored-menu";
@@ -97,10 +101,7 @@ import {
   type ChannelFormValues,
 } from "@/components/chat/channel-form-sheet";
 import { DeleteChannelSheet } from "@/components/chat/delete-channel-sheet";
-import {
-  accessOptionsStateOf,
-  canCreateChannel,
-} from "@/lib/chat/create-channel";
+import { accessOptionsStateOf } from "@/lib/chat/create-channel";
 import { useCreateChannelAndOpen } from "@/lib/chat/use-create-channel-and-open";
 import {
   ChannelFilterButton,

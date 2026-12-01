@@ -26,6 +26,7 @@ export * from './chapter-workflow.entity';
 export * from './chapter.entity';
 export * from './chat-important.entity';
 export * from './chat-moderation.entity';
+export * from './chat-mute.entity';
 export * from './chat-notification-preference.entity';
 export * from './chat-push-dispatch.entity';
 export * from './chat-scheduled-message.entity';

@@ -26,6 +26,7 @@ export * from "./chat-activity";
 export * from "./chat-hints";
 export * from "./chat-record-writes";
 export * from "./coming-up-tracking";
+export * from "./desktop-downloads";
 export * from "./display-names";
 export * from "./dm-search";
 export * from "./document-download";

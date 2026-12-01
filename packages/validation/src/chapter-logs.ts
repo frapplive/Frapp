@@ -46,6 +46,7 @@ const ACTION_PHRASES: Readonly<Record<string, string>> = {
   role_tier_updated: "edited a tier",
   role_tier_deleted: "removed a tier",
   role_tiers_reordered: "reordered the tiers",
+  roles_reordered: "reordered roles",
   chapter_group_created: "added a group",
   // A manual group's edit, before #6290 removed them; kept as it was so
   // those rows still say what happened.
@@ -62,6 +63,9 @@ const ACTION_PHRASES: Readonly<Record<string, string>> = {
   // Chat timeouts (#6006).
   member_timed_out: "timed out a member",
   member_timeout_lifted: "lifted a member's timeout",
+  // Chat mutes (#6334).
+  member_muted: "muted a member",
+  member_unmuted: "unmuted a member",
   // A member renaming themselves (#5801).
   member_renamed: "changed their name",
   // A member setting their own More details (#581): which fields, never values.
@@ -148,6 +152,7 @@ export const CHAPTER_LOG_KINDS = [
       "role_tier_updated",
       "role_tier_deleted",
       "role_tiers_reordered",
+      "roles_reordered",
       // Manual groups are gone (#6290); their old rows stay findable under
       // Roles, the page that held them, rather than under "Any kind" only.
       "chapter_group_created",
@@ -168,6 +173,8 @@ export const CHAPTER_LOG_KINDS = [
       "member_profile_corrected",
       "member_timed_out",
       "member_timeout_lifted",
+      "member_muted",
+      "member_unmuted",
       "member_renamed",
       "member_custom_fields_updated",
       "presidency_transferred",
@@ -236,7 +243,14 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/**
+ * Keys a writer records as a plain value a reader should see as it is, not
+ * a from → to change: a moderation entry's channel and length.
+ */
+const DETAIL_KEYS: ReadonlySet<string> = new Set(["channel", "duration"]);
+
 /** A `{ from, to }` pair, the shape most writers record a field in. */
+
 function asChange(value: unknown): { from: unknown; to: unknown } | null {
   if (!isPlainObject(value) || !("from" in value) || !("to" in value)) {
     return null;
@@ -324,6 +338,18 @@ export function chapterLogChanges(
 ): ChapterLogChange[] {
   const changes: ChapterLogChange[] = [];
   for (const [key, value] of Object.entries(diff)) {
+    // A moderation entry's channel and length (#6006, #6334), recorded as
+    // plain words: "channel: #general", "duration: 1 hour".
+    if (DETAIL_KEYS.has(key)) {
+      if (typeof value === "string" && value.trim() !== "") {
+        changes.push({
+          field: `${keyAsWords(key)}: ${value.trim()}`,
+          from: null,
+          to: null,
+        });
+      }
+      continue;
+    }
     // A field that holds ids (`member_id`, `president_member_id`) names
     // nothing a reader knows: "member id" would read as noise.
     if (ID_KEY.test(key)) continue;

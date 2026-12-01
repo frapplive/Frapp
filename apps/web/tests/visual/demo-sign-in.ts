@@ -1,0 +1,52 @@
+import type { Page } from "@playwright/test";
+
+/*
+ * The local demo seed's login and chapter, for the signed-in local modes of
+ * `beside-chat-floor.spec.ts` and `menu-floor.spec.ts`: `LOCAL_DEMO_*` and
+ * `demoIds(TEMPLATE_NAMESPACE)` in `scripts/demo/seed-demo.mjs`, which notes
+ * this copy. Restated rather than imported: `check-types` compiles this file,
+ * and the seed script is untyped JavaScript outside the web app.
+ */
+const DEMO_EMAIL = "marcus.ellison@example.com";
+const DEMO_PASSWORD = "DemoShowcase!2026";
+const DEMO_CHAPTER_ID = "c0ffee00-0000-4000-8000-000000000001";
+
+/**
+ * Signs in as the demo president, makes the demo chapter active and agrees
+ * to the Terms, leaving the page on Directory. The timeout allows a dev
+ * server's first compile of the redirect's route.
+ */
+export async function signInAsDemoPresident(page: Page) {
+  await page.goto("/sign-in", { waitUntil: "networkidle" });
+  await page.fill("#email", DEMO_EMAIL);
+  await page.fill("#password", DEMO_PASSWORD);
+  await Promise.all([
+    page.waitForURL((url) => !url.pathname.startsWith("/sign-in"), {
+      timeout: 60_000,
+    }),
+    page.click('button[type="submit"]'),
+  ]);
+  // The active chapter lives in a persisted store only the chapter picker
+  // writes, so a fresh sign-in leaves every chapter query disabled
+  // (`scripts/demo/capture-screenshots.mjs` says more).
+  await page.evaluate((chapterId) => {
+    localStorage.setItem(
+      "frapp-active-chapter",
+      JSON.stringify({
+        state: { activeChapterId: chapterId, hasHydrated: true },
+        version: 0,
+      }),
+    );
+  }, DEMO_CHAPTER_ID);
+  // Seeded logins have accepted no Terms (#2302). The prompt is the
+  // dashboard's, so it mounts on a dashboard route, not on the sign-in redirect.
+  await page.goto("/members", { waitUntil: "networkidle" });
+  const terms = page.locator("#terms-prompt-accept");
+  if (await terms.isVisible().catch(() => false)) {
+    await terms.check();
+    await page
+      .locator('form:has(#terms-prompt-accept) button[type="submit"]')
+      .click();
+    await terms.waitFor({ state: "detached" });
+  }
+}
