@@ -89,7 +89,7 @@ export class ChatBackgroundResponseDto {
 
   @ApiProperty({
     description:
-      "Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 by the viewer's local date; the API never swaps the key.",
+      "Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 and on Hanukkah's dates (#6521) by the viewer's local date; the API never swaps the key.",
   })
   holiday_season: boolean;
 }
@@ -103,7 +103,7 @@ export class ChapterChatBackgroundResponseDto {
 
   @ApiProperty({
     description:
-      "Whether the chapter shows Holiday in place of a Plain default from Dec 1 to 26 (#6149). The clients apply the season by the viewer's local date; the API never swaps the key.",
+      "Whether the chapter shows Holiday in place of a Plain default from Dec 1 to 26 and on Hanukkah's dates (#6149, #6521). The clients apply the season by the viewer's local date; the API never swaps the key.",
   })
   holiday_season: boolean;
 }
@@ -111,7 +111,7 @@ export class ChapterChatBackgroundResponseDto {
 export class SetChatBackgroundHolidaySeasonDto {
   @ApiProperty({
     description:
-      'On: a Plain default shows Holiday from Dec 1 to 26. Off: it stays Plain.',
+      "On: a Plain default shows Holiday from Dec 1 to 26 and on Hanukkah's dates. Off: it stays Plain.",
   })
   @IsStrictBoolean()
   enabled: boolean;

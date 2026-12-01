@@ -80,6 +80,13 @@ function flame(cx: number, baseY: number): string {
  */
 export function menorahGlyph(candles: number): FlairGlyph {
   const lit = Math.max(0, Math.min(8, Math.round(candles)));
+  // Every row in a thread draws the same night's menorah: build each once.
+  return (MENORAHS[lit] ??= buildMenorah(lit));
+}
+
+const MENORAHS: FlairGlyph[] = [];
+
+function buildMenorah(lit: number): FlairGlyph {
   const paths: { d: string; fill: string }[] = [
     // Foot, stem and the bar the candles stand on.
     { d: rect(11, 16.6, 8, 1.4), fill: MENORAH_SILVER },

@@ -1762,4 +1762,19 @@ describe("a row in the Holiday season", () => {
       vi.mocked(useHanukkahCandlesOn).mockReturnValue(null);
     }
   });
+
+  it("puts the menorah after the name in Bubbles too (#6521)", () => {
+    vi.mocked(useHolidayFlairOn).mockReturnValue(true);
+    vi.mocked(useHanukkahCandlesOn).mockReturnValue(2);
+    resetChatDensityForTests();
+    act(() => setChatDensity("bubbles"));
+    try {
+      const tree = renderItem(message());
+      expect(flair(tree, "holiday-menorah-2")).toBe(true);
+      expect(flair(tree, "holiday-holly")).toBe(false);
+    } finally {
+      resetChatDensityForTests();
+      vi.mocked(useHanukkahCandlesOn).mockReturnValue(null);
+    }
+  });
 });

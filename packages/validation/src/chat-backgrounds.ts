@@ -89,7 +89,8 @@ export function isChatBackgroundKey(
  * unless an officer turned the season off for the chapter
  * (`holiday_season: false`). A channel or a chapter that chose its own
  * background keeps it, and a DM stays plain. Computed from the date, so the
- * season starts and ends with no deploy and no write.
+ * season starts and ends with no deploy and no write. Hanukkah's dates
+ * (#6521, `hanukkahCandles`) swap it too, even outside this window.
  */
 export const HOLIDAY_SEASON = {
   /** 0-based, as `Date#getMonth` counts. */

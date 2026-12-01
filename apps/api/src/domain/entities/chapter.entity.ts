@@ -51,7 +51,8 @@ export interface Chapter {
   chat_background_message_id?: string | null;
   /**
    * Whether the Holiday season (#6149) shows Holiday in place of a Plain
-   * default, Dec 1 to 26. On until an officer turns it off.
+   * default, Dec 1 to 26 and on Hanukkah's dates (#6521). On until an
+   * officer turns it off.
    */
   chat_background_holiday?: boolean;
   donation_url: string | null;
