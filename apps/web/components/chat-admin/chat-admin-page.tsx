@@ -30,7 +30,7 @@ import {
   useUpdateCategory,
 } from "@repo/hooks";
 import {
-  describeChannelAccess,
+  channelAccessRowLine,
   isEmptyChannelAccessChoice,
   matchesCategoryAccess,
   type ChannelAccessOption,
@@ -106,26 +106,25 @@ function categoryAccessSummary(
   category: AdminCategory,
   options: readonly ChannelAccessOption[],
 ): string {
-  const see = category.who_can_see ?? null;
-  const post = category.who_can_post ?? null;
-  if (see === null && post === null) return "Everyone can see and post";
-  const seen =
-    see === null ? "everyone" : describeChannelAccess(see, "see", options);
-  const posters =
-    post === null
-      ? "everyone who can see it"
-      : describeChannelAccess(post, "post", options);
-  return `Seen by ${seen}. Posts: ${posters}`;
+  return channelAccessRowLine(
+    category.who_can_see ?? null,
+    category.who_can_post ?? null,
+    options,
+  );
 }
 
-/** Who can see a channel, as its row in the tree says it. */
-function channelSeenBy(
+/** Who can see and post in a channel, as its row in the tree says it. */
+function channelAccessSummary(
   channel: AdminChannel,
   options: readonly ChannelAccessOption[],
 ): string {
   if (channel.type === "PRIVATE") return CHANNEL_SETTINGS_COPY.privateSee;
   if (!takesAccessLists(channel)) return "";
-  return describeChannelAccess(channel.who_can_see ?? null, "see", options);
+  return channelAccessRowLine(
+    channel.who_can_see ?? null,
+    channel.who_can_post ?? null,
+    options,
+  );
 }
 
 /**
@@ -823,7 +822,7 @@ function ChannelGroup({
                 {channel.name}
               </span>
               <span className="max-w-[45%] truncate text-muted-foreground">
-                {channelSeenBy(channel, options)}
+                {channelAccessSummary(channel, options)}
               </span>
               <ChevronRight
                 aria-hidden="true"

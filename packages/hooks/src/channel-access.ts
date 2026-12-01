@@ -152,17 +152,105 @@ export function channelAccessReach(
 }
 
 /**
- * How a list reads in one line, for a category row or a summary: "Everyone",
- * or the names it holds.
+ * The two answers each question offers, in the same words on both apps.
+ * Paul, 2026-11-30: a channel is open to everyone unless it is protected, and
+ * a protected one is seen only by the roles picked, so the switch says that
+ * rather than a bare "Everyone" / "Chosen roles".
+ */
+export const CHANNEL_ACCESS_MODE_LABELS: Record<
+  ChannelAccessQuestion,
+  { everyone: string; chosen: string }
+> = {
+  see: { everyone: "Open to everyone", chosen: "Only chosen roles" },
+  post: { everyone: "Everyone who can see it", chosen: "Only chosen roles" },
+};
+
+/** "1 person", "14 people". */
+export function peopleCount(count: number): string {
+  return `${count} ${count === 1 ? "person" : "people"}`;
+}
+
+/**
+ * Everyone in the chapter, each counted once: every member holds the hidden
+ * Everyone role (#4191), so the options together name the whole chapter.
+ */
+export function channelAccessChapterReach(
+  options: readonly ChannelAccessOption[],
+): number {
+  return channelAccessReach(
+    options.map((option) => option.entry),
+    options,
+  );
+}
+
+/**
+ * The line under a Who can see or Who can post switch, on both apps: who the
+ * answer reaches, in people and in words ("30 people · the whole chapter,
+ * alumni included", "9 people · nobody else sees it. The President always
+ * can."). A document passes its own sentences (#5216): what the open choice
+ * means there, and who passes every list. `addVerb` is how the app adds an
+ * entry: web's Add menu, the phone's ticks.
+ */
+export function channelAccessSummaryLine(
+  question: ChannelAccessQuestion,
+  value: readonly string[] | null,
+  options: readonly ChannelAccessOption[],
+  optionsReady: boolean,
+  lines: { everyone?: string; always?: string; addVerb?: "Add" | "Pick" } = {},
+): string {
+  const always = lines.always ?? "The President always can.";
+  if (value === null) {
+    if (lines.everyone) return lines.everyone;
+    if (question === "post") return "Everyone who can see it can post.";
+    return optionsReady
+      ? `${peopleCount(channelAccessChapterReach(options))} · the whole chapter, alumni included.`
+      : "The whole chapter, alumni included.";
+  }
+  if (value.length === 0) {
+    const verb = question === "see" ? "see it" : "post";
+    return `${lines.addVerb ?? "Add"} a ${channelAccessOptionsPhrase(options)}. Until you do, only the President can ${verb}.`;
+  }
+  const nobodyElse = question === "see" ? "sees it" : "posts";
+  return optionsReady
+    ? `${peopleCount(channelAccessReach(value, options))} · nobody else ${nobodyElse}. ${always}`
+    : always;
+}
+
+/**
+ * A channel's two answers in one line, for its row in Chat settings: "Open:
+ * everyone sees and posts", "Only Exec, Officers" or "Only Actives ·
+ * Officers post", naming roles rather than counting them.
+ */
+export function channelAccessRowLine(
+  see: readonly string[] | null,
+  post: readonly string[] | null,
+  options: readonly ChannelAccessOption[],
+): string {
+  if (see === null && post === null) return "Open: everyone sees and posts";
+  const seen =
+    see === null
+      ? "Open"
+      : see.length === 0
+        ? "Only the President"
+        : `Only ${describeChannelAccess(see, "see", options)}`;
+  if (post === null) return seen;
+  const posters =
+    post.length === 0
+      ? "only the President posts"
+      : `${describeChannelAccess(post, "post", options)} post`;
+  return `${seen} · ${posters}`;
+}
+
+/**
+ * How a list reads in one line, for a settings row's value: "Open to
+ * everyone", "Everyone who can see it", or the names it holds.
  */
 export function describeChannelAccess(
   list: readonly string[] | null | undefined,
   question: ChannelAccessQuestion,
   options: readonly ChannelAccessOption[],
 ): string {
-  if (list == null) {
-    return question === "see" ? "Everyone" : "Everyone who can see it";
-  }
+  if (list == null) return CHANNEL_ACCESS_MODE_LABELS[question].everyone;
   if (list.length === 0) return "Only the President";
   const byEntry = new Map(options.map((option) => [option.entry, option]));
   return list
