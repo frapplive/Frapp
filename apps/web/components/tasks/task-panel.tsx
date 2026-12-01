@@ -681,7 +681,8 @@ function TaskPanelBody({
   );
 }
 
-const valueButtonClass = cn(
+/** A panel field's value as a button, the Who row's trigger. */
+export const valueButtonClass = cn(
   "inline-flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-foreground hover:bg-card-hover",
   FOCUS_RING,
 );

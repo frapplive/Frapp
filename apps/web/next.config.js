@@ -5,6 +5,7 @@ import {
   sentryEnvironmentForVercelEnv,
 } from "@repo/observability/next/sentry-build-config.js";
 import { assertProductionWebPublicEnv } from "./lib/assert-production-public-env.js";
+import { contentSecurityPolicyHeaders } from "./lib/content-security-policy.js";
 
 // Vercel Production (`VERCEL_ENV=production`) inlines NEXT_PUBLIC_* into the
 // dashboard. Unset/staging/localhost would ship FrappProvider's
@@ -30,9 +31,10 @@ const sentryGitSha = process.env.VERCEL_GIT_COMMIT_SHA || "";
 const nextConfig = {
   transpilePackages: ["@repo/theme", "@repo/formatting", "@repo/observability"],
   // `X-Robots-Tag: noindex, nofollow` on every response while Frapp is hidden
-  // from search (#4758); `SEARCH_INDEXING_ENABLED` turns it off.
+  // from search (#4758); `SEARCH_INDEXING_ENABLED` turns it off. The
+  // `Content-Security-Policy` limits what the app may frame (#6410).
   async headers() {
-    return searchIndexingHeaders();
+    return [...searchIndexingHeaders(), ...contentSecurityPolicyHeaders()];
   },
   experimental: {
     // Next 16 defaults this to true and then looks for `typescript/bin/tsc`.

@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useRef, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { BottomSheetModal, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import {
+  channelAccessIncompleteLine,
   describeChannelAccess,
   isEmptyChannelAccessChoice,
   matchesCategoryAccess,
@@ -26,6 +27,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   useSheetVisit,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { OptionSheet } from "@/components/option-sheet";
 import { ForwardGlyph } from "@/components/control-glyphs";
@@ -113,6 +115,7 @@ export const ChannelFormSheet = forwardRef<
   const brand = useChapterBranding();
   const styles = createStyles(tokens, brand);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   const { onAnimate, markClosed, dismiss, visit, isSameVisit } =
     useSheetVisit(ref);
@@ -207,7 +210,7 @@ export const ChannelFormSheet = forwardRef<
   const save = useCallback(() => {
     if (!canSave || sending.current) return;
     if (accessIncomplete) {
-      setFailure(CHANNEL_SETTINGS_COPY.accessIncomplete);
+      setFailure(channelAccessIncompleteLine(accessOptions));
       return;
     }
     sending.current = true;
@@ -268,6 +271,7 @@ export const ChannelFormSheet = forwardRef<
       <BottomSheetModal
         ref={ref}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         enableDynamicSizing
         keyboardBehavior="interactive"
         backgroundStyle={backgroundStyle}

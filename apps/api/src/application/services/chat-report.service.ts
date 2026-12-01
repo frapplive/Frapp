@@ -40,7 +40,7 @@ import { RbacService } from './rbac.service';
  * What the controller hands this service to file a report. Declared here rather
  * than imported from `interface/` because the application layer may not depend
  * on the interface layer (dependency-cruiser `api-application-not-to-interface`);
- * `interface/dtos/service-input-coverage.ts` is the compile-only proof that the
+ * `interface/dtos/service-input-coverage.type-check.ts` is the compile-only proof that the
  * DTO and this type have not drifted.
  */
 export interface FileChatReportInput {

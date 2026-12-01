@@ -86,7 +86,11 @@ export function eventInvitees<T extends EventInviteCandidate>(
   members: readonly T[],
 ): T[] {
   return members.filter((member) => {
-    const attendance = eventAttendanceFor(event, member.role_ids ?? []);
+    const attendance = eventAttendanceFor(
+      event,
+      member.role_ids ?? [],
+      member.user_id,
+    );
     if (attendance.status === "not_invited") return false;
     return attendance.byRole || member.is_alumni !== true;
   });
@@ -115,4 +119,10 @@ export const EVENT_PAGE_COPY = {
   notHere: "Not here",
   showAll: (count: number) => `Show all ${count}`,
   showFewer: "Show fewer",
+  /** The officer's check-in control once check-in opens (#6288). */
+  takeRollCall: "Take roll call",
+  /** The code screen, under Take roll call on the phone. */
+  showCheckInCode: "Show check-in code",
+  /** A roster row's tick, read aloud. */
+  isHere: (name: string) => `${name} is here`,
 } as const;

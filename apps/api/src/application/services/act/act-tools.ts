@@ -164,7 +164,12 @@ function withoutRequired(draft: EventAttendanceDraft): EventAttendanceDraft {
   for (const [key, status] of Object.entries(draft.roles)) {
     roles[key] = soften(status);
   }
-  return { everyone: soften(draft.everyone), roles };
+  // A person named Required is invited, never held to it (#6304).
+  const people: Record<string, EventAttendanceStatus> = {};
+  for (const [key, status] of Object.entries(draft.people ?? {})) {
+    people[key] = soften(status);
+  }
+  return { everyone: soften(draft.everyone), roles, people };
 }
 
 interface ActDraftInvite {
@@ -218,7 +223,8 @@ export function attendanceByRole(
     if (key.startsWith('tier:')) continue;
     if (status === draft.everyone || !knownRoles.has(key)) delete roles[key];
   }
-  return { everyone: draft.everyone, roles };
+  // People named one by one (#6304) pass through as they are.
+  return { everyone: draft.everyone, roles, people: draft.people ?? {} };
 }
 
 /**
@@ -230,8 +236,13 @@ function attendanceLine(
   draft: EventAttendanceDraft,
   tierRoles: ReadonlyMap<string, readonly string[]>,
   names: ReadonlyMap<string, string>,
+  personNames: ReadonlyMap<string, string> = new Map(),
 ): string {
-  const line = describeAttendance(draft, (id) => names.get(id));
+  const line = describeAttendance(
+    draft,
+    (id) => names.get(id),
+    (id) => personNames.get(id),
+  );
   const inTiers = new Set(
     Object.keys(draft.roles).flatMap((key) => tierRoles.get(key) ?? []),
   );
@@ -504,7 +515,7 @@ const CHAPTER_NAMES = new Set([
 export class CreateTaskActTool implements ActTool {
   readonly name = 'create_task';
   readonly description =
-    'Create a task for members to do. Uses title, people (the members it is for), date (the day it is due), start_time (the time it is due, when one was said) and details.';
+    'Create a task for members to do. Uses title, people (the members it is for), date (the day it is due; null when none was said, since a task may have no due date, though one claimed by one of several needs a day), start_time (the time it is due, when one was said) and details.';
   readonly permission = SystemPermissions.TASKS_MANAGE;
   readonly module = 'tasks';
   readonly effect = 'propose' as const;
@@ -528,7 +539,18 @@ export class CreateTaskActTool implements ActTool {
     if (read === null) return { status: 'unclear', missing: 'audience' };
     const { who, notes } = read;
 
-    const dueDate = parseLocalDate(plan.date) ? plan.date : null;
+    // A time with no day is today's, as the task form reads it ("by 9pm").
+    const dueDate = parseLocalDate(plan.date)
+      ? plan.date
+      : parseLocalTime(plan.start_time)
+        ? localDateIn(context.now, context.timeZone)
+        : null;
+    // A task up for grabs needs a day, since whoever claims it gets it by
+    // then (`spec/behavior/tasks.md`): sent back for one rather than a card
+    // Confirm would refuse.
+    if (!dueDate && who?.kind === 'someone') {
+      return { status: 'unclear', missing: 'date' };
+    }
     const dueAt =
       dueDate && parseLocalTime(plan.start_time)
         ? (zonedTimeToUtc(
@@ -797,12 +819,38 @@ export class CreateEventActTool implements ActTool {
     if (attendanceInvitesNobody(attendanceToWire(attendance))) {
       return { status: 'unclear', missing: 'invitees' };
     }
-    let line = describeAttendance(attendance, () => undefined);
+    // People copied from an earlier event read by name (#6304).
+    const personNames =
+      Object.keys(attendance.people ?? {}).length > 0
+        ? await this.audience.memberNames(context.chapterId)
+        : new Map<string, string>();
+    if (attendance.people) {
+      // Someone who has left since isn't carried over: the create would
+      // refuse a name that is no longer a member.
+      attendance = {
+        ...attendance,
+        people: Object.fromEntries(
+          Object.entries(attendance.people).filter(([id]) =>
+            personNames.has(id),
+          ),
+        ),
+      };
+    }
+    let line = describeAttendance(
+      attendance,
+      () => undefined,
+      (id) => personNames.get(id),
+    );
     if (Object.keys(attendance.roles).length > 0) {
       // A failed read fails the card rather than telling the loop that a
       // name it read from chapter_roles is wrong.
       const read = await this.entryNames(context);
-      line = attendanceLine(attendance, read.tierRoles, read.names);
+      line = attendanceLine(
+        attendance,
+        read.tierRoles,
+        read.names,
+        personNames,
+      );
       const byRole = attendanceByRole(
         attendance,
         read.tierRoles,

@@ -39,20 +39,35 @@ vi.mock("@/lib/tenant-kind", () => ({
   useServesChapterFeatures: () => !tenant.council,
 }));
 const activityReads = vi.hoisted(() => ({ options: [] as unknown[] }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  activityCountChip: (await importOriginal<typeof import("@repo/hooks")>())
-    .activityCountChip,
-  useActivity: (options?: { enabled?: boolean }) => {
-    activityReads.options.push(options);
-    return { data: options?.enabled === false ? undefined : activity.data };
-  },
-}));
-// Messages' count has its own spec (`lib/chat/unread-conversations.spec.tsx`);
-// the bar only draws and names it (#5310).
+vi.mock("@repo/hooks", async (importOriginal) => {
+  const { activityCountChip } =
+    await importOriginal<typeof import("@repo/hooks")>();
+  return {
+    // The real rule over a stubbed read; the kept copy has its own spec
+    // (`packages/hooks/src/use-activity.spec.tsx`, #6061).
+    useActivityCountChip: (options?: { enabled?: boolean }) => {
+      activityReads.options.push(options);
+      return activityCountChip(
+        (options?.enabled === false ? undefined : activity.data) as Parameters<
+          typeof activityCountChip
+        >[0],
+      );
+    },
+  };
+});
+// Both chat marks have their own spec (`lib/chat/tab-unread.spec.tsx`); the
+// bar only draws and names them (#5310, #6469).
 const unreadConversations = vi.hoisted(() => ({ count: 0 }));
-vi.mock("@/lib/chat/unread-conversations", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/chat/unread-conversations")>()),
-  useUnreadConversationCount: () => unreadConversations.count,
+const channelMark = vi.hoisted(() => ({
+  value: null as
+    { kind: "mentions"; count: number } | { kind: "unread" } | null,
+}));
+vi.mock("@/lib/chat/tab-unread", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat/tab-unread")>()),
+  useTabUnread: () => ({
+    conversations: unreadConversations.count,
+    channels: channelMark.value,
+  }),
 }));
 
 // The You tab's avatar has its own spec (`you-tab-avatar.spec.tsx`); the bar
@@ -334,6 +349,66 @@ describe("the bar (#3344)", () => {
       ).toBeDefined();
     } finally {
       unreadConversations.count = 0;
+    }
+  });
+
+  // #6469: Chat's tab marks unread channel messages, a dot for plain unread
+  // and a mention-red count for mentions.
+  it("marks Chat's tab with a dot for unread, a red count for mentions, and says it", () => {
+    // Every mark in the bar, so a mark drawn under another tab too shows up.
+    const find = (tree: ReactTestRenderer, id: string) =>
+      tree.root.findAll(
+        (node) => typeof node.type === "string" && node.props.testID === id,
+      );
+    // The tab a mark is drawn in.
+    const tabOf = (node: Node): string | undefined => {
+      for (let at: Node | null = node; at; at = at.parent) {
+        if (
+          typeof at.props.testID === "string" &&
+          at.props.testID.startsWith("tab-") &&
+          (at.type as unknown) === "Pressable"
+        ) {
+          return at.props.testID;
+        }
+      }
+      return undefined;
+    };
+    try {
+      channelMark.value = null;
+      let tree = render("activity");
+      expect(find(tree, "tab-chat-dot")).toHaveLength(0);
+      expect(find(tree, "tab-chat-badge")).toHaveLength(0);
+      expect(byLabel(tree.root, "Chat")).toBeDefined();
+
+      channelMark.value = { kind: "unread" };
+      tree = render("activity");
+      const dots = find(tree, "tab-chat-dot");
+      expect(dots).toHaveLength(1);
+      const [dot] = dots;
+      expect(tabOf(dot!)).toBe("tab-index");
+      expect(flat(dot!.props.style).backgroundColor).toBe(
+        signetDarkTokens.color.text.foreground,
+      );
+      expect(find(tree, "tab-chat-badge")).toHaveLength(0);
+      expect(byLabel(tree.root, "Chat, unread messages")).toBeDefined();
+
+      channelMark.value = { kind: "mentions", count: 2 };
+      tree = render("activity");
+      const pills = find(tree, "tab-chat-badge");
+      expect(pills).toHaveLength(1);
+      const [pill] = pills;
+      expect(tabOf(pill!)).toBe("tab-index");
+      expect(flat(pill!.props.style).backgroundColor).toBe(
+        signetDarkTokens.color.semantic.mention,
+      );
+      expect(drawnText(pill!)).toBe("2");
+      expect(find(tree, "tab-chat-dot")).toHaveLength(0);
+      expect(byLabel(tree.root, "Chat, 2 mentions")).toBeDefined();
+
+      channelMark.value = { kind: "mentions", count: 120 };
+      expect(drawnText(find(render(), "tab-chat-badge")[0]!)).toBe("99+");
+    } finally {
+      channelMark.value = null;
     }
   });
 

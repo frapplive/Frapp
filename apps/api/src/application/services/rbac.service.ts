@@ -35,6 +35,11 @@ import {
   isCouncilPermission,
   keysForRecruitmentModel,
   COUNCIL_SHARED_PERMISSIONS,
+  listStillReads,
+  nextRoleDisplayOrder,
+  roleListKey,
+  roleOrderWrites,
+  rolesInList,
 } from '@repo/validation';
 import {
   AI_PERMISSIONS,
@@ -279,7 +284,13 @@ export class RbacService {
         permissions: holds,
       });
     }
-    return this.create(chapterId, actorUserId, { ...data, tier_id: tierId });
+    return this.create(chapterId, actorUserId, {
+      ...data,
+      // Last in its list (#4596), from the roles already read for the rank
+      // rules, so `create` needn't read them again.
+      display_order: data.display_order ?? nextRoleDisplayOrder(context.roles),
+      tier_id: tierId,
+    });
   }
 
   /**
@@ -560,6 +571,91 @@ export class RbacService {
     return this.delete(roleId, chapterId, actorUserId);
   }
 
+  /**
+   * `PUT /v1/roles/order` (#4596): one list's roles (a tier's, the roles
+   * outside the tiers, or the ones members pick themselves; `roleListKey`) in
+   * their new order, written in one transaction, so a Move up or Move down
+   * either fully applies or fully fails. Which orders change is
+   * `roleOrderWrites`, the rule both apps plan a step with. Every role whose
+   * order changes must rank below the caller (the rank rules), so a chair
+   * can't reorder the chairs' own tier.
+   *
+   * `previousRoleIds` is the list as the caller planned from it. A move
+   * planned from a page another officer has since reordered, added to or
+   * moved a role out of is refused (409), never written over the newer order;
+   * `reorder_roles` checks the list again under its lock.
+   *
+   * Order is not cosmetic: it breaks ties within a tier, so it can change
+   * which of a member's roles names their title and paints their name, and
+   * whose holders may claim a vacant presidency (`resolveEligibleClaimants`).
+   * The rank rules above are what keep that in the caller's reach. 400 when
+   * the ids aren't one list or name the Everyone role.
+   */
+  async reorderAsMember(
+    chapterId: string,
+    actorUserId: string,
+    roleIds: string[],
+    previousRoleIds: string[],
+  ): Promise<Role[]> {
+    const context = await this.getRankContext(chapterId, actorUserId);
+    const stale = () =>
+      new ConflictException(
+        "The chapter's roles changed since this page loaded. Reload and try again.",
+      );
+    // Stored ids are lower-case; a request's may not be.
+    const asked = roleIds.map((id) => id.toLowerCase());
+    const seen = previousRoleIds.map((id) => id.toLowerCase());
+    const byId = new Map(context.roles.map((role) => [role.id, role]));
+    const named = asked.map((id) => byId.get(id));
+    if (named.some((role) => role === undefined)) throw stale();
+    const askedRoles = named as Role[];
+    if (askedRoles.length === 0 || askedRoles.some(isEveryoneRole)) {
+      throw new BadRequestException(
+        'role_ids must list the roles of one list, without the Everyone role',
+      );
+    }
+    const tierIds = new Set(context.tiers.map((tier) => tier.id));
+    const key = roleListKey(askedRoles[0], tierIds);
+    if (askedRoles.some((role) => roleListKey(role, tierIds) !== key)) {
+      throw new BadRequestException('role_ids must all be in one list');
+    }
+    const list = rolesInList(context.roles, tierIds, key);
+    const askedIds = new Set(asked);
+    if (
+      askedIds.size !== asked.length ||
+      list.length !== asked.length ||
+      list.some((role) => !askedIds.has(role.id)) ||
+      !listStillReads(list, seen)
+    ) {
+      throw stale();
+    }
+
+    const writes = roleOrderWrites(list, asked);
+    if (writes.length === 0) return askedRoles;
+    for (const write of writes) {
+      const role = byId.get(write.id)!;
+      if (!canReach(context.reach, roleRank(role, context.positions))) {
+        throw new ForbiddenException(RANK_REFUSAL);
+      }
+    }
+
+    const written = await this.roleRepo.reorder(chapterId, writes, list);
+    if (written === 'stale') throw stale();
+    const after = new Map(written.map((role) => [role.id, role]));
+    const names = (ids: string[]) => ids.map((id) => byId.get(id)!.name);
+    await this.chapterAuditLogService.record({
+      chapterId,
+      actorUserId,
+      action: 'roles_reordered',
+      targetType: AUDIT_TARGET_TYPE,
+      targetId: null,
+      diff: {
+        order: { from: names(seen), to: names(asked) },
+      } satisfies AuditDiff,
+    });
+    return askedRoles.map((role) => after.get(role.id) ?? role);
+  }
+
   /** One of the chapter's tiers, or 400: a tier id is caller-supplied. */
   private chapterTier(context: RankContext, tierId: string): RoleTier {
     const tier = context.tiers.find((candidate) => candidate.id === tierId);
@@ -675,6 +771,12 @@ export class RbacService {
 
     const role = await this.roleRepo.create({
       ...data,
+      // A new role goes last in its list, never first at the column's `0`
+      // (#4596): after every role in the chapter, since `display_order` is
+      // one chapter-wide number that each list reads in order.
+      display_order:
+        data.display_order ??
+        nextRoleDisplayOrder(await this.roleRepo.findByChapter(chapterId)),
       chapter_id: chapterId,
       is_system: false,
       // A caller-supplied `system_key` would let `roles:manage` mint a role
@@ -830,6 +932,13 @@ export class RbacService {
     // close. Renaming a system role stays allowed — it is now only a relabel.
     const updatable = { ...data };
     delete updatable.system_key;
+
+    // Nothing to write (FRAPP-API-1T): the web role page's Save role sends
+    // only the fields that changed, so an untouched save arrives as `{}`.
+    // PostgREST answers an empty PATCH with no rows, which `.single()` turns
+    // into a 500; the role is already as asked, so it comes back as it is,
+    // with no audit row, as `RoleTierService.update` does for a tier.
+    if (Object.keys(updatable).length === 0) return role;
 
     let updated: Role;
     try {
@@ -1261,9 +1370,9 @@ export class RbacService {
   /**
    * Whether `userId` holds the chapter's Alumni system role.
    *
-   * Alumni are read-mostly: the spec excludes them from points accumulation,
-   * event check-in, and study hours, and limits their chat posting to
-   * `#alumni` and direct conversations (`spec/behavior/alumni.md`). This is a
+   * The spec excludes alumni from points accumulation, event check-in, and
+   * study hours (`spec/behavior/alumni.md`); chat has no alumni rule since
+   * 2026-11-30, a channel's lists decide. This is a
    * lifecycle check, not a permission check — holding the role is what
    * restricts, so a member who still needs to act operationally should not
    * carry it.
@@ -1281,9 +1390,8 @@ export class RbacService {
   }
 
   /**
-   * {@link isAlumni} for callers that already hold the member's role ids —
-   * notably the chat hot path, which looks the member up to decide channel
-   * access and must not re-fetch it on every message. Still costs the role
+   * {@link isAlumni} for callers that already hold the member's role ids, so
+   * they need not re-fetch the member. Still costs the role
    * lookup itself, so callers should only reach for it when the answer can
    * change the outcome.
    */

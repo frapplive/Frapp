@@ -249,6 +249,8 @@ describe("the sidebar's rows (#5946)", () => {
       // A council's row only (#5974); a chapter's sidebar never draws it.
       "Chapters",
       "Directory",
+      // The chapter's albums (#6263).
+      "Photos",
     ]);
   });
 

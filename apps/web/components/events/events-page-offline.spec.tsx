@@ -105,7 +105,7 @@ describe("EventsPage offline read path (#1621)", () => {
     render(<EventsPage />);
 
     expect(
-      screen.queryByText("Events workspace unavailable offline"),
+      screen.queryByText("Calendar unavailable offline"),
     ).not.toBeInTheDocument();
     expect(screen.getByText("Chapter Meeting")).toBeInTheDocument();
   });
@@ -117,7 +117,7 @@ describe("EventsPage offline read path (#1621)", () => {
     render(<EventsPage />);
 
     expect(
-      screen.getByText("Events workspace unavailable offline"),
+      screen.getByText("Calendar unavailable offline"),
     ).toBeInTheDocument();
   });
 
@@ -134,7 +134,7 @@ describe("EventsPage offline read path (#1621)", () => {
     render(<EventsPage />);
 
     expect(
-      screen.queryByText("Events workspace unavailable offline"),
+      screen.queryByText("Calendar unavailable offline"),
     ).not.toBeInTheDocument();
   });
 });

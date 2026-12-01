@@ -1,7 +1,7 @@
 {
   "name": "desktop",
   "productName": "Frapp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "The Frapp desktop app: an Electron shell around the hosted web app (ADR-29).",
   "author": "Frapp",
@@ -14,7 +14,10 @@
   "scripts": {
     "build": "tsc && node scripts/bundle.mjs",
     "start": "npm run build && electron .",
+    "build:staging": "tsc && node scripts/bundle.mjs staging",
+    "start:staging": "npm run build:staging && electron .",
     "dist": "npm run build && npx --yes electron-builder@26.18.1 --publish never",
+    "dist:staging": "npm run build:staging && npx --yes electron-builder@26.18.1 --config electron-builder.staging.yml --publish never",
     "lint": "eslint . --max-warnings 0",
     "check-types": "tsc --noEmit",
     "test": "vitest run",

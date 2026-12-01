@@ -5,6 +5,8 @@ import {
   activityBadgeIsAsk,
   activityDetailParts,
   activityFaceStack,
+  activityRowHue,
+  useEventHue,
   type ActivityFace,
   type ActivityRow,
   type ActivityRowProgress,
@@ -202,10 +204,12 @@ export function ActivityListRow({
  * What leads a row: an event's date, month over day as a calendar draws it;
  * the face of who the row is from, with its kind's glyph small on the corner
  * (#4402, item 4); else its kind's glyph from the shared nav set
- * (`ACTIVITY_GLYPH_NAV`). All are 40pt, so every row is the same height, and
- * all are neutral apart from the member's own tint: colour on this screen is
- * for what asks something of the member and for status, never for a kind
- * (`components.md` §5). Decoration only: the detail says the day in words
+ * (`ACTIVITY_GLYPH_NAV`). All are 40pt, so every row is the same height.
+ * The date and glyph tiles wear their kind's hue (`activityRowHue`, #5311):
+ * an event its type's, a task green, a poll or form violet, at avatar
+ * strength; the other kinds stay neutral and a face keeps the person's tint.
+ * A hue names the kind, never a state, so the accent and red keep meaning
+ * "asks something of you" and "overdue". Decoration only: the detail says the day in words
  * ("Tomorrow · 7:00 PM") and names the person, and a poll's poster is in the
  * row's label (`ActivityListRow`).
  */
@@ -220,6 +224,7 @@ function ActivityRowLead({
   const { tokens } = useFrappTheme();
   const styles = createActivityRowStyles(tokens);
   const faceFor = useContext(ActivityFaces);
+  const hue = activityRowHue(row, useEventHue()) ?? undefined;
   const face = !row.dateBlock && row.faceId ? faceFor(row.faceId) : null;
   if (face) {
     // The face of who the row is from, with its kind's glyph small on the
@@ -244,19 +249,26 @@ function ActivityRowLead({
   }
   if (row.dateBlock) {
     return (
-      <LeadTile size="lead" on={on} testID="activity-date-block">
+      <LeadTile size="lead" on={on} hue={hue} testID="activity-date-block">
         <View style={styles.leadDate}>
-          <Text style={styles.leadMonth}>{row.dateBlock.month}</Text>
+          <Text style={[styles.leadMonth, hue ? { color: hue } : null]}>
+            {row.dateBlock.month}
+          </Text>
           <Text style={styles.leadDay}>{row.dateBlock.day}</Text>
         </View>
       </LeadTile>
     );
   }
   return (
-    <LeadTile size="lead" on={on} testID={`activity-glyph-${row.glyph}`}>
+    <LeadTile
+      size="lead"
+      on={on}
+      hue={hue}
+      testID={`activity-glyph-${row.glyph}`}
+    >
       <NavGlyph
         paths={NAV_GLYPHS[ACTIVITY_GLYPH_NAV[row.glyph]]}
-        color={tokens.color.text.mutedForeground}
+        color={hue ?? tokens.color.text.mutedForeground}
         size={LEAD_TILE_GLYPH}
       />
     </LeadTile>

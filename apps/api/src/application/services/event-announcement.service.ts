@@ -242,6 +242,9 @@ export class EventAnnouncementService {
       required_role_ids: event.required_role_ids ?? [],
       optional_role_ids: event.optional_role_ids ?? [],
       excluded_role_ids: event.excluded_role_ids ?? [],
+      required_user_ids: event.required_user_ids ?? [],
+      optional_user_ids: event.optional_user_ids ?? [],
+      excluded_user_ids: event.excluded_user_ids ?? [],
       others_invited: event.others_invited ?? true,
       check_in_opens_minutes: event.check_in_opens_minutes,
       created_at: event.created_at,
@@ -365,7 +368,12 @@ export class EventAnnouncementService {
     const attendanceByUser = new Map<string, EventAttendance>();
     for (const member of members) {
       if (member.user_id === actorId) continue;
-      const attendance = memberAttendance(event, member.role_ids, alumniRoleId);
+      const attendance = memberAttendance(
+        event,
+        member.role_ids,
+        alumniRoleId,
+        member.user_id,
+      );
       if (attendance !== 'not_invited') {
         attendanceByUser.set(member.user_id, attendance);
       }

@@ -38,6 +38,7 @@ function eventType(
     name,
     point_value,
     is_mandatory,
+    color: null,
     position: 1,
     created_at: "",
     updated_at: "",
@@ -173,6 +174,48 @@ describe("EventTypeRow on the shared Type menu", () => {
     expect(
       await screen.findByRole("option", { name: /^No type/ }),
     ).toBeInTheDocument();
+  });
+
+  it("picks a type's colour, ringing the derived one until then (#5311)", async () => {
+    renderRow();
+    await openMenu();
+    await userEvent.click(screen.getByRole("button", { name: "Edit Social" }));
+    // Social is second in the list, so it wears the second hue.
+    expect(screen.getByRole("button", { name: "Periwinkle" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Teal" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to types" }),
+    );
+    await waitFor(() =>
+      expect(mockUpdate).toHaveBeenCalledWith({
+        id: "t-2",
+        body: {
+          name: "Social",
+          point_value: 1,
+          is_mandatory: false,
+          color: "#3DD6C4",
+        },
+      }),
+    );
+  });
+
+  it("stores the derived colour when the officer picks it, so it can't shift later", async () => {
+    renderRow();
+    await openMenu();
+    await userEvent.click(screen.getByRole("button", { name: "Edit Social" }));
+    await userEvent.click(screen.getByRole("button", { name: "Periwinkle" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to types" }),
+    );
+    await waitFor(() =>
+      expect(mockUpdate).toHaveBeenCalledWith({
+        id: "t-2",
+        body: expect.objectContaining({ color: "#8FA8FF" }),
+      }),
+    );
   });
 
   it("leaves an unchanged type without saving", async () => {

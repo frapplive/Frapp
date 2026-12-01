@@ -18,10 +18,8 @@ import type { DirectoryRow } from "@/lib/more/directory";
  * s13 on a chapter with alumni (#2484), rendered.
  *
  * `GET /v1/members` returns the whole chapter and `GET /v1/alumni` the alumni,
- * narrowed by the Alumni tab's class-year, city and company filters. The
- * alumni mock answers those filters, which the members payload can't, so the
- * filtered-alumni case below is what tells the Alumni tab reading `useAlumni`
- * apart from one splitting `useMembers` on the flag.
+ * which the Alumni view narrows on the device by graduation year, city and
+ * company (#6265).
  *
  * It renders `app/(app)/directory.tsx` but lives here: a spec under `app/`
  * ships as a route module (`lib/routes.spec.ts`).
@@ -50,8 +48,17 @@ function profile(userId: string, name: string, isAlumni: boolean) {
 
 const MARCUS = profile("u-1", "Marcus Reid", false);
 const ANDRE = profile("u-2", "Andre Silva", false);
-const CHARLES = profile("u-3", "Charles Whitmore III", true);
-const DANIEL = profile("u-4", "Daniel Kirkpatrick", true);
+const CHARLES = {
+  ...profile("u-3", "Charles Whitmore III", true),
+  graduation_year: 2019,
+  current_city: "Troy",
+  current_company: "Acme",
+};
+const DANIEL = {
+  ...profile("u-4", "Daniel Kirkpatrick", true),
+  graduation_year: 2021,
+  current_city: "Boston",
+};
 
 /** `GET /v1/members`: everyone. */
 const MEMBERS = [MARCUS, CHARLES, ANDRE, DANIEL];
@@ -80,6 +87,7 @@ function read(data: unknown, refetch = vi.fn()) {
 }
 
 const state = vi.hoisted(() => ({
+  council: false,
   chapterId: "c-1" as string | null,
   search: [] as unknown[],
   pending: false,
@@ -98,8 +106,13 @@ const state = vi.hoisted(() => ({
   rolesError: false,
   // `GET /v1/roles` not answered yet, while the rest has.
   rolesPending: false,
-  // `GET /v1/groups`, for the Group filter.
-  groups: [] as { id: string; name: string; member_ids: string[] }[],
+  // `GET /v1/groups`, for the Major filter (#6317).
+  groups: [] as {
+    id: string;
+    name: string;
+    kind: string;
+    member_ids: string[];
+  }[],
   // `GET /v1/members` failing with nothing cached (#4135).
   membersError: false,
   // The Non-chapter business roles the viewer can pick (#4958).
@@ -210,6 +223,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
         (board[id] ?? 0) > 0
           ? totals.filter((total) => total > (board[id] ?? 0)).length + 1
           : null,
+      tiedOf: (id: string) =>
+        (board[id] ?? 0) > 0
+          ? totals.filter((total) => total === board[id]).length
+          : 0,
       figure: (total: number) => `${total} points`,
       isLoading: false,
       isError: state.standingsError,
@@ -217,8 +234,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     };
   },
   useViewerUserId: () => "u-1",
-  useAlumni: (filters?: { company?: string }) =>
-    read(filters?.company === "Acme" ? [CHARLES] : ALUMNI, refetches.alumni),
+  // The whole list: the Alumni view filters it on the device (#6265).
+  useAlumni: () => read(ALUMNI, refetches.alumni),
   // Off without a term, as the real query is, so a pull skips it then.
   useMemberSearch: (q: string) => ({
     ...read(q ? state.search : undefined, refetches.search),
@@ -228,7 +245,17 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 // The back row paints the chapter accent; its value is back-row.spec.tsx's.
 vi.mock("@/lib/chapter-branding", () => ({
-  useChapterBranding: () => ({ accent: "#CB9FFF" }),
+  useChapterBranding: () => ({
+    accent: "#CB9FFF",
+    accentPrimary: "#CB9FFF",
+    accentSubtle: "#2A2235",
+  }),
+}));
+
+// A chapter unless a test makes the tenant a council (#5933).
+vi.mock("@/lib/tenant-kind", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/tenant-kind")>()),
+  useIsCouncil: () => state.council,
 }));
 
 // Stubbed so the header needs none of the chapter-branding hooks they call.
@@ -254,6 +281,7 @@ import DirectoryScreen, {
   memberPressLabel,
   MemberListSkeleton,
   MemberRow,
+  type RowStanding,
 } from "@/app/(app)/directory";
 import { ScreenReady } from "@/lib/sentry/screen-ready";
 import { signetDarkTokens } from "@repo/theme/signet";
@@ -267,9 +295,10 @@ import { ANY_FILTER, filterValueLabel } from "@repo/hooks/filter-rows";
 import { NO_BASE_ROLE_FILTER } from "@repo/hooks/member-assignments";
 import type { ActivesFilter } from "@/lib/directory/actives-filter";
 import {
-  FilterChips as FilterChipsStandIn,
+  Chip as ChipStandIn,
   SearchField as SearchFieldStandIn,
 } from "@/components/filter-chips";
+import { ViewLabels } from "@/components/view-labels";
 
 function render(): ReactTestRenderer {
   let tree!: ReactTestRenderer;
@@ -333,22 +362,51 @@ function inHeader(
   return found;
 }
 
+/** An element inside the list's header, or `null`: `inHeader`'s element. */
+function headerElement(
+  tree: ReactTestRenderer,
+  match: (element: React.ReactElement<Record<string, unknown>>) => boolean,
+): React.ReactElement<Record<string, unknown>> | null {
+  let found: React.ReactElement<Record<string, unknown>> | null = null;
+  try {
+    inHeader(tree, (element) => {
+      if (!match(element)) return false;
+      found = element;
+      return true;
+    });
+  } catch {
+    return null;
+  }
+  return found;
+}
+
+/**
+ * The header's two controls over the list (#5577): Actives and Alumni as
+ * views beside the title (`ViewLabels`), and the one Filters chip beside the
+ * search, which is the Actives or the Alumni list's.
+ */
 function chips(tree: ReactTestRenderer) {
-  return inHeader(
+  const views = inHeader(
     tree,
-    (element) => (element.type as unknown) === FilterChipsStandIn,
+    (element) => (element.type as unknown) === ViewLabels,
   ) as {
-    chips: { value: string; count: number | null }[];
-    onSelect: (value: string) => void;
-    scroll?: boolean;
-    trailing: React.ReactElement<{
-      label: string;
-      on: boolean;
-      quiet?: boolean;
-      accessibilityState: { expanded: boolean };
-      onPress: () => void;
-    }> | null;
+    options: readonly { value: string; label: string }[];
+    value: string;
+    onChange: (value: string) => void;
   };
+  const trailing = headerElement(
+    tree,
+    (element) =>
+      (element.type as unknown) === ChipStandIn &&
+      String(element.props.label).startsWith("Filters"),
+  ) as React.ReactElement<{
+    label: string;
+    on: boolean;
+    quiet?: boolean;
+    accessibilityState: { expanded: boolean };
+    onPress: () => void;
+  }> | null;
+  return { views, onSelect: views.onChange, trailing };
 }
 
 type TrailingChip = React.ReactElement<{
@@ -360,10 +418,15 @@ type TrailingChip = React.ReactElement<{
   onPress: () => void;
 }>;
 
-/** The Actives tab's Filters sheet, as the screen built it (#5739). */
-function filterSheet(tree: ReactTestRenderer) {
-  return tree.root.findByType(
-    FilterSheetStandIn as unknown as React.ElementType,
+/** A view's Filters sheet, as the screen built it (#5739, #6265). */
+function filterSheet(
+  tree: ReactTestRenderer,
+  title: "Filter actives" | "Filter alumni" = "Filter actives",
+) {
+  return tree.root.find(
+    (node) =>
+      (node.type as unknown) === FilterSheetStandIn &&
+      node.props.title === title,
   ).props as {
     title: string;
     filters: FilterSheetFilter[];
@@ -397,16 +460,10 @@ function sortValue(tree: ReactTestRenderer): string | null {
   return row ? filterValueLabel(row) : null;
 }
 
-/** The chips after the tabs: the Alumni or the Actives tab's Filters chip. */
+/** The chip beside the search: the Alumni or the Actives list's Filters chip. */
 function trailingChips(tree: ReactTestRenderer): TrailingChip[] {
-  const trailing = chips(tree).trailing as React.ReactElement<{
-    children?: React.ReactNode;
-  }> | null;
-  if (!trailing) return [];
-  if (trailing.type !== React.Fragment) return [trailing as TrailingChip];
-  return React.Children.toArray(trailing.props.children).filter(
-    React.isValidElement,
-  ) as TrailingChip[];
+  const trailing = chips(tree).trailing;
+  return trailing ? [trailing as TrailingChip] : [];
 }
 
 /** The Actives tab's Filters chip (#3971). */
@@ -418,25 +475,25 @@ function activesFiltersChip(tree: ReactTestRenderer): TrailingChip {
   return chip;
 }
 
-/** The alumni filter field with this label, or `null` while they're folded. */
-function alumniField(tree: ReactTestRenderer, label: string) {
-  try {
-    return inHeader(
-      tree,
-      (element) =>
-        (element.type as unknown) === SearchFieldStandIn &&
-        element.props.accessibilityLabel === label,
-    ) as { onChangeText: (text: string) => void };
-  } catch {
-    return null;
-  }
+/** Whether any field but the search is drawn: the old typed alumni fields. */
+function alumniFieldsDrawn(tree: ReactTestRenderer): boolean {
+  return (
+    tree.root.findAll((node) => (node.type as unknown) === SearchFieldStandIn)
+      .length > 1
+  );
 }
 
-function countOf(tree: ReactTestRenderer, value: string) {
-  return chips(tree).chips.find((chip) => chip.value === value)?.count;
+/** Picks an option on the Alumni sheet's row, as a tap on it would. */
+function pickAlumni(tree: ReactTestRenderer, key: string, label: string) {
+  const row = filterSheet(tree, "Filter alumni").filters.find(
+    (r) => r.key === key,
+  )!;
+  const option = row.options.find((o) => o.label === label)!;
+  act(() => row.onChange(option.value));
 }
 
 beforeEach(() => {
+  state.council = false;
   state.phoneReach = null;
   state.pickable = [];
   state.chapterId = "c-1";
@@ -463,11 +520,10 @@ beforeEach(() => {
 });
 
 describe("s13 Directory on a chapter with alumni (#2484)", () => {
-  it("lists and counts only non-alumni on the Actives tab", () => {
+  it("lists only non-alumni on the Actives tab", () => {
     const tree = render();
 
     expect(listed(tree)).toEqual(["Andre Silva", "Marcus Reid"]);
-    expect(countOf(tree, "actives")).toBe(2);
   });
 
   it("lists GET /v1/alumni on the Alumni tab, and the two tabs partition the chapter", () => {
@@ -478,59 +534,111 @@ describe("s13 Directory on a chapter with alumni (#2484)", () => {
     const alumni = listed(tree);
 
     expect(alumni).toEqual(["Charles Whitmore III", "Daniel Kirkpatrick"]);
-    expect(countOf(tree, "alumni")).toBe(2);
     expect(actives.filter((name) => alumni.includes(name))).toEqual([]);
     expect([...actives, ...alumni].sort()).toEqual(
       MEMBERS.map((m) => m.display_name).sort(),
     );
   });
 
-  it("lists what GET /v1/alumni answers for the Alumni tab's filters", () => {
+  it("narrows the alumni by what the Alumni sheet picks (#6265)", () => {
     const tree = render();
     act(() => chips(tree).onSelect("alumni"));
-    act(() => chips(tree).trailing!.props.onPress());
 
-    const company = alumniField(tree, "Filter alumni by company")!;
-    act(() => company.onChangeText("Acme"));
+    pickAlumni(tree, "company", "Acme");
 
     expect(listed(tree)).toEqual(["Charles Whitmore III"]);
-    // A filtered list isn't the chapter's total, so the chip drops its count.
-    expect(countOf(tree, "alumni")).toBeNull();
+    expect(filterSheet(tree, "Filter alumni").showLabel).toBe("Show 1 alum");
   });
 
-  // One row that scrolls sideways, with the Filters chip at its end, rather
-  // than FilterChips' default wrapping row, which is the sheets'.
-  it("puts its chips on one sideways-scrolling row", () => {
+  // #5577: two lines over the first member, as on web. Actives and Alumni
+  // are views beside the title, in web's words and order, and the one
+  // Filters chip shares the search's line.
+  it("draws Actives and Alumni as views, and Filters beside the search", () => {
     const tree = render();
-    expect(chips(tree).scroll).toBe(true);
+    expect(chips(tree).views.options.map((o) => o.label)).toEqual([
+      "Actives",
+      "Alumni",
+    ]);
+    expect(chips(tree).views.value).toBe("actives");
+    const searchLine = headerElement(tree, (element) => {
+      const kids = React.Children.toArray(
+        element.props.children as React.ReactNode,
+      );
+      return (
+        kids.some(
+          (kid) =>
+            React.isValidElement(kid) &&
+            React.Children.toArray(
+              (kid.props as { children?: React.ReactNode }).children,
+            ).some(
+              (inner) =>
+                React.isValidElement(inner) &&
+                (inner.type as unknown) === SearchFieldStandIn,
+            ),
+        ) &&
+        kids.some(
+          (kid) =>
+            React.isValidElement(kid) && (kid.type as unknown) === ChipStandIn,
+        )
+      );
+    });
+    expect(searchLine).not.toBeNull();
   });
 
-  // The owner's design review, 2026-11-04: the three fields used to stack
-  // under the tabs whenever the Alumni tab was up, pushing the list down.
-  it("keeps the alumni fields behind a Filters chip that counts what is set", () => {
+  // #6265: web's Alumni rows in the one Filters sheet, picked from what the
+  // alumni have, with nothing typed and nothing over the list at rest.
+  it("puts the alumni filters in the sheet, with web's rows, and counts them on the chip", () => {
     const tree = render();
-    // The Actives tab's own Filters chip (#3971), not the alumni one.
-    expect(trailingChips(tree).map((c) => c.props.label)).toEqual(["Filters"]);
-
     act(() => chips(tree).onSelect("alumni"));
-    const filters = () => chips(tree).trailing!.props;
-    expect(filters().label).toBe("Filters");
-    expect(filters().accessibilityState).toEqual({ expanded: false });
-    expect(alumniField(tree, "Filter alumni by city")).toBeNull();
+    const chip = () => chips(tree).trailing!.props;
+    expect(chip().label).toBe("Filters");
+    expect(alumniFieldsDrawn(tree)).toBe(false);
 
-    act(() => filters().onPress());
-    expect(filters().on).toBe(true);
-    act(() => alumniField(tree, "Filter alumni by city")!.onChangeText("Troy"));
-    act(() =>
-      alumniField(tree, "Filter alumni by company")!.onChangeText("Acme"),
-    );
-    expect(filters().label).toBe("Filters · 2");
+    const sheet = filterSheet(tree, "Filter alumni");
+    expect(sheet.filters.map((row) => row.label)).toEqual([
+      "Graduation year",
+      "City",
+      "Company",
+    ]);
+    expect(sheet.filters[0]!.options.map((o) => o.label)).toEqual([
+      "Any year",
+      "2021",
+      "2019",
+    ]);
 
-    // Folded away, the filters still apply and the chip still says so.
-    act(() => filters().onPress());
-    expect(alumniField(tree, "Filter alumni by city")).toBeNull();
-    expect(filters().label).toBe("Filters · 2");
+    pickAlumni(tree, "city", "Troy");
+    pickAlumni(tree, "year", "2019");
+    expect(chip().label).toBe("Filters · 2");
+    expect(chip().on).toBe(true);
     expect(listed(tree)).toEqual(["Charles Whitmore III"]);
+    // The chips under the search are the Alumni sheet's own rows.
+    const applied = inHeader(
+      tree,
+      (element) => (element.type as unknown) === ActiveFilterChipsStandIn,
+    ) as { filters: FilterSheetFilter[] };
+    expect(applied.filters.map((row) => row.key)).toEqual([
+      "year",
+      "city",
+      "company",
+    ]);
+  });
+
+  it("leaves the Alumni Filters chip out while no alumnus has a year, city or company", () => {
+    const bare = ALUMNI.map((alum) => ({
+      ...alum,
+      graduation_year: null,
+      current_city: null,
+      current_company: null,
+    }));
+    // The fixture's type pins a year on each alumnus; this case needs none.
+    ALUMNI.splice(0, ALUMNI.length, ...(bare as unknown as typeof ALUMNI));
+    try {
+      const tree = render();
+      act(() => chips(tree).onSelect("alumni"));
+      expect(chips(tree).trailing).toBeFalsy();
+    } finally {
+      ALUMNI.splice(0, ALUMNI.length, CHARLES, DANIEL);
+    }
   });
 
   it("says an empty list or a filter miss in one line, with Clear filters (rule 7)", () => {
@@ -546,17 +654,18 @@ describe("s13 Directory on a chapter with alumni (#2484)", () => {
     expect(body().props.children.props.children).toBe("No actives yet.");
 
     act(() => chips(tree).onSelect("alumni"));
-    act(() => chips(tree).trailing!.props.onPress());
-    act(() => alumniField(tree, "Filter alumni by city")!.onChangeText("Troy"));
+    pickAlumni(tree, "city", "Troy");
+    pickAlumni(tree, "year", "2021");
     expect(body().props.children.props.children).toBe(
       "No alumni match these filters.",
     );
     expect(body().props.children.props.action!.label).toBe("Clear filters");
 
     act(() => body().props.children.props.action!.onPress());
-    expect(body().props.children.props.children).toBe(
-      "No alumni yet. Graduated members appear here.",
-    );
+    expect(listed(tree)).toEqual([
+      "Charles Whitmore III",
+      "Daniel Kirkpatrick",
+    ]);
   });
 
   async function pull(tree: ReturnType<typeof render>) {
@@ -624,6 +733,19 @@ describe("s13 Directory on a chapter with alumni (#2484)", () => {
     act(() => field.onChangeText("r"));
 
     expect(listed(tree)).toEqual(["Charles Whitmore III", "Marcus Reid"]);
+    // The views step aside while a search looks across both lists (#5577).
+    expect(
+      headerElement(tree, (el) => (el.type as unknown) === ViewLabels),
+    ).toBeNull();
+  });
+
+  it("draws no views for a council, which has no alumni (#5933)", () => {
+    state.council = true;
+    const tree = render();
+    expect(
+      headerElement(tree, (el) => (el.type as unknown) === ViewLabels),
+    ).toBeNull();
+    expect(listed(tree)).toEqual(["Andre Silva", "Marcus Reid"]);
   });
 });
 
@@ -671,7 +793,7 @@ describe("s13's Actives filters (#3971)", () => {
     return {
       filter: {
         roleId: picked("role"),
-        groupId: picked("group"),
+        groupId: picked("major"),
         graduationYear: year === null ? null : Number(year),
         pledgeClassId: picked("class"),
         status: picked("status"),
@@ -693,7 +815,7 @@ describe("s13's Actives filters (#3971)", () => {
 
   const ROW_KEYS: Record<keyof ActivesFilter, string> = {
     roleId: "role",
-    groupId: "group",
+    groupId: "major",
     graduationYear: "year",
     pledgeClassId: "class",
     status: "status",
@@ -790,43 +912,55 @@ describe("s13's Actives filters (#3971)", () => {
 
   it("lists every row in web's order when each has something to offer", () => {
     state.classes = [{ id: "pc-alpha", name: "Alpha" }];
-    state.groups = [{ id: "g-house", name: "In house", member_ids: ["u-2"] }];
+    state.groups = [
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: ["u-2"] },
+    ];
     state.modules = { points: true, hours: false };
     state.phoneReach = { scope: "chapter", byUserId: new Map() };
     const tree = render();
     expect(filterSheet(tree).filters.map((row) => row.label)).toEqual([
       "Role",
-      "Group",
       "Graduation year",
       "Pledge class",
+      "Major",
       "Status",
       "Phone app",
       "Sort",
     ]);
   });
 
-  it("narrows by group, offering only groups with members", () => {
+  it("narrows by major, offering only majors with members (#6317)", () => {
     state.groups = [
-      { id: "g-house", name: "In house", member_ids: ["u-2"] },
-      { id: "g-empty", name: "Empty", member_ids: [] },
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: ["u-2"] },
+      { id: "g-empty", name: "Empty", kind: "major", member_ids: [] },
+      {
+        id: "g-2027",
+        name: "Class of 2027",
+        kind: "class_year",
+        member_ids: ["u-2"],
+      },
     ];
     const tree = render();
     expect(sheet(tree).filter.groupId).toBeNull();
     expect(
-      sheetRow(tree, "group")!
+      sheetRow(tree, "major")!
         .options.filter((o) => o.value !== ANY_FILTER)
         .map((o) => o.label),
-    ).toEqual(["In house"]);
-    pick(tree, { groupId: "g-house" });
+    ).toEqual(["Economics"]);
+    pick(tree, { groupId: "g-econ" });
     expect(listed(tree)).toEqual(["Andre Silva"]);
   });
 
   it("drops a stale pick for good on Clear all, so it can't come back with its option", () => {
-    state.groups = [{ id: "g-house", name: "In house", member_ids: ["u-2"] }];
+    state.groups = [
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: ["u-2"] },
+    ];
     const tree = render();
-    pick(tree, { groupId: "g-house", status: "active" });
+    pick(tree, { groupId: "g-econ", status: "active" });
     // The group empties: its pick reads as unpicked.
-    state.groups = [{ id: "g-house", name: "In house", member_ids: [] }];
+    state.groups = [
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: [] },
+    ];
     act(() =>
       tree.update(
         <FrappThemeProvider>
@@ -843,7 +977,9 @@ describe("s13's Actives filters (#3971)", () => {
       }
     });
     // The group gains its member back: the cleared filter stays cleared.
-    state.groups = [{ id: "g-house", name: "In house", member_ids: ["u-2"] }];
+    state.groups = [
+      { id: "g-econ", name: "Economics", kind: "major", member_ids: ["u-2"] },
+    ];
     act(() =>
       tree.update(
         <FrappThemeProvider>
@@ -890,8 +1026,6 @@ describe("s13's Actives filters (#3971)", () => {
     pick(tree, { status: "active", roleId: "r-member" });
     expect(listed(tree)).toEqual(["Marcus Reid"]);
     expect(activesFiltersChip(tree).props.label).toBe("Filters · 2");
-    // The tab's count stays the chapter's actives.
-    expect(countOf(tree, "actives")).toBe(2);
   });
 
   it("says a filter miss in one line, with Clear filters", () => {
@@ -1540,9 +1674,8 @@ describe("s13's rows, profile and quiet chips (#5568)", () => {
     });
   });
 
-  it("lights the chips quietly, the tabs and the chips beside them", () => {
+  it("lights the Filters chip quietly", () => {
     const tree = render();
-    expect(chips(tree)).toMatchObject({ quiet: true });
     const beside = trailingChips(tree);
     expect(beside.length).toBeGreaterThan(0);
     for (const chip of beside) expect(chip.props.quiet).toBe(true);
@@ -1563,6 +1696,43 @@ describe("s13's rows, profile and quiet chips (#5568)", () => {
     expect(
       inHeader(tree, (element) => element.props.label === "Add roles"),
     ).toMatchObject({ quiet: true });
+  });
+
+  it("marks the viewer's own row with the addressed overlay, its content unmoved (#5579)", () => {
+    const standing: RowStanding = {
+      rank: 1,
+      tied: 2,
+      showsRank: true,
+      figure: "12 points",
+      period: "This semester",
+      isViewer: true,
+    };
+    const own = renderNode(
+      <MemberRow row={row(1)} standing={standing} onPress={vi.fn()} />,
+    );
+    expect(
+      own.root.findAllByProps({ testID: "directory-own-row" }),
+    ).not.toHaveLength(0);
+    // The tie said once, beside the total of the row that carries the place.
+    const text = JSON.stringify(own.toJSON());
+    expect(text).toContain("#1");
+    expect(text).toContain(" · 2 tied");
+
+    const other = renderNode(
+      <MemberRow
+        row={row(2)}
+        standing={{ ...standing, isViewer: false, showsRank: false }}
+        onPress={vi.fn()}
+      />,
+    );
+    expect(
+      other.root.findAllByProps({ testID: "directory-own-row" }),
+    ).toHaveLength(0);
+    const otherText = JSON.stringify(other.toJSON());
+    expect(otherText).not.toContain('"#1"');
+    // Drawn once; the row still says the tie aloud.
+    expect(otherText).not.toContain(" · 2 tied");
+    expect(otherText).toContain("tied with 1 other");
   });
 
   it("names a row with its member's words", () => {
@@ -1813,6 +1983,8 @@ describe("s13 standings (#5950)", () => {
     const rows = list(tree).props.data as DirectoryRow[];
     expect(renderItem({ item: rows[0]!, index: 0 }).props.standing).toEqual({
       rank: 1,
+      tied: 1,
+      showsRank: true,
       figure: "30 points",
       period: "This semester",
       isViewer: false,
@@ -1821,6 +1993,25 @@ describe("s13 standings (#5950)", () => {
     expect(
       renderItem({ item: rows[1]!, index: 1 }).props.standing,
     ).toMatchObject({ rank: 2, isViewer: true });
+  });
+
+  it("draws a tied place's number once, and says the tie on each row (#5579)", () => {
+    state.boards.points = { "u-2": 12, "u-1": 12 };
+    const tree = render();
+    act(() => sortSheet(tree, "Sort").props.onSelect("points"));
+    const renderItem = list(tree).props.renderItem as (info: {
+      item: DirectoryRow;
+      index: number;
+    }) => React.ReactElement<{ standing?: RowStanding; row: DirectoryRow }>;
+    const rows = list(tree).props.data as DirectoryRow[];
+    const [first, second] = [0, 1].map(
+      (index) => renderItem({ item: rows[index]!, index }).props.standing!,
+    );
+    expect(first).toMatchObject({ rank: 1, tied: 2, showsRank: true });
+    expect(second).toMatchObject({ rank: 1, tied: 2, showsRank: false });
+    expect(memberPressLabel(rows[1]!, undefined, undefined, second)).toMatch(
+      /^Ranked 1, tied with 1 other, /,
+    );
   });
 
   it("opens on the standing a link names", () => {

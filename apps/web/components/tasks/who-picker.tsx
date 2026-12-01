@@ -10,7 +10,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { Check, ChevronRight, Minus, Search, Users } from "lucide-react";
+import { ChevronRight, Search, Users } from "lucide-react";
 import {
   useCurrentUser,
   useGroups,
@@ -30,11 +30,12 @@ import { SegmentedChoice } from "@/components/ui/segmented";
 import { ViewLabels } from "@/components/shared/view-labels";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { FOCUS_RING } from "@/components/ui/focus";
+import { TickBox } from "@/components/ui/tick-box";
 import { propertyChipClass } from "./property-chip";
 import { cn, initials } from "@/lib/utils";
 import {
   EVERYONE_IN_CHAPTER,
-  GROUPS_HEADING,
+  CLASSES_HEADING,
   NOBODY_YET,
   WHO_PICKER_COPY,
   allRoles,
@@ -138,6 +139,12 @@ export interface WhoPickerProps {
   /** With `people`: the footer's button, which closes and calls `onDone`. */
   doneLabel?: (count: number) => string;
   onDone?: () => void;
+  /**
+   * Fired once the picker has closed, however it closed: Done, a pick that
+   * closes it, Escape or a click away. A field that saves the whole pick at
+   * once (a posting's Who, #6302) saves here.
+   */
+  onClosed?: () => void;
 }
 
 /**
@@ -172,10 +179,15 @@ export const WhoPicker = forwardRef<HTMLButtonElement, WhoPickerProps>(
       markedNote,
       doneLabel,
       onDone,
+      onClosed,
     },
     ref,
   ) {
-    const [open, setOpen] = useState(false);
+    const [open, setOpenState] = useState(false);
+    const setOpen = (next: boolean) => {
+      setOpenState(next);
+      if (!next && open) onClosed?.();
+    };
     const { directory, loading, failed, retry } = useWhoDirectory({
       enabled: open || value !== null,
     });
@@ -285,7 +297,7 @@ type Tab = "people" | "sets";
 
 const TAB_OPTIONS = [
   { value: "people", label: WHO_PICKER_COPY.people },
-  { value: "sets", label: WHO_PICKER_COPY.rolesAndGroups },
+  { value: "sets", label: WHO_PICKER_COPY.rolesAndClasses },
 ] as const;
 
 const MODE_OPTIONS = [
@@ -336,7 +348,7 @@ export function WhoPickerBody({
   const [opened, setOpened] = useState<Set<string>>(() =>
     opening(value, directory),
   );
-  // Roles and groups can land after the picker opens: seed the open
+  // Roles and classes can land after the picker opens: seed the open
   // sections once from the first directory that has any.
   const seeded = useRef(directory.sets.size > 0);
   useEffect(() => {
@@ -623,7 +635,7 @@ export function WhoPickerBody({
       );
     };
     list = (
-      <ul aria-label="Roles and groups">
+      <ul aria-label={WHO_PICKER_COPY.rolesAndClasses}>
         {chapterRow ? <li>{chapterRow}</li> : null}
         {directory.tiers.map((tier) =>
           section(
@@ -634,7 +646,7 @@ export function WhoPickerBody({
             tier.roles.length > 1 ? tier.set : null,
           ),
         )}
-        {section(GROUPS_KEY, GROUPS_HEADING, directory.groups)}
+        {section(GROUPS_KEY, CLASSES_HEADING, directory.groups)}
       </ul>
     );
   }
@@ -775,37 +787,6 @@ function PickRow({
       </button>
       {after}
     </div>
-  );
-}
-
-function TickBox({
-  tick,
-  kind,
-  disabled,
-}: {
-  tick: boolean | "mixed";
-  kind: "checkbox" | "radio";
-  disabled: boolean;
-}) {
-  const on = tick !== false;
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "flex h-4 w-4 shrink-0 items-center justify-center border",
-        kind === "radio" ? "rounded-full" : "rounded",
-        on
-          ? "border-primary bg-primary text-primary-foreground"
-          : "border-control-edge",
-        disabled && "border-border",
-      )}
-    >
-      {tick === "mixed" ? (
-        <Minus className="h-3 w-3" />
-      ) : tick ? (
-        <Check className="h-3 w-3" />
-      ) : null}
-    </span>
   );
 }
 

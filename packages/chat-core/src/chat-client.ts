@@ -19,6 +19,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  CHAT_MUTED_CODE,
+  CHAT_MUTED_REFUSAL,
   CHAT_TIMED_OUT_CODE,
   CHAT_TIMED_OUT_REFUSAL,
   MY_CHAT_TIMEOUT_QUERY_ROOT,
@@ -316,6 +318,15 @@ export function classifyChatError(error: unknown): {
       busy: false,
     };
   }
+  // So does a mute in this channel (#6334); the banner names the channel.
+  if (codeOf(error) === CHAT_MUTED_CODE) {
+    return {
+      terminal: true,
+      status,
+      message: CHAT_MUTED_REFUSAL,
+      busy: false,
+    };
+  }
   // A busy server's 429 (Cloud Run's `Rate exceeded.` when every copy of the
   // API is full) is nobody's pace: it reads as busy on every chat write.
   const busy =
@@ -364,15 +375,17 @@ export function definitiveRefusalMessage(error: unknown): string | null {
 }
 
 /**
- * A write the API refused for a chat timeout (#6006): re-read the member's own
- * timeout, so the composer's "You're timed out until …" banner replaces it now
- * rather than at the next poll. Anything else is left alone.
+ * A write the API refused for a chat timeout (#6006) or a mute (#6334):
+ * re-read the member's own moderation (one read holds both), so the
+ * composer's "You're timed out until …" or "You're muted in #…" banner
+ * replaces it now rather than at the next poll. Anything else is left alone.
  */
 export function refreshTimeoutIfRefused(
   queryClient: QueryClient,
   error: unknown,
 ): void {
-  if (codeOf(error) !== CHAT_TIMED_OUT_CODE) return;
+  const code = codeOf(error);
+  if (code !== CHAT_TIMED_OUT_CODE && code !== CHAT_MUTED_CODE) return;
   void queryClient.invalidateQueries({
     queryKey: [MY_CHAT_TIMEOUT_QUERY_ROOT],
   });
@@ -483,6 +496,13 @@ export class AttachmentsNotReadyError extends Error {
  */
 export interface SendMessageResult {
   warning?: string;
+  /**
+   * The server's row, when this call posted it and the server accepted it.
+   * Absent for a queued (offline) send, a handled failure, or a replay of a
+   * row already confirmed. What a chat hint is asked for (#6299): only a
+   * send confirmed live.
+   */
+  sent?: RawChatMessage;
 }
 
 /**
@@ -614,6 +634,7 @@ export async function sendMessage(
   // Offline: the row is safely queued; the reconnect flush will POST it.
   if ((ctx.net ?? browserNetworkState).isOffline()) return {};
 
+  let sent: RawChatMessage | undefined;
   try {
     const { data, error, response } = await ctx.apiClient.POST(
       "/v1/channels/{id}/messages",
@@ -644,6 +665,7 @@ export async function sendMessage(
     if (!message) {
       throw new Error("chat send returned no message");
     }
+    sent = message;
     patchCache(ctx.queryClient, args.channelId, (cache) =>
       mergeServerRow(cache, message),
     );
@@ -702,14 +724,14 @@ export async function sendMessage(
     // replay the same `client_message_id` (server dedupes). `sendMessage`
     // short-circuits when that row is already `confirmed`, so the replay
     // does not upsert a twin.
-    return { warning: POSTED_OUTBOX_WARNING };
+    return { warning: POSTED_OUTBOX_WARNING, sent };
   }
   emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.confirmed, {
     channel_id: args.channelId,
     elapsed_ms: Date.now() - enqueued.queuedAt,
     attempts,
   });
-  return {};
+  return { sent };
 }
 
 /**
@@ -1274,6 +1296,27 @@ export async function setMessageFlag(
             body: { flag },
           })
         : ctx.apiClient.DELETE("/v1/channels/messages/{messageId}/flag", path),
+  );
+}
+
+export interface RemoveLinkPreviewArgs extends RowTarget {
+  messageId: string;
+}
+
+/**
+ * The sender's "Remove preview" (#4806): the card goes for everyone and the
+ * link stays plain. Not optimistic, like `editMessage`: the row the server
+ * returns is the confirmation, and everyone else's timeline drops the card
+ * from the Realtime UPDATE echo.
+ */
+export async function removeLinkPreview(
+  ctx: ChatActionContext,
+  args: RemoveLinkPreviewArgs,
+): Promise<void> {
+  await writeHeldRow(ctx, args, "Couldn't remove preview", () =>
+    ctx.apiClient.DELETE("/v1/channels/messages/{messageId}/link-preview", {
+      params: { path: { messageId: args.messageId } },
+    }),
   );
 }
 

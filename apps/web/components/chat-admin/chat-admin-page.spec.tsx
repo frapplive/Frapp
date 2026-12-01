@@ -10,6 +10,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   CHAPTER_PROFILE_PERMISSIONS,
   CHAT_REPORT_QUEUE_PERMISSIONS,
+  CREATE_CHANNEL_PERMISSIONS,
 } from "@repo/validation";
 import { CHAT_REPORTS_NOTIFICATION_SCREEN } from "@repo/hooks";
 import { cardFilledContainers } from "@/tests/card-surfaces";
@@ -184,7 +185,8 @@ const CHANNELS_STALE =
 beforeEach(() => {
   vi.clearAllMocks();
   mockOffline.value = false;
-  permissions.current = [];
+  // An officer who can make channels; a test narrows it where it matters.
+  permissions.current = [...CREATE_CHANNEL_PERMISSIONS];
   reads.channels = settled(CHANNELS);
   reads.categories = settled(CATEGORIES);
   reads.accessOptions = settled(ACCESS_OPTIONS);
@@ -225,6 +227,16 @@ describe("ChatAdminPage — on the page surface (#2500, #6031)", () => {
       expect(el.tagName).toBe("UL");
     }
     expect(screen.queryByText(/Create, edit, and delete channels/)).toBeNull();
+  });
+
+  it("offers no New channel to a role with channels:manage but not channels:create (#5849)", () => {
+    permissions.current = ["channels:manage"];
+    render(<ChatAdminPage />);
+
+    expect(
+      within(channelsRegion()).queryByRole("button", { name: "New channel" }),
+    ).toBeNull();
+    expect(toggle("Chapter")).toBeInTheDocument();
   });
 
   it("draws no channel editor, pins or report queue of its own", () => {
@@ -309,10 +321,10 @@ describe("ChatAdminPage — the category tree (#5727)", () => {
       },
     ]);
     render(<ChatAdminPage />);
-    expect(toggle("Chapter")).toHaveTextContent("Everyone can see and post");
-    expect(toggle("Exec")).toHaveTextContent(
-      "Seen by Executive board. Posts: everyone who can see it",
+    expect(toggle("Chapter")).toHaveTextContent(
+      "Open: everyone sees and posts",
     );
+    expect(toggle("Exec")).toHaveTextContent("Only Executive board");
   });
 
   it("says a category with no channels is empty when opened", () => {
@@ -519,7 +531,9 @@ describe("ChatAdminPage — a category's ⋯ menu", () => {
     ).toBeInTheDocument();
     // Nothing changed yet, so Save access has nothing to send.
     const see = screen.getByRole("group", { name: "Who can see" });
-    fireEvent.click(within(see).getByRole("radio", { name: "Chosen roles" }));
+    fireEvent.click(
+      within(see).getByRole("radio", { name: "Only chosen roles" }),
+    );
     // An empty chosen list is refused.
     expect(screen.getByRole("button", { name: "Save access" })).toBeDisabled();
     fireEvent.click(
@@ -694,7 +708,9 @@ describe("ChatAdminPage — the create panel", () => {
       target: { value: "exec-board" },
     });
     const see = screen.getByRole("group", { name: "Who can see" });
-    fireEvent.click(within(see).getByRole("radio", { name: "Chosen roles" }));
+    fireEvent.click(
+      within(see).getByRole("radio", { name: "Only chosen roles" }),
+    );
     // Nothing chosen yet: the panel won't create a channel nobody can see.
     expect(
       screen.getByRole("button", { name: "Create channel" }),
@@ -706,7 +722,9 @@ describe("ChatAdminPage — the create panel", () => {
       await screen.findByRole("option", { name: /Executive board/ }),
     );
     expect(
-      within(see).getByText("Reaches 2 people.", { exact: false }),
+      within(see).getByText("2 people · nobody else sees it.", {
+        exact: false,
+      }),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Create channel" }));

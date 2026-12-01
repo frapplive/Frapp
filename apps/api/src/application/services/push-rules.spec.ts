@@ -616,3 +616,104 @@ describe('resolveLevel: the chapter-wide "Mentions and DMs only" row (#3840)', (
     ).toBe('skip-level');
   });
 });
+
+describe('resolveLevel: the chapter-wide "Every message" row (#6372)', () => {
+  const everyRow: ChatNotificationPreferenceRow = {
+    user_id: 'u',
+    chapter_id: 'c',
+    scope: 'chapter',
+    scope_id: null,
+    scope_kind: null,
+    level: 'all',
+  };
+  const send = (
+    channel: PushRuleChannel,
+    over: Partial<Parameters<typeof decidePush>[0]> = {},
+  ) =>
+    decidePush({
+      channel,
+      messageKind: 'text',
+      recipientIsPresent: false,
+      hasMention: false,
+      preferences: [everyRow],
+      ...over,
+    });
+
+  it('raises an ordinary mentions channel to all', () => {
+    expect(resolveLevelWithSource(ch('random'), 'text', [everyRow])).toEqual({
+      level: 'all',
+      source: 'chapter',
+    });
+    expect(send(ch('random'))).toBe('send');
+  });
+
+  it('marks #general, already all, as decided by it', () => {
+    expect(resolveLevelWithSource(ch('general'), 'text', [everyRow])).toEqual({
+      level: 'all',
+      source: 'chapter',
+    });
+  });
+
+  it("outranks an officer's quieter channel default", () => {
+    for (const level of ['mentions', 'off'] as const) {
+      const rush = ch('rush', { default_notification_level: level });
+      expect(resolveLevel(rush, 'text', [everyRow])).toBe('all');
+      expect(send(rush)).toBe('send');
+    }
+  });
+
+  it('leaves the kinds that are off by design off', () => {
+    for (const kind of ['system_audit', 'imported', 'ask_answer']) {
+      expect(resolveLevel(ch('random'), kind, [everyRow])).toBe('off');
+      expect(send(ch('random'), { messageKind: kind })).toBe('skip-level');
+    }
+  });
+
+  it("loses to the member's own channel mute", () => {
+    const prefs = [
+      everyRow,
+      {
+        ...everyRow,
+        scope: 'channel' as const,
+        scope_id: 'ch-1',
+        level: 'off' as const,
+      },
+    ];
+    expect(resolveLevelWithSource(ch('random'), 'text', prefs)).toEqual({
+      level: 'off',
+      source: 'channel',
+    });
+    expect(send(ch('random'), { preferences: prefs })).toBe('skip-level');
+  });
+
+  it("loses to the member's kind override", () => {
+    expect(
+      resolveLevel(ch('random'), 'text', [
+        everyRow,
+        { ...everyRow, scope: 'kind', scope_kind: 'text', level: 'mentions' },
+      ]),
+    ).toBe('mentions');
+  });
+
+  it('leaves DMs and the announcements channel on their own default', () => {
+    expect(
+      resolveLevelWithSource(ch('dm', { type: 'DM' }), 'text', [everyRow]),
+    ).toEqual({ level: 'all', source: 'default' });
+    expect(
+      resolveLevelWithSource(
+        ch('announcements', { is_read_only: true }),
+        'text',
+        [everyRow],
+      ),
+    ).toEqual({ level: 'all', source: 'default' });
+  });
+
+  it('still lets presence and thread follow state quiet a push', () => {
+    expect(send(ch('random'), { recipientIsPresent: true })).toBe(
+      'skip-presence',
+    );
+    expect(send(ch('random'), { thread: { followState: null } })).toBe(
+      'skip-thread',
+    );
+  });
+});

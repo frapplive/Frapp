@@ -49,7 +49,7 @@
  * news, so it shows nothing. Deploy production warns when a release ships with
  * neither a new entry nor new lines, or when the day's entry got shorter
  * (`scripts/ci/release-notes-freshness.mjs`, which reads this file as text at
- * the deployed commit, so keep `date:`, `changes: [...]`, `web: [...]` and
+ * the deployed commit, as does the Dev log's update post, so keep `date:`, `changes: [...]`, `web: [...]` and
  * `phone: [...]` literal, one string per line). A line's count is across all
  * three lists ({@link releaseNoteLineCount}), so moving a line between them
  * is a reword, not news.
@@ -122,6 +122,56 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 }
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
+  {
+    date: "2026-11-30",
+    title: "New in this update",
+    changes: [
+      "Frapp Intelligence shows one quiet line while it works, then how long it thought, and a tap on it shows what it read.",
+      "The Directory opens straight on your members, with Actives and Alumni beside its title and select all showing up once you tick someone.",
+      "Officers can take roll call on an event: tick off each person who's there and it counts as their check-in, points included, with the check-in code still a tap away.",
+      "Chat GIFs play on sight, even with reduced motion on; turn off Play GIFs automatically in Settings to still them.",
+      "Groups are gone from Roles: a role with no permissions does the same job, and profiles show class and major under About.",
+      "Tasks up for grabs: an officer can change who may claim one in place, without reposting.",
+      "Recruitment contacts are a role now: pick one in Recruitment settings to be told about each sign-up.",
+      "Chat keeps the day of older messages at the top as you scroll.",
+      "Documents on the web filter like the rest of the app: one Filter menu, with what's on shown as chips you can remove.",
+      "Meetings: upload the chapter's own minutes file beside Frapp's minutes.",
+      "Send a chat message with a day and time, and Frapp offers to put it on the calendar, just for you.",
+      "Who's coming can name people now: add anyone to an event, leave one person out, or make a few members Required while the rest of their role stays Optional.",
+      "Chat hints spot a meeting you hold every week and offer to make it repeat.",
+      "Service hours read the same everywhere, \"1h 30m\", and the phone shows this semester, all time and pending.",
+      "Points standings show a tie once and mark your own row.",
+      "Chat hints offer to make a task when you ask someone in a message to do something.",
+      "An event that runs past midnight stays on today's events list while its check-in is open.",
+      "Chat notifications can now ring for every message in every channel, set once in Settings.",
+      "Officers can choose who can @mention a pledge class, class year or major in Pledge class settings.",
+      "Photo albums: anyone can make one for the chapter from their own photos or photos already posted in a channel everyone can read.",
+      "Events wear their type's color on Activity and the Calendar, and officers can pick each type's color.",
+      "Chat moderators can mute a member in one channel or in every channel until they unmute them.",
+      "Filter alumni by graduation year, city or company from one Filter menu, picking from what alumni have shared.",
+      "Ask Frapp for a task with no deadline and it makes one with no due date.",
+      "A link in a chat message now shows a preview card with the page's title and image.",
+      "Grads can post in any channel whose settings let them, not only in their own channel and DMs.",
+      "The Calendar marks an event that's on right now.",
+      "Channel settings now say Open to everyone or Only chosen roles, and name who each channel reaches.",
+      "YouTube, Instagram and TikTok links in chat play right in the message: tap the video to start it.",
+    ],
+    web: [
+      "Hover a chat message's time to see its full date and time.",
+      "Menus on a narrow screen now open their choices inside the menu, not off the screen's edge.",
+      "A bar at the top of the web app offers the Frapp desktop app for Windows and Mac.",
+      "The Directory and Backwork say when your role can't open them, instead of failing to load.",
+      "The Calendar no longer lists your overdue tasks; they stay in Activity's To do.",
+    ],
+    phone: [
+      "The event editor's Save and Discard now sit below the status bar, where you can tap them.",
+      "Minutes with nothing posted yet now say where they'll be filed, with New minutes for whoever records them.",
+      "The chat message box grows with what you type, up to six lines, before it scrolls.",
+      "A task's photos open full screen on black, swiping between them the way an album's photos do.",
+      "A chat message's photos open full screen on black, swiping between them the way an album's photos do.",
+      "The Chat tab shows a dot when a channel has unread messages, and a red count when someone mentions you.",
+    ],
+  },
   {
     date: "2026-11-29",
     title: "New in this update",
@@ -634,7 +684,6 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "An officer can pick a channel where Frapp wishes members a happy birthday on the day, for members who share their birthday.",
       "Snooze what's waiting on you on Activity until later today, tomorrow, the weekend or next week: from a row's ⋯ menu on the web, or a long press on your phone. It comes back when you picked.",
       "Activity starts each week with a short recap of the last one: the events you went to, the tasks you finished, your points, and your service and study hours.",
-      "Birthdays members share now show on the events calendar, with a Birthdays switch to hide them.",
       "Opening the app is faster, and it no longer slows to a crawl when lots of people open it at once.",
       "A GIF now shows as \"GIF\" in your conversation list and saved messages, you can send GIFs in message threads, and GIFs stay still until you play them if your device is set to reduce motion.",
       "You can ask Frapp to remind you about a chat message later, and the reminder shows up on your Activity page until you mark it done.",
@@ -954,6 +1003,10 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
 const EMOJI = /\p{Extended_Pictographic}/u;
 // Leaks members should never read: issue/PR numbers, versions, Signet.
 const INTERNALS = /#\d|\bv?\d+\.\d+\.\d+\b|signet|\bPR\b|\bOTA\b|\bAPI\b/i;
+// Screen ids from spec/ (s05). Lowercase only, so "S10" is left alone. Feature
+// codes have no fixed form here to match, and an F-number pattern would refuse
+// real key names such as Shift+F10, so they stay a rule for the writer.
+const SCREEN_ID = /\bs\d{2}\b/;
 
 /**
  * What's wrong with one line (or a title) by the writing rules a machine can
@@ -969,6 +1022,7 @@ export function releaseNoteLineProblem(line: string): string | null {
   if (EMOJI.test(line)) return "has an emoji";
   if (INTERNALS.test(line))
     return "names an issue number, a version or an internal term";
+  if (SCREEN_ID.test(line)) return "names a screen id";
   if (line.includes("\u2014")) return "has an em dash";
   return null;
 }

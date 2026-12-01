@@ -38,6 +38,9 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   // these is a client sending what its own validation should have stopped,
   // or contract drift between a shipped build and the API.
   "request.validation_failed",
+  // The roll call (#6288) never offers an officer their own row's tick: the
+  // host checks themselves in from the check-in card.
+  "attendance.roll_call.self",
   // A chapter's role or tier write holding a `council:` key (#5933,
   // `school-layer.md` § 4.2 rule 3). A chapter's catalog never offers one,
   // so only a client sending a string it typed itself meets it.
@@ -168,6 +171,9 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // timed out (#6006). A state the member is in, which the composer answers
   // with its "You're timed out until …" banner.
   "chat.timed_out",
+  // The same in the one channel an officer muted the member in (#6334),
+  // answered with its "You're muted in #…" banner.
+  "chat.muted",
   // An AI route while `AI_ENABLED` is off on the server (#4310, and
   // `AiEnabledGuard`, ADR-28). A state the deployment is in, and how a
   // client learns to hide its AI entry points.
@@ -278,6 +284,14 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // of one already counted.
   "attendance.check_in.window_closed",
   "attendance.already_checked_in",
+  // The roll call (#6288): a tick before check-in opens (a clock that ran
+  // ahead), a member whose roles changed since the roster was read, and an
+  // untick after check-in closed or of a row another officer has changed.
+  "attendance.roll_call.not_open",
+  "attendance.roll_call.has_row",
+  "attendance.roll_call.not_invited",
+  "attendance.roll_call.closed",
+  "attendance.roll_call.not_undoable",
   // A check-in, code screen or hand mark on an event that takes no
   // attendance (#6098): one on the calendar only, or one whose time isn't
   // set yet. The member did nothing wrong; the event says why.

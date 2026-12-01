@@ -39,8 +39,8 @@
 // serves (the latest `v*` tag, `scripts/ci/lib/release-tag.mjs`, the same rule store builds
 // follow), and refuses unless every store build recorded for this runtime (`apps/mobile/store/
 // shipped-builds.json`) has the same native inputs as HEAD: `app.json`, `app.config.js`, the
-// native source under `apps/mobile/targets/`, and the lockfile version of every installed package
-// that carries native code. That is how far an
+// native source under `apps/mobile/targets/` and `apps/mobile/modules/`, and the lockfile version
+// of every installed package that carries native code. That is how far an
 // update reaches, and a mismatch means bump `expo.version` and ship a store build instead.
 //
 // After a successful production publish it uploads the bundle's source maps to Sentry when
@@ -82,9 +82,11 @@ export const APP_CONFIG = "apps/mobile/app.config.js";
 /**
  * Native source the app's own repo holds, compiled into the binary and never into an update: the
  * Xcode targets `@bacons/apple-targets` adds at prebuild, such as the Notification Service
- * Extension (#6024). A change here needs a store build as surely as a native package's does.
+ * Extension (#6024), and the app's own Expo modules, which autolinking compiles in from
+ * `apps/mobile/modules/` (the Test Lab reader, #3749). A change here needs a store build as surely
+ * as a native package's does.
  */
-export const NATIVE_SOURCE_DIRS = ["apps/mobile/targets"];
+export const NATIVE_SOURCE_DIRS = ["apps/mobile/targets", "apps/mobile/modules"];
 export const SHIPPED_BUILDS = REGISTRY_PATH;
 export const GUARD_PATH = "scripts/eas-update.mjs";
 export const LOCKFILE = "package-lock.json";

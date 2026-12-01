@@ -72,6 +72,11 @@ export interface EventRow extends EventTimingFields {
    * occurrence or the series.
    */
   parent_event_id: string | null;
+  /**
+   * The chapter's event type it was made as (#3730), or `null`. The row
+   * leads with that type's hue (#5311, `useEventHue`).
+   */
+  event_type_id: string | null;
 }
 
 export interface EventDetail extends EventRow {
@@ -102,8 +107,6 @@ export interface EventDetail extends EventRow {
    * the viewer's own. False when the read doesn't say.
    */
   checkInNeedsCode: boolean;
-  /** The chapter's event type it was made as (#3730), or `null`. */
-  event_type_id: string | null;
   /**
    * Who made it, or `null`: the event's excuse receiver
    * (`spec/behavior/events.md` § Excuses), who sees its Excuses list.
@@ -129,6 +132,7 @@ function toRow(row: Record<string, unknown>): EventRow | null {
     attendance: attendanceFieldsOf(row),
     recurrence_rule: str(row, "recurrence_rule"),
     parent_event_id: str(row, "parent_event_id"),
+    event_type_id: str(row, "event_type_id"),
     ...eventTimingFieldsOf(row),
   };
 }

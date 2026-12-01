@@ -3,16 +3,21 @@ import React from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { act } from "react";
 import * as WebBrowser from "expo-web-browser";
-import { StyleSheet } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 import type { LiveTaskPhoto } from "@repo/hooks";
+import { InOverlayLayer } from "@/components/overlay-layer";
 import { FrappThemeProvider } from "@/lib/theme";
 import { screenText } from "@/test/screen-text";
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // "pending-" photos are still signing; "broken-" ones failed to.
   useTaskPhotoUrl: (_taskId: string, photoId: string | null) => ({
-    data: photoId ? `https://signed/${photoId}` : undefined,
+    data:
+      photoId && !/^(pending|broken)-/.test(photoId)
+        ? `https://signed/${photoId}`
+        : undefined,
+    isError: Boolean(photoId?.startsWith("broken-")),
   }),
 }));
 
@@ -131,7 +136,7 @@ describe("TaskProof (#4635)", () => {
     expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
   });
 
-  it("opens the full-screen viewer on the photo tapped", () => {
+  it("opens the shared photo pager on the photo tapped, never a Modal (#6330)", () => {
     const tree = render(
       <TaskProof
         task={{
@@ -142,33 +147,71 @@ describe("TaskProof (#4635)", () => {
         sentBack={false}
       />,
     );
-    const modal = () =>
-      tree.root.find((node) => (node.type as unknown) === "Modal");
-    expect(modal().props.visible).toBe(false);
+    expect(tree.root.findAllByType(InOverlayLayer)).toHaveLength(0);
     act(() =>
       byLabel(tree, "Proof, photo 2 of 2, opens full size").props.onPress(),
     );
-    expect(modal().props.visible).toBe(true);
-    expect(screenText(tree)).toContain("Proof · Photo 2 of 2");
-    const list = tree.root.find(
-      (node) => (node.type as unknown) === "FlatList",
-    );
-    expect(list.props.pagingEnabled).toBe(true);
-    expect(list.props.horizontal).toBe(true);
+    const layer = tree.root.findByType(InOverlayLayer);
+    expect(screenText(tree)).toContain("2 of 2");
+    expect(
+      tree.root.findAll((node) => (node.type as unknown) === "Modal"),
+    ).toHaveLength(0);
+    const list = layer.find((node) => (node.type as unknown) === "FlatList");
     expect(list.props.initialScrollIndex).toBe(1);
-    // A page is as tall as the pager measures, never `100%` of a horizontal
-    // list's content, which drew each photo 0 tall.
-    expect(StyleSheet.flatten(list.props.style)).toMatchObject({ flex: 1 });
-    act(() =>
-      list.props.onLayout({ nativeEvent: { layout: { height: 640 } } }),
-    );
+    // Each page draws the stored photo, full size, read as what it is.
     const page = (
-      tree.root.find((node) => (node.type as unknown) === "FlatList").props
-        .renderItem as (info: { item: unknown }) => React.ReactElement<{
-        style: unknown;
+      list.props.renderItem as (info: {
+        item: LiveTaskPhoto;
+        index: number;
+      }) => React.ReactElement<{
+        accessibilityLabel: string;
+        children: React.ReactElement<{ photoId: string; contain: boolean }>;
       }>
-    )({ item: photo("p1", "proof") });
-    expect(StyleSheet.flatten(page.props.style)).toMatchObject({ height: 640 });
+    )({ item: photo("p2", "proof"), index: 1 });
+    expect(page.props.accessibilityLabel).toBe("Proof, photo 2 of 2");
+    expect(page.props.children.props).toMatchObject({
+      photoId: "p2",
+      contain: true,
+    });
+    act(() => byLabel(tree, "Close photo").props.onPress());
+    expect(tree.root.findAllByType(InOverlayLayer)).toHaveLength(0);
+  });
+
+  it("never leaves a pager page just black: a spinner while its link signs, a line if it can't", () => {
+    const tree = render(
+      <TaskProof
+        task={{
+          ...TASK,
+          photos: [photo("pending-1", "proof"), photo("broken-2", "proof")],
+        }}
+        showProof
+        sentBack={false}
+      />,
+    );
+    act(() =>
+      byLabel(tree, "Proof, photo 1 of 2, opens full size").props.onPress(),
+    );
+    const list = tree.root
+      .findByType(InOverlayLayer)
+      .find((node) => (node.type as unknown) === "FlatList");
+    const pageOf = (item: LiveTaskPhoto, index: number) =>
+      render(
+        (
+          list.props.renderItem as (info: {
+            item: LiveTaskPhoto;
+            index: number;
+          }) => React.ReactElement
+        )({ item, index }),
+      );
+    const pending = pageOf(photo("pending-1", "proof"), 0);
+    expect(
+      pending.root.findAll(
+        (node) => (node.type as unknown) === "ActivityIndicator",
+      ),
+    ).toHaveLength(1);
+    expect(screenText(pageOf(photo("broken-2", "proof"), 1))).toContain(
+      "Couldn't load this photo.",
+    );
   });
 });
 

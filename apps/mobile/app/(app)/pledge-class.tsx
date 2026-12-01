@@ -51,6 +51,7 @@ import {
   SectionHeader,
 } from "@/components/list-section";
 import { OptionSheet } from "@/components/option-sheet";
+import { ClassMentionSwitch } from "@/components/roles/class-mention";
 import { SavedTextField } from "@/components/settings/saved-text-field";
 import { ErrorState, SkeletonRegion } from "@/components/state-block";
 import {
@@ -414,6 +415,9 @@ function ClassPage({
             )
           }
         />
+
+        {/* Who can @mention it (#6317), as on web's class page. */}
+        <ClassMentionSwitch pledgeClassId={entry.id} canManage={canManage} />
 
         <SectionHeader count={memberCountLabel(rows.length)}>
           {PLEDGE_CLASS_SETTINGS_COPY.members}

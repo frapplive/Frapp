@@ -15,10 +15,10 @@ import {
 
 import { makeFetchMock } from "./helpers.mjs";
 
-// The rules both production backup-freshness watches share (#2332).
+// The rules every backup-freshness watch shares (#2332).
 // production-backup-freshness.test.mjs checks that each watch passes its own
 // job name and windows; this one
-// checks the rules, with a job name neither watch uses so no rule can lean on
+// checks the rules, with a job name no watch uses so no rule can lean on
 // one watch's name.
 
 const JOB = "backup-example";

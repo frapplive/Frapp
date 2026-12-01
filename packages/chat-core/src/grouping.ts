@@ -6,8 +6,9 @@
  *
  * A **run** is consecutive messages from one author that draw one author line
  * (avatar, name, time) on their first row; the rows after it are just text.
- * A **day divider** sits above the first row of each local calendar day, and is
- * the only place a date appears in the thread.
+ * A **day divider** sits above the first row of each local calendar day. Its
+ * label also floats over the top of the thread once it has scrolled away
+ * (#6325), and a web message's time carries the full date as its tooltip.
  */
 import { dayDelta, formatWeekdayDay, parseInstant } from "@repo/formatting";
 import { isAuditLine } from "./cards";
@@ -89,8 +90,8 @@ export function calendarDayKey(iso: string): string | null {
 /**
  * The day divider's label: `Today`, `Yesterday`, then the weekday, month and
  * day ("Sunday, September 28") in the viewer's locale, with the year when it is not
- * this one ("Tuesday, March 3, 2020") — the divider is the only date in the
- * thread, and an imported archive spans years. Empty for an unparseable
+ * this one ("Tuesday, March 3, 2020") — an imported archive spans years. The
+ * floating day over the thread (#6325) prints the same label. Empty for an unparseable
  * timestamp, so a divider never prints "Invalid Date". Calendar days are the
  * viewer's local ones (`dayDelta`, the shared arithmetic).
  */

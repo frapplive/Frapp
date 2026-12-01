@@ -18,6 +18,7 @@ import {
   SHEET_STACK_BEHAVIOR,
   useSheetBackgroundStyle,
   useSheetClose,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
 
@@ -35,7 +36,7 @@ export interface SheetOption {
   detail?: ReactNode;
   /**
    * A heading drawn above this row, starting a section of the list: the
-   * task form's From splits Tiers, Roles and Groups (#5473), as a select
+   * task form's From splits Tiers, Roles and Pledge classes (#5473), as a select
    * splits two kinds (`components.md` § select).
    */
   heading?: string;
@@ -133,6 +134,7 @@ export const OptionSheet = forwardRef<
   const insets = useSafeAreaInsets();
   const styles = createStyles(tokens);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const fits = fitsContent(options);
   const bottomPad = { paddingBottom: insets.bottom + tokens.spacing.md };
   const [query, setQuery] = useState("");
@@ -204,6 +206,7 @@ export const OptionSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       {...pickSheetSizing(fits)}
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}

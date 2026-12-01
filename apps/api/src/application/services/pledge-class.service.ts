@@ -38,7 +38,7 @@ import { RbacService } from './rbac.service';
  * and a class whose group a
  * channel list names decides who reads that channel, so changing who is in
  * it, or deleting it (which takes the group off those lists), needs
- * `channels:manage`, as a manual group does (`assertMayChangeGroupAccess`).
+ * `channels:manage` (`assertMayChangeGroupAccess`).
  */
 @Injectable()
 export class PledgeClassService {

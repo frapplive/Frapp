@@ -27,6 +27,7 @@ import {
   toMentionRoleEntry,
 } from '../../application/services/chat-mention.service';
 import { ChatAttachmentService } from '../../application/services/chat-attachment.service';
+import { ChatLinkPreviewService } from '../../application/services/chat-link-preview.service';
 import { ChatNotificationPreferenceService } from '../../application/services/chat-notification-preference.service';
 import { ChatCategoryService } from '../../application/services/chat-category.service';
 import { ChannelAccessListService } from '../../application/services/channel-access-list.service';
@@ -86,6 +87,7 @@ import {
   KindNotificationPreferenceDto,
   ClearedKindNotificationPreferenceDto,
   ResolveAuthorAvatarsDto,
+  ListLinkPreviewImagesQueryDto,
   ListMessagesAttachmentsQueryDto,
   GetChannelMessagesQueryDto,
   ChatMessageDto,
@@ -127,6 +129,7 @@ export class ChatController {
     private readonly mentions: ChatMentionService,
     private readonly accessLists: ChannelAccessListService,
     private readonly gifs: GifService,
+    private readonly linkPreviews: ChatLinkPreviewService,
     private readonly findTimes: ChatFindTimeService,
   ) {}
 
@@ -290,7 +293,7 @@ export class ChatController {
   @Get('notification-preferences/chapter')
   @ApiOperation({
     summary:
-      "The caller's chapter-wide chat level: all (each channel at its default) or mentions (Mentions and DMs only)",
+      "The caller's chapter-wide chat level: every (Every message), all (each channel at its default) or mentions (Mentions and DMs only)",
   })
   @ApiOkResponse({ type: ChapterChatLevelDto })
   async getChapterChatLevel(
@@ -725,6 +728,38 @@ export class ChatController {
   }
 
   /**
+   * Signed URLs for the link preview images of up to 50 messages in this
+   * channel, keyed by message id (#4806). A route of its own for the reason
+   * attachments have one: the URLs expire, and a Realtime echo carries no
+   * join. `link_preview.has_image` on the row says it is worth calling. Three
+   * segments, so it cannot meet `:id/messages/:messageId/attachments`.
+   */
+  @Get(':id/messages/link-preview-images')
+  @ApiOperation({
+    summary:
+      'Signed URLs for link preview images on several messages, keyed by message id',
+  })
+  @ApiOkResponse({
+    schema: {
+      type: 'object',
+      additionalProperties: { type: 'string', nullable: true },
+    },
+  })
+  async listLinkPreviewImages(
+    @Param('id', ParseUUIDPipe) channelId: string,
+    @Query() query: ListLinkPreviewImagesQueryDto,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<Record<string, string | null>> {
+    return this.linkPreviews.imageUrls(
+      channelId,
+      chapterId,
+      userId,
+      query.message_ids,
+    );
+  }
+
+  /**
    * Attachments on one message, each with a signed download URL.
    *
    * A route of its own rather than a field on the message read: the URLs expire,
@@ -1038,6 +1073,25 @@ export class ChatController {
       userId,
       hasManagePermission,
     );
+  }
+
+  // ── Link previews (#4806) ────────────────────────────────────────────
+
+  /**
+   * The sender's "Remove preview": the card goes for everyone and the link
+   * stays plain. Only the sender; the service checks it.
+   */
+  @Delete('messages/:messageId/link-preview')
+  @ApiOperation({
+    summary: "Remove a message's link preview card (its sender only)",
+  })
+  @ApiOkResponse({ type: ChatMessageDto })
+  async removeLinkPreview(
+    @Param('messageId', ParseUUIDPipe) messageId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.linkPreviews.remove(messageId, chapterId, userId);
   }
 
   // ── Actions (chat_message_actions hot-path: reactions / votes / RSVPs) ──

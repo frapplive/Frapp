@@ -85,21 +85,64 @@ export function useUpdateRole() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["roles", chapterId] });
-      // The roster's `role_color` is computed from role colors and order
-      // (#3485), so a role edit or delete repaints chat names now, not after
-      // the roster's 60s staleTime.
-      queryClient.invalidateQueries({
-        queryKey: rosterQueryKey(chapterId),
-      });
-      // A role's permissions decide who reads a ROLE_GATED channel, and its
-      // order ranks the channel member list (#3536).
-      queryClient.invalidateQueries({
-        queryKey: ["members", chapterId, "channel"],
-      });
-    },
+    onSuccess: () => invalidateAfterRoleEdit(queryClient, chapterId),
   });
+}
+
+/**
+ * Move up and Move down (#4596): one list's role ids in their new order,
+ * with the order they were planned from, saved in one request that fully
+ * applies or fully fails. `planRoleStep` (`@repo/hooks/role-step`) gives
+ * both. The API answers 409 when the list no longer reads as planned; either
+ * way the roles are read again before `mutateAsync` settles, so the next step
+ * is planned from the saved order, not the cache.
+ */
+export function useReorderRoles() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useMutation({
+    mutationKey: ["roles", "reorder-roles"],
+    mutationFn: async ({
+      roleIds,
+      previousRoleIds,
+    }: {
+      roleIds: string[];
+      previousRoleIds: string[];
+    }) => {
+      const { data, error } = await client.PUT("/v1/roles/order", {
+        body: { role_ids: roleIds, previous_role_ids: previousRoleIds },
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSettled: () => invalidateAfterRoleEdit(queryClient, chapterId),
+  });
+}
+
+/**
+ * What a role edit or reorder leaves stale. Resolves once the roles are read
+ * again, so a caller awaiting the mutation sees the saved list.
+ */
+function invalidateAfterRoleEdit(
+  queryClient: ReturnType<typeof useQueryClient>,
+  chapterId: string | null,
+): Promise<void> {
+  const roles = queryClient.invalidateQueries({
+    queryKey: ["roles", chapterId],
+  });
+  // The roster's `role_color` is computed from role colors and order
+  // (#3485), so a role edit or delete repaints chat names now, not after
+  // the roster's 60s staleTime.
+  queryClient.invalidateQueries({
+    queryKey: rosterQueryKey(chapterId),
+  });
+  // A role's permissions decide who reads a ROLE_GATED channel, and its
+  // order ranks the channel member list (#3536).
+  queryClient.invalidateQueries({
+    queryKey: ["members", chapterId, "channel"],
+  });
+  return roles;
 }
 
 export function useDeleteRole() {

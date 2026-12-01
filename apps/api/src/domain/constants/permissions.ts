@@ -29,6 +29,10 @@ export const SystemPermissions = {
   // reacting in the chapter's channels for a while. `ChatTimeoutService`
   // applies the rank rule; `ChannelAccessService` enforces it.
   MEMBERS_TIMEOUT: 'members:timeout',
+  // Chat mutes (#6334): stop a member ranked below you from posting, replying
+  // or reacting in one channel until you unmute them. `ChatMuteService`
+  // applies the rank rule; `ChannelAccessService` enforces it.
+  MEMBERS_MUTE: 'members:mute',
 
   POINTS_ADJUST: 'points:adjust',
   POINTS_VIEW_ALL: 'points:view_all',
@@ -37,10 +41,6 @@ export const SystemPermissions = {
   // With `roles:manage`, reach your own rank as well as below it when giving
   // and taking roles (Paul, 2026-11-20, #5725): `canAssignAt` in role-rank.ts.
   ROLES_ASSIGN_OWN_LEVEL: 'roles:assign_own_level',
-
-  // Groups (#4076): named sets of members with no permissions. Lighter than
-  // `roles:manage`, so a chair can keep a group current without granting.
-  GROUPS_MANAGE: 'groups:manage',
 
   CHANNELS_CREATE: 'channels:create',
   CHANNELS_MANAGE: 'channels:manage',
@@ -119,7 +119,7 @@ export const SystemPermissions = {
   CHAPTER_CONFIG_MANAGE: 'chapter-config:manage',
 
   // Held by the Alumni role. Marked a ROLE_GATED channel alumni could post in
-  // until #3722; chat reads the channel's lists now (`isAlumniPostableChannel`).
+  // until #3722; chat no longer reads it (a channel's lists decide, #4286).
   // `ALUMNI_CHANNEL_PERMISSION` in `@repo/validation` owns the value.
   ALUMNI_POST: ALUMNI_CHANNEL_PERMISSION,
 
@@ -186,10 +186,10 @@ export const SystemRoleKeys = {
 /**
  * Seeded *display name* of the Alumni system role.
  *
- * Alumni are a read-mostly lifecycle state rather than a permission level, so
- * the restrictions the spec places on them (no points, no event check-in, no
- * study hours, no posting outside `#alumni` / DMs) are resolved by role
- * identity rather than by a permission string. See `spec/behavior/alumni.md`.
+ * Alumni are a lifecycle state rather than a permission level, so the
+ * restrictions the spec places on them (no points, no event check-in, no
+ * study hours) are resolved by role identity rather than by a permission
+ * string. See `spec/behavior/alumni.md`.
  *
  * This is the name the role is *created* with only. Do not resolve the Alumni
  * role by it — use {@link SystemRoleKeys.ALUMNI} against `roles.system_key`,
@@ -213,9 +213,10 @@ const OFFICER_DEFAULT_PERMISSIONS = [
   // message. Migration `20261125014212_chat_timeouts.sql` gives it to every
   // existing tier and role that manages channels.
   SystemPermissions.MEMBERS_TIMEOUT,
-  // Groups (#4076); migration `20261113040007_chapter_groups.sql` gives it
-  // to every existing tier and role that manages roles or channels.
-  SystemPermissions.GROUPS_MANAGE,
+  // Chat mutes (#6334): the same officers. Migration
+  // `20261130215135_chat_mutes.sql` gives it to every existing tier
+  // and role that can time out.
+  SystemPermissions.MEMBERS_MUTE,
   // Photos (#6263): the officers who moderate channels also keep the
   // chapter's albums. Migration `20261129223009_photo_albums.sql` gives it
   // to every existing tier and role that manages channels.
@@ -263,8 +264,14 @@ const MEMBER_DEFAULT_PERMISSIONS = [
  * edits a role or tier ranked at or above their own, so the Vice President
  * cannot edit the President's role or the Exec board itself.
  *
- * The top three also carry {@link MEMBER_DEFAULT_PERMISSIONS}, what every
- * member can do (#3709); New members get `members:view` and
+ * Between the chairs and the members sits Moderators (#6334), the Moderator
+ * role's tier: the member defaults plus `members:timeout` and
+ * `members:mute`, so a moderator outranks the members they moderate and
+ * lends nothing else. Migration `20261130215135_chat_mutes.sql`
+ * inserted it into existing chapters above their Actives role's tier.
+ *
+ * Every tier but New members also carries {@link MEMBER_DEFAULT_PERMISSIONS},
+ * what every member can do (#3709); New members get `members:view` and
  * `backwork:upload` only. The top one also edits and deletes any event,
  * which is what makes an event required or worth points (#3709), so the
  * Vice President and Secretary can and a member can't.
@@ -305,6 +312,22 @@ export const STARTING_ROLE_TIERS = [
     ],
   },
   {
+    // Moderators (#6334; Winston's pick, option D, 2026-11-30): a tier of its
+    // own for the Moderator role, between the chairs and the members. Rank is
+    // by tier position (`role-rank.ts`), so a moderator outranks the actives
+    // and new members they keep chat in order for, and not the chairs. No
+    // channel, document or task list starts out naming it, so it lends no
+    // access: a member holds `tier:<id>` for every role they hold in a tier,
+    // which is why the role isn't in the chairs' tier.
+    name: 'Moderators',
+    permissions: [
+      ...MEMBER_DEFAULT_PERMISSIONS,
+      SystemPermissions.AI_USE,
+      SystemPermissions.MEMBERS_TIMEOUT,
+      SystemPermissions.MEMBERS_MUTE,
+    ],
+  },
+  {
     name: 'Members',
     permissions: [...MEMBER_DEFAULT_PERMISSIONS, SystemPermissions.AI_USE],
   },
@@ -320,6 +343,9 @@ export const STARTING_ROLE_TIERS = [
   name: string;
   permissions: readonly string[];
 }[];
+
+/** The Moderator role's seeded name (#6334). Display only: a chapter renames it. */
+export const MODERATOR_ROLE_NAME = 'Moderator';
 
 /**
  * The seeded roles as authored: each role's starting tier (an index into
@@ -382,7 +408,7 @@ const SEEDED_ROLES = [
     // Members tier follows its switch.
     name: ACTIVE_ROLE_NAME,
     system_key: SystemRoleKeys.MEMBER,
-    starting_tier: 2,
+    starting_tier: 3,
     extra_permissions: [],
     is_system: true,
     display_order: 5,
@@ -392,7 +418,7 @@ const SEEDED_ROLES = [
   {
     name: 'New Member',
     system_key: SystemRoleKeys.NEW_MEMBER,
-    starting_tier: 3,
+    starting_tier: 4,
     extra_permissions: [],
     is_system: true,
     display_order: 6,
@@ -428,6 +454,19 @@ const SEEDED_ROLES = [
     color: null,
     mentionable: false,
   },
+  {
+    // Moderator (#6334): an assignable role a chapter gives to someone who
+    // should keep chat in order, cabinet or not. Its tier (Moderators) gives
+    // it what an active holds plus timing out and muting. Not a system role:
+    // a chapter renames or deletes it like any other.
+    name: MODERATOR_ROLE_NAME,
+    system_key: null,
+    starting_tier: 2,
+    extra_permissions: [],
+    is_system: false,
+    display_order: 9,
+    color: roleColor('violet'),
+  },
 ] as const satisfies readonly {
   starting_tier: number | null;
   extra_permissions: readonly string[];
@@ -441,7 +480,8 @@ const SEEDED_ROLES = [
  * database applies on every later save (`role_effective_permissions`).
  *
  * Colors come from the role palette in `@repo/validation` (#3485): the five
- * officer and Alumni roles get one, while Actives, New Member and Everyone stay uncolored
+ * officer and Alumni roles get one (and the Moderator, violet, #6334), while
+ * Actives, New Member and Everyone stay uncolored
  * so most of a chapter's chat reads in the plain foreground and the officers
  * stand out. Migration `20261105200000_role_color_palette_defaults.sql` moves
  * existing chapters' untouched seeds onto the same values.
@@ -483,8 +523,7 @@ export type SeededChannelAccess = {
  *
  * No `#chapter-audit` since 2026-11-21: the record of officer changes is the
  * Logs page in Chapter settings, which reads `chapter_audit_log` itself.
- * - `#alumni`: every starting tier and the Alumni role read and post, which
- *   is what lets alumni post there (`spec/behavior/alumni.md`).
+ * - `#alumni`: every starting tier and the Alumni role read and post.
  *
  * `description` is the line the channel header shows beside the name and the
  * channel start repeats ("Welcome to #general"). Officers edit it in Chat
@@ -510,7 +549,7 @@ export const DEFAULT_CHANNELS = [
   {
     name: 'alumni',
     description: 'Alumni and actives keeping in touch.',
-    who_can_see: { tiers: [0, 1, 2, 3], alumni: true },
+    who_can_see: { tiers: [0, 1, 2, 3, 4], alumni: true },
     who_can_post: null,
   },
 ] as const satisfies readonly {

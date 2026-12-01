@@ -58,6 +58,7 @@ const {
 // The sheet's council check (#5933): these members are a chapter's.
 vi.mock("@/lib/hooks/use-tenant-kind", () => ({ useIsCouncil: () => false }));
 
+const unmuteMutateAsync = vi.fn();
 const liftMutateAsync = vi.fn();
 const restoreMutate = vi.fn();
 const mockBlocked = vi.hoisted(() => ({
@@ -93,6 +94,13 @@ vi.mock("@repo/hooks", async () => ({
     isPending: false,
   }),
   useTimeOutMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  // Chat mutes (#6334).
+  useUnmuteMember: () => ({
+    mutateAsync: unmuteMutateAsync,
+    isPending: false,
+  }),
+  useMuteMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useChannels: () => ({ data: [] }),
   // Restore extension requests (#6096).
   useBlockedFromExtensions: ({ enabled }: { enabled?: boolean } = {}) => ({
     data: enabled ? mockBlocked.current : undefined,
@@ -172,17 +180,23 @@ vi.mock("@/lib/hooks/use-toast", () => ({
   useToast: () => ({ toast: mockToast }),
 }));
 
-// Roles and groups have their own spec (`member-assignments.spec.tsx`); here
+// Roles and About have their own spec (`member-assignments.spec.tsx`); here
 // the section only has to sit in the profile's order with the member's ids.
 vi.mock("@/components/members/member-assignments", () => ({
   MemberAssignments: ({
     roleIds,
     editable,
+    about,
   }: {
     roleIds: string[];
     editable?: boolean;
+    about?: unknown;
   }) => (
-    <section aria-label="Roles and groups" data-editable={String(editable)}>
+    <section
+      aria-label="Roles"
+      data-editable={String(editable)}
+      data-about={JSON.stringify(about)}
+    >
       Roles {roleIds.join(",")}
     </section>
   ),
@@ -312,7 +326,7 @@ describe("MemberDetailSheet loads by user id (#3726)", () => {
 });
 
 describe("MemberDetailSheet layout follows mobile's order", () => {
-  it("draws photo, name, class year, Message, roles and groups, then phone, email, member since, More details and bio", () => {
+  it("draws photo, name, class year, Message, roles, then phone, email, member since, More details and bio", () => {
     mockRoles.current = [
       { id: "r-member", name: "Member", color: null, display_order: 9 },
       { id: "r-pres", name: "President", color: "#F2994A", display_order: 1 },
@@ -339,7 +353,7 @@ describe("MemberDetailSheet layout follows mobile's order", () => {
       screen.getByRole("heading", { name: "Jane Smith" }),
       screen.getByText("Economics · '27"),
       screen.getByRole("button", { name: /Message/ }),
-      screen.getByRole("region", { name: "Roles and groups" }),
+      screen.getByRole("region", { name: "Roles" }),
       screen.getByText("(518) 555-0142"),
       screen.getByText("jane@example.com"),
       screen.getByText("Member since"),
@@ -710,6 +724,59 @@ describe("MemberDetailSheet chat timeout", () => {
   });
 });
 
+// Chat mutes (#6334): Mute in all channels while there's none, and an
+// Unmute per mute, behind the ⋯ where the API says `viewer_can_mute`.
+describe("MemberDetailSheet chat mutes", () => {
+  const moreButton = () =>
+    screen.queryByRole("button", { name: "More for Jane Smith" });
+
+  it("offers Mute in all channels with no mute, drawing the ⋯ for it alone", async () => {
+    const user = userEvent.setup();
+    renderProfile({ ...baseMember, viewer_can_mute: true, chat_mutes: [] });
+    await user.click(moreButton()!);
+    expect(
+      await screen.findByRole("menuitem", { name: "Mute in all channels" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a mute on all channels and unmutes it after confirming", async () => {
+    const user = userEvent.setup();
+    unmuteMutateAsync.mockResolvedValue({});
+    renderProfile({
+      ...baseMember,
+      viewer_can_mute: true,
+      chat_mutes: [{ channel_id: null, reason: "spamming" }],
+    });
+    expect(
+      screen.getByText("Muted in all channels · spamming"),
+    ).toBeInTheDocument();
+    await user.click(moreButton()!);
+    expect(
+      screen.queryByRole("menuitem", { name: "Mute in all channels" }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Unmute in all channels" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Unmute Jane Smith in all channels?",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Unmute in all channels" }),
+    );
+    await waitFor(() =>
+      expect(unmuteMutateAsync).toHaveBeenCalledWith({
+        memberId: "m1",
+        channelId: null,
+      }),
+    );
+  });
+
+  it("draws no ⋯ for a viewer who can't mute", () => {
+    renderProfile({ ...baseMember, viewer_can_mute: false });
+    expect(moreButton()).not.toBeInTheDocument();
+  });
+});
+
 // Removing a member sits behind the profile's ⋯, never on its face (Paul,
 // 2026-11-11), and only where the API says this viewer may remove this member
 // (`viewer_can_remove`: `members:remove`, not their own profile, and the
@@ -1020,12 +1087,27 @@ describe("MemberDetailSheet docked in the Directory (2026-11-12)", () => {
   });
 });
 
-describe("MemberDetailSheet roles and groups", () => {
+describe("MemberDetailSheet roles", () => {
   it("hands the member's roles to the section, editable once the profile read answers", () => {
     renderProfile({ ...baseMember, role_ids: ["r-pres"] });
-    const section = screen.getByRole("region", { name: "Roles and groups" });
+    const section = screen.getByRole("region", { name: "Roles" });
     expect(section).toHaveTextContent("Roles r-pres");
     expect(section).toHaveAttribute("data-editable", "true");
+  });
+
+  it("hands the About row the member's pledge class, class year and major (#6290)", () => {
+    renderProfile({
+      ...baseMember,
+      pledge_class_id: "alpha",
+      graduation_year: 2029,
+      major: "Economics",
+    });
+    const section = screen.getByRole("region", { name: "Roles" });
+    expect(JSON.parse(section.getAttribute("data-about") ?? "null")).toEqual({
+      pledgeClassId: "alpha",
+      graduationYear: 2029,
+      major: "Economics",
+    });
   });
 });
 

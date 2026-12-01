@@ -324,3 +324,47 @@ export function archiveMediaObjectPath(
  * stays chat's object and is never copied here.
  */
 export const PHOTOS_BUCKET = 'photos';
+
+/**
+ * Chapter Documents' private bucket (`chapters/{chapterId}/documents/`), which
+ * also holds a meeting's uploaded minutes (`minutesFilePrefix`). Every read
+ * and write is an API-signed URL.
+ */
+export const DOCUMENTS_BUCKET = 'documents';
+
+/**
+ * Where a meeting's uploaded minutes are stored (#6313, no trailing slash):
+ * `{prefix}/{upload id}/{file}`. One function for the upload, its check, and
+ * the deletes when the file is replaced or removed or its minutes deleted.
+ * Kept apart from `chapters/{chapterId}/documents/`, so a Documents confirm
+ * can never claim one.
+ */
+export function minutesFilePrefix(
+  chapterId: string,
+  meetingId: string,
+): string {
+  // Lowercased, as the task-photo and service-proof prefixes are: a route's
+  // uuid check is case-blind but storage keys are exact-case, so an
+  // uppercase id would file where every later cleanup can't see.
+  return `chapters/${chapterId.toLowerCase()}/minutes/${meetingId.toLowerCase()}`;
+}
+
+/**
+ * Chat link preview images (#4806): the image of a page a member linked,
+ * copied by the preview sweep so no member's client loads it from the site.
+ * In the private `chat` bucket, signed per read as an attachment is, but
+ * under a prefix of their own beside the channel's attachment prefix
+ * (`chapters/<chapter>/chat/<channel>/`), which a member's attachment claim
+ * is held to: no member can attach, and so delete, one. Each read writes a
+ * fresh key, so a late read can never overwrite or delete a newer one.
+ */
+export const LINK_PREVIEW_BUCKET = 'chat';
+
+export function linkPreviewImagePath(
+  chapterId: string,
+  channelId: string,
+  messageId: string,
+  nonce: string,
+): string {
+  return `chapters/${chapterId}/link-previews/${channelId}/${messageId}-${nonce}`;
+}

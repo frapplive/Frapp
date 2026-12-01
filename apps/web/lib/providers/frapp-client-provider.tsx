@@ -4,7 +4,11 @@ import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import React, { useEffect, useMemo, useRef } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { createFrappClient } from "@repo/api-sdk";
-import { FrappClientProvider, PermissionPreviewProvider } from "@repo/hooks";
+import {
+  EventHueProvider,
+  FrappClientProvider,
+  PermissionPreviewProvider,
+} from "@repo/hooks";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   readRequestToken,
@@ -63,9 +67,9 @@ import {
  * Kept form drafts (`@repo/hooks/kept-drafts`) are dropped here too.
  *
  * So is the shell cache (`lib/shell-cache/`, #5049): the last roster,
- * permissions, chapter head, events list and the member's own name and photo,
- * kept per auth uid and chapter so a revisit paints them first (Activity is
- * not kept: #6131). Like the first chunk, keying is the boundary
+ * permissions, chapter head, events list, Activity's own lists (#6131) and
+ * the member's own name and photo, kept per auth uid and chapter so a revisit
+ * paints them first. Like the first chunk, keying is the boundary
  * and this clear is hygiene; unlike it, the clear is synchronous.
  *
  * Bulk backwork upload batches (`lib/backwork-bulk/session.ts`) live outside
@@ -236,7 +240,8 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
           authUserId={authUserId ?? null}
           chapterId={activeChapterId}
         >
-          {children}
+          {/* Each event's type hue, read once for every row (#5311). */}
+          <EventHueProvider>{children}</EventHueProvider>
         </ShellCacheSync>
       </PermissionPreviewProvider>
     </FrappClientProvider>

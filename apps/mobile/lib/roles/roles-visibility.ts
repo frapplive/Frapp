@@ -2,9 +2,8 @@ import { useMyPermissions } from "@repo/hooks";
 import { canAny } from "@repo/validation";
 
 /**
- * Who sees the roles part of Roles and groups: its tiers and roles, and a
- * role's or tier's own screen (web's `canSeeRoles`, `settings-roles-tab.tsx`).
- * A `groups:manage` holder alone sees only the groups.
+ * Who sees Roles: its tiers and roles, and a role's or tier's own screen
+ * (web's `canSeeRoles`, `settings-roles-tab.tsx`).
  */
 export const ROLES_VIEW_PERMISSIONS = [
   "roles:manage",
@@ -13,8 +12,7 @@ export const ROLES_VIEW_PERMISSIONS = [
 
 /**
  * Whether this member may see a role's or tier's screen. A web link opens
- * those screens straight from a message (#6049), not only from Roles and
- * groups' list, so each screen checks for itself. `loading` until the
+ * those screens straight from a message (#6049), not only from Roles' list, so each screen checks for itself. `loading` until the
  * member's permissions arrive; a failed read fails closed.
  */
 export function useRolesVisibility(): "loading" | "allowed" | "hidden" {

@@ -292,18 +292,23 @@ The poll card has no glyph: its eyebrow is muted text on both surfaces.
 
 ### 6.1.4 Mobile image viewer controls (stroke recipe, shipped)
 
-The chat image viewer's controls (`apps/mobile/components/chat/image-viewer.tsx`)
-are icons with no words, drawn at 24px in white at 80% on the viewer's black
-backdrop, never the accent (2026-11-05). They are control furniture, so they
+The phone's photo viewer controls (the photo pager, `apps/mobile/components/photo-pager.tsx`,
+which chat's image viewer, albums and tasks open in) are icons with no words,
+drawn at 24px in white at 80% on its black ground, never the accent
+(2026-11-05). They are control furniture, so they
 draw the §1 recipe's detail strokes only, with no silhouette fill. Web's
-viewer draws the same intents in Lucide (`Download`, `X`, `ChevronLeft`,
-`ChevronRight`), as §6.2.2's furniture rule says.
+chat viewer draws close and download in Lucide (`X`, `Download`), and steps
+with `ChevronLeft` and `ChevronRight`, as §6.2.2's furniture rule says.
 
 | Semantic intent | Glyph | Lives in |
 |---|---|---|
 | Close the viewer | `CloseGlyph` (an ×), at 24 | `components/control-glyphs.tsx` (§6.1.5) |
-| Share the image | `ShareGlyph`, at 24 | `components/control-glyphs.tsx` (§6.1.5) |
-| Previous / next image | `ChevronGlyph` | `components/chat/viewer-glyphs.tsx` |
+| Share the image (chat's, beside the close) | `ShareGlyph`, at 24 | `components/control-glyphs.tsx` (§6.1.5) |
+| A step left or right, or a row's way in, at 24 (not the pager's) | `ChevronGlyph` (the recipe's detail stroke) | `components/chat/viewer-glyphs.tsx`, drawn by the events calendar's month steps, the channel actions menu and the status sheet's rows |
+
+The pager steps by a sideways swipe, so it draws no chevrons; chat's viewer
+drew `ChevronGlyph` as its previous and next image at the bottom until it
+moved onto the pager (Changed in #6418 by gampheadband, 2026-11-30).
 
 ### 6.1.5 Mobile control glyphs (stroke recipe, shipped)
 
@@ -318,7 +323,7 @@ the chapter accent in a back-row slot (2026-11-05).
 
 | Semantic intent | Glyph | Drawn by | Web counterpart |
 |---|---|---|---|
-| Dismiss, close, remove | `CloseGlyph` (an ×) | the network banner, the thread's error banner, the composer's reply strip (16px) and photo thumbnails (12px on a dark disc), the image viewer (24px), the service-hours proof row, Chat home's setup-checklist hide (16px), the glass close on member check-in (s18) and host QR (s22) (18px, `glass-close-button.tsx`) | Lucide `X` |
+| Dismiss, close, remove | `CloseGlyph` (an ×) | the network banner, the thread's error banner, the composer's reply strip (16px) and photo thumbnails (12px on a dark disc), the photo pager albums, tasks and chat open in (24px), the service-hours proof row, Chat home's setup-checklist hide (16px), the glass close on member check-in (s18) and host QR (s22) (18px, `glass-close-button.tsx`) | Lucide `X` |
 | Try again | `RetryGlyph` (a circling arrow) | a chat photo that didn't upload, in the composer tray (22px, destructive ink) | Lucide `RotateCw` |
 | Edit | `PencilGlyph` | Messages' new-message button, Event details' Edit, and the minutes ⋯ menu's Edit minutes (#4412) (Profile's back row until #3711) | Lucide `Pencil` |
 | Edit details (a record's facts, not its words) | `SlidersGlyph` (two sliders) | the minutes ⋯ menu's Edit details: type, visibility, linked event (#4412) | Lucide `SlidersHorizontal` |
@@ -327,7 +332,7 @@ the chapter accent in a back-row slot (2026-11-05).
 | Invite link | `LinkGlyph` (two joined links) | chapter setup's invite step: its link card, in `gold.askText` on the ask tile, and each shared row (16px); Invite members (`(app)/invite.tsx`) draws the same card in the chapter accent on its subtle tile | Lucide `Link` |
 | Opens something (a row's end mark, not a control) | `ForwardGlyph` (a right chevron, `BackGlyph` mirrored at the same stroke), at 16 in `text.mutedForeground`, the tone of web's row `ChevronRight` (`text.muted` until 2026-11-13, #4138) | every `ListRow` that opens a screen or a sheet, the Activity rows, Up next, the event and channel forms' option rows (which drew `DisclosureGlyph` at the lighter stroke), and at 20 the sign-in `ChoiceRow` and the study zone picker (2026-11-12, #3628; each of the others was a typed `›`) | Lucide `ChevronRight` |
 | Back | `BackGlyph` (a left chevron, stroke 2.2, heavier than the recipe), in the chapter accent or the house gold | the chat thread header at 20 (2026-11-06; it was a typed `‹`), every back-row capsule at 18 | Lucide `ChevronLeft` |
-| Show as grid / Show as list | `GridGlyph` (four squares), `ListGlyph` (three lines with dots), the layout a tap switches to, in the chapter accent | the List / Grid round on Tasks (2026-11-17; the Directory's came out in #5568, Documents' in #5569) | None: web keeps a worded List / Grid segmented control |
+| Show as grid / Show as list | `GridGlyph` (four squares), `ListGlyph` (three lines with dots), the layout a tap switches to, in the chapter accent | the List / Grid round on Tasks (2026-11-17; the Directory's came out in #5568, Documents' in #5569) | None: web has no List / Grid control since #5577 (Tasks picks its layout in the Filter menu, Recruitment's board and list are view words) |
 | Important (a status mark, not a control) | `AlertGlyph` (a circled !) | an Important message's flag caption in chat, at 14 in `destructiveText` ([components.md § A flagged row](components.md#a-flagged-row)) | Lucide `CircleAlert` |
 
 ### 6.2 Web Dashboard shell (Signet duotone)
@@ -360,6 +365,7 @@ This table is the intent → glyph map; it MUST change in the same PR as
 | Documents | `DocumentsGlyph` | `documents`, `file-text` |
 | Backwork | `BackworkGlyph` | `backwork`, `books` |
 | Directory | `DirectoryGlyph` | `directory`, `users-three` |
+| Photos ([#6263](https://github.com/pdcarlson/Frapp/issues/6263)) | `PhotosGlyph` | `photos`, `images`; also an album with no photo to show on the Photos grid |
 | Billing | `BillingGlyph` | `billing`, `credit-card` |
 | Settings | `SettingsGlyph` | `settings`, `gear-six` |
 | Roles (in-screen) | `RolesGlyph` | `roles`, `shield-check` |
@@ -427,6 +433,7 @@ composer controls, 16px in card eyebrows and inline metadata (§2).
 | Send a message: an up arrow, stroke only at 2.4 on the accent-filled round button, the web face of mobile's `↑` (2026-11-06) | `SendArrowGlyph` |
 | Jump to latest, on the round control over the thread's bottom-right corner: a down arrow, `SendArrowGlyph` turned over, the web face of mobile's `↓` (2026-11-12) | `JumpToLatestGlyph` |
 | New unreads, on the channel list's pill over its top or bottom edge: the same up and down arrows, pointing to where the unread channels are, the web face of mobile's `↑` and `↓` (#6045, 2026-11-25) | `SendArrowGlyph`, `JumpToLatestGlyph` |
+| Play a video link's card (#6410, 2026-12-01): a solid triangle, white on the round dark button over the thumbnail, the path of the phone's recorder `PlayGlyph` (`control-glyphs.tsx`), which the phone's card draws | `PlayGlyph` |
 | Announcement | `AnnouncementGlyph` |
 | `#chapter-audit` / audit row (channel removed 2026-11-21) | `AuditGlyph` |
 | Private / role-gated channel | `LockGlyph` |
@@ -650,8 +657,10 @@ Two of the swaps were corrections rather than a pack change, in §6.2.4's sense:
 
 ### 6.2.5a Activity rows (Signet duotone)
 
-Since #4173 (2026-11-11) every `/activity` row leads with a 40px neutral tile
-holding its kind's glyph at 20px in `--muted-foreground`
+Since #4173 (2026-11-11) every `/activity` row leads with a 40px tile
+holding its kind's glyph at 20px (neutral, in `--muted-foreground`, until
+#5311; since then an event, task, poll, sign-up or form tile wears its kind's
+hue, `activityRowHue`, and the glyph that hue)
 ([`apps/web/components/activity/activity-row-lead.tsx`](../../../apps/web/components/activity/activity-row-lead.tsx)),
 or, for an event, its month and day in place of a glyph. The phone's Activity
 rows draw the same lead at the same sizes in `text.mutedForeground`

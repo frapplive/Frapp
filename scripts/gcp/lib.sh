@@ -10,11 +10,13 @@ CLOUD_RUN_SERVICE="frapp-api"
 # the uptime check both use it.
 GCP_STAGING_HOST="api-staging.frapp.live"
 GCP_PRODUCTION_HOST="api.frapp.live"
-# The desktop app's releases (scripts/gcp/desktop-downloads.sh). The same name
-# is in .github/workflows/desktop-release.yml and
+# The desktop apps' releases, one bucket per environment: Frapp's in
+# production, Frapp Staging's in staging (scripts/gcp/desktop-downloads.sh).
+# The same names are in .github/workflows/desktop-release.yml and
 # apps/api/src/domain/constants/desktop-updates.ts; a test in
 # scripts/ci/__tests__/desktop-publish.test.mjs holds them together.
-DESKTOP_RELEASES_BUCKET="frapp-live-downloads"
+DESKTOP_RELEASES_BUCKET_PRODUCTION="frapp-live-downloads"
+DESKTOP_RELEASES_BUCKET_STAGING="frapp-live-downloads-staging"
 
 step() { printf '\n==> %s\n' "$*"; }
 
@@ -38,13 +40,19 @@ require_project_for_environment() {
   fi
 }
 
+# Checks $PROJECT_ID is the environment's project and sets PROJECT_NAME.
+# Usage: require_project <staging|production>
+require_project() {
+  step "Checking project $PROJECT_ID"
+  PROJECT_NAME="$(gcloud projects describe "$PROJECT_ID" --format='value(name)')"
+  require_project_for_environment "$1" "$PROJECT_ID" "$PROJECT_NAME"
+}
+
 # Checks $PROJECT_ID belongs to the environment and already runs the API, then
 # sets PROJECT_NAME. Usage: require_project_with_service <staging|production> <region> <host>
 require_project_with_service() {
   local environment="$1" region="$2" host="$3"
-  step "Checking project $PROJECT_ID"
-  PROJECT_NAME="$(gcloud projects describe "$PROJECT_ID" --format='value(name)')"
-  require_project_for_environment "$environment" "$PROJECT_ID" "$PROJECT_NAME"
+  require_project "$environment"
   if ! exists run services describe "$CLOUD_RUN_SERVICE" --region="$region"; then
     echo "There is no Cloud Run service $CLOUD_RUN_SERVICE in $region yet. Let a deploy create it first, then run this again." >&2
     exit 1

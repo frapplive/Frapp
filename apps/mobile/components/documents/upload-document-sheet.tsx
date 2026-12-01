@@ -15,6 +15,7 @@ import {
 } from "@repo/hooks";
 import { FILE_ALWAYS_LINE } from "@repo/hooks/document-library";
 import {
+  CHANNEL_ACCESS_MODE_LABELS,
   describeChannelAccess,
   isEmptyChannelAccessChoice,
 } from "@repo/hooks/channel-access";
@@ -42,6 +43,7 @@ import {
   SheetBackToClose,
   useSheetClose,
   SHEET_STACK_BEHAVIOR,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { useChapterBranding } from "@/lib/chapter-branding";
@@ -202,6 +204,7 @@ export const UploadDocumentSheet = forwardRef<
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens, accent);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const requestUploadUrl = useRequestDocumentUploadUrl();
   const confirmUpload = useConfirmDocumentUpload();
 
@@ -447,7 +450,9 @@ export const UploadDocumentSheet = forwardRef<
       }`
     : `JPEG, PNG, GIF or WebP, up to ${MAX_UPLOAD_LABEL}`;
   const pickDisabled = picking !== null || uploading;
-  const everyoneLabel = folder ? "Same as folder" : "Everyone";
+  const everyoneLabel = folder
+    ? "Same as folder"
+    : CHANNEL_ACCESS_MODE_LABELS.see.everyone;
   // Left out for a member outside every tier, who may not set a list.
   const showAccess = access.canLimit || accessList !== null;
   const accessText =
@@ -460,6 +465,7 @@ export const UploadDocumentSheet = forwardRef<
       <BottomSheetModal
         ref={ref}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         enableDynamicSizing
         keyboardBehavior="interactive"
         backgroundStyle={backgroundStyle}
@@ -737,9 +743,7 @@ export const UploadDocumentSheet = forwardRef<
           optionsState={access.optionsState}
           everyoneLabel={everyoneLabel}
           everyoneLine={
-            folder
-              ? `Whoever can see ${folder} can see it.`
-              : "Everyone in the chapter can see it."
+            folder ? `Whoever can see ${folder} can see it.` : undefined
           }
           locked={access.locked}
           alwaysLine={FILE_ALWAYS_LINE}

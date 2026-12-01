@@ -15,6 +15,12 @@ export interface EventType {
   point_value: number;
   /** Whether everyone must attend an event of this type. */
   is_mandatory: boolean;
+  /**
+   * The type's hue on Activity and the Calendar (#5311), one of
+   * `EVENT_TYPE_HUES`, or null when nobody picked one: clients then give it
+   * the chapter's next unused hue (`eventTypeHues` in `@repo/validation`).
+   */
+  color: string | null;
   position: number;
   created_at: string;
   updated_at: string;

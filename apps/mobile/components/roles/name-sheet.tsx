@@ -18,12 +18,13 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   useGuardedSheetRef,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { successHaptic } from "@/lib/haptics";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
 
 export interface NameSheetProps {
-  /** The sheet's title and its button: "Add tier", "New group". */
+  /** The sheet's title and its button: "Add tier", "Add pledge class". */
   title: string;
   submitLabel: string;
   placeholder: string;
@@ -35,39 +36,60 @@ export interface NameSheetProps {
    * failure to say under the field, which keeps the name for another try.
    */
   onSubmit: (name: string) => Promise<string | null>;
+  /**
+   * The name it opens on, for a rename (an album's title, #6263): the commit
+   * stays off until the name differs from it. A host mounts the sheet per
+   * thing it renames, so a new thing opens on its own name.
+   */
+  initialName?: string;
+  /** Fired once the sheet has closed, however it closed. */
+  onClosed?: () => void;
 }
 
 /**
- * Name one thing and make it (#6029): Roles and groups' Add tier and New
- * group on the phone, where web's rows open a name field in place. The
+ * Name one thing and make it (#6029): Roles' Add tier, a pledge class and
+ * a member field on the phone, where web's rows open a name field in place. The
  * single-field form of Add role's sheet (`new-role-sheet.tsx`), on the same
  * scaffold: the name outlives a close, not a Cancel
  * (`spec/ui/mobile/patterns.md` § Bottom sheets).
  */
 export const NameSheet = forwardRef<BottomSheetModal, NameSheetProps>(
   function NameSheet(
-    { title, submitLabel, placeholder, fieldLabel, maxLength, onSubmit },
+    {
+      title,
+      submitLabel,
+      placeholder,
+      fieldLabel,
+      maxLength,
+      onSubmit,
+      initialName,
+      onClosed,
+    },
     ref,
   ) {
     const { tokens } = useFrappTheme();
     const brand = useChapterBranding();
     const styles = createStyles(tokens, brand);
     const backgroundStyle = useSheetBackgroundStyle();
+    const sheetTopInset = useSheetTopInset();
     const closeSheet = useSheetClose(ref);
     const { modalRef, onAnimate, markClosed, dismiss, visit, isSameVisit } =
       useGuardedSheetRef(ref);
-    const [name, setName] = useState("");
+    const [name, setName] = useState(initialName ?? "");
     const [focused, setFocused] = useState(false);
     const [failure, setFailure] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const sending = useRef(false);
     const trimmed = name.trim();
+    const unchanged =
+      initialName !== undefined && trimmed === initialName.trim();
 
     const closed = useCallback(() => {
       markClosed();
       setFocused(false);
       setFailure(null);
-    }, [markClosed]);
+      onClosed?.();
+    }, [markClosed, onClosed]);
 
     const cancel = useCallback(() => {
       if (sending.current) return;
@@ -77,7 +99,7 @@ export const NameSheet = forwardRef<BottomSheetModal, NameSheetProps>(
     }, [dismiss]);
 
     const add = useCallback(() => {
-      if (!trimmed || sending.current) return;
+      if (!trimmed || unchanged || sending.current) return;
       sending.current = true;
       setSaving(true);
       setFailure(null);
@@ -93,12 +115,13 @@ export const NameSheet = forwardRef<BottomSheetModal, NameSheetProps>(
           setFailure(failed);
         }
       });
-    }, [trimmed, onSubmit, visit, isSameVisit, dismiss]);
+    }, [trimmed, unchanged, onSubmit, visit, isSameVisit, dismiss]);
 
     return (
       <BottomSheetModal
         ref={modalRef}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         enableDynamicSizing
         keyboardBehavior="interactive"
         backgroundStyle={backgroundStyle}
@@ -145,7 +168,7 @@ export const NameSheet = forwardRef<BottomSheetModal, NameSheetProps>(
           <SheetPrimaryButton
             label={submitLabel}
             onPress={add}
-            disabled={!trimmed || saving}
+            disabled={!trimmed || unchanged || saving}
             busy={saving}
             accessibilityHint={trimmed ? undefined : "Type a name first."}
             accent={brand.accent}

@@ -55,6 +55,6 @@ export async function shareAttachment(
       name,
       mimeType: attachment.contentType,
     },
-    { folder: "chat-share", dialogTitle: "Share image", shouldPresent },
+    { folder: "chat-share", dialogTitle: "Share photo", shouldPresent },
   );
 }

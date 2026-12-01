@@ -61,6 +61,7 @@ import {
   useHolidayFlairOn,
 } from "@/components/chat/holiday-flair";
 import { SkeletonBlock } from "@/components/state-block";
+import { AddressedHighlight } from "@/components/addressed-highlight";
 import { useRaisedSurfaces } from "@/lib/surfaces";
 import { AlertGlyph } from "@/components/control-glyphs";
 import { PinGlyph } from "@/components/documents/document-glyphs";
@@ -68,6 +69,7 @@ import { ThreadChip, threadCardMiddle } from "./thread-chip";
 import { initialsFor } from "@/lib/chat/display-name";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { MessageAttachments } from "./message-attachments";
+import { LinkPreviewCard } from "./link-preview-card";
 import { MessageGifImage } from "./message-gif";
 import {
   linkA11yActions,
@@ -76,6 +78,7 @@ import {
   runLinkA11yAction,
   type MessageLink,
 } from "./message-markdown";
+import { ChatHintLine } from "./chat-hint-line";
 import { ForwardedCard } from "./forwarded-card";
 import { ReplyQuote } from "./reply-quote";
 
@@ -109,6 +112,11 @@ import { ReplyQuote } from "./reply-quote";
 
 export interface MessageItemProps {
   message: ChatMessage;
+  /**
+   * Draw no chat hint under this row (#6299): a thread's copy of a message,
+   * whose hint belongs under the channel's row, once.
+   */
+  noHint?: boolean;
   /**
    * `users.id` of the viewer — never the Supabase auth uid. Non-nullable on
    * purpose (#2250): an unresolved viewer cannot say whose a row is, so the
@@ -433,7 +441,7 @@ export function MessageRowFrame({
   const { tokens } = useFrappTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
   // A row that @-mentions the viewer wears the chapter accent the way Discord
-  // marks one (components.md §11, see `MentionHighlight`). The list is the
+  // marks one (components.md §11, see `AddressedHighlight`). The list is the
   // server's (`chat_messages.mentions`), the same set the notifier used. A
   // viewer's own message lights up too when it reaches them (their own
   // `@here`, a role they hold), as on Discord (Paul, 2026-11-13).
@@ -517,7 +525,7 @@ export function MessageRowFrame({
       {flag?.important ? (
         <ImportantHighlight style={styles.mentionHighlight} />
       ) : mentionsViewer ? (
-        <MentionHighlight style={styles.mentionHighlight} />
+        <AddressedHighlight testID="message-mentions-viewer" />
       ) : null}
       {quote ? (
         <View style={styles.quoteLine}>
@@ -861,6 +869,7 @@ export function OwnLineMarkers({ message }: { message: ChatMessage }) {
 
 export function MessageItem({
   message,
+  noHint = false,
   viewerId,
   nameFor,
   rosterLoading = false,
@@ -953,6 +962,19 @@ export function MessageItem({
       nameFor={nameFor}
       rosterLoading={rosterLoading}
       viewerId={viewerId}
+      onLongPress={onOpenActions}
+    />
+  ) : null;
+
+  // The link preview card (#4806), under the body. The server clears it on a
+  // deleted or masked row; the deleted check covers a cached row the delete
+  // hasn't reached yet.
+  const linkPreview = message.is_deleted ? null : message.link_preview;
+  const linkPreviewCard = linkPreview ? (
+    <LinkPreviewCard
+      preview={linkPreview}
+      channelId={message.channel_id}
+      messageId={message.id}
       onLongPress={onOpenActions}
     />
   ) : null;
@@ -1052,6 +1074,16 @@ export function MessageItem({
     />
   ) : null;
 
+  // A hint for the message the viewer just sent (#6299), on the device that
+  // sent it; gone once the message is deleted or edited.
+  const hint =
+    !noHint && isOwnMessage(message, viewerId) ? (
+      <ChatHintLine
+        messageId={message.id}
+        stale={message.is_deleted || !!message.edited_at}
+      />
+    ) : null;
+
   if (bubbles) {
     const mine = isOwnMessage(message, viewerId);
     return (
@@ -1116,6 +1148,7 @@ export function MessageItem({
           </View>
         ) : null}
         {forwardedCard}
+        {linkPreviewCard}
         {attachments && pending ? (
           <View style={styles.pendingFiles}>{attachments}</View>
         ) : (
@@ -1150,6 +1183,7 @@ export function MessageItem({
           onRetry={onRetry}
           onDiscard={onDiscard}
         />
+        {hint}
       </BubbleRowFrame>
     );
   }
@@ -1188,6 +1222,7 @@ export function MessageItem({
         </View>
       ) : null}
       {forwardedCard}
+      {linkPreviewCard}
       {attachments && pending ? (
         <View style={styles.pendingFiles}>{attachments}</View>
       ) : (
@@ -1215,6 +1250,7 @@ export function MessageItem({
         />
       )}
       {threadChip("start")}
+      {hint}
     </MessageRowFrame>
   );
 }
@@ -1369,7 +1405,7 @@ function BubbleRowFrame({
       {flag?.important ? (
         <ImportantHighlight style={styles.mentionHighlight} />
       ) : mentionsViewer ? (
-        <MentionHighlight style={styles.mentionHighlight} />
+        <AddressedHighlight testID="message-mentions-viewer" />
       ) : null}
       {startsRun ? null : (
         // A follow-on's handle, as cozy's gutter is: who sent it and when,
@@ -1640,26 +1676,6 @@ function DeliveryLine({
       return _never;
     }
   }
-}
-
-/**
- * The fill behind a row that @-mentions the viewer: the chapter's
- * accent-subtle (step 3) with a 2pt accent bar on its leading edge, as
- * Discord marks a ping. Its own component for the reason `AccentText` gives:
- * only a row that mentions the viewer calls `useChapterBranding()`.
- */
-function MentionHighlight({ style }: { style: StyleProp<ViewStyle> }) {
-  const { accentSubtle, accentPrimary } = useChapterBranding();
-  return (
-    <View
-      testID="message-mentions-viewer"
-      pointerEvents="none"
-      style={[
-        style,
-        { backgroundColor: accentSubtle, borderLeftColor: accentPrimary },
-      ]}
-    />
-  );
 }
 
 /**

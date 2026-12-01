@@ -8,7 +8,10 @@ import {
 } from "react-native";
 import { SignetTokens } from "@repo/theme/signet";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-import { type ChapterBranding, useChapterBranding } from "@/lib/chapter-branding";
+import {
+  type ChapterBranding,
+  useChapterBranding,
+} from "@/lib/chapter-branding";
 
 export const OLDER_LOADING_COPY = "Loading earlier messages…";
 export const OLDER_FAILED_COPY = "Couldn't load earlier messages.";

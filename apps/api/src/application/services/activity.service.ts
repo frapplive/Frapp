@@ -341,6 +341,11 @@ export interface ActivityCard {
 export interface ActivityEvent {
   id: string;
   name: string;
+  /**
+   * The chapter's event type it was made as, or null (#3730). A client draws
+   * the row in that type's hue (#5311, `eventTypeHues`).
+   */
+  event_type_id: string | null;
   location: string | null;
   start_time: string;
   end_time: string;
@@ -875,6 +880,7 @@ function activityEventRow(
   return {
     id: event.id,
     name: event.name,
+    event_type_id: event.event_type_id,
     location: event.location,
     start_time: event.start_time,
     end_time: event.end_time,
@@ -1949,7 +1955,7 @@ export class ActivityService {
       .map((event) => ({
         event,
         window: this.checkInWindowOf(event),
-        answer: attendanceFor(event, roleIds),
+        answer: attendanceFor(event, roleIds, userId),
       }))
       .filter(
         ({ event, window, answer }) =>
@@ -2704,7 +2710,7 @@ export class ActivityService {
     let done = 0;
     let open = 0;
     for (const event of inWeek) {
-      const answer = attendanceFor(event, roleIds);
+      const answer = attendanceFor(event, roleIds, userId);
       if (answer.status === 'not_invited') continue;
       const status = statusByEvent.get(event.id);
       if (status === 'PRESENT' || status === 'LATE') {
@@ -2828,7 +2834,8 @@ export class ActivityService {
           if (member.user_id === userId) continue;
           const alumnus =
             alumniRoleId !== null && member.role_ids.includes(alumniRoleId);
-          if (!checkInAdmits(event, member.role_ids, alumnus)) continue;
+          if (!checkInAdmits(event, member.role_ids, alumnus, member.user_id))
+            continue;
           const status = statusOf.get(`${event.id}:${member.user_id}`);
           if (status === 'EXCUSED') continue;
           total += 1;
@@ -2893,7 +2900,7 @@ export class ActivityService {
       .map((event) => ({
         event,
         window: this.checkInWindowOf(event),
-        answer: attendanceFor(event, roleIds),
+        answer: attendanceFor(event, roleIds, userId),
       }))
       .filter(
         ({ event, window, answer }) =>

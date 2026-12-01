@@ -57,6 +57,32 @@ describe("chapter logs", () => {
     expect(chapterLogChanges({ role_name: "Intramurals" })).toEqual([]);
   });
 
+  it("names the pledge class, class year or major a ping or color change was about (#6317)", () => {
+    const diff = {
+      mentionable: { from: true, to: false },
+      group_name: "Fall 2025",
+      group_kind: "pledge_class",
+    };
+    expect(chapterLogSubject(diff)).toBe("Fall 2025");
+    expect(chapterLogChanges(diff)).toEqual([
+      { field: "mentionable", from: "on", to: "off" },
+    ]);
+    expect(
+      chapterLogPhrase("chapter_group_mention_updated", { beforeAName: true }),
+    ).toBe("changed who can @mention");
+    expect(chapterLogPhrase("chapter_group_color_updated")).toBe(
+      "changed the color of a pledge class, class year or major",
+    );
+    // A manual group's edit from before #6290 still reads as one.
+    expect(chapterLogPhrase("chapter_group_updated")).toBe("edited a group");
+    expect(chapterLogKindActions("roles")).toEqual(
+      expect.arrayContaining([
+        "chapter_group_mention_updated",
+        "chapter_group_color_updated",
+      ]),
+    );
+  });
+
   it("names the member a row records by user id, but not its own actor", () => {
     expect(
       chapterLogTargetUserId({ actor_user_id: PAUL, diff: { user_id: ETHAN } }),
@@ -116,6 +142,27 @@ describe("chapter logs", () => {
       // `birthday_channel_id` holds an id, so it is left out.
       "permissions",
     ]);
+  });
+
+  it("shows a moderation entry's channel and length as they were recorded", () => {
+    // #6006, #6334: the member is the row's subject; the channel and the
+    // length are its lines. Ids and the end time stay out.
+    expect(
+      chapterLogChanges({
+        user_id: "0a000000-0000-4000-8000-000000000001",
+        channel_id: "0a000000-0000-4000-8000-000000000002",
+        channel: "#general",
+      }).map(chapterLogChangeText),
+    ).toEqual(["channel: #general"]);
+    expect(
+      chapterLogChanges({
+        user_id: "0a000000-0000-4000-8000-000000000001",
+        duration: "1 hour",
+        until: "2026-11-30T18:00:00.000Z",
+      }).map(chapterLogChangeText),
+    ).toEqual(["duration: 1 hour"]);
+    expect(chapterLogPhrase("member_muted")).toBe("muted a member");
+    expect(chapterLogKindActions("members")).toContain("member_unmuted");
   });
 
   it("counts a window back from now", () => {

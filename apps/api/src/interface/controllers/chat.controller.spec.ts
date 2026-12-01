@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { GifService } from '../../application/services/gif.service';
+import { ChatLinkPreviewService } from '../../application/services/chat-link-preview.service';
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { ExecutionContext, InternalServerErrorException } from '@nestjs/common';
@@ -108,6 +109,7 @@ describe('ChatController', () => {
         { provide: ChatMentionService, useValue: mentions },
         { provide: ChannelAccessListService, useValue: accessLists },
         { provide: GifService, useValue: gifs },
+        { provide: ChatLinkPreviewService, useValue: {} },
         { provide: ChatFindTimeService, useValue: findTimes },
       ],
     }).compile();

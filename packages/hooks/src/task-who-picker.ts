@@ -128,7 +128,7 @@ export interface WhoMemberSource {
 export interface WhoGroupSource {
   id: string;
   name: string;
-  /** `manual`, or an automatic kind (a class year…). */
+  /** A pledge class, class year or major (`ChapterGroupDto.kind`). */
   kind?: string | null;
   member_ids: readonly string[];
 }
@@ -140,28 +140,32 @@ const ALUMNI_ROLE_KEY = "ALUMNI";
 export const OTHER_ROLES_HEADING = "Other roles";
 /** The same roles' heading in a chapter with no tiers at all. */
 export const ROLES_HEADING = "Roles";
-/** The heading over the chapter's groups. */
-export const GROUPS_HEADING = "Groups";
+/**
+ * The heading over the chapter's pledge classes, class years and majors
+ * (Shawn, 2026-11-30, #6317): the lists Frapp keeps from member details,
+ * named for what they are now that manual groups are gone (#6290).
+ */
+export const CLASSES_HEADING = "Classes and majors";
 /** The row at the top of the tree. */
 export const EVERYONE_IN_CHAPTER = TASK_AUDIENCE_COPY.everyoneIn("the chapter");
-/** A role or group nobody active holds, greyed. */
+/** A role nobody active holds, greyed. */
 export const NOBODY_YET = "Nobody yet";
 
 /** The words on the picker's controls, beside `TASK_AUDIENCE_COPY`'s. */
 export const WHO_PICKER_COPY = {
   title: "Assign to",
-  search: "Search people, roles and groups",
+  search: "Search people, roles and classes",
   searchPeople: "Search people",
   people: "People",
-  rolesAndGroups: "Roles and groups",
+  rolesAndClasses: "Roles and classes",
   each: "Each does it",
   someone: "One claims it",
   you: "you",
   loading: "Loading your chapter…",
   noMatch: "Nothing matches that search.",
-  setsFailed: "Couldn't load your chapter's roles and groups.",
+  setsFailed: "Couldn't load your chapter's roles and classes.",
   peopleFailed: "Couldn't load your chapter's members.",
-  noSets: "Your chapter has no roles or groups to pick yet.",
+  noSets: "Your chapter has no roles or classes to pick yet.",
   noPeople: "No one else is in your chapter yet.",
 } as const;
 
@@ -174,9 +178,9 @@ export const TIERS_FOLD_FROM = 12;
  * the roster stands in for the people, and roles count nobody. The Everyone
  * role is the chapter row, so it is left out of the roles; the Alumni role is
  * too, since alumni never get a task. A role or group keeps only its active
- * members, and an automatic group nobody is in is left out (the API's rule),
- * while an empty manual one shows, greyed, so it doesn't silently make
- * nothing.
+ * members, and a group nobody active is in is left out (the API's rule; the
+ * groups are pledge classes, class years and majors since manual groups went,
+ * #6290).
  */
 export function buildWhoDirectory(input: {
   members?: readonly WhoMemberSource[] | null;
@@ -187,8 +191,8 @@ export function buildWhoDirectory(input: {
   viewerUserId: string | null | undefined;
   /**
    * Keep alumni among the people. Off for a task, which an alumnus never
-   * gets; on for New message (#6190), since alumni may post in direct
-   * conversations (`spec/behavior/alumni.md`).
+   * gets; on for New message (#6190), since alumni take part in direct
+   * conversations like anyone (`spec/behavior/alumni.md`).
    */
   alumni?: boolean;
 }): WhoDirectory {
@@ -291,7 +295,7 @@ export function buildWhoDirectory(input: {
     const memberIds = activeIds.filter((userId) =>
       group.member_ids.includes(userId),
     );
-    if (memberIds.length === 0 && group.kind && group.kind !== "manual") {
+    if (memberIds.length === 0) {
       return [];
     }
     const set: WhoSet = {
@@ -565,7 +569,11 @@ function setName(
 ): string {
   return (
     directory.sets.get(id)?.name ??
-    (kind === "role" ? "a role" : kind === "tier" ? "a tier" : "a group")
+    (kind === "role"
+      ? "a role"
+      : kind === "tier"
+        ? "a tier"
+        : "a class or major")
   );
 }
 

@@ -4,6 +4,7 @@ import * as React from "react";
 import * as ContextMenuPrimitive from "@radix-ui/react-context-menu";
 import { Check, ChevronRight } from "lucide-react";
 
+import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import {
   MENU_CONTENT_CLASS,
@@ -11,6 +12,15 @@ import {
   MENU_LABEL_CLASS,
   MENU_SEPARATOR_CLASS,
 } from "@/components/ui/dropdown-menu";
+import {
+  MenuDrillContent,
+  MenuDrillRoot,
+  createMenuSub,
+  MenuDrillTrigger,
+  MENU_IN_PLACE_QUERY,
+  useMenuInPlace,
+  useMenuEscape,
+} from "@/components/ui/menu-drill";
 
 /*
  * The right-click twin of `dropdown-menu.tsx`, styled from the same class
@@ -29,13 +39,44 @@ const ContextMenu = ContextMenuPrimitive.Root;
 
 const ContextMenuTrigger = ContextMenuPrimitive.Trigger;
 
-const ContextMenuContent = React.forwardRef<
+/**
+ * Space a phone menu keeps from the screen's edges, in CSS pixels: the
+ * dashboard's 8px gutter step. A press nearer the edge than this gets less,
+ * since Radix never slides the menu off the point pressed.
+ */
+const PHONE_MENU_EDGE = 8;
+
+/*
+ * Where the menu opens. On a wide screen, Radix's own placement: the menu's
+ * top-left corner at the pointer, flipped to the pointer's left near the
+ * right edge, as a desktop context menu opens.
+ *
+ * At phone widths (`MENU_IN_PLACE_QUERY`, the breakpoint submenus drill in
+ * at) it opens below the press point and slides sideways to stay on screen,
+ * as iOS's and Android's long-press menus open by the finger and stay on
+ * screen (#6398). Radix's right-side placement can only flip, never slide
+ * across: a 220px menu fits on neither side of a press between about x 155
+ * and x 220 on a 375px screen, so it ran up to 34px past the edge. Below the
+ * point, Floating UI's shift works along x, and the menu flips above the
+ * press near the bottom.
+ */
+const PlacedContent = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Content>
->(({ className, ...props }, ref) => (
-  <ContextMenuPrimitive.Portal>
+>(({ className, onEscapeKeyDown, children, ...props }, ref) => {
+  const escape = useMenuEscape(onEscapeKeyDown);
+  const phone = useMediaQuery(MENU_IN_PLACE_QUERY);
+  return (
     <ContextMenuPrimitive.Content
       ref={ref}
+      {...(phone
+        ? {
+            side: "bottom",
+            align: "start",
+            collisionPadding: PHONE_MENU_EDGE,
+          }
+        : {})}
+      onEscapeKeyDown={escape.onEscapeKeyDown}
       className={cn(
         MENU_CONTENT_CLASS,
         "max-h-[var(--radix-context-menu-content-available-height)]",
@@ -43,7 +84,21 @@ const ContextMenuContent = React.forwardRef<
         className,
       )}
       {...props}
-    />
+    >
+      <MenuDrillRoot escapeRef={escape.escapeRef}>{children}</MenuDrillRoot>
+    </ContextMenuPrimitive.Content>
+  );
+});
+PlacedContent.displayName = "ContextMenuPlacedContent";
+
+const ContextMenuContent = React.forwardRef<
+  React.ElementRef<typeof ContextMenuPrimitive.Content>,
+  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Content>
+>((props, ref) => (
+  // The portal mounts its children only while the menu is open, so the
+  // breakpoint is read then, not once per row of a long list.
+  <ContextMenuPrimitive.Portal>
+    <PlacedContent ref={ref} {...props} />
   </ContextMenuPrimitive.Portal>
 ));
 ContextMenuContent.displayName = ContextMenuPrimitive.Content.displayName;
@@ -86,9 +141,11 @@ ContextMenuSeparator.displayName = ContextMenuPrimitive.Separator.displayName;
 
 /*
  * A nested menu (Notifications ▸ in the chat rail). Same item recipe as a
- * plain row, with a chevron that says it opens rather than acts.
+ * plain row, with a chevron that says it opens rather than acts. At phone
+ * widths it opens inside the menu, under a Back row named by `label`, as
+ * `dropdown-menu.tsx`'s does (`menu-drill.tsx`, #6363).
  */
-const ContextMenuSub = ContextMenuPrimitive.Sub;
+const ContextMenuSub = createMenuSub(ContextMenuPrimitive.Sub);
 
 const ContextMenuSubTrigger = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.SubTrigger>,
@@ -96,47 +153,79 @@ const ContextMenuSubTrigger = React.forwardRef<
     /** The state the submenu is in, in quiet type before the chevron ("Muted"). */
     detail?: React.ReactNode;
   }
->(({ className, children, detail, ...props }, ref) => (
-  <ContextMenuPrimitive.SubTrigger
-    ref={ref}
-    className={cn(
-      MENU_ITEM_CLASS,
-      "data-[state=open]:bg-card-hover data-[state=open]:text-foreground",
-      className,
-    )}
-    {...props}
-  >
-    {children}
-    {detail ? (
-      <span className="ml-auto text-caption text-muted-foreground">
-        {detail}
-      </span>
-    ) : null}
-    <ChevronRight
-      aria-hidden="true"
-      className={cn("text-muted-foreground", !detail && "ml-auto")}
-    />
-  </ContextMenuPrimitive.SubTrigger>
-));
+>(({ className, children, detail, ...props }, ref) => {
+  const inPlace = useMenuInPlace();
+  const detailText = detail ? (
+    <span className="ml-auto text-caption text-muted-foreground">{detail}</span>
+  ) : null;
+  if (inPlace) {
+    return (
+      <MenuDrillTrigger
+        ref={ref}
+        row={ContextMenuItem}
+        className={className}
+        detail={detailText}
+        {...props}
+      >
+        {children}
+      </MenuDrillTrigger>
+    );
+  }
+  return (
+    <ContextMenuPrimitive.SubTrigger
+      ref={ref}
+      className={cn(
+        MENU_ITEM_CLASS,
+        "data-[state=open]:bg-card-hover data-[state=open]:text-foreground",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      {detailText}
+      <ChevronRight
+        aria-hidden="true"
+        className={cn("text-muted-foreground", !detail && "ml-auto")}
+      />
+    </ContextMenuPrimitive.SubTrigger>
+  );
+});
 ContextMenuSubTrigger.displayName = ContextMenuPrimitive.SubTrigger.displayName;
 
 const ContextMenuSubContent = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.SubContent>,
   React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubContent>
->(({ className, ...props }, ref) => (
-  <ContextMenuPrimitive.Portal>
-    <ContextMenuPrimitive.SubContent
-      ref={ref}
-      className={cn(
-        MENU_CONTENT_CLASS,
-        "max-h-[var(--radix-context-menu-content-available-height)]",
-        "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 origin-(--radix-context-menu-content-transform-origin)",
-        className,
-      )}
-      {...props}
-    />
-  </ContextMenuPrimitive.Portal>
-));
+>(({ className, children, onEscapeKeyDown, ...props }, ref) => {
+  const inPlace = useMenuInPlace();
+  if (inPlace) {
+    return (
+      <MenuDrillContent
+        row={ContextMenuItem}
+        rule={ContextMenuSeparator}
+        onEscapeKeyDown={onEscapeKeyDown}
+      >
+        {children}
+      </MenuDrillContent>
+    );
+  }
+  return (
+    <ContextMenuPrimitive.Portal>
+      <ContextMenuPrimitive.SubContent
+        ref={ref}
+        className={cn(
+          MENU_CONTENT_CLASS,
+          "max-h-[var(--radix-context-menu-content-available-height)]",
+          "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 origin-(--radix-context-menu-content-transform-origin)",
+          className,
+        )}
+        onEscapeKeyDown={onEscapeKeyDown}
+        {...props}
+      >
+        {children}
+      </ContextMenuPrimitive.SubContent>
+    </ContextMenuPrimitive.Portal>
+  );
+});
 ContextMenuSubContent.displayName = ContextMenuPrimitive.SubContent.displayName;
 
 const ContextMenuRadioGroup = ContextMenuPrimitive.RadioGroup;

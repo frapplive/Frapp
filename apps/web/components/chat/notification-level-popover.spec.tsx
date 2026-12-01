@@ -131,6 +131,22 @@ describe("NotificationLevelPanel", () => {
     expect(screen.getAllByText(/\(your default\)/)).toHaveLength(2);
   });
 
+  it("marks Every message as your default when Chat messages raised it (#6372)", () => {
+    render(
+      <NotificationLevelPanel
+        level="all"
+        fromChapterLevel
+        onChange={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText("Notifications: every message (your default)"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Every message \(your default\)/ }),
+    ).toHaveAttribute("aria-current", "true");
+  });
+
   it("says nothing about a default for a level set on the channel", () => {
     render(<NotificationLevelPanel level="mentions" onChange={vi.fn()} />);
     expect(screen.queryByText(/your default/)).toBeNull();

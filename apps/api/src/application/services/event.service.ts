@@ -52,6 +52,10 @@ import {
   attendanceUpdate,
   calendarOnlyRolesProblem,
   calendarOnlyShape,
+  normalizePeople,
+  peopleNamed,
+  peopleUpdate,
+  type PeopleLists,
   keepAgendaTabledFrom,
   normalizeAgenda,
   normalizeCheckInZone,
@@ -439,10 +443,12 @@ export class EventService {
     // `others_invited` is stored as sent; omitted, it stays null and reads
     // with the older meaning of `required_role_ids` (`eventOthersInvited`).
     const others_invited = input.others_invited ?? null;
+    const people = normalizePeople(input);
     const limitsAudience = eventLimitsAudience({
       others_invited,
       required_role_ids: input.required_role_ids,
       excluded_role_ids: input.excluded_role_ids,
+      excluded_user_ids: people.excluded_user_ids,
     });
     // A chat card is a snapshot of start and end times (#1717), which a
     // dated or calendar-only event would misstate; `/event` can make
@@ -466,6 +472,7 @@ export class EventService {
     // Before the write, so a stray id is a 400 rather than the composite
     // foreign key's 500.
     await this.eventTypes.assertBelongs(input.event_type_id, input.chapter_id);
+    await this.assertPeopleAreMembers(input.chapter_id, people);
     const agenda = normalizeAgenda(input.agenda) ?? [];
     const attachments =
       (await this.attachmentsFor(input.attachments, input.chapter_id)) ?? [];
@@ -491,6 +498,9 @@ export class EventService {
         ...input,
         others_invited: others_invited ?? undefined,
       }),
+      required_user_ids: people.required_user_ids ?? [],
+      optional_user_ids: people.optional_user_ids ?? [],
+      excluded_user_ids: people.excluded_user_ids ?? [],
       notes: input.notes ?? null,
       // This first meeting's own; the series' other meetings start with
       // none (#4934).
@@ -576,6 +586,34 @@ export class EventService {
     return cardPosted === undefined
       ? parent
       : { ...parent, card_posted: cardPosted };
+  }
+
+  /**
+   * Every person a request names (#6304) is a member of the chapter, else a
+   * 400 naming the field, so an event never lists someone who can't see it.
+   * Reads the roster only when someone new is named; one the event already
+   * names passes, even after leaving the chapter.
+   */
+  private async assertPeopleAreMembers(
+    chapterId: string,
+    people: PeopleLists,
+    stored?: PeopleLists,
+  ): Promise<void> {
+    const already = new Set(
+      peopleNamed(stored ?? {}).map((id) => id.toLowerCase()),
+    );
+    const named = peopleNamed(people).filter((id) => !already.has(id));
+    if (named.length === 0) return;
+    const members = new Set(
+      (await this.memberRepo.findByChapter(chapterId)).map((member) =>
+        member.user_id.toLowerCase(),
+      ),
+    );
+    if (named.some((id) => !members.has(id))) {
+      throw new BadRequestException(
+        'required_user_ids, optional_user_ids and excluded_user_ids may name only members of this chapter.',
+      );
+    }
   }
 
   /**
@@ -673,7 +711,9 @@ export class EventService {
         (input.point_value !== undefined ||
           input.is_mandatory !== undefined ||
           input.required_role_ids !== undefined ||
-          input.optional_role_ids !== undefined))
+          input.optional_role_ids !== undefined ||
+          input.required_user_ids !== undefined ||
+          input.optional_user_ids !== undefined))
     ) {
       existing ??= await this.findById(id, chapterId);
       if (input.calendar_only ?? existing.calendar_only) {
@@ -686,6 +726,14 @@ export class EventService {
             input.optional_role_ids !== undefined
               ? input.optional_role_ids
               : existing.optional_role_ids,
+          required_user_ids:
+            input.required_user_ids !== undefined
+              ? input.required_user_ids
+              : existing.required_user_ids,
+          optional_user_ids:
+            input.optional_user_ids !== undefined
+              ? input.optional_user_ids
+              : existing.optional_user_ids,
         });
         if (problem) throw new BadRequestException(problem);
         input = { ...input, point_value: 0, is_mandatory: false };
@@ -693,6 +741,15 @@ export class EventService {
     }
 
     await this.eventTypes.assertBelongs(input.event_type_id, chapterId);
+    const sentPeople = normalizePeople(input);
+    if (Object.keys(sentPeople).length > 0) {
+      existing ??= await this.findById(id, chapterId);
+      const people = peopleUpdate(sentPeople, existing);
+      // Someone the event already names passes even after leaving the
+      // chapter, so a role edit never 400s on a person nobody touched.
+      await this.assertPeopleAreMembers(chapterId, people, existing);
+      input = { ...input, ...people };
+    }
 
     // A list that names a tier keeps the picks beside the role lists; a
     // series edit then carries both to every meeting it rewrites.
@@ -944,6 +1001,12 @@ function withoutRequirements(input: CreateEventInput): CreateEventInput {
     is_mandatory: false,
     required_role_ids: null,
     optional_role_ids: optional.length > 0 ? optional : null,
+    // A required person is invited too, never held to it (#6304).
+    required_user_ids: [],
+    optional_user_ids: [
+      ...(input.optional_user_ids ?? []),
+      ...(input.required_user_ids ?? []),
+    ],
     others_invited: eventOthersInvited({
       others_invited: input.others_invited,
       required_role_ids: input.required_role_ids,

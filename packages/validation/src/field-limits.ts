@@ -357,12 +357,12 @@ export const MEMBER_ORDER_NUMBER_MAX = 1_000_000;
 export const PLEDGE_CLASS_ASSIGNMENTS_MAX = 500;
 
 /**
- * Groups (#4076). The name bound mirrors the CHECK constraint in
- * `20261113040007_chapter_groups.sql`; the counts are API-side caps on one
- * chapter's manual groups and one `PUT /v1/groups/:id/members`.
+ * Groups (#4076). The bounds on the group write routes that answer 410 Gone
+ * since manual groups were removed (#6290), kept so the contract builds in
+ * stores read stays the same. The name bound mirrors the CHECK constraint in
+ * `20261113040007_chapter_groups.sql`.
  */
 export const GROUP_NAME_MAX_LENGTH = 80;
-export const GROUPS_MAX = 200;
 export const GROUP_MEMBERS_MAX = 2_000;
 
 /**

@@ -4,13 +4,12 @@ import {
   majorGroupKey,
   majorSuggestions,
   classStanding,
-  groupDisplayName,
+  classYearLabel,
   seniorClassYear,
 } from "./chapter-groups";
 
 describe("groupKindOpensChannels", () => {
   it("opens channels for groups an officer controls, not ones members set", () => {
-    expect(groupKindOpensChannels("manual")).toBe(true);
     expect(groupKindOpensChannels("pledge_class")).toBe(true);
     expect(groupKindOpensChannels("class_year")).toBe(false);
     expect(groupKindOpensChannels("major")).toBe(false);
@@ -98,30 +97,14 @@ describe("classStanding (#5786)", () => {
   });
 });
 
-describe("groupDisplayName (#5786)", () => {
-  const fall = new Date("2026-11-20T12:00:00Z");
-
-  it("puts a class year's standing before its name", () => {
-    expect(
-      groupDisplayName(
-        { kind: "class_year", name: "Class of 2029", class_year: 2029 },
-        fall,
-      ),
-    ).toBe("Sophomores · Class of 2029");
+describe("classYearLabel (#6290)", () => {
+  const NOW = new Date("2026-11-30T12:00:00Z");
+  it("leads with the standing while the class has one", () => {
+    expect(classYearLabel(2029, NOW)).toBe("Sophomores · Class of 2029");
+    expect(classYearLabel(2027, NOW)).toBe("Seniors · Class of 2027");
   });
-
-  it("leaves alumni years and every other kind as named", () => {
-    expect(
-      groupDisplayName(
-        { kind: "class_year", name: "Class of 2025", class_year: 2025 },
-        fall,
-      ),
-    ).toBe("Class of 2025");
-    expect(
-      groupDisplayName(
-        { kind: "manual", name: "Seniors", class_year: null },
-        fall,
-      ),
-    ).toBe("Seniors");
+  it("is just the year once the class has none", () => {
+    expect(classYearLabel(2020, NOW)).toBe("Class of 2020");
+    expect(classYearLabel(2034, NOW)).toBe("Class of 2034");
   });
 });

@@ -436,7 +436,9 @@ describe('TaskService', () => {
           created_by: 'admin-1',
           due_date: '2099-03-15',
         }),
-      ).rejects.toThrow("A repeating task can't be from a group yet.");
+      ).rejects.toThrow(
+        "A repeating task can't be from a tier, role or pledge class yet.",
+      );
     });
 
     it("lists a member's own tasks and the ones their groups follow, without the proof", async () => {
@@ -622,7 +624,7 @@ describe('TaskService', () => {
       mockGroupRepo.findById.mockResolvedValue({
         id: GROUP,
         name: 'Social committee',
-        kind: 'manual',
+        kind: 'pledge_class',
       } as never);
       mockGroupRepo.findMemberIds.mockImplementation(() =>
         Promise.resolve([...inGroup]),
@@ -1080,7 +1082,7 @@ describe('TaskService', () => {
         [
           'an empty group',
           { audience_group_id: 'grp-empty' },
-          'Nobody is in that group yet',
+          'Nobody is in that class or major yet',
         ],
         [
           'the Alumni role',
@@ -4497,8 +4499,10 @@ describe('TaskService', () => {
     });
   });
   describe('photos and proof kinds (#4565, #4635)', () => {
-    const REF = 'chapters/ch-1/tasks/p1/mess.jpg';
-    const PROOF = 'chapters/ch-1/tasks/p2/done.jpg';
+    // Each in its uploader's own folder (#6337): the officer who creates or
+    // edits (`admin-1`) and the assignee who marks done (`user-1`).
+    const REF = 'chapters/ch-1/tasks/admin-1/p1/mess.jpg';
+    const PROOF = 'chapters/ch-1/tasks/user-1/p2/done.jpg';
     const uploaded = (...paths: string[]) =>
       mockStorage.listFiles.mockResolvedValue(paths);
     const photo = (
@@ -4538,14 +4542,15 @@ describe('TaskService', () => {
       return (error as BadRequestException).getResponse();
     };
 
-    it('mints an upload URL under the chapter tasks prefix, photos only', async () => {
+    it("mints an upload URL in the uploader's own folder of the chapter tasks prefix, photos only", async () => {
       const ticket = await service.requestPhotoUploadUrl({
         chapterId: 'CH-1',
+        userId: 'ADMIN-1',
         filename: 'mess.jpg',
         contentType: 'image/jpeg',
       });
       expect(ticket.storagePath).toMatch(
-        /^chapters\/ch-1\/tasks\/[0-9a-f-]+\/mess\.jpg$/,
+        /^chapters\/ch-1\/tasks\/admin-1\/[0-9a-f-]+\/mess\.jpg$/,
       );
       expect(mockStorage.getSignedUploadUrl).toHaveBeenCalledWith(
         'tasks',
@@ -4555,6 +4560,7 @@ describe('TaskService', () => {
       await expect(
         service.requestPhotoUploadUrl({
           chapterId: 'ch-1',
+          userId: 'admin-1',
           filename: 'slip.pdf',
           contentType: 'application/pdf',
         }),
@@ -4578,7 +4584,7 @@ describe('TaskService', () => {
       });
 
       it('inserts checked, de-duplicated reference photos after the task, with the proof kind', async () => {
-        const SECOND = 'chapters/ch-1/tasks/p3/b.jpg';
+        const SECOND = 'chapters/ch-1/tasks/admin-1/p3/b.jpg';
         uploaded(REF, SECOND);
         const rows = [photo('ph-1', 'reference', REF)];
         mockTaskRepo.createPhotos.mockResolvedValue(rows);
@@ -4627,7 +4633,7 @@ describe('TaskService', () => {
       it('refuses a 7th reference photo', async () => {
         const paths = Array.from(
           { length: 7 },
-          (_, i) => `chapters/ch-1/tasks/p${i}/x.jpg`,
+          (_, i) => `chapters/ch-1/tasks/admin-1/p${i}/x.jpg`,
         );
         uploaded(...paths);
         await expect(
@@ -4637,7 +4643,7 @@ describe('TaskService', () => {
       });
 
       it.each([
-        ['another chapter', 'chapters/ch-2/tasks/p1/mess.jpg', []],
+        ['another chapter', 'chapters/ch-2/tasks/admin-1/p1/mess.jpg', []],
         [
           'a climb out of the prefix',
           'chapters/ch-1/tasks/../service/x.jpg',
@@ -4658,6 +4664,31 @@ describe('TaskService', () => {
         await expect(
           createWith({ reference_photo_paths: [REF] }),
         ).rejects.toThrow('already attached');
+      });
+
+      it.each([
+        // Uploaded, not yet on any task, so not refused as taken (#6337).
+        ["another member's", 'chapters/ch-1/tasks/user-2/p9/theirs.jpg'],
+        // Minted before paths had a member folder: nobody's own now.
+        ['a folderless', 'chapters/ch-1/tasks/p9/old.jpg'],
+      ])('refuses %s uploaded, unsaved photo path', async (_, path) => {
+        uploaded(path);
+        await expect(
+          createWith({ reference_photo_paths: [path] }),
+        ).rejects.toThrow('must be a photo you uploaded in this chapter');
+        expect(mockTaskRepo.create).not.toHaveBeenCalled();
+        expect(mockTaskRepo.createPhotos).not.toHaveBeenCalled();
+      });
+
+      it("matches the uploader's folder whatever the case of their id", async () => {
+        const upper = 'chapters/ch-1/tasks/admin-1/p1/mess.jpg';
+        uploaded(upper);
+        mockTaskRepo.createPhotos.mockResolvedValue([]);
+        await createWith({
+          created_by: 'ADMIN-1',
+          reference_photo_paths: [upper],
+        });
+        expect(mockTaskRepo.createPhotos).toHaveBeenCalled();
       });
     });
 
@@ -4726,7 +4757,7 @@ describe('TaskService', () => {
       it('refuses a 7th proof photo', async () => {
         const paths = Array.from(
           { length: 7 },
-          (_, i) => `chapters/ch-1/tasks/q${i}/x.jpg`,
+          (_, i) => `chapters/ch-1/tasks/user-1/q${i}/x.jpg`,
         );
         uploaded(...paths);
         mockTaskRepo.findById.mockResolvedValue(
@@ -4793,7 +4824,7 @@ describe('TaskService', () => {
       });
 
       it.each([
-        ['another chapter', 'chapters/ch-2/tasks/p2/done.jpg', true],
+        ['another chapter', 'chapters/ch-2/tasks/user-1/p2/done.jpg', true],
         ['nothing uploaded', PROOF, false],
       ])('refuses a proof photo from %s', async (_, path, uploadedIt) => {
         mockTaskRepo.findById.mockResolvedValue(
@@ -4804,6 +4835,46 @@ describe('TaskService', () => {
           BadRequestException,
         );
         expect(mockTaskRepo.updateIfMatches).not.toHaveBeenCalled();
+      });
+
+      it("refuses as proof another member's uploaded, unsaved photo (#6337)", async () => {
+        // An officer's reference upload, path learned before it was saved.
+        mockTaskRepo.findById.mockResolvedValue(
+          inProgress({ proof_kind: 'photo' }),
+        );
+        uploaded(REF);
+        await expect(markDone({ proof_photo_paths: [REF] })).rejects.toThrow(
+          'must be a photo you uploaded in this chapter',
+        );
+        expect(mockTaskRepo.createPhotos).not.toHaveBeenCalled();
+        expect(mockTaskRepo.updateIfMatches).not.toHaveBeenCalled();
+      });
+
+      it("checks an officer's Mark done against the officer's folder, not the assignee's", async () => {
+        const officers = 'chapters/ch-1/tasks/admin-1/p6/done.jpg';
+        mockTaskRepo.findById.mockResolvedValue(
+          inProgress({ proof_kind: 'photo' }),
+        ); // assigned to user-1
+        uploaded(officers, PROOF);
+        const officerMarksDone = (path: string) =>
+          service.updateStatus(
+            'task-1',
+            'ch-1',
+            'admin-1',
+            true,
+            TaskStatus.COMPLETED,
+            { proof_photo_paths: [path] },
+          );
+        // The assignee's uploaded, unsaved photo is not the officer's.
+        await expect(officerMarksDone(PROOF)).rejects.toThrow(
+          'must be a photo you uploaded in this chapter',
+        );
+        expect(mockTaskRepo.createPhotos).not.toHaveBeenCalled();
+        mockTaskRepo.createPhotos.mockResolvedValue([]);
+        await officerMarksDone(officers).catch(() => undefined);
+        expect(mockTaskRepo.createPhotos).toHaveBeenCalledWith([
+          expect.objectContaining({ storage_path: officers }),
+        ]);
       });
 
       it('refuses as proof a photo another task holds', async () => {
@@ -5203,9 +5274,10 @@ describe('TaskService', () => {
     });
 
     describe('edit', () => {
-      const NEW = 'chapters/ch-1/tasks/p3/new.jpg';
+      const NEW = 'chapters/ch-1/tasks/admin-1/p3/new.jpg';
 
       it('adds new reference photos after the held ones and removes missing ones', async () => {
+        // Saved before paths had a member folder (#6337): held, so kept.
         const KEEP = 'chapters/ch-1/tasks/p4/keep.jpg';
         const keep = photo('ph-1', 'reference', KEEP, 0);
         const gone = photo('ph-3', 'reference', REF, 1);
@@ -5245,6 +5317,56 @@ describe('TaskService', () => {
           ['ph-3'],
         );
         expect(mockStorage.deleteFiles).toHaveBeenCalledWith('tasks', [REF]);
+      });
+
+      it("refuses to add another member's uploaded, unsaved photo (#6337)", async () => {
+        const theirs = 'chapters/ch-1/tasks/user-2/p9/theirs.jpg';
+        mockTaskRepo.findById.mockResolvedValue(baseTask);
+        mockTaskRepo.findPhotos.mockResolvedValue([]);
+        uploaded(theirs);
+        await expect(
+          service.update('task-1', 'ch-1', 'admin-1', {
+            reference_photo_paths: [theirs],
+          }),
+        ).rejects.toThrow('must be a photo you uploaded in this chapter');
+        expect(mockTaskRepo.createPhotos).not.toHaveBeenCalled();
+      });
+
+      it("checks a new photo against the editor's folder, not the creator's", async () => {
+        const mine = 'chapters/ch-1/tasks/admin-2/p7/mine.jpg';
+        mockTaskRepo.findById.mockResolvedValue(baseTask); // created by admin-1
+        mockTaskRepo.findPhotos.mockResolvedValue([]);
+        mockTaskRepo.updateUnconfirmed.mockResolvedValue(baseTask);
+        uploaded(mine, NEW);
+        await service.update('task-1', 'ch-1', 'admin-2', {
+          reference_photo_paths: [mine],
+        });
+        expect(mockTaskRepo.createPhotos).toHaveBeenCalledWith([
+          expect.objectContaining({ storage_path: mine }),
+        ]);
+        // The creator's uploaded, unsaved photo is not the editor's.
+        await expect(
+          service.update('task-1', 'ch-1', 'admin-2', {
+            reference_photo_paths: [NEW],
+          }),
+        ).rejects.toThrow('must be a photo you uploaded in this chapter');
+      });
+
+      it("keeps a held photo another officer uploaded, untouched by the caller's folder check", async () => {
+        const theirs = 'chapters/ch-1/tasks/admin-2/p8/theirs.jpg';
+        mockTaskRepo.findById.mockResolvedValue(baseTask);
+        mockTaskRepo.findPhotos.mockResolvedValue([
+          photo('ph-1', 'reference', theirs),
+        ]);
+        uploaded(NEW);
+        mockTaskRepo.updateUnconfirmed.mockResolvedValue(baseTask);
+        await service.update('task-1', 'ch-1', 'admin-1', {
+          reference_photo_paths: [theirs, NEW],
+        });
+        expect(mockTaskRepo.createPhotos).toHaveBeenCalledWith([
+          expect.objectContaining({ storage_path: NEW, position: 1 }),
+        ]);
+        expect(mockTaskRepo.deletePhotos).not.toHaveBeenCalled();
       });
 
       it('removes every reference photo with []', async () => {
@@ -5479,6 +5601,26 @@ describe('TaskService', () => {
           service.getPhotoDownloadUrl('task-1', 'ch-1', 'ph-9'),
         ).rejects.toThrow(NotFoundException);
         expect(mockStorage.getSignedDownloadUrl).not.toHaveBeenCalled();
+      });
+
+      it('signs a photo saved before paths had a member folder (#6337)', async () => {
+        const OLD = 'chapters/ch-1/tasks/p1/old.jpg';
+        mockTaskRepo.findPhotos.mockResolvedValue([
+          photo('ph-1', 'reference', OLD),
+        ]);
+        await expect(
+          service.getPhotoDownloadUrl('task-1', 'ch-1', 'ph-1'),
+        ).resolves.toEqual({ url: 'https://view' });
+        expect(mockStorage.getSignedDownloadUrl).toHaveBeenCalledWith(
+          'tasks',
+          OLD,
+        );
+      });
+
+      it('deletes a photo saved before paths had a member folder (#6337)', async () => {
+        const OLD = 'chapters/ch-1/tasks/p1/old.jpg';
+        await service.releasePhotos('ch-1', [OLD]);
+        expect(mockStorage.deleteFiles).toHaveBeenCalledWith('tasks', [OLD]);
       });
 
       it('signs nothing outside the chapter', async () => {

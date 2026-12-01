@@ -1,4 +1,5 @@
 import { describeLoadFailure } from "@repo/hooks/error-copy";
+import { attendancePersonName } from "@repo/hooks/attendance-people";
 import { statusOf } from "@repo/api-sdk";
 import {
   agendaCheckOffOpen,
@@ -44,11 +45,13 @@ import {
   useRoles,
   useEventInvitees,
   useViewerUserId,
+  useMembers,
 } from "@repo/hooks";
 import { attendanceNamesFrom } from "@repo/hooks/attendance-targets";
 import {
   ExcuseReviewSection,
   MyExcuse,
+  TextAction,
 } from "@/components/events/event-excuses";
 import { SignetTokens } from "@repo/theme/signet";
 import { ScreenShell } from "@/components/screen-shell";
@@ -224,6 +227,9 @@ export default function EventDetailsScreen() {
   const notesLabel = useNotesLabel();
   // The body's scroll view, which keeps a focused field above the keyboard.
   const scrollRef = useRef<ScrollView>(null);
+  // Where the roster sits in the scroll, for Take roll call.
+  const rosterY = useRef<number | null>(null);
+  const [rollCallOpened, setRollCallOpened] = useState(0);
   const reveal = useScrollReveal(scrollRef, {
     // The pinned back row floats over the top of the scroll view.
     top: pinnedBackClearance(tokens),
@@ -278,6 +284,23 @@ export default function EventDetailsScreen() {
     event,
   );
   const nowPill = eventNowPill(event, now);
+  // The roll call (#6288) is the roster below, the one list of who's
+  // invited: Take roll call brings it up with everyone showing.
+  const rosterTakes = shows.roster && canDecideExcuses && !eventGone;
+  const rosterShown = rosterTakes && phase !== "upcoming";
+  const takeRollCall = () => {
+    setRollCallOpened((count) => count + 1);
+    scrollRef.current?.scrollTo({
+      // Under the pinned back row, as a focused field is kept.
+      y: Math.max(
+        0,
+        (rosterY.current ?? 0) -
+          pinnedBackClearance(tokens) -
+          tokens.spacing.md,
+      ),
+      animated: true,
+    });
+  };
   const points = shows.points ? event.point_value : 0;
 
   return (
@@ -335,7 +358,12 @@ export default function EventDetailsScreen() {
         {/* While check-in is open it is the one thing to do, so its card
             leads (web's sheet lifts its Check-in row the same way). */}
         {shows.checkIn && phase === "live" ? (
-          <CheckInCard event={event} window={window} now={now} />
+          <CheckInCard
+            event={event}
+            window={window}
+            now={now}
+            onTakeRollCall={rosterShown ? takeRollCall : undefined}
+          />
         ) : null}
 
         {/* Details first, then the agenda, then attendance (Paul
@@ -362,7 +390,12 @@ export default function EventDetailsScreen() {
         />
 
         {shows.checkIn && phase !== "live" ? (
-          <CheckInCard event={event} window={window} now={now} />
+          <CheckInCard
+            event={event}
+            window={window}
+            now={now}
+            onTakeRollCall={rosterShown ? takeRollCall : undefined}
+          />
         ) : null}
 
         {/* Keyed by meeting: a half-typed item, or a change still waiting
@@ -401,7 +434,12 @@ export default function EventDetailsScreen() {
           eventId={event.id}
           audience={event.attendance}
           phase={phase}
-          canTakeAttendance={shows.roster && canDecideExcuses && !eventGone}
+          canTakeAttendance={rosterTakes}
+          viewerId={viewerId}
+          rollCallOpened={rollCallOpened}
+          onRosterLayout={(y) => {
+            rosterY.current = y;
+          }}
         />
 
         <EventMinutesRow eventId={event.id} eventName={event.name} />
@@ -491,10 +529,16 @@ function CheckInCard({
   event,
   window,
   now,
+  onTakeRollCall,
 }: {
   event: EventDetail;
   window: CheckInWindow;
   now: Date;
+  /**
+   * Take roll call, for whoever takes attendance once check-in has opened
+   * (#6288): it leads the card, and the code screen steps down under it.
+   */
+  onTakeRollCall?: () => void;
 }) {
   const { tokens } = useFrappTheme();
   const { accent, accentSubtle, accentBorder } = useChapterBranding();
@@ -509,6 +553,11 @@ function CheckInCard({
   const marked = own && !checkedInAt ? own.status : null;
   const isOpen = window.state === "open";
   const hostable = canHost && (isOpen || window.state === "upcoming");
+  // Shawn (#6288): "instead of where the check-in button is ... I just go
+  // down the list and check everyone off". Once check-in opens, and after it
+  // closes, the officer's main action is the roll call; the code is still a
+  // tap away for a room that scans.
+  const rollCall = canHost && onTakeRollCall && window.state !== "upcoming";
 
   // An all-day event's window sits around the saver's midnights, so it says
   // its day rather than a clock where that is true for this viewer (#6144):
@@ -542,7 +591,7 @@ function CheckInCard({
   // been read (or the read is paused offline).
   const canScan = isOpen && !own && !(mine.isPending && !mine.isPaused);
   // The accent fill marks a card with something to do now.
-  const active = (isOpen && !own) || hostable;
+  const active = (isOpen && !own) || hostable || Boolean(rollCall);
   const showScan = canScan && !canHost;
   // s18 with Scan code's viewport already up: the member tapped Scan code.
   const openScanner = useCallback(
@@ -594,7 +643,46 @@ function CheckInCard({
 
       {zone ? <Text style={styles.zoneText}>{zone}</Text> : null}
 
-      {hostable ? (
+      {rollCall ? (
+        <>
+          <SheetPrimaryButton
+            label={EVENT_PAGE_COPY.takeRollCall}
+            accent={accent}
+            onAccent={tokens.color.gold.onHouse}
+            onPress={onTakeRollCall}
+          />
+          {isOpen ? (
+            <View style={styles.cardLinks}>
+              <TextAction
+                label={EVENT_PAGE_COPY.showCheckInCode}
+                color={accent}
+                onPress={() =>
+                  router.push({
+                    pathname: "/host-check-in",
+                    params: { eventId: event.id },
+                  })
+                }
+              />
+            </View>
+          ) : null}
+          {canScan ? (
+            <SelfCheckInLink
+              accent={accent}
+              pending={tap.pending}
+              message={tap.message}
+              onPress={
+                oneTap
+                  ? tap.checkIn
+                  : () =>
+                      router.push({
+                        pathname: "/check-in",
+                        params: { eventId: event.id },
+                      })
+              }
+            />
+          ) : null}
+        </>
+      ) : hostable ? (
         <>
           <SheetPrimaryButton
             label="Host check-in"
@@ -742,6 +830,11 @@ function DetailsSection({
   }, [rows, event, now]);
   // A tier's key reads its name (`tier:<id>`, Paul 2026-11-22).
   const tiersQuery = useRoleTiers();
+  const membersForNames = useMembers();
+  const personName = useMemo(
+    () => attendancePersonName(membersForNames.data),
+    [membersForNames.data],
+  );
   const roleName = useMemo(
     () =>
       attendanceNamesFrom(rolesQuery.data, tiersQuery.data, {
@@ -793,6 +886,7 @@ function DetailsSection({
               {describeAttendance(
                 attendanceFromEvent(event.attendance),
                 roleName,
+                personName,
               )}
             </Text>
             {invitees !== null ? (
@@ -908,6 +1002,10 @@ function createStyles(tokens: SignetTokens) {
     checkInMeta: {
       color: tokens.color.text.mutedForeground,
       ...typeRole(tokens.typography.role.caption),
+    },
+    // Under the card's main button, centred like the self check-in link.
+    cardLinks: {
+      alignItems: "center",
     },
     zoneText: {
       color: tokens.color.text.mutedForeground,

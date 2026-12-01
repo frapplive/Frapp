@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { createDismissedSuggestion } from "@/lib/dismissed-suggestion";
 import { OPENED_FROM_APP_KEY, OPENED_FROM_APP_VALUE } from "@repo/validation";
 
 /**
@@ -33,45 +33,13 @@ function openedFromApp(): boolean {
   }
 }
 
-const listeners = new Set<() => void>();
-/** Set once dismissed in this page, so blocked storage still hides it until reload. */
-let dismissedHere = false;
+const suggestion = createDismissedSuggestion(
+  GET_THE_APP_DISMISSED_STORAGE_KEY,
+  openedFromApp,
+);
 
-function readDismissed(): boolean {
-  if (dismissedHere || openedFromApp()) return true;
-  try {
-    return (
-      window.localStorage.getItem(GET_THE_APP_DISMISSED_STORAGE_KEY) === "1"
-    );
-  } catch {
-    // Storage is blocked: the card comes back on the next page load, which is
-    // the smaller failure than never offering it.
-    return false;
-  }
-}
-
-export function dismissGetTheApp(): void {
-  dismissedHere = true;
-  try {
-    window.localStorage.setItem(GET_THE_APP_DISMISSED_STORAGE_KEY, "1");
-  } catch {
-    // Hidden for this page load only.
-  }
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
+export const dismissGetTheApp = suggestion.dismiss;
 /** True on the server and through hydration, so the card never flashes in. */
-export function useGetTheAppDismissed(): boolean {
-  return useSyncExternalStore(subscribe, readDismissed, () => true);
-}
-
+export const useGetTheAppDismissed = suggestion.useDismissed;
 /** Test seam: a fresh page load. */
-export function resetGetTheAppForTests(): void {
-  dismissedHere = false;
-  listeners.clear();
-}
+export const resetGetTheAppForTests = suggestion.resetForTests;

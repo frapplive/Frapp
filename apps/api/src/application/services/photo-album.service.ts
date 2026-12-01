@@ -40,6 +40,7 @@ import {
   assertUploadedPathUnder,
   assertUploadRequestAllowed,
   mintChapterUpload,
+  mintedUploadId,
 } from './chapter-upload';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import {
@@ -100,6 +101,7 @@ export interface AlbumSummaryView {
   title: string;
   photo_count: number;
   cover: AlbumPhotoImage | null;
+  cover_photo_id: string | null;
   created_by: string | null;
   can_edit: boolean;
   created_at: string;
@@ -203,6 +205,7 @@ export class PhotoAlbumService {
               thumbhash: summary.cover_thumbhash,
             })
           : null,
+      cover_photo_id: summary.cover_id,
       created_by: summary.created_by,
       can_edit: managesAll || summary.created_by === userId,
       created_at: summary.created_at,
@@ -567,9 +570,7 @@ export class PhotoAlbumService {
     }
     const prefix = albumUploadPrefix(chapterId);
     for (const path of paths) {
-      const rest = path.startsWith(prefix) ? path.slice(prefix.length) : '';
-      const [uploadId, file, ...more] = rest.split('/');
-      if (!UUID.test(uploadId ?? '') || !file || more.length > 0) {
+      if (mintedUploadId(prefix, path) === null) {
         throw new BadRequestException(
           "storage_path must be a path from this chapter's album upload URLs",
         );

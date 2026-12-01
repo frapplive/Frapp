@@ -1,3 +1,4 @@
+import { errorCopy } from "@repo/hooks/error-copy";
 import {
   forwardRef,
   useCallback,
@@ -32,14 +33,12 @@ import {
   SheetScrim,
   useSheetBackgroundStyle,
   useSheetClose,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
-import {
-  canWriteOut,
-  writeOutSettled,
-} from "@/lib/minutes/recorder/row-view";
+import { canWriteOut, writeOutSettled } from "@/lib/minutes/recorder/row-view";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import { useMeetingsOn } from "@/lib/minutes/meetings-on";
 import {
@@ -92,14 +91,23 @@ const REQUEST_LIVES_MS = 8000;
  * While the phone holds a recording, Record isn't offered, so a second
  * recording is never started from here; the recording's own pill opens it
  * (one kept on the phone keeps a pill too, saying so).
+ *
+ * Documents' empty Minutes view offers the same New minutes (#6281,
+ * `components/minutes/minutes-empty-state.tsx`), from this hook, so both
+ * read one gate (`canStart`) and open the same sheets.
  */
 export function useMeetingQuickActions({
   confirm,
 }: {
-  /** Says something above the bar for a few seconds (the host's notice). */
+  /**
+   * Says something for a few seconds: above the bar on the +, under the
+   * empty state on Documents. It can be called after the minutes have opened.
+   */
   confirm: (text: string) => void;
 }): {
   newMinutes: () => void;
+  /** Whether this member can start minutes here: the module on and `meetings:record`. */
+  canStart: boolean;
   sheets: ReactNode;
 } {
   const router = useRouter();
@@ -114,8 +122,7 @@ export function useMeetingQuickActions({
   const mayStart = on && canRecord;
   const asksServer = mayStart && ai.meetingNotes && !!recorder;
   const availability = useMeetingRecorderAvailability({ enabled: asksServer });
-  const writable =
-    ai.meetingNotes && canWriteOut(availability.data ?? null);
+  const writable = ai.meetingNotes && canWriteOut(availability.data ?? null);
   // Record waits for the AI reads and the server's answer, as the minutes
   // screen's does (`writeOutSettled`).
   const recordable =
@@ -320,7 +327,13 @@ export function useMeetingQuickActions({
           subject={pick}
           onPhone={onPhone}
           onStart={() => {
-            if (choice) void startRecording(choice);
+            // Reading the draft's recording or starting the recorder can
+            // reject offline; say so rather than leave the tap doing nothing.
+            if (choice) {
+              startRecording(choice).catch((error: unknown) =>
+                confirm(errorCopy(error)),
+              );
+            }
           }}
         />
       ) : null}
@@ -336,7 +349,7 @@ export function useMeetingQuickActions({
     </>
   );
 
-  return { newMinutes, sheets };
+  return { newMinutes, canStart: mayStart, sheets };
 }
 
 /**
@@ -364,6 +377,7 @@ const StartMinutesSheet = forwardRef<
   const { accent, accentOnPrimary } = useChapterBranding();
   const styles = createStyles(tokens);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -384,6 +398,7 @@ const StartMinutesSheet = forwardRef<
     <BottomSheetModal
       ref={ref}
       stackBehavior={SHEET_STACK_BEHAVIOR}
+      topInset={sheetTopInset}
       enableDynamicSizing
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}

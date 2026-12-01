@@ -2,11 +2,42 @@ import type { MeetingType } from '@repo/validation';
 import {
   Meeting,
   MeetingLiveRecording,
+  MeetingNote,
   MeetingTemplate,
   PostedMeetingSummary,
 } from '../entities/meeting.entity';
 
 export const MEETING_REPOSITORY = 'MEETING_REPOSITORY';
+
+/** What `IMeetingRepository.readActivityMinutes` reads. */
+export interface ActivityMinutesReadOptions {
+  /** The ended events To write asks about; empty asks about none. */
+  endedEventIds: readonly string[];
+  /** The caller's own drafts read at most; 0 reads none. */
+  draftLimit: number;
+  /** A live recording heard from before this (ISO) is not live. */
+  liveSince: string;
+  /** Whether to read the caller's own note-taker rows. */
+  notes: boolean;
+}
+
+/** What `activity_minutes_reads` returns (#6061 step 2). */
+export interface ActivityMinutesReadRows {
+  /** Of the ended events, those with minutes of any status, whoever's. */
+  with_minutes: string[];
+  /** Of the ended events, those marked "No minutes". */
+  no_minutes: string[];
+  /** The caller's own unposted minutes, newest meeting first. */
+  drafts: Meeting[];
+  /** Of the drafts, those a recording that hasn't failed was made for. */
+  recorded: string[];
+  /** Of the drafts, those someone has written notes on. */
+  with_notes: string[];
+  /** Who is recording each draft right now. */
+  live_recorders: { meeting_id: string; user_id: string }[];
+  /** The caller's own `meeting_notes` rows, when asked for. */
+  notes: MeetingNote[];
+}
 
 /** The fields a save may write; the service decides every one of them. */
 export type MeetingWrite = Partial<
@@ -41,23 +72,17 @@ export interface IMeetingRepository {
   /** The chapter's minutes, newest meeting first, at most `limit`. */
   findByChapter(chapterId: string, limit: number): Promise<Meeting[]>;
   /**
-   * Of `eventIds`, the events that have minutes of any status, whoever's:
-   * a narrow read that asks only whether minutes exist (#5949, Activity's
-   * Write minutes rows), never what they say.
+   * Activity's Minutes reads in one round trip (`activity_minutes_reads`,
+   * #6061): which ended events have minutes or are marked "No minutes", the
+   * caller's own drafts with their recorded, notes and live-recorder facts,
+   * and the caller's own note-taker rows. Nothing is narrowed by who may read
+   * it beyond being the caller's own; the caller applies the read rule.
    */
-  findEventIdsWithMinutes(
-    chapterId: string,
-    eventIds: readonly string[],
-  ): Promise<Set<string>>;
-  /**
-   * The unposted minutes `userId` started, newest meeting first, at most
-   * `limit` (#5949, Activity's own drafts).
-   */
-  findDraftsBy(
+  readActivityMinutes(
     chapterId: string,
     userId: string,
-    limit: number,
-  ): Promise<Meeting[]>;
+    options: ActivityMinutesReadOptions,
+  ): Promise<ActivityMinutesReadRows>;
   /**
    * Posted minutes for meetings held at or after `since`, newest meeting
    * first, at most `limit`: a narrow read for a caller that wants only the
@@ -84,19 +109,25 @@ export interface IMeetingRepository {
    * Of `meetingIds`, the minutes a recording was used for: a recording row
    * that hasn't failed. A recording that went to posted minutes leaves its
    * transcript on them; this covers drafts, whose recording is its own row.
+   * Restated in SQL by `activity_minutes_reads` (`recorded`), and changes
+   * with it.
    */
   findRecordedIds(
     chapterId: string,
     meetingIds: readonly string[],
   ): Promise<Set<string>>;
-  /** Of `meetingIds`, the minutes someone has written notes on. */
+  /**
+   * Of `meetingIds`, the minutes someone has written notes on. Restated in
+   * SQL by `activity_minutes_reads` (`with_notes`), and changes with it.
+   */
   findWithNotesIds(
     chapterId: string,
     meetingIds: readonly string[],
   ): Promise<Set<string>>;
   /**
    * Who is recording each of `meetingIds` right now, by meeting id: rows
-   * seen at or after `seenSince`.
+   * seen at or after `seenSince`. Restated in SQL by `activity_minutes_reads`
+   * (`live_recorders`), and changes with it.
    */
   findLiveRecorders(
     chapterId: string,

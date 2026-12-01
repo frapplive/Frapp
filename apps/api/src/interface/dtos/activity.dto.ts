@@ -512,6 +512,15 @@ export class ActivityEventDto implements ActivityEvent {
   @ApiProperty()
   name: string;
 
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The chapter’s event type it was made as (`GET /v1/event-types`), or null. Clients draw the row in that type’s hue.',
+  })
+  event_type_id: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   location: string | null;
 
@@ -1357,6 +1366,12 @@ export class StandingPointsDto implements StandingPoints {
       'Place on this semester’s board, equal totals sharing a place. Null when the caller is not on the board.',
   })
   rank: number | null;
+
+  @ApiProperty({
+    description:
+      'How many members share that place, the caller included: 1 when they hold it alone, 0 when they are not on the board (#5579).',
+  })
+  tied: number;
 
   @ApiProperty({ description: 'How many members the board ranks.' })
   ranked: number;

@@ -1,9 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
-import {
-  DESKTOP_RELEASES_BUCKET,
-  DESKTOP_RELEASES_PREFIX,
-} from '#domain/constants/desktop-updates';
+import { DESKTOP_RELEASES_PREFIX } from '#domain/constants/desktop-updates';
 import {
   DesktopReleaseStoreError,
   type IDesktopReleaseStore,
@@ -17,6 +13,8 @@ const STORAGE_API = `https://${STORAGE_HOST}/storage/v1`;
 /** A listing is read at most this many pages deep (1,000 objects a page). */
 const LIST_PAGES = 10;
 const TIMEOUT_MS = 10_000;
+/** The most a feed read keeps: feeds are a few hundred bytes. */
+const MAX_TEXT_BYTES = 64 * 1024;
 /** How long a link works: long enough to start a download, never to share. */
 export const SIGNED_URL_TTL_SECONDS = 3600;
 /** A token is renewed this long before Google says it expires. */
@@ -78,7 +76,8 @@ export function signedUrlParts(input: {
 }
 
 /**
- * Time-limited links to the desktop releases bucket (#4843), over `fetch`
+ * Time-limited links to one desktop releases bucket (#4843), the one its
+ * deployment serves (`DesktopUpdateModule`), over `fetch`
  * with no Google SDK, as `GoogleDriveApiClient` does it. No key file: the
  * API's own identity on Cloud Run signs through IAM Credentials' `signBlob`,
  * which Google allows once that identity holds Service Account Token Creator
@@ -86,12 +85,13 @@ export function signedUrlParts(input: {
  * metadata server, or no such grant, every call throws
  * `DesktopReleaseStoreError`.
  */
-@Injectable()
 export class GcsSignedUrlClient implements IDesktopReleaseStore {
   private account: string | null = null;
   private token: { value: string; expiresAt: number } | null = null;
   /** The token request in flight, shared by every caller waiting on it. */
   private renewing: Promise<string> | null = null;
+
+  constructor(private readonly bucket: string) {}
 
   async publishedObjects(): Promise<Set<string>> {
     const names = new Set<string>();
@@ -106,7 +106,7 @@ export class GcsSignedUrlClient implements IDesktopReleaseStore {
       });
       if (pageToken) query.set('pageToken', pageToken);
       const response = await this.send(
-        `${STORAGE_API}/b/${DESKTOP_RELEASES_BUCKET}/o?${query.toString()}`,
+        `${STORAGE_API}/b/${this.bucket}/o?${query.toString()}`,
         { headers: { Authorization: `Bearer ${await this.runtimeToken()}` } },
         'list',
       );
@@ -126,13 +126,40 @@ export class GcsSignedUrlClient implements IDesktopReleaseStore {
     return names;
   }
 
+  async readText(object: string): Promise<string | null> {
+    const response = await this.send(
+      `${STORAGE_API}/b/${this.bucket}/o/${encodeURIComponent(object)}?alt=media`,
+      { headers: { Authorization: `Bearer ${await this.runtimeToken()}` } },
+      'read',
+    );
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new DesktopReleaseStoreError(`read_${response.status}`);
+    }
+    // A feed is a few hundred bytes; anything large is not one.
+    const length = Number(response.headers.get('content-length') ?? 0);
+    if (length > MAX_TEXT_BYTES) {
+      throw new DesktopReleaseStoreError('read_too_large');
+    }
+    try {
+      const text = await response.text();
+      if (text.length > MAX_TEXT_BYTES) {
+        throw new DesktopReleaseStoreError('read_too_large');
+      }
+      return text;
+    } catch (error) {
+      if (error instanceof DesktopReleaseStoreError) throw error;
+      throw new DesktopReleaseStoreError('read_unreadable');
+    }
+  }
+
   async signedReadUrl(
     object: string,
   ): Promise<{ url: string; expiresAt: number }> {
     const at = new Date();
     const account = await this.runtimeAccount();
     const { unsignedUrl, stringToSign } = signedUrlParts({
-      bucket: DESKTOP_RELEASES_BUCKET,
+      bucket: this.bucket,
       object,
       account,
       at,

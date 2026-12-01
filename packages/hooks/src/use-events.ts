@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { pickFields } from "./kept-rows";
 import {
   isRequestTimeout,
   serverMessageOf,
@@ -41,6 +42,9 @@ const KEPT_EVENT_LIST_FIELDS = [
   "required_role_ids",
   "optional_role_ids",
   "excluded_role_ids",
+  "required_user_ids",
+  "optional_user_ids",
+  "excluded_user_ids",
   "others_invited",
   "attendance_picks",
 ] as const;
@@ -51,15 +55,9 @@ const KEPT_EVENT_LIST_FIELDS = [
  */
 export function keptEventList(data: unknown): unknown[] | undefined {
   if (!Array.isArray(data)) return undefined;
-  return data.map((event: unknown) => {
-    if (!event || typeof event !== "object") return event;
-    const row = event as Record<string, unknown>;
-    const kept: Record<string, unknown> = {};
-    for (const field of KEPT_EVENT_LIST_FIELDS) {
-      if (field in row) kept[field] = row[field];
-    }
-    return kept;
-  });
+  return data.map(
+    (event: unknown) => pickFields(event, KEPT_EVENT_LIST_FIELDS) ?? event,
+  );
 }
 
 export function useEvents(options?: { enabled?: boolean }) {
@@ -103,7 +101,7 @@ export function useEvent(id: string) {
 const LOST_ANSWER_STATUSES = new Set([502, 503, 504]);
 
 export const EVENT_CREATE_UNCONFIRMED =
-  "The server didn't confirm it. Check the Events calendar before trying again: the event may already be there.";
+  "The server didn't confirm it. Check the Calendar before trying again: the event may already be there.";
 
 export function useCreateEvent() {
   const client = useFrappClient();
@@ -135,6 +133,11 @@ export function useCreateEvent() {
       required_role_ids?: string[];
       optional_role_ids?: string[];
       excluded_role_ids?: string[];
+      // People one by one (#6304); sent only when the event names someone, so
+      // a plain create still works against an API from before the fields.
+      required_user_ids?: string[];
+      optional_user_ids?: string[];
+      excluded_user_ids?: string[];
       others_invited?: boolean;
       notes?: string;
       // Mirrors CreateEventDto: at least 3 vertices, and the field is omitted
@@ -227,6 +230,9 @@ export function useUpdateEvent() {
         required_role_ids?: string[];
         optional_role_ids?: string[];
         excluded_role_ids?: string[];
+        required_user_ids?: string[];
+        optional_user_ids?: string[];
+        excluded_user_ids?: string[];
         others_invited?: boolean;
         notes?: string;
         // Mirrors UpdateEventDto, which deliberately drops @ArrayMinSize so an

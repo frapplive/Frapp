@@ -321,10 +321,10 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
   Anything longer with no checked citation is still "couldn't find that". An answer in Frapp's own words cannot be posted to a channel.
   When some quotes were dropped and others stood, the answer says part of it could not be matched.
 - **What streams is a preview.**
-  Text appears as it is written, under the folded list of what Frapp did (next bullet).
+  Text appears as it is written, under the one line that says Frapp is thinking, then how long it thought (next bullet).
   The server decides what stands after the model stops, and the checked answer replaces the preview.
   The preview is paced on both apps (`useSmoothText` in `@repo/hooks`, 2026-11-22, Paul: "not smooth"): what arrives is revealed a few words at a time, ending on a whole word, and catches up within about a third of a second, so a reply reads as a steady flow rather than in bursts, as ChatGPT and Claude draw theirs. With Reduce Motion on it is drawn as it arrives.
-- **A working turn shows what the server is really doing** (changed in #4701 by pdcarlson, 2026-11-13: until then it was one of three fixed lines, "Searching your chapter's sources", "Reading what it found" and "Writing", whatever was read, and a turn that ended in a card said "Searching" until the card arrived; changed again in #5427 by pdcarlson, 2026-11-17, Paul's pick of direction A: one line became a list of steps, below).
+- **A working turn shows what the server is really doing** (changed in #4701 by pdcarlson, 2026-11-13: until then it was one of three fixed lines, "Searching your chapter's sources", "Reading what it found" and "Writing", whatever was read, and a turn that ended in a card said "Searching" until the card arrived; changed again in #5427 by pdcarlson, 2026-11-17, Paul's pick of direction A: one line became a list of steps; changed again in #6287 by pdcarlson, 2026-11-30: the list became one line, "Thought for 12 seconds", below).
   Each step is sent when that work starts, and none is shown for work that did not happen. Until #5427 each was one line that replaced the last, in these words:
   - "Searching your chapter's sources" from the moment the question is sent: the index is searched and the question is read for which live records it needs.
     While the member is still answering the AI question ([Consent](#consent)) the turn says nothing, because nothing has been sent.
@@ -338,20 +338,15 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
   - A turn answered through the tool loop (`ASK_AGENT=on`) reads in several steps, and each read sends its own line, a fixed phrase per tool such as "Searching messages" or "Looking at your channels".
     The clients show that line whole in place of "Reading …" (drawn since #4904, 2026-11-13).
 
-  Since #5427 (Paul, 2026-11-17: "we write instead of show") these are not one line but a short list, one row per step, shown as each happens:
-  - **Each read is its own row**, with an icon for what it reads (the kinds are `ASK_STEP_KINDS`; their icons are [`components.md`](../ui/design-system/components.md) §11's), its words, and its state: working, done, nothing found, or could not read.
-    Under a row that ended goes what it found: how many messages and in which channel ("3 messages in #exec-board"), or up to three things it found by name as chips ("Budget 2026"), with a count when it found more.
-    The one-shot path's search is one row ("Searched your chapter's sources", with how many sources), and each live read it picked another; a card being worked out is one row too.
-  - **The server says how each read ended.** A tool-loop read is numbered when it starts (`status` with `call`, and the kind of thing it reads), and a `step` event with the same number says, as soon as that read is back, whether it found anything, how many things and up to three of their names.
+  Since #6287 (Paul, 2026-11-29: "just make it a carrot above and say, thought for X seconds"; it replaced #5427's list of one row per step, his 11-17 pick, once a dozen reads per question made it a wall) the turn shows one small line above where the answer goes ([`components.md`](../ui/design-system/components.md) §11 draws it):
+  - **"Thinking" while it works**, then **how long it thought** ("Thought for 12 seconds"), timed on the client from the question being sent to the answer's first word or its card. If Frapp writes and then reads again, those words were thinking too, and the line says "Thinking" until the answer starts.
+  - **A caret opens what it read**, one row per kind of thing (Minutes, 4 meetings; Conversations, #chapter-agenda; Events, 12 events), the counts of a kind's reads added up, a thing read twice counted once when the reads named everything they found; a conversation row past two channels counts its messages instead. A lookup that only finds where to look (`list_meetings`, `list_channels`) has no row, nor a kind that found nothing, nor a card being worked out; a kind where nothing was found and a read failed says "Couldn't read this".
+  - **The server says how each read ended**, as it has since #5427. A tool-loop read is numbered when it starts (`status` with `call`, the tool's name and the kind of thing it reads), and a `step` event with the same number says, as soon as that read is back, whether it found anything, how many things and up to three of their names.
     Only what the answer's own source chips would show is named: the title of something the read returned as the asker, so something they can open.
     Chat is named by its channel, after the consent filter, never by its author or its words; a read's arguments (what the model searched for) and the text of what it read are never sent.
     Nothing in a step goes back to the model.
-  - **From the answer's first word the list folds** into one row, "Worked through 6 steps" with the icons of the kinds it read, or a single step's own words ("Read the events calendar"); a tap opens it again.
-    The folded row stays above the finished answer and replaces the past-tense "Read …" line that sat under it from #4702.
-    A turn that read nothing (a greeting answered in Frapp's own words) draws no list.
-  - **Nothing moves under the reader:** the list only grows at its bottom, the end of the thread, and folds before any answer text is under it. If Frapp writes and then reads again, the row stays folded and its count goes up.
-    The rules are one set of functions in `@repo/validation` (`ask-steps.ts`), read by web and the phone.
-    A build from before #5427 skips the `step` event and the new keys and shows its one line as before; a build that does not know a kind draws the plain mark.
+  - A turn that failed, or that no answer was attempted for, shows no line. The rules are one set of functions in `@repo/validation` (`ask-steps.ts`), read by web and the phone.
+    A build from before #5427 skips the `step` event and shows its one line as before; a build from before #6287 still draws the list of steps.
     A turn the member walked away from (the panel closed, or a new question sent) stops at its next wait: nothing more is read, written or kept for it.
 
 - **The answer reads as markdown** (#5429; Paul, 2026-11-17: "We should process the raw markdown? Packages exist for this.").
@@ -382,7 +377,7 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
 > The loop is built, and on everywhere but production since 2026-11-15 (staging is where it is tested). Production answers through it only with `ASK_AGENT=on`, and "How an answer is made" above describes what members get until the one-shot path is deleted.
 > Through the loop, the model is offered the reads this member may use (since 2026-11-13: seven that find and read channels, documents and minutes, #4900, and fifteen that read people, tasks, events, attendance, points, hours and dues, #4901), calls them with arguments, and may read again on what it found: at most six model calls and ten reads a turn, or ten and sixteen, with longer to read and the model working harder, when the member asks Frapp to think harder (`effort: more`, read since 2026-11-13;
 > the button is #4904's).
-> The working turn shows each read as it starts and what it found when it ends (#5427).
+> The working turn says "Thinking", then how long it thought, and opens onto what it read (#5427, #6287).
 > Through the loop a card can also come from what Frapp read (built 2026-11-13, [Asking Frapp to do something](#asking-frapp-to-do-something)).
 > Everything else on this page holds: reads run as the asker, chat only from members who said yes, who is asking is context and never a source, and no answer without a checked source.
 > The rules that changed to allow it are in [`ai-prompt-injection.md` § The tool loop](../../docs/security/ai-prompt-injection.md#the-tool-loop-added-2026-11-13-epic-4898).
@@ -834,7 +829,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   The card says the same things in the same words.
   Two things differ, both because of the size of the screen.
   A member is added to a points change from the chapter's roster in a tall sheet with a search field, which is how the phone picks a member everywhere else.
-  A task's who and when are changed in the ordinary New task form opened on the proposal, where web changes them on the card; Confirm on a task missing either opens that form.
+  A task's who and when are changed in the ordinary New task form opened on the proposal, where web changes them on the card; Confirm on a task missing who opens that form, and one with no due date is made with none (#5761).
   A finished task links to Tasks and a finished event to that event; a finished points change links to the Directory's points standing ("See standings") on the phone, which has no chapter ledger, while web's links to the chapter ledger ("Open the ledger") for a `points:view_all` holder and to the standing for anyone else (#5950).
 - **Every card has Edit beside Cancel and Confirm** (Paul, 2026-11-15, #5117).
   _(Changed in #5148 by pdcarlson, 2026-11-16: Cancel is now Dismiss in the card's ··· menu, and Confirm is named for the action; see How a card reads below.)_
@@ -844,7 +839,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   _(Changed for the phone by pdcarlson, 2026-11-23, the same pick: until then the phone's Edit opened the form as its own sheet over Ask.)_
   The event is made either way, and the card says it was added.
   If the form's answer carries no event id, or the proposal can no longer record it, the proposal is taken down instead, so it is never drawn again with a Confirm that would make the event a second time.
-  A task's Edit opens the task form on the phone (as Confirm on a task missing who or when already did), with its points, proof and From; on web, where who and when are already fields on the card, it turns the name, details, points, proof and From into fields on the card, and steps are changed on the task once made (2026-11-22; Paul picked in place, the same day).
+  A task's Edit opens the task form on the phone (as Confirm on a task missing who already did), with its points, proof and From; on web, where who and when are already fields on the card, it turns the name, details, points, proof and From into fields on the card, and steps are changed on the task once made (2026-11-22; Paul picked in place, the same day).
   A points card's Edit turns its amount and reason into fields on the card, on both; Confirm then sends only what changed.
   The forms keep what was typed when closed, as every form does (#4593).
   Comparable: Google Calendar's "Add to calendar" on an event found in mail opens its full editor; Siri's suggested reminders and Linear's issue-from-text hand the draft to the ordinary form.
@@ -868,6 +863,9 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
     Ask reads the chapter's roles, tiers and groups (`chapter_roles` with `for_card task`) before it names one; a name that is none of them, or could be two, makes no card, and Ask is told to read the list again. A From the member is not in is left off, and a task up for grabs is from nobody.
     The card names everyone it reaches and its points, proof, steps and From, before and after it is decided; its Who is the task form's Who picker on both.
     _(Changed by pdcarlson, 2026-11-22: until then a task card was for one member only, and its points, proof, steps and From could not be set from Ask.)_
+    A task asked for with no day, or with "no deadline", is meant to be proposed with **No due date**, as a member can make one by hand ([tasks.md](tasks.md)): Ask's tool and prompt tell the model a task needs no due date and not to ask for a day it wasn't given (#6310, 2026-11-30; how often the model follows that is not measured by any eval yet).
+    A time with no day ("by 9pm") is due today at that time, as the task form reads it.
+    One up for grabs still needs a day: with none given, no card is made and Ask asks for the day.
   - **Put one event, or a repeating series, on the calendar** (`events:create`), inviting whom the event is for.
     A series is weekly, every other week or monthly, on the first meeting's weekday or day of the month, as long as the event form's own default (13 meetings weekly or every other week, 7 monthly), and the card says so ("Every Sunday until February 7, 2027", with "13 times" under it).
     Who is invited is decided per event, in the chapter's own role and tier names, and the card's people row says it ("Cabinet required, nobody else invited") (#5853).
@@ -958,6 +956,93 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
 > the hourly points limit is kept and a larger change is refused whole;
 > an event card is confirmed or cancelled, not edited;
 > and the two model calls use the same model as Ask's planner, which the bake-off has not graded for this task.
+
+## Hints on your own message
+
+A member sends a chat message that names a gathering at a day and time ("@Cabinet reminder we meet tomorrow at 9pm"), and Frapp shows that member alone a quiet line under it: the event is not on the calendar, so here is one to make, or it already is.
+Nothing is made until they confirm.
+Paul, 2026-11-30 ([#6296](https://github.com/frapplive/Frapp/issues/6296)): "That's like the number one thing we want in this app."
+The API is #6298 and the line on web and the phone #6299; series is #6300 and to-dos #6301.
+Comparable: Gmail and Apple Mail finding an event in a message and offering Add to calendar, iMessage's underlined dates, Teams and Outlook's suggested meetings, Slack's lines only the sender can see.
+
+- **Who gets one.**
+  The message's sender, and nobody else, when they hold `ai:use` (and `members:view`, as every member does, since a card names people), have Frapp Intelligence on, are in a chapter whose president has Ask on, and could make the event by hand (`events:create` and the Events module), or, for a to-do, the task (`tasks:manage` and the Tasks module, #6301).
+  It needs no `ai:act`: the member did not ask Frapp to act, they sent a message, and a hint only offers what they could already do.
+  A member without the permission is offered nothing, and costs no model call: an event is read for only when the message names a day or a time and the member could make one, a to-do only when the message asks someone to do something and the member could make a task, and a message that is neither for this member is never read.
+- **Which messages.**
+  A plain message or announcement the member sent in the last 10 minutes, not forwarded and not a GIF, of 1,000 characters or fewer, that names a day or a time or asks someone to do something.
+  That last test is one shared gate (`chatHintGate` in `@repo/validation`), run by the client before it asks and by the server again before any model call, so most messages never reach the API and none reaches a model without passing it.
+  The client asks once the send is confirmed (`POST /v1/ai/chat-hints` with the message's id); a message queued offline is not asked about.
+  At most 20 a member an hour ([`README.md` § Per-route rate limits](README.md#per-route-rate-limits)); past that, no hint shows.
+- **How it is read.**
+  One small model call (`chat.hint`) is shown the message, the chapter's roles and tiers it `@`-mentions, and the names of the chapter's events from the last 120 days and next 60 that the member can see, so "we meet" can be read as the chapter's own "Cabinet Meeting".
+  Its answer is Ask's plan, and Ask's `create_event` drafts it, so the card is the one [Asking Frapp to do something](#asking-frapp-to-do-something) describes: its points and who it invites are copied from the latest event of the same name, and the card says so.
+  When the chapter has held no event of that name in the last 120 days and the message mentioned a role, that role is invited, required (optional for a member who may not make an event required), and nobody else.
+  Only the name and the time come from the reading; a place and a repeat are kept only when the message itself says them, and points, "required" and a description never come from it, so chapter text shown to the reading cannot set them.
+  A message that names no gathering, an event with no time, or an answer that is not an event is no hint.
+- **The calendar first.**
+  An event the member can see within two hours of that start whose name is the same (or holds the other), whose name holds a mentioned role's, or that invites a mentioned role, is the same meeting: the hint says it is on the calendar and proposes nothing.
+  Failing that, a series' meeting of the same name (or one holding the other) on the same day in the member's zone, at another time and not yet over, is that meeting too (#6300): that week's meeting sits elsewhere. A one-time event, or one already over, is a different gathering. The hint names it at its own time ("Cabinet Meeting is on the calendar tomorrow at 7 PM"), and Open takes the member to it, where the event's own editor moves it.
+- **Series** (#6300).
+  A meeting that belongs to a series and has no meeting that day is offered as a one-time event of the series' name, copying the series' points and invitees as above; the event routes don't link a one-time event to a series, so it stands beside it.
+  When the chapter meets weekly under that name with no series (the last three events of that name, or one holding the other, before the proposed start fell a week apart, on its weekday in the member's zone, the last of them in the past 28 days, and none of that name repeats or belongs to a series), the hint offers a second card beside the first: the same meeting repeating weekly, with the event form's own Weekly rule.
+  The repeat comes from the chapter's records, never the reading, so the rule that a repeat is kept only when the message says one still holds; a message that says one gets it on its one card and no second.
+  The second card is keyed to the message as well (`chat-hint:<message id>:weekly`), so asking again returns both.
+- **A card only the sender can open.**
+  The proposal is saved as Ask's are, as the member's own request, waiting a day, and keyed to the message, so a message is read once: asking again returns the same card, and once it is decided there is no hint left.
+  The change log keeps none of its words, as for any card drawn from chat.
+  It is never posted into chat and leaves no trace anyone else can see ([Suggestions](#suggestions)).
+  Asking Frapp for something else leaves it waiting under its message, and Report this on it names the hint's reading as what made it.
+  It is not counted as an officer's typed request in analytics (`ai-act-proposed`).
+  Confirming goes through the card's own accept, which checks `events:create` (or `tasks:manage`) again at that moment.
+- **How it looks** (web and the phone alike, #6299).
+  One quiet line under the sender's own message, last under it: the event glyph, the fact ("No Cabinet Meeting on the calendar tomorrow at 9 PM", or "Cabinet Meeting is on the calendar tomorrow at 9 PM"), one action ("Make it an event", or "Open" for the event already there), "Make it weekly" after it when a weekly card is on offer, and a dismiss ([`components.md` § What rides the row](../ui/design-system/components.md#what-rides-the-row)).
+  "Make it an event" (or "Make it weekly") draws Ask's own event card in the line's place, with Create event, Edit and its ··· menu, and dismisses the card not picked, so the meeting can't be made twice from the member's requests; dismissing the line dismisses every card not yet opened.
+  The line lives on the device that sent, for that session: a reload, or the same member on another device, shows none, and the card waits among their own requests for the day.
+  Deleting or editing the message takes the line away.
+  A thread reply gets none yet.
+- **To-dos** (#6301).
+  A message that asks someone to do something ("@Jordan can you book the bus by Friday", "can someone grab cups") passes the same gate: a request ("can you", "please", "need someone", "don't forget to") aimed at a mention or "someone".
+  The reading may answer with a task, but only for a member who could make one by hand (`tasks:manage` and the Tasks module); a member who could make events but not tasks is never offered one, and the reading is not told it may answer with one.
+  Ask's `create_task` drafts it, from the reading's title and due date only.
+  Who it is for never comes from the reading, only from the message's own `@`-tokens: one mentioned role, tier or group, and nobody else, makes it that set's, by its id; otherwise every member the message mentions but its sender, as the send resolved its mentions (`chat_messages.mentions`), except on a reply, whose mentions also hold the quoted author's ping. Either way it is one task up for grabs when the message says "someone", else one each. Two sets, a set and people, a name two sets share, `@here`, `@channel`, `@everyone`, or no mention leaves "Who?" for the sender to pick on the card.
+  The line reads "To-do: Book the bus, due Friday" with the task glyph and "Make it a task", which draws Ask's own task card in its place.
+  There is no calendar check for a to-do, and no second card.
+- **What it costs.**
+  The reading is Haiku, about 1,500 tokens in and 150 out, about $0.0002 a hint, inside the member's and the chapter's spend caps ([Pricing](#pricing)).
+
+> **Added 2026-11-30 (#6298, the building session's, Paul's to change).**
+> The choices here: a request after the send rather than a realtime event (the API has no per-user data topic, and the hint belongs on the device that sent); `ai:use` without `ai:act`; the 10-minute, 1,000-character and 20-an-hour limits; the two-hour window for the same meeting; and showing the chapter's event names to the reading.
+>
+> **Added 2026-11-30 (#6301, the building session's, Paul's to change).** What counts as a to-do in the gate; a task offered on `tasks:manage` without `ai:act`, like the event; who it is for read from the send's resolved mentions, never the reading; and a role mention making it that role's.
+>
+> **Added 2026-11-30 (#6300, the building session's, Paul's to change).** A same-name meeting the same day counts as the one meant; three weekly meetings in a row, the last within 28 days, make a weekly habit; and a meeting not on its series' day is a one-time event rather than a change to the series, since moving a series' meeting in one tap is `update_event` (#6100), not this.
+
+### What Frapp AI can do to a task or an event
+
+Paul, 2026-11-30 (#6311, relayed by Shawn): Frapp AI should be able to do anything a member could do to a task or an event in the same place, and keep up when those change.
+It acts with the asking member's permissions, so matching a member never widens what anyone may do.
+Where this stands, action by action; the field-by-field record, and the guard that fails CI when a task or event field or route is added without an entry, is [`ai-parity.spec.ts`](../../apps/api/src/interface/controllers/ai-parity.spec.ts).
+
+| What a member can do | Route | Frapp AI |
+| --- | --- | --- |
+| Make a task: title, details, one member, several, or a role, tier or group each doing it, due day and time or none, points, proof, steps, From | `POST /v1/tasks` | Yes (`create_task`) |
+| Post a task up for grabs, for one of several to claim | `POST /v1/open-tasks` | Yes (`create_task`, `who_does: one`) |
+| Make a minutes action item a task | `POST /v1/meetings/:id/action-items/:index/task` | Yes, from the minutes Ask read (`create_task`), though not tied back to the item |
+| Make a task that repeats, has a fixed deadline, carries links or reference photos, or posts to a chat | `POST /v1/tasks` | Not yet: #6321 |
+| Edit a task (reassign, move its due, points, proof, From, links, repeat), add or delete a step, add to or take off a group task | `PATCH /v1/tasks/:id`, `.../subtasks`, `.../group/*` | Not yet: #6319 |
+| Delete a task, or the rest of its series | `DELETE /v1/tasks/:id` | Not yet: #6320 |
+| Mark done, tick a step, sign off, send back, ask for or answer more time, give a claimed task back, share to chat | `PATCH :id/status`, `POST :id/confirm`, `:id/reject`, `:id/extension-requests/*`, `:id/release`, `:id/share` | Not yet: #6324 |
+| Change, take down, claim or assign a task up for grabs | `PATCH`/`DELETE /v1/open-tasks/:id`, `POST :id/claim`, `:id/assign` | Not yet: #6327 |
+| Read tasks | `GET /v1/tasks`, `GET /v1/tasks/:id` | Yes (`chapter_tasks`, `my_tasks`) |
+| Put an event or a weekly, every-other-week or monthly series on the calendar: name, day, times, place, details, who's invited, event type, points | `POST /v1/events` | Yes (`create_event`) |
+| Make an event all-day or multi-day, tentative or calendar-only, invite people by name, with notes, an agenda, links, a check-in zone and opening time, any other repeat, or post it to a chat | `POST /v1/events` | Not yet: #6323 |
+| Edit or delete an event, or the rest of its series | `PATCH /v1/events/:id`, `DELETE /v1/events/:id` | Not yet: #6322 |
+| Check in, set the check-in screen, mark who came, excuses, agenda suggestions | `/v1/events/:eventId/attendance/*`, `.../excuses/*`, `.../agenda-suggestions/*` | Not yet: #6326 |
+| Read events | `GET /v1/events`, `GET /v1/events/:id` | Yes (`events`, `open_event`) |
+
+Left out on purpose: uploading a photo's bytes (a model holds no file; the slices that set photos decide how) and the chat client's idempotency key.
+The guard covers the task, task-up-for-grabs and event create and update bodies, making an action item a task, and those controllers' routes; #6326 extends it to the attendance, excuse and agenda-suggestion controllers as it lands.
 
 ## Suggestions
 

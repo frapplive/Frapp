@@ -121,6 +121,7 @@ import { WelcomeCard } from "@/components/onboarding/welcome-card";
 import { CatchUpStrip, useCatchUp } from "@/components/chat/catch-up";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { NewMessagesPill } from "@/components/chat/new-messages-pill";
+import { FloatingDay, ThreadTopFloat } from "@/components/chat/floating-day";
 import { ChatComposer } from "@/components/chat/chat-composer";
 import { useComposerPlus } from "@/components/chat/use-composer-plus";
 import { useScheduleSend } from "@/components/chat/use-schedule-send";
@@ -167,6 +168,7 @@ import { useChannelLinkSheet } from "@/components/chat/use-channel-link-sheet";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { ThreadSkeleton } from "@/components/chat/thread-skeleton";
 import { threadLayout } from "@/lib/chat/thread-layout";
+import { useFloatingDay } from "@/lib/chat/floating-day";
 import { ErrorState } from "@/components/state-block";
 import { BackGlyph, CloseGlyph } from "@/components/control-glyphs";
 import { IconButton } from "@/components/icon-button";
@@ -344,9 +346,8 @@ function ChannelThreadScreen() {
   // Channel-level metadata (#704) — mobile had no read-only/post gating of any
   // kind before this, unlike web's `chat-shell.tsx`. `can_post` already folds
   // in `is_read_only` for posting; `postRefusalHint` picks which disabled hint
-  // applies (an archived Group DM, read-only-without-permission, or the alumni
-  // restriction — the cases `spec/ui/design-system/writing.md` § Chat
-  // documents). Reply follows `can_post` alone (`channelAllowsReplies`): a
+  // applies (an archived Group DM or read-only-without-permission, the cases
+  // `spec/ui/design-system/writing.md` § Chat documents). Reply follows `can_post` alone (`channelAllowsReplies`): a
   // quote reply is a post (#3722). `selectPostCapability` parses the payload defensively
   // the same way `selectChannels` does — `GET /v1/channels/{id}` infers as
   // `never` in the generated SDK.
@@ -402,6 +403,7 @@ function ChannelThreadScreen() {
     trackEventCard,
     edit,
     remove,
+    removePreview,
     closePoll,
     closeCard,
     scheduleFindTime,
@@ -534,6 +536,7 @@ function ChannelThreadScreen() {
   const timeoutHere = useChatTimeoutHere(openChannel?.channel ?? null);
   const timedOutHint = timeoutHere.hint;
   const timeOutTargetFor = timeoutHere.targetFor;
+  const muteTargetFor = timeoutHere.muteTargetFor;
   const canPostNow = channelCanPost && !timedOutHint;
   const canReplyHere = channelAllowsReplies({
     can_post: channelCanPost,
@@ -1087,6 +1090,15 @@ function ChannelThreadScreen() {
     },
   }));
 
+  // The day of the rows at the top once their divider has scrolled away
+  // (#6325), heard through pairs of its own beside the screen's.
+  const floatingDayState = useFloatingDay({ layout, resetKey: channelId });
+  const floatingDay = floatingDayState.label;
+  const [viewabilityPairs] = useState(() => [
+    viewability,
+    ...floatingDayState.pairs,
+  ]);
+
   // The way back to the newest message after reading back through history,
   // and the notice that something new landed there, judged on the rows in
   // the order the list draws them.
@@ -1361,6 +1373,17 @@ function ChannelThreadScreen() {
   const handleDelete = useCallback(
     (messageId: string) => confirmDeleteMessage(() => remove(messageId)),
     [remove],
+  );
+
+  // Remove preview (#4806): no confirm, as Slack's and Discord's have none;
+  // the card goes when the server's row lands.
+  const handleRemovePreview = useCallback(
+    (messageId: string) => {
+      removePreview(messageId).catch((error: unknown) => {
+        Alert.alert("Couldn't remove preview", errorCopy(error));
+      });
+    },
+    [removePreview],
   );
 
   // The sheet's Flag row (#3921). The answer redraws the row; a refusal, a
@@ -1646,6 +1669,7 @@ function ChannelThreadScreen() {
           viewerId,
         ),
         canEdit: actions.canEdit,
+        canRemovePreview: actions.canRemovePreview,
         // Someone else's message from a real member, where the viewer can
         // post: the system actor and an imported author have nobody to ping.
         canMention:
@@ -1659,6 +1683,11 @@ function ChannelThreadScreen() {
         canReport: actions.canReport,
         blockUserId: actions.canBlock ? message.sender_id : null,
         timeOut: timeOutTargetFor(
+          message,
+          viewerId,
+          resolveAuthorName(message, nameFor),
+        ),
+        mute: muteTargetFor(
           message,
           viewerId,
           resolveAuthorName(message, nameFor),
@@ -1709,6 +1738,7 @@ function ChannelThreadScreen() {
       refetchRoster,
       staging.isEditing,
       timeOutTargetFor,
+      muteTargetFor,
       viewerId,
     ],
   );
@@ -1967,7 +1997,7 @@ function ChannelThreadScreen() {
     }, [channelId, closeMuteMenu]),
   );
 
-  // The image viewer (#2874) covers the whole thread and is drawn last, below.
+  // The image viewer (#2874) opens the photo pager over the whole window.
   // It closes on a blur or a channel switch for the mute menu's reason: left
   // open, it would come back over the next channel.
   const imageViewer = useImageViewer();
@@ -2297,10 +2327,7 @@ function ChannelThreadScreen() {
                         key={channelId ?? undefined}
                         ref={listRef}
                         onScrollToIndexFailed={handleScrollToIndexFailed}
-                        viewabilityConfig={viewability.viewabilityConfig}
-                        onViewableItemsChanged={
-                          viewability.onViewableItemsChanged
-                        }
+                        viewabilityConfigCallbackPairs={viewabilityPairs}
                         data={inverted}
                         renderItem={renderItem}
                         // `client_message_id` is always present and is stable across
@@ -2342,13 +2369,20 @@ function ChannelThreadScreen() {
                         contentContainerStyle={styles.listContent}
                         style={styles.flex}
                       />
-                      {unread.direction ? (
-                        <NewMessagesPill
-                          count={unread.count}
-                          direction={unread.direction}
-                          onJump={unread.jump}
-                          onMarkRead={unread.markRead}
-                        />
+                      {floatingDay || unread.direction ? (
+                        <ThreadTopFloat>
+                          {floatingDay ? (
+                            <FloatingDay label={floatingDay} />
+                          ) : null}
+                          {unread.direction ? (
+                            <NewMessagesPill
+                              count={unread.count}
+                              direction={unread.direction}
+                              onJump={unread.jump}
+                              onMarkRead={unread.markRead}
+                            />
+                          ) : null}
+                        </ThreadTopFloat>
                       ) : null}
                       {latest.showsJump ? (
                         <JumpToLatestButton
@@ -2540,9 +2574,11 @@ function ChannelThreadScreen() {
         onReply={staging.startReply}
         onStartThread={openThreadFor}
         onEdit={staging.startEdit}
+        onRemovePreview={handleRemovePreview}
         onDelete={handleDelete}
         onMention={handleMention}
         onTimeOut={timeoutHere.open}
+        onMute={timeoutHere.openMute}
         onMarkUnread={handleMarkUnread}
         onReact={handleReact}
         onUnreact={handleUnreact}

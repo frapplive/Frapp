@@ -167,43 +167,66 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
     expect([...ids]).toEqual([RECORDED]);
   });
 
-  it("findEventIdsWithMinutes asks only the caller chapter's minutes (#5949)", async () => {
-    // Both chapters hold minutes on the same event id; the harness fails the
-    // read unless the chapter filter is what keeps A's out.
-    const ids = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findEventIdsWithMinutes(CHAPTER_B, [EVENT, 'event-elsewhere']),
+  it('readActivityMinutes reads Minutes in one function call, scoped to the chapter and the caller (#6061)', async () => {
+    const author = '0e000000-0000-4000-8000-000000000094';
+    const reads = {
+      with_minutes: [EVENT],
+      no_minutes: [],
+      drafts: [],
+      recorded: [],
+      with_notes: [],
+      live_recorders: [],
+      notes: [],
+    };
+    harness = createTenantHarness({
+      tables: {},
+      rpc: { activity_minutes_reads: { data: reads } },
+    });
+    repo = new SupabaseMeetingRepository(harness.client);
+
+    const found = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.readActivityMinutes(CHAPTER_B, author, {
+        endedEventIds: [EVENT, EVENT, 'event-elsewhere'],
+        draftLimit: 50,
+        liveSince: '2026-11-30T12:00:00.000Z',
+        notes: true,
+      }),
     );
-    expect([...ids]).toEqual([EVENT]);
+
+    expect(found).toEqual(reads);
+    expect(harness.ops).toHaveLength(0);
+    expect(harness.rpcCalls).toEqual([
+      {
+        fn: 'activity_minutes_reads',
+        args: {
+          p_chapter_id: CHAPTER_B,
+          p_user_id: author,
+          // Each ended event asked about once.
+          p_ended_event_ids: [EVENT, 'event-elsewhere'],
+          p_draft_limit: 50,
+          p_live_since: '2026-11-30T12:00:00.000Z',
+          p_notes: true,
+        },
+      },
+    ]);
   });
 
-  it("findDraftsBy reads only the caller chapter's drafts by that member (#5949)", async () => {
-    const author = '0e000000-0000-4000-8000-000000000094';
-    const rows = [
-      { id: 'mine', event_id: null, ...row, created_by: author },
-      // Posted, so no longer a draft.
-      {
-        id: 'posted',
-        event_id: null,
-        ...row,
-        status: 'posted',
-        created_by: author,
-      },
-      // Someone else's draft.
-      { id: 'theirs', event_id: null, ...row, created_by: 'someone-else' },
-    ];
+  it('readActivityMinutes throws on a database error rather than reading it as nothing waiting', async () => {
     harness = createTenantHarness({
-      tables: {
-        meetings: [
-          ...rows.map((item) => inA({ ...item, id: `${item.id}-a` })),
-          ...rows.map((item) => inB({ ...item, id: `${item.id}-b` })),
-        ],
+      tables: {},
+      rpc: {
+        activity_minutes_reads: { error: { message: 'boom', code: 'XX000' } },
       },
     });
     repo = new SupabaseMeetingRepository(harness.client);
-    const found = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findDraftsBy(CHAPTER_B, author, 10),
-    );
-    expect(found.map((r) => r.id)).toEqual(['mine-b']);
+    await expect(
+      repo.readActivityMinutes(CHAPTER_B, 'someone', {
+        endedEventIds: [],
+        draftLimit: 50,
+        liveSince: '2026-11-30T12:00:00.000Z',
+        notes: false,
+      }),
+    ).rejects.toThrow();
   });
 
   // That the transcript column is left out is the real database's to show

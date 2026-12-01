@@ -28,6 +28,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   chatRecordKindForCommand,
+  askChatHint,
   useFrappClient,
   withChatRecordRefresh,
 } from "@repo/hooks";
@@ -71,6 +72,7 @@ import {
   type ClosableCardKind,
   setMessageFlag as setMessageFlagAction,
   deleteMessage as deleteMessageAction,
+  removeLinkPreview as removeLinkPreviewAction,
   discardOutboxRow,
   editMessage as editMessageAction,
   flushOutbox,
@@ -181,6 +183,11 @@ export interface UseChatChannelResult {
   ) => Promise<void>;
   /** Own message, or any message with `channels:manage` (server-enforced). */
   delete: (messageId: string, threadRootId?: string | null) => Promise<void>;
+  /** The sender's Remove preview (#4806). Toasts and rejects on failure. */
+  removePreview: (
+    messageId: string,
+    threadRootId?: string | null,
+  ) => Promise<void>;
   /**
    * Closes the viewer's own poll card early (#3794); creator-only on the
    * server. Toasts and rejects on failure.
@@ -646,18 +653,20 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       // Cancel any in-flight debounced save before clearing so a stale draft
       // can't be re-persisted after the send.
       cancelPendingSave();
-      await sendMessage(ctx, {
+      const result = await sendMessage(ctx, {
         channelId,
         content: content.trim(),
         replyToId: opts?.replyToId ?? null,
         attachments: opts?.attachments ?? null,
         mentionPicks: opts?.mentionPicks ?? null,
       });
+      // A send confirmed live may have a hint for its sender (#6299).
+      if (result.sent) void askChatHint(apiClient, result.sent);
       // Clears only the text that was sent: anything typed while the POST
       // was out is the next message and stays in the composer (#4141).
       await clearAfterSend(content);
     },
-    [cancelPendingSave, clearAfterSend, channelId, ctx],
+    [apiClient, cancelPendingSave, clearAfterSend, channelId, ctx],
   );
 
   /**
@@ -717,6 +726,18 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     async (messageId: string, threadRootId?: string | null) => {
       if (!channelId) return;
       await deleteMessageAction(ctx, { channelId, messageId, threadRootId });
+    },
+    [channelId, ctx],
+  );
+
+  const removePreviewCb = useCallback(
+    async (messageId: string, threadRootId?: string | null) => {
+      if (!channelId) return;
+      await removeLinkPreviewAction(ctx, {
+        channelId,
+        messageId,
+        threadRootId,
+      });
     },
     [channelId, ctx],
   );
@@ -957,6 +978,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     unreact: unreactCb,
     edit: editCb,
     delete: deleteCb,
+    removePreview: removePreviewCb,
     closePoll: closePollCb,
     closeCard: closeCardCb,
     flag: flagCb,

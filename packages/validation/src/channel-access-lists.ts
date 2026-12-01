@@ -7,9 +7,9 @@
  *
  * - `tier:<role_tiers.id>`: every role in that tier.
  * - `role:<roles.id>`: that role.
- * - `group:<chapter_groups.id>`: that group's members (#4076), a manual
- *   group's picked members or an automatic one's (a pledge class, a
- *   graduation year).
+ * - `group:<chapter_groups.id>`: a pledge class's group's members (#4076).
+ *   Manual groups are gone (#6290), and class years and majors never go on
+ *   a list.
  *
  * A new kind is added here, in the database's `chat_access_list_valid`, and
  * in the member's held entries in the API (`RbacService`). Nothing else

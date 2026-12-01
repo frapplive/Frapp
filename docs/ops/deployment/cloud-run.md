@@ -38,9 +38,9 @@ The API runs on Google Cloud Run ([#5228](https://github.com/frapplive/Frapp/iss
 
 `scripts/gcp/bootstrap.sh` creates these in each project. None of them has a key.
 
-- **`frapp-api-runtime`** is the identity the API runs as. It can read its own project's Secret Manager values, call Vertex AI in its own project, and mint tokens for `frapp-docs`. In production only, it can also read the desktop releases bucket and sign as itself, which is how it makes download links without a key (`scripts/gcp/desktop-downloads.sh`, [`desktop-releases.md`](desktop-releases.md)).
+- **`frapp-api-runtime`** is the identity the API runs as. It can read its own project's Secret Manager values, call Vertex AI in its own project, and mint tokens for `frapp-docs`. Once `desktop-downloads.sh` has run for its environment, it can also read that environment's desktop releases bucket and sign as itself, which is how it makes download links without a key (`scripts/gcp/desktop-downloads.sh`, [`desktop-releases.md`](desktop-releases.md)).
 - **`frapp-docs`** is the Google Drive account chapters share folders and files with ([`integrations.md` § 7C](integrations.md#7c-google-drive), #5434). It holds no project role; the API acts as it, so it has no key.
-- **`frapp-deployer`** is the identity a GitHub Actions deploy acts as. It can manage Cloud Run, push to its project's registry, list secrets, and run revisions as `frapp-api-runtime`. It holds `run.admin` because the deploy also turns off Cloud Run's invoker check, which is what makes the API public. Try narrowing it to `run.developer` once the deploy path works. Production's deployer can also read staging's registry, which it was given to copy staging's image; production builds its own since #5228, so nothing uses that grant now ([#5335](https://github.com/frapplive/Frapp/issues/5335)). It also writes the desktop releases bucket (`desktop-downloads.sh`).
+- **`frapp-deployer`** is the identity a GitHub Actions deploy acts as. It can manage Cloud Run, push to its project's registry, list secrets, and run revisions as `frapp-api-runtime`. It holds `run.admin` because the deploy also turns off Cloud Run's invoker check, which is what makes the API public. Try narrowing it to `run.developer` once the deploy path works. Production's deployer can also read staging's registry, which it was given to copy staging's image; production builds its own since #5228, so nothing uses that grant now ([#5335](https://github.com/frapplive/Frapp/issues/5335)). It also writes its environment's desktop releases bucket (`desktop-downloads.sh`).
 - **GitHub sign-in** goes through the workload identity pool `github`, provider `frapplive-frapp`. It accepts a GitHub token only when all three of these hold:
   - the repository is `frapplive/Frapp`;
   - the owner is the matching owner, checked by numeric id along with the repository, so both survive a rename;
@@ -114,6 +114,22 @@ Paul asked on 2026-11-16 for full observability from the first day. Sentry (erro
 | Secret Manager data-access audit log | Not an alert: every secret read, by the deploy or the service, lands in `cloudaudit.googleapis.com/data_access`. |
 
 An incident closes once its condition stops being met, and the two bursts count a quiet stretch with no data as over, so the next burst emails again. A log match, or a metric that stopped reporting, closes itself after a day. Sentry's own uptime and error-spike rules ([`alert-routing.md`](../alert-routing.md)) still run; Google's add what Sentry can't see: a host that doesn't answer at all, crash loops and memory. The thresholds and the crash-log patterns are a first guess, made before any production traffic; tune them in the script if they're noisy or quiet.
+
+## Nightly backup trigger
+
+**State (2026-11-30): not set up yet.** Update this line when the job exists and its first dispatch is proven.
+
+Nightly Backup ([`db-backup.yml`](../../../.github/workflows/db-backup.yml)) backs up both databases and both Storage mirrors, and it runs on GitHub. GitHub's own schedule started it between 13:40Z and 18:30Z from 2026-11-14 to 11-29, 7 to 12 hours after its 06:30 `cron:`, and on 2026-11-30 not by 19:00Z, so the Sentry monitor `production-db-backup` reported the night missed (FRAPP-API-6). The backups themselves were succeeding. Paul picked Google Cloud Scheduler to start it instead (2026-11-30). One job in the **prod** project, `nightly-backup-dispatch` in `us-east4`, calls GitHub's workflow-dispatch API for `db-backup.yml` on `main` at 06:30 UTC. The workflow's `cron:` stays as the fallback, so a night whose dispatch fails still gets a late backup. Once the first nights are proven, the Sentry monitor's margin drops from 12 hours to about 3 ([`alert-routing.md`](../alert-routing.md)), so a missed night then means this job failed.
+
+**Set it up, or give it a new token**, in Cloud Shell as an owner:
+
+1. Make a fine-grained GitHub token at **github.com → Settings → Developer settings → Fine-grained tokens → Generate new token**: resource owner `frapplive`, repository access *Only select repositories* → `frapplive/Frapp`, repository permission **Actions: Read and write**, nothing else. Pick the longest expiry allowed and note the date.
+2. Run `bash scripts/gcp/backup-trigger.sh <prod-project-id>` and paste the token when asked. It first asks GitHub whether the token may dispatch the workflow (a dispatch on a branch that doesn't exist, so no run starts), then creates the job, or updates it when it exists. Nothing it prints or logs contains the token.
+3. Prove it: `gcloud --project=<prod-project-id> scheduler jobs run nightly-backup-dispatch --location=us-east4`, then a `workflow_dispatch` run of *Nightly Backup* appears at the top of the workflow's Actions page within a minute. It is one extra backup, which is harmless.
+
+**What the token can do.** Actions: Read and write is the narrowest permission GitHub accepts for a dispatch, and it covers every workflow in the repository. Its holder can start any workflow that has `workflow_dispatch` (Deploy production still waits for its reviewers, but the mobile rollback, in the reviewer-free `automation` environment, does not), start this one with its guard-relaxing Storage inputs, disable any workflow's schedule (backups and watchdogs included), cancel runs and delete their logs. Cloud Scheduler keeps it in the job's `Authorization` header, which anyone with `cloudscheduler.jobs.get` in the prod project can read: its owners, and anyone ever given Viewer or a Cloud Scheduler role there. Keep those roles off the prod project, or move the token behind Secret Manager first.
+
+When the token expires, GitHub refuses the dispatch (401) and the run falls back to GitHub's late `cron:`: repeat steps 1 to 3. **Cloud Scheduler → nightly-backup-dispatch** shows each attempt's result.
 
 ## Deploys
 

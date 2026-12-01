@@ -1,6 +1,6 @@
 import type { ChatMessageFlag } from '@repo/validation';
 import { Inject, Injectable } from '@nestjs/common';
-import { escapeFilterValue } from '../supabase.utils';
+import { escapeFilterValue, fetchCountedPages } from '../supabase.utils';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type {
   FrappSupabaseClient,
@@ -96,7 +96,7 @@ function effectivePollListLimit(requested?: number): number {
  * message page for a field that is discarded on arrival.
  */
 export const CHAT_MESSAGE_COLUMNS =
-  'id, channel_id, sender_id, author_name, author_avatar_path, author_external_id, content, type, kind, payload, client_message_id, reply_to_id, metadata, mentions, thread_root_id, thread_reply_count, thread_last_reply_at, thread_recent_sender_ids, thread_last_reply, forwarded_from, is_pinned, pinned_at, flag, flagged_by, flagged_at, edited_at, is_deleted, created_at' as const;
+  'id, channel_id, sender_id, author_name, author_avatar_path, author_external_id, content, type, kind, payload, client_message_id, reply_to_id, metadata, mentions, thread_root_id, thread_reply_count, thread_last_reply_at, thread_recent_sender_ids, thread_last_reply, forwarded_from, link_preview, is_pinned, pinned_at, flag, flagged_by, flagged_at, edited_at, is_deleted, created_at' as const;
 
 @Injectable()
 export class SupabaseChatMessageRepository implements IChatMessageRepository {
@@ -119,12 +119,23 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
     chapterId: string,
     userId: string,
   ): Promise<ChannelLatestMessage[]> {
-    const { data, error } = await this.supabase.rpc(
-      'get_channel_latest_messages',
-      { p_chapter_id: chapterId, p_user_id: userId },
+    // One row per channel with a message, so paged and counted as the channel
+    // list is (#6269): PostgREST caps an RPC's rows at 1000 with no error,
+    // which dropped the preview of any channel past it. `channel_id` is
+    // unique per row, so the order is total.
+    const { rows: data } = await fetchCountedPages(
+      (from, to, withCount) =>
+        this.supabase
+          .rpc(
+            'get_channel_latest_messages',
+            { p_chapter_id: chapterId, p_user_id: userId },
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .order('channel_id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
     );
-    if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).map((row) => ({
+    return data.map((row) => ({
       ...row,
       // An `integer` from the RPC, but the count decides between "Attachment"
       // and "3 attachments", so coerce rather than trust the wire type.

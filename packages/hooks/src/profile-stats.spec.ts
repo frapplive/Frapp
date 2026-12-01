@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   formatGraduationYear,
-  formatServiceHours,
   profileIdentityLine,
   profileStatsErrorNote,
   selectPointsBalance,
@@ -55,15 +54,6 @@ describe("sumApprovedServiceMinutes", () => {
         { status: "APPROVED", duration_minutes: 60 },
       ]),
     ).toBe(60);
-  });
-});
-
-describe("formatServiceHours", () => {
-  it("keeps one decimal, and drops it for whole hours", () => {
-    expect(formatServiceHours(1110)).toBe("18.5");
-    expect(formatServiceHours(120)).toBe("2");
-    expect(formatServiceHours(0)).toBe("0");
-    expect(formatServiceHours(45)).toBe("0.8");
   });
 });
 

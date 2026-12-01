@@ -479,8 +479,9 @@ export function useSetChannelNotificationLevel() {
 const chapterChatLevelKeys = createChapterQueryKeys("chapter-chat-level");
 
 /**
- * The member's chapter-wide chat level (#3840): `all` (each channel at its own
- * default) or `mentions` ("Mentions and DMs only").
+ * The member's chapter-wide chat level (#3840, #6372): `every` ("Every
+ * message"), `all` ("Each channel's default") or `mentions` ("Mentions and
+ * DMs only").
  */
 export function useChapterChatLevel() {
   const client = useFrappClient();
@@ -1035,14 +1036,16 @@ const ATTACHMENT_REQUEST_CHUNK_SIZE = 50;
 
 type FrappClient = ReturnType<typeof useFrappClient>;
 
-interface AttachmentWaiter {
-  resolve: (rows: MessageAttachment[]) => void;
+interface MessageWaiter<T> {
+  resolve: (value: T) => void;
   reject: (error: unknown) => void;
 }
 
 /**
- * Collects the attachment reads that start in one tick and sends them as one
- * `GET /v1/channels/{id}/messages/attachments` per channel and 50 ids. Each
+ * Collects the per-message reads that start in one tick and sends them as one
+ * request per channel and 50 ids (`fetchChunk`): attachments
+ * (`GET /v1/channels/{id}/messages/attachments`) and link preview images
+ * (`…/messages/link-preview-images`) each have their own batcher. Each
  * message keeps its own query, so its cache entry, `staleTime` and the image
  * viewer's `refetchOnMount: false` join work exactly as before; only the
  * network call is shared.
@@ -1052,31 +1055,29 @@ interface AttachmentWaiter {
  * request already sent runs on, because its neighbours are waiting on it. A
  * request that fails rejects only the messages in its own chunk.
  */
-function createAttachmentBatcher(client: FrappClient) {
+function createMessageBatcher<T>(
+  /** One request for up to 50 of a channel's messages, keyed by message id. */
+  fetchChunk: (
+    channelId: string,
+    messageIds: string[],
+  ) => Promise<Record<string, T>>,
+  /** What a message the answer leaves out resolves to. */
+  missing: T,
+) {
   /** channel id → message id → everyone waiting on that message. */
-  let pending = new Map<string, Map<string, AttachmentWaiter[]>>();
+  let pending = new Map<string, Map<string, MessageWaiter<T>[]>>();
   let scheduled = false;
 
   const send = async (
     channelId: string,
     messageIds: string[],
-    waiters: Map<string, AttachmentWaiter[]>,
+    waiters: Map<string, MessageWaiter<T>[]>,
   ) => {
     try {
-      const { data, error } = await client.GET(
-        "/v1/channels/{id}/messages/attachments",
-        {
-          params: {
-            path: { id: channelId },
-            query: { message_ids: messageIds.join(",") },
-          },
-        },
-      );
-      if (error) throw error;
-      const byMessage = (data ?? {}) as Record<string, MessageAttachment[]>;
+      const byMessage = await fetchChunk(channelId, messageIds);
       for (const id of messageIds) {
-        const rows = byMessage[id] ?? [];
-        for (const waiter of waiters.get(id) ?? []) waiter.resolve(rows);
+        const value = byMessage[id] ?? missing;
+        for (const waiter of waiters.get(id) ?? []) waiter.resolve(value);
       }
     } catch (error) {
       for (const id of messageIds) {
@@ -1102,7 +1103,7 @@ function createAttachmentBatcher(client: FrappClient) {
       channelId: string,
       messageId: string,
       signal?: AbortSignal,
-    ): Promise<MessageAttachment[]> {
+    ): Promise<T> {
       return new Promise((resolve, reject) => {
         if (signal?.aborted) {
           reject(signal.reason);
@@ -1115,10 +1116,10 @@ function createAttachmentBatcher(client: FrappClient) {
         }
         const channelWaiters = forChannel;
         const waiters = channelWaiters.get(messageId) ?? [];
-        const waiter: AttachmentWaiter = {
-          resolve: (rows) => {
+        const waiter: MessageWaiter<T> = {
+          resolve: (value) => {
             signal?.removeEventListener("abort", onAbort);
-            resolve(rows);
+            resolve(value);
           },
           reject: (error) => {
             signal?.removeEventListener("abort", onAbort);
@@ -1151,6 +1152,25 @@ function createAttachmentBatcher(client: FrappClient) {
   };
 }
 
+function createAttachmentBatcher(client: FrappClient) {
+  return createMessageBatcher<MessageAttachment[]>(
+    async (channelId, messageIds) => {
+      const { data, error } = await client.GET(
+        "/v1/channels/{id}/messages/attachments",
+        {
+          params: {
+            path: { id: channelId },
+            query: { message_ids: messageIds.join(",") },
+          },
+        },
+      );
+      if (error) throw error;
+      return (data ?? {}) as Record<string, MessageAttachment[]>;
+    },
+    [],
+  );
+}
+
 const attachmentBatchers = new WeakMap<
   FrappClient,
   ReturnType<typeof createAttachmentBatcher>
@@ -1171,6 +1191,82 @@ function attachmentBatcherFor(client: FrappClient) {
   if (!batcher) {
     batcher = createAttachmentBatcher(client);
     attachmentBatchers.set(client, batcher);
+  }
+  return batcher;
+}
+
+/**
+ * The signed URL of a message's link preview image (#4806), or null when
+ * there is none to show. Batched like attachments: every card that mounts in
+ * one tick shares one `GET /v1/channels/{id}/messages/link-preview-images`.
+ * Gated on `enabled` (the row's `link_preview.has_image`), so a card with no
+ * image costs no request.
+ */
+export function useLinkPreviewImage(
+  channelId: string,
+  messageId: string,
+  /**
+   * The card's link. An edit to another link gives the message a new card
+   * and a new image, and the old one is deleted, so the URL is part of the
+   * key: the new card never draws the old card's signed URL.
+   */
+  cardUrl: string,
+  enabled: boolean,
+) {
+  const client = useFrappClient();
+  return useQuery({
+    queryKey: [
+      "channels",
+      channelId,
+      "messages",
+      messageId,
+      "link-preview-image",
+      cardUrl,
+    ],
+    enabled: enabled && !!channelId && !!messageId,
+    // Inside the API's 3600s signed-URL TTL, as attachments' are.
+    staleTime: 10 * 60_000,
+    queryFn: ({ signal }) =>
+      loadLinkPreviewImage(client, channelId, messageId, signal),
+  });
+}
+
+function createLinkPreviewImageBatcher(client: FrappClient) {
+  return createMessageBatcher<string | null>(async (channelId, messageIds) => {
+    const { data, error } = await client.GET(
+      "/v1/channels/{id}/messages/link-preview-images",
+      {
+        params: {
+          path: { id: channelId },
+          query: { message_ids: messageIds.join(",") },
+        },
+      },
+    );
+    if (error) throw error;
+    return (data ?? {}) as Record<string, string | null>;
+  }, null);
+}
+
+const linkPreviewImageBatchers = new WeakMap<
+  FrappClient,
+  ReturnType<typeof createLinkPreviewImageBatcher>
+>();
+
+/** One message's preview image URL, through the client's batcher. */
+function loadLinkPreviewImage(
+  client: FrappClient,
+  channelId: string,
+  messageId: string,
+  signal: AbortSignal,
+): Promise<string | null> {
+  return linkPreviewImageBatcherFor(client).load(channelId, messageId, signal);
+}
+
+function linkPreviewImageBatcherFor(client: FrappClient) {
+  let batcher = linkPreviewImageBatchers.get(client);
+  if (!batcher) {
+    batcher = createLinkPreviewImageBatcher(client);
+    linkPreviewImageBatchers.set(client, batcher);
   }
   return batcher;
 }

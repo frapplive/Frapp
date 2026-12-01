@@ -1,5 +1,6 @@
 "use client";
 
+import { attendancePersonName } from "@repo/hooks/attendance-people";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { AttendanceEditor } from "@/components/events/attendance-editor";
@@ -31,6 +32,7 @@ import {
   useRoles,
   useUpdateEvent,
   type EventType,
+  useMembers,
 } from "@repo/hooks";
 import {
   attendanceFieldsOf,
@@ -47,6 +49,7 @@ import {
   EVENT_FORM_ROW_LABELS,
   parseCheckInOpens,
   othersInvitedForCreate,
+  peopleForCreate,
   withEveryone,
   describeAttendance,
   emptyAttendanceDraft,
@@ -1124,6 +1127,11 @@ export function EventEditorDialog({
   // role" in the editor, so an unseen id is never saved back without the
   // officer seeing it. A tier's key is `tier:<id>` (Paul, 2026-11-22).
   const tiersQuery = useRoleTiers();
+  const membersForNames = useMembers();
+  const personName = useMemo(
+    () => attendancePersonName(membersForNames.data),
+    [membersForNames.data],
+  );
   const roleName = useMemo(
     () =>
       attendanceNamesFrom(rolesQuery.data, tiersQuery.data, {
@@ -1569,6 +1577,7 @@ export function EventEditorDialog({
             ...(wire.excluded_role_ids.length > 0
               ? { excluded_role_ids: wire.excluded_role_ids }
               : {}),
+            ...peopleForCreate(wire),
             ...(zone.length > 0
               ? {
                   check_in_zone: zone,
@@ -2094,9 +2103,9 @@ export function EventEditorDialog({
               <Popover {...menuProps("attendance")}>
                 <PopoverTrigger asChild>
                   <RowValueButton
-                    aria-label={`Who's coming: ${describeAttendance(attendance, roleName)}`}
+                    aria-label={`Who's coming: ${describeAttendance(attendance, roleName, personName)}`}
                   >
-                    {describeAttendance(attendance, roleName)}
+                    {describeAttendance(attendance, roleName, personName)}
                   </RowValueButton>
                 </PopoverTrigger>
                 <PopoverContent

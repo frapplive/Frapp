@@ -83,6 +83,7 @@ export function FilterMenu({
     ) : null;
 
   const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -116,11 +117,7 @@ export function FilterMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-60">
         {filters.map((filter) => (
-          <FilterSubmenu
-            key={filter.key}
-            filter={filter}
-            close={() => setOpen(false)}
-          />
+          <FilterSubmenu key={filter.key} filter={filter} close={close} />
         ))}
         {on.length > 0 ? (
           <>
@@ -136,13 +133,9 @@ export function FilterMenu({
 }
 
 /**
- * One filter's row and its options. Past `FILTER_SEARCH_THRESHOLD` options
- * (the "any" row not counted) the list gets a type-to-filter field (#3970: a
- * chapter imported from Discord can carry 100+ roles, and scrolling for one
- * is slow). It searches as the phone's `FilterSheet` does, by the shared
- * `searchFilterOptions`: word starts, and the "any" row steps aside while a
- * query is typed. Enter picks the first match; Escape clears a query before
- * it closes.
+ * One filter's row and its options in a submenu: beside the menu, or at
+ * phone widths inside it, under a Back row (#6350, now the shared menu's own
+ * behaviour, `components/ui/menu-drill.tsx`).
  */
 function FilterSubmenu({
   filter,
@@ -152,16 +145,13 @@ function FilterSubmenu({
   close: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const searchable = isFilterSearchable(filter);
-  const typed = hasFilterQuery(query);
-  const shown = searchFilterOptions(filter, query);
   return (
-    <DropdownMenuSub onOpenChange={(open) => !open && setQuery("")}>
+    <DropdownMenuSub
+      label={filter.label}
+      onOpenChange={(open) => !open && setQuery("")}
+    >
       <DropdownMenuSubTrigger className="gap-6">
-        <span className="flex-1">{filter.label}</span>
-        <span className="text-muted-foreground">
-          {filterValueLabel(filter)}
-        </span>
+        <FilterRowLabel filter={filter} />
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent
         className="max-h-80 overflow-y-auto"
@@ -171,49 +161,92 @@ function FilterSubmenu({
           setQuery("");
         }}
       >
-        {searchable ? (
-          <Input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            // The menu's typeahead would take these keys; arrows and Escape
-            // still reach it.
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                const first = shown[0];
-                if (typed && first) {
-                  filter.onChange(first.value);
-                  close();
-                }
-              }
-              if (
-                !["ArrowDown", "ArrowUp", "Escape", "Tab"].includes(event.key)
-              ) {
-                event.stopPropagation();
-              }
-            }}
-            placeholder={`Search ${filter.label.toLowerCase()}`}
-            aria-label={`Search ${filter.label.toLowerCase()}`}
-            className="mb-1 h-control-row"
-          />
-        ) : null}
-        <DropdownMenuRadioGroup
-          value={filter.value}
-          onValueChange={filter.onChange}
-        >
-          {shown.map((option) => (
-            <DropdownMenuRadioItem key={option.value} value={option.value}>
-              {option.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        {searchable && shown.length === 0 ? (
-          <p className="px-2 py-1.5 text-sm text-muted-foreground">
-            No matches
-          </p>
-        ) : null}
+        <FilterOptions
+          filter={filter}
+          query={query}
+          setQuery={setQuery}
+          close={close}
+        />
       </DropdownMenuSubContent>
     </DropdownMenuSub>
+  );
+}
+
+/** A filter's row: its name, and the value it holds. */
+function FilterRowLabel({ filter }: { filter: FilterRow }) {
+  return (
+    <>
+      <span className="flex-1">{filter.label}</span>
+      <span className="text-muted-foreground">{filterValueLabel(filter)}</span>
+    </>
+  );
+}
+
+/**
+ * One filter's options, in its submenu or in place. Past
+ * `FILTER_SEARCH_THRESHOLD` options (the "any" row not counted) the list gets
+ * a type-to-filter field (#3970: a chapter imported from Discord can carry
+ * 100+ roles, and scrolling for one is slow). It searches as the phone's
+ * `FilterSheet` does, by the shared `searchFilterOptions`: word starts, and
+ * the "any" row steps aside while a query is typed. Enter picks the first
+ * match; Escape clears a query before it closes.
+ */
+function FilterOptions({
+  filter,
+  query,
+  setQuery,
+  close,
+}: {
+  filter: FilterRow;
+  query: string;
+  setQuery: (query: string) => void;
+  close: () => void;
+}) {
+  const searchable = isFilterSearchable(filter);
+  const typed = hasFilterQuery(query);
+  const shown = searchFilterOptions(filter, query);
+  return (
+    <>
+      {searchable ? (
+        <Input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          // The menu's typeahead would take these keys; arrows and Escape
+          // still reach it.
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              const first = shown[0];
+              if (typed && first) {
+                filter.onChange(first.value);
+                close();
+              }
+            }
+            if (
+              !["ArrowDown", "ArrowUp", "Escape", "Tab"].includes(event.key)
+            ) {
+              event.stopPropagation();
+            }
+          }}
+          placeholder={`Search ${filter.label.toLowerCase()}`}
+          aria-label={`Search ${filter.label.toLowerCase()}`}
+          className="mb-1 h-control-row"
+        />
+      ) : null}
+      <DropdownMenuRadioGroup
+        value={filter.value}
+        onValueChange={filter.onChange}
+      >
+        {shown.map((option) => (
+          <DropdownMenuRadioItem key={option.value} value={option.value}>
+            {option.label}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+      {searchable && shown.length === 0 ? (
+        <p className="px-2 py-1.5 text-sm text-muted-foreground">No matches</p>
+      ) : null}
+    </>
   );
 }
 

@@ -75,6 +75,7 @@ describe("selectMemberDetail", () => {
       phone: null,
       birthday: null,
       graduationYear: 2027,
+      major: null,
       bio: "Loves a good algorithm.",
       meta: "Acme Inc. · Chicago · '27",
       joinedLabel: "August 21, 2026",
@@ -90,6 +91,8 @@ describe("selectMemberDetail", () => {
       canTimeOut: false,
       chatTimeoutUntil: null,
       chatTimeoutReason: null,
+      canMute: false,
+      chatMutes: [],
     });
   });
 
@@ -128,6 +131,26 @@ describe("selectMemberDetail", () => {
       canTimeOut: true,
       chatTimeoutUntil: "2026-11-25T23:40:00.000Z",
       chatTimeoutReason: "spamming",
+    });
+  });
+
+  it("carries the API's viewer_can_mute and the member's mutes (#6334)", () => {
+    const detail = selectMemberDetail(
+      profile({
+        viewer_can_mute: true,
+        chat_mutes: [
+          { channel_id: "ch-1", reason: "spamming" },
+          { channel_id: null, reason: null },
+          { channel_id: 7 },
+        ],
+      }),
+    );
+    expect(detail).toMatchObject({
+      canMute: true,
+      chatMutes: [
+        { channel_id: "ch-1", reason: "spamming" },
+        { channel_id: null, reason: null },
+      ],
     });
   });
 

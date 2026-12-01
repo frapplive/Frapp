@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EVENT_TYPES_MAX } from '@repo/validation';
+import { EVENT_TYPES_MAX, eventTypeHueOrNull } from '@repo/validation';
 import { EVENT_TYPE_REPOSITORY } from '#domain/repositories/event-type.repository.interface';
 import type { IEventTypeRepository } from '#domain/repositories/event-type.repository.interface';
 import type { EventType } from '#domain/entities/event-type.entity';
@@ -32,7 +32,12 @@ export class EventTypeService {
   /** Adds a type at the end of the chapter's list. */
   async create(
     chapterId: string,
-    input: { name: string; point_value?: number; is_mandatory?: boolean },
+    input: {
+      name: string;
+      point_value?: number;
+      is_mandatory?: boolean;
+      color?: string | null;
+    },
   ): Promise<EventType> {
     const existing = await this.eventTypeRepo.findByChapter(chapterId);
     if (existing.length >= EVENT_TYPES_MAX) {
@@ -46,6 +51,7 @@ export class EventTypeService {
       name: input.name.trim(),
       point_value: input.point_value ?? 0,
       is_mandatory: input.is_mandatory ?? false,
+      color: eventTypeHueOrNull(input.color),
       position: last + 1,
     });
     if (!created) throw this.nameTaken(input.name);
@@ -55,17 +61,26 @@ export class EventTypeService {
   async update(
     id: string,
     chapterId: string,
-    input: { name?: string; point_value?: number; is_mandatory?: boolean },
+    input: {
+      name?: string;
+      point_value?: number;
+      is_mandatory?: boolean;
+      color?: string | null;
+    },
   ): Promise<EventType> {
-    // Rebuilt key by key, so only the three editable columns can reach the
+    // Rebuilt key by key, so only the four editable columns can reach the
     // write whatever the DTO instance carries.
     const patch: Partial<
-      Pick<EventType, 'name' | 'point_value' | 'is_mandatory'>
+      Pick<EventType, 'name' | 'point_value' | 'is_mandatory' | 'color'>
     > = {};
     if (input.name !== undefined) patch.name = input.name.trim();
     if (input.point_value !== undefined) patch.point_value = input.point_value;
     if (input.is_mandatory !== undefined) {
       patch.is_mandatory = input.is_mandatory;
+    }
+    // Null clears a picked hue, so the type takes its derived one again.
+    if (input.color !== undefined) {
+      patch.color = eventTypeHueOrNull(input.color);
     }
     if (Object.keys(patch).length === 0) {
       const found = await this.eventTypeRepo.findById(id, chapterId);

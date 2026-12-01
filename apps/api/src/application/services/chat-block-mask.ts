@@ -149,6 +149,8 @@ function maskMessage(message: ChatMessage): MaskedChatMessage {
     // in front of the blocker, whoever wrote the original, so it goes with
     // the rest of what they posted.
     forwarded_from: null,
+    // So is a link preview card (#4806): the page they linked.
+    link_preview: null,
     created_at: message.created_at,
     sender_blocked: true,
   };
@@ -282,6 +284,8 @@ export function redactDeletedMessage<T extends ChatMessage>(message: T): T {
     metadata: tombstoneMetadata(message),
     // A deleted forward keeps nothing of the copy it carried (#4864).
     forwarded_from: null,
+    // Nor of the page it linked (#4806); a trigger clears it too.
+    link_preview: null,
   };
 }
 

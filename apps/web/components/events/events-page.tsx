@@ -12,6 +12,7 @@ import {
 } from "react";
 import { OpenLinkedEvent } from "./open-linked-event";
 import { CalendarSubscribeMenu } from "./calendar-subscribe-menu";
+import { EventNowPill } from "./now-card";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { RolesGlyph } from "@/components/events/chapter-ops-glyphs";
 import {
@@ -34,6 +35,7 @@ import {
 import { addDays } from "@repo/hooks/calendar-time-grid";
 import { consecutiveDays, startOfDay } from "@repo/hooks/calendar-time-grid";
 import { calendarKindOf } from "@repo/hooks/calendar-tasks";
+import { useEventHue } from "@repo/hooks/use-event-types";
 import { memberLabel } from "@repo/hooks/display-names";
 import {
   AGENDA_ROW_CLASS,
@@ -50,11 +52,7 @@ import {
   calendarEventFacts,
   EventsTimeGrid,
 } from "@/components/events/events-time-grid";
-import {
-  EVENT_HUE,
-  eventIdOf,
-  eventKindStyle,
-} from "@/components/events/event-kind";
+import { eventIdOf, eventKindStyle } from "@/components/events/event-kind";
 // A subpath, like `error-copy`: pure functions a test's `@repo/hooks` mock
 // must not swallow.
 import {
@@ -135,6 +133,8 @@ import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
 import {
   allDayCheckInWords,
   formatDayHeading,
+  eventRunsIntoToday,
+  formatContinuingRowTime,
   formatEventRowTime,
   formatRelativeDayTime,
   localIsoDate,
@@ -487,6 +487,9 @@ function AddressedEventsPage() {
   const todayStart = startOfDay(new Date(nowTick));
   const todayKey = localIsoDate(todayStart);
   const anchor = (anchorKey ? dateOfKey(anchorKey) : null) ?? todayStart;
+  // A timed event that started before today and is still on is listed under
+  // Today too, where its check-in is (#5879), while the agenda starts today.
+  const carriesToToday = anchorKey === null || anchorKey === todayKey;
   const calendarBirthdays = useCalendarBirthdays(anchor);
   // The colour key's kinds switched off, remembered per user on this
   // browser (#5560); `null` until read or never set, which hides Tasks
@@ -524,6 +527,7 @@ function AddressedEventsPage() {
   }, [rosterQuery.data, userId]);
 
   const requiredOf = useRequiredOfViewer();
+  const eventHue = useEventHue();
 
   // Search text, attendance policy, cadence. Time (upcoming/past/all) is
   // not here: the navigator's dots and the hour grid show every day's
@@ -621,7 +625,12 @@ function AddressedEventsPage() {
       // hidden under "past": it may still be ahead, and hiding it everywhere
       // would lose the row rather than mis-sort it.
       if (start === null) return timeFilter === "upcoming";
-      if (timeFilter === "upcoming") return start >= anchorMs;
+      if (timeFilter === "upcoming") {
+        return (
+          start >= anchorMs ||
+          (carriesToToday && eventRunsIntoToday(event, new Date(now)))
+        );
+      }
       return start < Math.min(now, dayAfterAnchorMs);
     });
     const direction = timeFilter === "past" ? -1 : 1;
@@ -632,7 +641,14 @@ function AddressedEventsPage() {
       if (bStart === null) return -1;
       return (aStart - bStart) * direction;
     });
-  }, [calendarEvents, timeFilter, nowTick, anchorMs, dayAfterAnchorMs]);
+  }, [
+    calendarEvents,
+    timeFilter,
+    nowTick,
+    anchorMs,
+    dayAfterAnchorMs,
+    carriesToToday,
+  ]);
 
   // One row per repeating series, its next meeting (#3707); meetings that
   // already happened stay rows of their own.
@@ -649,13 +665,15 @@ function AddressedEventsPage() {
         startOf: (event: EventRow) => event.start_time,
         daysOf: datedEventDays,
         keyOf: eventIdOf,
+        carryToAnchor: carriesToToday
+          ? (event: EventRow) => eventRunsIntoToday(event, new Date(nowTick))
+          : undefined,
         anchor,
         direction: timeFilter === "past" ? -1 : 1,
         spanDays,
         // Today always heads Upcoming and All; under Past, a picked day does.
         forceAnchor: timeFilter !== "past" || anchorKey !== null,
         eventsBeforeAnchor: timeFilter === "all",
-        overdueBefore: timeFilter === "upcoming" ? todayKey : undefined,
         hidden: hiddenKinds,
       }),
     // `anchor` is derived from `anchorKey` and today, both listed.
@@ -665,6 +683,7 @@ function AddressedEventsPage() {
       agendaItems,
       anchorKey,
       todayKey,
+      nowTick,
       timeFilter,
       spanDays,
       hiddenKinds,
@@ -691,8 +710,13 @@ function AddressedEventsPage() {
         agendaItems,
         hiddenKinds,
         datedEventDays,
+        {
+          todayKey,
+          carries: (event: EventRow) =>
+            eventRunsIntoToday(event, new Date(nowTick)),
+        },
       ),
-    [calendarEvents, agendaItems, hiddenKinds],
+    [calendarEvents, agendaItems, hiddenKinds, todayKey, nowTick],
   );
 
   /*
@@ -1162,7 +1186,7 @@ function AddressedEventsPage() {
     setDetailSheetOpen(true);
   }
 
-  function renderEventRow(entry: Entry): ReactNode {
+  function renderEventRow(entry: Entry, continuing = false): ReactNode {
     const { event, series } = entry;
     const eventId = eventIdOf(event);
     const eventName = String(event.name ?? "Untitled event");
@@ -1182,7 +1206,11 @@ function AddressedEventsPage() {
     // its days ("All day · December 1 – December 4"), never its midnights (#6098).
     const shape = eventTimingFieldsOf(event);
     const takesAttendance = eventTakesAttendance(shape);
-    const time = formatEventRowTime(event, nowDate);
+    // Carried onto Today from the day it started (#5879): since when, and
+    // until when.
+    const time =
+      (continuing ? formatContinuingRowTime(event, nowDate) : null) ??
+      formatEventRowTime(event, nowDate);
     // Said on the row while it lasts, as the phone's row says it, so a member
     // walking in sees where to check in without opening the event. Never on
     // an event that takes no attendance.
@@ -1209,13 +1237,15 @@ function AddressedEventsPage() {
     ]
       .filter(Boolean)
       .join(" · ");
-    const hue = EVENT_HUE;
+    const hue = eventHue(
+      typeof event.event_type_id === "string" ? event.event_type_id : null,
+    );
     return (
       <li
         key={`event:${eventId}`}
         // The wash and a required event's edge span the whole row, its
         // selection slot inside the box.
-        style={isSelected ? undefined : eventKindStyle(isRequired)}
+        style={isSelected ? undefined : eventKindStyle(isRequired, hue)}
         className={cn(
           "flex items-center gap-1 rounded-md border border-transparent transition-[filter] hover:brightness-125",
           // Fill means state, never striping.
@@ -1225,8 +1255,9 @@ function AddressedEventsPage() {
         {/*
           The row is the control: it opens the event's details. Its accessible
           name is its own text, so it always says exactly what the row shows.
-          Its kind is its colour: a sky bar and wash, as the navigator's dot
-          and the colour key draw events.
+          Its colour is its event type's: a bar and wash in the type's hue,
+          sky with no type (#5311). The navigator's dot and the colour key
+          name the Events kind in sky; they don't repeat each type.
         */}
         <button
           type="button"
@@ -1261,6 +1292,15 @@ function AddressedEventsPage() {
                   Required
                 </span>
               ) : null}
+              {/* On right now (#5781): the sheet's "Now · until 10:25 PM"
+                  pill, so the Calendar says what's on as Chat and Activity
+                  do (#5777). */}
+              <EventNowPill
+                event={event}
+                now={nowTick}
+                liveOnly
+                className="shrink-0 self-center"
+              />
               {shape.is_tentative ? (
                 // A status beside the name, not an alarm (#6098).
                 <Badge variant="outline" className="shrink-0">
@@ -1319,7 +1359,9 @@ function AddressedEventsPage() {
   }
 
   function renderAgendaRow(row: AgendaRow<EventRow>): ReactNode {
-    if (row.kind === "events") return renderEventRow(row.entry);
+    if (row.kind === "events") {
+      return renderEventRow(row.entry, row.continuing);
+    }
     return (
       <li key={row.key} className="flex items-center gap-1">
         <div className="min-w-0 flex-1">
@@ -1555,7 +1597,9 @@ function AddressedEventsPage() {
                 events={hiddenKinds.has("events") ? [] : calendarEvents}
                 tasksByDay={gridItemsByDay}
                 nameOf={nameOf}
-                factsOf={(event) => calendarEventFacts(event, requiredOf)}
+                factsOf={(event) =>
+                  calendarEventFacts(event, requiredOf, eventHue)
+                }
                 onSelectEvent={(event) => openDetails(event)}
                 // A column's heading opens that day alone, whose hours are
                 // the keyboard's way to make an event at one.
@@ -1688,26 +1732,6 @@ function AddressedEventsPage() {
               {agenda.blocks.map((block) =>
                 block.type === "day" ? (
                   renderDay(block.day)
-                ) : block.type === "overdue" ? (
-                  <div
-                    key="overdue"
-                    id="events-day-overdue"
-                    role="group"
-                    aria-labelledby="events-day-overdue-label"
-                  >
-                    <h3
-                      id="events-day-overdue-label"
-                      className="px-2 pb-1 pt-3 text-caption font-semibold text-destructive-text"
-                    >
-                      Overdue
-                    </h3>
-                    <ul
-                      role="list"
-                      className={cn(denseListClassName, "space-y-1")}
-                    >
-                      {block.rows.map(renderAgendaRow)}
-                    </ul>
-                  </div>
                 ) : (
                   <p
                     key="quiet-week"

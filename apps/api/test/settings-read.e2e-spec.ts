@@ -116,6 +116,7 @@ describe('GET /v1/settings — a member with no settings row (#2885)', () => {
       custom_status: null,
       custom_status_expires_at: null,
       read_receipts: true,
+      autoplay_gifs: true,
     });
   });
 
@@ -142,6 +143,7 @@ describe('GET /v1/settings — a member with no settings row (#2885)', () => {
       custom_status: null,
       custom_status_expires_at: null,
       read_receipts: true,
+      autoplay_gifs: true,
     });
   });
 

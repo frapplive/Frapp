@@ -8,7 +8,6 @@ import {
   useEvents,
   useHiddenUnsetFeatures,
   useInvoices,
-  useLeaderboard,
   useListChapters,
   useMyPermissions,
   useMyProfileStats,
@@ -22,6 +21,7 @@ import {
   can,
   isBetaOffModule,
   isModuleEnabled,
+  PHOTOS_COPY,
   SECTION_NAMES,
 } from "@repo/validation";
 import { ScreenShell } from "@/components/screen-shell";
@@ -34,6 +34,7 @@ import {
   DuesGlyph,
   HostCheckInGlyph,
   InviteGlyph,
+  PhotosGlyph,
   RecruitmentGlyph,
   SettingsGlyph,
 } from "@/components/more/more-glyphs";
@@ -46,8 +47,6 @@ import {
 } from "@/components/profile/edit-profile-sheet";
 import { ErrorState } from "@/components/state-block";
 import { StandingCards } from "@/components/activity/standing-cards";
-import { PointsSummaryLine } from "@/components/tasks/points-summary-line";
-import { selectHouseRank } from "@/lib/tasks/points-card";
 import {
   PointsLabel,
   ProfileDetails,
@@ -70,7 +69,6 @@ import {
   selectInvoiceRows,
   selectNextDueInvoice,
 } from "@/lib/dues/invoices";
-import {} from "@/lib/study/format";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
@@ -200,6 +198,8 @@ function YouScreen() {
   const canHost = can("events:update", permissions);
   // Every invite route checks `members:invite`; by default the President's.
   const canInvite = can("members:invite", permissions);
+  // `/v1/albums` reads under `members:view`, as web's Photos row is gated.
+  const canSeePhotos = can("members:view", permissions);
   // The chapter's side of settings (#4074), for whoever has a page there.
 
   // The setup gate needs to tell "still loading" from "holds nothing", which
@@ -263,20 +263,6 @@ function YouScreen() {
     stats.visible &&
     (stats.pointsFailed || (stats.points !== null && stats.points !== 0));
 
-  // The house rank, "#3 of 42 in the house" (#5948): the Tasks screen's
-  // points line until it folded into Activity. Under the profile's head,
-  // over the standing it belongs with; the semester's points are already on
-  // This semester's gauge and the all-time balance at the top right, so the
-  // line says only the rank. Read only where the gauges are.
-  const semesterOn = pointsOn && stats.visible && stats.hasChapter;
-  const semesterBoard = useLeaderboard("semester", undefined, {
-    enabled: semesterOn,
-  });
-  const houseRank = useMemo(
-    () => selectHouseRank(semesterBoard.data, viewerUserId),
-    [semesterBoard.data, viewerUserId],
-  );
-
   const duesDue = useMemo(() => {
     if (!invoicesQuery.data || !viewerUserId) return null;
     const next = selectNextDueInvoice(
@@ -299,10 +285,6 @@ function YouScreen() {
       }
     >
       <YouHead you={you} />
-
-      {semesterOn ? (
-        <PointsSummaryLine summary={null} rank={houseRank} />
-      ) : null}
 
       {/* Last week and This semester (#5779): only with a chapter, whose
           reads they are. Each gauge is the door to what is behind its number
@@ -364,6 +346,17 @@ function YouScreen() {
             leading={tile(RecruitmentGlyph, "recruitment")}
             accessibilityHint="Opens the chapter's prospects."
             onPress={() => router.push("/rush")}
+          />
+        ) : null}
+        {/* The chapter's photo albums (#6263), as web's sidebar lists
+            Photos: for a role that may read them (`members:view`, what
+            `/v1/albums` checks), every member by default. */}
+        {canSeePhotos ? (
+          <ListRow
+            label={PHOTOS_COPY.title}
+            leading={tile(PhotosGlyph, "photos")}
+            accessibilityHint="Opens the chapter's photo albums."
+            onPress={() => router.push("/photos")}
           />
         ) : null}
       </ListSection>

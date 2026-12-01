@@ -91,7 +91,16 @@ describe("mentionRoleHint", () => {
 
   it("names a tier and a group by kind, and reads no kind as a role", () => {
     expect(mentionRoleHint("Exec board", "tier")).toBe("Tier");
-    expect(mentionRoleHint("Third floor", "group")).toBe("Group");
+    // Never "Group" (#6317): what kind of group it is, or a word covering
+    // all three from an API that sends no kind.
+    expect(mentionRoleHint("Alpha", "group", "pledge_class")).toBe(
+      "Pledge class",
+    );
+    expect(mentionRoleHint("Seniors", "group", "class_year")).toBe(
+      "Class year",
+    );
+    expect(mentionRoleHint("Economics", "group", "major")).toBe("Major");
+    expect(mentionRoleHint("Alpha", "group")).toBe("Class or major");
     expect(mentionRoleHint("Officers", "role")).toBe("Role");
     expect(mentionRoleHint("Officers", undefined)).toBe("Role");
     expect(mentionRoleHint("everyone", "tier")).toBe(

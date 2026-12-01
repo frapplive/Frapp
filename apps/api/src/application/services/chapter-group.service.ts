@@ -1,38 +1,44 @@
 import {
-  BadRequestException,
-  ConflictException,
   ForbiddenException,
+  GoneException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  foldMentionName,
-  GROUP_MEMBERS_MAX,
-  GROUPS_MAX,
-  reservedMentionName,
-} from '@repo/validation';
 import { CHAPTER_GROUP_REPOSITORY } from '#domain/repositories/chapter-group.repository.interface';
-import type { IChapterGroupRepository } from '#domain/repositories/chapter-group.repository.interface';
-import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
-import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
-import { ROLE_TIER_REPOSITORY } from '#domain/repositories/role-tier.repository.interface';
-import type { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
+import type {
+  ChapterGroupChanges,
+  IChapterGroupRepository,
+} from '#domain/repositories/chapter-group.repository.interface';
 import type {
   ChapterGroup,
   ChapterGroupMembership,
 } from '#domain/entities/chapter-group.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { ChapterAuditLogService } from './chapter-audit-log.service';
-import { RbacService } from './rbac.service';
+import {
+  ChapterAuditLogService,
+  type AuditDiff,
+} from './chapter-audit-log.service';
+import type { RbacService } from './rbac.service';
+
+/** What an older app hears when it tries to make or change a group. */
+export const GROUPS_GONE =
+  'Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app.';
 
 /**
- * The channel rule for a group's members, one copy for every write that
- * changes who is in a group: when a channel or category list names any of
- * `groupIds`, the change needs `channels:manage` (see
- * {@link ChapterGroupService}). `PledgeClassService` keeps it for a class's
- * group, which follows its members' class; `refusal` names which kind of set
- * it is.
+ * What an officer hears when the pledge class, class year or major they are
+ * changing was deleted meanwhile (a class removed, a year or major nobody
+ * holds any more): plain words, not {@link GROUPS_GONE}, since their app is
+ * up to date.
+ */
+export const GROUP_NOT_FOUND =
+  'That pledge class, class year or major no longer exists.';
+
+/**
+ * The channel rule for a pledge class's members: when a channel or category
+ * list names the class's group (any of `groupIds`), changing who is in the
+ * class needs `channels:manage`, since it changes who can see the channel.
+ * `PledgeClassService` keeps it; `refusal` names which kind of set it is.
  */
 export async function assertMayChangeGroupAccess(
   groupRepo: Pick<IChapterGroupRepository, 'isNamedOnChannelList'>,
@@ -55,128 +61,42 @@ export async function assertMayChangeGroupAccess(
   if (!may) throw new ForbiddenException(refusal);
 }
 
-/** `target_type` of a group's audit rows. */
-const AUDIT_TARGET_TYPE = 'chapter_group';
-
 /** A group with who is in it now. */
 export type ChapterGroupView = ChapterGroup & { member_ids: string[] };
 
 /**
- * A chapter's groups (#4076): named sets of members with no permissions,
- * which can be `@`-mentioned and named in a channel's who-can-see and
- * who-can-post lists.
+ * The groups Frapp keeps from member details (#4076, #5778): one per
+ * pledge class, graduation year and major, which the database keeps in step
+ * with the members (`20261113040007_chapter_groups.sql`,
+ * `20261121173330_major_groups.sql`). Reading needs `members:view` (the
+ * controller).
  *
- * Reads need `members:view` and writes `groups:manage` (the controller).
- * There is no rank rule here, unlike roles and tiers: a group grants no
- * permission, so putting someone in one can't lift what they can do. What it
- * can do is let them see a channel listing it, so once a channel or category
- * list names a group, changing its members or deleting it also needs
- * `channels:manage` ({@link ChapterGroupService.assertMayChangeAccess}). A
- * class year or a major can't go on a list at all (members set their own).
- *
- * Only a manual group's name and members are written here. An automatic
- * group (a pledge class's, a graduation year's, a major's) follows the
- * members' data, which the database keeps (`20261113040007_chapter_groups.sql`,
- * `20261121173330_major_groups.sql`); its color
- * and ping switch are the chapter's.
- *
- * Every change writes a `chapter_audit_log` row mirrored to `#chapter-audit`,
- * as a role change does.
+ * Manual groups are gone (Paul, 2026-11-30, #6290): a role with no
+ * permissions does the same job. `20261130024358_remove_manual_groups.sql`
+ * deleted them, and `20261130163446_remove_manual_group_schema.sql` dropped
+ * the kind.
  */
 @Injectable()
 export class ChapterGroupService {
   constructor(
     @Inject(CHAPTER_GROUP_REPOSITORY)
     private readonly groupRepo: IChapterGroupRepository,
-    @Inject(ROLE_REPOSITORY) private readonly roleRepo: IRoleRepository,
-    @Inject(ROLE_TIER_REPOSITORY)
-    private readonly tierRepo: IRoleTierRepository,
     private readonly audit: ChapterAuditLogService,
-    private readonly rbac: RbacService,
   ) {}
 
   /**
-   * Every group with its members: manual ones first, in the order they were
-   * made, then pledge classes, class years and majors. An automatic group
-   * nobody is in is left out (a class with no members yet, a year everyone
-   * left, a major nobody has any more).
-   */
-  async list(chapterId: string): Promise<ChapterGroupView[]> {
-    const [groups, memberships] = await Promise.all([
-      this.groupRepo.findByChapter(chapterId),
-      this.groupRepo.findMemberships(chapterId),
-    ]);
-    return withMembers(groups, memberships).filter(
-      (group) => group.kind === 'manual' || group.member_ids.length > 0,
-    );
-  }
-
-  async create(
-    chapterId: string,
-    actorUserId: string,
-    data: {
-      name: string;
-      color?: string | null;
-      mentionable?: boolean;
-      member_ids?: string[];
-    },
-  ): Promise<ChapterGroupView> {
-    const name = data.name.trim();
-    const groups = await this.groupRepo.findByChapter(chapterId);
-    if (groups.filter((g) => g.kind === 'manual').length >= GROUPS_MAX) {
-      throw new BadRequestException(
-        `A chapter can have at most ${GROUPS_MAX} groups`,
-      );
-    }
-    await this.assertNameFree(chapterId, name, groups, null);
-
-    const group = await this.groupRepo.create({
-      chapter_id: chapterId,
-      name,
-      color: data.color ?? null,
-      mentionable: data.mentionable ?? true,
-    });
-    if (!group) throw new ConflictException(NAME_TAKEN);
-
-    let memberIds: string[] = [];
-    if (data.member_ids?.length) {
-      const set = await this.groupRepo.setMembers(
-        group.id,
-        chapterId,
-        data.member_ids,
-      );
-      if (set === 'member_not_found') {
-        // The group stands without them: say so rather than leave a group
-        // the officer didn't mean to make empty.
-        await this.groupRepo.delete(group.id, chapterId);
-        throw new BadRequestException(NOT_A_MEMBER);
-      }
-      if (set === 'group_not_found') throw new NotFoundException(NOT_FOUND);
-      memberIds = set;
-    }
-
-    await this.audit.record({
-      chapterId,
-      actorUserId,
-      action: 'chapter_group_created',
-      targetType: AUDIT_TARGET_TYPE,
-      targetId: group.id,
-      diff: {
-        group: {
-          from: null,
-          to: { name: group.name, color: group.color },
-        },
-        ...(memberIds.length > 0
-          ? { members: { from: [], to: memberIds } }
-          : {}),
-      },
-    });
-    return { ...group, member_ids: memberIds };
-  }
-
-  /**
-   * Rename, recolor or switch pinging. Only a manual group may be renamed; an
-   * automatic one's name is its class's, year's or major's.
+   * Change a pledge class's, class year's or major's color or ping switch
+   * (#6317): the two things that were ever the chapter's to change on one,
+   * which lost their screen with the Groups tab (#6290). A name change
+   * answers 410 Gone as the other group writes do, so a phone build in a
+   * store hears what to do instead; the same name sent back unchanged is not
+   * a change. An id that is no such group in this chapter (a pledge class
+   * deleted mid-flip) answers 404 with plain words.
+   *
+   * Audited as `chapter_group_mention_updated` when the ping switch moved,
+   * else `chapter_group_color_updated`, with the group's name and kind
+   * (`group_name`, `group_kind`) so Logs names it, as roles record
+   * `role_name` (#5817).
    */
   async update(
     id: string,
@@ -184,28 +104,12 @@ export class ChapterGroupService {
     actorUserId: string,
     data: { name?: string; color?: string | null; mentionable?: boolean },
   ): Promise<ChapterGroupView> {
-    const groups = await this.groupRepo.findByChapter(chapterId);
-    const group = groups.find((candidate) => candidate.id === id);
-    if (!group) throw new NotFoundException(NOT_FOUND);
-
-    const changes: {
-      name?: string;
-      color?: string | null;
-      mentionable?: boolean;
-    } = {};
-    if (data.name !== undefined) {
-      const name = data.name.trim();
-      if (group.kind !== 'manual') {
-        if (name !== group.name) {
-          throw new BadRequestException(
-            "This group's name follows its pledge class, graduation year or major",
-          );
-        }
-      } else if (name !== group.name) {
-        await this.assertNameFree(chapterId, name, groups, group.id);
-        changes.name = name;
-      }
+    const group = await this.groupRepo.findById(id, chapterId);
+    if (!group) throw new NotFoundException(GROUP_NOT_FOUND);
+    if (data.name !== undefined && data.name.trim() !== group.name) {
+      throw new GoneException(GROUPS_GONE);
     }
+    const changes: ChapterGroupChanges = {};
     if (data.color !== undefined && data.color !== group.color) {
       changes.color = data.color;
     }
@@ -219,231 +123,47 @@ export class ChapterGroupService {
     let updated = group;
     if (Object.keys(changes).length > 0) {
       const saved = await this.groupRepo.update(id, chapterId, changes);
-      if (saved === null) throw new ConflictException(NAME_TAKEN);
-      if (saved === undefined) throw new NotFoundException(NOT_FOUND);
+      if (!saved) throw new NotFoundException(GROUP_NOT_FOUND);
       updated = saved;
+      const diff: AuditDiff = {};
+      for (const field of Object.keys(
+        changes,
+      ) as (keyof ChapterGroupChanges)[]) {
+        diff[field] = { from: group[field], to: updated[field] };
+      }
       await this.audit.record({
         chapterId,
         actorUserId,
-        action: 'chapter_group_updated',
-        targetType: AUDIT_TARGET_TYPE,
+        action:
+          changes.mentionable !== undefined
+            ? 'chapter_group_mention_updated'
+            : 'chapter_group_color_updated',
+        targetType: 'chapter_group',
         targetId: id,
-        diff: Object.fromEntries(
-          Object.keys(changes).map((field) => [
-            field,
-            {
-              from: group[field as keyof typeof changes],
-              to: updated[field as keyof typeof changes],
-            },
-          ]),
-        ),
+        diff: { ...diff, group_name: updated.name, group_kind: updated.kind },
       });
     }
-    return { ...updated, member_ids: await this.memberIdsOf(chapterId, id) };
-  }
-
-  /** A manual group's whole member list, replaced all or none. */
-  async setMembers(
-    id: string,
-    chapterId: string,
-    actorUserId: string,
-    memberIds: string[],
-  ): Promise<ChapterGroupView> {
-    const group = await this.manualGroup(id, chapterId);
-    await this.assertMayChangeAccess(chapterId, actorUserId, id);
-
-    const before = await this.memberIdsOf(chapterId, id);
-    const after = await this.groupRepo.setMembers(id, chapterId, memberIds);
-    if (after === 'group_not_found') throw new NotFoundException(NOT_FOUND);
-    if (after === 'member_not_found') {
-      throw new BadRequestException(NOT_A_MEMBER);
-    }
-
-    const added = after.filter((userId) => !before.includes(userId));
-    const removed = before.filter((userId) => !after.includes(userId));
-    if (added.length > 0 || removed.length > 0) {
-      await this.recordMembers(chapterId, actorUserId, id, before, after);
-    }
-    return { ...group, member_ids: after };
+    return {
+      ...updated,
+      member_ids: await this.groupRepo.findMemberIds(chapterId, id),
+    };
   }
 
   /**
-   * Put one member in a manual group, or take them out, from their profile
-   * (Paul, 2026-11-19: groups set where the person is, not only from the
-   * group's editor). The same gates as a whole-list save: `groups:manage`
-   * (the controller), and `channels:manage` too when a channel list names
-   * the group. A change that changes nothing (already in, already out) is
-   * no write and no audit row. Answers the group with who is in it after.
+   * Pledge classes, class years and majors with their members. A group
+   * nobody is in is left out (a class with no members yet, a year everyone
+   * left, a major nobody has any more).
    */
-  async addMember(
-    id: string,
-    chapterId: string,
-    actorUserId: string,
-    userId: string,
-  ): Promise<ChapterGroupView> {
-    const group = await this.manualGroup(id, chapterId);
-    await this.assertMayChangeAccess(chapterId, actorUserId, id);
-    const before = await this.memberIdsOf(chapterId, id);
-    if (!before.includes(userId) && before.length >= GROUP_MEMBERS_MAX) {
-      throw new BadRequestException(GROUP_FULL);
-    }
-    const result = await this.groupRepo.addMember(id, chapterId, userId);
-    if (result === 'group_not_found') throw new NotFoundException(NOT_FOUND);
-    if (result === 'member_not_found') {
-      throw new BadRequestException(NOT_A_MEMBER);
-    }
-    // One row in or out, so the list after is the one before with it: no
-    // second read of a list that can hold thousands.
-    if (result !== 'added') return { ...group, member_ids: before };
-    const after = [...before, userId];
-    await this.recordMembers(chapterId, actorUserId, id, before, after);
-    return { ...group, member_ids: after };
-  }
-
-  /** See {@link ChapterGroupService.addMember}. */
-  async removeMember(
-    id: string,
-    chapterId: string,
-    actorUserId: string,
-    userId: string,
-  ): Promise<ChapterGroupView> {
-    const group = await this.manualGroup(id, chapterId);
-    await this.assertMayChangeAccess(chapterId, actorUserId, id);
-    const before = await this.memberIdsOf(chapterId, id);
-    const removed = await this.groupRepo.removeMember(id, chapterId, userId);
-    if (!removed) return { ...group, member_ids: before };
-    const after = before.filter((memberId) => memberId !== userId);
-    await this.recordMembers(chapterId, actorUserId, id, before, after);
-    return { ...group, member_ids: after };
-  }
-
-  private async manualGroup(id: string, chapterId: string) {
-    const group = await this.groupRepo.findById(id, chapterId);
-    if (!group) throw new NotFoundException(NOT_FOUND);
-    if (group.kind !== 'manual') throw new BadRequestException(AUTOMATIC);
-    return group;
-  }
-
-  /** The same audit row a whole-list save writes, so the feed reads alike. */
-  private recordMembers(
-    chapterId: string,
-    actorUserId: string,
-    groupId: string,
-    before: string[],
-    after: string[],
-  ) {
-    return this.audit.record({
-      chapterId,
-      actorUserId,
-      action: 'chapter_group_members_set',
-      targetType: AUDIT_TARGET_TYPE,
-      targetId: groupId,
-      diff: { members: { from: before, to: after } },
-    });
-  }
-
-  /**
-   * Delete a manual group. Every channel list naming it loses the entry (a
-   * trigger), so a channel only it could see falls to the chapter's top tier
-   * (migration `20261120051720`) until an officer
-   * picks again, as when a role is deleted.
-   */
-  async remove(id: string, chapterId: string, actorUserId: string) {
-    const group = await this.groupRepo.findById(id, chapterId);
-    if (!group) throw new NotFoundException(NOT_FOUND);
-    if (group.kind !== 'manual') throw new BadRequestException(AUTOMATIC);
-    await this.assertMayChangeAccess(chapterId, actorUserId, id);
-    await this.groupRepo.delete(id, chapterId);
-    await this.audit.record({
-      chapterId,
-      actorUserId,
-      action: 'chapter_group_deleted',
-      targetType: AUDIT_TARGET_TYPE,
-      targetId: id,
-      diff: { group: { from: { name: group.name }, to: null } },
-    });
-  }
-
-  private async memberIdsOf(chapterId: string, groupId: string) {
-    return [...(await this.groupRepo.findMemberIds(chapterId, groupId))].sort();
-  }
-
-  /**
-   * A group a channel or category list names decides who reads and posts
-   * there, so changing who is in it, or deleting it, is a change to that
-   * channel's access: it needs `channels:manage`, as editing the list itself
-   * does. Without this a `groups:manage` holder (a house manager) could add
-   * themselves to "Exec" and read the exec channel. A group no list names
-   * grants nothing, so `groups:manage` alone is enough for it.
-   */
-  private assertMayChangeAccess(
-    chapterId: string,
-    actorUserId: string,
-    groupId: string,
-  ): Promise<void> {
-    return assertMayChangeGroupAccess(this.groupRepo, this.rbac, {
-      chapterId,
-      actorUserId,
-      groupIds: [groupId],
-      refusal: GATES_A_CHANNEL,
-    });
-  }
-
-  /**
-   * A group's name is what `@` mentions it by, so it must name one thing:
-   * not `@everyone` or `@here`, and not a role, tier or other group of the
-   * chapter, compared as a mention compares (case and punctuation ignored).
-   * The resolver would still reach every same-named set together, but an
-   * officer making "Officers" beside a role "Officers" means a new thing,
-   * and should pick a name that says so.
-   */
-  private async assertNameFree(
-    chapterId: string,
-    name: string,
-    groups: readonly ChapterGroup[],
-    selfId: string | null,
-  ): Promise<void> {
-    if (reservedMentionName(name) !== null) {
-      throw new BadRequestException(
-        `"${name}" is how everyone or who's online is mentioned. Pick another name.`,
-      );
-    }
-    const folded = foldMentionName(name);
-    if (folded.length === 0) {
-      throw new BadRequestException('A group name needs a letter or a number');
-    }
-    const [roles, tiers] = await Promise.all([
-      this.roleRepo.findByChapter(chapterId),
-      this.tierRepo.findByChapter(chapterId),
+  async list(chapterId: string): Promise<ChapterGroupView[]> {
+    const [groups, memberships] = await Promise.all([
+      this.groupRepo.findByChapter(chapterId),
+      this.groupRepo.findMemberships(chapterId),
     ]);
-    const names = [
-      ...roles.filter((r) => r.chapter_id === chapterId).map((r) => r.name),
-      ...tiers.filter((t) => t.chapter_id === chapterId).map((t) => t.name),
-      // Not a major's group (#5778): members type their own major, so one
-      // must not lock an officer out of a name (the row of a major nobody has
-      // any more is hidden and can't be deleted). A major gives way instead:
-      // one named like another set isn't a mention target
-      // (`namesAutomaticGroupsGiveWayTo` in chat-mention.service.ts).
-      ...groups
-        .filter((g) => g.id !== selfId && g.kind !== 'major')
-        .map((g) => g.name),
-    ];
-    if (names.some((other) => foldMentionName(other) === folded)) {
-      throw new ConflictException(NAME_TAKEN);
-    }
+    return withMembers(groups, memberships).filter(
+      (group) => group.member_ids.length > 0,
+    );
   }
 }
-
-const NOT_FOUND = 'Group not found';
-const GATES_A_CHANNEL =
-  'A channel uses this group to decide who can see or post in it, so only someone who can manage channels can change who is in it.';
-const NAME_TAKEN =
-  'A role, tier or group already has that name. Pick another so @mentions reach the right people.';
-const NOT_A_MEMBER =
-  'Someone you picked is no longer in the chapter. Reload and pick again.';
-const GROUP_FULL = `A group can hold ${GROUP_MEMBERS_MAX.toLocaleString('en-US')} members.`;
-const AUTOMATIC =
-  "This group follows pledge classes, graduation years or majors, so who's in it changes with them.";
 
 /** Each group with the `users.id` of every member in it, sorted. */
 export function withMembers(
@@ -457,10 +177,9 @@ export function withMembers(
     members.set(group_id, set);
   }
   const order: Record<ChapterGroup['kind'], number> = {
-    manual: 0,
-    pledge_class: 1,
-    class_year: 2,
-    major: 3,
+    pledge_class: 0,
+    class_year: 1,
+    major: 2,
   };
   return [...groups]
     .sort(

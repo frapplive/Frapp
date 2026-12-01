@@ -1,9 +1,12 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  GoneException,
+  NotFoundException,
+} from '@nestjs/common';
 import { RushSettingsService } from './rush-settings.service';
 import type { IRushPipelineRepository } from '#domain/repositories/rush-pipeline.repository.interface';
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import type { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
-import type { IChapterGroupRepository } from '#domain/repositories/chapter-group.repository.interface';
 import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import type { RushSettingsRow } from '#domain/entities/rush-pipeline.entity';
@@ -38,7 +41,6 @@ describe('RushSettingsService', () => {
   let pipelineRepo: { findSettings: jest.Mock; saveSettings: jest.Mock };
   let roleRepo: { findByChapter: jest.Mock; findByIds: jest.Mock };
   let tierRepo: { findByChapter: jest.Mock };
-  let groupRepo: { findById: jest.Mock; findMemberIds: jest.Mock };
   let channelRepo: { findById: jest.Mock };
   let userRepo: { findByIds: jest.Mock };
   let channelAccess: { channelReaders: jest.Mock };
@@ -63,7 +65,7 @@ describe('RushSettingsService', () => {
           stale_days: 7,
           bid_expiry_days: 7,
           new_member_role_id: null,
-          contacts_group_id: null,
+          contacts_role_id: null,
           card_channel_id: null,
           ...row,
           ...(patch as Partial<RushSettingsRow>),
@@ -83,12 +85,6 @@ describe('RushSettingsService', () => {
         { id: 'tier-exec', name: 'Exec board', position: 1 },
         { id: 'tier-new', name: '  new   MEMBERS ', position: 4 },
       ]),
-    };
-    groupRepo = {
-      findById: jest.fn((id: string) =>
-        Promise.resolve(id === 'group-1' ? ({ id } as never) : null),
-      ),
-      findMemberIds: jest.fn().mockResolvedValue(['u-view', 'u-none']),
     };
     channelRepo = {
       findById: jest.fn((id: string) =>
@@ -130,8 +126,21 @@ describe('RushSettingsService', () => {
     };
     rbac = {
       getChapterMemberAccess: jest.fn().mockResolvedValue([
-        { user_id: 'u-view', permissions: new Set(['rush:view']) },
-        { user_id: 'u-none', permissions: new Set(['members:view']) },
+        {
+          user_id: 'u-view',
+          role_ids: ['brother'],
+          permissions: new Set(['rush:view']),
+        },
+        {
+          user_id: 'u-none',
+          role_ids: ['brother'],
+          permissions: new Set(['members:view']),
+        },
+        {
+          user_id: 'u-other',
+          role_ids: ['pledge-a'],
+          permissions: new Set(['members:view']),
+        },
       ]),
     };
     inviteService = {
@@ -143,7 +152,6 @@ describe('RushSettingsService', () => {
       pipelineRepo as unknown as IRushPipelineRepository,
       roleRepo as unknown as IRoleRepository,
       tierRepo as unknown as IRoleTierRepository,
-      groupRepo as unknown as IChapterGroupRepository,
       channelRepo as unknown as IChatChannelRepository,
       userRepo as unknown as IUserRepository,
       channelAccess as unknown as ChannelAccessService,
@@ -160,6 +168,8 @@ describe('RushSettingsService', () => {
       default_new_member_role_id: 'pledge-a',
       contacts_group_id: null,
       contacts_group_skipped: [],
+      contacts_role_id: null,
+      contacts_role_skipped: [],
       card_channel_id: null,
     });
     await expect(service.newMemberRoleId(CHAPTER)).resolves.toBe('pledge-a');
@@ -233,18 +243,39 @@ describe('RushSettingsService', () => {
     expect(pipelineRepo.saveSettings).not.toHaveBeenCalled();
   });
 
-  it('names the contacts Group members who are skipped for lacking rush:view', async () => {
+  it('names the contacts role holders who are skipped for lacking rush:view (#6293)', async () => {
     const saved = await service.save(
       CHAPTER,
-      { contacts_group_id: 'group-1' },
+      { contacts_role_id: 'brother' },
       ACTOR,
     );
-    expect(saved.contacts_group_skipped).toEqual([
+    expect(saved.contacts_role_id).toBe('brother');
+    expect(saved.contacts_role_skipped).toEqual([
       { user_id: 'u-none', display_name: 'Name u-none' },
     ]);
+    // The retired Group fields read as nothing, for builds in stores.
+    expect(saved.contacts_group_id).toBeNull();
+    expect(saved.contacts_group_skipped).toEqual([]);
+  });
+
+  it("refuses another chapter's role, or the President's, for the contacts", async () => {
     await expect(
-      service.save(CHAPTER, { contacts_group_id: 'group-x' }, ACTOR),
+      service.save(CHAPTER, { contacts_role_id: 'elsewhere' }, ACTOR),
     ).rejects.toThrow(NotFoundException);
+    await expect(
+      service.save(CHAPTER, { contacts_role_id: 'president' }, ACTOR),
+    ).rejects.toThrow(BadRequestException);
+    expect(pipelineRepo.saveSettings).not.toHaveBeenCalled();
+  });
+
+  it('answers a Group pick from an older app 410 Gone, and lets its null through as nothing', async () => {
+    await expect(
+      service.save(CHAPTER, { contacts_group_id: 'group-1' }, ACTOR),
+    ).rejects.toThrow(GoneException);
+    await expect(
+      service.save(CHAPTER, { contacts_group_id: null }, ACTOR),
+    ).resolves.toMatchObject({ contacts_group_id: null });
+    expect(pipelineRepo.saveSettings).not.toHaveBeenCalled();
   });
 
   it('takes a card channel only when everyone who can read it holds rush:view', async () => {

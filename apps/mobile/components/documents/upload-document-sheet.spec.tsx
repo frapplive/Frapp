@@ -1615,13 +1615,13 @@ describe("UploadDocumentSheet who can see (#5216)", () => {
         typeof node.props.onChange === "function",
     );
 
-  it("reads Same as folder under a folder, and Everyone with none", () => {
+  it("reads Same as folder under a folder, and Open to everyone with none", () => {
     const tree = render("Minutes");
     expect(pressable(tree, "Who can see: Same as folder")).toBeTruthy();
     act(() => {
       pressable(tree, "None").props.onPress();
     });
-    expect(pressable(tree, "Who can see: Everyone")).toBeTruthy();
+    expect(pressable(tree, "Who can see: Open to everyone")).toBeTruthy();
   });
 
   it("files the list the uploader chose", async () => {

@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { db, miss } from "../harness.mjs";
 import { setAuth } from "../probe.mjs";
 
@@ -13,17 +10,19 @@ import { setAuth } from "../probe.mjs";
 //   - a pledge class gets a group, renamed with it and deleted with it;
 //   - a member's graduation year gets a class-year group in their chapter,
 //     when they join and when they set it, and a typo'd year gets none;
-//   - `chapter_group_memberships` holds a manual group's picked members, a
-//     pledge class's members and a year's members, and follows a member's
-//     class and year the moment they change;
-//   - only a manual group takes hand-picked members, and a member who leaves
-//     the chapter leaves its groups;
-//   - a channel list takes `group:<id>`, `can_read_chat_channel` admits the
-//     group's members and nobody else, and deleting the group (or its pledge
-//     class) takes the entry off every list;
-//   - a tier is pingable by default;
-//   - `groups:manage` reaches every tier and role that manages roles or
-//     channels, and a second run of the file changes nothing.
+//   - `chapter_group_memberships` holds a pledge class's members and a
+//     year's members, and follows a member's class and year the moment they
+//     change; a member who leaves the chapter leaves its groups;
+//   - a manual group is refused (manual groups were removed,
+//     20261130163446, #6290), and a group carries only its own kind's source;
+//   - a channel list takes `group:<id>`, `can_read_chat_channel` admits a
+//     pledge class's members and nobody else, a class year admits nobody, and
+//     deleting the pledge class takes the entry off every list;
+//   - a tier is pingable by default.
+//
+// The file's manual-group parts (hand-picked members,
+// `set_chapter_group_members`, the `groups:manage` backfill) were dropped by
+// 20261130024358 and 20261130163446, so this tier no longer checks them.
 //
 // Everything runs inside one transaction and is rolled back.
 console.log("\n=== Functional: groups and pingable tiers (20261113040007) ===");
@@ -39,13 +38,6 @@ console.log("\n=== Functional: groups and pingable tiers (20261113040007) ===");
   const U = (n) => `a4076000-0000-4000-8000-0000000000a${n}`;
   const A = (n) => `a4076000-0000-4000-8000-0000000000b${n}`;
   const CHAN = "a4076000-0000-4000-8000-0000000c0001";
-  const sql = readFileSync(
-    join(
-      process.cwd(),
-      "supabase/migrations/20261113040007_chapter_groups.sql",
-    ),
-    "utf8",
-  );
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
   const rows = async (text, params = []) => (await db.query(text, params)).rows;
@@ -159,14 +151,6 @@ console.log("\n=== Functional: groups and pingable tiers (20261113040007) ===");
       ),
       {},
     );
-    check(
-      "a manual group name of only whitespace is refused (#4756)",
-      await refused(
-        `insert into chapter_groups (chapter_id, kind, name)
-           values ('${CH}', 'manual', E'\\t\\n ')`,
-      ),
-      {},
-    );
 
     const y2027 = await groupId(`chapter_id = $1 and class_year = 2027`, [CH]);
     const y2028 = await groupId(`chapter_id = $1 and class_year = 2028`, [CH]);
@@ -205,94 +189,45 @@ console.log("\n=== Functional: groups and pingable tiers (20261113040007) ===");
       { before, after },
     );
 
-    // A manual group and its members.
-    const floor = (
-      await rows(
-        `insert into chapter_groups (chapter_id, kind, name) values ($1, 'manual', 'Third floor') returning id`,
-        [CH],
-      )
-    )[0].id;
-    await db.query(
-      `insert into chapter_group_members (group_id, chapter_id, user_id) values ($1, $2, $3), ($1, $2, $4)`,
-      [floor, CH, U(1), U(3)],
-    );
     check(
-      "a manual group's members are the ones picked",
-      same(await membersOf(floor), [U(1), U(3)]),
-      await membersOf(floor),
-    );
-    const setTo = async (ids) =>
-      (
-        await rows(`select set_chapter_group_members($1, $2, $3) as u`, [
-          CH,
-          floor,
-          ids,
-        ])
-      ).map((r) => r.u);
-    const replaced = await setTo([U(3), U(2), U(2)]);
-    const restored = await setTo([U(1), U(3)]);
-    check(
-      "set_chapter_group_members sets exactly the list, and refuses a non-member or an automatic group whole",
-      same(replaced, [U(2), U(3)]) &&
-        same(restored, [U(1), U(3)]) &&
-        (await refused(`select set_chapter_group_members($1, $2, $3)`, [
-          CH,
-          floor,
-          [U(2), "a4076000-0000-4000-8000-0000000000f9"],
-        ])) &&
-        (await refused(`select set_chapter_group_members($1, $2, $3)`, [
-          CH,
-          y2027,
-          [U(2)],
-        ])) &&
-        same(await membersOf(floor), [U(1), U(3)]),
-      { replaced, restored },
-    );
-    check(
-      "only a manual group takes hand-picked members",
+      "a manual group is refused (#6290)",
       await refused(
-        `insert into chapter_group_members (group_id, chapter_id, user_id) values ($1, $2, $3)`,
-        [y2027, CH, U(2)],
-      ),
-    );
-    check(
-      "a hand-picked member must be a member of the chapter",
-      await refused(
-        `insert into chapter_group_members (group_id, chapter_id, user_id) values ($1, $2, $3)`,
-        [floor, CH, "a4076000-0000-4000-8000-0000000000f9"],
-      ),
-    );
-    check(
-      "two manual groups can't share a name",
-      await refused(
-        `insert into chapter_groups (chapter_id, kind, name) values ($1, 'manual', ' third FLOOR ')`,
+        `insert into chapter_groups (chapter_id, kind, name) values ($1, 'manual', 'Third floor')`,
         [CH],
       ),
+      {},
     );
     check(
       "a group carries only its own kind's source",
       (await refused(
-        `insert into chapter_groups (chapter_id, kind, name, class_year) values ($1, 'manual', 'Odd', 2030)`,
-        [CH],
+        // A class year that also names a pledge class (no group holds
+        // 2030 yet, so only the source rule can refuse it).
+        `insert into chapter_groups (chapter_id, kind, name, class_year, pledge_class_id) values ($1, 'class_year', 'Class of 2030', 2030, $2)`,
+        [CH, PC_ALPHA],
       )) &&
+        (await refused(
+          `insert into chapter_groups (chapter_id, kind, name, major_key, class_year) values ($1, 'major', 'Odd', 'odd', 2030)`,
+          [CH],
+        )) &&
         (await refused(
           `insert into chapter_groups (chapter_id, kind, name) values ($1, 'class_year', 'Class of ?')`,
           [CH],
         )),
+      {},
     );
 
-    // A channel only the Third floor sees.
+    // A channel only Alpha sees: U1 and U2 are in it, U3 isn't.
     await db.query(
       `insert into chat_channels (id, chapter_id, name, type, who_can_see, who_can_post, is_read_only)
-       values ($1, $2, 'third-floor', 'ROLE_GATED', $3, null, false)`,
-      [CHAN, CH, [`group:${floor}`]],
+       values ($1, $2, 'alpha', 'ROLE_GATED', $3, null, false)`,
+      [CHAN, CH, [`group:${alpha}`]],
     );
     const reads = {
       inGroup: await canRead(A(1)),
-      outOfGroup: await canRead(A(2)),
+      outOfGroup: await canRead(A(3)),
     };
     check(
-      "can_read_chat_channel admits a listed group's members and nobody else",
+      "can_read_chat_channel admits a listed pledge class's members and nobody else",
       reads.inGroup === true && reads.outOfGroup === false,
       reads,
     );
@@ -313,35 +248,30 @@ console.log("\n=== Functional: groups and pingable tiers (20261113040007) ===");
       yearRead === false && yearKind === "class_year",
       { yearRead, yearKind },
     );
-    await db.query(`update chat_channels set who_can_see = $2 where id = $1`, [
-      CHAN,
-      [`group:${floor}`],
-    ]);
     check(
       "a list refuses an entry kind it doesn't know",
       await refused(`update chat_channels set who_can_see = $2 where id = $1`, [
         CHAN,
-        [`team:${floor}`],
+        [`team:${alpha}`],
       ]),
     );
 
-    // U1 leaves the chapter: out of the manual group too.
+    // U1 leaves the chapter: out of its groups too.
     await db.query(
       `delete from members where user_id = $1 and chapter_id = $2`,
       [U(1), CH],
     );
     check(
       "a member who leaves the chapter leaves its groups",
-      same(await membersOf(floor), [U(3)]),
-      await membersOf(floor),
+      same(await membersOf(alpha), [U(2)]),
+      await membersOf(alpha),
     );
 
-    // Deleting the group (or a pledge class) takes it off every list.
+    // Deleting a pledge class takes its group off every list.
     await db.query(`update chat_channels set who_can_see = $2 where id = $1`, [
       CHAN,
-      [`group:${alpha}`, `group:${floor}`].sort(),
+      [`group:${alpha}`],
     ]);
-    await db.query(`delete from chapter_groups where id = $1`, [floor]);
     await db.query(`delete from chapter_pledge_classes where id = $1`, [
       PC_ALPHA,
     ]);
@@ -354,7 +284,7 @@ console.log("\n=== Functional: groups and pingable tiers (20261113040007) ===");
     check(
       // Not empty: a list its last entry leaves falls to the top tier
       // (20261120051720), so the officers still see the channel.
-      "a deleted group, or its pledge class, leaves every channel list, which falls to the top tier",
+      "a deleted pledge class leaves every channel list, which falls to the top tier",
       same(listAfter, [`tier:${T_EXEC}`]) && alphaGone,
       { listAfter, alphaGone },
     );
@@ -364,34 +294,6 @@ console.log("\n=== Functional: groups and pingable tiers (20261113040007) ===");
     )[0];
     check("a tier is pingable by default", tier.mentionable === true, tier);
 
-    // groups:manage: the backfill ran before these rows existed, so run the
-    // file over them (a second run must also change nothing).
-    await db.exec(sql);
-    const perms = async () =>
-      Object.fromEntries(
-        (
-          await rows(
-            `select name, 'groups:manage' = any (permissions) as has
-               from roles where chapter_id = $1 order by name`,
-            [CH],
-          )
-        ).map((r) => [r.name, r.has]),
-      );
-    const first = await perms();
-    const groupsBefore = await groups();
-    await db.exec(sql);
-    check(
-      "groups:manage reaches whoever manages roles or channels, once",
-      same(first, {
-        Advisor: true,
-        Brother: false,
-        "House manager": true,
-        President: true,
-      }) &&
-        same(await perms(), first) &&
-        same(await groups(), groupsBefore),
-      { first, again: await perms() },
-    );
   } catch (e) {
     check("the tier ran to the end", false, {
       error: String(e?.message ?? e).split("\n")[0],

@@ -177,6 +177,18 @@ page on both clients. See [Week](#week).
   drafts and notes too).
 - **Names are never invented.** A task's or entry's member who can no longer be resolved has an
   empty name, the same convention as the roster.
+- **A badge reads a kept copy, not a read of its own** ([#6061](https://github.com/frapplive/Frapp/issues/6061)).
+  Web's sidebar row and the phone's Activity tab draw `needs_you_count` from the page's read
+  (`useActivityCountChip`). A count-only read would cost the server nearly the whole page, since the
+  count spans every section. The page in front is read on every mount and window focus; behind it
+  (the badge, or the phone's Activity screen under another tab) a focus or change of tab reads the
+  copy again once it is two minutes old (`ACTIVITY_KEPT_MS`), or at once when the member has made
+  a write since: any write the API accepts from that client (chat's card votes and slash commands
+  included) marks it stale without reading it, except read receipts, which change no count. What
+  can wait up to two minutes is a change someone else made, such as a poll posted in a channel
+  that sends no push for it, until a change signal replaces the wait (#6061 step 5). Until then
+  every focus and change of tab read the whole page for the badge, about 15% of staging's database
+  calls on 2026-11-24.
 
 ## Now
 
@@ -294,7 +306,7 @@ The Tasks page folded into Activity: on web with #5948's first slice, and the ph
 into its Activity tab with the third (2026-11-27). On the phone, Everyone's groups by status only,
 as a list or a grid, until By person and the Filters chip arrive
 ([#6198](https://github.com/frapplive/Frapp/issues/6198)); its view is never stored (the tab opens
-on Mine), New task stays the tab bar's quick action, and the board's points line moved to You.
+on Mine), New task stays the tab bar's quick action, and the board's points line moved to You (removed in #5579; You's Points gauge says the rank).
 
 - **Mine** is the page this spec describes: Now, the member's cards (To do, Running), Snoozed and
   the Archive. It also holds what only the Tasks page used to have for the member: **New task** in
@@ -520,7 +532,7 @@ What a chapter holds its members to, so a bar has an end ([#1062](https://github
 - **One goal for everyone, and roles set apart.** Each measure has an optional goal for every member and any number of roles with their own (pledges owing more study hours, say), up to 50. A role set apart with no number is held to no goal, which is how alumni or an officer role is exempted while everyone else owes hours. A member who holds several roles set apart is held to the goal on their highest-ranked one (lowest display order, then name, as the Roles page ranks them); a member holding none is held to everyone's, or to nothing.
 - **Units.** Points are points. Hours are stored as minutes and typed in whole hours: up to 500 a semester for service and 80 a week for study, and up to 100,000 points (`GOAL_TARGET_MAX` in `@repo/validation`). A save naming a role the chapter doesn't have, or one role twice, is refused.
 - **A deleted role** drops out of the goals when they are next read, and the next save leaves it out.
-- **Where a member sees it.** The "This semester" block on You (web: the profile) draws the ring ([§ Standing](#standing)); on the phone the Study screen's THIS WEEK line reads "4.5 of 6.0 hrs" over a meter (You's Study hours row, which read "4.0 / 6.0 hrs", went with #5950) ([`../ui/mobile/screens.md`](../ui/mobile/screens.md)).
+- **Where a member sees it.** The "This semester" block on You (web: the profile) draws the ring ([§ Standing](#standing)); on the phone the Study screen's THIS WEEK line reads "4h 30m of 6h" over a meter (the shared duration format, #5579) (You's Study hours row, which read "4.0 / 6.0 hrs", went with #5950) ([`../ui/mobile/screens.md`](../ui/mobile/screens.md)).
 - **Audit.** Each save writes a `chapter_goals_updated` row to `chapter_audit_log`, with the measure's goals before and after as its diff.
 
 ## Unread

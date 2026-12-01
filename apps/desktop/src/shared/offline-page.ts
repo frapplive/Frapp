@@ -8,15 +8,17 @@
 /** Signet's background (`packages/theme/src/signet.ts`, surface.background). */
 export const WINDOW_BACKGROUND = "#0B0A0D";
 
-export function offlinePageHtml(appUrl: string): string {
+export function offlinePageHtml(appUrl: string, appName: string): string {
   // The URL goes into a script as a JSON string, so a quote can't break out.
   const target = JSON.stringify(appUrl).replace(/</g, "\\u003c");
+  // The name is one of two constants (`variant.ts`), escaped all the same.
+  const name = appName.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>Frapp</title>
+<title>${name}</title>
 <style>
   html, body { height: 100%; margin: 0; }
   body {
@@ -36,8 +38,8 @@ export function offlinePageHtml(appUrl: string): string {
 </head>
 <body>
 <main>
-  <h1>Can't reach Frapp</h1>
-  <p>Check your connection. Frapp reloads when you're back online.</p>
+  <h1>Can't reach ${name}</h1>
+  <p>Check your connection. ${name} reloads when you're back online.</p>
   <button type="button" id="retry">Try again</button>
 </main>
 <script>

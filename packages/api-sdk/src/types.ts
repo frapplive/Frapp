@@ -593,6 +593,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/roles/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder the roles in one list
+         * @description One list's roles (a tier's, the roles outside the tiers, or the roles members pick themselves) in their new order, with the order the caller planned from, saved in one transaction (#4596). Every role whose place changes must rank below the caller's own. 400 when the ids aren't one list or name the Everyone role; 409 when the list no longer reads as `previous_role_ids` (another officer moved, added or removed a role in it). Order breaks ties within a tier, so it can change a member's title and name color and who may claim a vacant presidency.
+         */
+        put: operations["RbacController_reorder_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/roles/{id}": {
         parameters: {
             query?: never;
@@ -1588,7 +1608,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's chapter-wide chat level: all (each channel at its default) or mentions (Mentions and DMs only) */
+        /** The caller's chapter-wide chat level: every (Every message), all (each channel at its default) or mentions (Mentions and DMs only) */
         get: operations["ChatController_getChapterChatLevel_v1"];
         /** Set the caller's chapter-wide chat level */
         put: operations["ChatController_setChapterChatLevel_v1"];
@@ -1820,6 +1840,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/channels/{id}/messages/link-preview-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed URLs for link preview images on several messages, keyed by message id */
+        get: operations["ChatController_listLinkPreviewImages_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/channels/{id}/messages/{messageId}/attachments": {
         parameters: {
             query?: never;
@@ -1971,6 +2008,23 @@ export interface paths {
         post?: never;
         /** Remove a message's flag (its sender, whoever added it, or channels:manage) */
         delete: operations["ChatController_clearMessageFlag_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/messages/{messageId}/link-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a message's link preview card (its sender only) */
+        delete: operations["ChatController_removeLinkPreview_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2975,10 +3029,34 @@ export interface paths {
         put?: never;
         /**
          * Mark members who were there, after the fact
-         * @description Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark.
+         * @description Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark but the roll call's tick.
          */
         post: operations["AttendanceController_markByHand_v1"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/attendance/roll-call/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tick a member off in the roll call
+         * @description Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.
+         */
+        post: operations["AttendanceController_rollCallCheckIn_v1"];
+        /**
+         * Untick a member in the roll call
+         * @description Undoes a roll-call tick while check-in is open: the row goes and its points are offset in the ledger. 409 for any row a tick didn't make, one an officer has changed since, or once check-in has closed.
+         */
+        delete: operations["AttendanceController_undoRollCallCheckIn_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4124,7 +4202,10 @@ export interface paths {
         delete: operations["OpenTaskController_delete_v1"];
         options?: never;
         head?: never;
-        /** Edit a task up for grabs while it is open (409 once claimed) */
+        /**
+         * Edit a task up for grabs while it is open (409 once claimed)
+         * @description Its task fields, and who may claim it (`claim_scope`, #6302). Members who may claim it now and couldn’t before, the editor aside, get the "Up for grabs" push.
+         */
         patch: operations["OpenTaskController_update_v1"];
         trace?: never;
     };
@@ -4506,10 +4587,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the chapter's groups with their members: manual ones, then pledge classes, class years and majors that have members */
+        /** List the chapter's pledge classes, class years and majors that have members, with their members */
         get: operations["ChapterGroupController_list_v1"];
         put?: never;
-        /** Make a group and, optionally, pick its members */
+        /** Gone (#6290): groups are made as roles now */
         post: operations["ChapterGroupController_create_v1"];
         delete?: never;
         options?: never;
@@ -4527,11 +4608,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a manual group; channel lists that named it lose the entry */
+        /** Gone (#6290): groups are made as roles now */
         delete: operations["ChapterGroupController_remove_v1"];
         options?: never;
         head?: never;
-        /** Rename a group, recolor it, or switch whether anyone can ping it. An automatic group's name can't change. */
+        /** Switch whether anyone can @mention a pledge class, class year or major, or recolor it. A name change is Gone (#6290). */
         patch: operations["ChapterGroupController_update_v1"];
         trace?: never;
     };
@@ -4543,7 +4624,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set a manual group's whole member list */
+        /** Gone (#6290): groups are made as roles now */
         put: operations["ChapterGroupController_setMembers_v1"];
         post?: never;
         delete?: never;
@@ -4561,9 +4642,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Put one member in a manual group */
+        /** Gone (#6290): groups are made as roles now */
         post: operations["ChapterGroupController_addMember_v1"];
-        /** Take one member out of a manual group */
+        /** Gone (#6290): groups are made as roles now */
         delete: operations["ChapterGroupController_removeMember_v1"];
         options?: never;
         head?: never;
@@ -4699,7 +4780,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's own chat timeout in this chapter: until when they can't post or react in channels, or nulls */
+        /** The caller's own chat moderation in this chapter: until when they can't post or react in channels (or nulls), and the channels they're muted in */
         get: operations["ChatTimeoutController_mine_v1"];
         put?: never;
         post?: never;
@@ -4722,6 +4803,42 @@ export interface paths {
         post?: never;
         /** Lift a member's chat timeout early. Under the same rank rule as setting one. */
         delete: operations["ChatTimeoutController_lift_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{id}/chat-mutes/everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mute a member in every channel of the chapter until unmuted (#6334): they can't post, reply or react in any channel; DMs are untouched. Only a member ranked below you, never the President. */
+        put: operations["ChatTimeoutController_muteEverywhere_v1"];
+        post?: never;
+        /** Lift a member's every-channel mute. Under the same rank rule as muting. */
+        delete: operations["ChatTimeoutController_unmuteEverywhere_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{id}/chat-mutes/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mute a member in one channel until unmuted (#6334): they can't post, reply or react there. Only a member ranked below you, never the President, in a channel you can read. */
+        put: operations["ChatTimeoutController_mute_v1"];
+        post?: never;
+        /** Unmute a member in one channel. Under the same rank rule as muting. */
+        delete: operations["ChatTimeoutController_unmute_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5870,6 +5987,40 @@ export interface paths {
         };
         /** A desktop release file or update feed: redirects to a time-limited download link */
         get: operations["DesktopUpdateController_file_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/desktop/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest desktop installer for each kind of computer */
+        get: operations["DesktopDownloadController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/desktop/downloads/{platform}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest desktop installer for a platform: redirects to a time-limited download link */
+        get: operations["DesktopDownloadController_download_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7279,6 +7430,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai/chat-hints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A hint for a message the caller just sent
+         * @description Reads the caller’s own message, sent in the last few minutes, for an event it names (checking the calendar) or a to-do it asks of someone. Answers `proposed` with a card only the caller can open, `on_calendar` with the event already there, or `none`. Nothing is made, and nothing is posted into chat. A message is read once: asking again returns the same card. A member who has not said yes to Frapp Intelligence, or whose chapter has Ask off, gets `none`.
+         */
+        post: operations["ChatHintController_hint_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/catch-up": {
         parameters: {
             query?: never;
@@ -7852,6 +8023,58 @@ export interface paths {
         get: operations["MeetingRecorderController_get_v1"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/meetings/{id}/minutes-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The uploaded minutes file, with links to open and save it, and whether the reader may change it. 404 when the reader may not read these minutes */
+        get: operations["MeetingMinutesFileController_get_v1"];
+        put?: never;
+        post?: never;
+        /** Remove the uploaded minutes file. For whoever may edit the minutes, or the member who uploaded it */
+        delete: operations["MeetingMinutesFileController_remove_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/meetings/{id}/minutes-file/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign an upload of a minutes file (a Documents type, up to 25 MB). Nothing is stored until `uploaded`. 403 or 404 unless the caller may edit the minutes */
+        post: operations["MeetingMinutesFileController_uploadUrl_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/meetings/{id}/minutes-file/uploaded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The file is in storage: make it the minutes’ uploaded file, replacing an earlier one. 400 when the upload is missing */
+        post: operations["MeetingMinutesFileController_uploaded_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9030,6 +9253,12 @@ export interface components {
             /** @description Create the role already marked for members to join and leave themselves (#4958, #5736). It must be safe to pick, as `PATCH` checks: outside the tiers (`tier_id` null or absent) and holding no permission beyond `channels:read:<slug>` (400 `role.self_assignable_tiered` or `role.self_assignable_permissions`). Defaults to false. */
             self_assignable?: boolean;
         };
+        ReorderRolesDto: {
+            /** @description Every role in one list (a tier's roles, the roles outside the tiers, or the roles members pick themselves), in its new order, first at the top. Not the Everyone role. */
+            role_ids: string[];
+            /** @description The same roles in the order the caller planned the move from. 409 when the list no longer reads this way (another officer moved, added or removed a role in it since). */
+            previous_role_ids: string[];
+        };
         UpdateRoleDto: {
             /** @description Must contain something besides whitespace. */
             name?: string;
@@ -9115,6 +9344,15 @@ export interface components {
             visibility: "self" | "chapter" | "exec" | "president";
             value: string | null;
         };
+        ChatMuteEntryDto: {
+            /**
+             * Format: uuid
+             * @description The muted channel, or null for every channel.
+             */
+            channel_id: string | null;
+            /** @description The reason the officer gave, shown to the member and to officers who can mute. */
+            reason: string | null;
+        };
         MemberProfileDto: {
             id: string;
             user_id: string;
@@ -9166,6 +9404,10 @@ export interface components {
             chat_timeout_until?: string | null;
             /** @description The reason the officer gave, under the same rule. */
             chat_timeout_reason?: string | null;
+            /** @description Whether the requesting viewer may mute or unmute this member in a channel (PUT/DELETE /v1/members/{id}/chat-mutes/{channelId}): they hold members:mute, it is not their own profile, the member is not the President, and the member ranks below them. Present only on single-member reads. */
+            viewer_can_mute?: boolean;
+            /** @description The member's mutes, each a channel id or null for every channel. Set only for the member themselves and for a viewer who can mute, and only for channels that viewer reads; empty otherwise. */
+            chat_mutes?: components["schemas"]["ChatMuteEntryDto"][];
         };
         MemberRosterEntryDto: {
             /** @description users.id — the id chat carries as sender_id */
@@ -9519,6 +9761,8 @@ export interface components {
             custom_status_expires_at: string | null;
             /** @description Read receipts on direct messages (#5519). `true` until the member turns them off. */
             read_receipts: boolean;
+            /** @description Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped. */
+            autoplay_gifs: boolean;
         };
         UpdateUserSettingsDto: {
             /** @description Quiet hours start (HH:mm format, e.g. 22:00). Pass null or an empty string to clear. */
@@ -9551,6 +9795,8 @@ export interface components {
             custom_status_expires_at?: string | null;
             /** @description Read receipts on direct messages (#5519). Off is two-way: the member's reads are not reported to anyone, and they are told about no one's. Null or absent leaves it as it is. */
             read_receipts?: boolean;
+            /** @description Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is. */
+            autoplay_gifs?: boolean;
         };
         EventAttendancePicksDto: {
             /** @description Role ids and `tier:<role tier id>` entries that must attend. */
@@ -9655,6 +9901,12 @@ export interface components {
             required_role_ids: string[] | null;
             optional_role_ids: string[] | null;
             excluded_role_ids: string[] | null;
+            /** @description Members required one by one (#6304); beats every role list. */
+            required_user_ids: string[];
+            /** @description Members invited, not required, one by one (#6304). */
+            optional_user_ids: string[];
+            /** @description Members left out one by one (#6304). */
+            excluded_user_ids: string[];
             /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
             others_invited: boolean | null;
             /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
@@ -9721,6 +9973,12 @@ export interface components {
             required_role_ids: string[] | null;
             optional_role_ids: string[] | null;
             excluded_role_ids: string[] | null;
+            /** @description Members required one by one (#6304); beats every role list. */
+            required_user_ids: string[];
+            /** @description Members invited, not required, one by one (#6304). */
+            optional_user_ids: string[];
+            /** @description Members left out one by one (#6304). */
+            excluded_user_ids: string[];
             /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
             others_invited: boolean | null;
             /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
@@ -9795,6 +10053,12 @@ export interface components {
             optional_role_ids?: string[];
             /** @description Roles not invited, each a role id or a tier as `tier:<role tier id>`: their holders do not see the event and cannot check in, unless another role of theirs is listed as required or optional. */
             excluded_role_ids?: string[];
+            /** @description Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, nobody is named. */
+            required_user_ids?: string[];
+            /** @description Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, nobody is named. */
+            optional_user_ids?: string[];
+            /** @description Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, nobody is named. */
+            excluded_user_ids?: string[];
             /** @description Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted on create, it is stored as null, which reads as true unless `required_role_ids` is non-empty: the older "only these roles" meaning, for a caller that predates this field. Omitted on update, it is left as stored. */
             others_invited?: boolean;
             notes?: string;
@@ -9857,6 +10121,12 @@ export interface components {
             required_role_ids: string[] | null;
             optional_role_ids: string[] | null;
             excluded_role_ids: string[] | null;
+            /** @description Members required one by one (#6304); beats every role list. */
+            required_user_ids: string[];
+            /** @description Members invited, not required, one by one (#6304). */
+            optional_user_ids: string[];
+            /** @description Members left out one by one (#6304). */
+            excluded_user_ids: string[];
             /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
             others_invited: boolean | null;
             /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
@@ -9921,6 +10191,12 @@ export interface components {
             optional_role_ids?: string[];
             /** @description Roles not invited, each a role id or a tier as `tier:<role tier id>`: their holders do not see the event and cannot check in, unless another role of theirs is listed as required or optional. */
             excluded_role_ids?: string[];
+            /** @description Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, it is left as stored; `[]` clears it. */
+            required_user_ids?: string[];
+            /** @description Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, it is left as stored; `[]` clears it. */
+            optional_user_ids?: string[];
+            /** @description Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, it is left as stored; `[]` clears it. */
+            excluded_user_ids?: string[];
             /** @description Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted, it is left as stored. A stored null reads as true unless `required_role_ids` is non-empty, the older "only these roles" meaning. */
             others_invited?: boolean;
             notes?: string;
@@ -9957,6 +10233,11 @@ export interface components {
             point_value: number;
             /** @description Whether everyone must attend, copied onto an event made as this type. */
             is_mandatory: boolean;
+            /**
+             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order.
+             * @enum {string|null}
+             */
+            color: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
             /** @description The type's place in the chapter's list, lowest first. */
             position: number;
             /** Format: date-time */
@@ -9971,11 +10252,21 @@ export interface components {
             point_value: number;
             /** @default false */
             is_mandatory: boolean;
+            /**
+             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order.
+             * @enum {string|null}
+             */
+            color?: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
         };
         UpdateEventTypeDto: {
             name?: string;
             point_value?: number;
             is_mandatory?: boolean;
+            /**
+             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order. Send null to go back to the derived hue.
+             * @enum {string|null}
+             */
+            color?: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
         };
         ChannelUnreadCountDto: {
             /** Format: uuid */
@@ -10094,6 +10385,11 @@ export interface components {
              * @enum {string}
              */
             kind: "role" | "tier" | "group";
+            /**
+             * @description A group's kind (#6317), which the picker names it by ("Pledge class", "Class year", "Major"). Absent on a role or tier.
+             * @enum {string}
+             */
+            group_kind?: "pledge_class" | "class_year" | "major";
             /** @description The name; the picker inserts it folded. */
             name: string;
             /** @description The role’s color (a palette color or a readable custom `#RRGGBB`, `isPaintableRoleColor`), or null. */
@@ -10142,14 +10438,14 @@ export interface components {
         };
         ChapterChatLevelDto: {
             /** @enum {string} */
-            level: "all" | "mentions";
+            level: "every" | "all" | "mentions";
         };
         SetChapterChatLevelDto: {
             /**
-             * @description all = each channel at its own default; mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
+             * @description every = "Every message": every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel's default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
              * @enum {string}
              */
-            level: "all" | "mentions";
+            level: "every" | "all" | "mentions";
         };
         CreateChannelDto: {
             name: string;
@@ -10283,6 +10579,26 @@ export interface components {
             /** @description Set by a read that masks: true when the viewer blocked this replier, with `content` withheld (empty) and `kind` null; false when cleared. Absent on the Realtime echo, which carries the preview raw: a client applies its own list. */
             sender_blocked?: boolean;
         };
+        ChatVideoEmbedDto: {
+            /** @enum {string} */
+            provider: "youtube" | "instagram" | "tiktok";
+            /** @description The video’s id on the provider, of that provider’s id shape. */
+            id: string;
+        };
+        ChatLinkPreviewDto: {
+            /** @description The link the card is for. */
+            url: string;
+            /** @description The page’s title, at most 200 characters. Null only on a video card (`embed`) whose page could not be read. */
+            title: string | null;
+            /** @description The site’s own name (`og:site_name`); a client shows the host without it. */
+            site_name: string | null;
+            /** @description The page’s description, at most 300 characters. */
+            description: string | null;
+            /** @description The page’s image is held; its signed URL is `GET /v1/channels/{id}/messages/link-preview-images`. */
+            has_image: boolean;
+            /** @description The video the link is, for a YouTube, Instagram or TikTok link (#6410). A client builds the provider’s player from it, never from `url`. */
+            embed?: components["schemas"]["ChatVideoEmbedDto"] | null;
+        };
         ChatMessageDto: {
             /** Format: uuid */
             id: string;
@@ -10343,6 +10659,8 @@ export interface components {
             thread_last_reply?: components["schemas"]["ChatThreadLastReplyDto"] | null;
             /** @description Set when this message is a forward (#4864): a copy of the original, built by the server. `content` is then the forwarder’s comment, and may be empty. Null on every other row, on a deleted forward, and on a masked row. A read that masks withholds the copy when the viewer blocked the original’s author (`sender_blocked: true` inside it). */
             forwarded_from?: components["schemas"]["ForwardedMessageDto"] | null;
+            /** @description The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain. */
+            link_preview?: components["schemas"]["ChatLinkPreviewDto"] | null;
             created_at: string;
             /** @description Whether the server masked this row against the caller’s block list. Present on **every** row, not only the masked ones: an absent-means-false flag cannot distinguish “this server does not mask” from “this message is fine”. Not sufficient on its own — rows arriving over the Realtime `postgres_changes` echo carry no viewer, so a client must also apply the list from `GET /v1/chat/blocks`. */
             sender_blocked: boolean;
@@ -10475,6 +10793,8 @@ export interface components {
             thread_last_reply?: components["schemas"]["ChatThreadLastReplyDto"] | null;
             /** @description Set when this message is a forward (#4864): a copy of the original, built by the server. `content` is then the forwarder’s comment, and may be empty. Null on every other row, on a deleted forward, and on a masked row. A read that masks withholds the copy when the viewer blocked the original’s author (`sender_blocked: true` inside it). */
             forwarded_from?: components["schemas"]["ForwardedMessageDto"] | null;
+            /** @description The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain. */
+            link_preview?: components["schemas"]["ChatLinkPreviewDto"] | null;
             created_at: string;
             /** @description Whether the server masked this row against the caller’s block list. Present on **every** row, not only the masked ones: an absent-means-false flag cannot distinguish “this server does not mask” from “this message is fine”. Not sufficient on its own — rows arriving over the Realtime `postgres_changes` echo carry no viewer, so a client must also apply the list from `GET /v1/chat/blocks`. */
             sender_blocked: boolean;
@@ -11301,6 +11621,11 @@ export interface components {
             excuse_reason: string | null;
             /** Format: uuid */
             marked_by: string | null;
+            /**
+             * Format: uuid
+             * @description The officer whose roll-call tick made this row, or null for a member's own check-in and every other mark. Only such a row can be unticked.
+             */
+            checked_in_by: string | null;
             /** Format: date-time */
             created_at: string;
         };
@@ -11843,7 +12168,7 @@ export interface components {
             audience_role_id?: string;
             /**
              * Format: uuid
-             * @description With `audience: "everyone"` only (2026-11-18): just the active members of this chapter group (manual, pledge class, class year or major) get a copy. An empty group is a 400. Not with `audience_role_id`.
+             * @description With `audience: "everyone"` only (2026-11-18): just the active members of this chapter group (a pledge class, class year or major) get a copy. An empty group is a 400. Not with `audience_role_id`.
              */
             audience_group_id?: string;
             /**
@@ -12241,6 +12566,23 @@ export interface components {
             group: components["schemas"]["TaskGroupSummaryDto"];
         };
         CreateOpenTaskDto: {
+            /**
+             * Format: uuid
+             * @description Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 ("Nobody holds that role yet").
+             */
+            role_id?: string;
+            /**
+             * Format: uuid
+             * @description Only this chapter group’s active members (a pledge class, class year or major) may claim it. An empty group is a 400.
+             */
+            group_id?: string;
+            /**
+             * Format: uuid
+             * @description Only the active members holding a role in this tier may claim it (#5473). A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400.
+             */
+            tier_id?: string;
+            /** @description Only these people may claim it. Each must be an active member of the chapter (alumni refused). */
+            user_ids?: string[];
             title: string;
             description?: string;
             /** @description Due date (YYYY-MM-DD) */
@@ -12259,6 +12601,8 @@ export interface components {
             proof_kind?: "none" | "photo" | "link";
             /** @description The checklist the claimed task starts with, in order. Blank lines are dropped. */
             subtasks?: string[];
+        };
+        OpenTaskClaimScopeDto: {
             /**
              * Format: uuid
              * @description Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 ("Nobody holds that role yet").
@@ -12266,7 +12610,7 @@ export interface components {
             role_id?: string;
             /**
              * Format: uuid
-             * @description Only this chapter group’s active members (manual, pledge class, class year or major) may claim it. An empty group is a 400.
+             * @description Only this chapter group’s active members (a pledge class, class year or major) may claim it. An empty group is a 400.
              */
             group_id?: string;
             /**
@@ -12292,6 +12636,8 @@ export interface components {
             proof_kind?: "none" | "photo" | "link";
             /** @description The whole checklist as it should stand, in order. */
             subtasks?: string[];
+            /** @description Who may claim it from now on (#6302), checked as a new posting’s is; `{}` is anyone in the chapter. Members who may claim it now and couldn’t before, the editor aside, get the "Up for grabs" push. */
+            claim_scope?: components["schemas"]["OpenTaskClaimScopeDto"];
         };
         AssignOpenTaskDto: {
             /**
@@ -12877,10 +13223,10 @@ export interface components {
             /** Format: uuid */
             chapter_id: string;
             /**
-             * @description `manual`: an officer picks its members. `pledge_class`, `class_year` and `major`: Frapp keeps one per pledge class, per graduation year and per major (matched ignoring case and spacing), and its members follow the members’ own data; only its color and ping switch can change. A `class_year` or `major` group can’t go on a channel list or be what a task is from: members set their own.
+             * @description `pledge_class`, `class_year` and `major`: Frapp keeps one per pledge class, per graduation year and per major (matched ignoring case and spacing), and its members follow the members’ own data. A `class_year` or `major` group can’t go on a channel list or be what a task is from: members set their own. Manual groups were removed (#6290).
              * @enum {string}
              */
-            kind: "manual" | "pledge_class" | "class_year" | "major";
+            kind: "pledge_class" | "class_year" | "major";
             /** @description The group's name, which `@` mentions it. An automatic group's is its pledge class's, "Class of" and the year, or the major as most of its members write it. */
             name: string;
             /** @description A palette color, or a custom `#RRGGBB` that reads on every surface (`isPaintableRoleColor` in `@repo/validation`), or null. */
@@ -12914,11 +13260,11 @@ export interface components {
             member_ids?: string[];
         };
         UpdateChapterGroupDto: {
-            /** @description A manual group's new name, under the same rules as a new one. An automatic group's name follows its class, year or major and is refused here. */
+            /** @description Kept for phone builds in stores (#6290): a pledge class's, class year's or major's name follows its class, year or major, so any other name answers 410 Gone. The same name sent back is no change. */
             name?: string;
             /** @description A role palette color (`ROLE_COLOR_PALETTE` in `@repo/validation`), or any custom `#RRGGBB` that reads at WCAG AA on every dark surface and is not red or gold (`isPaintableRoleColor`), in any letter case. A palette color is stored as listed, a custom one in uppercase; any other value is refused (`400`). Null clears the color. */
             color?: string | null;
-            /** @description Whether any member may `@` it. */
+            /** @description Whether any member may `@` it (#6317). Off, only a member who can manage channels or roles can. */
             mentionable?: boolean;
         };
         SetChapterGroupMembersDto: {
@@ -12943,6 +13289,11 @@ export interface components {
             photo_count: number;
             /** @description The cover: the photo chosen as cover while it shows, else the first one added. Null for an album with nothing to show. */
             cover: components["schemas"]["AlbumPhotoImageDto"] | null;
+            /**
+             * Format: uuid
+             * @description The photo `cover` shows, so a client can key its cached image by it: the cover changes when this does.
+             */
+            cover_photo_id: string | null;
             /** Format: uuid */
             created_by: string | null;
             /** @description Whether the caller may rename it, change its cover, remove its photos and delete it: its creator, or a holder of `albums:manage`. */
@@ -13097,13 +13448,15 @@ export interface components {
             /** @description Photos posted in a channel the whole chapter can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped. */
             chat_attachment_ids?: string[];
         };
-        ChatTimeoutStateDto: {
+        MyChatModerationDto: {
             /**
              * Format: date-time
              * @description Until when the caller can't post or react in the chapter's channels; null when they can.
              */
             until: string | null;
             reason: string | null;
+            /** @description The caller's mutes: each a channel, or null for every channel, they can't post, reply or react in until an officer unmutes them. Empty when none. */
+            mutes: components["schemas"]["ChatMuteEntryDto"][];
         };
         SetChatTimeoutDto: {
             /**
@@ -13123,6 +13476,22 @@ export interface components {
             reason: string | null;
             /** Format: uuid */
             member_id: string;
+        };
+        SetChatMuteDto: {
+            /** @description Shown to the member and to officers who can mute. Optional. */
+            reason?: string | null;
+        };
+        MemberChatMuteDto: {
+            /** Format: uuid */
+            member_id: string;
+            /**
+             * Format: uuid
+             * @description The channel, or null for every channel.
+             */
+            channel_id: string | null;
+            /** @description Whether they are muted there now. */
+            muted: boolean;
+            reason: string | null;
         };
         RushCandidateViewDto: {
             /** Format: uuid */
@@ -13425,11 +13794,22 @@ export interface components {
             default_new_member_role_id: string | null;
             /**
              * Format: uuid
-             * @description The recruitment contacts Group, told about each interest-form submission.
+             * @deprecated
+             * @description Retired with manual groups (#6293): always null. Phone builds already in stores read it; use `contacts_role_id`.
              */
             contacts_group_id: string | null;
-            /** @description Members of the contacts Group who lack `rush:view` and so are skipped. */
+            /**
+             * @deprecated
+             * @description Retired with `contacts_group_id` (#6293): always empty. Use `contacts_role_skipped`.
+             */
             contacts_group_skipped: components["schemas"]["RushSettingsSkippedMemberDto"][];
+            /**
+             * Format: uuid
+             * @description The recruitment contacts role: its members who hold `rush:view` are told about each interest-form submission, with `rush:manage` holders.
+             */
+            contacts_role_id: string | null;
+            /** @description Members holding the contacts role who lack `rush:view` and so are skipped. */
+            contacts_role_skipped: components["schemas"]["RushSettingsSkippedMemberDto"][];
             /**
              * Format: uuid
              * @description Where an interest-form submission’s candidate card is posted. Null posts none.
@@ -13444,8 +13824,17 @@ export interface components {
              * @description A role of this chapter that the caller could invite someone into; null goes back to the default.
              */
             new_member_role_id?: string | null;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @deprecated
+             * @description Retired with manual groups (#6293). Null is accepted and changes nothing, for phone builds already in stores; a group is refused with 410.
+             */
             contacts_group_id?: string | null;
+            /**
+             * Format: uuid
+             * @description A role of this chapter whose members are told about each sign-up; null for none. A role holding everything (`*`) can't be picked.
+             */
+            contacts_role_id?: string | null;
             /**
              * Format: uuid
              * @description A channel everyone who can read holds `rush:view`; null posts no card.
@@ -14080,6 +14469,22 @@ export interface components {
         ResolveFrappLinksResponseDto: {
             links: components["schemas"]["FrappLinkResolvedDto"][];
         };
+        DesktopDownloadDto: {
+            /**
+             * @description The version, like `0.2.0`
+             * @example 0.2.0
+             */
+            version: string;
+            /**
+             * @description The installer's file name. `GET /v1/desktop/downloads/{platform}` redirects to it.
+             * @example Frapp-Setup-0.2.0.exe
+             */
+            file: string;
+        };
+        DesktopDownloadsDto: {
+            windows: components["schemas"]["DesktopDownloadDto"] | null;
+            mac: components["schemas"]["DesktopDownloadDto"] | null;
+        };
         CreatePollDto: {
             /** @description Poll question */
             question: string;
@@ -14623,6 +15028,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /**
+             * Format: uuid
+             * @description The chapter’s event type it was made as (`GET /v1/event-types`), or null. Clients draw the row in that type’s hue.
+             */
+            event_type_id: string | null;
             location: string | null;
             /** Format: date-time */
             start_time: string;
@@ -14916,6 +15326,8 @@ export interface components {
             total: number;
             /** @description Place on this semester’s board, equal totals sharing a place. Null when the caller is not on the board. */
             rank: number | null;
+            /** @description How many members share that place, the caller included: 1 when they hold it alone, 0 when they are not on the board (#5579). */
+            tied: number;
             /** @description How many members the board ranks. */
             ranked: number;
             /** @description The caller’s points goal this semester (#1062), or null when the chapter sets none for them. */
@@ -15585,6 +15997,13 @@ export interface components {
             store_build?: boolean;
             /** @description update_pushed: that run also published an over-the-air update. */
             ota_update?: boolean;
+            /**
+             * @description update_pushed: the date of the newest What's new entry at the commit that run shipped. The post quotes this deployment's entry of that date; omitted, or a date it doesn't hold, the post has no What's new lines.
+             * @example 2026-11-24
+             */
+            whats_new_date?: string;
+            /** @description update_pushed: how many lines that entry had at the shipped commit. A same-day entry grows, so when this deployment's copy has another count, the post names the entry without quoting its lines. */
+            whats_new_lines?: number;
         };
         DevLogPostResultDto: {
             /**
@@ -15760,6 +16179,32 @@ export interface components {
             reason?: string;
             /** @description True from a client that shows a conversation, where each proposal stays on screen as its own card: the caller’s earlier unconfirmed proposals are left waiting. Otherwise this proposal replaces them. */
             keep_earlier?: boolean;
+        };
+        ChatHintRequestDto: {
+            /**
+             * Format: uuid
+             * @description A message the caller sent in the last few minutes, as the send answered it.
+             */
+            message_id: string;
+        };
+        ChatHintEventDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date-time */
+            start_time: string;
+            /** Format: date-time */
+            end_time: string;
+        };
+        ChatHintResponseDto: {
+            /** @description `proposed` (an event or task card waits in `suggestion`), `on_calendar` (the event the message names is already there, in `event`), or `none`. Open: a reader shows nothing for a status it does not know. */
+            status: string;
+            /** @description The proposal, when `proposed`. Only the caller can open it. Confirm it with `POST /v1/ai/suggestions/{id}/accept`, or drop it with `.../dismiss`. */
+            suggestion: components["schemas"]["AiSuggestionDto"] | null;
+            /** @description When `proposed` and the chapter has met weekly under this name with no series: a second card, the same meeting repeating weekly. Only the caller can open it. Accepting either card leaves the other for the caller to dismiss; the clients dismiss it. */
+            weekly_suggestion: components["schemas"]["AiSuggestionDto"] | null;
+            /** @description The event already on the calendar, when `on_calendar`: near the time the message names, or of the same name on that day at another time. */
+            event: components["schemas"]["ChatHintEventDto"] | null;
         };
         ChatCatchUpUnreadDto: {
             /** @description How many messages were new to the member when they opened the channel, as its unread badge counted them. */
@@ -16405,6 +16850,54 @@ export interface components {
             max_bytes: number;
             /** @description The longest recording this server takes, in seconds. */
             max_seconds: number;
+        };
+        MinutesFileDto: {
+            file_name: string;
+            content_type: string;
+            size_bytes: number;
+            /**
+             * Format: uuid
+             * @description Who uploaded it. A deleted account keeps its id, named Deleted User in `uploaded_by_name`.
+             */
+            uploaded_by: string | null;
+            uploaded_by_name: string;
+            /** Format: date-time */
+            uploaded_at: string;
+            /** @description Serves the file as stored, for an hour. For a viewer that draws it (pdf.js, an image), never for loading it as a page. */
+            url: string;
+            /** @description The same file saved under its name, for an hour. */
+            download_url: string;
+        };
+        MinutesFileStateDto: {
+            file: components["schemas"]["MinutesFileDto"] | null;
+            /** @description Whether the reader may upload, replace or remove it: whoever may edit the minutes. */
+            can_manage: boolean;
+            /** @description Whether the reader may remove it: whoever may edit the minutes, or the member who uploaded it. */
+            can_remove: boolean;
+        };
+        MinutesFileUploadDto: {
+            /** @description The file’s own name. Its extension must be one Documents takes. */
+            filename: string;
+            /** @description The file’s type, one Documents takes. */
+            content_type: string;
+            /** @description The file’s size in bytes. */
+            size_bytes: number;
+        };
+        MinutesFileUploadUrlDto: {
+            /** @description PUT the file’s bytes here, with its content type. */
+            upload_url: string;
+            /** @description Send it back once the upload finishes. */
+            storage_path: string;
+        };
+        ConfirmMinutesFileDto: {
+            /** @description The file’s own name. Its extension must be one Documents takes. */
+            filename: string;
+            /** @description The file’s type, one Documents takes. */
+            content_type: string;
+            /** @description The file’s size in bytes. */
+            size_bytes: number;
+            /** @description The `storage_path` the upload URL came with. */
+            storage_path: string;
         };
         MinutesRequestStateDto: {
             /** Format: uuid */
@@ -18050,6 +18543,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PermissionCatalogEntryDto"][];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RbacController_reorder_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderRolesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -20733,6 +21256,41 @@ export interface operations {
             };
         };
     };
+    ChatController_listLinkPreviewImages_v1: {
+        parameters: {
+            query: {
+                /** @description Comma-separated IDs of messages in this channel whose preview images to sign, at most 50. Each id is a key of the answer; null where there is no image to show. */
+                message_ids: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string | null;
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ChatController_listMessageAttachments_v1: {
         parameters: {
             query?: never;
@@ -21073,6 +21631,36 @@ export interface operations {
         };
     };
     ChatController_clearMessageFlag_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_removeLinkPreview_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -23412,6 +24000,66 @@ export interface operations {
             };
         };
     };
+    AttendanceController_rollCallCheckIn_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventAttendanceDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AttendanceController_undoRollCallCheckIn_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     AttendanceController_markAutoAbsent_v1: {
         parameters: {
             query?: never;
@@ -24889,7 +25537,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreateServiceEntryResponseDto"];
                 };
             };
-            /** @description A field is invalid; the chapter requires proof and none was sent (code `service_entry.receipt_required`); or `proof_path` is outside the chapter's service-proof folder, names no uploaded file, or is already on another member's entry. A client holding a refused `proof_path` drops it and uploads the file again. */
+            /** @description A field is invalid; the chapter requires proof and none was sent (code `service_entry.receipt_required`); or `proof_path` is outside the caller's own folder of the chapter's service-proof folder, names no uploaded file, or is already on another member's entry. A client holding a refused `proof_path` drops it and uploads the file again. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -26796,6 +27444,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26818,7 +27473,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Never sent since #6293. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26858,6 +27521,20 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description That pledge class, class year or major no longer exists. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26892,6 +27569,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26923,6 +27607,13 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -26953,6 +27644,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
+            };
+            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -27289,7 +27987,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChatTimeoutStateDto"];
+                    "application/json": components["schemas"]["MyChatModerationDto"];
                 };
             };
             /** @description Error */
@@ -27354,6 +28052,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberChatTimeoutDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_muteEverywhere_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetChatMuteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_unmuteEverywhere_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_mute_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetChatMuteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_unmute_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
                 };
             };
             /** @description Error */
@@ -30080,6 +30908,77 @@ export interface operations {
                 content?: never;
             };
             /** @description Not a file a release publishes */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This API cannot reach the releases bucket */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    DesktopDownloadController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopDownloadsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    DesktopDownloadController_download_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: "windows" | "mac";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The download link, in `Location` */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No version has been released to everyone on this platform */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -33049,6 +33948,52 @@ export interface operations {
             };
         };
     };
+    ChatHintController_hint_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatHintRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatHintResponseDto"];
+                };
+            };
+            /** @description The caller does not hold `ai:use` and `members:view`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AI is off on this server (`ai.not_available`), or the message is not one the caller can read in this chapter. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ChatCatchUpController_catchUp_v1: {
         parameters: {
             query?: never;
@@ -34459,6 +35404,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeetingRecorderAvailabilityDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingMinutesFileController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinutesFileStateDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingMinutesFileController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingMinutesFileController_uploadUrl_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MinutesFileUploadDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinutesFileUploadUrlDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingMinutesFileController_uploaded_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmMinutesFileDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinutesFileStateDto"];
                 };
             };
             /** @description Error */

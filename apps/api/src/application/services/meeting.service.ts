@@ -39,6 +39,7 @@ import type { IMemberRepository } from '#domain/repositories/member.repository.i
 import {
   LIVE_RECORDING_STALE_MS,
   type Meeting,
+  type MeetingNote,
   type PostedMeetingSummary,
 } from '#domain/entities/meeting.entity';
 import type { Event } from '#domain/entities/event.entity';
@@ -69,6 +70,21 @@ export interface MeetingListFacts {
   started: boolean;
   /** Who is recording the meeting on their phone right now, else `null`. */
   recording_by: string | null;
+}
+
+/** The drafts' facts `listFacts` reads unless it is handed them. */
+interface DraftFactReads {
+  recorded: Set<string>;
+  withNotes: Set<string>;
+  recorders: Map<string, string>;
+}
+
+/** What `MeetingService.activityReads` returns (#5949, #6061 step 2). */
+export interface ActivityMinutesReads {
+  withMinutes: Set<string>;
+  noMinutes: Set<string>;
+  drafts: { rows: Meeting[]; facts: Map<string, MeetingListFacts> };
+  notes: MeetingNote[];
 }
 
 /**
@@ -104,6 +120,15 @@ export type PostedMinutesListener = (
  * notice waits for an audience (`meetings.md` § Recording notice).
  */
 export type MinutesLinkedListener = (meeting: Meeting) => Promise<void>;
+
+/**
+ * What a feature does once minutes are deleted: what the database's cascade
+ * can't reach, such as a stored file (uploaded minutes, #6313).
+ */
+export type MinutesDeletedListener = (deleted: {
+  chapterId: string;
+  meetingId: string;
+}) => Promise<void>;
 
 /** The most minutes the list reads; a chapter meets about weekly. */
 const MEETING_LIST_LIMIT = 500;
@@ -193,6 +218,7 @@ export class MeetingService {
   private readonly logger = new Logger(MeetingService.name);
   private readonly postedListeners: PostedMinutesListener[] = [];
   private readonly linkedListeners: MinutesLinkedListener[] = [];
+  private readonly deletedListeners: MinutesDeletedListener[] = [];
 
   constructor(
     @Inject(MEETING_REPOSITORY)
@@ -223,6 +249,32 @@ export class MeetingService {
    */
   onMinutesLinked(listener: MinutesLinkedListener): void {
     this.linkedListeners.push(listener);
+  }
+
+  /**
+   * Runs `listener` after minutes are deleted. Like the others, a failure is
+   * reported and never fails the delete, which has already happened.
+   */
+  onMinutesDeleted(listener: MinutesDeletedListener): void {
+    this.deletedListeners.push(listener);
+  }
+
+  private async tellDeletedListeners(
+    chapterId: string,
+    meetingId: string,
+  ): Promise<void> {
+    for (const listener of this.deletedListeners) {
+      try {
+        await listener({ chapterId, meetingId });
+      } catch (error) {
+        reportCaughtFailure(this.logger, {
+          level: 'warning',
+          site: 'meeting-deleted-listener',
+          message: `a follow-up to deleting minutes ${meetingId} failed`,
+          error,
+        });
+      }
+    }
   }
 
   private async tellPostedListeners(
@@ -295,39 +347,52 @@ export class MeetingService {
     viewerId: string,
     rows: readonly Meeting[],
     known: ReadonlyMap<string, Event> = new Map(),
+    options: {
+      /** The drafts' facts, when they were read already (`activityReads`). */
+      draftFacts?: DraftFactReads;
+      /**
+       * `false` reads no events for the series facts and serves them null:
+       * for a caller that draws none (Activity's Drafts, #6061 step 2).
+       */
+      series?: boolean;
+    } = {},
   ): Promise<Map<string, MeetingListFacts>> {
+    const series = options.series !== false;
     const events = new Map(known);
-    const unread = rows.flatMap((row) =>
-      row.event_id && !events.has(row.event_id) ? [row.event_id] : [],
-    );
-    for (const event of await this.visibleEvents(chapterId, viewerId, unread)) {
-      events.set(event.id, event);
-    }
-    const headIds = [...events.values()].flatMap((event) =>
-      event.parent_event_id && !events.has(event.parent_event_id)
-        ? [event.parent_event_id]
-        : [],
-    );
-    for (const head of await this.visibleEvents(chapterId, viewerId, headIds)) {
-      events.set(head.id, head);
+    if (series) {
+      const unread = rows.flatMap((row) =>
+        row.event_id && !events.has(row.event_id) ? [row.event_id] : [],
+      );
+      for (const event of await this.visibleEvents(
+        chapterId,
+        viewerId,
+        unread,
+      )) {
+        events.set(event.id, event);
+      }
+      const headIds = [...events.values()].flatMap((event) =>
+        event.parent_event_id && !events.has(event.parent_event_id)
+          ? [event.parent_event_id]
+          : [],
+      );
+      for (const head of await this.visibleEvents(
+        chapterId,
+        viewerId,
+        headIds,
+      )) {
+        events.set(head.id, head);
+      }
     }
     const drafts = rows.flatMap((row) =>
       row.status === 'draft' ? [row.id] : [],
     );
-    const [recorded, withNotes, recorders] = await Promise.all([
-      this.meetingRepo.findRecordedIds(chapterId, drafts),
-      this.meetingRepo.findWithNotesIds(chapterId, drafts),
-      this.meetingRepo.findLiveRecorders(
-        chapterId,
-        drafts,
-        new Date(Date.now() - LIVE_RECORDING_STALE_MS).toISOString(),
-      ),
-    ]);
+    const { recorded, withNotes, recorders } =
+      options.draftFacts ?? (await this.readDraftFacts(chapterId, drafts));
 
     const facts = new Map<string, MeetingListFacts>();
     for (const row of rows) {
       const event = row.event_id ? events.get(row.event_id) : undefined;
-      const seriesKey = event ? eventSeriesKey(event) : null;
+      const seriesKey = series && event ? eventSeriesKey(event) : null;
       const content = readMeetingContent(row.content);
       facts.set(row.id, {
         series_key: seriesKey,
@@ -347,6 +412,23 @@ export class MeetingService {
       });
     }
     return facts;
+  }
+
+  /** Which of the drafts were recorded, have notes, and who records each now. */
+  private async readDraftFacts(
+    chapterId: string,
+    drafts: readonly string[],
+  ): Promise<DraftFactReads> {
+    const [recorded, withNotes, recorders] = await Promise.all([
+      this.meetingRepo.findRecordedIds(chapterId, drafts),
+      this.meetingRepo.findWithNotesIds(chapterId, drafts),
+      this.meetingRepo.findLiveRecorders(
+        chapterId,
+        drafts,
+        new Date(Date.now() - LIVE_RECORDING_STALE_MS).toISOString(),
+      ),
+    ]);
+    return { recorded, withNotes, recorders };
   }
 
   /**
@@ -390,51 +472,66 @@ export class MeetingService {
   }
 
   /**
-   * Of `eventIds`, the events that already have minutes, posted or a draft,
-   * whoever started them (#5949): Activity's Write minutes rows leave those
-   * out, so an officer is never asked to write minutes another officer's
-   * unreadable draft already holds. It says only that minutes exist, which
-   * New minutes already says ("Has minutes"), never what they hold.
+   * Activity's Minutes reads (#5949). The meetings tables are read in one
+   * round trip (#6061 step 2, `IMeetingRepository.readActivityMinutes`);
+   * deciding which drafts the viewer may still read then reads their events
+   * (`readableWithEvents`) when there are drafts. Their series facts are
+   * served null, since Activity draws none:
+   *
+   * - `withMinutes`: of `endedEventIds`, the events that already have
+   *   minutes, posted or a draft, whoever started them. Activity's Write
+   *   minutes rows leave those out, so an officer is never asked to write
+   *   minutes another officer's unreadable draft already holds. It says only
+   *   that minutes exist, which New minutes already says ("Has minutes"),
+   *   never what they hold.
+   * - `noMinutes`: of `endedEventIds`, those marked "No minutes".
+   * - `drafts`: the viewer's own unposted minutes they may still read, newest
+   *   meeting first, at most `draftLimit`, with each one's list facts (the
+   *   series ones null): a draft
+   *   whose event no longer shows itself to its author is left out, as
+   *   `readable` leaves it out of the Minutes list.
+   * - `notes`: the viewer's own note-taker rows, when `notes` asks for them.
    */
-  async eventIdsWithMinutes(
-    chapterId: string,
-    eventIds: readonly string[],
-  ): Promise<Set<string>> {
-    const found = new Set<string>();
-    for (const chunk of chunkIds([...new Set(eventIds)])) {
-      for (const id of await this.meetingRepo.findEventIdsWithMinutes(
-        chapterId,
-        chunk,
-      )) {
-        found.add(id);
-      }
-    }
-    return found;
-  }
-
-  /**
-   * The viewer's own unposted minutes they may still read, newest meeting
-   * first, with each one's list facts (#5949, Activity's To do): a draft
-   * whose event no longer shows itself to its author is left out, as
-   * `readable` leaves it out of the Minutes list.
-   */
-  async ownDrafts(
+  async activityReads(
     chapterId: string,
     viewerId: string,
-    limit: number,
-  ): Promise<{ rows: Meeting[]; facts: Map<string, MeetingListFacts> }> {
-    const drafts = await this.meetingRepo.findDraftsBy(
+    options: {
+      endedEventIds: readonly string[];
+      draftLimit: number;
+      notes: boolean;
+    },
+  ): Promise<ActivityMinutesReads> {
+    const read = await this.meetingRepo.readActivityMinutes(
       chapterId,
       viewerId,
-      limit,
+      {
+        ...options,
+        liveSince: new Date(Date.now() - LIVE_RECORDING_STALE_MS).toISOString(),
+      },
     );
     const { rows, events } = await this.readableWithEvents(
       chapterId,
       viewerId,
-      drafts,
+      read.drafts,
     );
-    const facts = await this.listFacts(chapterId, viewerId, rows, events);
-    return { rows, facts };
+    // Activity draws a draft's state, never its series, so no event is read
+    // for it.
+    const facts = await this.listFacts(chapterId, viewerId, rows, events, {
+      draftFacts: {
+        recorded: new Set(read.recorded),
+        withNotes: new Set(read.with_notes),
+        recorders: new Map(
+          read.live_recorders.map((row) => [row.meeting_id, row.user_id]),
+        ),
+      },
+      series: false,
+    });
+    return {
+      withMinutes: new Set(read.with_minutes),
+      noMinutes: new Set(read.no_minutes),
+      drafts: { rows, facts },
+      notes: read.notes,
+    };
   }
 
   /** The rows of `rows` the viewer may read (`readable`), in their order. */
@@ -883,15 +980,14 @@ export class MeetingService {
       }
       const ownDraft =
         meeting.status === 'draft' && meeting.created_by === userId;
-      if (ownDraft) {
-        await this.meetingRepo.delete(chapterId, id);
-        return;
+      if (!ownDraft) {
+        throw new ForbiddenException(
+          'Only someone who can delete minutes can delete these.',
+        );
       }
-      throw new ForbiddenException(
-        'Only someone who can delete minutes can delete these.',
-      );
     }
     await this.meetingRepo.delete(chapterId, id);
+    await this.tellDeletedListeners(chapterId, id);
   }
 
   async getTemplate(chapterId: string): Promise<MeetingSectionKey[]> {
@@ -1397,7 +1493,8 @@ export class MeetingService {
     const audience = members
       .filter(
         (member) =>
-          member.user_id !== posterId && isInvited(event, member.role_ids),
+          member.user_id !== posterId &&
+          isInvited(event, member.role_ids, member.user_id),
       )
       .map((member) => member.user_id);
     if (audience.length === 0) return;
@@ -1437,7 +1534,7 @@ export class MeetingService {
       .filter((member) =>
         there.size > 0
           ? there.has(member.user_id)
-          : isInvited(event, member.role_ids),
+          : isInvited(event, member.role_ids, member.user_id),
       )
       .map((member) => member.user_id)
       .filter((userId) => userId !== uploaderId);

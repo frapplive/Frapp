@@ -539,7 +539,7 @@ describe('ChatService', () => {
 
         await expect(
           service.updateChannel('chan-1', 'ch-1', { who_can_see: [] }),
-        ).rejects.toThrow('Pick at least one tier, role or group');
+        ).rejects.toThrow('Pick at least one tier, role or pledge class');
         expect(mockChannelRepo.update).not.toHaveBeenCalled();
         expect(mockChannelCache.invalidate).not.toHaveBeenCalled();
       });
@@ -4358,12 +4358,15 @@ describe('ChatService', () => {
     });
 
     // An edit writes new member-authored content into the channel, so it must
-    // clear the same post-side gates as sending. Otherwise the alumni rule and
-    // the read-only gate are both bypassable by editing an older message
-    // instead of sending a new one.
-    it('blocks an alumni member from rewriting their own message in an operational channel', async () => {
+    // clear the same post-side gates as sending. Otherwise the read-only gate
+    // is bypassable by editing an older message instead of sending a new one.
+    it('blocks rewriting a message in a channel whose who-can-post list leaves the sender out', async () => {
       mockMessageRepo.findById.mockResolvedValue(baseMessage);
-      mockRbac.getChannelAccessHolder.mockResolvedValue(ALUMNUS);
+      mockChannelRepo.findById.mockResolvedValue({
+        ...baseChannel,
+        is_read_only: true,
+        who_can_post: [OFFICERS],
+      });
 
       await expect(
         service.editMessage('msg-1', 'ch-1', 'user-1', 'Rewritten'),
@@ -6389,16 +6392,21 @@ describe('ChatService', () => {
         expected: 'allowed',
       },
       {
-        name: 'an alumni member in an operational channel',
+        // No alumni rule since 2026-11-30: the channel's lists decide.
+        name: 'an alumni member in an open channel',
         channel: {},
         holder: ALUMNUS,
-        expected: 'denied',
+        expected: 'allowed',
       },
       {
-        // A private channel is operational too: only a DM, a group DM or a
-        // channel whose lists name the Alumni role takes their posts.
         name: 'an alumni member in a private channel they belong to',
         channel: { type: 'PRIVATE', member_ids: ['user-1', 'user-2'] },
+        holder: ALUMNUS,
+        expected: 'allowed',
+      },
+      {
+        name: "an alumni member left off a channel's who-can-post list",
+        channel: { is_read_only: true, who_can_post: [OFFICERS] },
         holder: ALUMNUS,
         expected: 'denied',
       },

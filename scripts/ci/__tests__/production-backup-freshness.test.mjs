@@ -20,14 +20,16 @@ import { ALERT_ASSIGNEE, ALERT_LOOKUP_LABEL } from "../lib/alert-issue.mjs";
 import { makeFetchMock } from "./helpers.mjs";
 import { installsDependenciesIn, workflowFiles, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
-// One script serves both production backup-freshness watches (#2328). Every
-// suite below runs once per watch.
+// One script serves all four backup-freshness watches: production's dump and
+// Storage mirror (#2328), and staging's. Every suite below runs once per watch.
 //
 // What each watch is comes from EXPECTED, written out here, never from the
 // script's own WATCHES: a fixture built from the script's job name follows a
 // rename, so pointing the dump watch at the Storage job would still pass. With
-// literals here, crossing the two watches (in the table or in either
-// workflow's BACKUP_WATCH) fails this suite.
+// literals here, crossing any two watches (in the table or in any workflow's
+// BACKUP_WATCH) fails this suite. Crossing staging with production matters as
+// much as dump with Storage: a recovered staging backup must never close
+// production's alert, or the reverse.
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const SCRIPT = join(REPO_ROOT, "scripts", "ci", "production-backup-freshness.mjs");
@@ -40,7 +42,7 @@ const EXPECTED = [
   {
     key: "dump",
     jobName: "backup-production",
-    otherJobName: "backup-production-storage",
+    environment: "production",
     timeoutMinutes: 30,
     title: "Nightly production dump is stale or failed — recoverability is unproven",
     // Phrases only this watch's alert copy carries, so swapping copy between
@@ -62,7 +64,7 @@ const EXPECTED = [
   {
     key: "storage",
     jobName: "backup-production-storage",
-    otherJobName: "backup-production",
+    environment: "production",
     timeoutMinutes: 60,
     title: "Nightly production Storage mirror is stale or failed — recoverability is unproven",
     bodyPhrases: [
@@ -89,7 +91,55 @@ const EXPECTED = [
       { cron: "30 13 * * *", slot: "13:30" },
     ],
   },
+  {
+    key: "staging-dump",
+    jobName: "backup-staging",
+    environment: "staging",
+    timeoutMinutes: 30,
+    title: "Nightly staging dump is stale or failed — recoverability is unproven",
+    bodyPhrases: [
+      "The nightly staging Postgres dump is missing, failed, hung, or older than 36 hours.",
+      "Inspect the latest `backup-staging` job and recover the dump,",
+      "is the only copy of `frapp-staging` outside Supabase",
+      "`frapp-staging` holds the owner's real chapter permanently",
+    ],
+    recovery: "Nightly staging dump is fresh again: ",
+    workflow: "staging-backup-freshness.yml",
+    cron: "30 13 * * *",
+    slot: "13:30",
+    now: "2026-11-29T21:30:00Z",
+    forbiddenCrons: [{ cron: "30 6 * * *", slot: "06:30" }],
+  },
+  {
+    key: "staging-storage",
+    jobName: "backup-staging-storage",
+    environment: "staging",
+    timeoutMinutes: 60,
+    title: "Nightly staging Storage mirror is stale or failed — recoverability is unproven",
+    bodyPhrases: [
+      "The nightly staging Storage mirror is missing, failed, hung, or older than 36 hours.",
+      "Inspect the latest `backup-staging-storage` job and recover the mirror,",
+      "is the Storage half for `frapp-staging`",
+      "`frapp-staging` holds the owner's real chapter permanently",
+      "A failed job may be the job refusing bad content rather than crashing",
+    ],
+    recovery: "Nightly staging Storage mirror is fresh again: ",
+    workflow: "staging-backup-storage-freshness.yml",
+    cron: "15 14 * * *",
+    slot: "14:15",
+    now: "2026-11-29T22:15:00Z",
+    forbiddenCrons: [
+      { cron: "30 6 * * *", slot: "06:30" },
+      // The staging dump watch's slot. Same reasoning as the production
+      // Storage watch's 13:30: a probe that lands while the mirror is in
+      // flight can only pass on the previous night's success.
+      { cron: "30 13 * * *", slot: "13:30" },
+    ],
+  },
 ];
+
+/** Every watch but this one: the ones a mis-wiring could cross it with. */
+const othersThan = (key) => EXPECTED.filter((e) => e.key !== key);
 
 const HOUR = 60 * 60 * 1000;
 
@@ -129,11 +179,13 @@ function uncommented(text) {
 }
 
 describe("the watch table", () => {
-  it("holds exactly the two watches, each on its own job and alert", () => {
+  it("holds exactly the four watches, each on its own job and alert", () => {
     assert.deepEqual(Object.keys(WATCHES).sort(), EXPECTED.map((e) => e.key).sort());
     for (const expected of EXPECTED) {
       const watch = WATCHES[expected.key];
       assert.equal(watch.jobName, expected.jobName, expected.key);
+      // The environment its alert copy names: a staging watch must never say production.
+      assert.equal(watch.environment, expected.environment, expected.key);
       assert.equal(watch.timeoutMs, expected.timeoutMinutes * 60 * 1000, expected.key);
       // The title is the open alert's lookup key; editing it orphans that alert.
       assert.equal(watch.alert.title, expected.title, expected.key);
@@ -146,6 +198,7 @@ describe("the watch table", () => {
     assert.throws(() => resolveWatch(undefined), /Unknown or missing BACKUP_WATCH/);
     assert.throws(() => resolveWatch(""), /Unknown or missing BACKUP_WATCH/);
     assert.throws(() => resolveWatch("backup-production"), /Unknown or missing BACKUP_WATCH/);
+    assert.throws(() => resolveWatch("staging"), /Unknown or missing BACKUP_WATCH/);
     assert.throws(() => resolveWatch("toString"), /Unknown or missing BACKUP_WATCH/);
   });
 });
@@ -161,7 +214,8 @@ describe("token preference", () => {
 });
 
 for (const expected of EXPECTED) {
-  const { key, jobName, otherJobName } = expected;
+  const { key, jobName } = expected;
+  const otherJobNames = othersThan(key).map((other) => other.jobName);
   const watch = WATCHES[key];
   const NOW = Date.parse(expected.now);
   const JOB_TIMEOUT_MS = expected.timeoutMinutes * 60 * 1000;
@@ -210,11 +264,13 @@ for (const expected of EXPECTED) {
       assert.match(calls[1].url, /actions\/runs\/99\/jobs/);
     });
 
-    it(`reads only ${jobName}, not ${otherJobName}`, async () => {
-      const { fetchImpl } = makeFetchMock(routes({ jobs: [{ ...successJob(), name: otherJobName }] }));
-      const verdict = await read({ fetchImpl });
-      assert.equal(verdict.ok, false);
-      assert.match(verdict.reason, /missing/);
+    it(`reads only ${jobName}, not ${otherJobNames.join(", ")}`, async () => {
+      for (const otherJobName of otherJobNames) {
+        const { fetchImpl } = makeFetchMock(routes({ jobs: [{ ...successJob(), name: otherJobName }] }));
+        const verdict = await read({ fetchImpl });
+        assert.equal(verdict.ok, false, otherJobName);
+        assert.match(verdict.reason, /missing/, otherJobName);
+      }
     });
 
     it("retries with GITHUB_PAT only on 401/403", async () => {
@@ -320,10 +376,12 @@ for (const expected of EXPECTED) {
       assert.equal(calls.length, 3);
     });
 
-    it(`fails when the earlier success is ${otherJobName}'s`, async () => {
-      const { fetchImpl } = makeFetchMock(routes({ earlier: { ...successJob(), name: otherJobName } }));
-      const verdict = await read({ fetchImpl });
-      assert.equal(verdict.ok, false);
+    it(`fails when the earlier success is another watch's job (${otherJobNames.join(", ")})`, async () => {
+      for (const otherJobName of otherJobNames) {
+        const { fetchImpl } = makeFetchMock(routes({ earlier: { ...successJob(), name: otherJobName } }));
+        const verdict = await read({ fetchImpl });
+        assert.equal(verdict.ok, false, otherJobName);
+      }
     });
   });
 
@@ -403,20 +461,26 @@ for (const expected of EXPECTED) {
       assert.deepEqual(createdBody.assignees, [ALERT_ASSIGNEE]);
       assert.ok(createdBody.labels.includes("P1"));
       for (const phrase of expected.bodyPhrases) assert.ok(createdBody.body.includes(phrase), phrase);
-      const other = EXPECTED.find((e) => e.key !== key);
-      for (const phrase of other.bodyPhrases) assert.ok(!createdBody.body.includes(phrase), `carries ${other.key}'s copy: ${phrase}`);
+      // Copy two watches legitimately share (the Storage refusal paragraph, the
+      // staging stakes) is expected of both, so only another watch's own
+      // phrases may not appear.
+      for (const other of othersThan(key)) {
+        for (const phrase of other.bodyPhrases.filter((p) => !expected.bodyPhrases.includes(p))) {
+          assert.ok(!createdBody.body.includes(phrase), `carries ${other.key}'s copy: ${phrase}`);
+        }
+      }
       assert.doesNotMatch(createdBody.body, /\b(fixes|closes|close|fix|fixed|resolve|resolves|resolved)\s+#/i);
     });
 
-    it("does not comment on the other watch's open alert", async () => {
-      const other = EXPECTED.find((e) => e.key !== key);
+    it("does not comment on another watch's open alert", async () => {
+      const others = othersThan(key).map((other, i) => ({ number: 7 + i, title: other.title, state: "open" }));
       const { fetchImpl, calls } = makeFetchMock([
-        { method: "GET", path: "/issues?state=all", body: [{ number: 7, title: other.title, state: "open" }] },
+        { method: "GET", path: "/issues?state=all", body: others },
         { method: "POST", path: "/issues", body: { number: 42 } },
       ]);
       const created = await run(failVerdict, fetchImpl);
       assert.equal(created.alert.action, "created");
-      assert.equal(calls.some((c) => c.url.includes("/issues/7")), false);
+      for (const { number } of others) assert.equal(calls.some((c) => c.url.includes(`/issues/${number}`)), false, String(number));
     });
 
     it("comments on an already-open alert instead of filing a second", async () => {
@@ -489,7 +553,8 @@ for (const expected of EXPECTED) {
 export function scriptPinProblems(source) {
   const problems = [];
   for (const { key, jobName } of EXPECTED) {
-    if (!new RegExp(`^  ${key}: \\{\\n    jobName: "${jobName}",$`, "m").test(source)) {
+    // A kebab-case key is quoted in the source; a bare word may be either.
+    if (!new RegExp(`^  "?${key}"?: \\{\\n    jobName: "${jobName}",$`, "m").test(source)) {
       problems.push(`WATCHES.${key} must stay bound to ${jobName}`);
     }
   }
@@ -645,16 +710,17 @@ for (const expected of EXPECTED) {
   });
 
   describe(`${expected.key} watch: workflow mutations`, () => {
-    const other = EXPECTED.find((e) => e.key !== expected.key);
     const fails = (mutated, pattern) => {
       assert.notEqual(mutated, workflow, "the mutation did not apply");
       const problems = watchdogWorkflowProblems(mutated, expected);
       assert.ok(problems.some((problem) => pattern.test(problem)), problems.join("; "));
     };
 
-    it(`pointing it at the ${other.key} watch fails`, () => {
-      fails(workflow.replace(`BACKUP_WATCH: ${expected.key}`, `BACKUP_WATCH: ${other.key}`), /BACKUP_WATCH reaching the script step/);
-    });
+    for (const other of othersThan(expected.key)) {
+      it(`pointing it at the ${other.key} watch fails`, () => {
+        fails(workflow.replace(`BACKUP_WATCH: ${expected.key}`, `BACKUP_WATCH: ${other.key}`), /BACKUP_WATCH reaching the script step/);
+      });
+    }
 
     it("dropping BACKUP_WATCH fails", () => {
       fails(workflow.replace(/^\s*BACKUP_WATCH: .*\n/m, ""), /BACKUP_WATCH reaching the script step/);
@@ -745,6 +811,23 @@ describe("script mutations", () => {
 
   it("pointing the dump watch at the Storage job fails", () => {
     fails(script.replace('    jobName: "backup-production",', '    jobName: "backup-production-storage",'), /WATCHES\.dump/);
+  });
+
+  it("pointing a staging watch at its production job fails", () => {
+    fails(script.replace('    jobName: "backup-staging",', '    jobName: "backup-production",'), /WATCHES\.staging-dump/);
+    fails(
+      script.replace('    jobName: "backup-staging-storage",', '    jobName: "backup-production-storage",'),
+      /WATCHES\.staging-storage/,
+    );
+  });
+
+  it("crossing staging and production fails", () => {
+    const crossed = script
+      .replace('    jobName: "backup-staging",', '    jobName: "__staging__",')
+      .replace('    jobName: "backup-production",', '    jobName: "backup-staging",')
+      .replace('    jobName: "__staging__",', '    jobName: "backup-production",');
+    fails(crossed, /WATCHES\.dump/);
+    fails(crossed, /WATCHES\.staging-dump/);
   });
 
   it("making main() always exit 0 fails", () => {

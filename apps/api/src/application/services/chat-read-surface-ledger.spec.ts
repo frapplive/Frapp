@@ -260,6 +260,20 @@ const HTTP_LEDGER: Record<string, Entry> = {
       test: 'withholds the files of a sender the caller has blocked, and signs nothing for them',
     },
   },
+  ChatController_listLinkPreviewImages_v1: {
+    status: 'masked',
+    proof: {
+      spec: 'application/services/chat-link-preview.service.spec.ts',
+      test: 'withholds the image of a sender the viewer blocked',
+    },
+  },
+  ChatController_removeLinkPreview_v1: {
+    status: 'masked',
+    proof: {
+      spec: 'application/services/chat-link-preview.service.spec.ts',
+      test: 'masks the row it answers with against the caller’s block list',
+    },
+  },
   ChatController_resolveAuthorAvatars_v1: {
     status: 'not-hidden',
     why: 'Imported archive authors only (`sender_id: null`). Blocks are keyed on `users.id`, so there is nobody to have blocked.',
@@ -745,12 +759,15 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   // never one the author can no longer see; nothing another member wrote.
   // Chat timeouts (#6006): tell a member an officer timed them out, lifted
   // it, or that it ran out.
-  'application/services/chat-timeout.service.ts': {
+  // Chat timeouts (#6006) and mutes (#6334) push through one helper: tell a
+  // member an officer timed them out or muted them in a channel they read,
+  // lifted it, or that a timeout ran out.
+  'application/services/chat-moderation.ts': {
     calls: 1,
     entries: [
       {
         status: 'no-foreign-content',
-        why: 'Tells a member about their own timeout: who set or lifted it, how long, and the reason the officer wrote for them. It quotes no chat message.',
+        why: 'Tells a member about their own timeout or mute: who set or lifted it, how long or which channel (one they read), and the reason the officer wrote for them. It quotes no chat message.',
       },
     ],
   },
@@ -835,9 +852,10 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   // Tasks up for grabs (2026-11-18): "Up for grabs" to everyone it is open
   // to, "<name> claimed" to whoever posted it, and an officer's hand-off
   // through TaskService's assignment push. Each names the task as an officer
-  // titled it, and the claimer's name.
+  // titled it, and the claimer's name. +1 for changing who may claim it
+  // (#6302): the same "Up for grabs" to whoever newly may.
   'application/services/open-task.service.ts': {
-    calls: 5,
+    calls: 6,
     entries: [MEMBER_TEXT],
   },
   'application/services/points.service.ts': {

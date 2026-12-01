@@ -72,6 +72,8 @@ export async function eventsPageHooks(overrides: Record<string, unknown> = {}) {
     ...(await import("@repo/hooks/use-google-calendar")),
     // The roster's pure rules run for real (#5853 thread).
     ...(await import("@repo/hooks/event-roster")),
+    // A row's Now pill (#5781) runs for real.
+    eventNowPill: (await import("@repo/hooks/use-events-now")).eventNowPill,
     // A viewer with no roles: the event's default decides (#4132). The rule
     // itself is the hook's own spec.
     useRequiredOfViewer: () => (fields: { is_mandatory?: boolean | null }) =>
@@ -106,6 +108,7 @@ export async function eventsPageHooks(overrides: Record<string, unknown> = {}) {
     useUpdateAttendanceStatus: idleMutation,
     useAutoAbsent: idleMutation,
     useMarkEventRosterRow: () => async () => undefined,
+    useTickEventRosterRow: () => async () => undefined,
     useMyPermissions: () => ({
       data: { permissions: ["events:update", "events:create", "members:view"] },
     }),

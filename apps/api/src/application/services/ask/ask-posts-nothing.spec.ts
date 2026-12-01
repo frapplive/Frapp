@@ -68,6 +68,7 @@ const CALLS = new Set([
   // Reads of the chapter's records.
   // Who an event card can invite, by the chapter's own names (#5853).
   'audience.options',
+  'audience.memberNames',
   'audience.resolve',
   'tiers.list',
   'attendance.getAttendance',
@@ -184,6 +185,14 @@ const CALLS = new Set([
   'store.openWindow',
   'suggestions.proposeBatch',
   'suggestions.withdrawSource',
+  // A chat hint (#6298, `act/chat-hint.service.ts`): it reads the member's
+  // own message and their waiting card for it, and proposes through Ask's
+  // own acting service. It posts nothing into the channel it read.
+  'act.chatHintOffer',
+  'act.draftChatHint',
+  'act.proposeChatHint',
+  'channelAccess.assertMessageAccess',
+  'suggestions.findRequestKeyed',
   // Logging.
   'logger.debug',
   'logger.error',

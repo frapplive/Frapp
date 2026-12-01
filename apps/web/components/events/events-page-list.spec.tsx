@@ -230,7 +230,7 @@ beforeEach(() => {
   narrowRef.current = null;
 });
 
-describe("EventsPage ?event=<id> (Activity's Open in Events, #3897)", () => {
+describe("EventsPage ?event=<id> (Activity's Open in Calendar, #3897)", () => {
   it("opens that event's detail sheet", () => {
     setAddress("/events?event=evt-2");
     render(<EventsPage />);
@@ -601,7 +601,14 @@ describe("EventsPage list", () => {
   });
 
   it("says check-in is open on a row while it lasts, as the phone's row does (2026-11-19)", () => {
-    const now = Date.now();
+    // Midday, so the live event started today whatever hour the suite runs.
+    const noon = new Date();
+    noon.setHours(12, 0, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now: noon });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const now = noon.getTime();
     eventsQuery.data = [
       {
         ...EVENTS[1],
@@ -616,6 +623,122 @@ describe("EventsPage list", () => {
 
     expect(row(/pickup game/i).textContent).toContain("Check-in is open");
     expect(row(/chapter meeting/i).textContent).not.toContain("Check-in");
+  });
+
+  it("wears the Now pill on a row while the event is on, and nothing once it's over (#5781)", () => {
+    const noon = new Date();
+    noon.setHours(12, 0, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now: noon });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const now = noon.getTime();
+    eventsQuery.data = [
+      {
+        ...EVENTS[1],
+        id: "evt-now",
+        name: "Pickup Game",
+        start_time: new Date(now - 5 * 60 * 1000).toISOString(),
+        end_time: new Date(now + 55 * 60 * 1000).toISOString(),
+      },
+      {
+        ...EVENTS[1],
+        id: "evt-over",
+        name: "Breakfast",
+        start_time: new Date(now - 3 * 60 * 60 * 1000).toISOString(),
+        end_time: new Date(now - 2 * 60 * 60 * 1000).toISOString(),
+      },
+      EVENTS[0],
+    ];
+    render(<EventsPage />);
+
+    expect(
+      within(row(/pickup game/i)).getByTestId("event-now-pill"),
+    ).toHaveTextContent(/^Now · until/);
+    expect(
+      within(row(/breakfast/i)).queryByTestId("event-now-pill"),
+    ).toBeNull();
+    expect(
+      within(row(/chapter meeting/i)).queryByTestId("event-now-pill"),
+    ).toBeNull();
+  });
+
+  it("keeps an event running past midnight under Today while its check-in is open (#5879)", () => {
+    // 12:02 AM: the event started at 11:57 PM yesterday and runs to 12:57.
+    const justAfterMidnight = new Date();
+    justAfterMidnight.setHours(0, 2, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now: justAfterMidnight });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const now = justAfterMidnight.getTime();
+    eventsQuery.data = [
+      {
+        ...EVENTS[1],
+        id: "evt-now",
+        name: "Pickup Game",
+        start_time: new Date(now - 5 * 60 * 1000).toISOString(),
+        end_time: new Date(now + 55 * 60 * 1000).toISOString(),
+      },
+      EVENTS[0],
+    ];
+    render(<EventsPage />);
+
+    const live = row(/pickup game/i);
+    expect(live.textContent).toContain("Check-in is open");
+    expect(live.textContent).toContain("Started yesterday · until 12:57 AM");
+    // Under Today, ahead of what comes later.
+    const today = screen.getByRole("heading", { name: /^Today/ });
+    expect(
+      today.compareDocumentPosition(live) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      live.compareDocumentPosition(row(/chapter meeting/i)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("carries it only while the agenda starts today, not onto a picked day (#5879)", async () => {
+    const justAfterMidnight = new Date();
+    justAfterMidnight.setHours(0, 2, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now: justAfterMidnight });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const now = justAfterMidnight.getTime();
+    eventsQuery.data = [
+      {
+        ...EVENTS[1],
+        id: "evt-now",
+        name: "Pickup Game",
+        start_time: new Date(now - 5 * 60 * 1000).toISOString(),
+        end_time: new Date(now + 55 * 60 * 1000).toISOString(),
+      },
+      EVENTS[0],
+    ];
+    const user = userEvent.setup();
+    render(<EventsPage />);
+    expect(row(/pickup game/i)).toBeInTheDocument();
+
+    const tomorrow = new Date(justAfterMidnight);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const navigator = screen.getByRole("complementary", { name: "Navigator" });
+    if (tomorrow.getMonth() !== justAfterMidnight.getMonth()) {
+      await user.click(screen.getByRole("button", { name: "Next month" }));
+    }
+    await user.click(
+      within(navigator).getByRole("button", {
+        name: new RegExp(
+          `^${tomorrow.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}(?!\\d)`,
+        ),
+      }),
+    );
+    expect(screen.getAllByRole("heading", { level: 3 })[0]).toHaveTextContent(
+      "Tomorrow",
+    );
+    expect(
+      screen.queryByRole("button", { name: /pickup game/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("opens the details from the row itself", async () => {
@@ -640,6 +763,7 @@ describe("EventsPage list", () => {
     eventsQuery.data = weeklySeries("Chapter", 4).map((event, i) => ({
       ...event,
       start_time: daysOut(-6 + i * 7, 18),
+      end_time: daysOut(-6 + i * 7, 19),
     }));
     render(<EventsPage />);
 
@@ -1220,7 +1344,7 @@ describe("EventsPage agenda kinds, navigator and key (#5560)", () => {
     return day;
   };
 
-  it("gathers unfinished tasks due before today under Overdue, above Today, counted as Tasks", () => {
+  it("lists no Overdue group: a task due before today stays off Upcoming (#5781)", () => {
     const due = (days: number) => localIsoDate(fromToday(days));
     tasksRef.current = {
       items: selectCalendarTasks(
@@ -1253,16 +1377,12 @@ describe("EventsPage agenda kinds, navigator and key (#5560)", () => {
     render(<EventsPage />);
 
     const headings = screen.getAllByRole("heading", { level: 3 });
-    expect(headings[0]).toHaveTextContent("Overdue");
-    expect(headings[1]).toHaveTextContent("Today");
-    const overdue = screen.getByRole("group", { name: "Overdue" });
-    expect(
-      within(overdue).getByRole("button", { name: /^fix the door/i }),
-    ).toHaveTextContent("Overdue");
-    expect(within(overdue).queryByText("Old form")).toBeNull();
+    expect(headings[0]).toHaveTextContent("Today");
+    expect(screen.queryByRole("group", { name: "Overdue" })).toBeNull();
+    expect(screen.queryByText("Fix the door")).toBeNull();
     expect(
       screen.getByRole("button", { name: /^tasks, \d/i }),
-    ).toHaveAccessibleName("Tasks, 1");
+    ).toHaveAccessibleName("Tasks, 0");
   });
 
   it("carries Past back to the last day with anything, and says when there is none", async () => {

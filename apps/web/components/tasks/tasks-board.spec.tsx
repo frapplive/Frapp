@@ -42,6 +42,7 @@ const {
   createOpenTaskMutate,
   claimMutate,
   assignMutate,
+  updateOpenMutate,
   releaseMutate,
   toastSpy,
 
@@ -61,6 +62,7 @@ const {
   createOpenTaskMutate: vi.fn(),
   claimMutate: vi.fn(),
   assignMutate: vi.fn(),
+  updateOpenMutate: vi.fn(),
   releaseMutate: vi.fn(),
   toastSpy: vi.fn(),
   // The delete, by id or with a scope on a repeating task (#5119).
@@ -285,7 +287,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useAssignOpenTask: () => ({ mutateAsync: assignMutate, isPending: false }),
   useReleaseTask: () => ({ mutateAsync: releaseMutate, isPending: false }),
   useAddToTaskGroup: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useUpdateOpenTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateOpenTask: () => ({
+    mutateAsync: updateOpenMutate,
+    isPending: false,
+  }),
   useDeleteOpenTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
@@ -1342,7 +1347,7 @@ describe("TasksBoard quick add (2026-11-18)", () => {
       within(addForm()).getByRole("button", { name: /^who/i }),
     );
     await userEvent.click(
-      await screen.findByRole("tab", { name: "Roles and groups" }),
+      await screen.findByRole("tab", { name: "Roles and classes" }),
     );
     // A chapter with a dozen roles or fewer opens every tier.
     await userEvent.click(
@@ -2610,7 +2615,7 @@ describe("TasksBoard up for grabs (2026-11-18)", () => {
       }),
     );
     // A person only: no roles tab, no mode switch.
-    expect(screen.queryByRole("tab", { name: "Roles and groups" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Roles and classes" })).toBeNull();
     await userEvent.click(
       await screen.findByRole("radio", { name: /Cole Martin/ }),
     );
@@ -2632,6 +2637,122 @@ describe("TasksBoard up for grabs (2026-11-18)", () => {
     expect(
       within(panel).getByRole("button", { name: /^due:/i }),
     ).toBeInTheDocument();
+  });
+
+  it("hands it to one person from the panel (#6302)", async () => {
+    assignMutate.mockResolvedValue({});
+    render(<TasksBoard part="mine" />);
+    await userEvent.click(
+      within(section()).getByRole("button", { name: POSTING.title }),
+    );
+    const panel = await screen.findByRole("dialog", { name: POSTING.title });
+    await userEvent.click(
+      within(panel).getByRole("button", { name: `Assign ${POSTING.title}` }),
+    );
+    await userEvent.click(
+      await screen.findByRole("radio", { name: /Cole Martin/ }),
+    );
+
+    await waitFor(() =>
+      expect(assignMutate).toHaveBeenCalledWith({
+        id: "posting-1",
+        assigneeId: "u-other",
+      }),
+    );
+    expect(updateOpenMutate).not.toHaveBeenCalled();
+  });
+
+  it("opens it to the chapter from the panel's Who (#6302)", async () => {
+    updateOpenMutate.mockResolvedValue({});
+    render(<TasksBoard part="mine" />);
+    await userEvent.click(
+      within(section()).getByRole("button", { name: POSTING.title }),
+    );
+    const panel = await screen.findByRole("dialog", { name: POSTING.title });
+    await userEvent.click(
+      within(panel).getByRole("button", {
+        name: "Who can claim: Someone in Recruitment Committee",
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: /Everyone in the chapter/ }),
+    );
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(updateOpenMutate).toHaveBeenCalledWith({
+        id: "posting-1",
+        body: { claim_scope: {} },
+      }),
+    );
+    expect(assignMutate).not.toHaveBeenCalled();
+  });
+
+  const openWho = async () => {
+    await userEvent.click(
+      within(section()).getByRole("button", { name: POSTING.title }),
+    );
+    const panel = await screen.findByRole("dialog", { name: POSTING.title });
+    await userEvent.click(
+      within(panel).getByRole("button", {
+        name: "Who can claim: Someone in Recruitment Committee",
+      }),
+    );
+    return panel;
+  };
+
+  it("says plainly when a claim beat the hand-over (#6302)", async () => {
+    assignMutate.mockRejectedValue({ status: 409 });
+    render(<TasksBoard part="mine" />);
+    await userEvent.click(
+      within(section()).getByRole("button", { name: `Assign ${POSTING.title}` }),
+    );
+    await userEvent.click(
+      await screen.findByRole("radio", { name: /Cole Martin/ }),
+    );
+    await waitFor(() =>
+      expect(toastSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ title: TASK_AUDIENCE_COPY.alreadyClaimed }),
+      ),
+    );
+  });
+
+  it("refuses a copy each from the panel's Who, saving nothing (#6302)", async () => {
+    render(<TasksBoard part="mine" />);
+    await openWho();
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: /Everyone in the chapter/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("radio", { name: "Each does it" }),
+    );
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(toastSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ title: TASK_AUDIENCE_COPY.postingTakesOne }),
+      ),
+    );
+    expect(updateOpenMutate).not.toHaveBeenCalled();
+    expect(assignMutate).not.toHaveBeenCalled();
+  });
+
+  it("starts each open of the panel's Who from the posting, so closing untouched saves nothing (#6302)", async () => {
+    updateOpenMutate.mockResolvedValue({});
+    render(<TasksBoard part="mine" />);
+    const panel = await openWho();
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: /Everyone in the chapter/ }),
+    );
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(updateOpenMutate).toHaveBeenCalledTimes(1));
+    await userEvent.click(
+      within(panel).getByRole("button", {
+        name: "Who can claim: Someone in Recruitment Committee",
+      }),
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(updateOpenMutate).toHaveBeenCalledTimes(1);
+    expect(assignMutate).not.toHaveBeenCalled();
   });
 
   it("offers Give it back on a task claimed from it", async () => {

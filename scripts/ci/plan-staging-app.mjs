@@ -27,6 +27,7 @@
 //   GITHUB_OUTPUT, GITHUB_STEP_SUMMARY
 
 import { appendFileSync } from "node:fs";
+import { GITHUB_API, githubHeaders } from "./lib/github.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
@@ -49,17 +50,24 @@ export function isTrustedMarker(artifact, repositoryId) {
   );
 }
 
-/** Whether a trusted marker named `name` exists. Throws when the list can't be read. */
-export async function hasMarker({ name, repository, repositoryId, token, fetchImpl = fetch, sleep }) {
-  const url = `https://api.github.com/repos/${repository}/actions/artifacts?name=${encodeURIComponent(name)}&per_page=100`;
-  const res = await fetchWithRetry(
-    url,
-    { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" } },
-    { fetchImpl, sleep },
-  );
+/**
+ * The newest live artifact named `name` that this repository's own run on `main` uploaded, or
+ * null. Throws when the list can't be read. The desktop release reads its records the same way
+ * (plan-desktop-release.mjs, desktop-production.mjs).
+ */
+export async function trustedArtifact({ name, repository, repositoryId, token, fetchImpl = fetch, sleep }) {
+  const url = `${GITHUB_API}/repos/${repository}/actions/artifacts?name=${encodeURIComponent(name)}&per_page=100`;
+  const res = await fetchWithRetry(url, { headers: githubHeaders({ token }) }, { fetchImpl, sleep });
   if (!res.ok) throw new Error(`GitHub answered ${res.status} for the artifact list`);
   const body = await res.json();
-  return (body.artifacts ?? []).some((a) => a.name === name && isTrustedMarker(a, repositoryId));
+  const trusted = (body.artifacts ?? []).filter((a) => a.name === name && isTrustedMarker(a, repositoryId));
+  trusted.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return trusted[0] ?? null;
+}
+
+/** Whether a trusted marker named `name` exists. Throws when the list can't be read. */
+export async function hasMarker(options) {
+  return (await trustedArtifact(options)) !== null;
 }
 
 /**

@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { networkMock } from "@/tests/network";
 
 /**
@@ -84,6 +84,7 @@ vi.mock("@/components/members/member-detail-sheet", () => ({
 }));
 
 import { AlumniDirectory } from "./alumni-directory";
+import { pushAddress } from "@/lib/address/address";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -136,30 +137,136 @@ describe("AlumniDirectory rows (#2484)", () => {
   });
 });
 
-describe("AlumniDirectory as a grid (#4175)", () => {
+describe("AlumniDirectory's filters (#6265)", () => {
+  type User = ReturnType<typeof userEvent.setup>;
+  const filterButton = () =>
+    screen.getByRole("button", { name: /^Filter alumni/ });
+
+  /** Picks one of a Filter menu row's options, by keyboard as jsdom needs. */
+  async function pick(user: User, row: string, option: string) {
+    if (screen.queryAllByRole("menu").length === 0) {
+      await user.click(filterButton());
+    }
+    screen.getByRole("menuitem", { name: new RegExp(`^${row}`) }).focus();
+    await user.keyboard("{ArrowRight}");
+    await user.click(
+      await screen.findByRole("menuitemradio", { name: option }),
+    );
+    for (let i = 0; i < 3 && screen.queryAllByRole("menu").length > 0; i++) {
+      await user.keyboard("{Escape}");
+    }
+  }
+
   beforeEach(() => {
-    window.localStorage.setItem("frapp.directory.layout.viewer-1", "grid");
-  });
-  afterEach(() => {
-    window.localStorage.clear();
+    alumniRead.data = [
+      ...ALUMNI,
+      {
+        ...ALUMNI[0]!,
+        id: "al-2",
+        user_id: "u-2",
+        display_name: "Dana Ortiz",
+        bio: null,
+        graduation_year: 2021,
+        current_city: "boston",
+        current_company: "Globex",
+      },
+      {
+        ...ALUMNI[0]!,
+        id: "al-3",
+        user_id: "u-3",
+        display_name: "Eli Park",
+        bio: null,
+        graduation_year: 2021,
+        current_city: "Denver",
+        current_company: null,
+      },
+    ];
   });
 
-  it("draws tiles named for everything the row shows, opening the sheet", async () => {
+  it("draws nothing over the rows at rest: one Filter menu in the header", async () => {
     const user = userEvent.setup();
-    const { container } = render(<AlumniDirectory />);
+    render(<AlumniDirectory />);
 
-    expect(container.querySelector("ul")?.className).toContain("grid");
-    const tile = screen.getByRole("button", {
-      name: "Charles Whitmore III, Class of 2019 · Acme · Boston, Still reads the minutes.",
-    });
-    // Every fact the row shows, on screen and not only in the name.
-    expect(tile).toHaveTextContent("Class of 2019 · Acme · Boston");
-    expect(tile).toHaveTextContent("Still reads the minutes.");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("form")).toBeNull();
+    await user.click(filterButton());
+    expect(
+      screen
+        .getAllByRole("menuitem")
+        .map((item) => item.querySelector("span")?.textContent),
+    ).toEqual(["Graduation year", "City", "Company"]);
+  });
 
-    await user.click(tile);
+  it("offers what the alumni have, one option per place", async () => {
+    const user = userEvent.setup();
+    render(<AlumniDirectory />);
+    await user.click(filterButton());
+    screen.getByRole("menuitem", { name: /^City/ }).focus();
+    await user.keyboard("{ArrowRight}");
+
+    expect(
+      (await screen.findAllByRole("menuitemradio")).map((o) => o.textContent),
+    ).toEqual(["Any city", "Boston", "Denver"]);
+  });
+
+  it("narrows the list on a pick, shows it as a chip, and clears", async () => {
+    const user = userEvent.setup();
+    render(<AlumniDirectory />);
+
+    await pick(user, "City", "Boston");
+    await pick(user, "Graduation year", "2021");
+
+    expect(filterButton()).toHaveAccessibleName("Filter alumni, 2 on");
+    expect(screen.getByText("Dana Ortiz")).toBeInTheDocument();
+    expect(screen.queryByText("Charles Whitmore III")).toBeNull();
+    expect(screen.queryByText("Eli Park")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Remove filter City: Boston" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Clear all/ }));
+    expect(filterButton()).toHaveAccessibleName("Filter alumni");
+    expect(screen.getByText("Eli Park")).toBeInTheDocument();
+  });
+
+  it("says when nothing matches, with the way back out", async () => {
+    const user = userEvent.setup();
+    render(<AlumniDirectory />);
+
+    await pick(user, "City", "Denver");
+    await pick(user, "Company", "Acme");
+
+    expect(screen.queryByText("Eli Park")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByText("Eli Park")).toBeInTheDocument();
+  });
+
+  it("opens an alumnus the filters hide, rather than calling them gone", async () => {
+    const user = userEvent.setup();
+    render(<AlumniDirectory />);
+    await pick(user, "City", "Boston");
+    expect(screen.queryByText("Eli Park")).toBeNull();
+
+    act(() => pushAddress({ member: "u-3" }));
+
+    expect(screen.queryByText(/isn.t in the directory/)).toBeNull();
     expect(screen.getByTestId("detail-sheet")).toHaveAttribute(
       "data-user-id",
-      "u-1",
+      "u-3",
     );
+  });
+
+  it("leaves the Filter button out while no alumnus has a year, city or company", () => {
+    alumniRead.data = [
+      {
+        ...ALUMNI[0]!,
+        graduation_year: null,
+        current_city: null,
+        current_company: null,
+      },
+    ];
+    render(<AlumniDirectory />);
+
+    expect(screen.queryByRole("button", { name: /^Filter alumni/ })).toBeNull();
   });
 });

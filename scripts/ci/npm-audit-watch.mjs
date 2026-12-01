@@ -11,10 +11,9 @@
 //
 // So this runs the same gate, `scripts/check-npm-audit.mjs`, on main once a
 // day, as a child process, and reads its exit code with the gate's own meaning:
-// nothing in this file re-decides what counts as a finding. The one difference
-// from the PR job is time: that job is capped at 5 minutes, this one lets the
-// gate use its whole retry budget, so a slow registry can cut a PR's run short
-// where it doesn't cut this one.
+// nothing in this file re-decides what counts as a finding. Both jobs give the
+// gate its whole retry budget (20 minutes each, #3571), so a slow registry ends
+// either one in the gate's own exit-2 "no verdict", never in a job timeout.
 //
 // Two alerts, each with its own title, because they clear on different facts:
 //

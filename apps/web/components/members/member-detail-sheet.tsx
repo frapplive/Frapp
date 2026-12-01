@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Loader2,
   MessageSquare,
+  MessageSquareOff,
   Pencil,
   Timer,
   UserMinus,
@@ -12,19 +13,23 @@ import {
 import { SectionSkeleton } from "@/components/shared/page-skeletons";
 import { SkeletonText } from "@/components/shared/async-states";
 import {
+  useChannels,
   useLiftChatTimeout,
   useMemberByUserId,
   useMemberDisplayNames,
   useMyPermissions,
   useNowDate,
   useRemoveMember,
+  useUnmuteMember,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   CHAT_TIMEOUT_COPY,
   runningTimeoutLine,
 } from "@repo/chat-core/chat-timeout";
+import { CHAT_MUTE_COPY, namedMutes } from "@repo/chat-core/chat-mute";
 import { TimeoutMemberDialog } from "./timeout-member-dialog";
+import { MuteMemberDialog } from "./mute-member-dialog";
 import {
   BIRTHDAY_COPY,
   can,
@@ -210,10 +215,11 @@ type MemberDetailSheetProps = {
  * surface's title (`PanelTitle`: the sheet's `SheetTitle`, or the docked
  * region's heading), so it is still announced by it.
  *
- * **Roles and groups** (Paul, 2026-11-19) sit right under Message as two
- * rows of chips, `MemberAssignments`: a viewer who may change them takes one
- * away with its x and gives one from a single "+ Add" list of roles and
- * groups, each saving at once. There is no Edit mode and no Save footer.
+ * **Roles** (Paul, 2026-11-19) sit right under Message as a row of chips,
+ * `MemberAssignments`: a viewer who may change them takes one away with its
+ * x and gives one from the "+ Add role" list, each saving at once. There is
+ * no Edit mode and no Save footer. Under them, apart, the About row shows
+ * the member's pledge class, class year and major (#6290).
  *
  * **Remove from chapter** sits behind the `⋯` beside the close, never on the
  * face of the profile (Paul, 2026-11-11: nobody opens a profile to remove
@@ -383,6 +389,49 @@ export function MemberDetailSheet({
     now,
   );
 
+  // Mutes (#6334): each of the member's mutes, the one on all channels first,
+  // a channel's named from the viewer's own channel list (one they can't
+  // read stays unlisted), to the member and to whoever can mute. The `⋯`
+  // offers Mute in all channels while there's none, and Unmute for each;
+  // muting in one channel starts from a message, where the channel is.
+  const canMute =
+    !!memberId &&
+    !memberQuery.isError &&
+    fetched?.viewer_can_mute === true &&
+    dmTargetUserId !== currentUserId;
+  const rawMutes = fetched?.chat_mutes;
+  const hasMutes = Array.isArray(rawMutes) && rawMutes.length > 0;
+  const channelsQuery = useChannels({ enabled: hasMutes });
+  const mutes = hasMutes ? namedMutes(rawMutes, channelsQuery.data) : [];
+  const unmute = useUnmuteMember();
+  const mutedEverywhere = mutes.some((mute) => mute.channelId === null);
+  const [mutingEverywhere, setMutingEverywhere] = useState(false);
+  if (!open && mutingEverywhere) setMutingEverywhere(false);
+
+  async function handleUnmute(
+    channelId: string | null,
+    channelName: string | null,
+  ) {
+    if (!memberId) return;
+    const confirmed = await confirm({
+      title: CHAT_MUTE_COPY.unmuteConfirmTitle(displayName, channelName),
+      description: CHAT_MUTE_COPY.unmuteConfirmBody,
+      confirmLabel: CHAT_MUTE_COPY.unmute(channelName),
+    });
+    if (!confirmed) return;
+    try {
+      await unmute.mutateAsync({ memberId, channelId });
+    } catch (error) {
+      toast({
+        title: CHAT_MUTE_COPY.unmuteFailed,
+        description: errorCopy(error, CHAT_MUTE_COPY.unmuteFailed, {
+          serverWritesForMembers: true,
+        }),
+        variant: "destructive",
+      });
+    }
+  }
+
   async function handleLiftTimeout() {
     if (!memberId) return;
     const confirmed = await confirm({
@@ -459,10 +508,18 @@ export function MemberDetailSheet({
         */}
         <PanelHeader
           actions={
-            canRemove || canCorrect || canAdjustPoints || canTimeOut ? (
+            canRemove ||
+            canCorrect ||
+            canAdjustPoints ||
+            canTimeOut ||
+            canMute ? (
               <ActionMenuButton
                 label={memberMenuButtonLabel(displayName)}
-                busy={removeMemberMutation.isPending || liftTimeout.isPending}
+                busy={
+                  removeMemberMutation.isPending ||
+                  liftTimeout.isPending ||
+                  unmute.isPending
+                }
                 entries={[
                   // Most used first; the one aimed at the person's place in
                   // the chapter stays last (rulebook § 2).
@@ -510,6 +567,27 @@ export function MemberDetailSheet({
                             },
                       ]
                     : []),
+                  ...(canMute && !mutedEverywhere
+                    ? [
+                        {
+                          type: "item" as const,
+                          key: "mute-everywhere",
+                          label: CHAT_MUTE_COPY.action(null),
+                          icon: MessageSquareOff,
+                          onSelect: () => setMutingEverywhere(true),
+                        },
+                      ]
+                    : []),
+                  ...(canMute
+                    ? mutes.map((mute) => ({
+                        type: "item" as const,
+                        key: `unmute-${mute.channelId ?? "everywhere"}`,
+                        label: CHAT_MUTE_COPY.unmute(mute.channelName),
+                        icon: MessageSquareOff,
+                        onSelect: () =>
+                          void handleUnmute(mute.channelId, mute.channelName),
+                      }))
+                    : []),
                   ...(canRemove
                     ? [
                         {
@@ -554,6 +632,14 @@ export function MemberDetailSheet({
             {timeoutLine ? (
               <p className="text-caption text-warning">{timeoutLine}</p>
             ) : null}
+            {mutes.map((mute) => (
+              <p
+                key={mute.channelId ?? "everywhere"}
+                className="text-caption text-warning"
+              >
+                {CHAT_MUTE_COPY.mutedIn(mute.channelName, mute.reason)}
+              </p>
+            ))}
             <MemberExtensionBlock
               userId={dmTargetUserId}
               canManageTasks={canManageTasks}
@@ -618,6 +704,11 @@ export function MemberDetailSheet({
                   userId={userId}
                   roleIds={memberRoleIds}
                   displayName={displayName}
+                  about={{
+                    pledgeClassId: stringField(member, "pledge_class_id"),
+                    graduationYear,
+                    major: stringField(member, "major"),
+                  }}
                   // Waits for the profile read: a write from the directory
                   // row that seeded the sheet could drop a role it lacks.
                   editable={fetched !== null && !memberQuery.isError}
@@ -807,6 +898,16 @@ export function MemberDetailSheet({
               timingOut ? { userId: dmTargetUserId, name: displayName } : null
             }
             onClose={() => setTimingOut(false)}
+          />
+        ) : null}
+        {canMute && dmTargetUserId ? (
+          <MuteMemberDialog
+            target={
+              mutingEverywhere
+                ? { userId: dmTargetUserId, name: displayName, channel: null }
+                : null
+            }
+            onClose={() => setMutingEverywhere(false)}
           />
         ) : null}
         {memberId && canCorrect ? (

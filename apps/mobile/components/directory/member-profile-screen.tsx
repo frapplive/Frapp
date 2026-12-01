@@ -17,13 +17,14 @@ import {
   chipToggleName,
   cutChips,
   dmChannelIdOf,
-  memberGroupChips,
+  memberAboutChips,
   memberRoleChips,
   NO_BASE_ROLE_LABEL,
   needsBaseRole,
   useBlockedUserIds,
+  useChannels,
   useGetOrCreateDm,
-  useGroups,
+  usePledgeClasses,
   useLiftChatTimeout,
   useMemberByUserId,
   useMemberDisplayNames,
@@ -32,6 +33,7 @@ import {
   usePermissionList,
   useRemoveMember,
   useRoles,
+  useUnmuteMember,
   useViewerUserId,
   type AssignmentChip,
 } from "@repo/hooks";
@@ -44,10 +46,15 @@ import {
   CHAT_TIMEOUT_COPY,
   runningTimeoutLine,
 } from "@repo/chat-core/chat-timeout";
+import { CHAT_MUTE_COPY, namedMutes } from "@repo/chat-core/chat-mute";
 import {
   TimeoutMemberSheet,
   type TimeoutSheetTarget,
 } from "@/components/chat/timeout-member-sheet";
+import {
+  MuteMemberSheet,
+  type MuteSheetTarget,
+} from "@/components/chat/mute-member-sheet";
 import { BIRTHDAY_COPY, can } from "@repo/validation";
 import { parseChapterRoles } from "@repo/hooks/chapter-roles";
 import { ExtensionRestore } from "@/components/directory/extension-restore";
@@ -98,6 +105,8 @@ import { selectMemberDetail } from "@/lib/directory/member-detail";
 import { showPhoneActions } from "@/lib/directory/phone-actions";
 import {
   confirmLiftTimeout,
+  confirmUnmute,
+  unmuteChannelOf,
   confirmRemoveMember,
   memberMenuActions,
   showMemberMenu,
@@ -154,12 +163,16 @@ import { avatarRadius, typeRole, useFrappTheme } from "@/lib/theme";
  * it is offered for is `spec/ui/mobile/screens.md` s13's rule, implemented in
  * `lib/directory/start-dm.ts`.
  *
- * **Roles, then groups**, right under Message (Paul, 2026-11-19, the same
- * order as web's card and profile): chips in the chapter's rank order
- * (`memberRoleChips`, as web's card), each with its color, the top three
- * shown and "+N more" opening the rest in place (#5783, `cutChips`). A viewer holding `roles:manage`
- * or `groups:manage` gets "+ Add role" and "+ Add to group", which open
- * {@link MemberRolesSheet}, the one roles-and-groups editor on mobile.
+ * **Roles**, right under Message (Paul, 2026-11-19, the same order as web's
+ * card and profile): chips in the chapter's rank order (`memberRoleChips`,
+ * as web's card), each with its color, the top three shown and "+N more"
+ * opening the rest in place (#5783, `cutChips`). A viewer holding
+ * `roles:manage` gets "+ Add role", which opens {@link MemberRolesSheet}.
+ *
+ * **About**, under the roles and apart from them (Shawn, 2026-11-30, #6290):
+ * the member's pledge class, class year and major as chips
+ * (`memberAboutChips`, as web's card), read-only. They were the Groups
+ * row's automatic chips until Paul removed Groups.
  *
  * **Pledge class and order number** (#3939) show to everyone when set; the
  * same `roles:manage` holder always sees both rows and taps either to open
@@ -249,22 +262,33 @@ export function MemberProfile({
       }),
     [rolesData.roles, rolesData.tiers, rolesData.reach, detail?.roleIds],
   );
-  const groupsQuery = useGroups({ enabled: true });
-  // The chapter's own groups first, then the pledge class's, class year's and
-  // major's.
-  const memberGroups = useMemo(
-    () => memberGroupChips(groupsQuery.data ?? [], userId, false),
-    [groupsQuery.data, userId],
+  const pledgeClasses = usePledgeClasses({ enabled: !!detail?.pledgeClassId });
+  const aboutChips = useMemo(
+    () =>
+      // Held until the class list answers, so the row doesn't draw without
+      // the class and then shift when it lands. A failed read draws the rest.
+      detail &&
+      !(
+        detail.pledgeClassId &&
+        pledgeClasses.data === undefined &&
+        !pledgeClasses.isError
+      )
+        ? memberAboutChips({
+            pledgeClassName:
+              pledgeClasses.data?.find((row) => row.id === detail.pledgeClassId)
+                ?.name ?? null,
+            graduationYear: detail.graduationYear,
+            major: detail.major,
+          })
+        : [],
+    [detail, pledgeClasses.data, pledgeClasses.isError],
   );
 
   const canEditRoles = can("roles:manage", permissions);
-  const canManageGroups = can("groups:manage", permissions);
-  // The sheet opens for whoever may change either, once the profile and the
+  // The sheet opens for whoever may give roles, once the profile and the
   // roles list it starts from are in.
   const canOpenAssignments =
-    !!detail?.memberId &&
-    rolesQuery.isSuccess &&
-    (canEditRoles || canManageGroups);
+    !!detail?.memberId && rolesQuery.isSuccess && canEditRoles;
   // The member's pledge class and order number (#3939): each drawn only when
   // set, except to an officer who sets them here (the same `roles:manage`).
   const canEditClass = canEditRoles && !!detail?.memberId;
@@ -298,6 +322,19 @@ export function MemberProfile({
     detail?.chatTimeoutReason,
     now,
   );
+  // Mutes (#6334): each of the member's mutes the viewer can see, the one on
+  // all channels first, a channel's named from the viewer's own channel
+  // list, to the member and to whoever can mute. The `⋯` offers Mute in all
+  // channels and an Unmute for each; one channel's mute starts from a
+  // message.
+  const rawMutes = detail?.chatMutes ?? [];
+  const channelsQuery = useChannels({ enabled: rawMutes.length > 0 });
+  const mutes =
+    rawMutes.length > 0 ? namedMutes(rawMutes, channelsQuery.data) : [];
+  const unmute = useUnmuteMember();
+  // Mute in all channels (#6334): the sheet a message's long-press opens too.
+  const muteSheetRef = useRef<BottomSheetModal>(null);
+  const [muteTarget, setMuteTarget] = useState<MuteSheetTarget | null>(null);
   // Folded on every visit: logistics are a tap away, not the first read.
   const [detailsOpen, setDetailsOpen] = useState(false);
   // Distinct from "no role" (`[]` once the read has settled): while it is
@@ -325,6 +362,8 @@ export function MemberProfile({
     canTimeOut:
       !!detail?.canTimeOut && !!detail.memberId && otherMemberId !== null,
     timedOut: timeoutLine !== null,
+    canMute: !!detail?.canMute && !!detail.memberId && otherMemberId !== null,
+    mutes,
     canBlock: blockTarget !== null,
     isBlocked,
     // The server's answer already excludes the viewer's own profile; the
@@ -344,14 +383,12 @@ export function MemberProfile({
     leaveScreen(router, BACK_TO_DIRECTORY.href);
   }, [removed, focused, router]);
 
-  function openAssignments(focus: "roles" | "groups") {
+  function openAssignments() {
     if (!detail?.memberId) return;
     setRolesSession({
       memberId: detail.memberId,
       userId: detail.userId,
-      focus,
       canManageRoles: canEditRoles,
-      canManageGroups,
       name: detail.displayName,
       heldIds: detail.roleIds,
       fetchedAt: memberQuery.dataUpdatedAt,
@@ -367,7 +404,40 @@ export function MemberProfile({
       target.displayName,
       menuActions,
       (action) => {
-        if (action === "edit" && target.memberId) {
+        const unmuteChannel = unmuteChannelOf(action);
+        if (unmuteChannel !== null && target.memberId) {
+          const memberId = target.memberId;
+          const { channelId } = unmuteChannel;
+          const channelName =
+            channelId === null
+              ? null
+              : (mutes.find((mute) => mute.channelId === channelId)
+                  ?.channelName ?? "");
+          confirmUnmute({
+            name: target.displayName,
+            channelName,
+            run: () =>
+              unmute.mutate(
+                { memberId, channelId },
+                {
+                  onError: (error) =>
+                    Alert.alert(
+                      CHAT_MUTE_COPY.unmuteFailed,
+                      errorCopy(error, "Try again in a moment.", {
+                        serverWritesForMembers: true,
+                      }),
+                    ),
+                },
+              ),
+          });
+        } else if (action === "mute-everywhere") {
+          setMuteTarget({
+            userId: target.userId,
+            name: target.displayName,
+            channel: null,
+          });
+          muteSheetRef.current?.present();
+        } else if (action === "edit" && target.memberId) {
           setCorrectionSession({
             memberId: target.memberId,
             label: target.displayName,
@@ -437,6 +507,7 @@ export function MemberProfile({
         }
       },
       at,
+      mutes,
     );
   }
 
@@ -571,6 +642,15 @@ export function MemberProfile({
             // The member and whoever can time out see it (#6006), as on web.
             <Text style={styles.timeoutLine}>{timeoutLine}</Text>
           ) : null}
+          {mutes.map((mute) => (
+            // The member and whoever can mute see it (#6334), as on web.
+            <Text
+              key={mute.channelId ?? "everywhere"}
+              style={styles.timeoutLine}
+            >
+              {CHAT_MUTE_COPY.mutedIn(mute.channelName, mute.reason)}
+            </Text>
+          ))}
           {/* Can't ask for more time (#6096), with Restore, to an officer. */}
           <ExtensionRestore userId={detail.userId} />
 
@@ -601,10 +681,10 @@ export function MemberProfile({
           ) : null}
 
           {/*
-            Roles, then groups (Paul, 2026-11-19: one place for both, set
-            from the person, the same rows as web's card and profile). A
-            viewer who may change them gets "+ Add role" and "+ Add to group",
-            which open one sheet of roles and groups ticked to give or take.
+            Roles (Paul, 2026-11-19: set from the person, the same row as
+            web's card and profile). A viewer who may give them gets
+            "+ Add role", which opens one sheet of roles ticked to give or
+            take. Then About: pledge class, class year and major.
           */}
           <View style={styles.chipBlock}>
             <Text style={styles.sectionLabel} accessibilityRole="header">
@@ -629,7 +709,7 @@ export function MemberProfile({
                   <AddChip
                     label="Add role"
                     disabled={dmPending}
-                    onPress={() => openAssignments("roles")}
+                    onPress={openAssignments}
                   />
                 ) : roleChips.length === 0 ? (
                   // Everyone draws no chip: as Discord says it.
@@ -639,22 +719,16 @@ export function MemberProfile({
             )}
           </View>
 
-          {groupsQuery.data ? (
+          {/* Only the facts the member has; one with none shows no row. */}
+          {aboutChips.length > 0 ? (
             <View style={styles.chipBlock}>
               <Text style={styles.sectionLabel} accessibilityRole="header">
-                Groups
+                About
               </Text>
               <View style={styles.chips}>
-                <FoldedChips chips={memberGroups} noun="groups" />
-                {canOpenAssignments ? (
-                  <AddChip
-                    label="Add to group"
-                    disabled={dmPending}
-                    onPress={() => openAssignments("groups")}
-                  />
-                ) : memberGroups.length === 0 ? (
-                  <Text style={styles.meta}>No groups</Text>
-                ) : null}
+                {aboutChips.map((chip) => (
+                  <ColorChip key={chip.id} name={chip.name} color={null} />
+                ))}
               </View>
             </View>
           ) : null}
@@ -780,7 +854,6 @@ export function MemberProfile({
         ref={rolesSheetRef}
         session={rolesSession}
         options={roleOptions}
-        groups={groupsQuery.data ?? []}
       />
       <MemberClassSheet ref={classSheetRef} session={classSession} />
       <MemberCorrectionSheet
@@ -788,6 +861,7 @@ export function MemberProfile({
         session={correctionSession}
       />
       <TimeoutMemberSheet ref={timeoutSheetRef} target={timeoutTarget} />
+      <MuteMemberSheet ref={muteSheetRef} target={muteTarget} />
     </>
   );
 }
@@ -846,8 +920,8 @@ function MessageButton({
 }
 
 /**
- * "+ Add role" or "+ Add to group": a dashed chip beside the member's own,
- * opening the one roles-and-groups sheet. Held while a DM with this member
+ * "+ Add role": a dashed chip beside the member's own roles, opening the
+ * roles sheet. Held while a DM with this member
  * opens, so the sheet never lands over the thread (#3790).
  */
 function AddChip({
@@ -881,7 +955,7 @@ function AddChip({
 }
 
 /**
- * A roles or groups row's chips: the top three, then "+N more" opening the
+ * The roles row's chips: the top three, then "+N more" opening the
  * rest in place, and "Show less" folding them back (#5783, the same cut as
  * web's, `cutChips`). Editing happens in the sheet, which lists every role.
  */
@@ -890,7 +964,7 @@ function FoldedChips({
   noun,
 }: {
   chips: readonly AssignmentChip[];
-  noun: "roles" | "groups";
+  noun: "roles";
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
@@ -920,7 +994,7 @@ function FoldedChips({
   );
 }
 
-/** A role or a group: its color as a dot, its name beside it. */
+/** A role, or an About fact: its color as a dot, its name beside it. */
 function ColorChip({ name, color }: { name: string; color: string | null }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);

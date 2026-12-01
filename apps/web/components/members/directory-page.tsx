@@ -4,15 +4,19 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { pushAddress } from "@/lib/address/address";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PageViews } from "@/components/layout/page-actions";
+import { ViewLabels } from "@/components/shared/view-labels";
 import { MembersDirectory } from "@/components/members/members-directory";
 import { AlumniDirectory } from "@/components/alumni/alumni-directory";
 import { useIsCouncil } from "@/lib/hooks/use-tenant-kind";
 import { DirectoryBodySkeleton } from "@/components/members/directory-skeleton";
-import { ListLayoutToggle } from "@/components/shared/list-layout-toggle";
+import { Can } from "@/components/shared/can";
+import { PermissionsOfflineSurface } from "@/components/shared/async-states";
+import { NestedError } from "@/components/shared/nested-states";
+import { describeLoadFailure } from "@repo/hooks/error-copy";
 
 /**
- * Actives and alumni, one surface, two tabs.
+ * Actives and alumni, one surface, two views.
  *
  * These shipped as two sidebar rows pointing at two routes, which asked every
  * member to know in advance which list a person was on before they could look
@@ -23,130 +27,121 @@ import { ListLayoutToggle } from "@/components/shared/list-layout-toggle";
  * shape `/roles` uses to reach Settings → Roles — so existing links and
  * bookmarks keep working.
  *
- * **The tab row stays the underline treatment, and that is a derivation rather
- * than an oversight.** The framework board draws no horizontal tab bar at all
- * (`grep -c 'border-bottom:2px'` over it returns 0); its tab shape is `4d`'s
- * 200px left rail, which is for a settings page with six sections. (`1f`'s
- * Calendar/List toggle picks one rendering of one dataset, which is a
- * segmented control, not a tab: `spec/ui/web-dashboard/README.md`, corrected
- * 2026-11-09.) Actives and alumni are two different datasets behind two
- * different queries, so the rail is not about this control.
- * Where the board is silent the trust order falls through to
- * [`components.md`](../../../../spec/ui/design-system/components.md) §6, which
- * is explicit — "underline style only, no segmented pill controls" — and which
- * the primitives slice already applied here by deleting a segmented rail. A
- * greenfield lane re-adding that rail would be reversing a decision on the
- * strength of a frame that is not about it.
+ * **Actives and Alumni are plain words beside the title** (`ViewLabels` in
+ * `PageViews`), not an underlined tab row in the body: two named sets people
+ * switch between all day are a page's views (rulebook § 9, Filtering a list;
+ * `components.md` § View labels, Paul 2026-11-24). The body then opens on
+ * the first member, with search, the one Filter menu and Invite in the
+ * header (#5577), as Slack's member directory and Linear's members page do.
+ * There is no List | Grid: view switchers are out (#5577, after #5576).
  */
-const DIRECTORY_TAB_VALUES: readonly string[] = ["members", "alumni"];
+type DirectoryView = "members" | "alumni";
 
-const DEFAULT_TAB = "members";
+const DIRECTORY_VIEWS = [
+  { value: "members", label: "Actives" },
+  { value: "alumni", label: "Alumni" },
+] as const satisfies readonly { value: DirectoryView; label: string }[];
+
+const DEFAULT_VIEW: DirectoryView = "members";
 
 function DirectoryPageContent() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get(WEB_ADDRESS_PARAMS.members.tab);
 
-  // The URL is the tab, rather than a seed for local state that then drifts
+  // The URL is the view, rather than a seed for local state that then drifts
   // from it. `/alumni` is now the only legacy entry point into the alumni list
-  // and it arrives as a redirect to `?tab=alumni`; with the tab held in state
+  // and it arrives as a redirect to `?tab=alumni`; with the view held in state
   // and synced by an effect keyed on the param, a member who had since clicked
   // "Actives" would land on Actives every subsequent time they followed an
   // `/alumni` link — the param never changed value, so the effect never ran.
-  const activeTab =
-    tabParam && DIRECTORY_TAB_VALUES.includes(tabParam)
-      ? tabParam
-      : DEFAULT_TAB;
+  const activeView: DirectoryView =
+    tabParam === "alumni" ? "alumni" : DEFAULT_VIEW;
 
   // A council has no alumni (no Alumni role, and its routes refuse the
-  // alumni read), so its Directory is the one list, with no tab row (#5933).
+  // alumni read), so its Directory is the one list, with no views (#5933).
   const isCouncil = useIsCouncil();
 
-  function selectTab(next: string) {
+  function selectView(next: DirectoryView) {
     // Pushed (#6046, spec § Addresses): Alumni is a step Back returns from.
-    // Members is the bare address; a member open on one tab closes with it.
+    // Members is the bare address; a member open on one view closes with it.
     pushAddress({
-      [WEB_ADDRESS_PARAMS.members.tab]: next === DEFAULT_TAB ? null : next,
+      [WEB_ADDRESS_PARAMS.members.tab]: next === DEFAULT_VIEW ? null : next,
       [WEB_ADDRESS_PARAMS.members.member]: null,
     });
   }
 
-  if (isCouncil) {
-    return (
-      <div className="space-y-3">
-        <div className="flex justify-end border-b border-border">
-          <ListLayoutToggle screen="directory" className="mb-1" />
-        </div>
-        <MembersDirectory />
-      </div>
-    );
-  }
+  if (isCouncil) return <MembersDirectory />;
 
   return (
-    <Tabs value={activeTab} onValueChange={selectTab}>
+    <>
+      <PageViews>
+        <ViewLabels
+          label="Which members"
+          options={DIRECTORY_VIEWS}
+          value={activeView}
+          onChange={selectView}
+        />
+      </PageViews>
       {/*
-        List or Grid (#4175) at the tab row's trailing edge: one pick for the
-        whole screen, so it sits above both tabs rather than in either list's
-        toolbar. The row carries the hairline the tab list draws on its own
-        elsewhere, so the active tab's underline still lands on it.
+        One list mounted at a time, so each list's own header actions
+        (`PageActions`) are the only ones in the header: Invite, and the
+        invites read behind it, never reach the Alumni view.
       */}
-      <div className="flex items-end justify-between gap-3 border-b border-border">
-        <TabsList className="w-auto border-b-0">
-          <TabsTrigger value="members">Actives</TabsTrigger>
-          <TabsTrigger value="alumni">Alumni</TabsTrigger>
-        </TabsList>
-        <ListLayoutToggle screen="directory" className="mb-1" />
-      </div>
-      {/*
-        `mt-3` rather than the primitive's `mt-4`: the board's page body stacks
-        at 12px (`1f`'s `<main ... gap:12px>`), and the tab row is page chrome
-        sitting directly above the list it switches.
-      */}
-      <TabsContent value="members" className="mt-3">
-        <MembersDirectory />
-      </TabsContent>
-      <TabsContent value="alumni" className="mt-3">
-        <AlumniDirectory />
-      </TabsContent>
-    </Tabs>
+      {activeView === "alumni" ? <AlumniDirectory /> : <MembersDirectory />}
+    </>
   );
 }
 
 // `DirectoryPageContent` reads `?tab=` via `useSearchParams`, which Next
 // requires to sit under a Suspense boundary (matches the settings page).
 export function DirectoryPage() {
+  // Also drawn before a chapter is known, when it shows its own skeleton or
+  // "Pick a chapter" state with its reads disabled: no permission has been
+  // read yet, so the denied line would be untrue (`Can` `noChapterFallback`).
+  const body = <DirectoryPageContent />;
   return (
     // A container (#4033): beside chat (#3779) the page is narrow while the
-    // window is wide, so both tabs' toolbars and rows count the page's width.
+    // window is wide, so both lists' rows count the page's width.
     <div className="@container space-y-6">
       {/*
-        **No `PageActions` row here, and that is a decision rather than an
-        omission.** `1f` pin 2 puts a route's primary action in that row, and
-        lane 4 duly
-        put `/documents`' Upload in it — behind `<Can permission="…">`. This
-        route has no `<Can>` anywhere; the only client mirror of `members:view`
-        is the sidebar entry in `components/layout/nav-config.ts`. Adding one is
-        a permission read, which is behavior rather than chrome, so it is filed
-        as [#2170](https://github.com/pdcarlson/Frapp/issues/2170) rather than
-        taken here.
-
-        Invite therefore sits in the actives list's own toolbar row. **That
-        narrows a problem rather than solving it, and the distinction matters:**
-        `InviteMemberDialog` calls `useInvites()` unconditionally on mount, and
-        `GET /v1/invites` is gated on `members:invite` — so a member without it
-        still fires a guaranteed 403 whenever they open the default tab. What
-        this placement buys is that the 403 is not *widened* to the Alumni tab
-        and to the loading, error and offline paths, which is where mounting
-        Invite in an unguarded `PageActions` row would put it. #2170 carries the
-        actual fix (gate the hook, gate the control). It is also the more honest
-        home regardless: you invite people onto the roster, and the alumni tab
-        has no invite.
-      */}
-      {/*
-        The tab row and roster rows, drawn as they will load, so reading
-        `?tab=` does not swap a placeholder for the page.
+        The roster rows, drawn as they will load, so reading `?tab=` does not
+        swap a placeholder for the page.
       */}
       <Suspense fallback={<DirectoryBodySkeleton />}>
-        <DirectoryPageContent />
+        {/*
+          Both lists read behind `members:view` (the members and alumni
+          controllers are class-level gated), so a role without it gets the
+          screen-level denied line, not a load error whose Retry can never
+          succeed (#4225). The gate also keeps the lists unmounted, so their
+          reads never fire for that viewer.
+        */}
+        <Can
+          permission="members:view"
+          noChapterFallback={body}
+          fallback={<DirectoryBodySkeleton />}
+          deniedFallback={
+            <p className="text-sm text-muted-foreground">
+              Your role can&apos;t see the directory. Ask your chapter president
+              for access.
+            </p>
+          }
+          offlineFallback={(retry) => (
+            <PermissionsOfflineSurface
+              description="Reconnect to check whether you can see the directory."
+              onRetry={retry}
+            />
+          )}
+          errorFallback={(retry, error) => (
+            <NestedError
+              sole
+              title="Couldn't check your access"
+              description={describeLoadFailure(error)}
+              onRetry={retry}
+            />
+          )}
+        >
+          {body}
+        </Can>
       </Suspense>
     </div>
   );

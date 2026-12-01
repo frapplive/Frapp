@@ -2,30 +2,25 @@
 
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { components } from "@repo/api-sdk";
+import { CLASS_MENTION_COPY } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
-/** One of the chapter's groups (#4076), as `GET /v1/groups` serves it. */
-export type ChapterGroup = components["schemas"]["ChapterGroupDto"];
-export type CreateChapterGroupBody =
-  components["schemas"]["CreateChapterGroupDto"];
-export type UpdateChapterGroupBody =
-  components["schemas"]["UpdateChapterGroupDto"];
-
 /**
- * Keyed under `["roles", chapterId, …]` on purpose: a group is pinged and
- * named in channel lists beside roles and tiers, so a group write
- * invalidates `["roles", chapterId]`, which also refreshes the mention picker
- * (`useMentionRoles`) and the channel list options.
+ * Keyed under `["roles", chapterId, …]`, beside the roles and tiers that a
+ * mention or a channel list names next to a group, so a role write's
+ * `["roles", chapterId]` refresh re-reads these too.
  */
 function groupsKey(chapterId: string | null | undefined) {
   return ["roles", chapterId, "groups"] as const;
 }
 
 /**
- * The chapter's groups with who is in each: manual ones first, then pledge
- * classes, class years and majors, which the server keeps and leaves out
- * while nobody is in them. Needs `members:view`, like the Directory.
+ * The groups Frapp keeps from member details, with who is in each: one per
+ * pledge class, class year and major, left out while nobody is in them.
+ * Needs `members:view`, like the Directory.
+ *
+ * Manual groups were removed (Paul, 2026-11-30, #6290): a role with no
+ * permissions does the same job.
  */
 export function useGroups(options?: { enabled?: boolean }) {
   const client = useFrappClient();
@@ -40,6 +35,98 @@ export function useGroups(options?: { enabled?: boolean }) {
     staleTime: 60_000,
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
+}
+
+/**
+ * Switch whether anyone can `@` a pledge class, class year or major
+ * (`PATCH /v1/groups/{id}`, #6317), saved on the flip as a role's and a
+ * tier's switch are. Needs `roles:manage`. Settles after the chapter's
+ * roles, groups and mention list are re-read (all under `["roles",
+ * chapterId]`), so the switch never flips back for a frame.
+ */
+export function useSetGroupMentionable() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useMutation({
+    mutationKey: ["roles", "group-mentionable"],
+    mutationFn: async ({
+      id,
+      mentionable,
+    }: {
+      id: string;
+      mentionable: boolean;
+    }) => {
+      const { data, error } = await client.PATCH("/v1/groups/{id}", {
+        params: { path: { id } },
+        body: { mentionable },
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["roles", chapterId] }),
+  });
+}
+
+/**
+ * The groups of one kind with someone in them, in the API's order (class
+ * years by year, majors by name): the Directory's Major filter and the
+ * settings lists of class years and majors (#6317).
+ */
+export function groupsOfKind<
+  G extends { kind: string; member_ids: readonly string[] },
+>(
+  groups: readonly G[] | null | undefined,
+  kind: "pledge_class" | "class_year" | "major",
+): G[] {
+  return (groups ?? []).filter(
+    (group) => group.kind === kind && group.member_ids.length > 0,
+  );
+}
+
+/**
+ * A pledge class's own group, with someone in it: what its @mention switch
+ * flips (#6317). `undefined` while the groups load, or for a class nobody is
+ * in yet (there is no one to ping).
+ */
+export function pledgeClassGroup<
+  G extends {
+    kind: string;
+    member_ids: readonly string[];
+    pledge_class_id?: string | null;
+  },
+>(
+  groups: readonly G[] | null | undefined,
+  pledgeClassId: string,
+): G | undefined {
+  return groupsOfKind(groups, "pledge_class").find(
+    (group) => group.pledge_class_id === pledgeClassId,
+  );
+}
+
+/**
+ * The Class years and Majors lists under the pledge classes on web and the
+ * phone (#6317), each with its heading, in that order; a list nobody is in
+ * is left out, so a chapter with neither gets an empty array.
+ */
+export function classMentionLists<
+  G extends { kind: string; member_ids: readonly string[] },
+>(
+  groups: readonly G[] | null | undefined,
+): { key: "class-years" | "majors"; heading: string; groups: G[] }[] {
+  return [
+    {
+      key: "class-years" as const,
+      heading: CLASS_MENTION_COPY.classYearsHeading,
+      groups: groupsOfKind(groups, "class_year"),
+    },
+    {
+      key: "majors" as const,
+      heading: CLASS_MENTION_COPY.majorsHeading,
+      groups: groupsOfKind(groups, "major"),
+    },
+  ].filter((list) => list.groups.length > 0);
 }
 
 /**
@@ -60,150 +147,4 @@ export function useChapterMajors(options?: { enabled?: boolean }): string[] {
         .map((group) => group.name),
     [groups.data],
   );
-}
-
-function useInvalidateAfterGroupWrite() {
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  // Returned, so `mutateAsync` settles after the lists are re-read and a
-  // caller never draws the old list for a frame after a success.
-  return () =>
-    queryClient.invalidateQueries({ queryKey: ["roles", chapterId] });
-}
-
-/** Make a manual group. Needs `groups:manage`. */
-export function useCreateGroup() {
-  const client = useFrappClient();
-  const invalidate = useInvalidateAfterGroupWrite();
-  return useMutation({
-    mutationKey: ["groups", "create"],
-    mutationFn: async (body: CreateChapterGroupBody) => {
-      const { data, error } = await client.POST("/v1/groups", { body });
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: invalidate,
-  });
-}
-
-/**
- * Rename, recolor or switch pinging. Only a manual group may be renamed; an
- * automatic one's name follows its class, year or major. Needs
- * `groups:manage`.
- */
-export function useUpdateGroup() {
-  const client = useFrappClient();
-  const invalidate = useInvalidateAfterGroupWrite();
-  return useMutation({
-    mutationKey: ["groups", "update"],
-    mutationFn: async ({
-      id,
-      body,
-    }: {
-      id: string;
-      body: UpdateChapterGroupBody;
-    }) => {
-      const { data, error } = await client.PATCH("/v1/groups/{id}", {
-        params: { path: { id } },
-        body,
-      });
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: invalidate,
-  });
-}
-
-/** A manual group's whole member list, replaced all or none. */
-export function useSetGroupMembers() {
-  const client = useFrappClient();
-  const invalidate = useInvalidateAfterGroupWrite();
-  return useMutation({
-    mutationKey: ["groups", "set-members"],
-    mutationFn: async ({
-      id,
-      memberIds,
-    }: {
-      id: string;
-      memberIds: string[];
-    }) => {
-      const { data, error } = await client.PUT("/v1/groups/{id}/members", {
-        params: { path: { id } },
-        body: { member_ids: memberIds },
-      });
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: invalidate,
-  });
-}
-
-/**
- * Put one member in a manual group, or take them out (`in: false`), from
- * their profile. Needs `groups:manage`, and `channels:manage` too when a
- * channel list names the group. The groups list is written from the answer
- * at once, so the chip lands without waiting for the re-read.
- */
-export function useSetGroupMembership() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  const invalidate = useInvalidateAfterGroupWrite();
-  return useMutation({
-    mutationKey: ["groups", "membership"],
-    mutationFn: async ({
-      groupId,
-      userId,
-      in: inGroup,
-    }: {
-      groupId: string;
-      userId: string;
-      in: boolean;
-    }) => {
-      const params = { path: { id: groupId, userId } };
-      const { data, error } = inGroup
-        ? await client.POST("/v1/groups/{id}/members/{userId}", { params })
-        : await client.DELETE("/v1/groups/{id}/members/{userId}", { params });
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: (group) => {
-      if (group) {
-        queryClient.setQueryData<ChapterGroup[]>(
-          groupsKey(chapterId),
-          (groups) =>
-            groups?.map((row) =>
-              row.id === group.id
-                ? { ...row, member_ids: group.member_ids }
-                : row,
-            ),
-        );
-      }
-      return invalidate();
-    },
-  });
-}
-
-/**
- * Delete a manual group. A channel list naming it loses the entry, so the
- * channel reads are refreshed too.
- */
-export function useDeleteGroup() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useMutation({
-    mutationKey: ["groups", "delete"],
-    mutationFn: async (id: string) => {
-      const { error } = await client.DELETE("/v1/groups/{id}", {
-        params: { path: { id } },
-      });
-      if (error) throw error;
-    },
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["roles", chapterId] }),
-        queryClient.invalidateQueries({ queryKey: ["channels"] }),
-      ]),
-  });
 }

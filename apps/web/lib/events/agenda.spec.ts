@@ -70,12 +70,67 @@ const shape = (result: ReturnType<typeof agenda>) =>
   result.blocks.map((block) =>
     block.type === "day"
       ? `${block.day.key}:${block.day.rows.map((row) => row.kind).join(",")}`
-      : block.type === "overdue"
-        ? `overdue:${block.rows.length}`
-        : "quiet-week",
+      : "quiet-week",
   );
 
 describe("buildAgenda (#5560)", () => {
+  it("carries an event still on from an earlier day onto the anchor, first, marked continuing (#5879)", () => {
+    const rows = [
+      { id: "overnight", start_time: at(-1, 23) },
+      { id: "later", start_time: at(0, 9) },
+    ];
+    const result = agenda(rows, [], {
+      carryToAnchor: (event) => event.id === "overnight",
+    });
+    expect(shape(result)).toEqual([`${key(0)}:events,events`]);
+    const today = result.blocks[0]!;
+    if (today.type !== "day") throw new Error("Today is not a day");
+    expect(
+      today.day.rows.map((row) =>
+        row.kind === "events" ? [row.entry.event.id, row.continuing] : null,
+      ),
+    ).toEqual([
+      ["overnight", true],
+      ["later", undefined],
+    ]);
+    expect(result.counts.events).toBe(2);
+  });
+
+  it("lists it on the day it started too under All, plain there", () => {
+    const result = agenda([{ id: "overnight", start_time: at(-1, 23) }], [], {
+      eventsBeforeAnchor: true,
+      carryToAnchor: () => true,
+    });
+    expect(shape(result)).toEqual([`${key(-1)}:events`, `${key(0)}:events`]);
+    const continuing = result.blocks.map((block) =>
+      block.type === "day" && block.day.rows[0]?.kind === "events"
+        ? block.day.rows[0].continuing
+        : null,
+    );
+    expect(continuing).toEqual([undefined, true]);
+    expect(result.counts.events).toBe(1);
+  });
+
+  it("dots today for an event carried onto it, and its start day", () => {
+    const dots = kindsByDay(
+      [{ id: "overnight", start_time: at(-1, 23) }],
+      (event: Row) => event.start_time,
+      [],
+      new Set(),
+      undefined,
+      { todayKey: key(0), carries: () => true },
+    );
+    expect([...dots.keys()].sort()).toEqual([key(-1), key(0)]);
+  });
+
+  it("carries nothing back under Past", () => {
+    const result = agenda([{ id: "overnight", start_time: at(-1, 23) }], [], {
+      direction: -1,
+      carryToAnchor: () => true,
+    });
+    expect(shape(result)).toEqual([`${key(0)}:`, `${key(-1)}:events`]);
+  });
+
   it("always shows the anchor day, then the days that hold anything", () => {
     const result = agenda([{ id: "a", start_time: at(2) }], [birthday(2)]);
     expect(shape(result)).toEqual([`${key(0)}:`, `${key(2)}:events,birthdays`]);
@@ -102,31 +157,17 @@ describe("buildAgenda (#5560)", () => {
     expect(result.counts.events).toBe(1);
   });
 
-  it("gathers unfinished tasks due before today under Overdue, first, counted as Tasks", () => {
+  it("keeps a task due before today on its own day, off Upcoming, not counted (#5781)", () => {
     const result = agenda(
       [{ id: "a", start_time: at(1) }],
       [task(-3), task(-2, "COMPLETED"), task(-1, "OVERDUE"), task(1)],
-      { overdueBefore: key(0) },
     );
-    expect(shape(result)).toEqual([
-      "overdue:2",
-      `${key(0)}:`,
-      `${key(1)}:events,tasks`,
-    ]);
-    expect(result.counts.tasks).toBe(3);
-  });
-
-  it("hides Overdue with the Tasks key, and keeps it out of Past and All", () => {
-    const items = [task(-3)];
+    expect(shape(result)).toEqual([`${key(0)}:`, `${key(1)}:events,tasks`]);
+    expect(result.counts.tasks).toBe(1);
+    // Past lists it on its due day.
     expect(
-      shape(
-        agenda([], items, {
-          overdueBefore: key(0),
-          hidden: new Set(["tasks"]),
-        }),
-      )[0],
-    ).toBe(`${key(0)}:`);
-    expect(shape(agenda([], items))[0]).toBe(`${key(0)}:`);
+      shape(agenda([], [task(-3)], { direction: -1, forceAnchor: false })),
+    ).toEqual([`${key(-3)}:tasks`]);
   });
 
   it("lists Past back from the anchor, newest first, with no forced day", () => {

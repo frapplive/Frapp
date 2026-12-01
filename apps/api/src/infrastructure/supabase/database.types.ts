@@ -42,7 +42,6 @@ import type {
   ChapterDuesConfig,
   ChapterGoalRow,
   ChapterGroup,
-  ChapterGroupMember,
   ChapterGroupMembership,
   ChapterInterestForm,
   ChapterInterestFormLabel,
@@ -54,6 +53,8 @@ import type {
   ChatFormResponse,
   ChatForwardedMessage,
   ChatLinkMemberState,
+  ChatLinkPreview,
+  ChatLinkPreviewRow,
   ChatMemberBlock,
   ChatMessage,
   ChatMessageAction,
@@ -63,6 +64,7 @@ import type {
   ChatMessageLink,
   ChatMessageReminder,
   ChatMessageReport,
+  ChatMute,
   ChatNotificationPreference,
   ChatPushDispatch,
   ChatScheduledMessage,
@@ -103,6 +105,7 @@ import type {
   MeetingDateReminder,
   MeetingDraft,
   MeetingLiveRecording,
+  MeetingMinutesFile,
   MeetingMinutesRequest,
   MeetingNextAgendaItem,
   MeetingNoMinutes,
@@ -176,6 +179,7 @@ import type {
 import type { RushCandidateTableRow } from '#domain/entities/rush-candidate.entity';
 import type { ActivityMemberReads } from '#domain/repositories/activity-item-read.repository.interface';
 import type { ActivityEventReads } from '#domain/repositories/event.repository.interface';
+import type { ActivityMinutesReadRows } from '#domain/repositories/meeting.repository.interface';
 import type { RushBidConfirmation } from '#domain/repositories/rush-bid.repository.interface';
 import type { StripeWebhookClaimOutcome } from '#domain/repositories/stripe-webhook-event.repository.interface';
 
@@ -259,7 +263,6 @@ export interface Database {
       chapter_drive_links: TableDefinition<ChapterDriveLink>;
       chapter_dues_config: TableDefinition<ChapterDuesConfig>;
       chapter_goals: TableDefinition<ChapterGoalRow>;
-      chapter_group_members: TableDefinition<ChapterGroupMember>;
       chapter_groups: TableDefinition<ChapterGroup>;
       chapter_interest_form_labels: TableDefinition<ChapterInterestFormLabel>;
       chapter_interest_forms: TableDefinition<ChapterInterestForm>;
@@ -272,6 +275,7 @@ export interface Database {
       chat_channels: TableDefinition<ChatChannel>;
       chat_form_responses: TableDefinition<ChatFormResponse>;
       chat_link_member_states: TableDefinition<ChatLinkMemberState>;
+      chat_link_previews: TableDefinition<ChatLinkPreviewRow>;
       chat_member_blocks: TableDefinition<ChatMemberBlock>;
       chat_message_actions: TableDefinition<ChatMessageAction>;
       chat_message_attachments: TableDefinition<ChatMessageAttachment>;
@@ -281,6 +285,7 @@ export interface Database {
       chat_message_reminders: TableDefinition<ChatMessageReminder>;
       chat_message_reports: TableDefinition<ChatMessageReport>;
       chat_messages: TableDefinition<ChatMessage>;
+      chat_mutes: TableDefinition<ChatMute>;
       chat_notification_preferences: TableDefinition<ChatNotificationPreference>;
       chat_push_dispatches: TableDefinition<ChatPushDispatch>;
       chat_scheduled_messages: TableDefinition<ChatScheduledMessage>;
@@ -318,6 +323,7 @@ export interface Database {
       meeting_date_reminders: TableDefinition<MeetingDateReminder>;
       meeting_drafts: TableDefinition<MeetingDraft>;
       meeting_live_recordings: TableDefinition<MeetingLiveRecording>;
+      meeting_minutes_files: TableDefinition<MeetingMinutesFile>;
       meeting_minutes_requests: TableDefinition<MeetingMinutesRequest>;
       meeting_next_agenda_items: TableDefinition<MeetingNextAgendaItem>;
       meeting_no_minutes: TableDefinition<MeetingNoMinutes>;
@@ -383,7 +389,7 @@ export interface Database {
       users: TableDefinition<User>;
     };
     Views: {
-      /** `20261113040007` (#4076): one row per (group, member), every kind. */
+      /** `20261113040007` (#4076), `20261130163446`: one row per (group, member). */
       chapter_group_memberships: {
         Row: TableRow<ChapterGroupMembership>;
         Relationships: [];
@@ -437,6 +443,23 @@ export interface Database {
           p_reminder_limit: number;
         };
         Returns: ActivityMemberReads;
+      };
+      /**
+       * `20261130231253` (#6061 step 2). Activity's Minutes reads (which
+       * ended meetings have minutes or are marked "No minutes", the caller's
+       * drafts and their facts, the caller's note rows) in one round trip;
+       * service role only.
+       */
+      activity_minutes_reads: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_ended_event_ids: string[];
+          p_draft_limit: number;
+          p_live_since: string;
+          p_notes: boolean;
+        };
+        Returns: ActivityMinutesReadRows;
       };
       /**
        * `20261128043840` (#6061). Every task list Activity draws for one
@@ -592,6 +615,31 @@ export interface Database {
       chat_corpus_window_channels: {
         Args: { p_chapter_id: string; p_window_ids: string[] };
         Returns: { window_id: string; channel_id: string }[];
+      };
+      /**
+       * `20261130215144` (#4806). Stores a link preview read's card on the
+       * message and ends its row, only while the row still waits for that
+       * URL under that claim. One row: whether it was stored, and the image
+       * an earlier read stored that this one replaced. Service role only.
+       */
+      chat_link_preview_finish: {
+        Args: {
+          p_message_id: string;
+          p_url: string;
+          p_attempts: number;
+          p_preview: ChatLinkPreview | null;
+          p_image_path: string | null;
+        };
+        Returns: { stored: boolean; replaced_image_path: string | null }[];
+      };
+      /**
+       * `20261130215144` (#4806). The sender's "Remove preview": clears the
+       * card and marks the row `gone`, within the chapter. True when a card
+       * was cleared. Service role only.
+       */
+      chat_link_preview_remove: {
+        Args: { p_chapter_id: string; p_message_id: string };
+        Returns: boolean;
       };
       /**
        * `20261127184653` (#6123). The chat messages created at or after
@@ -1510,6 +1558,25 @@ export interface Database {
         Args: { p_chapter_id: string; p_ids: string[]; p_fixed_ids: string[] };
         Returns: RoleTier[];
       };
+      /**
+       * `20261130200544` (#4596) — `returns setof roles`. Sets each named
+       * role's `display_order` in one statement; raises `check_violation`
+       * when a role is named twice, isn't the chapter's or isn't in the list,
+       * or a list role's order, tier or self-assignable flag changed since
+       * the API read it.
+       */
+      reorder_roles: {
+        Args: {
+          p_chapter_id: string;
+          p_ids: string[];
+          p_orders: number[];
+          p_list_ids: string[];
+          p_list_orders: number[];
+          p_list_tier_ids: (string | null)[];
+          p_list_self_assignable: boolean[];
+        };
+        Returns: Role[];
+      };
       /** `20261125005308` (#5977). Replaces a chapter's live interest form in one transaction. */
       replace_interest_form: {
         Args: { p_chapter_id: string; p_slug: string; p_actor: string };
@@ -1564,6 +1631,22 @@ export interface Database {
           platform_spent_before: number | string;
           platform_spent_after: number | string;
         }[];
+      };
+      /**
+       * `20261130021214` (#6288) — a roll-call tick: the PRESENT row and the
+       * event's points, or no row when the member already has one.
+       */
+      roll_call_check_in: {
+        Args: {
+          p_event_id: string;
+          p_user_id: string;
+          p_chapter_id: string;
+          p_check_in_time: string | null;
+          p_point_value: number;
+          p_event_name: string;
+          p_checked_in_by: string;
+        };
+        Returns: EventAttendance[];
       };
       /**
        * `20260829000000` — `returns semester_archives`. Archives the period and
@@ -1658,18 +1741,6 @@ export interface Database {
           outcome: 'ok' | 'not_assignable' | 'alumni' | 'no_member';
           role_ids: string[] | null;
         }[];
-      };
-      /**
-       * `20261113040007` (#4076): a manual group's members set to exactly
-       * `p_user_ids`, all or none. Returns the `users.id`s after.
-       */
-      set_chapter_group_members: {
-        Args: {
-          p_chapter_id: string;
-          p_group_id: string;
-          p_user_ids: string[];
-        };
-        Returns: string[];
       };
       /**
        * `20261111233000` (#3722). Sets a category's who-can-see and
@@ -1856,6 +1927,19 @@ export interface Database {
           p_president_role_id: string;
         };
         Returns: Member[];
+      };
+      /**
+       * `20261130021214` (#6288) — removes a roll-call tick's row and offsets
+       * its points; whether a row was removed.
+       */
+      undo_roll_call_check_in: {
+        Args: {
+          p_event_id: string;
+          p_user_id: string;
+          p_chapter_id: string;
+          p_event_name: string;
+        };
+        Returns: boolean;
       };
       /**
        * `20260929230000` (#2878). Removes the member's link in the chapter and

@@ -75,8 +75,8 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.17",
-    "@electric-sql/pglite-pgvector": "^0.0.18",
+    "@electric-sql/pglite": "^0.6.0",
+    "@electric-sql/pglite-pgvector": "^0.1.0",
     "@playwright/test": "^1.65.1",
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",

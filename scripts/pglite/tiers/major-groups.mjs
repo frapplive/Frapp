@@ -35,10 +35,18 @@ console.log("\n=== Functional: a group per major (20261121173330) ===");
   const U = (n) => `a5778000-0000-4000-8000-0000000000a${n}`;
   const A = (n) => `a5778000-0000-4000-8000-0000000000b${n}`;
   const CHAN = "a5778000-0000-4000-8000-0000000c0001";
-  const sql = readFileSync(
+  // Only the file's backfill is re-run: its other parts (the kind check and
+  // the view with manual groups' members) were replaced by
+  // 20261130163446_remove_manual_group_schema.sql (#6290).
+  const file = readFileSync(
     join(process.cwd(), "supabase/migrations/20261121173330_major_groups.sql"),
     "utf8",
   );
+  const backfillAt = file.indexOf("-- Backfill: the majors");
+  const sql = file.slice(
+    backfillAt,
+    file.indexOf("on conflict (chapter_id, major_key)", backfillAt),
+  ) + "on conflict (chapter_id, major_key) where kind = 'major' do nothing;";
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
   const rows = async (text, params = []) => (await db.query(text, params)).rows;

@@ -552,6 +552,50 @@ export function useMarkAttendanceByHand() {
   });
 }
 
+/**
+ * The roll call (#6288, `spec/behavior/events.md` § Roll call): an officer's
+ * tick checks a member in, PRESENT and the event's points, and an untick of
+ * a tick undoes both while check-in is open. Rejects with the API's words
+ * (`throwUnlessOk`), which say when the member already has a row or a row
+ * can't be unticked.
+ */
+export function useRollCall() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ["attendance", "roll-call"],
+    mutationFn: async ({
+      eventId,
+      userId,
+      ticked,
+    }: {
+      eventId: string;
+      userId: string;
+      ticked: boolean;
+    }) => {
+      const params = { params: { path: { eventId, userId } } };
+      const result = ticked
+        ? await client.POST(
+            "/v1/events/{eventId}/attendance/roll-call/{userId}",
+            params,
+          )
+        : await client.DELETE(
+            "/v1/events/{eventId}/attendance/roll-call/{userId}",
+            params,
+          );
+      throwUnlessOk(result);
+    },
+    onSettled: (_data, _error, variables) => {
+      // Settled, not success: a refusal (they checked in a moment ago) means
+      // the roster is out of date either way.
+      void queryClient.invalidateQueries({
+        queryKey: ["attendance", variables.eventId],
+      });
+      void invalidatePointReads(queryClient);
+    },
+  });
+}
+
 export function useAutoAbsent() {
   const client = useFrappClient();
   const queryClient = useQueryClient();

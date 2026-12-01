@@ -179,7 +179,7 @@ describe("DriveFolderPanel", () => {
       screen.getByLabelText("2. Paste the folder's link"),
       "abcdefghijk",
     );
-    await user.click(screen.getByRole("radio", { name: "Chosen roles" }));
+    await user.click(screen.getByRole("radio", { name: "Only chosen roles" }));
     const connectButton = screen.getByRole("button", { name: "Connect" });
     await waitFor(() => expect(connectButton).toBeEnabled());
     await user.click(connectButton);

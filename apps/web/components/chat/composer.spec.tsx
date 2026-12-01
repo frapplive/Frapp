@@ -91,6 +91,7 @@ vi.mock("@tiptap/react", async () => {
 });
 
 vi.mock("@repo/hooks", () => ({
+  useAutoplayGifs: () => true,
   useRequestChatUploadUrl: () => ({ mutateAsync: mockRequestUploadUrl }),
   useUploadSignedUrl: () => ({ mutateAsync: mockUploadSignedUrl }),
   useChapterRoster: () => ({ data: [] }),
@@ -2696,6 +2697,22 @@ describe("Composer in the audit log", () => {
       screen.queryByText("This channel is read-only for your role."),
     ).not.toBeInTheDocument();
   });
+});
+
+// Alumni had their own sentence here until 2026-11-30, shown whenever the
+// server said no outside a read-only channel. With the Alumni posting rule
+// gone, every refusal the composer explains is a who-can-post list.
+describe("Composer where the member can't post", () => {
+  it.each([true, false])(
+    "says the channel is read-only for their role (isReadOnly %s)",
+    (isReadOnly) => {
+      render(<Composer {...baseProps({ isReadOnly, canPost: false })} />);
+      expect(
+        screen.getByText("This channel is read-only for your role."),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Alumni/)).not.toBeInTheDocument();
+    },
+  );
 });
 
 // #6006: a timed-out member reads until when, and the reason, where the

@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createFrappClient } from "@repo/api-sdk";
-import { FrappClientProvider } from "@repo/hooks";
+import { EventHueProvider, FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { useEffect, useMemo, useRef } from "react";
 import { AskConversationHost } from "./ask/ask-conversation";
@@ -139,8 +139,11 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
           draw from them while their live read is out (#6061 step 4).
         */}
         <KeptShellProvider>
-          {/* The one Ask conversation, above every place that shows it. */}
-          <AskConversationHost>{children}</AskConversationHost>
+          {/* Each event's type hue, read once for every row (#5311). */}
+          <EventHueProvider>
+            {/* The one Ask conversation, above every place that shows it. */}
+            <AskConversationHost>{children}</AskConversationHost>
+          </EventHueProvider>
         </KeptShellProvider>
       </FrappClientProvider>
     </QueryClientProvider>

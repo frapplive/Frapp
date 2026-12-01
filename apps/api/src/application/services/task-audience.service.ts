@@ -29,8 +29,8 @@ import { RbacService } from './rbac.service';
 
 /**
  * Who a task goes to, or who may claim one up for grabs (Paul, 2026-11-18):
- * the chapter, a role's holders, a chapter group's members (manual or
- * automatic: a pledge class's, a class year's, a major's), everyone holding a role in a
+ * the chapter, a role's holders, a chapter group's members (a pledge
+ * class's, a class year's or a major's; manual groups are gone, #6290), everyone holding a role in a
  * tier (#5473), or people picked one by one.
  */
 export type TaskAudienceTarget =
@@ -209,7 +209,9 @@ export class TaskAudienceReader {
       case 'group': {
         const group = await this.group(target.id);
         if (!group) {
-          throw new BadRequestException("That group isn't in this chapter");
+          throw new BadRequestException(
+            "That pledge class, class year or major isn't in this chapter",
+          );
         }
         return this.reaching(
           { kind: 'group', targetId: group.id, targetName: group.name },
@@ -423,7 +425,7 @@ export class TaskAudienceService {
       // Gone, another chapter's, or one that means the whole chapter (the
       // Everyone role, its tier) or opens nothing (a class year, a major).
       throw new BadRequestException(
-        `That ${parsed.kind} can't be what a task is from. Pick one of this chapter's tiers, roles or groups.`,
+        `That ${parsed.kind === 'group' ? 'pledge class, class year or major' : parsed.kind} can't be what a task is from. Pick one of this chapter's tiers, roles or pledge classes.`,
       );
     }
     if (!(await this.followEntriesOf(chapterId, userId)).includes(stored)) {

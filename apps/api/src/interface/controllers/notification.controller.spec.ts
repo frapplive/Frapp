@@ -266,6 +266,7 @@ describe('NotificationController', () => {
         custom_status: null,
         custom_status_expires_at: null,
         read_receipts: true,
+        autoplay_gifs: true,
       };
 
       notificationService.getSettings.mockResolvedValue(expectedResult);
@@ -293,6 +294,7 @@ describe('NotificationController', () => {
         custom_status: null,
         custom_status_expires_at: null,
         read_receipts: true,
+        autoplay_gifs: true,
       };
 
       notificationService.updateSettings.mockResolvedValue(expectedResult);

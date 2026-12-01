@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -13,6 +14,7 @@ import {
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -37,6 +39,7 @@ import {
   CheckInDto,
   CheckInScreenDto,
   CheckInScreenResultDto,
+  EventAttendanceDto,
   MarkAttendanceByHandDto,
   MarkAttendanceByHandResultDto,
   MyAttendanceDto,
@@ -227,7 +230,7 @@ export class AttendanceController {
   @ApiOperation({
     summary: 'Mark members who were there, after the fact',
     description:
-      'Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark.',
+      "Fills in attendance for members with no row yet, in one request (the minutes page, for a meeting nobody checked in to). A member who already has a row keeps it; members the event does not invite are left out. Moves no points, like every officer mark but the roll call's tick.",
   })
   @ApiOkResponse({ type: MarkAttendanceByHandResultDto })
   @FeatureEvent(
@@ -249,6 +252,53 @@ export class AttendanceController {
       dto.user_ids,
       dto.status,
       adminId,
+    );
+  }
+
+  @Post('roll-call/:userId')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions(SystemPermissions.EVENTS_UPDATE)
+  @ApiOperation({
+    summary: 'Tick a member off in the roll call',
+    description:
+      "Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.",
+  })
+  @ApiCreatedResponse({ type: EventAttendanceDto })
+  @FeatureEvent('attendance-roll-call', () => ({ ticked: true }))
+  async rollCallCheckIn(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') adminId: string,
+  ) {
+    return this.attendanceService.rollCallCheckIn(
+      eventId,
+      chapterId,
+      userId,
+      adminId,
+    );
+  }
+
+  @Delete('roll-call/:userId')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions(SystemPermissions.EVENTS_UPDATE)
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Untick a member in the roll call',
+    description:
+      "Undoes a roll-call tick while check-in is open: the row goes and its points are offset in the ledger. 409 for any row a tick didn't make, one an officer has changed since, or once check-in has closed.",
+  })
+  @ApiNoContentResponse()
+  @FeatureEvent('attendance-roll-call', () => ({ ticked: false }))
+  async undoRollCallCheckIn(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @CurrentChapterId() chapterId: string,
+  ): Promise<void> {
+    await this.attendanceService.undoRollCallCheckIn(
+      eventId,
+      chapterId,
+      userId,
     );
   }
 

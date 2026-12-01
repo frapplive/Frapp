@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import { z } from 'zod';
 import {
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_LOCATION_MAX_LENGTH,
@@ -7,10 +8,15 @@ import type { Event } from '#domain/entities/event.entity';
 import type { AttendanceService } from '../attendance.service';
 import type { EventService } from '../event.service';
 import type { EventTypeService } from '../event-type.service';
+import { TaskSuggestionKind } from '../ai-suggestion-task-kind';
 import type { TaskAudienceService } from '../task-audience.service';
+import type { AgentToolContext } from '../ask/agent/agent-tool';
+import { actProposeTools } from './act-agent-tools';
 import type { ActAudienceResolver, AudienceOptions } from './act-audience';
 import type { ActInvite, ActPlan, ActTaskPlan } from './act-prompt';
 import type { ActPeopleResolver } from './act-people';
+import type { ActOutcome } from './act-tool';
+import type { ActService } from './act.service';
 import {
   CHAPTER,
   JACOB,
@@ -450,6 +456,7 @@ describe('CreateTaskActTool', () => {
         plan({
           title: 'Book the bus',
           people: ['Jordan', 'Jacob'],
+          date: '2026-11-14',
           task: extras({ who_does: 'one' }),
         }),
         toolContext(['tasks:manage']),
@@ -495,6 +502,7 @@ describe('CreateTaskActTool', () => {
       await tool.draft(
         plan({
           title: 'x',
+          date: '2026-11-14',
           task: extras({ for_set: 'exec', who_does: 'one' }),
         }),
         toolContext(['tasks:manage']),
@@ -535,6 +543,7 @@ describe('CreateTaskActTool', () => {
       plan({
         title: 'x',
         people: ['Jordan', 'Jacob'],
+        date: '2026-11-14',
         task: extras({ who_does: 'one', from: 'exec' }),
       }),
       toolContext(['tasks:manage']),
@@ -618,6 +627,38 @@ describe('CreateTaskActTool', () => {
     });
   });
 
+  it('reads a time with no day as today, as the task form does (#6310 review)', async () => {
+    const { tool } = build({ userIds: [JORDAN], notes: [] });
+    // NOW is 6 PM on November 12 in New York.
+    expect(
+      await tool.draft(
+        plan({ title: 'Trash', people: ['Jordan'], start_time: '21:00' }),
+        toolContext(['tasks:manage']),
+      ),
+    ).toMatchObject({
+      payload: { due_date: '2026-11-12', due_at: '2026-11-13T02:00:00.000Z' },
+    });
+  });
+
+  it('sends a task up for grabs with no day back for one, rather than a card Confirm refuses (#6310 review)', async () => {
+    const { tool } = build({ userIds: [JORDAN, JACOB], notes: [] });
+    const asked = (date: string | null) =>
+      tool.draft(
+        plan({
+          title: 'Clean the kitchen',
+          people: ['Jordan', 'Jacob'],
+          date,
+          task: extras({ who_does: 'one' }),
+        }),
+        toolContext(['tasks:manage']),
+      );
+    expect(await asked(null)).toEqual({ status: 'unclear', missing: 'date' });
+    expect(await asked('2026-11-14')).toMatchObject({
+      status: 'draft',
+      payload: { due_date: '2026-11-14' },
+    });
+  });
+
   it('drops a date that is not one', async () => {
     const { tool } = build({ userIds: [JORDAN], notes: [] });
     expect(
@@ -626,6 +667,66 @@ describe('CreateTaskActTool', () => {
         toolContext(['tasks:manage']),
       ),
     ).toMatchObject({ payload: { due_date: null, due_at: null } });
+  });
+
+  it('takes a tool call with no due date through to a task with no due date (#6310)', async () => {
+    const { tool } = build({ userIds: [JORDAN], notes: [] });
+    // The loop's front, with `ActService.proposePlanned` reduced to the
+    // action's own draft: what the card would hold.
+    let drafted: unknown = null;
+    const [front] = actProposeTools([tool], {
+      proposePlanned: async (
+        _input: unknown,
+        _name: string,
+        planned: ActPlan,
+      ) => {
+        drafted = await tool.draft(planned, toolContext(['tasks:manage']));
+        return { status: 'refused' } as ActOutcome;
+      },
+    } as unknown as ActService);
+    // The schema the model is shown says a task may have no due date.
+    expect(front.input.safeParse({ title: 'Clean the kitchen' }).success).toBe(
+      true,
+    );
+    const shown = z.toJSONSchema(front.input) as {
+      required?: string[];
+      properties: Record<string, { description?: string }>;
+    };
+    expect(shown.required ?? []).not.toContain('due_date');
+    expect(shown.properties.due_date.description).toContain('no due date');
+    await front.propose(
+      front.input.parse({ title: 'clean the kitchen', people: ['Jordan'] }),
+      { chapterId: CHAPTER, userId: OFFICER, now: NOW } as AgentToolContext,
+    );
+    expect(drafted).toMatchObject({
+      status: 'draft',
+      payload: { due_date: null, due_at: null },
+    });
+
+    // Accepted as proposed: the task is made with no due date.
+    const create = jest.fn(async (input: object) => ({
+      id: 'task-1',
+      ...input,
+    }));
+    const kind = new TaskSuggestionKind({ create } as never, {} as never);
+    const payload = kind.normalizeProposal(
+      (drafted as { payload: Record<string, unknown> }).payload,
+    );
+    expect(payload).not.toBeNull();
+    expect(() => kind.assertAcceptable(payload!)).not.toThrow();
+    await kind.commit({
+      chapterId: CHAPTER,
+      userId: OFFICER,
+      payload: payload!,
+    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Clean the kitchen',
+        assignee_id: JORDAN,
+        due_date: null,
+        due_at: null,
+      }),
+    );
   });
 });
 

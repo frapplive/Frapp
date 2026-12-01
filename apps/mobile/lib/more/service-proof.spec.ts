@@ -199,7 +199,7 @@ describe("receiptRequiredOf", () => {
 
 describe("proofPathRefusedOf", () => {
   it.each([
-    "proof_path must be a storage path within the chapter service-proof folder",
+    "proof_path must be a proof file you uploaded in this chapter",
     "proof_path does not reference an uploaded proof file",
   ])("reads the create's 400 %j as the path refused", (message) => {
     expect(proofPathRefusedOf(wireError(400, message))).toBe(true);

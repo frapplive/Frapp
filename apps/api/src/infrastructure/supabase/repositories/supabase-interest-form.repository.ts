@@ -153,14 +153,14 @@ export class SupabaseInterestFormRepository implements IInterestFormRepository {
     return (data ?? []).length > 0;
   }
 
-  async findContactsGroupId(chapterId: string): Promise<string | null> {
+  async findContactsRoleId(chapterId: string): Promise<string | null> {
     const { data, error } = await this.supabase
       .from('rush_settings')
-      .select('contacts_group_id')
+      .select('contacts_role_id')
       .eq('chapter_id', chapterId)
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
-    return data?.contacts_group_id ?? null;
+    return data?.contacts_role_id ?? null;
   }
 
   async findPlace(chapterId: string): Promise<InterestFormPlace> {

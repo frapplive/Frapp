@@ -1,5 +1,6 @@
 "use client";
 
+import { attendancePersonName } from "@repo/hooks/attendance-people";
 import { EventNowPill } from "./now-card";
 import {
   agendaCheckOffOpen,
@@ -39,6 +40,7 @@ import {
   useRoles,
   useViewerUserId,
   useNow,
+  useMembers,
 } from "@repo/hooks";
 import { statusOf } from "@repo/api-sdk";
 import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
@@ -59,6 +61,7 @@ import {
   PanelHeader,
 } from "@/components/shared/panel";
 import { AttendancePanel } from "@/components/events/attendance-panel";
+import { TakeRollCall } from "@/components/events/roll-call";
 import { checkInZoneState, MyCheckIn } from "@/components/events/my-check-in";
 import { ExcuseReview, MyExcuse } from "@/components/events/event-excuses";
 import { EventMeetingLists } from "@/components/events/event-agenda";
@@ -72,7 +75,7 @@ import {
   formatEventWhen,
 } from "@repo/formatting";
 import { pointsLabel, recurrenceLabel } from "@/components/events/event-labels";
-import { EVENT_HUE } from "@/components/events/event-kind";
+import { useEventHue } from "@repo/hooks/use-event-types";
 import { cn } from "@/lib/utils";
 import { FOCUS_RING_OFFSET } from "@/components/ui/focus";
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -261,6 +264,12 @@ export function EventDetailSheet({
   // event requires, by their roles; received by its creator, and decided by
   // them or any `events:update` holder.
   const requiredOf = useRequiredOfViewer();
+  // Its type's hue, sky with no type (#5311), as its agenda row wears it.
+  const kindHue = useEventHue()(
+    typeof resolvedEvent?.event_type_id === "string"
+      ? resolvedEvent.event_type_id
+      : null,
+  );
   const requiredOfViewer = requiredOf(audience);
   const viewerId = useViewerUserId();
   const createdByViewer =
@@ -326,6 +335,11 @@ export function EventDetailSheet({
 
   // A tier's key reads its name (`tier:<id>`, Paul 2026-11-22).
   const tiersQuery = useRoleTiers();
+  const membersForNames = useMembers();
+  const personName = useMemo(
+    () => attendancePersonName(membersForNames.data),
+    [membersForNames.data],
+  );
   const attendanceName = useMemo(
     () =>
       attendanceNamesFrom(rolesQuery.data, tiersQuery.data, {
@@ -415,6 +429,10 @@ export function EventDetailSheet({
   const showRoster =
     takesAttendance && phase !== "upcoming" && !!eventId && !usingPreviewData;
 
+  // Whoever takes attendance runs the roll call from the Check-in row once
+  // check-in opens, and after it closes (#6288).
+  const takesRollCall = showRoster && !!canTakeAttendance && !eventUnavailable;
+
   // The check-in row, said once: first among the details while check-in is
   // open, since it's the one thing a member does then, and in its form order
   // otherwise. The zone only matters while a check-in can be made.
@@ -435,6 +453,7 @@ export function EventDetailSheet({
           zone={zoneState}
           eventPending={checkInReadPending}
           shape={shape}
+          quiet={takesRollCall}
         />
       ) : null}
       {checkInZoneIsMalformed && phase !== "past" ? (
@@ -461,6 +480,12 @@ export function EventDetailSheet({
           No zone, so members can check in from anywhere.
         </p>
       )}
+      {/* After the row's facts, so it never splits them (#6288). */}
+      {takesRollCall ? (
+        <div className="mt-1">
+          <TakeRollCall />
+        </div>
+      ) : null}
     </DetailRow>
   );
 
@@ -523,17 +548,17 @@ export function EventDetailSheet({
           }
         >
           {/*
-            The event's kind mark (#5560): the sky bar its agenda row and
-            hour-grid block wear, so dot, row, grid and sheet read as one
+            The event's kind mark (#5560): the bar in its type's hue its
+            agenda row and hour-grid block wear (#5311), so dot, row, grid and sheet read as one
             thing. Whether it requires the viewer is a chip in the state line
             under it, the one the phone, the list and the chat card draw.
           */}
           <span
             aria-hidden="true"
             data-testid="event-kind-mark"
-            data-hue={EVENT_HUE}
+            data-hue={kindHue}
             className="mr-2 inline-block h-4 w-1 rounded-full align-[-2px]"
-            style={{ backgroundColor: EVENT_HUE }}
+            style={{ backgroundColor: kindHue }}
           />
           <span>{eventName}</span>
         </PanelHeader>
@@ -664,7 +689,11 @@ export function EventDetailSheet({
                       align="start"
                     >
                       <span>
-                        {describeAttendance(attendance, attendanceName)}
+                        {describeAttendance(
+                          attendance,
+                          attendanceName,
+                          personName,
+                        )}
                       </span>
                       {/*
                         The headcount, then the viewer's own part: "You're
@@ -821,6 +850,7 @@ export function EventDetailSheet({
                         eventStart={resolvedEvent?.start_time}
                         audience={audience}
                         phase={phase}
+                        viewerId={viewerId}
                       />
                     </Can>
                   ) : (

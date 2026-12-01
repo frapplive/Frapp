@@ -119,8 +119,8 @@ These cause most of the iterations, so they come first.
   the header's `⋯`, comes last, and is never offered against yourself. A big red "Remove member" card
   on a profile is the anti-pattern. (11-11)
 - **Edit a thing where you're looking at it.** Roles from the member card; who-can chips on the module's
-  page; no "go back to Roles" detours, and never the same setting in two places. Roles and groups share
-  one Settings page; Directory only reads. (11-07, 11-11, 11-19, P3.7)
+  page; no "go back to Roles" detours, and never the same setting in two places. Roles have one Settings
+  page (manual groups were removed, #6290); Directory only reads. (11-07, 11-11, 11-19, P3.7)
 - **Scope a panel to what opened it.** Chat admin opened on a channel is about that channel, with no
   list of every channel, and reports at the bottom. (11-11)
 - **Create forms are a borderless title plus property rows** (Type, When, Repeat, Location, Who's coming,
@@ -175,6 +175,10 @@ These cause most of the iterations, so they come first.
   [`chat/README.md` § Sidebar arrangement](../../../spec/behavior/chat/README.md#sidebar-arrangement)).
   (11-25, #6053)
 - **Search results are dated**, and Find is a centred dialog on web. (11-05)
+- **A ranking shows a tie once and marks your own row.** Eleven members on 0 never read as eleven
+  "#3"s: the first of the tied rows carries the place, the rest leave it blank, and each says the tie
+  aloud; your own row wears the accent ([`points.md` § Standings](../../../spec/behavior/points.md#standings)).
+  Your own place reads "#3 of 23 · 11 tied" everywhere, through `standingPlace`. (11-19, #5579)
 - **No made-up school logo.** A school is drawn by its name and short name: no initials on a colored
   tile standing in for its logo, and no real logo either, which is the school's trademark. "Get rid of it
   or make it real." (11-25, #6066)
@@ -231,6 +235,9 @@ These cause most of the iterations, so they come first.
   year only when it differs. Never "tmrw", "Sun" or "Oct 27" on an event, task or channel row. Format
   through `@repo/formatting`. (11-07) The Messages screen's last-sent time is its own format
   (`formatConversationTime`, #5519).
+- **One duration format: "1h 5m".** A study session, a week, service hours and their totals read
+  through `@repo/formatting`'s `formatMinutesRounded` on both apps, never "1.1 hrs" or "1.5 h"
+  ("The same study session reads '1h 5m' on web and '1.1 hrs' on the phone"). (11-19, #5579)
 - **No wall of text.** One line and a Copy button beats a paragraph nobody reads. (11-06, P1)
 - **"Frapp", never "Signet",** anywhere a member can see. FIJI chapters never show Greek letters, system
   posts included. (11-04)
@@ -266,7 +273,9 @@ These cause most of the iterations, so they come first.
   sheet commits are the floating glass action bar since Paul's call of 11-20 (§ 9). "Not a big huge
   button guy." (11-20, #5708)
 - **Near-black neutral surfaces**, no warm yellow. On the phone every card sits one surface step down;
-  tinted tiles only on You. (11-05, 11-11, 11-13)
+  tinted tiles only on You. (11-05, 11-11, 11-13) *Changed 11-30 in #5311 by shawnatomklein-eng, from Paul's
+  "there's just a lot of lack of color on the activity page" (11-17): Activity's and the Calendar's lead tiles
+  wear their kind's hue (an event its type's), never the state; `foundations.md` § A place's hue.*
 - **Every pane and every section has a hairline edge.** The sidebar, the page and chat each meet at a
   full-height `border` line; a page's sections (a summary card, then To do, then a list) are split by a
   hairline or sit in a bordered group, never by a heading and a gap alone. The fill steps stay soft; the

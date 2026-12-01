@@ -1788,14 +1788,14 @@ export class ChatService {
     // Ownership alone is not enough: a member removed from another chapter
     // would still pass the sender check on their historical messages there.
     // Authorized as a "post" — an edit writes new member-authored content into
-    // the channel, so it must clear the same gates as sending. Otherwise an
-    // alumnus (or a member in a read-only channel) could rewrite an older
+    // the channel, so it must clear the same gates as sending. Otherwise a
+    // member left off a channel's who-can-post list could rewrite an older
     // message of theirs to arbitrary text and broadcast it.
     //
     // A thread reply re-authorizes as `thread`, the operation it was written
     // under (#3785): a member may reply in a thread under an announcement, so
     // `post`'s read-only gate would let them write a reply they can never
-    // fix. Read first to learn which; the archive, audit-log and alumni rules
+    // fix. Read first to learn which; the archive and audit-log rules
     // apply to both.
     const seen = await this.assertMessageAccess(messageId, chapterId, senderId);
     const message = await this.assertMessageAccess(
@@ -2108,7 +2108,7 @@ export class ChatService {
    * is flagged, only its sender, whoever added the flag, or a
    * `channels:manage` holder may replace it (`canChangeMessageFlag` in
    * `@repo/validation`, which the clients share). Authorized as a `flag`, a
-   * `modify`: a flag adds no content, so a read-only channel or an alumnus
+   * `modify`: a flag adds no content, so a member in a read-only channel
    * may still flag (spec/behavior/chat/README.md § Message flags), but the
    * audit log takes none, since a flag there would raise its Important strip
    * over the chapter's record (#3909).

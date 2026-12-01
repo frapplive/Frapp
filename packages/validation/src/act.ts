@@ -201,7 +201,7 @@ export const ACT_COPY = {
       "That is more members than one points change can hold. Split it up.",
     invitees: "Say which roles or tiers are invited.",
     event_type: "Say which event type it is.",
-    audience: "Say which role, tier or group it is for.",
+    audience: "Say which role, tier, class or major it is for.",
     request:
       "I couldn't work out what to do from that. Try saying it another way.",
   } satisfies Record<ActMissing, string>,
@@ -245,7 +245,7 @@ export const ACT_COPY = {
   done_event: "Event created.",
   /** A created task's link: Activity, where tasks live since #5948. */
   open_activity: "Open Activity",
-  open_events: "Open Events",
+  open_events: "Open Calendar",
   /**
    * After points are given: the chapter ledger for a role that reads it,
    * else Directory's standings (Points has no page of its own since #5950).

@@ -1016,7 +1016,14 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.skip_suite != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Covers the gate's whole retry budget: three npm attempts at 330 s each
+    # plus 70 s of backoff, about 18 minutes (check-npm-audit.mjs, "Transport
+    # retry"). A healthy audit takes about two. A shorter cap cancelled the job
+    # mid-attempt on a slow registry, so the PR showed a timeout instead of the
+    # gate's exit-2 "no verdict" (#3571); shrinking the gate's budget instead
+    # would fail audits npm was about to finish (#1638). Same cap as the daily
+    # watch (npm-audit-watch.yml), so both reach the same verdict.
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { desktopAuthLink, desktopBridge } from "./bridge";
+import { desktopAuthLink, desktopAuthScheme, desktopBridge } from "./bridge";
+
+const HOST = "app.frapp.live";
 
 afterEach(() => {
   delete (window as { frappDesktop?: unknown }).frappDesktop;
@@ -26,19 +28,29 @@ describe("desktopBridge", () => {
 describe("desktopAuthLink", () => {
   it("hands the code, where to land and the flow back to the app", () => {
     expect(
-      desktopAuthLink(new URLSearchParams("next=%2Fjoin%3Ftoken%3Dinv-1&flow=f-1&handoff=abc-123")),
+      desktopAuthLink(new URLSearchParams("next=%2Fjoin%3Ftoken%3Dinv-1&flow=f-1&handoff=abc-123"), HOST),
     ).toBe("frapp-desktop://auth/callback?code=abc-123&next=%2Fjoin%3Ftoken%3Dinv-1&flow=f-1");
   });
 
   it("passes nothing else", () => {
-    expect(desktopAuthLink(new URLSearchParams("handoff=abc&state=x&token_hash=y&intent=confirm"))).toBe(
+    expect(desktopAuthLink(new URLSearchParams("handoff=abc&state=x&token_hash=y&intent=confirm"), HOST)).toBe(
       "frapp-desktop://auth/callback?code=abc",
     );
   });
 
   it("is null without a handed-off code, and never reads `code` itself", () => {
-    expect(desktopAuthLink(new URLSearchParams("authError=access_denied"))).toBeNull();
-    expect(desktopAuthLink(new URLSearchParams("code=abc&flow=f-1"))).toBeNull();
-    expect(desktopAuthLink(new URLSearchParams(""))).toBeNull();
+    expect(desktopAuthLink(new URLSearchParams("authError=access_denied"), HOST)).toBeNull();
+    expect(desktopAuthLink(new URLSearchParams("code=abc&flow=f-1"), HOST)).toBeNull();
+    expect(desktopAuthLink(new URLSearchParams(""), HOST)).toBeNull();
+  });
+
+  it("opens Frapp Staging from the staging origin, and Frapp from anywhere else", () => {
+    expect(desktopAuthLink(new URLSearchParams("handoff=abc"), "app.staging.frapp.live")).toBe(
+      "frapp-desktop-staging://auth/callback?code=abc",
+    );
+    expect(desktopAuthScheme("app.frapp.live")).toBe("frapp-desktop");
+    expect(desktopAuthScheme("localhost")).toBe("frapp-desktop");
+    // A look-alike host is not staging.
+    expect(desktopAuthScheme("app.staging.frapp.live.example.com")).toBe("frapp-desktop");
   });
 });

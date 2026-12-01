@@ -55,6 +55,10 @@ import {
   NotificationListSkeleton,
 } from "@/app/(app)/notifications";
 import { ProfileSkeleton } from "@/components/you/profile-sections";
+import {
+  AlbumGridSkeleton,
+  PhotoGridSkeleton,
+} from "@/components/photos/photo-grids";
 
 /**
  * components.md §10: "the skeleton mirrors the layout it becomes — same
@@ -249,6 +253,8 @@ describe("Every skeleton draws its shapes with SkeletonBlock", () => {
     ["EventDetailSkeleton", <EventDetailSkeleton key="ed" />],
     ["NotificationListSkeleton", <NotificationListSkeleton key="n" />],
     ["ProfileSkeleton", <ProfileSkeleton key="p" />],
+    ["AlbumGridSkeleton", <AlbumGridSkeleton key="ag" />],
+    ["PhotoGridSkeleton", <PhotoGridSkeleton key="pg" />],
   ];
 
   it.each(SKELETONS)("%s", (_, node) => {

@@ -22,7 +22,7 @@ Backlog promotion to it.
 The shared contract is
 [`routines.md` → Shared ownership boundary](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines)
 and [→ Tracker access](../../../docs/ci-cd/routines.md#tracker-access-shared-by-all-routines):
-GitHub MCP only (stop and report if it's unavailable), no product code, comment once. On top of that:
+the harness's GitHub tools, no product code, comment once. On top of that:
 
 - Destructive writes happen only on `suggestion`-labeled issues. Check with `issue_read
   get_labels` before each write; if `suggestion` is absent, skip and log it. This routine applies

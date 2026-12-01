@@ -6,10 +6,16 @@ import {
 } from '@nestjs/common';
 import { EMPTY_MEETING_CONTENT } from '@repo/validation';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
-import type { IMeetingRepository } from '#domain/repositories/meeting.repository.interface';
+import type {
+  ActivityMinutesReadOptions,
+  IMeetingRepository,
+} from '#domain/repositories/meeting.repository.interface';
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
-import type { Meeting } from '#domain/entities/meeting.entity';
+import {
+  LIVE_RECORDING_STALE_MS,
+  type Meeting,
+} from '#domain/entities/meeting.entity';
 import type { Event } from '#domain/entities/event.entity';
 import type { Member } from '#domain/entities/member.entity';
 import { MeetingService } from './meeting.service';
@@ -153,7 +159,11 @@ describe('MeetingService', () => {
   // The event read rule as `EventService` applies it (`isEventVisibleTo`).
   const sees = (userId: string, row: Event) =>
     has(userId, 'events:update') ||
-    isInvited(row, MEMBERS.find((m) => m.user_id === userId)?.role_ids ?? []);
+    isInvited(
+      row,
+      MEMBERS.find((m) => m.user_id === userId)?.role_ids ?? [],
+      userId,
+    );
 
   beforeEach(() => {
     events = new Map([
@@ -186,21 +196,35 @@ describe('MeetingService', () => {
       findByChapter: jest.fn(async (_chapterId: string, _limit: number) => [
         ...rows.values(),
       ]),
-      findEventIdsWithMinutes: jest.fn(
-        async (_chapterId: string, eventIds: readonly string[]) =>
-          new Set(
-            [...rows.values()].flatMap((row) =>
-              row.event_id && eventIds.includes(row.event_id)
-                ? [row.event_id]
-                : [],
+      readActivityMinutes: jest.fn(
+        async (
+          _chapterId: string,
+          userId: string,
+          options: ActivityMinutesReadOptions,
+        ) => ({
+          with_minutes: [
+            ...new Set(
+              [...rows.values()].flatMap((row) =>
+                row.event_id && options.endedEventIds.includes(row.event_id)
+                  ? [row.event_id]
+                  : [],
+              ),
             ),
-          ),
-      ),
-      findDraftsBy: jest.fn(
-        async (_chapterId: string, userId: string, _limit: number) =>
-          [...rows.values()].filter(
+          ],
+          no_minutes: [],
+          drafts: [...rows.values()].filter(
             (row) => row.status === 'draft' && row.created_by === userId,
           ),
+          recorded: [],
+          with_notes: [],
+          live_recorders: [...liveRecorders]
+            .filter(([, live]) => live.seenAt >= options.liveSince)
+            .map(([meetingId, live]) => ({
+              meeting_id: meetingId,
+              user_id: live.userId,
+            })),
+          notes: [],
+        }),
       ),
       findPostedSince: jest.fn(
         async (_chapterId: string, _since: string, _limit: number) =>
@@ -497,20 +521,21 @@ describe('MeetingService', () => {
   });
 
   describe("Activity's minutes reads (#5949)", () => {
-    it('eventIdsWithMinutes names an event with any minutes, a draft the caller cannot read included', async () => {
+    it('activityReads names an ended event with any minutes, a draft the caller cannot read included', async () => {
       // The VP's draft on the chapter meeting: the secretary can't read it.
       rows.set(
         'mtg-vp',
         meeting({ id: 'mtg-vp', created_by: VP, status: 'draft' }),
       );
-      const ids = await service.eventIdsWithMinutes(CHAPTER, [
-        CHAPTER_EVENT.id,
-        EXEC_EVENT.id,
-      ]);
-      expect([...ids]).toEqual([CHAPTER_EVENT.id]);
+      const reads = await service.activityReads(CHAPTER, SECRETARY, {
+        endedEventIds: [CHAPTER_EVENT.id, EXEC_EVENT.id],
+        draftLimit: 10,
+        notes: false,
+      });
+      expect([...reads.withMinutes]).toEqual([CHAPTER_EVENT.id]);
     });
 
-    it('ownDrafts lists only the caller’s drafts they may still read, with their state', async () => {
+    it('activityReads lists only the caller’s drafts they may still read, with their state, from one read', async () => {
       rows.set('mtg-mine', meeting({ id: 'mtg-mine' }));
       // The secretary's own, on an event that no longer invites them.
       events.set(
@@ -533,17 +558,141 @@ describe('MeetingService', () => {
         seenAt: new Date().toISOString(),
       });
 
-      const { rows: drafts, facts } = await service.ownDrafts(
-        CHAPTER,
-        SECRETARY,
-        10,
-      );
+      const reads = await service.activityReads(CHAPTER, SECRETARY, {
+        endedEventIds: [],
+        draftLimit: 10,
+        notes: false,
+      });
 
-      expect(drafts.map((row) => row.id)).toEqual(['mtg-mine']);
-      expect(facts.get('mtg-mine')).toMatchObject({
+      expect(reads.drafts.rows.map((row) => row.id)).toEqual(['mtg-mine']);
+      expect(reads.drafts.facts.get('mtg-mine')).toMatchObject({
         started: false,
         recording_by: VP,
       });
+      // The drafts' facts came with the one read, not three more.
+      expect(repo.readActivityMinutes).toHaveBeenCalledTimes(1);
+      expect(repo.readActivityMinutes).toHaveBeenCalledWith(
+        CHAPTER,
+        SECRETARY,
+        expect.objectContaining({ draftLimit: 10, notes: false }),
+      );
+      expect(repo.findRecordedIds).not.toHaveBeenCalled();
+      expect(repo.findWithNotesIds).not.toHaveBeenCalled();
+      expect(repo.findLiveRecorders).not.toHaveBeenCalled();
+    });
+
+    it('activityReads serves each key the one read returned: marks, facts and note rows', async () => {
+      const recorded = meeting({ id: 'mtg-recorded' });
+      const noted = meeting({ id: 'mtg-noted' });
+      const bare = meeting({ id: 'mtg-bare' });
+      const note = {
+        meeting_id: 'mtg-theirs',
+        chapter_id: CHAPTER,
+        user_id: SECRETARY,
+        notes: 'mine',
+        added_by: VP,
+        created_at: '2026-11-01T00:00:00.000Z',
+        updated_at: '2026-11-01T00:00:00.000Z',
+      };
+      repo.readActivityMinutes.mockResolvedValueOnce({
+        with_minutes: [CHAPTER_EVENT.id],
+        no_minutes: [EXEC_EVENT.id],
+        drafts: [recorded, noted, bare],
+        recorded: ['mtg-recorded'],
+        with_notes: ['mtg-noted'],
+        live_recorders: [],
+        notes: [note],
+      });
+
+      const reads = await service.activityReads(CHAPTER, SECRETARY, {
+        endedEventIds: [CHAPTER_EVENT.id, EXEC_EVENT.id],
+        draftLimit: 10,
+        notes: true,
+      });
+
+      expect([...reads.withMinutes]).toEqual([CHAPTER_EVENT.id]);
+      expect([...reads.noMinutes]).toEqual([EXEC_EVENT.id]);
+      expect(
+        reads.drafts.rows.map((row) => [
+          row.id,
+          reads.drafts.facts.get(row.id)?.started,
+          reads.drafts.facts.get(row.id)?.recorded,
+        ]),
+      ).toEqual([
+        ['mtg-recorded', true, true],
+        ['mtg-noted', true, false],
+        ['mtg-bare', false, false],
+      ]);
+      expect(reads.notes).toEqual([note]);
+    });
+
+    it('activityReads asks only for recordings heard from within the stale window', async () => {
+      rows.set('mtg-live', meeting({ id: 'mtg-live' }));
+      rows.set('mtg-stale', meeting({ id: 'mtg-stale' }));
+      liveRecorders.set('mtg-live', {
+        userId: VP,
+        seenAt: new Date().toISOString(),
+      });
+      // A phone that stopped beating a minute past the window is no longer
+      // recording.
+      liveRecorders.set('mtg-stale', {
+        userId: VP,
+        seenAt: new Date(
+          Date.now() - LIVE_RECORDING_STALE_MS - 60_000,
+        ).toISOString(),
+      });
+      const before = Date.now();
+
+      const reads = await service.activityReads(CHAPTER, SECRETARY, {
+        endedEventIds: [],
+        draftLimit: 10,
+        notes: false,
+      });
+
+      const { liveSince } = repo.readActivityMinutes.mock.calls[0][2];
+      expect(Date.parse(liveSince)).toBeGreaterThanOrEqual(
+        before - LIVE_RECORDING_STALE_MS,
+      );
+      expect(Date.parse(liveSince)).toBeLessThanOrEqual(
+        Date.now() - LIVE_RECORDING_STALE_MS,
+      );
+      expect(reads.drafts.facts.get('mtg-live')?.recording_by).toBe(VP);
+      expect(reads.drafts.facts.get('mtg-stale')?.recording_by).toBeNull();
+    });
+
+    it('activityReads reads no events for series facts Activity never draws', async () => {
+      // An editor reads every draft without asking about its event, and this
+      // one is an occurrence of a series whose first event isn't read.
+      events.set(
+        'evt-head',
+        event({ id: 'evt-head', recurrence_rule: 'WEEKLY' }),
+      );
+      events.set(
+        'evt-child',
+        event({ id: 'evt-child', parent_event_id: 'evt-head' }),
+      );
+      rows.set(
+        'mtg-child',
+        meeting({
+          id: 'mtg-child',
+          event_id: 'evt-child',
+          created_by: PRESIDENT,
+        }),
+      );
+      eventService.findVisibleByIds.mockClear();
+
+      const reads = await service.activityReads(CHAPTER, PRESIDENT, {
+        endedEventIds: [],
+        draftLimit: 10,
+        notes: false,
+      });
+
+      expect(reads.drafts.rows.map((row) => row.id)).toEqual(['mtg-child']);
+      expect(reads.drafts.facts.get('mtg-child')).toMatchObject({
+        series_key: null,
+        series_rule: null,
+      });
+      expect(eventService.findVisibleByIds).not.toHaveBeenCalled();
     });
   });
 
@@ -1433,6 +1582,44 @@ describe('MeetingService', () => {
         service.delete(CHAPTER, 'mtg-1', SECRETARY),
       ).rejects.toBeInstanceOf(ForbiddenException);
       await service.delete(CHAPTER, 'mtg-1', PRESIDENT);
+      expect(rows.has('mtg-1')).toBe(false);
+    });
+
+    // What the cascade can't reach, an uploaded minutes file (#6313), goes
+    // through these listeners, on both ways a delete is allowed.
+    it('tells its deleted listeners after an author throws away their draft, and after a delete', async () => {
+      const told: string[] = [];
+      service.onMinutesDeleted(async ({ chapterId, meetingId }) => {
+        expect(rows.has(meetingId)).toBe(false);
+        told.push(`${chapterId}:${meetingId}`);
+      });
+      rows.set('mtg-1', meeting());
+      await service.delete(CHAPTER, 'mtg-1', SECRETARY);
+      rows.set(
+        'mtg-2',
+        meeting({
+          id: 'mtg-2',
+          status: 'posted',
+          posted_at: '2026-11-10T03:00:00.000Z',
+        }),
+      );
+      await service.delete(CHAPTER, 'mtg-2', PRESIDENT);
+      expect(told).toEqual([`${CHAPTER}:mtg-1`, `${CHAPTER}:mtg-2`]);
+    });
+
+    it('tells no listener of a delete it refuses, and a failing listener never fails the delete', async () => {
+      const listener = jest.fn(() => Promise.reject(new Error('storage down')));
+      service.onMinutesDeleted(listener);
+      rows.set(
+        'mtg-1',
+        meeting({ status: 'posted', posted_at: '2026-11-10T03:00:00.000Z' }),
+      );
+      await expect(
+        service.delete(CHAPTER, 'mtg-1', SECRETARY),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(listener).not.toHaveBeenCalled();
+      await service.delete(CHAPTER, 'mtg-1', PRESIDENT);
+      expect(listener).toHaveBeenCalledTimes(1);
       expect(rows.has('mtg-1')).toBe(false);
     });
   });

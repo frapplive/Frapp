@@ -53,6 +53,8 @@ export interface MemberDetail {
   birthday: string | null;
   /** Their graduation year, the value the officer's editor opens on. */
   graduationYear: number | null;
+  /** Their major as they wrote it, or `null`; the About row shows it. */
+  major: string | null;
   bio: string | null;
   /**
    * e.g. `"Economics · Acme Inc. · Chicago · '27"`, or `null` when nothing is
@@ -91,6 +93,17 @@ export interface MemberDetail {
    */
   chatTimeoutUntil: string | null;
   chatTimeoutReason: string | null;
+  /**
+   * The API's `viewer_can_mute` (#6334): whether this viewer may mute this
+   * member in a channel, or unmute them. `false` when the read doesn't say.
+   */
+  canMute: boolean;
+  /**
+   * The member's mutes as the read serves them (to the member and to whoever
+   * can mute): each a channel id, or `null` for all channels; empty
+   * otherwise.
+   */
+  chatMutes: { channel_id: string | null; reason: string | null }[];
 }
 
 export function selectMemberDetail(data: unknown): MemberDetail | null {
@@ -115,6 +128,7 @@ export function selectMemberDetail(data: unknown): MemberDetail | null {
       num(data, "birthday_day"),
     ),
     graduationYear: num(data, "graduation_year"),
+    major: str(data, "major"),
     bio: str(data, "bio"),
     meta: metaLine([
       str(data, "major"),
@@ -132,6 +146,20 @@ export function selectMemberDetail(data: unknown): MemberDetail | null {
     canTimeOut: data.viewer_can_timeout === true,
     chatTimeoutUntil: str(data, "chat_timeout_until"),
     chatTimeoutReason: str(data, "chat_timeout_reason"),
+    canMute: data.viewer_can_mute === true,
+    chatMutes: Array.isArray(data.chat_mutes)
+      ? data.chat_mutes.flatMap((mute: unknown) =>
+          isRecord(mute) &&
+          (typeof mute.channel_id === "string" || mute.channel_id === null)
+            ? [
+                {
+                  channel_id: mute.channel_id,
+                  reason: typeof mute.reason === "string" ? mute.reason : null,
+                },
+              ]
+            : [],
+        )
+      : [],
   };
 }
 

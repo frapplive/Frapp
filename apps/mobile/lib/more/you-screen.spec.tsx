@@ -63,11 +63,8 @@ let profileStats = {
   serviceFailed: false,
 };
 const invoiceReadOptions: ({ enabled?: boolean } | undefined)[] = [];
-/** The semester line's reads (#5948): the balance and the house board. */
-let semesterRead: { points: unknown; board: unknown } = {
-  points: undefined,
-  board: undefined,
-};
+/** The points read behind the header's balance. */
+const semesterRead: { points: unknown } = { points: undefined };
 /** The standing read behind This semester (#5779), and Last week's. */
 let standingRead: { data: unknown; isPending: boolean } = {
   data: undefined,
@@ -154,7 +151,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   },
   useCurrentUser: () => currentUser,
   useMyPoints: () => ({ data: semesterRead.points }),
-  useLeaderboard: () => ({ data: semesterRead.board }),
   useMyProfileStats: (wanted?: { points?: boolean; service?: boolean }) => {
     statsWanted.push(wanted ?? {});
     return profileStats;
@@ -296,38 +292,13 @@ describe("You tab clock (#2101)", () => {
   });
 });
 
-describe("You's semester line (#5948)", () => {
-  afterEach(() => {
-    semesterRead = { points: undefined, board: undefined };
-  });
-
-  it("says the house rank under the head, the Tasks screen's line", () => {
-    semesterRead = {
-      points: { balance: 1240, transactions: [] },
-      board: [
-        { user_id: "someone", total: 2000 },
-        { user_id: "user-1", total: 1240 },
-      ],
-    };
-    const tree = render();
-    expect(screenText(tree)).toContain("#2 of 2 in the house");
-    // The semester's points are This semester's gauge, not said twice.
-    expect(screenText(tree)).not.toContain("1,240 semester points");
-  });
-
-  it("draws nothing before either read answers", () => {
-    const tree = render();
-    expect(screenText(tree)).not.toContain("in the house");
-  });
-});
-
 describe("You tab anatomy (#1048, #3839)", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 4, 12, 0, 0));
     currentUser = LOADED_USER;
     ownStatus = { status: "online" };
-    permissions = [];
+    permissions = ["members:view"]; // every member role holds it
     events = [];
     sessions = undefined;
     invoices = [];
@@ -448,12 +419,7 @@ describe("You tab anatomy (#1048, #3839)", () => {
 
   it("draws labels without a description line", () => {
     const text = screenText(render());
-    for (const label of [
-      "Dues",
-      "Resources",
-      "Directory",
-      "Settings",
-    ]) {
+    for (const label of ["Dues", "Resources", "Directory", "Settings"]) {
       expect(text).toContain(label);
     }
   });
@@ -465,7 +431,7 @@ describe("You tab anatomy (#1048, #3839)", () => {
   });
 
   it("groups chapter tools, then your settings, then Admin", () => {
-    permissions = ["events:update"];
+    permissions = ["members:view", "events:update"];
     const sections = render()
       .root.findAllByType(ListSection)
       .map((section) =>
@@ -473,7 +439,7 @@ describe("You tab anatomy (#1048, #3839)", () => {
       );
     expect(sections).toEqual([
       ["Status"],
-      ["Dues", "Resources", "Directory"],
+      ["Dues", "Resources", "Directory", "Photos"],
       ["Settings"],
       ["Host check-in"],
     ]);
@@ -604,7 +570,7 @@ describe("You tab anatomy (#1048, #3839)", () => {
   // palette, which has no gold and no red. Never the chapter accent. The
   // Status row's leading mark is the status dot, whose hue is the status.
   it("leads every hub row with its place's tinted tile, never the chapter accent", () => {
-    permissions = ["events:update", "members:invite"];
+    permissions = ["members:view", "events:update", "members:invite"];
     const rows = render().root.findAllByType(ListRow).slice(1);
     expect(rows.length).toBeGreaterThan(0);
     const paletteHexes: readonly string[] = ROLE_COLOR_HEXES;
@@ -659,6 +625,7 @@ describe("You tab anatomy (#1048, #3839)", () => {
       "Dues",
       "Resources",
       "Directory",
+      "Photos",
       "Settings",
     ]);
     // One drawn chevron inside each press target (#3628: never a typed `›`).
@@ -760,6 +727,13 @@ describe("You tab anatomy (#1048, #3839)", () => {
     expect(screenText(render())).not.toContain("Create a chapter");
   });
 
+  // `/v1/albums` reads under `members:view`; web gates its row the same.
+  it("draws the Photos row only for a role that may read albums", () => {
+    expect(screenText(render())).toContain("Photos");
+    permissions = ["events:update"];
+    expect(screenText(render())).not.toContain("Photos");
+  });
+
   it("draws no Invite members row for a role that can't invite", () => {
     permissions = ["members:view", "events:update"];
     expect(screenText(render())).not.toContain("Invite members");
@@ -859,7 +833,7 @@ describe("You tab points (#5281, #5950)", () => {
 describe("You tab standing (#5779)", () => {
   const baseStats = { ...profileStats };
   const STANDING = {
-    points: { total: 42, rank: 5, ranked: 58, goal: null },
+    points: { total: 42, rank: 5, tied: 1, ranked: 58, goal: null },
     required_events: { required: 8, attended: 6, excused: 0 },
     service: { approved_minutes: 0, pending_minutes: 0, goal_minutes: null },
     study: {
@@ -887,6 +861,12 @@ describe("You tab standing (#5779)", () => {
     profileStats = { ...baseStats };
     standingRead = { data: undefined, isPending: false };
     recapRead = { data: undefined };
+  });
+
+  it("says the house rank once, on the Points gauge, in the shared words (#5579)", () => {
+    const text = screenText(render());
+    expect(text.split("#5 of 58").length - 1).toBe(1);
+    expect(text).not.toContain("in the house");
   });
 
   it("draws This semester under Status and over the rows, which Activity no longer shows", () => {

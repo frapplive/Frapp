@@ -27,6 +27,15 @@ const ROLES = [
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // The member list Who's coming names people from (#6304).
+  useMembers: () => ({
+    data: [
+      { user_id: "u-alex", display_name: "Alex Kim" },
+      { user_id: "u-sam", display_name: "Sam Lee" },
+    ],
+    isPending: false,
+    isError: false,
+  }),
   useRoles: () => ({
     data: ROLES,
     isPending: false,
@@ -114,6 +123,25 @@ function list(tree: ReactTestRenderer) {
     );
   });
   return { props, header };
+}
+
+/** The People part under the roles (#6304), drawn from the list's footer. */
+function footer(tree: ReactTestRenderer) {
+  const node = tree.root.find(
+    (each) => each.type === ("BottomSheetFlatList" as never),
+  );
+  let drawn!: ReactTestRenderer;
+  act(() => {
+    drawn = create(
+      <FrappThemeProvider>
+        {
+          (node.props as { ListFooterComponent: React.ReactElement })
+            .ListFooterComponent
+        }
+      </FrappThemeProvider>,
+    );
+  });
+  return drawn;
 }
 
 /** Press the answer `label` in the radio group labelled `group`. */
@@ -352,6 +380,7 @@ describe("Who's coming by tier", () => {
       calendarOnly: true,
       everyone: "optional",
       roles: { "role-new": "not_invited" },
+      people: {},
     });
     expect(screenText(list(tree).header)).toContain(
       "New Members not invited, everyone else on the calendar only",
@@ -377,6 +406,39 @@ describe("Who's coming by tier", () => {
     pressIn(list(tree).header, "Attendance for everyone else", "Optional");
     expect(latest.calendarOnly).toBeFalsy();
     expect(latest.everyone).toBe("optional");
+    act(() => tree.unmount());
+  });
+
+  it("adds a person under the roles, and takes them off again (#6304)", () => {
+    const tree = render({ everyone: "optional", roles: {} });
+    const field = footer(tree).root.find(
+      (each) =>
+        each.props.accessibilityLabel === "Add a person" &&
+        typeof each.props.onChangeText === "function",
+    );
+    act(() => field.props.onChangeText("sam"));
+    const add = footer(tree).root.find(
+      (each) =>
+        each.props.accessibilityLabel === "Add Sam Lee" &&
+        typeof each.props.onPress === "function",
+    );
+    act(() => add.props.onPress());
+    // Everyone else is invited, so a person added is set apart as Required.
+    expect(latest.people).toEqual({ "u-sam": "required" });
+    expect(screenText(list(tree).header)).toContain(
+      "Sam Lee required, everyone else optional",
+    );
+
+    pressIn(footer(tree), "Attendance for Sam Lee", "Not invited");
+    expect(latest.people).toEqual({ "u-sam": "not_invited" });
+
+    const remove = footer(tree).root.find(
+      (each) =>
+        each.props.accessibilityLabel === "Take Sam Lee off the list" &&
+        typeof each.props.onPress === "function",
+    );
+    act(() => remove.props.onPress());
+    expect(latest.people).toEqual({});
     act(() => tree.unmount());
   });
 });

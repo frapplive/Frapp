@@ -1,4 +1,4 @@
-import type { ChatMessageFlag } from '@repo/validation';
+import type { ChatMessageFlag, VideoEmbed } from '@repo/validation';
 import type { ChatNotificationLevel } from './chat-notification-preference.entity';
 
 export type ChannelType =
@@ -403,6 +403,59 @@ export interface ChatMessage {
    * Optional for rows written before the column existed.
    */
   forwarded_from?: ChatForwardedMessage | null;
+  /**
+   * The card for the message's first link (#4806): written only by the API
+   * once it has read the page, so the row's Realtime UPDATE echo carries it.
+   * Null while unread, when the page has nothing to show, after the sender
+   * removed it, and on a deleted message; a null is the plain link. A
+   * `chat_messages` trigger clears it when an edit changes the link.
+   *
+   * Optional for rows written before the column existed.
+   */
+  link_preview?: ChatLinkPreview | null;
+  created_at: string;
+}
+
+/**
+ * A message's link preview card (#4806), `chat_messages.link_preview`.
+ * `has_image` says the page's image is held in the `chat` bucket; its signed
+ * URL is a separate read (`ChatLinkPreviewService.imageUrls`), as a file's is.
+ */
+export interface ChatLinkPreview {
+  url: string;
+  /**
+   * The page's title. Null only on a video card (`embed`) whose page could
+   * not be read, which shows the provider's name and the play button.
+   */
+  title: string | null;
+  site_name: string | null;
+  description: string | null;
+  has_image: boolean;
+  /**
+   * The video the link is, when it is a YouTube, Instagram or TikTok one
+   * (#6410): the provider and id only, from which a client builds the
+   * provider's player (`videoEmbedPlayerUrl`). Absent on other cards.
+   */
+  embed?: VideoEmbed | null;
+}
+
+/** The API's bookkeeping for one message's link preview read (#4806). */
+export type ChatLinkPreviewState = 'pending' | 'done' | 'gone';
+
+/**
+ * A `chat_link_previews` row: one per message with a link, written by the
+ * `chat_messages` triggers and the preview sweep. Never served.
+ */
+export interface ChatLinkPreviewRow {
+  message_id: string;
+  chapter_id: string;
+  channel_id: string;
+  url: string;
+  state: ChatLinkPreviewState;
+  attempts: number;
+  checked_at: string | null;
+  /** The page's image in the `chat` bucket, when one is held. */
+  image_path: string | null;
   created_at: string;
 }
 

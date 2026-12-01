@@ -83,11 +83,24 @@ describe("RELEASE_NOTES", () => {
       for (const line of note.phone ?? []) expect(line).not.toMatch(/^on your phone\b/i);
     }
   });
+
+  // Each line is a card keyed by its text on all three surfaces (#6278), and a
+  // fold once added one twice (#6217), so it showed twice everywhere.
+  // The dialogs list a day's lines across places, so the check is per entry.
+  it("says each line once in an entry", () => {
+    for (const note of RELEASE_NOTES) {
+      const lines = releaseNoteGroups(note).flatMap((group) => group.lines);
+      const repeated = lines.filter((line, i) => lines.indexOf(line) !== i);
+      expect(repeated, note.date).toEqual([]);
+    }
+  });
 });
 
 describe("releaseNoteLineProblem", () => {
   it("passes a plain member sentence, with or without a trailing newline", () => {
     expect(releaseNoteLineProblem("Polls can allow more than one choice.")).toBeNull();
+    expect(releaseNoteLineProblem("Shift+F10 opens a channel's menu on the Galaxy S10.")).toBeNull();
+    expect(releaseNoteLineProblem("Tag a post class05 or 2026s12 and it stays put.")).toBeNull();
     expect(releaseNoteLineProblem("Polls can allow more than one choice.\n")).toBeNull();
   });
 
@@ -97,6 +110,7 @@ describe("releaseNoteLineProblem", () => {
     expect(releaseNoteLineProblem("Fixed #123.")).toMatch(/issue number/);
     expect(releaseNoteLineProblem("Now in v1.2.3.")).toMatch(/version/);
     expect(releaseNoteLineProblem("A new API.")).toMatch(/internal/);
+    expect(releaseNoteLineProblem("Faster on s05.")).toMatch(/screen id/);
     expect(releaseNoteLineProblem("Fast — really.")).toMatch(/em dash/);
     expect(releaseNoteLineProblem("Party \u{1F389}")).toMatch(/emoji/);
   });

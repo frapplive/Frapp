@@ -289,7 +289,10 @@ function CatchUpBlock({
     <View
       testID="catch-up-block"
       accessibilityLabel={title}
-      style={[styles.block, { maxHeight: Math.round(height * MAX_SHARE_OF_SCREEN) }]}
+      style={[
+        styles.block,
+        { maxHeight: Math.round(height * MAX_SHARE_OF_SCREEN) },
+      ]}
     >
       <View style={styles.blockHead}>
         <Text

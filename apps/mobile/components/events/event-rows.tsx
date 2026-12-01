@@ -1,6 +1,10 @@
 import { StyleSheet, Text, View } from "react-native";
-import { formatEventRowTime, formatPoints } from "@repo/formatting";
-import { useRequiredOfViewer } from "@repo/hooks";
+import {
+  formatContinuingRowTime,
+  formatEventRowTime,
+  formatPoints,
+} from "@repo/formatting";
+import { eventNowPill, useEventHue, useRequiredOfViewer } from "@repo/hooks";
 import {
   CHECK_IN_OPEN_LABEL,
   EVENT_PAGE_COPY,
@@ -24,6 +28,7 @@ import {
 import { NavGlyph } from "@/components/nav-glyph";
 import { HairlineChip } from "@/components/status-chip";
 import { checkInOpenFor } from "@/lib/events/format";
+import { EventNowPill } from "@/components/now-card";
 import type { EventRow } from "@/lib/events/select";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
@@ -45,14 +50,30 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * all-day or time-TBD event says so instead ("All day", "Time TBD", or a
  * span's days, #6098), never its stored midnights.
  */
-function clockOf(event: EventRow, now: Date): string | null {
-  return formatEventRowTime(event, now);
+function clockOf(
+  event: EventRow,
+  now: Date,
+  continuing = false,
+): string | null {
+  // Carried onto today from the day it started (#5879): since when, and
+  // until when, as web's row says it.
+  return (
+    (continuing ? formatContinuingRowTime(event, now) : null) ??
+    formatEventRowTime(event, now)
+  );
 }
 
-function accessibilityLabelOf(event: EventRow, cadence: string | null) {
+function accessibilityLabelOf(
+  event: EventRow,
+  cadence: string | null,
+  now: Date,
+) {
+  const pill = eventNowPill(event, now);
   return [
     `Open ${event.name}`,
     cadence,
+    // On right now (#5781), as the pill under the time says it.
+    pill?.live ? pill.label : null,
     event.is_tentative ? EVENT_TENTATIVE_LABEL.toLowerCase() : null,
   ]
     .filter(Boolean)
@@ -108,6 +129,7 @@ export function EventRowFlat({
   event,
   cadence,
   now,
+  continuing = false,
   isFirst,
   onPress,
   menu = null,
@@ -115,6 +137,8 @@ export function EventRowFlat({
   event: EventRow;
   cadence: string | null;
   now: Date;
+  /** Listed under today while it runs on from an earlier day (#5879). */
+  continuing?: boolean;
   isFirst: boolean;
   onPress: () => void;
   /** The event's long-press menu (`useEventMenu`, #5492), or none. */
@@ -124,7 +148,7 @@ export function EventRowFlat({
   const styles = createEventRowStyles(tokens);
   const required = useRequiredOfViewer()(event.attendance);
   const meta = [
-    clockOf(event, now),
+    clockOf(event, now, continuing),
     event.location,
     // Points only where there is something to attend (#6098), as web's row.
     eventTakesAttendance(event) && event.point_value
@@ -138,14 +162,14 @@ export function EventRowFlat({
   return (
     <PressableRow
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabelOf(event, cadence)}
+      accessibilityLabel={accessibilityLabelOf(event, cadence, now)}
       accessibilityHint="View event details and check in."
       onPress={onPress}
       onLongPress={longPressOf(menu)}
       {...itemMenuAccessibility(menu)}
       style={[styles.leadRow, isFirst ? null : styles.flatDivider]}
     >
-      <EventLeadTile />
+      <EventLeadTile eventTypeId={event.event_type_id} />
       <View style={styles.body}>
         <EventName
           event={event}
@@ -161,6 +185,9 @@ export function EventRowFlat({
         {isOpen ? (
           <Text style={styles.openNow}>{CHECK_IN_OPEN_LABEL}</Text>
         ) : null}
+        {/* On right now (#5781): the event page's "Now · until 10:25 PM"
+            pill, as web's Calendar row wears it. */}
+        <EventNowPill event={event} now={now} liveOnly style={styles.nowPill} />
       </View>
       {/* Tentative is a status, not an alarm (#6098): the same neutral
           hairline chip, before Required. */}
@@ -176,19 +203,18 @@ export function EventRowFlat({
 }
 
 /**
- * What leads an event's row under a day heading: the Events glyph, neutral,
- * as Activity's row leads one (`ACTIVITY_GLYPH_NAV.event`). Not the date
- * block: the heading above the row already says the day.
+ * What leads an event's row under a day heading: the Events glyph, as
+ * Activity's row leads one (`ACTIVITY_GLYPH_NAV.event`), on a tile in the
+ * event type's hue, or sky for an event with no type (#5311, Paul: "events
+ * also could like inherit some color"). Painted at avatar strength, as
+ * Notifications' tiles are (`LeadTile`'s `hue`). Not the date block: the
+ * heading above the row already says the day.
  */
-function EventLeadTile() {
-  const { tokens } = useFrappTheme();
+function EventLeadTile({ eventTypeId }: { eventTypeId: string | null }) {
+  const hue = useEventHue()(eventTypeId);
   return (
-    <LeadTile size="lead" testID="event-lead-tile">
-      <NavGlyph
-        paths={NAV_GLYPHS.events}
-        color={tokens.color.text.mutedForeground}
-        size={LEAD_TILE_GLYPH}
-      />
+    <LeadTile size="lead" hue={hue} testID="event-lead-tile">
+      <NavGlyph paths={NAV_GLYPHS.events} color={hue} size={LEAD_TILE_GLYPH} />
     </LeadTile>
   );
 }
@@ -231,6 +257,11 @@ export function createEventRowStyles(tokens: SignetTokens) {
     meta: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
+    },
+    // The pill sizes to its words, not the text column.
+    nowPill: {
+      alignSelf: "flex-start",
+      marginTop: tokens.spacing.xs,
     },
     openNow: {
       ...typeRole({

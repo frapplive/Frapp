@@ -5,8 +5,8 @@ import type { MemberProfile } from '../../../member.service';
 import { nameInLine } from '../../ask-lines';
 
 /**
- * What a people tool says about one member (#4901): their roles, the groups
- * they are in, their class and their year. A profile also carries an email,
+ * What a people tool says about one member (#4901): their roles, their
+ * pledge class and their class year. A profile also carries an email,
  * a phone number, a city and an employer; none of those is read here, so
  * none can reach a model (`spec/behavior/ai.md` § Live structured data).
  */
@@ -47,7 +47,6 @@ export function rolesHeld(
 }
 
 const GROUP_KIND_WORDS: Record<ChapterGroupView['kind'], string> = {
-  manual: 'group',
   pledge_class: 'class',
   class_year: 'class year',
   // Never shown: `askableGroups` keeps majors away from the model.

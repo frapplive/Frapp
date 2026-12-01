@@ -31,7 +31,7 @@ describe("followerOptions", () => {
       ["", null, TASK_FOLLOWER_COPY.justYou],
       ["Tiers", "tier:t-exec", "Exec board · 4"],
       ["Roles", "role:pres", "President · 1"],
-      ["Groups", "group:g-phil", "Philanthropy · 6"],
+      ["Pledge classes", "group:g-phil", "Philanthropy · 6"],
       ["", "group:g-formal", "Formal planning · 3"],
     ]);
   });
@@ -49,7 +49,7 @@ describe("followerOptions", () => {
     const headings = followerOptions(choices.slice(2), null)
       .map((option) => option.heading)
       .filter(Boolean);
-    expect(headings).toEqual(["Groups"]);
+    expect(headings).toEqual(["Pledge classes"]);
   });
 });
 

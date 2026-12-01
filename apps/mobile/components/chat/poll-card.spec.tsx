@@ -546,7 +546,9 @@ describe("PollCard with more than one choice (#3793)", () => {
   it("leaves a single-choice card as it was: no hint, one pick replacing another", () => {
     const onVote = vi.fn();
     const tree = renderPoll(
-      poll({ actions: [vote("a-1", VIEWER, "yes"), vote("a-2", OTHER, "yes")] }),
+      poll({
+        actions: [vote("a-1", VIEWER, "yes"), vote("a-2", OTHER, "yes")],
+      }),
       onVote,
     );
     const flat = JSON.stringify(tree.toJSON());

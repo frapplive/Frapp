@@ -30,13 +30,14 @@ import {
   useUpdateCategory,
 } from "@repo/hooks";
 import {
-  describeChannelAccess,
+  channelAccessRowLine,
   isEmptyChannelAccessChoice,
   matchesCategoryAccess,
   type ChannelAccessOption,
 } from "@repo/hooks/channel-access";
 import {
   canAll,
+  canCreateChannel,
   CHANNEL_SETTINGS_COPY,
   CHAPTER_PROFILE_PERMISSIONS,
   CHAT_BACKGROUND_LABELS,
@@ -105,26 +106,25 @@ function categoryAccessSummary(
   category: AdminCategory,
   options: readonly ChannelAccessOption[],
 ): string {
-  const see = category.who_can_see ?? null;
-  const post = category.who_can_post ?? null;
-  if (see === null && post === null) return "Everyone can see and post";
-  const seen =
-    see === null ? "everyone" : describeChannelAccess(see, "see", options);
-  const posters =
-    post === null
-      ? "everyone who can see it"
-      : describeChannelAccess(post, "post", options);
-  return `Seen by ${seen}. Posts: ${posters}`;
+  return channelAccessRowLine(
+    category.who_can_see ?? null,
+    category.who_can_post ?? null,
+    options,
+  );
 }
 
-/** Who can see a channel, as its row in the tree says it. */
-function channelSeenBy(
+/** Who can see and post in a channel, as its row in the tree says it. */
+function channelAccessSummary(
   channel: AdminChannel,
   options: readonly ChannelAccessOption[],
 ): string {
   if (channel.type === "PRIVATE") return CHANNEL_SETTINGS_COPY.privateSee;
   if (!takesAccessLists(channel)) return "";
-  return describeChannelAccess(channel.who_can_see ?? null, "see", options);
+  return channelAccessRowLine(
+    channel.who_can_see ?? null,
+    channel.who_can_post ?? null,
+    options,
+  );
 }
 
 /**
@@ -287,6 +287,9 @@ function ChannelsGroup() {
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
   const accessOptionsQuery = useChannelAccessOptions();
+  // The group shows for `channels:manage`; New channel also takes
+  // `channels:create`, or its form would fail on save (#5849).
+  const canCreate = canCreateChannel(usePermissionList());
   const createCategory = useCreateCategory();
   const updateCategory = useUpdateCategory();
   const deleteCategory = useDeleteCategory();
@@ -475,13 +478,15 @@ function ChannelsGroup() {
   const heading = (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <SectionLabel id="ca-channels-label">Channels</SectionLabel>
-      <CreateChannelSheet
-        open={createDialogOpen}
-        onOpenChange={setCreateDialogOpen}
-        docked
-        backLabel="Back to Chat"
-        trigger={<NewButton thing="channel" />}
-      />
+      {canCreate ? (
+        <CreateChannelSheet
+          open={createDialogOpen}
+          onOpenChange={setCreateDialogOpen}
+          docked
+          backLabel="Back to Chat"
+          trigger={<NewButton thing="channel" />}
+        />
+      ) : null}
     </div>
   );
 
@@ -817,7 +822,7 @@ function ChannelGroup({
                 {channel.name}
               </span>
               <span className="max-w-[45%] truncate text-muted-foreground">
-                {channelSeenBy(channel, options)}
+                {channelAccessSummary(channel, options)}
               </span>
               <ChevronRight
                 aria-hidden="true"

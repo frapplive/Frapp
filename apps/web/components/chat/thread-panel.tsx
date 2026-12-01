@@ -93,6 +93,11 @@ export interface ThreadRowWrites {
   ) => Promise<void>;
   /** Settles once the member has answered the confirm and the write is done. */
   delete: (messageId: string, threadRootId: string | null) => Promise<void>;
+  /** The sender's Remove preview (#4806); toasts and rejects on failure. */
+  removePreview: (
+    messageId: string,
+    threadRootId: string | null,
+  ) => Promise<void>;
   closePoll: (messageId: string, threadRootId: string | null) => Promise<void>;
   closeCard: (
     messageId: string,
@@ -123,6 +128,7 @@ export interface ThreadPanelProps extends Pick<
   | "onReport"
   | "onBlock"
   | "onTimeOut"
+  | "mute"
   | "onForward"
   | "onOpenProfile"
   | "isMember"
@@ -260,6 +266,7 @@ export function ThreadPanel({
   onReport,
   onBlock,
   onTimeOut,
+  mute,
   onForward,
   onOpenProfile,
   isMember,
@@ -501,6 +508,15 @@ export function ThreadPanel({
     },
     [writes, targetOf, settle],
   );
+  const onRemoveLinkPreview = useCallback(
+    (message: ChatMessage) => {
+      // The action toasts a refusal itself.
+      void writes
+        .removePreview(message.id, targetOf(message.id))
+        .catch(() => {});
+    },
+    [writes, targetOf],
+  );
   const onClosePoll = useCallback(
     (messageId: string) => {
       void settle(messageId, writes.closePoll(messageId, targetOf(messageId)));
@@ -570,6 +586,7 @@ export function ThreadPanel({
               <MessageItem
                 // Its own chip would repeat the divider below it.
                 message={{ ...root, thread: null }}
+                noHint
                 viewerId={viewerId}
                 blockState={blockState}
                 showHeader
@@ -586,6 +603,7 @@ export function ThreadPanel({
                 onAct={onAct}
                 onEdit={canPost ? editRow : undefined}
                 onDelete={onDelete}
+                onRemoveLinkPreview={onRemoveLinkPreview}
                 onClosePoll={onClosePoll}
                 onCloseCard={onCloseCard}
                 isBookmarked={bookmarkedMessageIds?.has(root.id)}
@@ -595,6 +613,7 @@ export function ThreadPanel({
                 onReport={onReport}
                 onBlock={onBlock}
                 onTimeOut={onTimeOut}
+                mute={mute}
                 onForward={onForward}
                 onOpenProfile={onOpenProfile}
                 isMember={isMember}
@@ -726,6 +745,7 @@ export function ThreadPanel({
           // The parent heads the list from the first frame, whatever is
           // left to page in above the loaded replies.
           header={rootStart}
+          headerCreatedAt={root?.created_at ?? null}
           tapRevealed={rootReveal}
           onReact={onReact}
           onUnreact={onUnreact}
@@ -734,6 +754,7 @@ export function ThreadPanel({
           onAct={onAct}
           onEdit={canReply ? editRow : undefined}
           onDelete={onDelete}
+          onRemoveLinkPreview={onRemoveLinkPreview}
           onClosePoll={onClosePoll}
           onCloseCard={onCloseCard}
           bookmarkedMessageIds={bookmarkedMessageIds}
@@ -743,6 +764,7 @@ export function ThreadPanel({
           onReport={onReport}
           onBlock={onBlock}
           onTimeOut={onTimeOut}
+          mute={mute}
           onForward={onForward}
           onOpenProfile={onOpenProfile}
           isMember={isMember}

@@ -1,4 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ChannelAccessService } from './channel-access.service';
+import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import {
   NotFoundException,
   ForbiddenException,
@@ -43,6 +45,8 @@ import {
 } from '#test/helpers/entity-fixtures';
 
 describe('MemberService', () => {
+  let muteRows: { listForMember: jest.Mock };
+  let channelReads: { canRead: jest.Mock };
   let service: MemberService;
   let mockRepo: jest.Mocked<IMemberRepository>;
   let mockUserRepo: jest.Mocked<IUserRepository>;
@@ -107,6 +111,7 @@ describe('MemberService', () => {
 
     mockRoleRepo = {
       findById: jest.fn(),
+      reorder: jest.fn(),
       findByChapter: jest.fn(),
       findByIds: jest.fn(),
       findByChapterAndName: jest.fn(),
@@ -160,6 +165,8 @@ describe('MemberService', () => {
     };
     mockChannelCache = { invalidate: jest.fn() };
 
+    muteRows = { listForMember: jest.fn().mockResolvedValue([]) };
+    channelReads = { canRead: jest.fn().mockResolvedValue(true) };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MemberService,
@@ -176,6 +183,11 @@ describe('MemberService', () => {
         { provide: STORAGE_PROVIDER, useValue: mockStorageProvider },
         { provide: CHAT_CHANNEL_REPOSITORY, useValue: mockChannelRepo },
         { provide: ChannelCacheService, useValue: mockChannelCache },
+        // The profile's `chat_mutes` (#6334): none unless a test says so.
+        { provide: CHAT_MUTE_REPOSITORY, useValue: muteRows },
+        // Which muted channels the viewer reads (#6334): all of them unless a
+        // test says so.
+        { provide: ChannelAccessService, useValue: channelReads },
       ],
     }).compile();
 
@@ -1844,6 +1856,89 @@ describe('MemberService', () => {
         ['*'],
       );
       expect(profile.viewer_can_timeout).toBe(false);
+    });
+
+    // Chat mutes (#6334): their own permission, the timeout's rank rule.
+    it('answers viewer_can_mute from members:mute alone, with the mutes', async () => {
+      muteRows.listForMember.mockResolvedValue([
+        {
+          id: 'mute-1',
+          channel_id: 'ch-general',
+          member_id: TIERED_MEMBER.brother,
+          chapter_id: CHAPTER_ID,
+          reason: 'spamming',
+          muted_by: USER.vicePresident,
+          created_at: '2026-11-30T00:00:00.000Z',
+        },
+      ]);
+      const profile = await profileAs(
+        TIERED_MEMBER.brother,
+        USER.vicePresident,
+        ['members:view', 'members:mute'],
+      );
+      expect(profile).toMatchObject({
+        viewer_can_mute: true,
+        viewer_can_timeout: false,
+        chat_mutes: [{ channel_id: 'ch-general', reason: 'spamming' }],
+      });
+    });
+
+    it('hides mutes from a viewer who can neither mute nor is them', async () => {
+      const profile = await profileAs(TIERED_MEMBER.brother, USER.riskChair, [
+        'members:view',
+      ]);
+      expect(profile).toMatchObject({ viewer_can_mute: false, chat_mutes: [] });
+      expect(muteRows.listForMember).not.toHaveBeenCalled();
+    });
+
+    it('leaves out a mute in a channel the viewer can’t read', async () => {
+      muteRows.listForMember.mockResolvedValue([
+        {
+          id: 'mute-1',
+          channel_id: 'ch-exec',
+          member_id: TIERED_MEMBER.brother,
+          chapter_id: CHAPTER_ID,
+          reason: 'x',
+          muted_by: USER.vicePresident,
+          created_at: '2026-11-30T00:00:00.000Z',
+        },
+      ]);
+      channelReads.canRead.mockResolvedValue(false);
+      const profile = await profileAs(
+        TIERED_MEMBER.brother,
+        USER.vicePresident,
+        ['members:view', 'members:mute'],
+      );
+      expect(profile.chat_mutes).toEqual([]);
+    });
+
+    it('serves no mutes to a mute holder who can’t mute this member', async () => {
+      muteRows.listForMember.mockResolvedValue([
+        {
+          id: 'mute-1',
+          channel_id: 'ch-general',
+          member_id: TIERED_MEMBER.vicePresident,
+          chapter_id: CHAPTER_ID,
+          reason: 'x',
+          muted_by: USER.president,
+          created_at: '2026-11-30T00:00:00.000Z',
+        },
+      ]);
+      const profile = await profileAs(
+        TIERED_MEMBER.vicePresident,
+        USER.riskChair,
+        ['members:view', 'members:mute'],
+      );
+      expect(profile.chat_mutes).toEqual([]);
+    });
+
+    it('is false for a mute holder on someone at their rank', async () => {
+      const profile = await profileAs(
+        TIERED_MEMBER.vicePresident,
+        USER.riskChair,
+        ['members:view', 'members:mute'],
+      );
+      expect(profile.viewer_can_mute).toBe(false);
     });
   });
 

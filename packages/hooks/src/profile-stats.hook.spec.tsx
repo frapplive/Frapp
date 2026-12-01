@@ -65,7 +65,7 @@ describe("useMyProfileStats (#4137)", () => {
     }
     expect(result.current).toEqual({
       points: 1240,
-      serviceHours: "1.5",
+      serviceHours: "1h 30m",
       serviceMinutes: 90,
       hasChapter: true,
       visible: true,
@@ -106,7 +106,7 @@ describe("useMyProfileStats (#4137)", () => {
     expect(result.current.pointsFailed).toBe(true);
     expect(result.current.points).toBeNull();
     expect(result.current.serviceFailed).toBe(false);
-    expect(result.current.serviceHours).toBe("1");
+    expect(result.current.serviceHours).toBe("1h");
   });
 
   test("sends neither read, and hides the cards, without members:view", () => {

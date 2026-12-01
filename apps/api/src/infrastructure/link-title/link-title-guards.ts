@@ -8,21 +8,15 @@ import { signUpLinkKind } from '@repo/validation';
  */
 
 /**
- * The URL to request for a posted link or a redirect's `Location`, or null
- * when it may not be opened. Refused: anything but http(s); a user name or
- * password (`https://calendly.com:1@evil.example/` opens `evil.example`); a
- * port other than the scheme's own; an IP literal; and any host and path off
- * the sign-up list. An `http` link is upgraded to `https` on the same host,
- * so nothing is ever sent in the clear.
- *
- * The sign-up list is `signUpLinkKind` in `@repo/validation`, the TypeScript
- * copy of the database's `activity_action_links`, held to it by
- * `sign-up-link-fixtures.json` (#4215). The database list decides what is
- * gathered; this decides what may be opened, so a redirect is held to it too.
- * The matcher does its own host normalising (lowercase, one leading `www.`
- * dropped, as the database does), so it gets the hostname as it is.
+ * The URL to request for any posted link or a redirect's `Location`, or null
+ * when it may not be opened (#4806). Refused: anything but http(s); a user
+ * name or password (`https://calendly.com:1@evil.example/` opens
+ * `evil.example`); a port other than the scheme's own; and an IP literal. An
+ * `http` link is upgraded to `https` on the same host, so nothing is ever
+ * sent in the clear. What the host resolves to is checked in the connection
+ * itself (`guardedLookup`), never here.
  */
-export function fetchableUrl(raw: string, base?: URL): URL | null {
+export function publicUrl(raw: string, base?: URL): URL | null {
   let url: URL;
   try {
     url = base ? new URL(raw, base) : new URL(raw);
@@ -40,8 +34,30 @@ export function fetchableUrl(raw: string, base?: URL): URL | null {
   const hostname = url.hostname.toLowerCase();
   // An IPv6 literal keeps its brackets in `hostname`.
   if (isIP(hostname) !== 0 || hostname.startsWith('[')) return null;
-  if (signUpLinkKind(hostname, url.pathname) === null) return null;
+  // A bare name (`localhost`, an intranet host) is no public site.
+  if (!hostname.includes('.')) return null;
   url.hash = '';
+  return url;
+}
+
+/**
+ * The URL to request for a sign-up link or a redirect's `Location` on the
+ * title read (#4187), or null when it may not be opened: everything
+ * {@link publicUrl} refuses, and any host and path off the sign-up list.
+ *
+ * The sign-up list is `signUpLinkKind` in `@repo/validation`, the TypeScript
+ * copy of the database's `activity_action_links`, held to it by
+ * `sign-up-link-fixtures.json` (#4215). The database list decides what is
+ * gathered; this decides what may be opened, so a redirect is held to it too.
+ * The matcher does its own host normalising (lowercase, one leading `www.`
+ * dropped, as the database does), so it gets the hostname as it is.
+ */
+export function fetchableUrl(raw: string, base?: URL): URL | null {
+  const url = publicUrl(raw, base);
+  if (!url) return null;
+  if (signUpLinkKind(url.hostname.toLowerCase(), url.pathname) === null) {
+    return null;
+  }
   return url;
 }
 

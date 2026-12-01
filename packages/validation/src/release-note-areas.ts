@@ -30,6 +30,7 @@ export type ReleaseNoteArea =
   | "events"
   | "invite"
   | "meetings"
+  | "photos"
   | "points"
   | "polls"
   | "recruitment"
@@ -69,6 +70,9 @@ export const RELEASE_NOTE_AREAS: readonly AreaRule[] = Object.freeze([
     words: /\b(events?|calendar|check-in|check in|rsvps?|attendance)\b/i,
   },
   { area: "polls", label: "Polls", words: /\bpolls?\b/i },
+  // Photos (#6263). Its own words only, never a bare "photo": chat's, a
+  // task's and a profile's photos belong to those areas.
+  { area: "photos", label: "Photos", words: /\b(albums?|photos page)\b/i },
   {
     area: "chat",
     label: "Chat",

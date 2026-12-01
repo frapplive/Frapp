@@ -8,6 +8,8 @@ import {
 } from "react";
 import { CHAT_TIMEOUT_COPY } from "@repo/chat-core/chat-timeout";
 import type { TimeoutSheetTarget } from "./timeout-member-sheet";
+import { CHAT_MUTE_COPY } from "@repo/chat-core/chat-mute";
+import type { MuteSheetTarget } from "./mute-member-sheet";
 import {
   AccessibilityInfo,
   Alert,
@@ -41,6 +43,7 @@ import {
   useSheetVisit,
   SHEET_STACK_BEHAVIOR,
   type GuardedSheetHandle,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import * as Clipboard from "expo-clipboard";
 import { useChapterBranding } from "@/lib/chapter-branding";
@@ -237,6 +240,8 @@ export interface MessageActionsTarget {
    */
   forward?: ForwardTarget;
   canEdit: boolean;
+  /** The sender's Remove preview on a message showing a link card (#4806). */
+  canRemovePreview?: boolean;
   /**
    * Someone else's message in a channel the viewer can post in: Mention puts
    * `@Name` in the draft.
@@ -252,6 +257,12 @@ export interface MessageActionsTarget {
    * and this is a channel (`canTimeOutSender`). Absent draws no row.
    */
   timeOut?: TimeoutSheetTarget | null;
+  /**
+   * Mute… (#6334): the sender and this channel, where the viewer holds
+   * `members:mute` (`canMuteSender`); the sheet then picks this channel or
+   * all. Absent draws no row.
+   */
+  mute?: MuteSheetTarget | null;
   /** Resolved display name, or `null` when the roster cannot name them. */
   senderName: string | null;
   /**
@@ -355,12 +366,16 @@ export interface MessageActionsSheetProps {
   onStartThread?: (messageId: string) => void;
   /** Start editing this message in the composer. */
   onEdit?: (messageId: string) => void;
+  /** Remove this message's link preview card, for everyone (#4806). */
+  onRemovePreview?: (messageId: string) => void;
   /** Confirm, then delete, this message. */
   onDelete?: (messageId: string) => void;
   /** Put `@Sender` in the composer's draft. */
   onMention?: (messageId: string) => void;
   /** Opens the timeout sheet on the sender (#6006). */
   onTimeOut?: (target: TimeoutSheetTarget) => void;
+  /** Opens the mute sheet on the sender in this channel (#6334). */
+  onMute?: (target: MuteSheetTarget) => void;
   /** Mark the channel unread from this message on (#3723). */
   onMarkUnread?: (messageId: string) => void;
   /**
@@ -397,9 +412,11 @@ export const MessageActionsSheet = forwardRef<
     onReply,
     onStartThread,
     onEdit,
+    onRemovePreview,
     onDelete,
     onMention,
     onTimeOut,
+    onMute,
     onMarkUnread,
     onReact,
     onUnreact,
@@ -416,6 +433,7 @@ export const MessageActionsSheet = forwardRef<
   const danger = tokens.color.semantic.destructive;
   const dangerText = tokens.color.semantic.destructiveText;
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const { height: windowHeight } = useWindowDimensions();
   const menuSnapPoints = [height ?? messageMenuHeight(windowHeight, null)];
   const menuRef = useRef<BottomSheetModal>(null);
@@ -722,6 +740,7 @@ export const MessageActionsSheet = forwardRef<
       <BottomSheetModal
         ref={menuRef}
         stackBehavior={SHEET_STACK_BEHAVIOR}
+        topInset={sheetTopInset}
         // The keyboard's height and no taller (#5479): one detent, no
         // over-drag, and the rows scroll in the sheet-aware scroll view, its
         // direct child (`spec/ui/mobile/patterns.md` § Bottom sheets).
@@ -801,7 +820,8 @@ export const MessageActionsSheet = forwardRef<
           {target?.canReply ||
           (target?.canStartThread && onStartThread) ||
           (target?.forward && nameFor) ||
-          target?.canEdit ? (
+          target?.canEdit ||
+          (target?.canRemovePreview && onRemovePreview) ? (
             <ListSection>
               {target.canReply ? (
                 <ListRow
@@ -825,6 +845,13 @@ export const MessageActionsSheet = forwardRef<
                   label="Edit message"
                   action
                   onPress={() => handOff(onEdit)}
+                />
+              ) : null}
+              {target.canRemovePreview && onRemovePreview ? (
+                <ListRow
+                  label="Remove preview"
+                  action
+                  onPress={() => handOff(onRemovePreview)}
                 />
               ) : null}
             </ListSection>
@@ -949,7 +976,8 @@ export const MessageActionsSheet = forwardRef<
           ) : null}
           {target?.canReport ||
           target?.canDelete ||
-          (target?.timeOut && onTimeOut) ? (
+          (target?.timeOut && onTimeOut) ||
+          (target?.mute && onMute) ? (
             <ListSection>
               {target.timeOut && onTimeOut ? (
                 <ListRow
@@ -959,6 +987,17 @@ export const MessageActionsSheet = forwardRef<
                     const timeOut = target.timeOut;
                     menuRef.current?.dismiss();
                     if (timeOut) onTimeOut(timeOut);
+                  }}
+                />
+              ) : null}
+              {target.mute && onMute ? (
+                <ListRow
+                  label={CHAT_MUTE_COPY.menu}
+                  action
+                  onPress={() => {
+                    const mute = target.mute;
+                    menuRef.current?.dismiss();
+                    if (mute) onMute(mute);
                   }}
                 />
               ) : null}
@@ -986,6 +1025,7 @@ export const MessageActionsSheet = forwardRef<
       <BottomSheetModal
         ref={reportRef}
         stackBehavior="replace"
+        topInset={sheetTopInset}
         enableDynamicSizing={false}
         snapPoints={REPORT_SNAP_POINTS}
         keyboardBehavior="interactive"

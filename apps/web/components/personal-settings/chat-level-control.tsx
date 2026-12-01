@@ -22,18 +22,20 @@ const PICKER_ID = "chat-level-legend";
 
 /**
  * Settings → Notifications → Chat messages, on web (#4124, the web half of
- * #3840): the member's chapter-wide chat level, "All messages" or "Mentions
- * and DMs only". Slack's "Mentions & DMs only" and Discord's server-wide "Only
- * @mentions" are the same choice. The phone's is the Notifications page's row
- * and its `ChatLevelSheet`; the words for both come from `@repo/validation`.
+ * #3840): the member's chapter-wide chat level, "Every message" (#6372),
+ * "Each channel's default" or "Mentions and DMs only". Slack's "All new
+ * messages" / "Mentions & DMs only" and Discord's server-wide "All Messages" /
+ * "Only @mentions" are the same choice. The phone's is the Notifications
+ * page's row and its `ChatLevelSheet`; the words for both come from
+ * `@repo/validation`.
  *
- * Two options, no Off: the owner dropped the switch that silenced all of chat
+ * No Off: the owner dropped the switch that silenced all of chat
  * on 2026-11-06, and Shawn kept that on 2026-11-11.
  *
  * A Settings row whose value opens the picker (rulebook § 9; #6032 replaced
  * the two bordered radio cards), each option keeping its description inside
  * the menu. A pick saves at once. Nothing is shown as picked until the level
- * is read: "All messages" as a stand-in would state a level the server may
+ * is read: "Each channel's default" as a stand-in would state a level the server may
  * not hold.
  */
 export function ChatLevelRow({

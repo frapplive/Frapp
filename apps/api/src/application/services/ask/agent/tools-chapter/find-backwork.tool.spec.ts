@@ -184,15 +184,16 @@ describe('find_backwork', () => {
     expect(result.note).not.toContain('No backwork file');
   });
 
-  it('says "at least" when the library list filled its row cap', async () => {
-    const many = Array.from({ length: 1000 }, (_, i) =>
+  it("counts the whole library list exactly, past PostgREST's row cap", async () => {
+    // The repository pages the list, so 1001 rows are all of them.
+    const many = Array.from({ length: 1001 }, (_, i) =>
       resource({ id: `bw-${i}` }),
     );
     const { tool } = build([], many);
     const result = await tool.run(tool.input.parse({}), context);
-    expect(result.sources.find((s) => !s.target)!.text).toContain(
-      'At least 1000 backwork files match.',
-    );
+    const text = result.sources.find((s) => !s.target)!.text;
+    expect(text).toContain('1001 backwork files match.');
+    expect(text).not.toContain('At least');
   });
 
   it('counts a department with the library list, not the capped search', async () => {

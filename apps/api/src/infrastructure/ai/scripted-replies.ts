@@ -7,6 +7,7 @@ import {
   scriptedAskPlan,
 } from './scripted-ask';
 import { scriptedChatCatchUp } from './scripted-chat-catch-up';
+import { scriptedChatHint } from './scripted-chat-hint';
 import type { ScriptedReplies } from './scripted-language-model';
 import { scriptedMemberNudge } from './scripted-member-nudge';
 import { scriptedTaskExtensionReason } from './scripted-task-extension-reason';
@@ -36,6 +37,7 @@ export const SCRIPTED_REPLIES: ScriptedReplies = {
   'ask.answer': scriptedAskAnswer,
   'ask.dictation': scriptedAskDictation,
   'chat.catch-up': scriptedChatCatchUp,
+  'chat.hint': scriptedChatHint,
   'minutes.draft': scriptedMinutesDraft,
   'minutes.notes': scriptedMinutesNotes,
   'nudges.write': scriptedMemberNudge,
