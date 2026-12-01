@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   AiSuggestion,
+  AiSuggestionChange,
   AiSuggestionDecision,
   AiSuggestionPayload,
 } from '#domain/entities/ai-suggestion.entity';
@@ -26,6 +27,10 @@ import {
 import { aiStoredTextKeyRing } from '../../config/ai-stored-text-config';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { AiConsentService } from './ai/ai-consent.service';
+import {
+  ASK_EDITS_ROWS_MAX,
+  ASK_EDITS_WINDOW_DAYS,
+} from './ask/agent/ask-edits-lessons';
 import type {
   AiSuggestionGuess,
   AiSuggestionKindHandler,
@@ -240,6 +245,73 @@ export class AiSuggestionChangeLogService {
         error,
       });
     }
+  }
+
+  /**
+   * What a later Ask card in this chapter learns from (2026-12-01): the
+   * chapter's recent rows for Ask's cards, and the words of those the asker
+   * decided on cards made for them, opened. Never anyone else's words.
+   * Empty when the record can't be read: the answer goes on without it.
+   */
+  async recentForAsk(
+    chapterId: string,
+    userId: string,
+    now: Date,
+  ): Promise<{
+    rows: AiSuggestionChange[];
+    opened: Map<string, AiSuggestionChangeWords>;
+  }> {
+    const opened = new Map<string, AiSuggestionChangeWords>();
+    let rows: AiSuggestionChange[];
+    try {
+      rows = await this.repo.listRecentChanges({
+        chapterId,
+        sourceType: 'request',
+        since: new Date(
+          now.getTime() - ASK_EDITS_WINDOW_DAYS * DAY_MS,
+        ).toISOString(),
+        limit: ASK_EDITS_ROWS_MAX,
+      });
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'ai-suggestion-change-recent',
+        message:
+          'recent AI suggestion changes not read; Ask goes on without them',
+        error,
+      });
+      return { rows: [], opened };
+    }
+    const ring = this.keyRing();
+    if (!ring) return { rows, opened };
+    for (const row of rows) {
+      if (
+        !row.words_sealed ||
+        row.decided_by !== userId ||
+        row.requested_for !== userId
+      ) {
+        continue;
+      }
+      try {
+        const words = JSON.parse(
+          openAiText(
+            ring,
+            row.words_sealed,
+            aiSuggestionChangeContext(row.suggestion_id),
+          ),
+        ) as AiSuggestionChangeWords;
+        if (words && typeof words === 'object' && words.proposed) {
+          opened.set(row.suggestion_id, {
+            request: typeof words.request === 'string' ? words.request : null,
+            proposed: words.proposed ?? {},
+            saved: words.saved ?? {},
+          });
+        }
+      } catch {
+        // Sealed with a key since dropped: the counts still stand.
+      }
+    }
+    return { rows, opened };
   }
 
   /** Deletes change log rows past their 90 days. Returns how many. */

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   ASK_PROPOSALS_MAX,
   ASK_STREAM_VERSION,
@@ -75,6 +75,12 @@ import {
   askAgentSystem,
 } from './agent/ask-agent-prompt';
 import { AskDiagnosticsService } from './ask-diagnostics.service';
+import { AiSuggestionChangeLogService } from '../ai-suggestion-change-log.service';
+import {
+  ASK_EDITS_SOURCE_ID,
+  ASK_EDITS_SOURCE_TITLE,
+  askEditsSource,
+} from './agent/ask-edits-lessons';
 import { AskFromService, type AskFromPart } from './agent/ask-from.service';
 import { ownWords } from './agent/own-words';
 import { AskTraceService } from './observe/ask-trace.service';
@@ -116,6 +122,13 @@ const ASKER_REF: AskGivenRef = {
   type: 'tool',
   name: ASKER_SOURCE_ID,
   reach: 'chapter',
+};
+
+/** Where the recent-card changes came from: for the asker alone. */
+const EDITS_REF: AskGivenRef = {
+  type: 'tool',
+  name: ASK_EDITS_SOURCE_ID,
+  reach: 'asker',
 };
 
 /** The role a chapter's alumni hold (`RbacService.getAlumniRoleId`). */
@@ -356,9 +369,11 @@ function agentSourceTitle(source: AgentSource, timeZone: string): string {
         ]
           .filter(Boolean)
           .join(', ');
-  // Only the server's own blocks say who is asking or where from.
+  // Only the server's own blocks say who is asking, where from, or how
+  // members changed recent cards.
   return looksLikeAskerSourceTitle(title) ||
-    titleStartsLike(title, ASK_FROM_SOURCE_TITLE)
+    titleStartsLike(title, ASK_FROM_SOURCE_TITLE) ||
+    titleStartsLike(title, ASK_EDITS_SOURCE_TITLE)
     ? `Chapter source: ${title}`
     : title;
 }
@@ -529,6 +544,8 @@ export class AskService {
     private readonly from: AskFromService,
     @Inject(AGENT_PROPOSE_TOOLS)
     private readonly proposeTools: readonly AgentProposeTool[],
+    @Optional()
+    private readonly edits?: AiSuggestionChangeLogService,
   ) {}
 
   /**
@@ -766,12 +783,18 @@ export class AskService {
       question: input.question,
       readChat: () => readChat,
     };
-    // What the member had open, each looked up as them (`AskFromService`).
-    const openAt = await this.from.read(input.from, toolContext);
+    // What the member had open, each looked up as them (`AskFromService`),
+    // and, when they may get cards, how members changed this chapter's
+    // recent ones (2026-12-01, `ask-edits-lessons.ts`).
+    const [openAt, edits] = await Promise.all([
+      this.from.read(input.from, toolContext),
+      proposable.length > 0 ? this.editsSource(input, now) : null,
+    ]);
     if (input.signal?.aborted) return;
     const context = [
       ...(asker ? [asker] : []),
       ...openAt.map(({ source }) => source),
+      ...(edits ? [edits] : []),
     ];
     const titleOf = (source: AgentSource) =>
       agentSourceTitle(source, input.timeZone);
@@ -813,6 +836,7 @@ export class AskService {
           asker: asker !== null,
           from: openAt.length > 0,
           cards: proposable.length > 0,
+          edits: edits !== null,
         },
         input.effort === 'more',
       ),
@@ -1086,6 +1110,33 @@ export class AskService {
    * about them reaches a model (`ai.md` § Live structured data). A read that
    * fails means an answer that does not know the asker, not no answer.
    */
+  /**
+   * How members changed this chapter's recent Ask cards, and the asker's own
+   * changes in their words, or null when there is none to give. Never
+   * throws: the answer goes on without it.
+   */
+  private async editsSource(
+    input: AskInput,
+    now: Date,
+  ): Promise<LanguageModelSource | null> {
+    if (!this.edits) return null;
+    try {
+      const { rows, opened } = await this.edits.recentForAsk(
+        input.chapterId,
+        input.userId,
+        now,
+      );
+      return askEditsSource(rows, opened);
+    } catch (error) {
+      this.logger.warn(
+        `Ask: recent card changes could not be read (${
+          error instanceof Error ? error.name : 'unknown'
+        }); answering without them`,
+      );
+      return null;
+    }
+  }
+
   private async asker(
     input: AskInput,
     held: ReadonlySet<string>,
@@ -1364,9 +1415,17 @@ export class AskService {
               };
             }
             const open = openAt.find((part) => part.source.id === id);
-            return open
-              ? { title, text, ref: open.ref, label: open.label }
-              : { title, text, ref: ASKER_REF, label: 'Your name and roles' };
+            if (open) return { title, text, ref: open.ref, label: open.label };
+            // The asker's own words and the chapter's counts: theirs alone.
+            if (id === ASK_EDITS_SOURCE_ID) {
+              return { title, text, ref: EDITS_REF, label: title };
+            }
+            return {
+              title,
+              text,
+              ref: ASKER_REF,
+              label: 'Your name and roles',
+            };
           }),
           tools: [...run.tools],
           model: entry.model,

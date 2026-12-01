@@ -213,6 +213,18 @@ export interface IAiSuggestionRepository {
   deleteExpiredChanges(now: string): Promise<number>;
 
   /**
+   * One chapter's change log rows of one source type decided since `since`,
+   * newest first, at most `limit`: what a later suggestion in that chapter
+   * learns from (2026-12-01, `spec/behavior/ai.md` § Stored AI text).
+   */
+  listRecentChanges(query: {
+    chapterId: string;
+    sourceType: string;
+    since: string;
+    limit: number;
+  }): Promise<AiSuggestionChange[]>;
+
+  /**
    * Takes a person's words out of every suggestion that quotes them, in every
    * chapter: they said No on the AI sheet, which covers every chapter they
    * are in (#4308). The suggestion stays and shows its source without the

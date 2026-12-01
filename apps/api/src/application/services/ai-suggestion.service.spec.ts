@@ -303,6 +303,25 @@ class FakeRepo implements IAiSuggestionRepository {
     return before - this.changes.length;
   });
 
+  listRecentChanges = jest.fn(
+    async (query: {
+      chapterId: string;
+      sourceType: string;
+      since: string;
+      limit: number;
+    }) =>
+      this.changes
+        .filter(
+          (c) =>
+            c.chapter_id === query.chapterId &&
+            c.source_type === query.sourceType &&
+            (c.decided_at ?? '') >= query.since,
+        )
+        .sort((a, b) => (b.decided_at ?? '').localeCompare(a.decided_at ?? ''))
+        .slice(0, query.limit)
+        .map((c) => ({ ...c, decided_at: c.decided_at ?? '' })),
+  );
+
   deleteExpiredChanges = jest.fn(async (now: string) => {
     const before = this.changes.length;
     this.changes = this.changes.filter((c) => c.expires_at > now);
@@ -421,6 +440,7 @@ function build(
     analytics,
     meetingAccess,
     openable,
+    changeLog,
   };
 }
 
@@ -1800,6 +1820,42 @@ describe('AiSuggestionService change log (Paul, 2026-11-22)', () => {
       null,
       'to_agenda',
     ]);
+  });
+
+  it("opens for Ask only the asker's own words, from cards made for them (2026-12-01)", async () => {
+    const { service, repo, changeLog } = build({
+      changeLog: { consent: 'yes', key: true },
+    });
+    // Ask's cards: one made for and decided by the officer, one made for
+    // another member and decided by the officer.
+    const { created } = await service.proposeBatch({
+      chapterId: CHAPTER,
+      batchId: BATCH,
+      requestedFor: OFFICER,
+      request: 'a task to book the venue',
+      source: { type: 'meeting', id: MEETING, title: 'Chapter meeting' },
+      proposals: [taskProposal('Book the venue')],
+    });
+    await service.dismiss(CHAPTER, OFFICER, created[0].id, 'wrong_details');
+    // Read as one of Ask's own cards.
+    repo.changes[0].source_type = 'request';
+    repo.changes[0].decided_at = NOW.toISOString();
+    repo.changes.push({
+      ...repo.changes[0],
+      suggestion_id: '88888888-8888-4888-8888-888888888888',
+      requested_for: MEMBER,
+    });
+
+    const mine = await changeLog!.recentForAsk(CHAPTER, OFFICER, NOW);
+    expect(mine.rows).toHaveLength(2);
+    expect([...mine.opened.keys()]).toEqual([created[0].id]);
+    expect(mine.opened.get(created[0].id)).toMatchObject({
+      request: 'a task to book the venue',
+      proposed: { title: 'Book the venue' },
+    });
+
+    const theirs = await changeLog!.recentForAsk(CHAPTER, MEMBER, NOW);
+    expect(theirs.opened.size).toBe(0);
   });
 
   it('keeps the changes when the words cannot be sealed', async () => {
