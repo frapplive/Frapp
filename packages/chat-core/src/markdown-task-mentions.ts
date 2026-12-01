@@ -61,9 +61,16 @@ function taskMention(taskId: string): TaskMentionNode {
   };
 }
 
-function splitText(value: string): MdastNode[] {
+/**
+ * A text node split around its tokens. One with none is handed back as it
+ * is, `position` and all: the line layout (`markdown-flow.ts`) reads source
+ * offsets off text nodes, and a copy without them would lose a body's typed
+ * line breaks.
+ */
+function splitText(node: MdastNode & { value: string }): MdastNode[] {
+  const value = node.value;
   const spans = findTaskMentionSpans(value);
-  if (spans.length === 0) return [{ type: "text", value }];
+  if (spans.length === 0) return [node];
   const parts: MdastNode[] = [];
   let cursor = 0;
   for (const span of spans) {
@@ -105,7 +112,7 @@ export function remarkTaskMentions() {
       const next: MdastNode[] = [];
       for (const child of node.children) {
         if (child.type === "text" && typeof child.value === "string") {
-          next.push(...splitText(child.value));
+          next.push(...splitText(child as MdastNode & { value: string }));
           continue;
         }
         const linked = linkedTaskId(child);

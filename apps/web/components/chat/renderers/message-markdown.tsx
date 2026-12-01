@@ -15,10 +15,12 @@ import {
   layOutMessageBody,
   remarkDepthCap,
   remarkMentionChips,
+  remarkTaskMentions,
   skipsMarkdownParse,
   type HastNode,
 } from "@repo/chat-core/markdown";
 import { MENTION_CHIP, MENTION_CHIP_BUTTON } from "../chip";
+import { TaskMentionChip } from "../task-mention-chip";
 import { cn } from "@/lib/utils";
 
 /**
@@ -185,6 +187,9 @@ export const MessageMarkdown = memo(function MessageMarkdown({
             ]
           : [
               [remarkDepthCap, { content, flatten }],
+              // A task's address becomes its chip (#6485) before anything
+              // else reads the text, so no later pass sees it as a link.
+              remarkTaskMentions,
               remarkBreaks,
               [
                 remarkMentionChips,
@@ -251,6 +256,16 @@ export const MessageMarkdown = memo(function MessageMarkdown({
             {children}
           </MentionChip>
         ),
+        // The task chip (#6485): `remarkTaskMentions` is the only source
+        // of a `data`, carrying the task's id; it asks for the title itself.
+        data: ({ children, ...rest }) => {
+          const taskId = (rest as Record<string, unknown>)["data-task-mention"];
+          return typeof taskId === "string" && taskId ? (
+            <TaskMentionChip taskId={taskId} />
+          ) : (
+            <>{children}</>
+          );
+        },
         // The block-code wrapper's own styling lives on `code` above so the
         // inline and block cases share one visual language; `pre` would only
         // double the padding/background around it.

@@ -155,6 +155,8 @@ const TASKS = [
     completed_at: null,
     confirmed_at: null,
     created_at: "2026-08-01T00:00:00Z",
+    // Chat has reminded its assignee twice (#6485).
+    reminder_count: 2,
   },
   {
     id: "task-in-progress",
@@ -1758,6 +1760,26 @@ describe("TasksBoard editing a task (#4296)", () => {
     expect(row).toHaveAttribute("aria-current", "true");
     // The open task is the address, pushed (#6044); its close goes Back.
     expect(window.location.search).toBe("?task=task-todo");
+  });
+
+  it("says how many times chat has reminded the task (#6485)", async () => {
+    window.localStorage.setItem("frapp.tasks.layout.viewer-1", "list");
+    resetListLayoutForTests();
+    const user = userEvent.setup();
+    render(<TasksBoard part="everyone" />);
+    const rowFor = (id: string) =>
+      screen
+        .getAllByRole("listitem")
+        .find((item) => item.getAttribute("data-task-row") === id)!;
+    await user.click(
+      within(rowFor("task-todo")).getByRole("button", {
+        name: "Sweep the chapter room",
+      }),
+    );
+    const panel = await screen.findByRole("dialog", {
+      name: "Sweep the chapter room",
+    });
+    expect(within(panel).getByText("Reminded 2 times")).toBeInTheDocument();
   });
 
   it("closes the panel through the address when its task leaves the read (#6044)", async () => {
