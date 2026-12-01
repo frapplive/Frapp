@@ -37,6 +37,7 @@ import {
   EVENT_NOTES_MAX_LENGTH,
   tooLongRefusal,
   type EventAgendaItem,
+  type EventAgendaSection,
   type EventAgendaTabledFrom,
   type EventAttachment,
   type EventAttendancePicks,
@@ -134,6 +135,31 @@ export class EventAgendaItemDto implements EventAgendaItem {
   @ValidateNested()
   @Type(() => EventAgendaTabledFromDto)
   tabled_from?: EventAgendaTabledFromDto | null;
+
+  @ApiPropertyOptional({
+    description:
+      'A sub-item of the top-level item above it, one level deep (#6478). The first item of the agenda or of New business is never one. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  indented?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Marked tabled during the meeting, in place of being checked off (#6478). The meeting’s minutes list it under Tabled. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  tabled?: boolean;
+
+  @ApiPropertyOptional({
+    enum: ['agenda', 'new_business'],
+    description:
+      'The part of the agenda the item is in (#6478): its own items (absent, or `agenda`) or New business, which stays open once the meeting starts. Stored with New business last. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id.',
+  })
+  @IsOptional()
+  @IsIn(['agenda', 'new_business'])
+  section?: EventAgendaSection;
 }
 
 /**
@@ -884,7 +910,7 @@ export class UpdateEventDto {
 
   @ApiPropertyOptional({
     type: [EventAgendaItemDto],
-    description: `${AGENDA_DESCRIPTION} Once the meeting has started only check-offs (\`done\`) change: adding, removing, moving or rewording an item is a 409 \`event.agenda_locked\`.`,
+    description: `${AGENDA_DESCRIPTION} Once the meeting has started only check-offs (\`done\`) and tabling (\`tabled\`) change on the agenda's own items: adding, removing, moving, rewording or re-nesting one is a 409 \`event.agenda_locked\`. New business stays open (#6478).`,
   })
   // Not `@IsOptional()`, which lets null through: omit the list to leave
   // it, send [] to clear it.
@@ -915,6 +941,14 @@ export class UpdateEventDto {
   @IsOptional()
   @IsStrictBoolean()
   attachments_all_kinds?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "Set with `agenda` by a build that sends each item's outline (`indented`, `tabled`, `section`, #6478), so the sent values replace what is stored. Without it, each item keeps the stored outline of the item with its id, since phone builds from before the outline drop those fields.",
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  agenda_outline?: boolean;
 
   @ApiPropertyOptional({
     type: [GeofenceCoordinateDto],

@@ -57,6 +57,8 @@ const USER_SETTINGS_DEFAULTS: UserSettingsValues = {
   custom_status_expires_at: null,
   read_receipts: true,
   autoplay_gifs: true,
+  desktop_app_windows: false,
+  desktop_app_mac: false,
 };
 
 /** True when `expiresAt` is set and is not later than `now`. */
@@ -90,6 +92,8 @@ function toUserSettingsValues(
       : (row.custom_status_expires_at ?? null),
     read_receipts: row.read_receipts ?? true,
     autoplay_gifs: row.autoplay_gifs ?? true,
+    desktop_app_windows: row.desktop_app_windows ?? false,
+    desktop_app_mac: row.desktop_app_mac ?? false,
   };
 }
 
@@ -1215,6 +1219,8 @@ export class NotificationService {
         | 'custom_status_expires_at'
         | 'read_receipts'
         | 'autoplay_gifs'
+        | 'desktop_app_windows'
+        | 'desktop_app_mac'
       >
     >,
   ): Promise<UserSettingsValues> {
@@ -1242,6 +1248,12 @@ export class NotificationService {
     // The same for the read-receipts switch: NOT NULL, so null is not a clear.
     if (data.read_receipts != null) write.read_receipts = data.read_receipts;
     if (data.autoplay_gifs != null) write.autoplay_gifs = data.autoplay_gifs;
+    if (data.desktop_app_windows != null) {
+      write.desktop_app_windows = data.desktop_app_windows;
+    }
+    if (data.desktop_app_mac != null) {
+      write.desktop_app_mac = data.desktop_app_mac;
+    }
 
     // A status and its end time are one choice: picking a status replaces the
     // old end time, so switching from "DND for 1 hour" to Invisible does not

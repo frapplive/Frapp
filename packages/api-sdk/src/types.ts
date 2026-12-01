@@ -9788,6 +9788,10 @@ export interface components {
             read_receipts: boolean;
             /** @description Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped. */
             autoplay_gifs: boolean;
+            /** @description The member has run the Windows desktop app signed in. `false` until the app says so. The web "Get the desktop app" bar offers Open in place of Download when it is set. */
+            desktop_app_windows: boolean;
+            /** @description The member has run the Mac desktop app signed in. `false` until the app says so. */
+            desktop_app_mac: boolean;
         };
         UpdateUserSettingsDto: {
             /** @description Quiet hours start (HH:mm format, e.g. 22:00). Pass null or an empty string to clear. */
@@ -9822,6 +9826,10 @@ export interface components {
             read_receipts?: boolean;
             /** @description Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is. */
             autoplay_gifs?: boolean;
+            /** @description The member uses the Windows desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is. */
+            desktop_app_windows?: boolean;
+            /** @description The member uses the Mac desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is. */
+            desktop_app_mac?: boolean;
         };
         EventAttendancePicksDto: {
             /** @description Role ids and `tier:<role tier id>` entries that must attend. */
@@ -9847,6 +9855,15 @@ export interface components {
             done: boolean;
             /** @description Set on an item added from an earlier meeting’s Tabled list (#5534): the agenda shows "Tabled from {day}". Read-only: a save keeps the stored value for the same item id and ignores this field. */
             tabled_from?: components["schemas"]["EventAgendaTabledFromDto"] | null;
+            /** @description A sub-item of the top-level item above it, one level deep (#6478). The first item of the agenda or of New business is never one. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id. */
+            indented?: boolean;
+            /** @description Marked tabled during the meeting, in place of being checked off (#6478). The meeting’s minutes list it under Tabled. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id. */
+            tabled?: boolean;
+            /**
+             * @description The part of the agenda the item is in (#6478): its own items (absent, or `agenda`) or New business, which stays open once the meeting starts. Stored with New business last. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id.
+             * @enum {string}
+             */
+            section?: "agenda" | "new_business";
         };
         EventAttachmentDto: {
             /** @description The client's id for the entry. Unique within its list. */
@@ -10225,12 +10242,14 @@ export interface components {
             /** @description Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted, it is left as stored. A stored null reads as true unless `required_role_ids` is non-empty, the older "only these roles" meaning. */
             others_invited?: boolean;
             notes?: string;
-            /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. Once the meeting has started only check-offs (`done`) change: adding, removing, moving or rewording an item is a 409 `event.agenda_locked`. */
+            /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. Once the meeting has started only check-offs (`done`) and tabling (`tabled`) change on the agenda's own items: adding, removing, moving, rewording or re-nesting one is a 409 `event.agenda_locked`. New business stays open (#6478). */
             agenda?: components["schemas"]["EventAgendaItemDto"][];
             /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
             attachments?: components["schemas"]["EventAttachmentDto"][];
             /** @description Set with `attachments` by a build that sends every Frapp link kind, so the list replaces what is stored. Without it, the stored minutes, event and message links are kept, since phone builds from before Frapp links drop the kinds they cannot read. */
             attachments_all_kinds?: boolean;
+            /** @description Set with `agenda` by a build that sends each item's outline (`indented`, `tabled`, `section`, #6478), so the sent values replace what is stored. Without it, each item keeps the stored outline of the item with its id, since phone builds from before the outline drop those fields. */
+            agenda_outline?: boolean;
             /** @description Optional check-in geofence: polygon vertices a member must stand inside to check in. At least 3 points; the closing edge is implicit. Omit for an event with no geofence. Send an empty array to clear an existing zone. */
             check_in_zone?: components["schemas"]["GeofenceCoordinateDto"][];
             /** @description Human-readable name for `check_in_zone`, shown on the mobile scanner ("Inside the Great Hall zone"). */
@@ -11466,6 +11485,8 @@ export interface components {
             first_start_time: string | null;
             /** @description How many meetings have tabled it, this one included. */
             times: number;
+            /** @description The agenda item marked Tabled during the meeting that this row is (#6478). The agenda’s mark keeps the row on the list: a save that leaves it out gets it back, and it comes off once the item is un-marked. Absent on a row the minute-taker or the draft added. */
+            agenda_item_id?: string | null;
         };
         MeetingDateItemDto: {
             /**

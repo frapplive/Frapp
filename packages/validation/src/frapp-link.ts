@@ -141,8 +141,9 @@ export function normalizeFrappLinkUrl(value: string): string | null {
 
 /**
  * Whether a web link names a public site a member's phone can open: a task
- * proof link's `proofLinkOpens` (#5882, #5883). `https://test`, `localhost`,
- * an IP address or a `.local` name is refused when it is attached; one
+ * proof link's `proofLinkOpens` (#5882, #5883, #5909). `https://test`,
+ * `localhost`, an IP address or a reserved name (`.local`, `.test`,
+ * `.example`) is refused when it is attached; one
  * stored before the rule is kept, and its row is drawn as text, not a link
  * that opens "server can't be found".
  */

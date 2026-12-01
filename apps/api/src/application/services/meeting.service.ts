@@ -28,6 +28,8 @@ import {
   type MeetingTabledItem,
   type MeetingSectionKey,
   type MeetingType,
+  readEventAgenda,
+  withAgendaTabled,
 } from '@repo/validation';
 import { MEETING_REPOSITORY } from '#domain/repositories/meeting.repository.interface';
 import type {
@@ -885,6 +887,7 @@ export class MeetingService {
           : meeting.other_label,
       );
     }
+    const event = await this.liveEvent(chapterId, meeting);
     if (input.content) {
       await this.assertOwnersAreMembers(chapterId, input.content);
       const stored = readMeetingContent(meeting.content);
@@ -902,9 +905,13 @@ export class MeetingService {
           stored,
         );
       }
-      write.content = { ...stored, ...patch };
+      // What the agenda marked Tabled stays on the list (#6478): a save or
+      // a draft that left one out gets it back. Only until the minutes are
+      // posted: from then on they say what they said when posted.
+      const merged = { ...stored, ...patch };
+      write.content =
+        meeting.status === 'posted' ? merged : withEventTabled(merged, event);
     }
-    const event = await this.liveEvent(chapterId, meeting);
     if (event) {
       write.event_name = event.name;
       write.event_start_time = event.start_time;
@@ -958,6 +965,10 @@ export class MeetingService {
         posted_at: new Date().toISOString(),
         posted_by: userId,
         updated_by: userId,
+        // Posted with what the agenda marked Tabled since the last save
+        // (#6478), so every reader of the stored minutes finds it. After
+        // this the agenda's marks no longer change them.
+        content: withEventTabled(readMeetingContent(meeting.content), event),
         ...(event
           ? { event_name: event.name, event_start_time: event.start_time }
           : {}),
@@ -1408,7 +1419,13 @@ export class MeetingService {
         : null;
     return {
       meeting,
-      content: readMeetingContent(meeting.content),
+      // A draft reads with what the agenda marked Tabled (#6478), so it
+      // shows an item marked since it was last saved. Posted minutes read
+      // as posted: a mark made later doesn't change the record.
+      content:
+        meeting.status === 'posted'
+          ? readMeetingContent(meeting.content)
+          : withEventTabled(readMeetingContent(meeting.content), event),
       sections,
       attendees,
       event_end_time: event?.end_time ?? null,
@@ -1722,6 +1739,22 @@ export function keepTabledOrigins(
         }
       : item;
   });
+}
+
+/**
+ * The minutes with each item their meeting's agenda marked Tabled on the
+ * Tabled list (#6478, `withAgendaTabled`). Minutes with no event keep
+ * theirs as they are.
+ */
+export function withEventTabled(
+  content: MeetingContent,
+  event: Pick<Event, 'agenda'> | null,
+): MeetingContent {
+  if (!event) return content;
+  return {
+    ...content,
+    tabled: withAgendaTabled(content.tabled, readEventAgenda(event.agenda)),
+  };
 }
 
 /** Only the known sections of a patch, so a stray key is never stored. */

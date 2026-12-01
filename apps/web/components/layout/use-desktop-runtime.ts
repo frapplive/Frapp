@@ -6,18 +6,25 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   addressedUnreadTotal,
   CHANNEL_UNREAD_COUNTS_KEY,
+  countsLookUnread,
   invalidateNotificationLists,
+  sidebarMutedChannelIds,
+  sidebarUnreadCounts,
   useActiveChapterId,
+  useChannelNotificationPreferences,
   useChannelUnreadCounts,
   useChannels,
   useMarkNotificationRead,
   useMarkNotificationsRead,
   useNotifications,
+  useUpdateUserSettings,
+  useUserSettings,
 } from "@repo/hooks";
 import { unreadNonChatNotificationCount } from "@repo/hooks/notification-rows";
 import { isDirectChannel } from "@repo/validation";
 import { deepLinkFor } from "@/components/layout/notifications-popover";
 import { desktopBridge } from "@/lib/desktop/bridge";
+import { desktopAppSettingForShell } from "@/lib/desktop/get-the-desktop-app";
 import {
   type DesktopNotice,
   type NoticeRow,
@@ -54,6 +61,9 @@ export function useDesktopRuntime(): void {
   const notifications = useNotifications();
   const unread = useChannelUnreadCounts();
   const channels = useChannels();
+  const notificationPrefs = useChannelNotificationPreferences();
+  const settings = useUserSettings();
+  const { mutate: updateSettings } = useUpdateUserSettings();
   const markRead = useMarkNotificationRead();
   const markManyRead = useMarkNotificationsRead();
   const queryClient = useQueryClient();
@@ -77,10 +87,68 @@ export function useDesktopRuntime(): void {
     );
   }, [notifications.data, unread.data, channels.data]);
 
+  // The icon's quieter mark (Paul, 2026-11-30: "some indicator of new
+  // messages and another one for mentions (like discord)"): a channel whose
+  // row draws unread, by the rows' own rule, so a muted channel stays quiet.
+  // A DM is left to the count above, since anything unread there addresses
+  // the member. The phone's Chat tab draws the same split (#6469).
+  useEffect(() => {
+    const bridge = desktopBridge();
+    if (!bridge?.setUnreadMessages) return;
+    const counts = sidebarUnreadCounts({
+      data: unread.data,
+      isError: unread.isError,
+    });
+    const muted = sidebarMutedChannelIds({
+      data: notificationPrefs.data,
+      isError: notificationPrefs.isError,
+    });
+    const anyUnread = asArray<{ id: string; type: string }>(channels.data).some(
+      (channel) => {
+        if (isDirectChannel(channel)) return false;
+        const row = counts?.get(channel.id);
+        return (
+          row !== undefined &&
+          countsLookUnread(false, row, muted?.has(channel.id) ?? false)
+        );
+      },
+    );
+    bridge.setUnreadMessages(anyUnread);
+  }, [
+    unread.data,
+    unread.isError,
+    channels.data,
+    notificationPrefs.data,
+    notificationPrefs.isError,
+  ]);
+
+  // Tell the account this member uses the desktop app on this kind of
+  // computer (#6491), once: a browser can't tell an app is installed, so the
+  // dashboard's Get the desktop app bar reads this to offer Open in place of
+  // Download.
+  const desktopAppSetting = desktopAppSettingForShell(
+    desktopBridge()?.platform,
+  );
+  const alreadyRecorded =
+    desktopAppSetting === null
+      ? null
+      : settings.data?.[desktopAppSetting];
+  const recording = useRef(false);
+  useEffect(() => {
+    if (desktopAppSetting === null || alreadyRecorded !== false) return;
+    if (recording.current) return;
+    recording.current = true;
+    updateSettings({ [desktopAppSetting]: true });
+  }, [desktopAppSetting, alreadyRecorded, updateSettings]);
+
   // Signing out or closing the dashboard clears it: the count is this
   // member's, and nothing is left running to keep it true.
   useEffect(() => {
-    return () => desktopBridge()?.setBadgeCount?.(0);
+    return () => {
+      const bridge = desktopBridge();
+      bridge?.setBadgeCount?.(0);
+      bridge?.setUnreadMessages?.(false);
+    };
   }, []);
 
   useEffect(() => {

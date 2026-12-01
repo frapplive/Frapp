@@ -2,15 +2,18 @@ import { BadRequestException } from '@nestjs/common';
 import { Event } from '#domain/entities/event.entity';
 import type { GeofenceCoordinate } from '#domain/entities/study.entity';
 import {
+  agendaOutlineOf,
   agendaProblem,
+  agendaSectionOf,
+  normalizeAgendaOutline,
   normalizeAgendaText,
   readAgendaTabledFrom,
+  withAgendaOutline,
   attendanceTierIdOf,
   eventOthersInvited,
   splitAttendancePicks,
   type EventAgendaItem,
   type EventAttendancePicks,
-  type EventAgendaTabledFrom,
   type EventTiming,
 } from '@repo/validation';
 import type { FrappLinkInput } from './frapp-link/frapp-link-input';
@@ -134,6 +137,13 @@ export interface UpdateEventInput {
    * links are kept (`spec/behavior/frapp-links.md`). Never stored.
    */
   attachments_all_kinds?: boolean;
+  /**
+   * Whether `agenda` was sent by a build that sends each item's outline
+   * (`indented`, `tabled`, `section`, #6478). Phone builds from before it
+   * drop those fields, so for them each item keeps the stored outline of the
+   * item with its id. Never stored.
+   */
+  agenda_outline?: boolean;
   check_in_zone?: GeofenceCoordinate[] | null;
   check_in_zone_name?: string | null;
   check_in_opens_minutes?: number;
@@ -149,7 +159,7 @@ export interface UpdateEventInput {
  */
 export type SeriesUpdateInput = Omit<
   UpdateEventInput,
-  'agenda' | 'attachments' | 'attachments_all_kinds'
+  'agenda' | 'attachments' | 'attachments_all_kinds' | 'agenda_outline'
 >;
 
 type AttendanceLists = Pick<
@@ -330,43 +340,72 @@ export function normalizeCheckInZone(
 
 /**
  * An agenda as the column stores it (#4934): each item's text trimmed with
- * inner whitespace collapsed. An empty item, a duplicate id, or a list past
- * the limits is a 400 naming it, rather than the table check's 500. The DTO
- * has already checked each field's type and length.
+ * inner whitespace collapsed, and its outline (#6478) as sent, in the order
+ * `normalizeAgendaOutline` keeps (New business last, no first item of a part
+ * indented). An empty item, a duplicate id, or a list past the limits is a
+ * 400 naming it, rather than the table check's 500. The DTO has already
+ * checked each field's type and length. `tabled_from` is never taken from
+ * here ({@link keepAgendaServerFields}).
  */
 export function normalizeAgenda(
   items: readonly EventAgendaItem[] | undefined,
 ): EventAgendaItem[] | undefined {
   if (items === undefined) return undefined;
-  const cleaned = items.map((item) => ({
-    id: item.id,
-    text: normalizeAgendaText(item.text),
-    done: item.done,
-  }));
+  const cleaned = items.map((item) =>
+    withAgendaOutline(
+      { id: item.id, text: normalizeAgendaText(item.text), done: item.done },
+      agendaOutlineOf(item),
+    ),
+  );
   const problem = agendaProblem(cleaned);
   if (problem) throw new BadRequestException(problem);
   assertUniqueIds(cleaned, 'agenda');
-  return cleaned;
+  return normalizeAgendaOutline(cleaned);
 }
 
 /**
- * `next` with each item's `tabled_from` (#5534) taken from the stored item
- * of the same id, and from nowhere else: a client never sets or changes it.
+ * `next` with what the server keeps by item id from the stored item of the
+ * same id: always `tabled_from` (#5534), which a client never sets or
+ * changes; and, when the save comes from a build that doesn't send the
+ * outline (`outlineSent` false, #6478), each item's `indented`, `tabled`
+ * and `section`, so a phone build from before it never drops them. A new
+ * item from such a build is a top-level item of the agenda's own part.
+ *
+ * Once the meeting has started (`started`), such a build can only check
+ * items off, so a New business item missing from its save was added by
+ * someone else after its copy was read: it is kept rather than taken off.
  */
-export function keepAgendaTabledFrom(
+export function keepAgendaServerFields(
   next: readonly EventAgendaItem[],
   stored: readonly EventAgendaItem[] | null | undefined,
+  outlineSent: boolean,
+  started = false,
 ): EventAgendaItem[] {
-  const origins = new Map<string, EventAgendaTabledFrom>();
-  for (const item of stored ?? []) {
-    const from = readAgendaTabledFrom(item.tabled_from);
-    if (from) origins.set(item.id, from);
-  }
-  return next.map((item) => {
-    const base = { id: item.id, text: item.text, done: item.done };
-    const from = origins.get(item.id);
-    return from ? { ...base, tabled_from: from } : base;
-  });
+  const byId = new Map((stored ?? []).map((item) => [item.id, item]));
+  const sentIds = new Set(next.map((item) => item.id));
+  const unseen =
+    !outlineSent && started
+      ? (stored ?? []).filter(
+          (item) =>
+            agendaSectionOf(item) === 'new_business' && !sentIds.has(item.id),
+        )
+      : [];
+  return normalizeAgendaOutline([
+    ...next.map((item) => {
+      const before = byId.get(item.id);
+      const base = withAgendaOutline(
+        { id: item.id, text: item.text, done: item.done },
+        outlineSent
+          ? agendaOutlineOf(item)
+          : before
+            ? agendaOutlineOf(before)
+            : { indented: false, tabled: false, section: 'agenda' },
+      );
+      const from = before ? readAgendaTabledFrom(before.tabled_from) : null;
+      return from ? { ...base, tabled_from: from } : base;
+    }),
+    ...unseen,
+  ]);
 }
 
 function assertUniqueIds(
