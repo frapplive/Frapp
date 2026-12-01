@@ -283,7 +283,8 @@ function ActionItemTaskRow({
     await accept.mutateAsync({
       id: waiting.id,
       task,
-      guessed: guessedFrom(guess),
+      // A link to a task the chapter already has overrode no guess.
+      guessed: task?.existing_task_id ? undefined : guessedFrom(guess),
     });
   };
   /** Already a task: the suggestion is that task, and its item follows it. */

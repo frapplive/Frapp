@@ -27,10 +27,6 @@ import {
 import { aiStoredTextKeyRing } from '../../config/ai-stored-text-config';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { AiConsentService } from './ai/ai-consent.service';
-import {
-  ASK_EDITS_ROWS_MAX,
-  ASK_EDITS_WINDOW_DAYS,
-} from './ask/agent/ask-edits-lessons';
 import type {
   AiSuggestionGuess,
   AiSuggestionKindHandler,
@@ -144,8 +140,12 @@ export class AiSuggestionChangeLogService {
       if (input.decision !== 'accepted' || !input.accepted) {
         return compareSuggestion(log.fields, proposal, null);
       }
+      // An accept that names a task the chapter already has ("Already a
+      // task") overrode no guess, and keeps none of that task's words:
+      // someone else may have written them.
+      const links = log.linksExisting?.(input.accepted) === true;
       const guessed =
-        input.guess && log.withGuess
+        input.guess && log.withGuess && !links
           ? log.withGuess(proposal, input.guess)
           : { view: proposal, guessed: [] };
       const read =
@@ -156,12 +156,15 @@ export class AiSuggestionChangeLogService {
               resultId: input.resultId,
             })
           : null;
-      return compareSuggestion(
+      const changes = compareSuggestion(
         log.fields,
         guessed.view,
         read ?? log.view(input.accepted),
         new Set(guessed.guessed),
       );
+      return links
+        ? { ...changes, words: { ...changes.words, saved: {} } }
+        : changes;
     } catch (error) {
       this.report('ai-suggestion-change-compare', input.row, error);
       return null;
@@ -257,6 +260,8 @@ export class AiSuggestionChangeLogService {
     chapterId: string,
     userId: string,
     now: Date,
+    /** How far back, and at most how many rows (Ask's to say). */
+    window: { days: number; limit: number },
   ): Promise<{
     rows: AiSuggestionChange[];
     opened: Map<string, AiSuggestionChangeWords>;
@@ -267,10 +272,8 @@ export class AiSuggestionChangeLogService {
       rows = await this.repo.listRecentChanges({
         chapterId,
         sourceType: 'request',
-        since: new Date(
-          now.getTime() - ASK_EDITS_WINDOW_DAYS * DAY_MS,
-        ).toISOString(),
-        limit: ASK_EDITS_ROWS_MAX,
+        since: new Date(now.getTime() - window.days * DAY_MS).toISOString(),
+        limit: window.limit,
       });
     } catch (error) {
       reportCaughtFailure(this.logger, {
@@ -312,6 +315,18 @@ export class AiSuggestionChangeLogService {
       }
     }
     return { rows, opened };
+  }
+
+  /**
+   * Forgets a decision that was taken back (Undo), so the one made next is
+   * kept. Never throws: the undo stands either way.
+   */
+  async forget(row: AiSuggestion): Promise<void> {
+    try {
+      await this.repo.deleteChange(row.chapter_id, row.id);
+    } catch (error) {
+      this.report('ai-suggestion-change-forget', row, error);
+    }
   }
 
   /** Deletes change log rows past their 90 days. Returns how many. */

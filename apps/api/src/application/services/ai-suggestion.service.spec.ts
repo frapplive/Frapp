@@ -295,6 +295,12 @@ class FakeRepo implements IAiSuggestionRepository {
     }
   });
 
+  deleteChange = jest.fn(async (chapterId: string, suggestionId: string) => {
+    this.changes = this.changes.filter(
+      (c) => !(c.chapter_id === chapterId && c.suggestion_id === suggestionId),
+    );
+  });
+
   deleteChangesForUser = jest.fn(async (userId: string) => {
     const before = this.changes.length;
     this.changes = this.changes.filter(
@@ -1535,6 +1541,8 @@ describe('verifiedQuote', () => {
   });
 });
 
+const WINDOW = { days: 30, limit: 80 };
+
 describe('AiSuggestionService change log (Paul, 2026-11-22)', () => {
   async function proposeOne(
     service: AiSuggestionService,
@@ -1822,6 +1830,75 @@ describe('AiSuggestionService change log (Paul, 2026-11-22)', () => {
     ]);
   });
 
+  it('keeps no guess and none of the linked task\'s words for "Already a task" (2026-12-01)', async () => {
+    const { service, repo, changeLog } = build({
+      changeLog: { consent: 'yes', key: false },
+    });
+    const suggestion = await proposeOne(service);
+    const row = repo.rows.find((r) => r.id === suggestion.id)!;
+    const changes = await changeLog!.compare({
+      row: row,
+      decision: 'accepted',
+      userId: OFFICER,
+      handler: {
+        changeLog: {
+          fields: { title: 'text', assignee_ids: 'ids' },
+          view: (payload: Record<string, unknown>) => ({
+            title: (payload.title as string) ?? null,
+            assignee_ids: (payload.assignee_ids as string[]) ?? null,
+          }),
+          withGuess: () => {
+            throw new Error('a link compares no guess');
+          },
+          linksExisting: (payload: Record<string, unknown>) =>
+            !!payload.existing_task_id,
+          readSaved: async () => ({
+            title: 'Words another officer wrote',
+            assignee_ids: [MEMBER],
+          }),
+        },
+      } as never,
+      accepted: { title: 'Book the venue', existing_task_id: MEMBER },
+      resultId: MEMBER,
+      guess: { assignee_id: MEMBER },
+    });
+    expect(changes!.fields.title).toEqual({ verdict: 'changed' });
+    expect(changes!.fields.assignee_ids).not.toHaveProperty('guessed');
+    expect(changes!.words.saved).toEqual({});
+    expect(changes!.words.proposed).toMatchObject({ title: 'Book the venue' });
+  });
+
+  it('forgets a send to the agenda that was undone, so the next decision is kept (2026-12-01)', async () => {
+    const { service, repo } = build({
+      changeLog: { consent: 'yes', key: false },
+    });
+    const suggestion = await proposeOne(service);
+    let made: { id: string } | null = null;
+    await service.handleElsewhere(CHAPTER, OFFICER, suggestion.id, {
+      reason: 'to_agenda',
+      accepts: () => true,
+      findMade: async () => made,
+      make: async () => (made = { id: 'item' }),
+      unmake: async () => {
+        made = null;
+      },
+    });
+    expect(repo.changes.map((change) => change.reason)).toEqual(['to_agenda']);
+    await service.undoHandled(CHAPTER, OFFICER, suggestion.id, {
+      findMade: async () => made,
+      mayUndo: async () => undefined,
+      wordsOf: () => ({ payload: { title: 'Book the venue' }, quote: null }),
+      unmake: async () => {
+        made = null;
+      },
+    });
+    expect(repo.changes).toEqual([]);
+    await service.dismiss(CHAPTER, OFFICER, suggestion.id, 'already_done');
+    expect(repo.changes.map((change) => change.reason)).toEqual([
+      'already_done',
+    ]);
+  });
+
   it("opens for Ask only the asker's own words, from cards made for them (2026-12-01)", async () => {
     const { service, repo, changeLog } = build({
       changeLog: { consent: 'yes', key: true },
@@ -1846,7 +1923,7 @@ describe('AiSuggestionService change log (Paul, 2026-11-22)', () => {
       requested_for: MEMBER,
     });
 
-    const mine = await changeLog!.recentForAsk(CHAPTER, OFFICER, NOW);
+    const mine = await changeLog!.recentForAsk(CHAPTER, OFFICER, NOW, WINDOW);
     expect(mine.rows).toHaveLength(2);
     expect([...mine.opened.keys()]).toEqual([created[0].id]);
     expect(mine.opened.get(created[0].id)).toMatchObject({
@@ -1854,7 +1931,7 @@ describe('AiSuggestionService change log (Paul, 2026-11-22)', () => {
       proposed: { title: 'Book the venue' },
     });
 
-    const theirs = await changeLog!.recentForAsk(CHAPTER, MEMBER, NOW);
+    const theirs = await changeLog!.recentForAsk(CHAPTER, MEMBER, NOW, WINDOW);
     expect(theirs.opened.size).toBe(0);
   });
 

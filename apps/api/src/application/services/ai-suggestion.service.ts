@@ -1068,6 +1068,9 @@ export class AiSuggestionService {
       }
       throw this.refusal(after);
     }
+    // The send to the agenda is taken back, so its record is too: the
+    // decision made next is the one the change log keeps.
+    await this.changeLog?.forget(row);
     try {
       await handling.unmake(made);
     } catch (error) {

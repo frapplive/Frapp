@@ -31,14 +31,38 @@ const OWN_CARDS_MAX = 4;
 /** A word field is cut to this many characters. */
 const WORDS_MAX = 160;
 
+/** The card tool Ask offers, by the kind of suggestion its card is. */
+const KIND_OF_TOOL: Readonly<Record<string, string>> = {
+  create_event: 'new_event',
+  create_task: 'task',
+  give_points: 'points',
+};
+
+/**
+ * The kinds of card whose record a member is shown: only those they may be
+ * offered now, so a member who can't give points never reads how the
+ * chapter's points cards went.
+ */
+export function askEditsKindsFor(toolNames: readonly string[]): Set<string> {
+  return new Set(
+    toolNames.flatMap((name) =>
+      KIND_OF_TOOL[name] ? [KIND_OF_TOOL[name]] : [],
+    ),
+  );
+}
+
 const KIND_LABEL: Readonly<Record<string, string>> = {
   new_event: 'Event cards',
   task: 'Task cards',
   points: 'Points cards',
 };
 
-/** A field as members would name it; fields that name one thing share it. */
-const FIELD_LABEL: Readonly<Record<string, string>> = {
+/**
+ * A field as members would name it; fields that name one thing share it.
+ * Every field a kind's change log compares needs one, or its changes are
+ * left out of the counts (the spec checks it against each kind's list).
+ */
+export const FIELD_LABEL: Readonly<Record<string, string>> = {
   name: 'the name',
   title: 'the title',
   description: 'the description',
@@ -277,6 +301,13 @@ function ownLine(
     parts.push(
       `You dismissed the ${kind} card${proposed ? ` ${proposed}` : ''}${why ? ` as ${why}` : ''}.`,
     );
+  } else if (
+    row.decision === 'accepted' &&
+    Object.keys(words.saved).length === 0
+  ) {
+    // An accept that named a task the chapter already had keeps none of
+    // that task's words: someone else may have written them.
+    parts.push(`You said the chapter already had this as a task.`);
   } else if (row.decision === 'accepted') {
     for (const [name, proposed] of Object.entries(words.proposed)) {
       const saved = words.saved[name];

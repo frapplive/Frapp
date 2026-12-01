@@ -296,7 +296,7 @@ function toPayload(task: TaskSuggestionPayload): AiSuggestionPayload {
 }
 
 /** What the change log compares for a suggested task (Paul, 2026-11-22). */
-const TASK_CHANGE_FIELDS: ChangeFieldSpec = {
+export const TASK_CHANGE_FIELDS: ChangeFieldSpec = {
   title: 'text',
   description: 'text',
   // Who: one person and several people read as one set.
@@ -410,6 +410,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     fields: TASK_CHANGE_FIELDS,
     view: taskChangeView,
     withGuess: taskWithGuess,
+    linksExisting: (payload) => existingTaskIdOf(payload) !== null,
     readSaved: async ({ chapterId, payload }) => {
       const existingId = existingTaskIdOf(payload);
       if (!existingId) return null;

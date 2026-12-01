@@ -77,8 +77,11 @@ import {
 import { AskDiagnosticsService } from './ask-diagnostics.service';
 import { AiSuggestionChangeLogService } from '../ai-suggestion-change-log.service';
 import {
+  ASK_EDITS_ROWS_MAX,
   ASK_EDITS_SOURCE_ID,
   ASK_EDITS_SOURCE_TITLE,
+  ASK_EDITS_WINDOW_DAYS,
+  askEditsKindsFor,
   askEditsSource,
 } from './agent/ask-edits-lessons';
 import { AskFromService, type AskFromPart } from './agent/ask-from.service';
@@ -124,11 +127,16 @@ const ASKER_REF: AskGivenRef = {
   reach: 'chapter',
 };
 
-/** Where the recent-card changes came from: for the asker alone. */
+/**
+ * Where the recent-card changes came from. An answer never carries them (it
+ * may not cite or mention the block), and what is in it is the chapter's
+ * counts and the asker's own words, so, like the asker source, posting an
+ * answer is not held back for it.
+ */
 const EDITS_REF: AskGivenRef = {
   type: 'tool',
   name: ASK_EDITS_SOURCE_ID,
-  reach: 'asker',
+  reach: 'chapter',
 };
 
 /** The role a chapter's alumni hold (`RbacService.getAlumniRoleId`). */
@@ -788,7 +796,7 @@ export class AskService {
     // recent ones (2026-12-01, `ask-edits-lessons.ts`).
     const [openAt, edits] = await Promise.all([
       this.from.read(input.from, toolContext),
-      proposable.length > 0 ? this.editsSource(input, now) : null,
+      proposable.length > 0 ? this.editsSource(input, now, proposable) : null,
     ]);
     if (input.signal?.aborted) return;
     const context = [
@@ -1104,29 +1112,30 @@ export class AskService {
   }
 
   /**
-   * Who is asking, as a source (#4890): their name, the roles they hold and
-   * whether they are an alum, which is what the roster shows of them. So it
-   * is read only for a member who may open the roster, and nothing else
-   * about them reaches a model (`ai.md` § Live structured data). A read that
-   * fails means an answer that does not know the asker, not no answer.
-   */
-  /**
-   * How members changed this chapter's recent Ask cards, and the asker's own
-   * changes in their words, or null when there is none to give. Never
-   * throws: the answer goes on without it.
+   * How members changed this chapter's recent Ask cards of the kinds this
+   * member may be offered, and the asker's own changes in their words, or
+   * null when there is none to give. Never throws: the answer goes on
+   * without it.
    */
   private async editsSource(
     input: AskInput,
     now: Date,
+    proposable: readonly AgentProposeTool[],
   ): Promise<LanguageModelSource | null> {
     if (!this.edits) return null;
+    const kinds = askEditsKindsFor(proposable.map((tool) => tool.name));
+    if (kinds.size === 0) return null;
     try {
       const { rows, opened } = await this.edits.recentForAsk(
         input.chapterId,
         input.userId,
         now,
+        { days: ASK_EDITS_WINDOW_DAYS, limit: ASK_EDITS_ROWS_MAX },
       );
-      return askEditsSource(rows, opened);
+      return askEditsSource(
+        rows.filter((row) => kinds.has(row.kind)),
+        opened,
+      );
     } catch (error) {
       this.logger.warn(
         `Ask: recent card changes could not be read (${
@@ -1137,6 +1146,13 @@ export class AskService {
     }
   }
 
+  /**
+   * Who is asking, as a source (#4890): their name, the roles they hold and
+   * whether they are an alum, which is what the roster shows of them. So it
+   * is read only for a member who may open the roster, and nothing else
+   * about them reaches a model (`ai.md` § Live structured data). A read that
+   * fails means an answer that does not know the asker, not no answer.
+   */
   private async asker(
     input: AskInput,
     held: ReadonlySet<string>,

@@ -67,6 +67,13 @@ export interface AiSuggestionChangeLog {
     resultId: string;
   }): Promise<ChangeView | null>;
   /**
+   * Whether the accept names a record the chapter already had in place of
+   * making one ("Already a task"). Its saved words are then that record's,
+   * which someone else may have written, so none are kept, and no guess is
+   * compared.
+   */
+  linksExisting?(payload: AiSuggestionPayload): boolean;
+  /**
    * The proposal with the card's guess put where the suggestion said
    * nothing, and the names of the fields it filled. A guess where the
    * suggestion said something is ignored.

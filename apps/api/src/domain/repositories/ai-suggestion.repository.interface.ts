@@ -209,6 +209,13 @@ export interface IAiSuggestionRepository {
    */
   deleteChangesForUser(userId: string): Promise<number>;
 
+  /**
+   * Deletes one suggestion's change log row: its decision was taken back
+   * (Undo after it was sent to the agenda), so the decision it records no
+   * longer stands and the next one is kept in its place.
+   */
+  deleteChange(chapterId: string, suggestionId: string): Promise<void>;
+
   /** Deletes every change log row past its `expires_at`. Returns how many. */
   deleteExpiredChanges(now: string): Promise<number>;
 

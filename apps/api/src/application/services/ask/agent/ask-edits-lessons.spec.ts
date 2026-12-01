@@ -1,9 +1,14 @@
 import type { AiSuggestionChange } from '#domain/entities/ai-suggestion.entity';
 import type { AiSuggestionChangeWords } from '../../ai-suggestion-change-log.service';
+import { NEW_EVENT_CHANGE_FIELDS } from '../../ai-suggestion-new-event-kind';
+import { POINTS_CHANGE_FIELDS } from '../../ai-suggestion-points-kind';
+import { TASK_CHANGE_FIELDS } from '../../ai-suggestion-task-kind';
 import { askAgentSystem } from './ask-agent-prompt';
 import {
   ASK_EDITS_SOURCE_ID,
   ASK_EDITS_SOURCE_TITLE,
+  FIELD_LABEL,
+  askEditsKindsFor,
   askEditsSource,
 } from './ask-edits-lessons';
 
@@ -78,6 +83,47 @@ describe('askEditsSource (Paul, 2026-12-01: learn per chapter, live)', () => {
     // Codes only for the chapter: no ids reach the model.
     expect(source!.text).not.toContain(ROLE);
     expect(source!.text).not.toContain('asked');
+  });
+
+  it("names every field a card kind's change log compares", () => {
+    const fields = [
+      ...Object.keys(NEW_EVENT_CHANGE_FIELDS),
+      ...Object.keys(TASK_CHANGE_FIELDS),
+      ...Object.keys(POINTS_CHANGE_FIELDS),
+    ];
+    expect(fields.filter((name) => !FIELD_LABEL[name])).toEqual([]);
+  });
+
+  it('shows only the kinds of card the member may be offered', () => {
+    expect([...askEditsKindsFor(['create_task', 'read_tasks'])]).toEqual([
+      'task',
+    ]);
+    expect(askEditsKindsFor(['read_tasks']).size).toBe(0);
+  });
+
+  it('keeps no words for a card linked to a task the chapter already had', () => {
+    const linked = row({
+      kind: 'task',
+      decided_by: ASKER,
+      requested_for: ASKER,
+      fields: { title: { verdict: 'changed' } },
+    });
+    const source = askEditsSource(
+      [linked],
+      new Map<string, AiSuggestionChangeWords>([
+        [
+          linked.suggestion_id,
+          {
+            request: 'dues reminder',
+            proposed: { title: 'Remind' },
+            saved: {},
+          },
+        ],
+      ]),
+    );
+    expect(source!.text).toContain(
+      '- You asked "dues reminder". You said the chapter already had this as a task.',
+    );
   });
 
   it('says which way the invite moved, from list sizes when everyone else stayed as it was', () => {

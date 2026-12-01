@@ -64,7 +64,7 @@ order by 1, 2, 3, 4, 5;
 ```
 
 Rows decided before 2026-12-01's deploy have no `reason` and no `guessed`: a guessed person on
-those reads as `added`, and a dismissal as no reason given.
+those reads as `added`, and a dismissal as no reason given. Until the reason picker ships (#6500), Ask's and the minutes' cards send no reason, so read their dismissal rate, not their reasons.
 
 ## 2. Find the patterns
 

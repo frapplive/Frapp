@@ -355,6 +355,15 @@ export class SupabaseAiSuggestionRepository implements IAiSuggestionRepository {
     if (error) throw new SupabaseQueryError(error);
   }
 
+  async deleteChange(chapterId: string, suggestionId: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('ai_suggestion_changes')
+      .delete()
+      .eq('chapter_id', chapterId)
+      .eq('suggestion_id', suggestionId);
+    if (error) throw error;
+  }
+
   async deleteChangesForUser(userId: string): Promise<number> {
     // Cross-chapter by design, as `dropQuotesBy`. The id goes into a filter
     // string, so anything but a uuid is refused rather than escaped.
