@@ -210,10 +210,7 @@ import {
 } from "@/lib/chat/channel-list";
 import { ChannelStart } from "@/components/chat/channel-start";
 import { useChannelHeaderMenu } from "@/components/chat/channel-actions-menu";
-import {
-  channelOptionsLabel,
-  headerOpensChannelOptions,
-} from "@/lib/chat/thread-header";
+import { channelOptionsLabel } from "@/lib/chat/thread-header";
 import {
   ChannelMemberSheet,
   ChannelMembersButton,
@@ -1031,12 +1028,15 @@ function ChannelThreadScreen() {
     }, [channelId]),
   );
   // The channel's own menu (#6535): a tap on its name, or Display below.
-  const channelMenuOpen =
-    openChannel && headerOpensChannelOptions(openChannel.channel);
+  const channelMenuOpen = openIsChannel;
+  // Shared with the header's level control, so a failure is said once.
+  const setNotificationLevel = useSetChannelNotificationLevel();
   const channelMenu = useChannelHeaderMenu({
-    channel: channelMenuOpen ? openChannel.channel : null,
+    channel: openIsChannel ? openChannel.channel : null,
     name: headerTitle,
     viewerId,
+    onSetLevel: (id, level) =>
+      setNotificationLevel.mutate({ channelId: id, level }),
   });
   const openChannelMenu = channelMenu.open;
   const headerMenuActions = useMemo(
@@ -1986,7 +1986,6 @@ function ChannelThreadScreen() {
   });
 
   const notificationPrefsQuery = useChannelNotificationPreferences();
-  const setNotificationLevel = useSetChannelNotificationLevel();
   const notificationLevel = useMemo(
     () =>
       selectChannelNotificationLevel(notificationPrefsQuery.data, channelId),

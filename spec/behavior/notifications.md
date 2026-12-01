@@ -326,7 +326,7 @@ Two states the control must not fake. When the effective level is **not yet know
 has not landed, or failed — the trigger is disabled and announces "Notification level
 unavailable" rather than standing in `mentions`, because on `#announcements`
 that stand-in states the wrong level. On the phone the `⋯` menu also holds the channel's own
-actions (Pinned messages, Saved messages, Catch me up; #3723), so there the menu still opens and
+actions (Catch me up, Pinned messages, Saved messages, Links and Display; [`../ui/mobile/screens.md` § s05](../ui/mobile/screens.md#s05-chat-thread)), so there the menu still opens and
 only its level rows are disabled, as they are while writes are blocked offline; the trigger is
 disabled only when the menu would hold nothing usable. When a write **fails**, the failure is reported in the
 channel header, not inside the popover: the popover unmounts its content when dismissed, and

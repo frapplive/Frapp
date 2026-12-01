@@ -5,7 +5,6 @@ import {
   THREAD_HEADER_FALLBACK_TITLE,
   channelHeaderActions,
   channelOptionsLabel,
-  headerOpensChannelOptions,
   threadHeaderLines,
 } from "./thread-header";
 
@@ -110,14 +109,6 @@ describe("threadHeaderLines", () => {
 describe("the header's channel menu (#6535)", () => {
   const general = { type: "PUBLIC", name: "general" };
 
-  it("opens from a chapter channel's title, never a DM's", () => {
-    expect(headerOpensChannelOptions(general)).toBe(true);
-    expect(headerOpensChannelOptions({ type: "PRIVATE" })).toBe(true);
-    expect(headerOpensChannelOptions({ type: "DM" })).toBe(false);
-    expect(headerOpensChannelOptions({ type: "GROUP_DM" })).toBe(false);
-    expect(headerOpensChannelOptions(null)).toBe(false);
-  });
-
   it("names the title for a screen reader", () => {
     expect(channelOptionsLabel("#Brothers")).toBe(
       "Channel options for #Brothers",
@@ -139,5 +130,9 @@ describe("the header's channel menu (#6535)", () => {
         permissions: [],
       }),
     ).toEqual({ member: ["toggle-pin", "notifications"], officer: [] });
+    // Pins not known yet: no Pin row to get wrong.
+    expect(
+      channelHeaderActions({ channel: general, pinned: null, permissions: [] }),
+    ).toEqual({ member: ["notifications"], officer: [] });
   });
 });

@@ -9,7 +9,6 @@ import {
   resolveAuthorLabel,
   type ChannelRowActionGroups,
 } from "@repo/hooks";
-import { isDirectChannel } from "@repo/validation";
 
 /** The header's first line while there is no parent to name. */
 export const THREAD_HEADER_FALLBACK_TITLE = "Thread";
@@ -58,18 +57,6 @@ export function threadHeaderLines({
   };
 }
 
-/**
- * Whether a channel's header title opens its options (#6535): a chapter
- * channel's does, as Slack, Discord and WhatsApp open a conversation's
- * details from a tap on its name. A DM's or group DM's title stays plain:
- * its options are the Chats list's (Hide conversation), not this menu's.
- */
-export function headerOpensChannelOptions(
-  channel: { type: string } | null | undefined,
-): channel is { type: string } {
-  return !!channel && !isDirectChannel(channel);
-}
-
 /** What a screen reader says for the header title that opens the menu. */
 export function channelOptionsLabel(title: string): string {
   return `Channel options for ${title}`;
@@ -88,7 +75,8 @@ export function channelHeaderActions({
   permissions,
 }: {
   channel: { type: string; name: string; hidden?: boolean | null };
-  pinned: boolean;
+  /** `null` while the member's pins aren't known, which offers no Pin row. */
+  pinned: boolean | null;
   permissions: readonly string[] | null | undefined;
 }): ChannelRowActionGroups {
   const actions = channelRowActions({

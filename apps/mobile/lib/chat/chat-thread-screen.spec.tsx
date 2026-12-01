@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import React from "react";
 import { act } from "react";
-import { Alert } from "react-native";
+import { Alert, Keyboard } from "react-native";
 import * as expoRouter from "expo-router";
 import {
   create,
@@ -642,6 +642,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       filters: { unreadOnly: false, hideMuted: false },
     }),
     useSetChannelPinned: () => ({ mutate: channelMenuWrites.pin }),
+    useSidebarPinsKnown: () => channelMenuWrites.pinsKnown,
     useSetChannelDisplayLock: () => ({ mutateAsync: vi.fn() }),
     useSetChannelBackground: () => ({ mutateAsync: vi.fn() }),
     useRequestChatBackgroundPhotoUrl: () => ({ mutateAsync: vi.fn() }),
@@ -658,7 +659,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
 });
 
 /** The header channel menu's pin write (#6535). */
-const channelMenuWrites = vi.hoisted(() => ({ pin: vi.fn() }));
+const channelMenuWrites = vi.hoisted(() => ({ pin: vi.fn(), pinsKnown: true }));
 
 /** Catch me up (#3946): the gate, and the summary's hook, both stood in. */
 const catchUp = vi.hoisted(() => ({
@@ -893,6 +894,7 @@ beforeEach(() => {
   catchUp.waiting = false;
   catchUp.active = false;
   channelAsk.value = null;
+  channelMenuWrites.pinsKnown = true;
   channelAsk.channels = [];
   askAccess.value = "no";
 });
@@ -1001,6 +1003,72 @@ describe("chat thread header's channel menu (#6535)", () => {
     });
     // The Display view's choices, not the menu's rows.
     expect(menuItems(tree)[0]).toMatch(/^Your default/);
+    act(() => tree.unmount());
+  });
+
+  it("is a button for a screen reader, and dismisses the keyboard first", () => {
+    const tree = render();
+    const title = byLabel(tree, "Channel options for #general");
+    expect(title.props.accessibilityRole).toBe("button");
+    expect(title.props.accessible).toBe(true);
+    const dismiss = vi.spyOn(Keyboard, "dismiss");
+    tapTitle(tree);
+    expect(dismiss).toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  it("offers no Pin row until the member's pins are known", () => {
+    channelMenuWrites.pinsKnown = false;
+    const tree = render();
+    tapTitle(tree);
+    expect(menuItems(tree)).toEqual([
+      expect.stringMatching(/^Notifications/),
+      expect.stringMatching(/^Display/),
+    ]);
+    act(() => tree.unmount());
+  });
+
+  it("offers a manager Background and Always formal", () => {
+    permissionList = ["channels:manage"];
+    const tree = render();
+    tapTitle(tree);
+    expect(menuItems(tree)).toContainEqual(
+      expect.stringMatching(/^Background/),
+    );
+    expect(channelMenu(tree).props.target).toMatchObject({
+      canSetDisplayLock: true,
+      canSetBackground: true,
+    });
+    act(() => tree.unmount());
+  });
+
+  it("picks a level through the screen's own write", () => {
+    const tree = render();
+    tapTitle(tree);
+    act(() => channelMenu(tree).props.onSetLevel(CHANNEL, "off"));
+    expect(setNotificationLevel.mutate).toHaveBeenCalledWith({
+      channelId: CHANNEL,
+      level: "off",
+    });
+    act(() => tree.unmount());
+  });
+
+  it("closes when the screen blurs", () => {
+    const tree = render();
+    tapTitle(tree);
+    expect(channelMenu(tree).props.target).not.toBeNull();
+    act(() => refocus());
+    expect(channelMenu(tree).props.target).toBeNull();
+    act(() => tree.unmount());
+  });
+
+  it("closes when the thread switches channel", () => {
+    const tree = render();
+    tapTitle(tree);
+    expect(channelMenu(tree).props.target).not.toBeNull();
+    params = { channelId: OTHER_CHANNEL };
+    rerender(tree);
+    expect(channelMenu(tree).props.target).toBeNull();
     act(() => tree.unmount());
   });
 

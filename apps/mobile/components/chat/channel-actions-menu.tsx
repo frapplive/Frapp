@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -34,6 +35,7 @@ import {
   useSetChannelDisplayLock,
   useSetChannelNotificationLevel,
   useSetChannelPinned,
+  useSidebarPinsKnown,
   useSidebarPreferences,
 } from "@repo/hooks";
 import { EDIT_CHANNEL_LABEL } from "@repo/hooks/channel-start";
@@ -115,12 +117,15 @@ export interface ChannelActionsMenuTarget {
 }
 
 /**
- * A channel row's long-press menu on s04 (owner, 2026-11-06): the actions web
- * offers on a right-click, in our own glass menu rather than the system alert
- * the list used to open. A firm tick marks the press (`pressHaptic`), the way
- * a long press feels anywhere else on the phone.
+ * A channel's menu: a channel row's long press on s04 (owner, 2026-11-06),
+ * the actions web offers on a right-click, in our own glass menu rather than
+ * the system alert the list used to open, and, since #6535, a tap on the open
+ * channel's name in the s05 header (`useChannelHeaderMenu` below). A firm
+ * tick marks a long press (`pressHaptic`), the way a long press feels
+ * anywhere else on the phone.
  *
- * Which rows show is `channelRowActions`' call, scoped to the member's
+ * Which rows show is the caller's `actions`: `channelRowActions` for the
+ * list, `channelHeaderActions` for the header, both scoped to the member's
  * permissions: Delete channel only with `channels:manage`. Notifications swaps
  * the menu for the three levels in place, a couple of taps away rather than
  * all on one screen (owner rule, 2026-11-06).
@@ -238,7 +243,11 @@ function MenuBody({
   const showLockToggle =
     target.canSetDisplayLock === true && onSetDisplayLock !== undefined;
   const titleRef = useRef<React.ComponentRef<typeof Text>>(null);
-  useFocusOnOpen(titleRef, true);
+  // Opened straight on Display (the header's ⋯), its Back row takes the
+  // screen reader's focus, since the menu's caption isn't drawn.
+  const displayBackRef = useRef<View>(null);
+  const [openedOn] = useState(target.initialView);
+  useFocusOnOpen(openedOn === "display" ? displayBackRef : titleRef, true);
 
   // A pick while the level is unknown would overwrite a level the member
   // can't see, and one offline would only fail, so both lock the row.
@@ -404,6 +413,7 @@ function MenuBody({
       ) : view === "display" ? (
         <View accessibilityRole="menu">
           <Pressable
+            ref={displayBackRef}
             accessibilityRole="button"
             accessibilityLabel={`Back to ${target.name}`}
             onPress={() => setView("menu")}
@@ -732,18 +742,26 @@ export interface ChannelHeaderMenuChannel {
  * opens it straight on Display. Closed on a blur or a channel switch, as the
  * header's other menus are, so it never comes back over the next channel.
  *
- * `open` is a no-op until the channel's row is known. Draw `menu` anywhere
+ * `open` is a no-op until the channel's row is known. Pass a DM's row as
+ * `null`: its options are the Chats list's (Hide conversation). Draw `menu` anywhere
  * on the screen: `GlassMenu` draws in the app's overlay layer.
  */
 export function useChannelHeaderMenu({
   channel,
   name,
   viewerId,
+  onSetLevel,
 }: {
   channel: ChannelHeaderMenuChannel | null;
   /** The menu's caption: the title as the header shows it. */
   name: string;
   viewerId: string | null;
+  /**
+   * The screen's own level write, so a failure is said where the header's
+   * level control says it (`spec/behavior/notifications.md`), not in a
+   * second, separate mutation's alert.
+   */
+  onSetLevel?: (channelId: string, level: ChatNotificationLevel) => void;
 }): {
   open: (event?: GestureResponderEvent, view?: "display") => void;
   menu: ReactNode;
@@ -752,6 +770,7 @@ export function useChannelHeaderMenu({
   const { height: windowHeight } = useWindowDimensions();
   const permissions = usePermissionList();
   const { pinnedIds } = useSidebarPreferences();
+  const pinsKnown = useSidebarPinsKnown();
   const pinWriteOptions = useMemo(
     () => ({
       onError: () =>
@@ -776,7 +795,12 @@ export function useChannelHeaderMenu({
   const open = useCallback(
     (event?: GestureResponderEvent, view?: "display") => {
       if (!channel) return;
-      const pinned = pinnedIds.has(channel.id);
+      // A menu over the open keyboard sits under it on a small phone, as the
+      // header's other doors know (#4142).
+      Keyboard.dismiss();
+      // Unknown pins offer no Pin row, rather than a Pin to top that would
+      // re-pin a pinned channel.
+      const pinned = pinsKnown ? pinnedIds.has(channel.id) : null;
       setTarget({
         channelId: channel.id,
         name,
@@ -784,7 +808,7 @@ export function useChannelHeaderMenu({
         // whose own menu has closed): just under the header.
         pageY: event?.nativeEvent.pageY ?? windowHeight / 8,
         trigger: focusReturnOf(event),
-        pinned,
+        pinned: pinned ?? false,
         level:
           selectChannelNotificationLevel(
             notificationPrefsQuery.data,
@@ -808,6 +832,7 @@ export function useChannelHeaderMenu({
       channel,
       name,
       pinnedIds,
+      pinsKnown,
       windowHeight,
       notificationPrefsQuery.data,
       permissions,
@@ -834,6 +859,7 @@ export function useChannelHeaderMenu({
         // `channelHeaderActions` offers nothing else that leaves the menu.
       }}
       {...writes}
+      onSetLevel={onSetLevel ?? writes.onSetLevel}
     />
   );
   return { open, menu };
