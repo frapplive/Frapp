@@ -49,8 +49,7 @@ The shipping mark is **locked emblem B**: an abstract crest with a neck break, g
 > compression artifacts rather than brand values, and pinning the brand to them would have failed
 > the next clean export against the spec it was meant to define. The source of truth is a vector
 > now, and `check:brand-assets` reads pixels, so this table and the rasters cannot silently part
-> again. History and the full census are in
-> [`web-dashboard/tokens.md`](web-dashboard/tokens.md) L-08.
+> again. History and the census are in the issue.
 
 The mark and logo **MUST NOT** take the chapter accent — ever. Chapter theming recolors product UI through the accent engine; the brand itself never retints.
 
