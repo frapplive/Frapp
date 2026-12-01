@@ -9,6 +9,9 @@ import {
 } from './meeting-draft-context.service';
 import type { MeetingService } from './meeting.service';
 import type { EventService } from './event.service';
+import type { IAiSuggestionRepository } from '#domain/repositories/ai-suggestion.repository.interface';
+import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
+import { actionItemKey } from '#domain/utils/minutes-task-proposals';
 
 const CHAPTER = 'ch-1';
 const FORMAL_FROM = {
@@ -83,6 +86,10 @@ function setup(options: {
   earlier: Meeting[];
   events: Event[];
   tonight?: Event | null;
+  /** Suggested tasks by the minutes they came from. */
+  suggested?: Record<string, Partial<AiSuggestion>[]>;
+  changeFields?: Record<string, Record<string, unknown>>;
+  suggestionsFail?: boolean;
 }) {
   const meetings = {
     listPostedBefore: jest.fn().mockResolvedValue(options.earlier),
@@ -112,11 +119,30 @@ function setup(options: {
       Promise.resolve(options.events.filter((e) => ids.includes(e.id))),
     ),
   };
+  const suggestions = {
+    listKeyedForSource: jest.fn(
+      (_chapter: string, source: { type: string; id: string }) =>
+        options.suggestionsFail
+          ? Promise.reject(new Error('read failed'))
+          : Promise.resolve(options.suggested?.[source.id] ?? []),
+    ),
+    listChangeFields: jest.fn((_chapter: string, ids: readonly string[]) =>
+      Promise.resolve(
+        ids
+          .filter((id) => options.changeFields?.[id])
+          .map((id) => ({
+            suggestion_id: id,
+            fields: options.changeFields![id],
+          })),
+      ),
+    ),
+  };
   const service = new MeetingDraftContextService(
     meetings as unknown as MeetingService,
     events as unknown as EventService,
+    suggestions as unknown as IAiSuggestionRepository,
   );
-  return { service, meetings, events };
+  return { service, meetings, events, suggestions };
 }
 
 describe('MeetingDraftContextService (#5477)', () => {
@@ -508,5 +534,150 @@ describe('MeetingDraftContextService (#5477)', () => {
     ]);
     // The carried block is not an earlier topic.
     expect(context.background?.meetings[0].topics).toEqual(['Formal']);
+  });
+});
+
+describe('MeetingDraftContextService task outcomes (#6492)', () => {
+  const ITEMS = [
+    {
+      text: 'Book the bus for the formal',
+      owner_user_id: PRIYA,
+      due_date: null,
+    },
+    {
+      text: 'Everyone pay dues by Friday',
+      owner_user_id: null,
+      due_date: null,
+    },
+    { text: 'Email the alumni list', owner_user_id: PRIYA, due_date: null },
+    { text: 'Order the composite', owner_user_id: null, due_date: null },
+    { text: 'Still waiting on this one', owner_user_id: null, due_date: null },
+  ];
+  const last = minutes('m-last', 'evt-last', '2026-11-03', {
+    content: { action_items: ITEMS },
+  });
+  const suggestion = (
+    id: string,
+    text: string,
+    status: AiSuggestion['status'],
+  ): Partial<AiSuggestion> => ({
+    id,
+    status,
+    dedupe_key: actionItemKey(text),
+  });
+
+  it('lists what officers did with each suggested task, codes only', async () => {
+    const { service, suggestions } = setup({
+      earlier: [last],
+      events: [event('evt-last')],
+      suggested: {
+        'm-last': [
+          suggestion('s1', 'Book the bus for the formal', 'accepted'),
+          // Tidied after posting: still the same item.
+          suggestion('s2', 'everyone pay dues by friday.', 'dismissed'),
+          suggestion('s3', 'Email the alumni list', 'accepted'),
+          suggestion('s4', 'Order the composite', 'accepted'),
+          suggestion('s5', 'Still waiting on this one', 'pending'),
+        ],
+      },
+      changeFields: {
+        s1: {
+          title: { verdict: 'changed' },
+          assignee_ids: { verdict: 'kept' },
+        },
+        s3: {
+          title: { verdict: 'kept' },
+          assignee_ids: { verdict: 'changed' },
+        },
+        // The minutes named nobody: overriding Frapp's guess is not the
+        // minutes being wrong.
+        s4: {
+          title: { verdict: 'kept' },
+          assignee_ids: { verdict: 'changed', guessed: true },
+        },
+      },
+    });
+    const context = await service.contextFor(
+      CHAPTER,
+      TONIGHT,
+      SECRETARY,
+      ROSTER,
+    );
+    expect(context.background?.taskOutcomes).toEqual([
+      {
+        text: 'Book the bus for the formal',
+        outcome: 'task',
+        reworded: true,
+        reassigned: false,
+      },
+      {
+        text: 'Everyone pay dues by Friday',
+        outcome: 'dismissed',
+        reworded: false,
+        reassigned: false,
+      },
+      {
+        text: 'Email the alumni list',
+        outcome: 'task',
+        reworded: false,
+        reassigned: true,
+      },
+      {
+        text: 'Order the composite',
+        outcome: 'task',
+        reworded: false,
+        reassigned: false,
+      },
+    ]);
+    // Only the accepted ones' verdicts are read.
+    expect(suggestions.listChangeFields).toHaveBeenCalledWith(CHAPTER, [
+      's1',
+      's3',
+      's4',
+    ]);
+  });
+
+  it('keeps the background when the suggestions cannot be read', async () => {
+    const { service } = setup({
+      earlier: [last],
+      events: [event('evt-last')],
+      suggestionsFail: true,
+    });
+    const context = await service.contextFor(
+      CHAPTER,
+      TONIGHT,
+      SECRETARY,
+      ROSTER,
+    );
+    expect(context.background?.meetings).toHaveLength(1);
+    expect(context.background?.taskOutcomes).toBeUndefined();
+  });
+
+  it('keeps at most ten of each kind', async () => {
+    const many = Array.from({ length: 14 }, (_, i) => ({
+      text: `Item number ${i}`,
+      owner_user_id: null,
+      due_date: null,
+    }));
+    const { service } = setup({
+      earlier: [
+        minutes('m-many', 'evt-many', '2026-11-03', {
+          content: { action_items: many },
+        }),
+      ],
+      events: [event('evt-many')],
+      suggested: {
+        'm-many': many.map((item, i) =>
+          suggestion(`s${i}`, item.text, 'dismissed'),
+        ),
+      },
+    });
+    const context = await service.contextFor(
+      CHAPTER,
+      TONIGHT,
+      SECRETARY,
+      ROSTER,
+    );
+    expect(context.background?.taskOutcomes).toHaveLength(10);
   });
 });

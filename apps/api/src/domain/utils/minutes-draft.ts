@@ -43,6 +43,7 @@ import {
 import {
   BACKGROUND_RULES,
   backgroundBlock,
+  TASK_OUTCOME_RULE,
   checkFollowUps,
   echoChecker,
   followUpGaps,
@@ -378,7 +379,13 @@ export function buildMinutesDraftPrompt(
   ].join('\n');
 
   const rules = hasBackground(request.background)
-    ? `${SYSTEM_RULES}\n${BACKGROUND_RULES}`
+    ? [
+        SYSTEM_RULES,
+        BACKGROUND_RULES,
+        ...((request.background.taskOutcomes?.length ?? 0) > 0
+          ? [TASK_OUTCOME_RULE]
+          : []),
+      ].join('\n')
     : SYSTEM_RULES;
   return {
     promptVersion: MEETING_DRAFT_PROMPT_VERSION,

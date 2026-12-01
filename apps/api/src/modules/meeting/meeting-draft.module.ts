@@ -33,6 +33,8 @@ import { AiRunsModule } from '../ai-runs/ai-runs.module';
 import { AiConsentModule } from '../ai-consent/ai-consent.module';
 import { MeetingModule } from './meeting.module';
 import { EventModule } from '../event/event.module';
+import { AI_SUGGESTION_REPOSITORY } from '#domain/repositories/ai-suggestion.repository.interface';
+import { SupabaseAiSuggestionRepository } from '../../infrastructure/supabase/repositories/supabase-ai-suggestion.repository';
 import { MEETING_NEXT_AGENDA_ITEM_REPOSITORY } from '#domain/repositories/meeting-next-agenda-item.repository.interface';
 import { SupabaseMeetingNextAgendaItemRepository } from '../../infrastructure/supabase/repositories/supabase-meeting-next-agenda-item.repository';
 
@@ -73,6 +75,12 @@ import { SupabaseMeetingNextAgendaItemRepository } from '../../infrastructure/su
     {
       provide: MEETING_DRAFT_REPOSITORY,
       useClass: SupabaseMeetingDraftRepository,
+    },
+    // What officers did with earlier minutes' suggested tasks, which the
+    // draft's background reads (2026-12-01, #6492).
+    {
+      provide: AI_SUGGESTION_REPOSITORY,
+      useClass: SupabaseAiSuggestionRepository,
     },
     {
       provide: MEETING_NOTES_REPOSITORY,

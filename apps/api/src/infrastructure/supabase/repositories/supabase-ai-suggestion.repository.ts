@@ -409,6 +409,20 @@ export class SupabaseAiSuggestionRepository implements IAiSuggestionRepository {
     return data ?? [];
   }
 
+  async listChangeFields(
+    chapterId: string,
+    suggestionIds: readonly string[],
+  ): Promise<Pick<AiSuggestionChange, 'suggestion_id' | 'fields'>[]> {
+    if (suggestionIds.length === 0) return [];
+    const { data, error } = await this.supabase
+      .from('ai_suggestion_changes')
+      .select('suggestion_id, fields')
+      .eq('chapter_id', chapterId)
+      .in('suggestion_id', [...suggestionIds]);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
   async deleteExpiredChanges(now: string): Promise<number> {
     // Cross-chapter by design: the hourly sweep serves the whole database.
     const { data, error } = await this.supabase

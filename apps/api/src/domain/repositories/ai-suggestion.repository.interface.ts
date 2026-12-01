@@ -232,6 +232,16 @@ export interface IAiSuggestionRepository {
   }): Promise<AiSuggestionChange[]>;
 
   /**
+   * The field verdicts of these suggestions' change log rows, codes only
+   * (never the sealed words): how a minutes draft learns which earlier
+   * action items officers reworded or gave to someone else (2026-12-01).
+   */
+  listChangeFields(
+    chapterId: string,
+    suggestionIds: readonly string[],
+  ): Promise<Pick<AiSuggestionChange, 'suggestion_id' | 'fields'>[]>;
+
+  /**
    * Takes a person's words out of every suggestion that quotes them, in every
    * chapter: they said No on the AI sheet, which covers every chapter they
    * are in (#4308). The suggestion stays and shows its source without the

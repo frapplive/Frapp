@@ -309,6 +309,17 @@ class FakeRepo implements IAiSuggestionRepository {
     return before - this.changes.length;
   });
 
+  listChangeFields = jest.fn(
+    async (chapterId: string, suggestionIds: readonly string[]) =>
+      this.changes
+        .filter(
+          (c) =>
+            c.chapter_id === chapterId &&
+            suggestionIds.includes(c.suggestion_id),
+        )
+        .map((c) => ({ suggestion_id: c.suggestion_id, fields: c.fields })),
+  );
+
   listRecentChanges = jest.fn(
     async (query: {
       chapterId: string;

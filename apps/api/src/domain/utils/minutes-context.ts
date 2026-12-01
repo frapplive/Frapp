@@ -73,6 +73,25 @@ export interface MinutesStandingReport {
   lastStartTime: string;
 }
 
+/**
+ * What officers did with one action item of those earlier minutes that
+ * Frapp suggested as a task (2026-12-01, #6492): the chapter's own record of
+ * which lines it tracks as tasks and which it doesn't. No reason is known
+ * yet (#6500), and nothing says who decided.
+ */
+export interface MinutesTaskOutcome {
+  /** The action item, as its posted minutes write it. */
+  text: string;
+  outcome: 'task' | 'dismissed';
+  /** Made a task with its title rewritten. */
+  reworded: boolean;
+  /**
+   * Made a task for someone other than the owner the minutes named. A
+   * person Frapp only guessed (the minutes named nobody) doesn't count.
+   */
+  reassigned: boolean;
+}
+
 export interface MinutesBackground {
   /**
    * Earlier meetings of tonight's series first, then other meetings of the
@@ -81,6 +100,8 @@ export interface MinutesBackground {
   meetings: MinutesBackgroundMeeting[];
   carried: MinutesCarriedItem[];
   standingReports: MinutesStandingReport[];
+  /** Of those meetings' action items, the ones officers decided as tasks. */
+  taskOutcomes?: MinutesTaskOutcome[];
 }
 
 /** The most earlier minutes a packet reads. */
@@ -91,6 +112,8 @@ export const CARRIED_ITEMS_MAX = 15;
 export const STANDING_REPORTS_MAX = 12;
 /** The most topic lines kept per earlier meeting. */
 export const TOPICS_PER_MEETING_MAX = 12;
+/** The most task outcomes shown: each kind keeps at most half. */
+export const TASK_OUTCOMES_MAX = 20;
 /** How long one carried item, report or topic may run, in the prompt and the minutes. */
 export const BACKGROUND_ITEM_MAX = 200;
 
@@ -237,7 +260,8 @@ export function hasBackground(
     !!background &&
     (background.meetings.length > 0 ||
       background.carried.length > 0 ||
-      background.standingReports.length > 0)
+      background.standingReports.length > 0 ||
+      (background.taskOutcomes?.length ?? 0) > 0)
   );
 }
 
@@ -247,6 +271,15 @@ export const BACKGROUND_RULES = [
   `- follow_ups: one entry per F and R id in the background. For an action item (F): "done" when a source says it was done, "carried" when a source says it is still open or moved, else "not_mentioned". For a standing report (R): "given" when a source has that report tonight, else "not_mentioned". quote is the line of the source that says so, copied character for character, and source its id; both null for not_mentioned. Never guess a status: with no line that says so, it is not_mentioned.`,
   '- Do not list last meeting’s action items yourself, in old_business, discussion_log or anywhere else: Frapp adds them with their status. A standing report with nothing in the sources is not written in officer_reports.',
 ].join('\n');
+
+/**
+ * The rule the drafter is given when the background holds task outcomes
+ * (2026-12-01, Paul picked building it before dismiss reasons exist): they
+ * shape which of tonight's lines are action items and how they read, and
+ * are never a source.
+ */
+export const TASK_OUTCOME_RULE =
+  '- The <background> may list what officers did with earlier action items Frapp suggested as tasks: made a task (sometimes reworded, or given to someone else) or dismissed. It is the chapter\u2019s record of what it tracks as a task. Use it only to decide which of tonight\u2019s lines are action items and how to word them: when a line tonight is like the ones officers dismissed (a reminder to everyone, a report, something already done, a thing mentioned in passing), write it in discussion_log instead of action_items; word action items like the ones made tasks. A line tonight where someone clearly agreed to do something after the meeting is still an action item, whatever was dismissed before. When officers often gave the task to someone else, name an owner only when tonight\u2019s line says plainly who does it. Never take an item, owner or wording from the list itself.';
 
 /** The background, fenced, as the drafter is shown it. Empty when there is none. */
 export function backgroundBlock(
@@ -286,8 +319,30 @@ export function backgroundBlock(
       lines.push(`${item.id}. ${fenceSafe(item.text)}${owner}${due}`);
     }
   }
+  const outcomes = (background.taskOutcomes ?? []).filter(
+    (item) => fenceSafe(item.text).length > 0,
+  );
+  if (outcomes.length > 0) {
+    lines.push(
+      'What officers did with action items from those minutes that Frapp suggested as tasks:',
+    );
+    for (const item of outcomes) {
+      lines.push(`- ${outcomeWords(item)}: ${fenceSafe(item.text)}`);
+    }
+  }
   lines.push(BACKGROUND_CLOSE);
   return lines;
+}
+
+function outcomeWords(item: MinutesTaskOutcome): string {
+  if (item.outcome === 'dismissed') return 'Dismissed';
+  const changed = [
+    ...(item.reworded ? ['reworded'] : []),
+    ...(item.reassigned ? ['given to someone else'] : []),
+  ];
+  return changed.length > 0
+    ? `Made a task, ${changed.join(' and ')}`
+    : 'Made a task';
 }
 
 /**
@@ -556,7 +611,12 @@ export function echoChecker(
   const unchanged = (section: string) => ({ text: section, dropped: 0 });
   if (!hasBackground(background)) return unchanged;
   const claims = new Set<string>();
-  for (const item of background.carried) {
+  // An earlier action item, carried or decided as a task, is never
+  // written as tonight's unless a source says it.
+  for (const item of [
+    ...background.carried,
+    ...(background.taskOutcomes ?? []),
+  ]) {
     for (const run of shingles(words(item.text))) claims.add(run);
   }
   const sourceWords = words(sourcesText);

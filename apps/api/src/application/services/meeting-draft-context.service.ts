@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   STANDARDS_MEETING_TYPE,
   eventNamesPeople,
@@ -15,6 +15,7 @@ import type { MeetingType } from '@repo/validation';
 import {
   BACKGROUND_MEETINGS_MAX,
   CARRIED_ITEMS_MAX,
+  TASK_OUTCOMES_MAX,
   TOPICS_PER_MEETING_MAX,
   reportingOffices,
   standingReportsOf,
@@ -23,7 +24,15 @@ import {
   type MinutesBackground,
   type MinutesBackgroundMeeting,
   type MinutesCarriedItem,
+  type MinutesTaskOutcome,
 } from '#domain/utils/minutes-context';
+import { actionItemKey } from '#domain/utils/minutes-task-proposals';
+import {
+  AI_SUGGESTION_REPOSITORY,
+  type IAiSuggestionRepository,
+} from '#domain/repositories/ai-suggestion.repository.interface';
+import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import type {
   MinutesAgendaItem,
   MinutesRosterMember,
@@ -76,9 +85,13 @@ export interface MeetingDraftContext {
  */
 @Injectable()
 export class MeetingDraftContextService {
+  private readonly logger = new Logger(MeetingDraftContextService.name);
+
   constructor(
     private readonly meetings: MeetingService,
     private readonly events: EventService,
+    @Inject(AI_SUGGESTION_REPOSITORY)
+    private readonly suggestions: IAiSuggestionRepository,
   ) {}
 
   async contextFor(
@@ -131,14 +144,101 @@ export class MeetingDraftContextService {
         };
       },
     );
+    const taskOutcomes = await this.taskOutcomes(
+      chapterId,
+      earlier.map((entry) => entry.row),
+    );
     return {
       agenda,
       background: {
         meetings,
         carried: carriedFrom(earlier[0].row, roster),
         standingReports: standingReportsOf(meetings),
+        ...(taskOutcomes.length > 0 ? { taskOutcomes } : {}),
       },
     };
+  }
+
+  /**
+   * What officers did with the action items of these earlier minutes that
+   * Frapp suggested as tasks (2026-12-01, #6492; Paul picked building it
+   * before dismiss reasons exist): made a task, reworded or given to someone
+   * else, or dismissed. The item's words are its posted minutes', which the
+   * officer may read; the change log gives codes only, never its sealed
+   * words, and nothing says who decided. Waiting and expired suggestions say
+   * nothing. Newest meeting first, at most half of `TASK_OUTCOMES_MAX` of
+   * each kind. A read that fails leaves them out, never the background.
+   */
+  private async taskOutcomes(
+    chapterId: string,
+    earlier: readonly Meeting[],
+  ): Promise<MinutesTaskOutcome[]> {
+    try {
+      const perMeeting = await Promise.all(
+        earlier.map((row) =>
+          this.suggestions.listKeyedForSource(
+            chapterId,
+            { type: 'meeting', id: row.id },
+            'task',
+          ),
+        ),
+      );
+      const accepted = perMeeting
+        .flat()
+        .filter((row) => row.status === 'accepted')
+        .map((row) => row.id);
+      const fields = new Map(
+        (await this.suggestions.listChangeFields(chapterId, accepted)).map(
+          (row) => [row.suggestion_id, row.fields],
+        ),
+      );
+      const half = Math.floor(TASK_OUTCOMES_MAX / 2);
+      const kept = { task: 0, dismissed: 0 };
+      const out: MinutesTaskOutcome[] = [];
+      earlier.forEach((row, index) => {
+        const byKey = new Map<string, AiSuggestion>();
+        for (const suggestion of perMeeting[index]) {
+          if (suggestion.dedupe_key) {
+            byKey.set(suggestion.dedupe_key, suggestion);
+          }
+        }
+        const seen = new Set<string>();
+        for (const item of readMeetingContent(row.content).action_items) {
+          const text = item.text.trim();
+          const key = actionItemKey(text);
+          if (!text || seen.has(key)) continue;
+          seen.add(key);
+          const suggestion = byKey.get(key);
+          const outcome =
+            suggestion?.status === 'accepted'
+              ? 'task'
+              : suggestion?.status === 'dismissed'
+                ? 'dismissed'
+                : null;
+          if (!outcome || kept[outcome] >= half) continue;
+          kept[outcome] += 1;
+          const changed = fields.get(suggestion!.id) ?? {};
+          out.push({
+            text,
+            outcome,
+            reworded:
+              outcome === 'task' && verdictOf(changed.title) === 'changed',
+            reassigned:
+              outcome === 'task' && reassignedIn(changed.assignee_ids),
+          });
+        }
+      });
+      return out;
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'minutes-draft-task-outcomes',
+        message:
+          'earlier task outcomes not read; the draft goes on without them',
+        error,
+      });
+      return [];
+    }
   }
 
   /** The earlier minutes the background reads, tonight's series first. */
@@ -241,6 +341,23 @@ export async function sameAudienceMinutes(
  * Last meeting's open action items: its own, then the ones its minutes
  * carried over and still list as open, each once.
  */
+function verdictOf(field: unknown): string | null {
+  return field && typeof field === 'object' && 'verdict' in field
+    ? String(field.verdict)
+    : null;
+}
+
+/**
+ * The task went to someone other than the owner the minutes named. A person
+ * Frapp only guessed (`guessed`, the minutes named nobody) doesn't count:
+ * the minutes weren't wrong about them.
+ */
+function reassignedIn(field: unknown): boolean {
+  const verdict = verdictOf(field);
+  if (verdict !== 'changed' && verdict !== 'removed') return false;
+  return (field as { guessed?: unknown }).guessed !== true;
+}
+
 function carriedFrom(
   last: Meeting,
   roster: readonly MinutesRosterMember[],
