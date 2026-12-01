@@ -143,7 +143,7 @@ webUiRules.moreMenu = [
 // rejected in the page header's two slots. A switch drawn over a list in the
 // page body is the same defect, and only review catches that one.
 const VIEW_SWITCH_MESSAGE =
-  "No boxed switch for a page's views (owner ruling 2026-11-24). Draw them as ViewLabels from @/components/shared/view-labels inside PageViews; SegmentedChoice is only for a short pick inside a form.";
+  "No boxed switch for a page's views (owner ruling 2026-11-24, which binds the current app; the new tree draws its own View switch, #6445). Draw them as ViewLabels from @/components/shared/view-labels inside PageViews; SegmentedChoice is only for a short pick inside a form.";
 webUiRules.viewSwitch = [
   {
     selector:
@@ -195,7 +195,7 @@ const mobileUiRules = {
 };
 
 const PHONE_VIEW_SWITCH_MESSAGE =
-  "No boxed switch for a screen's views (owner ruling 2026-11-24). Pass them to ScreenShell as `views`, or draw ViewLabels from @/components/view-labels; Segmented is only for a short pick inside a form.";
+  "No boxed switch for a screen's views (owner ruling 2026-11-24, which binds the current app; the new tree draws its own View switch, #6445). Pass them to ScreenShell as `views`, or draw ViewLabels from @/components/view-labels; Segmented is only for a short pick inside a form.";
 mobileUiRules.viewSwitch = [
   // A screen header's slots: the title row's action, the back row's, the views.
   {

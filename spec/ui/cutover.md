@@ -142,7 +142,9 @@ chain, the new-tree file and the legacy module, not the import between them.
   `member-avatar-color` and `chapter-identity` read legacy tokens, and two more modules take glyph
   names from it), so a new screen that calls those draws legacy values with both rules green, and the
   flip can't delete `@repo/theme` until that is undone. The chain rule can't be limited to the modules
-  it passes through, so it stops at the app's own legacy until the packages are clean.
+  it passes through, so it stops at the app's own legacy until the packages are clean
+  ([#6515](https://github.com/frapplive/Frapp/issues/6515)). The chain rule's own cost as the new
+  tree grows is [#6516](https://github.com/frapplive/Frapp/issues/6516).
 - A phone `lib/` module that imports `@repo/theme` and nothing else fenced, for the same reason. The
   three that exist are in the list above; a new one is caught only once it is named there.
 - Anything that isn't an import: a value handed over in props, a route named in a string. CSS has its
