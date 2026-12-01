@@ -40,7 +40,8 @@ export class SupabaseChapterDocumentFolderRepository implements IChapterDocument
    * folder never showed, a second create said it already existed, the next
    * folder's `sort_order` was worked out from a cut list, and the Drive sync
    * picked names the cut list didn't hold and hit the unique key every pass
-   * (#6514). Paged by id, so a folder the sync adds or removes mid-read can't
+   * (#6514). The rows were never deleted: a full read shows them again.
+   * Paged by id, so a folder the sync adds or removes mid-read can't
    * make a page repeat or skip another (`fetchAllById`), then sorted.
    */
   async findByChapter(chapterId: string): Promise<ChapterDocumentFolder[]> {
