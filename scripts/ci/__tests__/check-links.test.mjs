@@ -25,7 +25,8 @@ test("the workflow's real args parse, and carry the flag that matters", () => {
   // anchors. Losing it would make the gate pass while asserting much less.
   assert.match(args, /--include-fragments/);
   assert.match(args, /--offline/);
-  assert.match(args, /--exclude-path spec\/ui\/design-system\/reference/);
+  // The reference boards are generated pages with canvas-internal anchors.
+  assert.match(args, /--exclude-path spec\/ui\/reference\/app/);
   // The source roots must still be passed, or lychee walks nothing.
   assert.match(args, /\bdocs\b/);
   assert.match(args, /\bspec\b/);
