@@ -653,6 +653,7 @@ export default function ChatHomeScreen() {
       setHoldingForLaunch(false);
       return;
     }
+    const takenAtClaim = chatLaunchTaken();
     void Promise.all([
       readLastChannel(viewerId, chapterId),
       welcoming ? isWelcomeDue(viewerId, chapterId) : Promise.resolve(false),
@@ -664,9 +665,9 @@ export default function ChatHomeScreen() {
             ? lastChannelLandingId(allChannels, stored)
             : null;
         // The read is not cancelled, so by now the member may have left chat
-        // home, or launch gone to the new Frapp (#6443): a channel must not
-        // open over either.
-        if (target && inFront.current && !chatLaunchTaken()) {
+        // home, or launch gone to the new Frapp since the claim (#6443): a
+        // channel must not open over either.
+        if (target && inFront.current && chatLaunchTaken() === takenAtClaim) {
           openChannel(target, { landing: true });
         }
       })

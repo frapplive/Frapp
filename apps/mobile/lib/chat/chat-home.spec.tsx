@@ -2438,6 +2438,25 @@ describe("Chat home opens the last channel on launch", () => {
     expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
   });
 
+  it("still lands a new member whose launch went to the new Frapp earlier", async () => {
+    // Only a jump claimed before the new Frapp took the launch is stopped:
+    // the welcome landing is claimed whenever chat home first shows after.
+    resetChatLaunchForTests(Date.now() - 60_000);
+    takeChatLaunch();
+    answered();
+    vi.mocked(AsyncStorage.getItem).mockImplementation(async (key) =>
+      key === WELCOME_DUE_STORAGE_KEY
+        ? `${VIEWER}:chapter-1:${Date.now()}`
+        : null,
+    );
+    render();
+    await settle();
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith({
+      pathname: "/chat-thread",
+      params: { channelId: "c-general", landing: "1" },
+    });
+  });
+
   it("lands a new member fresh from s03 in the chapter's channel, once (#5627)", async () => {
     // s03 ends long after the launch window, with nothing remembered yet.
     resetChatLaunchForTests(Date.now() - 60_000);
