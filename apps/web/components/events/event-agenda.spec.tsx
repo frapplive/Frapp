@@ -524,7 +524,7 @@ describe("EventAttachmentsSection", () => {
     const ten = Array.from({ length: 10 }, (_, i) => ({
       id: `l${i}`,
       kind: "link" as const,
-      url: `https://a.example/${i}`,
+      url: `https://a.example.com/${i}`,
       title: `L${i}`,
     }));
     render(
