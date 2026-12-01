@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,7 +14,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/x/messages" }));
 vi.mock("@repo/hooks", () => ({ useNewFrappPreview: () => read.value }));
 
 import { PreviewGate } from "./preview-gate";
-import { NEW_FRAPP_COOKIE } from "./preview.js";
+import { CURRENT_APP_PARAM, NEW_FRAPP_COOKIE } from "./preview.js";
 
 /**
  * The web gate (#6443): the cookie only steers routing, so nothing of the new
@@ -34,7 +35,9 @@ describe("PreviewGate", () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     replace.mockClear();
+    window.sessionStorage.clear();
     document.cookie = `${NEW_FRAPP_COOKIE}=; path=/; max-age=0`;
   });
 
@@ -69,5 +72,62 @@ describe("PreviewGate", () => {
     expect(screen.queryByText("new app")).toBeNull();
     expect(replace).toHaveBeenCalledWith("/messages?channel=c-1");
     expect(document.cookie).not.toContain(`${NEW_FRAPP_COOKIE}=1`);
+  });
+
+  // A cookie the gate can't clear still steers the reload back to the new
+  // app, where it is refused again: without a guard the tab reloads for ever.
+  describe("a cookie it can't clear", () => {
+    const OFF = { isSuccess: true, isError: false, data: { allowed: false, on: false } };
+    const PLAIN = "/messages?channel=c-1";
+    const MARKED = `/messages?channel=c-1&${CURRENT_APP_PARAM}=0`;
+    /** Each draw is the page the last `replace` loaded: a fresh gate, the same tab. */
+    const load = () => draw().unmount();
+
+    it("set with another path or domain: it never reloads, and leaves by the address no rewrite takes", () => {
+      vi.spyOn(document, "cookie", "get").mockReturnValue(`${NEW_FRAPP_COOKIE}=1`);
+      read.value = OFF;
+      load();
+      load();
+      expect(replace.mock.calls).toEqual([[MARKED], [MARKED]]);
+    });
+
+    it("hidden from scripts: it reloads once, then leaves by the address no rewrite takes", () => {
+      read.value = OFF;
+      load();
+      load();
+      load();
+      expect(replace.mock.calls).toEqual([[PLAIN], [MARKED], [MARKED]]);
+    });
+
+    it("with storage blocked, it can't count a reload, so it doesn't make one", () => {
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+        throw new DOMException("blocked", "SecurityError");
+      });
+      read.value = OFF;
+      load();
+      expect(replace.mock.calls).toEqual([[MARKED]]);
+    });
+
+    it("reloads again for a new refusal after the new app has drawn", () => {
+      read.value = OFF;
+      load();
+      read.value = { isSuccess: true, isError: false, data: { allowed: true, on: true } };
+      load();
+      read.value = OFF;
+      load();
+      expect(replace.mock.calls).toEqual([[PLAIN], [PLAIN]]);
+    });
+
+    it("acts once when React runs the effect twice", () => {
+      read.value = OFF;
+      render(
+        <StrictMode>
+          <PreviewGate>
+            <p>new app</p>
+          </PreviewGate>
+        </StrictMode>,
+      );
+      expect(replace.mock.calls).toEqual([[PLAIN]]);
+    });
   });
 });
