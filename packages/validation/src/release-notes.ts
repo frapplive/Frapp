@@ -150,17 +150,23 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Chat moderators can mute a member in one channel or in every channel until they unmute them.",
       "Filter alumni by graduation year, city or company from one Filter menu, picking from what alumni have shared.",
       "Ask Frapp for a task with no deadline and it makes one with no due date.",
+      "A link in a chat message now shows a preview card with the page's title and image.",
+      "Grads can post in any channel whose settings let them, not only in their own channel and DMs.",
+      "The Calendar marks an event that's on right now.",
     ],
     web: [
       "Hover a chat message's time to see its full date and time.",
       "Menus on a narrow screen now open their choices inside the menu, not off the screen's edge.",
       "A bar at the top of the web app offers the Frapp desktop app for Windows and Mac.",
+      "The Directory and Backwork say when your role can't open them, instead of failing to load.",
+      "The Calendar no longer lists your overdue tasks; they stay in Activity's To do.",
     ],
     phone: [
       "The event editor's Save and Discard now sit below the status bar, where you can tap them.",
       "Minutes with nothing posted yet now say where they'll be filed, with New minutes for whoever records them.",
       "The chat message box grows with what you type, up to six lines, before it scrolls.",
       "A task's photos open full screen on black, swiping between them the way an album's photos do.",
+      "A chat message's photos open full screen on black, swiping between them the way an album's photos do.",
     ],
   },
   {
