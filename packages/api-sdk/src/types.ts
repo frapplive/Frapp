@@ -11421,6 +11421,8 @@ export interface components {
         };
         MeetingActionItemDto: {
             text: string;
+            /** @description The context the person doing it needs; the suggested task's description. A save that leaves it out keeps the stored item's. */
+            details?: string | null;
             /**
              * Format: uuid
              * @description Only when someone was named for it.
@@ -16419,6 +16421,8 @@ export interface components {
             from: string;
             quote: string;
             text: string;
+            /** @description An action item version’s context, as on an action item. */
+            details?: string | null;
             vote: components["schemas"]["MeetingVoteDto"] | null;
             /** Format: uuid */
             owner_user_id: string | null;
