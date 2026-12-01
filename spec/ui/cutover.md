@@ -188,9 +188,9 @@ to none of the other token rules.
 
 **Web leaves alone,** each on purpose:
 
-- The spacing scale. `fr:w-67`, `fr:p-2.5` and `fr:gap-3` are multiples of the sheet's one `--spacing`
-  step, so every number is a class the sheet defines. Lint can't tell a size the board drew from one
-  it didn't; naming sizes is the token sheet's job, and review's until it does.
+- Nothing in the spacing scale needs lint: since #6444 the theme lists its spacing steps and its sizes
+  one by one (`@repo/theme/tokens`), so `fr:w-67` or `fr:p-9` is simply not a class, and the unknown
+  class check catches it.
 - Border, outline and ring widths, fractions (`fr:w-1/2`), grid columns and line clamps: layout
   arithmetic, not values of the look.
 - A bracketed variant (`fr:data-[state=open]:...`): it selects, it doesn't style. That includes an
@@ -200,8 +200,8 @@ to none of the other token rules.
 - A class that reaches the page some other way than a `className`: `classList`, a prop by another
   name, a class constant imported under a new name.
 
-**Phone catches,** everywhere in the new tree but `frapp/theme.ts`, the token sheet (it stops being
-exempt when #6444 moves the tokens to `@repo/theme`):
+**Phone catches,** everywhere in the new tree (no file is exempt: the values are written in
+`@repo/theme/tokens`, and `frapp/theme.ts` only adapts them):
 
 - A raw colour in any string, as on web.
 - Any string or template under a key ending in `color` or `Color`, or a prop so named: `"white"`,
