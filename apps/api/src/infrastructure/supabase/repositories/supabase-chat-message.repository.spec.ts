@@ -732,6 +732,7 @@ describe('SupabaseChatMessageRepository — Activity’s cards in one read (#606
 describe('SupabaseChatMessageRepository — a deleted message is no pin (2026-12-01)', () => {
   const PINNED = 'c0ffee00-0000-4000-8000-0000000b1a01';
   const PINNED_DELETED = 'c0ffee00-0000-4000-8000-0000000b1a02';
+  const PINNED_B = 'c0ffee00-0000-4000-8000-0000000b1a03';
   let repo: SupabaseChatMessageRepository;
 
   beforeEach(() => {
@@ -739,8 +740,14 @@ describe('SupabaseChatMessageRepository — a deleted message is no pin (2026-12
       tables: {
         chat_channels: [
           inA({ id: CHANNEL_A, name: 'general', type: 'PUBLIC' }),
+          inB({ id: CHANNEL_B, name: 'general', type: 'PUBLIC' }),
         ],
         chat_messages: [
+          {
+            ...message(PINNED_B, CHANNEL_B, CHAPTER_B, null, 'TEXT'),
+            is_pinned: true,
+            pinned_at: '2026-01-02T00:00:00.000Z',
+          },
           {
             ...message(PINNED, CHANNEL_A, CHAPTER_A, null, 'TEXT'),
             is_pinned: true,
