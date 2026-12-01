@@ -6,7 +6,8 @@ import {
   VIDEO_PLAYER_ORIGINS,
 } from "./content-security-policy.js";
 
-// #6410: the web app frames the three video players and Stripe, nothing else.
+// #6410: the web app frames the three video players, Stripe and Google's
+// Drive Picker, nothing else.
 describe("Content-Security-Policy", () => {
   it("frames exactly the players chat's video cards build", () => {
     expect([...VIDEO_PLAYER_ORIGINS]).toEqual(
@@ -15,8 +16,11 @@ describe("Content-Security-Policy", () => {
   });
 
   it("is frame-src only, with no wildcard beyond Stripe's own", () => {
+    // Every third-party frame the app draws: the players, Stripe's payment
+    // form (pay-invoice-dialog), and the Drive folder picker
+    // (google-drive-picker.ts).
     expect(CONTENT_SECURITY_POLICY).toBe(
-      "frame-src 'self' https://www.youtube-nocookie.com https://www.instagram.com https://www.tiktok.com https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com",
+      "frame-src 'self' https://www.youtube-nocookie.com https://www.instagram.com https://www.tiktok.com https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://docs.google.com",
     );
   });
 

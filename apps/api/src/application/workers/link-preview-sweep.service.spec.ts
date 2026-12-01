@@ -327,6 +327,19 @@ describe('LinkPreviewSweepService video links (#6410)', () => {
     });
   });
 
+  it('ends a video link whose last try never finished as the bare card, without a read', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 3, REEL)]);
+
+    await service.sweep(NOW);
+    expect(fetcher.fetchPreview).not.toHaveBeenCalled();
+    expect(previews.finish.mock.calls[0][1]).toMatchObject({
+      title: null,
+      site_name: 'Instagram',
+      embed: { provider: 'instagram', id: 'C9xYz_AbC-1' },
+    });
+  });
+
   it('falls back to YouTube’s own thumbnail when the page gives none', async () => {
     const { service, previews, fetcher } = build();
     previews.findPending.mockResolvedValue([row('m1', 0, VIDEO)]);

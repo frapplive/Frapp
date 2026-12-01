@@ -222,7 +222,6 @@ describe("LinkPreviewCard video links (#6410)", () => {
       uri: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1&rel=0",
       headers: { Referer: "https://app.frapp.live/" },
     });
-    expect(props.originWhitelist).toEqual(["https://www.youtube-nocookie.com"]);
     expect(props.allowFileAccess).toBe(false);
     expect(openMessageLink).not.toHaveBeenCalled();
   });
@@ -261,26 +260,86 @@ describe("LinkPreviewCard video links (#6410)", () => {
   });
 
   it("keeps the WebView on the player and sends anything else out", () => {
-    const origin = "https://www.youtube-nocookie.com";
+    const yt = VIDEO.embed;
+    const player = "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ";
+    expect(stayOnPlayer({ url: `${player}?autoplay=1` }, yt)).toBe(true);
+    // The player's own frames, https only.
     expect(
-      stayOnPlayer({ url: `${origin}/embed/dQw4w9WgXcQ` }, origin),
+      stayOnPlayer({ url: "https://ads.example/frame", isTopFrame: false }, yt),
     ).toBe(true);
     expect(
-      stayOnPlayer(
-        { url: "https://ads.example/frame", isTopFrame: false },
-        origin,
-      ),
-    ).toBe(true);
+      stayOnPlayer({ url: "frapp://join?token=x", isTopFrame: false }, yt),
+    ).toBe(false);
     expect(openMessageLink).not.toHaveBeenCalled();
 
+    // Another page, even on the player's origin, goes to the in-app browser.
     expect(
-      stayOnPlayer({ url: "https://www.youtube.com/watch?v=x" }, origin),
+      stayOnPlayer({ url: "https://www.youtube.com/watch?v=x" }, yt),
+    ).toBe(false);
+    expect(
+      stayOnPlayer(
+        { url: "https://www.instagram.com/accounts/login/" },
+        { provider: "instagram", id: "C9xYz_AbC-1" },
+      ),
+    ).toBe(false);
+    expect(openMessageLink.mock.calls).toEqual([
+      ["https://www.youtube.com/watch?v=x"],
+      ["https://www.instagram.com/accounts/login/"],
+    ]);
+    // Any other scheme is dropped, never handed to the OS.
+    for (const url of [
+      "file:///etc/hosts",
+      "intent://x#Intent;end",
+      "frapp://join?token=x",
+      "http://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+    ]) {
+      expect(stayOnPlayer({ url }, yt)).toBe(false);
+    }
+    expect(openMessageLink).toHaveBeenCalledTimes(2);
+  });
+
+  it("makes stayOnPlayer the WebView's only gate", () => {
+    const tree = renderRow(linked({ link_preview: VIDEO }));
+    play(tree);
+    const props = FakeWebView.mock.calls.at(-1)![0];
+    // react-native-webview hands a request off its whitelist to the OS
+    // before asking the app, so the whitelist must let everything through.
+    expect(props.originWhitelist).toEqual(["*"]);
+    expect(
+      props.onShouldStartLoadWithRequest?.({
+        url: "https://www.youtube.com/watch?v=x",
+        isTopFrame: true,
+      }),
     ).toBe(false);
     expect(openMessageLink).toHaveBeenCalledWith(
       "https://www.youtube.com/watch?v=x",
     );
-    expect(stayOnPlayer({ url: "file:///etc/hosts" }, origin)).toBe(false);
-    expect(stayOnPlayer({ url: "intent://x#Intent;end" }, origin)).toBe(false);
-    expect(openMessageLink).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks Instagram and TikTok for nothing before the tap either", () => {
+    for (const card of [
+      {
+        url: "https://www.instagram.com/reel/C9xYz_AbC-1/",
+        title: null,
+        site_name: "Instagram",
+        description: null,
+        has_image: false,
+        embed: { provider: "instagram" as const, id: "C9xYz_AbC-1" },
+      },
+      {
+        ...CARD,
+        url: "https://www.tiktok.com/@a/video/7234567890123456789",
+        title: "A dance",
+        embed: { provider: "tiktok" as const, id: "7234567890123456789" },
+      },
+    ]) {
+      const drawn = JSON.stringify(
+        renderRow(linked({ link_preview: card })).toJSON(),
+      );
+      // The posted link itself is in the row's text; nothing the client
+      // would load from the provider is.
+      expect(drawn).not.toMatch(/\/embed\/|player\/v1|cdninstagram|tiktokcdn/);
+    }
+    expect(FakeWebView).not.toHaveBeenCalled();
   });
 });

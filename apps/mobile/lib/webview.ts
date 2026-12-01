@@ -19,10 +19,11 @@ export type {
  * the platform split in `webview-module.ts` / `webview-module.native.ts`, and
  * a caller without it opens the link in the in-app browser instead.
  *
- * Only the three video players load in it: see `VideoPlayer` in
- * `components/chat/link-preview-card.tsx`, which keeps the WebView on the
- * player's origin. Don't render arbitrary web content in it: Android's
- * WebView shares a FileProvider authority with Stripe (#6430).
+ * Only the three video players load in it: see `LinkPreviewVideo` and
+ * `stayOnPlayer` in `components/chat/link-preview-card.tsx`, which keep the
+ * WebView's top frame on the video's own player page. Don't render
+ * arbitrary web content in it: Android's WebView shares a FileProvider
+ * authority with Stripe (#6430).
  */
 const webView = createIsolatedModule<WebViewModule>({
   packageName: "react-native-webview",

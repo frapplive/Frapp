@@ -6,8 +6,9 @@ import type { LinkPreview } from "@repo/chat-core/types";
 import { useLinkPreviewImage } from "@repo/hooks";
 import { SignetTokens } from "@repo/theme/signet";
 import {
+  PRODUCTION_APP_ORIGIN,
+  videoEmbedIsPlayerPage,
   videoEmbedIsPortrait,
-  videoEmbedOrigin,
   videoEmbedPlayerUrl,
   videoEmbedProviderName,
   type VideoEmbed,
@@ -62,19 +63,11 @@ export function LinkPreviewCard({
   const showImage = preview.has_image && (image.isPending || !!imageUrl);
   const site = linkPreviewSiteLabel(preview);
 
-  return (
-    <Pressable
-      testID="link-preview-card"
-      accessibilityRole="link"
-      accessibilityLabel={
-        preview.title ? `${preview.title}, ${site}` : site
-      }
-      onPress={() =>
-        void openMessageLink(preview.url, { dashboardLinksInApp: true })
-      }
-      onLongPress={onLongPress}
-      style={({ pressed }) => [styles.block, pressed ? styles.pressed : null]}
-    >
+  const openLink = () =>
+    void openMessageLink(preview.url, { dashboardLinksInApp: true });
+  const label = preview.title ? `${preview.title}, ${site}` : site;
+  const text = (
+    <>
       <Text style={styles.site} numberOfLines={1}>
         {site}
       </Text>
@@ -88,7 +81,28 @@ export function LinkPreviewCard({
           {preview.description}
         </Text>
       ) : null}
-      {preview.embed ? (
+    </>
+  );
+
+  // A video's card is two controls, the link and the player, side by side
+  // rather than one inside the other: a pressable around the player would
+  // take its taps (open the link over a playing video) and hide its play
+  // button from VoiceOver and TalkBack, which read a pressable as one element.
+  if (preview.embed) {
+    return (
+      <View testID="link-preview-card" style={styles.block}>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={label}
+          onPress={openLink}
+          onLongPress={onLongPress}
+          style={({ pressed }) => [
+            styles.textBlock,
+            pressed ? styles.pressed : null,
+          ]}
+        >
+          {text}
+        </Pressable>
         <LinkPreviewVideo
           embed={preview.embed}
           url={preview.url}
@@ -97,7 +111,21 @@ export function LinkPreviewCard({
           messageId={messageId}
           onLongPress={onLongPress}
         />
-      ) : showImage ? (
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      testID="link-preview-card"
+      accessibilityRole="link"
+      accessibilityLabel={label}
+      onPress={openLink}
+      onLongPress={onLongPress}
+      style={({ pressed }) => [styles.block, pressed ? styles.pressed : null]}
+    >
+      {text}
+      {showImage ? (
         <View style={styles.imageBox} testID="link-preview-image">
           {imageUrl ? (
             <Image
@@ -120,7 +148,7 @@ export function LinkPreviewCard({
  * play (error 153) for a page that sends no referrer, which a WebView's first
  * load otherwise is; this is the web app, where the same player runs.
  */
-const PLAYER_REFERRER = "https://app.frapp.live/";
+const PLAYER_REFERRER = `${PRODUCTION_APP_ORIGIN}/`;
 
 /**
  * A video link's thumbnail and play button, then its player (#6410), web's
@@ -163,18 +191,27 @@ function LinkPreviewVideo({
     const webView = loadWebView();
     if (webView) {
       const { WebView } = webView;
-      const origin = videoEmbedOrigin(embed.provider);
       return (
-        <View style={box} testID="link-preview-player">
+        // Claims the touch, so a tap on the player's controls never reaches
+        // the row's own press and long-press.
+        <View
+          style={box}
+          testID="link-preview-player"
+          onStartShouldSetResponder={() => true}
+        >
           <WebView
             source={{
               uri: videoEmbedPlayerUrl(embed),
               headers: { Referer: PLAYER_REFERRER },
             }}
             style={StyleSheet.absoluteFill}
-            originWhitelist={[origin]}
+            // Every request reaches `stayOnPlayer`: the library hands one
+            // off the whitelist straight to the OS (`Linking.openURL`), any
+            // scheme, before asking the app, so the whitelist is left open
+            // and `stayOnPlayer` is the one gate.
+            originWhitelist={["*"]}
             onShouldStartLoadWithRequest={(request) =>
-              stayOnPlayer(request, origin)
+              stayOnPlayer(request, embed)
             }
             allowsInlineMediaPlayback
             allowsFullscreenVideo
@@ -222,24 +259,32 @@ function LinkPreviewVideo({
 }
 
 /**
- * Whether the player's WebView may load a request: anything inside the
- * player's own frames, and the player's origin at the top. Any other page it
- * tries to open goes to the in-app browser, so the WebView never shows a page
- * that isn't the player (#6430).
+ * Whether the player's WebView may load a request (#6430: it shows only the
+ * player).
+ *
+ * - At the top, only the video's own player page (`videoEmbedIsPlayerPage`).
+ *   Any other `https` page the player opens (a profile, "Watch on YouTube",
+ *   the provider's sign-in) goes to the in-app browser; anything else (an
+ *   app's own scheme, `intent:`, `tel:`) is dropped.
+ * - Inside the player's own frames (iOS asks about those too), `https` only:
+ *   the player's page decides what it embeds, as it does in a browser.
  */
 export function stayOnPlayer(
   request: WebViewNavigation,
-  origin: string,
+  embed: VideoEmbed,
 ): boolean {
-  if (request.isTopFrame === false) return true;
   let target: URL;
   try {
     target = new URL(request.url);
   } catch {
     return false;
   }
-  if (target.origin === origin) return true;
-  if (target.protocol === "https:") void openMessageLink(target.toString());
+  if (request.isTopFrame === false) {
+    return target.protocol === "https:" || target.href === "about:blank";
+  }
+  if (target.href === "about:blank") return true;
+  if (videoEmbedIsPlayerPage(embed, target.href)) return true;
+  if (target.protocol === "https:") void openMessageLink(target.href);
   return false;
 }
 
@@ -272,6 +317,7 @@ function createStyles(tokens: SignetTokens) {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
     },
+    textBlock: { gap: tokens.spacing.xs },
     videoBox: {
       marginTop: tokens.spacing.xs,
       borderRadius: tokens.radius.chip,

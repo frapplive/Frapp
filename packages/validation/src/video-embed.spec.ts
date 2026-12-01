@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   videoEmbedFromUrl,
+  videoEmbedIsPlayerPage,
+  videoEmbedThumbnailUrl,
   videoEmbedOf,
   videoEmbedOrigin,
   videoEmbedPlayerUrl,
@@ -82,5 +84,33 @@ describe("videoEmbedPlayerUrl", () => {
       "https://www.instagram.com",
       "https://www.tiktok.com",
     ]);
+  });
+});
+
+describe("videoEmbedIsPlayerPage", () => {
+  const yt = { provider: "youtube" as const, id: "dQw4w9WgXcQ" };
+  const ig = { provider: "instagram" as const, id: "C9xYz_AbC-1" };
+  it("allows the video's own player only", () => {
+    expect(videoEmbedIsPlayerPage(yt, videoEmbedPlayerUrl(yt))).toBe(true);
+    expect(
+      videoEmbedIsPlayerPage(yt, "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"),
+    ).toBe(true);
+    expect(
+      videoEmbedIsPlayerPage(ig, "https://www.instagram.com/p/C9xYz_AbC-1/embed/captioned/"),
+    ).toBe(true);
+    expect(
+      videoEmbedIsPlayerPage(yt, "https://www.youtube-nocookie.com/embed/aaaaaaaaaaa"),
+    ).toBe(false);
+    expect(
+      videoEmbedIsPlayerPage(yt, "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQevil"),
+    ).toBe(false);
+    expect(videoEmbedIsPlayerPage(ig, "https://www.instagram.com/accounts/login/")).toBe(false);
+    expect(videoEmbedIsPlayerPage(ig, "https://www.instagram.com/someone/")).toBe(false);
+    expect(videoEmbedIsPlayerPage(yt, "not a url")).toBe(false);
+  });
+
+  it("has a fixed thumbnail for YouTube only", () => {
+    expect(videoEmbedThumbnailUrl(yt)).toBe("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
+    expect(videoEmbedThumbnailUrl(ig)).toBeNull();
   });
 });

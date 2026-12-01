@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeRow } from "@repo/chat-core/types";
@@ -188,6 +188,27 @@ describe("MessageItem video card (#6410)", () => {
     expect(card.querySelector("iframe")?.getAttribute("src")).toBe(
       "https://www.instagram.com/p/C9xYz_AbC-1/embed/",
     );
+  });
+
+  it("asks Instagram and TikTok for nothing before the click either", () => {
+    for (const card of [
+      REEL,
+      {
+        ...CARD,
+        url: "https://www.tiktok.com/@a/video/7234567890123456789",
+        title: "A dance",
+        embed: { provider: "tiktok", id: "7234567890123456789" },
+      },
+    ]) {
+      const row = renderRow(message({ card }))!;
+      expect(row.querySelector("iframe")).toBeNull();
+      // The posted link is the row's text; nothing the browser would load
+      // from the provider is in it.
+      expect(row.innerHTML).not.toMatch(
+        /\/embed\/|player\/v1|cdninstagram|tiktokcdn/,
+      );
+      cleanup();
+    }
   });
 
   it("never builds a player from an embed it can't trust", () => {

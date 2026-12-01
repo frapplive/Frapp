@@ -27,6 +27,8 @@ interface ProviderRule {
   /** Whether the player is portrait (9:16) rather than 16:9. */
   portrait: boolean;
   player: (id: string) => string;
+  /** The video's thumbnail at a fixed address, where the provider has one. */
+  thumbnail?: (id: string) => string;
 }
 
 const PROVIDERS: Record<VideoEmbedProvider, ProviderRule> = {
@@ -38,6 +40,7 @@ const PROVIDERS: Record<VideoEmbedProvider, ProviderRule> = {
     // The privacy-enhanced host, which sets no cookie until the video plays.
     player: (id) =>
       `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0`,
+    thumbnail: (id) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
   },
   instagram: {
     name: "Instagram",
@@ -142,6 +145,38 @@ export function videoEmbedOf(raw: unknown): VideoEmbed | null {
 /** The provider's official player for the video, which plays on load. */
 export function videoEmbedPlayerUrl(video: VideoEmbed): string {
   return PROVIDERS[video.provider].player(video.id);
+}
+
+/**
+ * Whether an address is the video's own player page: the player's origin and
+ * path, whatever its query. The phone's WebView loads nothing else at the top
+ * (`stayOnPlayer`): a player's links to the rest of the provider's site (a
+ * profile, "Watch on YouTube") are on the same origin, so the origin alone
+ * would let the whole site, sign-in form included, into the app.
+ */
+export function videoEmbedIsPlayerPage(video: VideoEmbed, raw: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  const player = new URL(videoEmbedPlayerUrl(video));
+  if (url.origin !== player.origin) return false;
+  // Instagram's embed may add a trailing segment (`/embed/captioned/`).
+  return (
+    url.pathname === player.pathname ||
+    url.pathname.startsWith(player.pathname.replace(/\/?$/, "/"))
+  );
+}
+
+/**
+ * The video's thumbnail at a fixed address, for when its page gives none, or
+ * null for a provider without one (only YouTube serves one by id). The API
+ * reads it through the guarded fetcher, never a client.
+ */
+export function videoEmbedThumbnailUrl(video: VideoEmbed): string | null {
+  return PROVIDERS[video.provider].thumbnail?.(video.id) ?? null;
 }
 
 /** The provider's name, for a card whose page gave none. */

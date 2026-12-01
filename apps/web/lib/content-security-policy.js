@@ -15,6 +15,12 @@
  * - Stripe, whose payment form (dues, `components/billing/pay-invoice-dialog`)
  *   and card checks run in Stripe's own frames: Stripe's documented
  *   `frame-src` for Stripe.js.
+ * - Google's Drive Picker, which draws its dialog in a `docs.google.com`
+ *   frame when an officer connects a chapter's Drive folder
+ *   (`lib/google-drive-picker.ts`): Google's documented `frame-src` for it.
+ *
+ * A new third-party frame anywhere in the app needs its origin here, or the
+ * browser refuses it.
  */
 export const VIDEO_PLAYER_ORIGINS = Object.freeze([
   "https://www.youtube-nocookie.com",
@@ -28,9 +34,14 @@ export const STRIPE_FRAME_ORIGINS = Object.freeze([
   "https://hooks.stripe.com",
 ]);
 
+export const GOOGLE_PICKER_FRAME_ORIGINS = Object.freeze([
+  "https://docs.google.com",
+]);
+
 export const CONTENT_SECURITY_POLICY = `frame-src 'self' ${[
   ...VIDEO_PLAYER_ORIGINS,
   ...STRIPE_FRAME_ORIGINS,
+  ...GOOGLE_PICKER_FRAME_ORIGINS,
 ].join(" ")}`;
 
 /** `next.config.js` `headers()` entries: the policy on every path. */

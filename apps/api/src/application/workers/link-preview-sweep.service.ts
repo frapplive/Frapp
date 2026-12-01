@@ -19,6 +19,7 @@ import {
 import {
   videoEmbedFromUrl,
   videoEmbedProviderName,
+  videoEmbedThumbnailUrl,
   type VideoEmbed,
 } from '@repo/validation';
 import type { ChatLinkPreview } from '#domain/entities/chat.entity';
@@ -134,7 +135,7 @@ export class LinkPreviewSweepService {
       const { preview } = result;
       const imagePath = await this.copyFirstImage(claimed, [
         preview.image_url,
-        embed && videoThumbnailUrl(embed),
+        embed && videoEmbedThumbnailUrl(embed),
       ]);
       const card: ChatLinkPreview = {
         url: row.url,
@@ -171,7 +172,7 @@ export class LinkPreviewSweepService {
       await this.store(row, null, null);
       return false;
     }
-    const imagePath = await this.copyFirstImage(row, [videoThumbnailUrl(embed)]);
+    const imagePath = await this.copyFirstImage(row, [videoEmbedThumbnailUrl(embed)]);
     return this.store(
       row,
       {
@@ -295,17 +296,6 @@ export class LinkPreviewSweepService {
       return false;
     }
   }
-}
-
-/**
- * A video's thumbnail at a fixed address, for when its page gives none, or
- * null for a provider without one. YouTube serves every video's at
- * `i.ytimg.com`; it is read through the same guarded fetcher as any image.
- */
-export function videoThumbnailUrl(embed: VideoEmbed): string | null {
-  return embed.provider === 'youtube'
-    ? `https://i.ytimg.com/vi/${embed.id}/hqdefault.jpg`
-    : null;
 }
 
 /**
