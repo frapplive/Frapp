@@ -94,7 +94,7 @@ const CHANNEL_ALBUM_REFUSED =
  * reads by its lists or its members (open, limited to some roles, or
  * private), never a DM, a group DM or the audit log. Its album's readers are
  * then exactly the channel's readers (#6439 A). The database repeats it in
- * `set_channel_photo_album` and the trigger (`20261201060320`).
+ * `set_channel_photo_album` and the trigger (`20261201175306`).
  */
 export function canKeepPhotoAlbum(
   channel: Pick<AlbumSourceChannel, 'type' | 'is_audit_log'>,
@@ -211,7 +211,7 @@ interface Reader {
  * (`isOpenToWholeChapter`). The database's reads apply the same rule on every
  * read, so a channel closed later stops showing its photos in other albums;
  * only its own album keeps showing them, to its readers
- * (`20261201060320`). A message deleted in chat leaves every album
+ * (`20261201175306`). A message deleted in chat leaves every album
  * (`20261129223009_photo_albums.sql`). Neither the reads nor the pull ever
  * hand out a photo by someone the reader blocked, as chat masks them.
  */

@@ -1,9 +1,9 @@
 import { db, miss } from "../harness.mjs";
 import { ANON_KEY, probeAs, signedIn } from "../probe.mjs";
 
-// ─── Functional + black-box: a private channel's album (20261201060320)
+// ─── Functional + black-box: a private channel's album (20261201175306)
 //
-// 20261201060320 (#6438, #6439 option A) lets a channel that isn't open keep
+// 20261201175306 (#6438, #6439 option A) lets a channel that isn't open keep
 // an album whose readers are exactly the channel's readers. The API decides
 // who reads the channel (chat's own predicate) and passes the linked channels
 // the reader may read as `p_readable_channel_ids`. This tier drives what the
@@ -29,7 +29,7 @@ import { ANON_KEY, probeAs, signedIn } from "../probe.mjs";
 //
 // Everything runs inside one transaction and is rolled back.
 console.log(
-  "\n=== Functional + black-box: a private channel's album (20261201060320) ===",
+  "\n=== Functional + black-box: a private channel's album (20261201175306) ===",
 );
 {
   const id = (n) => `c6438100-0000-4000-8000-${String(n).padStart(12, "0")}`;
