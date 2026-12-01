@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
-import { useEffect, useRef } from "react";
-import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
+import { useCallback, useEffect, useRef } from "react";
+import {
+  useFocusEffect,
+  useGlobalSearchParams,
+  usePathname,
+  useRouter,
+} from "expo-router";
 import {
   newFrappFailureCopy,
   useNewFrappPreview,
@@ -34,13 +39,31 @@ export function useNewFrappAllowed(): boolean {
  * (`spec/ui/mobile/navigation.md` § Going back), so back from it lands here
  * on You. `replace` or `dismissTo` would put it in the tabs' place: nothing
  * would be under it, and a tab in its shell would then stack the tabs again.
+ *
+ * A push adds a screen each time, so it opens once a visit: a second press
+ * that lands before the new screen covers the row (a double tap) would stack
+ * a second copy, and back from the first would land on it instead of You.
+ * The latch is a ref, claimed in the press itself, because a re-render is
+ * too late to stop the second press. It is released when You has focus
+ * again.
  */
 export function NewFrappRow({ leading }: { leading?: ReactNode }) {
   const router = useRouter();
   const preview = useNewFrappPreview();
   const setPreview = useSetNewFrappPreview();
+  const opened = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      opened.current = false;
+      return undefined;
+    }, []),
+  );
   if (!preview.data?.allowed) return null;
-  const open = () => router.push(NEW_FRAPP_HOME);
+  const open = () => {
+    if (opened.current) return;
+    opened.current = true;
+    router.push(NEW_FRAPP_HOME);
+  };
   const turnOn = () =>
     setPreview.mutate(true, {
       onSuccess: open,

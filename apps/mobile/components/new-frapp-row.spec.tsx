@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Alert } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +10,8 @@ const nav = vi.hoisted(() => ({
   dismissTo: vi.fn(),
   replace: vi.fn(),
   navigate: vi.fn(),
+  /** What the mounted screen runs each time it has focus again. */
+  onFocus: new Set<() => void>(),
 }));
 const preview = vi.hoisted(() => ({
   read: { isPending: true, data: undefined } as {
@@ -24,6 +27,16 @@ const preview = vi.hoisted(() => ({
 vi.mock("expo-router", () => ({
   usePathname: () => nav.pathname,
   useGlobalSearchParams: () => nav.params,
+  // On mount, as a focused screen runs it, and again on `refocus()`.
+  useFocusEffect: (effect: () => void) => {
+    useEffect(() => {
+      effect();
+      nav.onFocus.add(effect);
+      return () => {
+        nav.onFocus.delete(effect);
+      };
+    }, [effect]);
+  },
   useRouter: () => ({
     push: nav.push,
     dismissTo: nav.dismissTo,
@@ -77,6 +90,13 @@ afterEach(() => {
   act(() => tree?.unmount());
   tree = undefined;
 });
+
+/** You has focus again: the screen pushed over it was closed. */
+function refocus() {
+  act(() => {
+    for (const effect of [...nav.onFocus]) effect();
+  });
+}
 
 /** No call that puts a route in another's place, or stacks a second copy. */
 function expectNoStackedCopy() {
@@ -219,6 +239,28 @@ describe("NewFrappRow (#6443)", () => {
     expect(nav.push).toHaveBeenCalledWith("/x/messages");
     expect(nav.dismissTo).not.toHaveBeenCalled();
     expectNoStackedCopy();
+  });
+
+  it("opens it once for a double tap, and again after coming back to You", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: true } };
+    const row = press();
+    // The second press of a double tap, before the new screen covers You.
+    act(() => row.props.onPress());
+    expect(nav.push.mock.calls).toEqual([["/x/messages"]]);
+
+    // Back on You, the row opens it again.
+    refocus();
+    act(() => row.props.onPress());
+    expect(nav.push.mock.calls).toEqual([["/x/messages"], ["/x/messages"]]);
+  });
+
+  it("opens it once when a write is answered twice", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: false } };
+    press();
+    const first = handlers();
+    act(() => first.onSuccess());
+    act(() => first.onSuccess());
+    expect(nav.push.mock.calls).toEqual([["/x/messages"]]);
   });
 
   it("does nothing while a write is out", () => {
