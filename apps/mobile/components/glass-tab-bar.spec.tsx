@@ -63,6 +63,19 @@ vi.mock("@/lib/chat/unread-conversations", async (importOriginal) => ({
   useUnreadConversationCount: () => unreadConversations.count,
 }));
 
+// Chat's mark has its own spec (`lib/chat/unread-channels.spec.tsx`); the bar
+// only draws and names it (#6469).
+const channelMark = vi.hoisted(() => ({
+  value: null as
+    | { kind: "mentions"; count: number }
+    | { kind: "unread" }
+    | null,
+}));
+vi.mock("@/lib/chat/unread-channels", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat/unread-channels")>()),
+  useChannelUnreadMark: () => channelMark.value,
+}));
+
 // The You tab's avatar has its own spec (`you-tab-avatar.spec.tsx`); the bar
 // only reads the picked status to name it.
 const ownStatus = vi.hoisted(() => ({
@@ -342,6 +355,47 @@ describe("the bar (#3344)", () => {
       ).toBeDefined();
     } finally {
       unreadConversations.count = 0;
+    }
+  });
+
+  // #6469: Chat's tab marks unread channel messages, a dot for plain unread
+  // and a mention-red count for mentions.
+  it("marks Chat's tab with a dot for unread, a red count for mentions, and says it", () => {
+    const find = (tree: ReactTestRenderer, id: string) =>
+      tree.root.findAll(
+        (node) => typeof node.type === "string" && node.props.testID === id,
+      );
+    try {
+      channelMark.value = null;
+      let tree = render("activity");
+      expect(find(tree, "tab-chat-dot")).toHaveLength(0);
+      expect(find(tree, "tab-chat-badge")).toHaveLength(0);
+      expect(byLabel(tree.root, "Chat")).toBeDefined();
+
+      channelMark.value = { kind: "unread" };
+      tree = render("activity");
+      const [dot] = find(tree, "tab-chat-dot");
+      expect(dot).toBeDefined();
+      expect(flat(dot!.props.style).backgroundColor).toBe(
+        signetDarkTokens.color.text.foreground,
+      );
+      expect(find(tree, "tab-chat-badge")).toHaveLength(0);
+      expect(byLabel(tree.root, "Chat, unread messages")).toBeDefined();
+
+      channelMark.value = { kind: "mentions", count: 2 };
+      tree = render("activity");
+      const [pill] = find(tree, "tab-chat-badge");
+      expect(flat(pill!.props.style).backgroundColor).toBe(
+        signetDarkTokens.color.semantic.mention,
+      );
+      expect(drawnText(pill!)).toBe("2");
+      expect(find(tree, "tab-chat-dot")).toHaveLength(0);
+      expect(byLabel(tree.root, "Chat, 2 mentions")).toBeDefined();
+
+      channelMark.value = { kind: "mentions", count: 120 };
+      expect(drawnText(find(render(), "tab-chat-badge")[0]!)).toBe("99+");
+    } finally {
+      channelMark.value = null;
     }
   });
 
