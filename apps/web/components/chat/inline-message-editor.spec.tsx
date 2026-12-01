@@ -1,4 +1,5 @@
 import { render } from "@testing-library/react";
+import { PluginKey } from "@tiptap/pm/state";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -9,6 +10,7 @@ import {
   chatMentionExtension,
   chatText,
   chatTextKit,
+  closeMentionList,
   createKeymap,
   editorMentionPicks,
   pasteAsLines,
@@ -181,6 +183,37 @@ describe("InlineMessageEditor", () => {
     );
     // The row's chips open as chips.
     expect(JSON.stringify(options.content)).toContain('"type":"mention"');
+    // Not the Forward dialog's options: no placeholder, focus on open.
+    expect(options.extensions.map((extension) => extension.name)).not.toContain(
+      "placeholder",
+    );
+  });
+
+  it("takes a label, a placeholder and no autofocus for a host like Forward's (#6525)", () => {
+    render(
+      <InlineMessageEditor
+        value=""
+        ariaLabel="Add a message (optional)"
+        placeholder="Add a message (optional)"
+        autoFocus={false}
+        onChange={vi.fn()}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const options = captured.at(-1)! as (typeof captured)[number] & {
+      autofocus?: unknown;
+    };
+    expect(options.editorProps?.attributes?.["aria-label"]).toBe(
+      "Add a message (optional)",
+    );
+    expect(options.editorProps?.attributes?.class).toContain(
+      "chat-composer-editor",
+    );
+    expect(options.extensions.map((extension) => extension.name)).toContain(
+      "placeholder",
+    );
+    expect(options.autofocus).toBe(false);
   });
 
   it("reports what the member typed, as the text Save sends", () => {
@@ -298,6 +331,38 @@ describe("chatMentionExtension onlyOnceTyped", () => {
   });
 });
 
+describe("closeMentionList (#6525)", () => {
+  it("closes an open list and says so, and says no when none is open", () => {
+    const pluginKey = new PluginKey("spec-mention");
+    const started = vi.fn();
+    const exited = vi.fn();
+    const extension = chatMentionExtension(
+      { current: [] },
+      { current: [] },
+      { pluginKey, container: "[data-spec-modal]" },
+    );
+    expect(extension.options.suggestion.container).toBe("[data-spec-modal]");
+    const configured = extension.configure({
+      suggestion: {
+        ...extension.options.suggestion,
+        render: () => ({ onStart: started, onExit: exited }),
+      },
+    });
+    const editor = new Editor({
+      extensions: [chatTextKit(), configured],
+      content: buildEditDoc("hi "),
+    });
+    editor.commands.focus("end");
+    expect(closeMentionList(editor, pluginKey)).toBe(false);
+    editor.commands.insertContent("@sh");
+    expect(started).toHaveBeenCalledTimes(1);
+    expect(closeMentionList(editor, pluginKey)).toBe(true);
+    expect(exited).toHaveBeenCalledTimes(1);
+    expect(closeMentionList(editor, pluginKey)).toBe(false);
+    editor.destroy();
+    expect(closeMentionList(editor, pluginKey)).toBe(false);
+  });
+});
 
 describe("editorMentionPicks (#3835)", () => {
   function withExtension(content: unknown) {
