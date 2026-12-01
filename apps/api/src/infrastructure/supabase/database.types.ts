@@ -1676,6 +1676,23 @@ export interface Database {
         }[];
       };
       /**
+       * `20261201002337` (#6438). Turns a channel's "Keep a photo album" on
+       * (reusing or making its album, then adding the channel's photos once)
+       * or off; returns the album's id, or null turning off a channel with
+       * none. Raises 42501 for a channel not open to the whole chapter.
+       * Service role only.
+       */
+      set_channel_photo_album: {
+        Args: {
+          p_chapter_id: string;
+          p_channel_id: string;
+          p_follow: boolean;
+          p_title: string;
+          p_user_id: string;
+        };
+        Returns: string | null;
+      };
+      /**
        * `20261111233000` (#3722). Sets a category's who-can-see and
        * who-can-post lists, and the same lists on every channel in it that
        * matched the category before, in one transaction. Returns the ids of

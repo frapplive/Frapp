@@ -9,6 +9,7 @@ import {
 import {
   ALBUM_ADD_MAX,
   ALBUM_PHOTOS_MAX,
+  ALBUM_TITLE_MAX_LENGTH,
   CHANNEL_PHOTOS_PAGE,
 } from '@repo/validation';
 import {
@@ -19,6 +20,7 @@ import {
   type PhotoAlbumChanges,
 } from '#domain/repositories/photo-album.repository.interface';
 import type {
+  AlbumSourceChannel,
   PhotoAlbum,
   VisibleAlbumPhoto,
 } from '#domain/entities/photo-album.entity';
@@ -82,6 +84,18 @@ export function parseChannelPhotosCursor(raw: string): {
   return { created_at: createdAt, id };
 }
 
+const CHANNEL_ALBUM_CLOSED =
+  'Only a channel the whole chapter can read can keep a photo album';
+
+/** A channel album's first title: the channel's name, within an album title's length. */
+export function channelAlbumTitle(channelName: string): string {
+  const name = channelName.trim();
+  return (name.length > 0 ? name : 'Channel photos').slice(
+    0,
+    ALBUM_TITLE_MAX_LENGTH,
+  );
+}
+
 /** The folder a chapter's album uploads are minted under. */
 export function albumUploadPrefix(chapterId: string): string {
   return `chapters/${chapterId}/photos/`;
@@ -127,6 +141,14 @@ export interface AlbumView {
   photos: AlbumPhotoView[];
   created_at: string;
   updated_at: string;
+}
+
+/** A channel's "Keep a photo album" switch (#6438). */
+export interface ChannelAlbumView {
+  channel_id: string;
+  open: boolean;
+  following: boolean;
+  album: { id: string; title: string } | null;
 }
 
 export interface UploadedPhotoInput {
@@ -277,7 +299,51 @@ export class PhotoAlbumService {
     };
   }
 
+  /** The channel's album switch (#6438): whether it can be on, is, and its album. */
+  async channelAlbum(
+    chapterId: string,
+    channelId: string,
+  ): Promise<ChannelAlbumView> {
+    const [channel, album] = await Promise.all([
+      this.albums.findChannel(chapterId, channelId),
+      this.albums.findChannelAlbum(chapterId, channelId),
+    ]);
+    if (!channel) throw new NotFoundException('Channel not found');
+    return this.channelAlbumView(channelId, channel, album);
+  }
+
   // ── Writes ─────────────────────────────────────────────────────────────
+
+  /**
+   * Turns a channel's "Keep a photo album" on or off (#6438); the controller
+   * holds it to `channels:manage`. On is refused for a channel the whole
+   * chapter can't read (open channels only until #6439 decides private
+   * ones); off is always allowed, so a channel closed later can be let go.
+   * The album is made the first time, titled with the channel's name.
+   */
+  async setChannelAlbum(
+    chapterId: string,
+    userId: string,
+    channelId: string,
+    following: boolean,
+  ): Promise<ChannelAlbumView> {
+    const channel = await this.albums.findChannel(chapterId, channelId);
+    if (!channel) throw new NotFoundException('Channel not found');
+    if (following && !isOpenToWholeChapter(channel)) {
+      throw new ForbiddenException(CHANNEL_ALBUM_CLOSED);
+    }
+    const result = await this.albums.setChannelAlbum(
+      chapterId,
+      channelId,
+      following,
+      channelAlbumTitle(channel.name),
+      userId,
+    );
+    // The channel closed between the read and the write.
+    if (result === 'closed') throw new ForbiddenException(CHANNEL_ALBUM_CLOSED);
+    const album = await this.albums.findChannelAlbum(chapterId, channelId);
+    return this.channelAlbumView(channelId, channel, album);
+  }
 
   async create(
     chapterId: string,
@@ -497,6 +563,19 @@ export class PhotoAlbumService {
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────
+
+  private channelAlbumView(
+    channelId: string,
+    channel: AlbumSourceChannel,
+    album: PhotoAlbum | null,
+  ): ChannelAlbumView {
+    return {
+      channel_id: channelId,
+      open: isOpenToWholeChapter(channel),
+      following: album?.follows_channel === true,
+      album: album ? { id: album.id, title: album.title } : null,
+    };
+  }
 
   private async requireAlbum(
     albumId: string,

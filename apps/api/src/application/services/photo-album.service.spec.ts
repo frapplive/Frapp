@@ -8,6 +8,7 @@ import {
   PhotoAlbumService,
   albumUploadPrefix,
   channelPhotosCursor,
+  channelAlbumTitle,
   parseChannelPhotosCursor,
 } from './photo-album.service';
 import type { IPhotoAlbumRepository } from '#domain/repositories/photo-album.repository.interface';
@@ -32,6 +33,7 @@ const U2 = '0a000000-0000-4000-8000-000000000002';
 const HASH = '1QcSHQRnh493V4dIh4eXh1h4kJUI';
 
 const OPEN = { type: 'PUBLIC', who_can_see: null, is_audit_log: false };
+const OPEN_CHANNEL = { name: 'flicks', ...OPEN };
 
 function album(extra: Partial<PhotoAlbum> = {}): PhotoAlbum {
   return {
@@ -40,6 +42,8 @@ function album(extra: Partial<PhotoAlbum> = {}): PhotoAlbum {
     title: 'Formal',
     cover_photo_id: null,
     created_by: CREATOR,
+    channel_id: null,
+    follows_channel: false,
     created_at: '2026-11-01T00:00:00Z',
     updated_at: '2026-11-01T00:00:00Z',
     ...extra,
@@ -109,7 +113,9 @@ describe('PhotoAlbumService (#6263)', () => {
       deletePhoto: jest.fn(),
       findPullableAttachments: jest.fn().mockResolvedValue([]),
       findOpenChannels: jest.fn().mockResolvedValue([]),
-      findChannel: jest.fn().mockResolvedValue(OPEN),
+      findChannel: jest.fn().mockResolvedValue(OPEN_CHANNEL),
+      findChannelAlbum: jest.fn().mockResolvedValue(null),
+      setChannelAlbum: jest.fn().mockResolvedValue('set'),
       findChannelPhotos: jest.fn().mockResolvedValue([]),
     };
     storage = {
@@ -643,6 +649,7 @@ describe('PhotoAlbumService (#6263)', () => {
 
     it('refuses a channel not open to the whole chapter, and 404s one the chapter lacks', async () => {
       repo.findChannel.mockResolvedValue({
+        name: 'officers',
         type: 'PRIVATE',
         who_can_see: null,
         is_audit_log: false,
@@ -687,6 +694,96 @@ describe('PhotoAlbumService (#6263)', () => {
         ]),
       ).rejects.toThrow(BadRequestException);
       expect(storage.getSignedUploadUrl).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a channel's album (#6438)", () => {
+    const CHANNEL = 'chan-1';
+
+    it('reads the switch: off with no album, then on with its album', async () => {
+      await expect(service.channelAlbum(CHAPTER, CHANNEL)).resolves.toEqual({
+        channel_id: CHANNEL,
+        open: true,
+        following: false,
+        album: null,
+      });
+
+      repo.findChannelAlbum.mockResolvedValue(
+        album({ channel_id: CHANNEL, follows_channel: true, title: 'flicks' }),
+      );
+      await expect(service.channelAlbum(CHAPTER, CHANNEL)).resolves.toEqual({
+        channel_id: CHANNEL,
+        open: true,
+        following: true,
+        album: { id: ALBUM, title: 'flicks' },
+      });
+    });
+
+    it('turns it on titled with the channel name, crediting the officer', async () => {
+      repo.findChannelAlbum.mockResolvedValue(
+        album({ channel_id: CHANNEL, follows_channel: true, title: 'flicks' }),
+      );
+      const view = await service.setChannelAlbum(
+        CHAPTER,
+        CREATOR,
+        CHANNEL,
+        true,
+      );
+
+      expect(repo.setChannelAlbum).toHaveBeenCalledWith(
+        CHAPTER,
+        CHANNEL,
+        true,
+        'flicks',
+        CREATOR,
+      );
+      expect(view.following).toBe(true);
+      expect(view.album).toEqual({ id: ALBUM, title: 'flicks' });
+    });
+
+    it('refuses on for a channel the whole chapter cannot read, but lets it go off', async () => {
+      repo.findChannel.mockResolvedValue({
+        ...OPEN_CHANNEL,
+        who_can_see: ['tier:officers'],
+      });
+      await expect(
+        service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
+      ).rejects.toThrow(ForbiddenException);
+      expect(repo.setChannelAlbum).not.toHaveBeenCalled();
+
+      await expect(
+        service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, false),
+      ).resolves.toMatchObject({ open: false, following: false });
+      expect(repo.setChannelAlbum).toHaveBeenCalledWith(
+        CHAPTER,
+        CHANNEL,
+        false,
+        'flicks',
+        CREATOR,
+      );
+    });
+
+    it('refuses when the channel closed between the read and the write', async () => {
+      repo.setChannelAlbum.mockResolvedValue('closed');
+      await expect(
+        service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('404s a channel the chapter lacks', async () => {
+      repo.findChannel.mockResolvedValue(null);
+      await expect(service.channelAlbum(CHAPTER, CHANNEL)).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(
+        service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('titles the album within an album title, never blank', () => {
+      expect(channelAlbumTitle('  flicks ')).toBe('flicks');
+      expect(channelAlbumTitle('x'.repeat(120))).toHaveLength(80);
+      expect(channelAlbumTitle('   ')).toBe('Channel photos');
     });
   });
 });
