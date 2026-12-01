@@ -3,7 +3,7 @@
 The whole app is being rebuilt in a new look on `main`, in a fenced new tree, and switched over for
 everyone in one flip PR (epic [#6440](https://github.com/frapplive/Frapp/issues/6440)). This page owns
 the mechanics: where the new tree lives, how an account previews it, what keeps it apart from legacy,
-and how the flip moves it into place. Why and in what order is the `ui-cutover` skill
+and how the flip and the sweep after it move it into place. Why and in what order is the `ui-cutover` skill
 (`.claude/skills/ui-cutover/SKILL.md`); what the new look is, the reference boards
 (`spec/ui/reference/`). Written by Stage 0 ([#6443](https://github.com/frapplive/Frapp/issues/6443)).
 
@@ -28,7 +28,9 @@ A route joins the new tree by adding its page under `x/` on both apps and its pa
 ## The preview switch
 
 Only an account on the allowlist can see the switch or turn it on. Everyone else sees today's app,
-with no switch anywhere, and the API answers `403 new_frapp.not_allowed` to a write.
+with no switch anywhere, and the API refuses to turn it on for them (`403 new_frapp.not_allowed`).
+Turning it off for an account with no row changes nothing and answers `{ allowed: false, on: false }`,
+the same as a read.
 
 - **The allowlist** is the table `public.new_frapp_preview`: a row puts an account on it, and its
   `switched_on` is that account's switch. RLS is on with no policy, so no client reads or writes it; the
@@ -62,6 +64,23 @@ lists every allowlisted account. The account then sees
 **New Frapp** after a reload on web, or after reopening the app on the phone. To take an account off:
 `delete from public.new_frapp_preview where user_id = (select id from public.users where email = '...');`.
 
+### Adding an account on the local stack
+
+"Staging only" above is about hosted projects: production gets no rows. A laptop's or a cloud
+sandbox's own Supabase stack has none either (the migration writes no rows and the demo seed adds
+none), so a seeded demo account sees no switch until it has a row. Run the same insert against the
+local database, with the demo account's sign-in email
+([`docs/guides/demo-data.md`](../../docs/guides/demo-data.md)):
+
+```bash
+psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -c "insert into public.new_frapp_preview (user_id) select id from public.users where email = '<the demo account's sign-in email>' on conflict (user_id) do nothing;"
+```
+
+That address is the local stack's database, the one `scripts/db-restore-rehearsal.sh` uses. A row
+alone leaves the switch off, so `/x/messages` still sends the account back to today's app: reload,
+then press **New Frapp** (the account menu on web, You on the phone build) to turn it on. A stack
+that is reset or reseeded from scratch loses the row.
+
 ## The fence
 
 The new tree never imports legacy UI, and draws from its own tokens only. Both are checked by CI:
@@ -91,6 +110,18 @@ Known limits until Stage 1:
 
 - On web the root layout (its stylesheet, connection pill, toaster and providers) is still legacy and
   wraps the new tree. Stage 1 gives the new tree its own root.
+- On web, `/x/*` sits outside the legacy shell, so none of the gates that shell runs mount there:
+  the Terms prompt, the no-access redirect, the council-route gate, the welcome flow and the chapter
+  wizard (`TermsPromptGate`, `NoAccessRedirect`, `CouncilRouteGate`, `WelcomeGate` and
+  `ChapterWizardGate` in `apps/web/components/layout/dashboard-shell.tsx`). The new tree's gate checks
+  the preview switch and nothing else. That is harmless while the only new page is an empty pane, and
+  it becomes a way round those gates the moment a page there loads member data, so the new tree must
+  have its own before one does. The fence forbids importing the legacy ones. The shell brief owns it
+  ([#6447](https://github.com/frapplive/Frapp/issues/6447): "gates (terms, welcome, no access), in the
+  new look"). The phone is covered today: its new routes sit under `(app)`, behind the sign-in gate,
+  and its join, Terms and welcome redirects run from the root layout for every path
+  (`useOnboardingRedirect`, mounted by `apps/mobile/components/app-runtime.tsx`). Those are legacy
+  modules, so the same brief gives the phone its own before the sweep.
 - The phone opens on Chat home for a moment before the new Frapp, while it reads the switch.
 - Links and notifications open today's screens, because no new screen they could name exists yet. On
   web an address that names a conversation or a "new message" (`/messages?channel=...`, `?new=1`)
