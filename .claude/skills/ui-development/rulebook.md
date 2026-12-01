@@ -85,10 +85,9 @@ These cause most of the iterations, so they come first.
   Slack put them. A row of controls under the header is the defect Paul called out on Events, Meetings,
   Service hours, Documents, Points and Directory (the Service hours and Points pages are gone since
   #5950). On web a page renders its actions inside `PageActions`
-  (`components/layout/page-actions.tsx`); with #5686 it portals them into the page header between the
-  title and the close at every width. Until #5686 merges, `PageActions` still draws its own row, so a
-  page built before then is checked again after. Only a control that needs the page's width stays in
-  the body. (11-19, P8.1)
+  (`components/layout/page-actions.tsx`), which since #5686 (merged 11-19) portals them into the page
+  header between the title and the close at every width. Only a control that needs the page's width
+  stays in the body. (11-19, P8.1)
 - **A list opens on the viewer's own items, and nothing sits between the header and the first item at
   rest.** Whose items is the header's view switch and the filters are § Filtering a list's one Filter
   button, so nothing waits under the header until a filter is on; a create row appears only after New
@@ -116,8 +115,9 @@ These cause most of the iterations, so they come first.
   A filled pill on one page and an outlined button on the next is a defect. On web it is
   `<NewButton thing="event" />` (`components/ui/new-button.tsx`, outlined accent, Paul's pick 11-19), and
   a page's main action that isn't "New" (Log hours, Upload, Adjust points) is
-  `<Button variant="action">`; both land with #5686, which also adds the lint rule against a
-  hand-rolled `<Button>New …</Button>`. On the phone's pushed
+  `<Button variant="action">`; both exist since #5686 (merged 11-19). No lint rule rejects a
+  hand-rolled `<Button>New …</Button>` (checked against `packages/eslint-config/ui-rules.js` and
+  `apps/web/eslint.config.js`, 2026-12-01), so that one is caught in review. On the phone's pushed
   screens it is the floating glass "+" (`ScreenShell`'s `createAction`); on the four tabs that spot is the
   tab bar's quick-actions "+". Whether the phone moves it into the header is open with Paul (11-19).
   (11-05, 11-19, P8.2) *Changed (2026-12-01), from Paul's 11-27 and 11-28 rulings: one create control
@@ -137,6 +137,12 @@ These cause most of the iterations, so they come first.
 - **Keep pages beside chat (the split).** Only Settings, which needs the room, is full width and opens
   its tools inside itself, not in drawers. (11-11, 11-12) *Changed 11-25 by Paul (#6032): both Settings
   pages, Chapter settings and the member's own, take the full width, so a rail stands as a column.*
+  *Changed (2026-12-01), Paul 11-30 (1:02 PM and 11:36 AM, `MANIFEST.md` § Rulings after the boards):
+  Settings is no longer two pages. On web it is one window over the app holding one list in two
+  groups, User and Chapter, with no switch between them; your own menu at the foot of the sidebar
+  opens it at User and the chapter's name opens it at Chapter (R12You, R12Member, R12Chair). On the
+  phone the same pages are two lists, yours from Profile and the chapter's from the chapter's page
+  (R12Phones).*
 - **No overlay side cards, ever.** "I NEVER WANT TO SEE ANOTHER ONE OF THESE SIDE CARDS." A record or a
   form docks in place (`Panel docked`); a short question is a centred dialog; a quick list is a dropdown
   under its button; a name opens a profile popout; the bell is a popover; Catch me up is inline in the
@@ -332,12 +338,15 @@ These cause most of the iterations, so they come first.
   alike. Full width stays only on single-column sign-in and setup forms (Linear, Notion, Slack sign-in);
   sheet commits are the floating glass action bar since Paul's call of 11-20 (§ 9). "Not a big huge
   button guy." (11-20, #5708)
-- **Near-black neutral surfaces**, no warm yellow. *Changed (2026-12-01): the boards set a near-black
-  ground with Frapp's colour wash at the top behind glass chrome, solid raised panes on it (principles
-  23 and 24); dark only until after the beta (11-30, 3:22 PM).* On the phone every card sits one surface step down;
+- **Near-black neutral surfaces**, no warm yellow. On the phone every card sits one surface step down;
   tinted tiles only on You. (11-05, 11-11, 11-13) *Changed 11-30 in #5311 by shawnatomklein-eng, from Paul's
   "there's just a lot of lack of color on the activity page" (11-17): Activity's and the Calendar's lead tiles
   wear their kind's hue (an event its type's), never the state; `foundations.md` § A place's hue.*
+  *Changed (2026-12-01): the boards set a near-black ground with Frapp's colour wash at the top behind
+  glass chrome, solid raised panes on it (principles 23 and 24); dark only until after the beta (11-30,
+  3:22 PM). The phone follows the same rule, so its cards no longer sit a step down: a group on a phone
+  board is a pane raised above the ground, as on web. The tab the line above calls You is named
+  Profile (Paul, 11-30, 11:50 AM, `MANIFEST.md` § Rulings after the boards).*
 - **Every pane and every section has a hairline edge.** The sidebar, the page and chat each meet at a
   full-height `border` line; a page's sections (a summary card, then To do, then a list) are split by a
   hairline or sit in a bordered group, never by a heading and a gap alone. The fill steps stay soft; the
@@ -385,6 +394,13 @@ These cause most of the iterations, so they come first.
   allowing stuff like this to slip through?" (11-20). Checked on every route by
   `apps/web/components/layout/every-page-has-a-way-back.spec.ts` and
   `apps/mobile/lib/every-screen-has-a-way-back.spec.ts`: a new page fails there until it has both.
+  *Changed (2026-12-01): the rule stands and its examples are the legacy sidebar's. The new sidebar is
+  Messages, Calendar, Resources, More (Paul, 11-30, 1:54 PM), there is no Meetings page (minutes are
+  on the meeting's page), and the boards light the row a page lives under: an event's page and a
+  meeting's page light Calendar (R3Event, R7Meeting), Documents lights Resources (R4Docs), and
+  Recruitment, which More holds, lights More (R14Board). The two specs above walk the legacy routes
+  (`app/(dashboard)` on web, the files directly in `app/(app)` on the phone), so a page in the new
+  tree is not checked by them.*
 - **Everything that draws its own back arrow or X has an address; Back does what that arrow does.** A folder, a
   record, an editor, a Settings page or a named view is in the web address's query, so Back, a reload and a shared
   link land on it (Paul, 2026-11-25, #6034; `spec/ui/web-dashboard/README.md` § Addresses). Every route and
