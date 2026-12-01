@@ -35,7 +35,15 @@ export class NewFrappPreviewService {
   }
 
   async set(userId: string, on: boolean): Promise<NewFrappPreviewState> {
-    const row = await this.previews.setSwitchedOn(userId, on);
+    // Setting it to what it already is writes nothing, so `switched_at` stays
+    // when the switch last changed.
+    const current = await this.previews.findByUser(userId);
+    if (current && current.switched_on === on) {
+      return { allowed: true, on };
+    }
+    const row = current
+      ? await this.previews.setSwitchedOn(userId, on)
+      : null;
     if (!row) {
       throw new ForbiddenException({
         code: 'new_frapp.not_allowed',

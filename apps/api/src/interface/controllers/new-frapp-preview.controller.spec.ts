@@ -81,6 +81,16 @@ describe('NewFrappPreviewController (#6443)', () => {
         on: false,
       });
     });
+
+    it('setting it to what it already is keeps when it last changed', async () => {
+      await controller.set(PAUL, { on: true });
+      repo.rows[0].switched_at = '2026-12-01T11:00:00.000Z';
+      await expect(controller.set(PAUL, { on: true })).resolves.toEqual({
+        allowed: true,
+        on: true,
+      });
+      expect(repo.rows[0].switched_at).toBe('2026-12-01T11:00:00.000Z');
+    });
   });
 
   describe('an account not on the allowlist', () => {

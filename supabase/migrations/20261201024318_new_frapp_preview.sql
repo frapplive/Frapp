@@ -29,3 +29,29 @@ comment on column public.new_frapp_preview.switched_on is
   'Whether this account sees the new app. Only the account itself changes it, through PUT /v1/users/me/new-frapp.';
 comment on column public.new_frapp_preview.switched_at is
   'When switched_on last changed, or null if it never has.';
+
+-- A deleted account leaves the allowlist. `anonymize_user` tombstones the
+-- users row rather than deleting it, so the cascade above never fires for it;
+-- a trigger on `users.deleted_at`, as `meeting_drafts` does
+-- (20261112180000), rather than another redefinition of that function.
+create or replace function public.new_frapp_preview_drop_for_deleted_user()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+begin
+  delete from public.new_frapp_preview where user_id = new.id;
+  return new;
+end;
+$$;
+
+revoke execute on function public.new_frapp_preview_drop_for_deleted_user()
+  from public, anon, authenticated;
+
+drop trigger if exists users_drop_new_frapp_preview on public.users;
+create trigger users_drop_new_frapp_preview
+  after update of deleted_at on public.users
+  for each row
+  when (new.deleted_at is not null and old.deleted_at is null)
+  execute function public.new_frapp_preview_drop_for_deleted_user();

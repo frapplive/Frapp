@@ -82,7 +82,7 @@ function LeavePreview() {
         setPreview.mutate(false, {
           onSuccess: () => {
             writeNewFrappCookie(false);
-            window.location.replace(pathname);
+            window.location.replace(`${pathname}${window.location.search}`);
           },
         })
       }

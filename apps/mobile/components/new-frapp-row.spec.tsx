@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const nav = vi.hoisted(() => ({
   pathname: "/",
+  params: {} as { landing?: string },
   replace: vi.fn(),
 }));
 const preview = vi.hoisted(() => ({
@@ -14,6 +15,7 @@ const preview = vi.hoisted(() => ({
 
 vi.mock("expo-router", () => ({
   usePathname: () => nav.pathname,
+  useGlobalSearchParams: () => nav.params,
   useRouter: () => ({ replace: nav.replace }),
 }));
 vi.mock("@repo/hooks", () => ({
@@ -44,6 +46,7 @@ describe("useNewFrappLaunch (#6443)", () => {
 
   beforeEach(() => {
     nav.pathname = "/";
+    nav.params = {};
     nav.replace.mockClear();
     preview.read = { isPending: true, data: undefined };
   });
@@ -56,6 +59,14 @@ describe("useNewFrappLaunch (#6443)", () => {
     expect(nav.replace).not.toHaveBeenCalled();
     preview.read = { isPending: false, data: { allowed: true, on: true } };
     rerender();
+    expect(nav.replace).toHaveBeenCalledWith("/x/messages");
+  });
+
+  it("replaces the last channel the launch jump opened before the read answered", () => {
+    nav.pathname = "/chat-thread";
+    nav.params = { landing: "1" };
+    preview.read = { isPending: false, data: { allowed: true, on: true } };
+    mount();
     expect(nav.replace).toHaveBeenCalledWith("/x/messages");
   });
 

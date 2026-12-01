@@ -249,15 +249,15 @@ const boundaryRules = [
 ];
 
 /**
- * The UI cutover's fence (epic #6440; `.claude/skills/ui-cutover/SKILL.md`
- * § The fence, `spec/ui/cutover.md`). The new tree (`frapp/` and any route
+ * The UI cutover's fence (epic #6440; `spec/ui/cutover.md` § The fence). The new tree (`frapp/` and any route
  * group named `(frapp)`, in apps/web and apps/mobile) is built from scratch
  * and never imports legacy UI, so the flip can delete legacy whole. Shared
  * data and logic packages stay open (hooks, api-sdk, validation, formatting,
  * color, chat-core); the Signet theme does not. On web all of the app's own
  * `components/`, `lib/`, `hooks/` and legacy `app/` are legacy. On the phone
  * `lib/` is the app's plumbing (the client, the auth session, the Expo Go
- * isolation modules a screen must go through), so only its theme is fenced.
+ * isolation modules a screen must go through), so only its theme modules
+ * (`lib/theme`, `lib/navigation-theme`) are fenced.
  * Something the new tree needs from behind the fence moves to a package in
  * the PR that needs it. Tests may reach across: they never ship.
  */
@@ -269,7 +269,7 @@ const newUiRules =
           name: "new-ui-no-legacy",
           severity: "error",
           comment:
-            "The new tree never imports legacy UI (ui-cutover § The fence): the flip deletes legacy " +
+            "The new tree never imports legacy UI (spec/ui/cutover.md § The fence): the flip deletes legacy " +
             "whole, and a new screen leaning on a legacy component or the Signet theme would go " +
             "with it or keep it alive. Move what you need into the new tree, or into a shared " +
             "package if it is data or logic.",

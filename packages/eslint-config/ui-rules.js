@@ -225,7 +225,7 @@ export function mobileUiSyntaxExcept(except) {
  */
 export const TEST_FILES = ["**/*.spec.{ts,tsx}", "**/*.test.{ts,tsx}"];
 
-// The new tree (the UI cutover, epic #6440; .claude/skills/ui-cutover/SKILL.md
+// The new tree (the UI cutover, epic #6440; spec/ui/cutover.md
 // § The fence) draws from its own tokens only. A raw colour or an arbitrary
 // Tailwind value there is a token nobody named, and the old app's look came
 // apart exactly that way. These apply only to the new tree's paths
@@ -244,7 +244,7 @@ export const NEW_TREE_FILES = [
 const RAW_COLOUR =
   "/(^|[\\s:(,])#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})($|[\\s;,)])|\\b(rgba?|hsla?|oklch|oklab|lab|lch)\\(/";
 const RAW_COLOUR_MESSAGE =
-  "The new tree uses its colour tokens only (ui-cutover § The fence): a raw colour here is a token nobody named. Use a colour from frapp/frapp.css on web or the new tree's theme on the phone, or add the token there if the board needs one.";
+  "The new tree uses its colour tokens only (spec/ui/cutover.md § The fence): a raw colour here is a token nobody named. Use a colour from frapp/frapp.css on web or the new tree's theme on the phone, or add the token there if the board needs one.";
 const rawColour = [
   {
     selector: `Literal[value=${RAW_COLOUR}]:not(JSXAttribute[name.name=/^(href|to)$/] > Literal)`,
@@ -261,7 +261,7 @@ const rawColour = [
 // selects, it doesn't style, so a bracket followed by `:` is left alone.
 const TAILWIND_ARBITRARY = "/-\\[[^\\]]*\\](?!:)|-\\(--[\\w-]+\\)(?!:)/";
 const TAILWIND_ARBITRARY_MESSAGE =
-  "No arbitrary Tailwind value in the new tree (ui-cutover § The fence): it is a size or colour nobody named. Use a token from frapp/frapp.css, or add one there if the board needs it.";
+  "No arbitrary Tailwind value in the new tree (spec/ui/cutover.md § The fence): it is a size or colour nobody named. Use a token from frapp/frapp.css, or add one there if the board needs it.";
 
 /** The new tree's web rules, added to the app's UI rules for `NEW_TREE_FILES`. */
 export const newTreeWebSyntax = [
@@ -281,7 +281,7 @@ export const newTreeWebSyntax = [
 const PHONE_SIZE_KEYS =
   "/^(borderRadius|border(Top|Bottom)(Left|Right|Start|End)Radius|(margin|padding)(Top|Bottom|Left|Right|Horizontal|Vertical|Start|End)?|gap|rowGap|columnGap|fontSize|lineHeight)$/";
 const PHONE_SIZE_MESSAGE =
-  "The new tree uses its size tokens only (ui-cutover § The fence): a bare number for a radius, a space or a type size is a value nobody named. Use the new tree's theme, or add the token there if the board needs it.";
+  "The new tree uses its size tokens only (spec/ui/cutover.md § The fence): a bare number for a radius, a space or a type size is a value nobody named. Use the new tree's theme, or add the token there if the board needs it.";
 
 /** The new tree's phone rules, added to the app's UI rules for `NEW_TREE_FILES`. */
 export const newTreeMobileSyntax = [

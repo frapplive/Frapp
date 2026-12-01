@@ -24,7 +24,7 @@ import {
   PHOTOS_COPY,
   SECTION_NAMES,
 } from "@repo/validation";
-import { NewFrappRow } from "@/components/new-frapp-row";
+import { NewFrappRow, useNewFrappAllowed } from "@/components/new-frapp-row";
 import { ScreenShell } from "@/components/screen-shell";
 import { LeadTile } from "@/components/lead-tile";
 import { ListRow, ListSection, SectionHeader } from "@/components/list-section";
@@ -165,6 +165,7 @@ export default function YouTab() {
 
 function YouScreen() {
   const router = useRouter();
+  const newFrappAllowed = useNewFrappAllowed();
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   // Every row that opens a place leads with that place's tile, in its own
@@ -369,8 +370,12 @@ function YouScreen() {
           accessibilityHint="Opens notifications, quiet hours and your account."
           onPress={() => router.push("/preferences")}
         />
-        {/* Allowlisted staging accounts only (cutover Stage 0, #6443). */}
-        <NewFrappRow leading={tile(SettingsGlyph, "settings")} />
+        {/* Allowlisted staging accounts only (cutover Stage 0, #6443).
+            Decided here, not inside the row: ListSection draws a divider
+            for every child element, even one that renders nothing. */}
+        {newFrappAllowed ? (
+          <NewFrappRow leading={tile(SettingsGlyph, "settings")} />
+        ) : null}
         {/* Switch chapter is in the chapter menu on Chat home's chapter
             name since 2026-11-19, as on web. Create a chapter stays here: a
             member with no chapter has no chapter name to open. */}
@@ -578,6 +583,7 @@ function YouFoot({ you }: { you: YouProfile }) {
  */
 function CouncilYouScreen() {
   const router = useRouter();
+  const newFrappAllowed = useNewFrappAllowed();
   const { tokens } = useFrappTheme();
   const you = useYouProfile();
   const canInvite = can("members:invite", usePermissionList());
@@ -609,8 +615,12 @@ function CouncilYouScreen() {
           accessibilityHint="Opens notifications, quiet hours and your account."
           onPress={() => router.push("/preferences")}
         />
-        {/* Allowlisted staging accounts only (cutover Stage 0, #6443). */}
-        <NewFrappRow leading={tile(SettingsGlyph, "settings")} />
+        {/* Allowlisted staging accounts only (cutover Stage 0, #6443).
+            Decided here, not inside the row: ListSection draws a divider
+            for every child element, even one that renders nothing. */}
+        {newFrappAllowed ? (
+          <NewFrappRow leading={tile(SettingsGlyph, "settings")} />
+        ) : null}
       </ListSection>
       {canInvite ? (
         <>

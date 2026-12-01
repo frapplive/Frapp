@@ -28,6 +28,20 @@ export const NEW_FRAPP_PREFIX = "/x";
  */
 export const NEW_FRAPP_ROUTES = Object.freeze(["/messages"]);
 
+/**
+ * Addresses that name something only today's page can open (a conversation,
+ * a "new message" intent), by the query parameters that name it. While the
+ * new page can't open them, they stay on today's page even with the switch
+ * on, so a link or notification never lands on an empty new page. Each
+ * route's list empties as its new page learns them. The `/messages` keys are
+ * `WEB_ADDRESS_PARAMS.messages` and the `new` mark from `@repo/validation`
+ * (`web-addresses.ts`), written out because Node loads this file;
+ * `preview.spec.ts` keeps them equal.
+ */
+export const LEGACY_ADDRESS_PARAMS = Object.freeze({
+  "/messages": Object.freeze(["channel", "thread", "message", "new"]),
+});
+
 const ON = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
 
 /**
@@ -37,13 +51,26 @@ const ON = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
  */
 export function newFrappRewrites() {
   return NEW_FRAPP_ROUTES.flatMap((route) => [
-    { source: route, has: ON, destination: `${NEW_FRAPP_PREFIX}${route}` },
+    {
+      source: route,
+      has: ON,
+      ...missingParams(route),
+      destination: `${NEW_FRAPP_PREFIX}${route}`,
+    },
     {
       source: `${route}/:path*`,
       has: ON,
       destination: `${NEW_FRAPP_PREFIX}${route}/:path*`,
     },
   ]);
+}
+
+/** A rewrite applies only when none of these is in the query. */
+function missingParams(route) {
+  const keys = LEGACY_ADDRESS_PARAMS[route] ?? [];
+  return keys.length > 0
+    ? { missing: keys.map((key) => ({ type: "query", key })) }
+    : {};
 }
 
 /**

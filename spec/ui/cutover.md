@@ -33,7 +33,7 @@ with no switch anywhere, and the API answers `403 new_frapp.not_allowed` to a wr
 - **The allowlist** is the table `public.new_frapp_preview`: a row puts an account on it, and its
   `switched_on` is that account's switch. RLS is on with no policy, so no client reads or writes it; the
   API does, through the service role, at `GET` and `PUT /v1/users/me/new-frapp` (`{ allowed, on }`).
-  Nothing in the app adds a row. Production gets none.
+  Nothing in the app adds a row. Production gets none. A deleted account's row goes with it.
 - **Turning it on, web:** the account menu (your name at the foot of the sidebar) shows **New Frapp**
   to an allowlisted account. Pressing it turns the switch on and opens `/messages` in the new app. The
   new sidebar's **Back to the current Frapp** turns it off.
@@ -42,8 +42,9 @@ with no switch anywhere, and the API answers `403 new_frapp.not_allowed` to a wr
   turns it off. While it is on, the app opens in the new Frapp when it would have opened on Chat home;
   a notification or a link still opens the screen it names.
 - **The API is the truth.** Web keeps a `frapp_new` cookie only so the server can pick the tree before
-  the page loads; the new tree's gate reads the API and, if the switch is off or the account isn't
-  allowed, clears the cookie and leaves. The phone reads the API at launch.
+  the page loads; the new tree's gate draws nothing until the API says the switch is on, and if it is
+  off, the account isn't allowed or the read fails, clears the cookie and reloads the same address in
+  today's app. Signing out clears the cookie too. The phone reads the API at launch.
 
 ### Adding an account on staging
 
@@ -67,7 +68,8 @@ The new tree never imports legacy UI, and draws from its own tokens only. Both a
 
 - **Imports:** dependency-cruiser's `new-ui-no-legacy` (`scripts/dependency-cruiser.cjs`, run by
   `npm run check:dep-cruiser`). From `frapp/` or any `(frapp)` route group, nothing in the app's own
-  `components/` or legacy `app/`, nothing in web's `lib/` or `hooks/`, not the phone's `lib/theme`, and
+  `components/` or legacy `app/`, nothing in web's `lib/` or `hooks/`, not the phone's theme modules
+  (`lib/theme`, `lib/navigation-theme`), and
   not the Signet theme in `@repo/theme`. The phone's other `lib/` modules (the API client, the auth
   session, the Expo Go isolation modules) stay open. Shared data and logic packages stay open. Tests may
   reach across. `npm run check:dep-cruiser:rules` proves the rule fires.
@@ -90,8 +92,14 @@ Known limits until Stage 1:
 - On web the root layout (its stylesheet, connection pill, toaster and providers) is still legacy and
   wraps the new tree. Stage 1 gives the new tree its own root.
 - The phone opens on Chat home for a moment before the new Frapp, while it reads the switch.
-- Links and notifications open today's screens, because no new screen they could name exists yet. Each
-  screen's stage maps its links when it lands.
+- Links and notifications open today's screens, because no new screen they could name exists yet. On
+  web an address that names a conversation or a "new message" (`/messages?channel=...`, `?new=1`)
+  stays on today's Messages page even with the switch on (`LEGACY_ADDRESS_PARAMS` in
+  `apps/web/frapp/preview.js`); only the bare `/messages` opens the new pane. Each screen's stage maps
+  its links when it lands and empties that list.
+- Every signed-in member's app reads the switch once a session (`GET /v1/users/me/new-frapp`, cached
+  for the session), production included, where it always answers off. The same code runs everywhere,
+  as staging and production share one system; the read goes at the flip.
 
 ## Seeing the phone layout in a browser
 

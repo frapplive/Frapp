@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import nextConfig from "../next.config.js";
 import {
+  ONE_SHOT_ADDRESS_PARAMS,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation/web-addresses";
+import {
+  LEGACY_ADDRESS_PARAMS,
   NEW_FRAPP_COOKIE,
   newFrappRedirects,
   newFrappRewrites,
@@ -18,6 +23,10 @@ describe("new Frapp preview routing", () => {
       {
         source: "/messages",
         has: [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }],
+        missing: ["channel", "thread", "message", "new"].map((key) => ({
+          type: "query",
+          key,
+        })),
         destination: "/x/messages",
       },
       {
@@ -26,6 +35,17 @@ describe("new Frapp preview routing", () => {
         destination: "/x/messages/:path*",
       },
     ]);
+  });
+
+  // A DM link, a notification or "New message" names something only today's
+  // page can open, so it stays there until the new page can (#6443 review).
+  it("keeps every address today's Messages owns off the empty new page", () => {
+    expect([...LEGACY_ADDRESS_PARAMS["/messages"]].sort()).toEqual(
+      [
+        ...Object.values(WEB_ADDRESS_PARAMS.messages),
+        ONE_SHOT_ADDRESS_PARAMS.new,
+      ].sort(),
+    );
   });
 
   it("sends /x back to the real URL without the cookie", () => {

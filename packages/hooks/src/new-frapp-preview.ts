@@ -31,7 +31,6 @@ export function useNewFrappPreview(options?: { enabled?: boolean }) {
       return data;
     },
     staleTime: Infinity,
-    retry: 1,
     enabled: options?.enabled ?? true,
   });
 }
