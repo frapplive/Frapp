@@ -177,6 +177,7 @@ export function useSetChannelAlbum() {
   const queryClient = useQueryClient();
   const refresh = useRefreshAlbums();
   return useMutation({
+    mutationKey: ["photo-albums", "channel-album"],
     mutationFn: async (input: { channelId: string; following: boolean }) => {
       const { data, error } = await client.PUT(
         "/v1/albums/channels/{channelId}/album",
