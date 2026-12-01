@@ -17,11 +17,14 @@ import {
   useMarkNotificationRead,
   useMarkNotificationsRead,
   useNotifications,
+  useUpdateUserSettings,
+  useUserSettings,
 } from "@repo/hooks";
 import { unreadNonChatNotificationCount } from "@repo/hooks/notification-rows";
 import { isDirectChannel } from "@repo/validation";
 import { deepLinkFor } from "@/components/layout/notifications-popover";
 import { desktopBridge } from "@/lib/desktop/bridge";
+import { desktopAppSettingForShell } from "@/lib/desktop/get-the-desktop-app";
 import {
   type DesktopNotice,
   type NoticeRow,
@@ -59,6 +62,8 @@ export function useDesktopRuntime(): void {
   const unread = useChannelUnreadCounts();
   const channels = useChannels();
   const notificationPrefs = useChannelNotificationPreferences();
+  const settings = useUserSettings();
+  const { mutate: updateSettings } = useUpdateUserSettings();
   const markRead = useMarkNotificationRead();
   const markManyRead = useMarkNotificationsRead();
   const queryClient = useQueryClient();
@@ -116,6 +121,25 @@ export function useDesktopRuntime(): void {
     notificationPrefs.data,
     notificationPrefs.isError,
   ]);
+
+  // Tell the account this member uses the desktop app on this kind of
+  // computer (#6491), once: a browser can't tell an app is installed, so the
+  // dashboard's Get the desktop app bar reads this to offer Open in place of
+  // Download.
+  const desktopAppSetting = desktopAppSettingForShell(
+    desktopBridge()?.platform,
+  );
+  const alreadyRecorded =
+    desktopAppSetting === null
+      ? null
+      : settings.data?.[desktopAppSetting];
+  const recording = useRef(false);
+  useEffect(() => {
+    if (desktopAppSetting === null || alreadyRecorded !== false) return;
+    if (recording.current) return;
+    recording.current = true;
+    updateSettings({ [desktopAppSetting]: true });
+  }, [desktopAppSetting, alreadyRecorded, updateSettings]);
 
   // Signing out or closing the dashboard clears it: the count is this
   // member's, and nothing is left running to keep it true.

@@ -11,6 +11,7 @@ import path from "node:path";
 import { resolveAppOrigin } from "../shared/app-url";
 import { createAuthLinkGate, findAuthLink } from "../shared/auth-link";
 import { markDescription, markPng, unreadMark } from "../shared/badge-overlay";
+import { parseOpenLink } from "../shared/open-link";
 import { IPC, parseBadgeCount, parseExternalUrl, parseUnreadMessages } from "../shared/bridge";
 import { decideNavigation, isPermissionAllowed } from "../shared/navigation";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "../shared/offline-page";
@@ -57,7 +58,9 @@ let quitting = false;
 /**
  * Which sign-in link (`variant.authScheme`) is taken: only the one answering the
  * Google or Apple sign-in the member last started here. Any web page can open
- * the scheme, so every other link is ignored and doesn't raise the window.
+ * the scheme, so no other sign-in link is taken. The one other link the app
+ * answers is the dashboard's `open` (`openAppLink`), which can only bring the
+ * window forward and name a chat channel.
  */
 const authLinks = createAuthLinkGate(variant.authScheme);
 
@@ -69,12 +72,12 @@ if (!app.requestSingleInstanceLock()) {
     // Windows and Linux deliver a sign-in link as a second launch.
     // An ordinary second launch (the icon again) brings the window forward.
     const link = findAuthLink(argv, variant.authScheme);
-    if (link === null || openAuthLink(link)) showWindow();
+    if (link === null || openAuthLink(link) || openAppLink(link)) showWindow();
   });
   // macOS delivers it here, to the running app.
   app.on("open-url", (event, link) => {
     event.preventDefault();
-    if (openAuthLink(link)) showWindow();
+    if (openAuthLink(link) || openAppLink(link)) showWindow();
   });
   app.on("before-quit", () => {
     quitting = true;
@@ -357,6 +360,18 @@ function openAuthLink(link: string): boolean {
   const target = authLinks.accept(link, appOrigin);
   if (target === null) return false;
   contents.loadURL(target).catch(ignoreLoadFailure);
+  return true;
+}
+
+/**
+ * The dashboard's "Open in the desktop app" link (`shared/open-link.ts`):
+ * bring the window forward, on the chat channel it names if it names one.
+ * Returns whether the link was one.
+ */
+function openAppLink(link: string): boolean {
+  const open = parseOpenLink(link, appOrigin, variant.authScheme);
+  if (open === null) return false;
+  if (open.target !== null) appContents()?.loadURL(open.target).catch(ignoreLoadFailure);
   return true;
 }
 

@@ -8,6 +8,8 @@
  */
 
 export type DesktopBridge = {
+  /** The computer the shell runs on. Absent in a shell built before #6413. */
+  readonly platform?: "darwin" | "win32" | "linux";
   /**
    * Open Supabase Auth's sign-in page in the member's default browser.
    * Resolves to whether it opened: the shell refuses any address that isn't a
@@ -81,6 +83,17 @@ export function desktopAuthScheme(hostname: string): string {
   return hostname === STAGING_WEB_HOST
     ? DESKTOP_AUTH_SCHEMES.staging
     : DESKTOP_AUTH_SCHEMES.production;
+}
+
+/**
+ * The link that opens that desktop app from a browser (#6491), on the chat
+ * channel the member is reading when there is one. The shell takes exactly
+ * this shape (`apps/desktop/src/shared/open-link.ts`): it can bring the
+ * window forward and name a channel, nothing else.
+ */
+export function desktopOpenLink(hostname: string, channelId?: string | null): string {
+  const link = `${desktopAuthScheme(hostname)}://open`;
+  return channelId ? `${link}?channel=${encodeURIComponent(channelId)}` : link;
 }
 
 /** That app's name, for the page that sends the member back to it. */

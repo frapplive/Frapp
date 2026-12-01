@@ -1265,6 +1265,9 @@ The button follows `GET /v1/desktop/downloads/{platform}` on the environment's A
 The bar shows only once that environment has released a version to everyone on the visitor's kind of computer (`GET /v1/desktop/downloads`), so it never offers a dead link: production shows nothing until Frapp itself is released.
 It never shows inside the desktop app, on a phone or a tablet (an iPad says it is a Mac and is told apart by its touch screen), or on Linux.
 Closing it keeps it closed in that browser, and pressing Download closes it too, since the member has acted on it.
+A member who already uses the desktop app on that kind of computer is offered **Open in the desktop app** in place of the download button, with a quiet **Download** link beside it for a computer that doesn't have the app yet (#6491; Paul, 2026-11-30: "the 'download for windows' should be replaced with an open in windows or something if the user is already on the desktop app").
+A page can't tell whether an app is installed, so the app records it on the account the first time it runs signed in: `desktop_app_windows` or `desktop_app_mac` on the member's settings (`use-desktop-runtime.ts`, `PATCH /v1/settings`). Slack's and Zoom's pages handle the same limit by offering both Open and Download.
+Open follows the app's own link, `frapp-desktop://open` (`frapp-desktop-staging://open` on staging), which brings the window forward; from a chat channel it adds `?channel=<id>` so the app lands there. The link can do nothing else ([`open-link.ts`](../../../apps/desktop/src/shared/open-link.ts)). Pressing Open closes the bar in that browser.
 Its strings: [`writing.md` § Get the desktop app (dashboard, computers)](../design-system/writing.md#get-the-desktop-app-dashboard-computers).
 
 ### Shell chrome
