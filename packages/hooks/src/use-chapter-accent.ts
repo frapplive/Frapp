@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import {
   readChapterAccent,
   type ChapterAccentRoles,
@@ -12,14 +13,22 @@ import { useCurrentChapter } from "./use-chapters";
  * yet). A caller falls back to its tokens' default, the house gold run
  * through the same engine.
  *
- * One reader for both new trees (#6446): the phone's provider and web's shell
- * ask the same hook, so neither app parses `chapters.theme_palette` itself,
- * and the phone needs no dependency of its own on the accent engine's
- * package. Either key set a stored palette can hold is read
- * (`readChapterAccent`, #6444).
+ * The phone's provider reads it (#6446), so the phone parses no
+ * `chapters.theme_palette` itself and needs no dependency of its own on the
+ * accent engine's package. Web's new shell still reads the palette inline
+ * (`apps/web/frapp/shell/frapp-shell.tsx`), in a file the web components
+ * and shell briefs (#6445, #6447) are changing; it moves to this hook there,
+ * and until it does a change to how the palette is read is made in both.
+ * Either key set a stored palette can hold is read (`readChapterAccent`,
+ * #6444).
+ *
+ * The roles keep their identity while the stored palette does, so a
+ * provider that hands them down re-renders its readers only when the
+ * colour changes.
  */
 export function useChapterAccent(): ChapterAccentRoles | null {
-  return readChapterAccent(useCurrentChapter().data?.theme_palette);
+  const palette = useCurrentChapter().data?.theme_palette;
+  return useMemo(() => readChapterAccent(palette), [palette]);
 }
 
 export type { ChapterAccentRoles };

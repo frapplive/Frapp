@@ -78,7 +78,12 @@ export function DiscardChanges({
   return (
     <Dialog open={open} title={copy.title} body={body} onClose={onKeep}>
       <Button label={copy.keep} size="small" onPress={onKeep} />
-      <Button label={copy.discard} size="small" onPress={onDiscard} />
+      <Button
+        kind="quietDanger"
+        label={copy.discard}
+        size="small"
+        onPress={onDiscard}
+      />
     </Dialog>
   );
 }

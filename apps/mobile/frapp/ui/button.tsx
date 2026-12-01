@@ -21,9 +21,11 @@ type ButtonProps = {
   onPress: () => void;
   /**
    * `main` is the screen's one main action, white. `quiet` is everything
-   * beside it. `danger` is the destructive answer in a dialog.
+   * beside it. `danger` is a destructive commit, filled. `quietDanger` is a
+   * destructive answer beside a safe one, outlined like `quiet` with its
+   * words in the destructive tone (Discard, R9bPhones).
    */
-  kind?: "main" | "quiet" | "danger";
+  kind?: "main" | "quiet" | "danger" | "quietDanger";
   size?: "regular" | "small";
   symbol?: SymbolName;
   /**
@@ -58,7 +60,12 @@ export function Button({
     [],
   );
   const greyed = unmet !== null;
-  const ink = kind === "quiet" ? color.text : color.onMainButton;
+  const ink =
+    kind === "quiet"
+      ? color.text
+      : kind === "quietDanger"
+        ? color.bad
+        : color.onMainButton;
 
   const press = () => {
     if (pending) return;
@@ -93,7 +100,7 @@ export function Button({
           step === "small" && styles.small,
           kind === "main" && styles.main,
           kind === "danger" && styles.danger,
-          kind === "quiet" && styles.quiet,
+          (kind === "quiet" || kind === "quietDanger") && styles.quiet,
           pressed && !greyed && !pending && styles.pressed,
           (greyed || pending) && styles.greyed,
         ]}

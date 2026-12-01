@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BackHandler, Text } from "react-native";
+import { AccessibilityInfo, BackHandler, Text } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
@@ -68,11 +69,55 @@ describe("Sheet", () => {
     expect(sheet?.props.accessibilityViewIsModal).toBe(true);
     expect(sheet?.props.entering).toMatchObject({ animation: "SlideInDown" });
     expect(labelled("New event")).toHaveLength(1);
-    // After the screen in the tree: drawn above it.
-    const order = tree!.root
-      .findAll((node) => typeof node.type === "string")
-      .map((node) => node.props.accessibilityLabel ?? node.props.children);
-    expect(order.indexOf("New")).toBeGreaterThan(order.indexOf("The screen"));
+    // In the host's layer, over the screen, not in place under the screen
+    // that opened it (where a scroll view or a row would clip it).
+    const layer = tree!.root.findByProps({ testID: "layer" });
+    expect(
+      layer.findAll((node) => node.props.accessibilityLabel === "New"),
+    ).not.toHaveLength(0);
+    const screen = tree!.root.findByProps({ testID: "layer-host-screen" });
+    expect(
+      screen.findAll((node) => node.props.accessibilityLabel === "New"),
+    ).toHaveLength(0);
+    expect(
+      screen.findAll((node) => node.props.children === "The screen"),
+    ).not.toHaveLength(0);
+  });
+
+  it("hides the screen under it from a screen reader, and gives it back on close", async () => {
+    await draw(true);
+    const screen = () =>
+      tree!.root.findByProps({ testID: "layer-host-screen" });
+    expect(screen().props.accessibilityElementsHidden).toBe(true);
+    expect(screen().props.importantForAccessibility).toBe(
+      "no-hide-descendants",
+    );
+    await draw(false);
+    expect(screen().props.accessibilityElementsHidden).toBe(false);
+    expect(screen().props.importantForAccessibility).toBe("auto");
+  });
+
+  it("keeps its one back subscription when its owner re-renders, so the layer opened last still answers first", async () => {
+    await draw(true, vi.fn());
+    const latest = await draw(true, vi.fn());
+    const subscriptions = back.mock.calls.filter(
+      ([name]) => name === "hardwareBackPress",
+    );
+    expect(subscriptions).toHaveLength(1);
+    // The one handler calls the newest onClose.
+    (subscriptions[0]![1] as () => boolean)();
+    expect(latest).toHaveBeenCalledTimes(1);
+  });
+
+  it("fades in place instead of sliding when the member asked for less motion", async () => {
+    vi.mocked(useReducedMotion).mockReturnValue(true);
+    vi.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
+    await draw(true);
+    expect(labelled("New")[0]?.props.entering).toMatchObject({
+      animation: "FadeIn",
+    });
+    vi.mocked(useReducedMotion).mockReturnValue(false);
+    vi.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
   });
 
   it("closes by a tap outside it", async () => {

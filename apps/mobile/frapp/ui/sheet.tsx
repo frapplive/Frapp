@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FRAPP_UI_COPY } from "@repo/validation";
 import { color, motion, radius, size, space, text } from "../theme";
 import { Layer } from "./layer";
+import { useUi } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
 
 /** How far down a drag must go, or how fast, before letting go closes the sheet. */
@@ -42,6 +43,7 @@ type SheetProps = {
  */
 export function Sheet({ open, onClose, label, children }: SheetProps) {
   const insets = useSafeAreaInsets();
+  const { reduceMotion } = useUi();
   const dragged = useSharedValue(0);
   const drag = Gesture.Pan()
     .onChange((event) => {
@@ -80,12 +82,15 @@ export function Sheet({ open, onClose, label, children }: SheetProps) {
           { paddingBottom: Math.max(insets.bottom, space[6]) },
           follow,
         ]}
-        entering={SlideInDown.duration(motion.context.duration).reduceMotion(
-          ReduceMotion.System,
-        )}
-        exiting={SlideOutDown.duration(motion.standard.duration).reduceMotion(
-          ReduceMotion.System,
-        )}
+        // Less motion asked for: the sheet fades in place instead of
+        // travelling. The provider's setting is live; Reanimated's own is
+        // the one the app launched with.
+        entering={(reduceMotion ? FadeIn : SlideInDown)
+          .duration(motion.context.duration)
+          .reduceMotion(ReduceMotion.Never)}
+        exiting={(reduceMotion ? FadeOut : SlideOutDown)
+          .duration(motion.standard.duration)
+          .reduceMotion(ReduceMotion.Never)}
         accessibilityViewIsModal
         accessibilityLabel={label}
         onAccessibilityEscape={onClose}

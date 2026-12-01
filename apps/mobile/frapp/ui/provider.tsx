@@ -8,6 +8,7 @@ import {
 } from "react";
 import { AccessibilityInfo } from "react-native";
 import { type ChapterAccentRoles, useChapterAccent } from "@repo/hooks";
+import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { FacePaint } from "../face-paint";
 import { accent as houseAccent } from "../theme";
 import { LayerHost } from "./layer";
@@ -37,28 +38,32 @@ const UiContext = createContext<Ui>({
   reduceMotion: false,
 });
 
-/** A system accessibility setting, read once and then followed live. */
-function useSystemSetting(
-  read: (() => Promise<boolean>) | undefined,
-  changed: "reduceTransparencyChanged" | "reduceMotionChanged",
-): boolean {
+/**
+ * Reduce Transparency, as it is now: read when the provider mounts, then
+ * followed live. A change heard before the first read answers is newer than
+ * that read, as in `useReduceMotion`.
+ */
+function useReduceTransparency(): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    let live = true;
-    void read?.()
+    let heard = false;
+    const subscription = AccessibilityInfo.addEventListener?.(
+      "reduceTransparencyChanged",
+      (value: boolean) => {
+        heard = true;
+        setOn(value);
+      },
+    );
+    void AccessibilityInfo.isReduceTransparencyEnabled?.()
       .then((value) => {
-        if (live) setOn(value);
+        if (!heard) setOn(value);
       })
       .catch(() => undefined);
-    const subscription = AccessibilityInfo.addEventListener?.(
-      changed,
-      (value: boolean) => setOn(value),
-    );
     return () => {
-      live = false;
+      heard = true;
       subscription?.remove();
     };
-  }, [read, changed]);
+  }, []);
   return on;
 }
 
@@ -75,14 +80,8 @@ function useSystemSetting(
  */
 export function FrappUi({ children }: { children: ReactNode }) {
   const stored = useChapterAccent();
-  const reduceTransparency = useSystemSetting(
-    AccessibilityInfo.isReduceTransparencyEnabled,
-    "reduceTransparencyChanged",
-  );
-  const reduceMotion = useSystemSetting(
-    AccessibilityInfo.isReduceMotionEnabled,
-    "reduceMotionChanged",
-  );
+  const reduceTransparency = useReduceTransparency();
+  const reduceMotion = useReduceMotion();
   const ui = useMemo<Ui>(
     () => ({
       accent: stored ?? houseAccent,

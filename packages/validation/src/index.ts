@@ -187,8 +187,9 @@ export * from "./member-nudge";
 export * from "./mentions";
 export * from "./message-link";
 export * from "./message-text";
-// The minutes' section editor, shared by the web and the phone (#4412).
+// The new Frapp's own components' fixed words, the same on both apps (#6446).
 export * from "./frapp-ui-copy";
+// The minutes' section editor, shared by the web and the phone (#4412).
 export * from "./minutes-edit";
 // Minutes drafted first: start, drafting and review, in both apps' words.
 export * from "./minutes-flow";

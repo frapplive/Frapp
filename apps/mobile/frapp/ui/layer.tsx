@@ -5,6 +5,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { BackHandler, StyleSheet, View } from "react-native";
@@ -53,19 +54,38 @@ export function LayerHost({ children }: { children: ReactNode }) {
     }),
     [],
   );
+  const entries = [...layers];
   return (
     <LayerContext value={api}>
       <View style={styles.fill}>
-        {children}
-        {[...layers].map(([id, node]) => (
-          <View
-            key={id}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="box-none"
-          >
-            {node}
-          </View>
-        ))}
+        {/* While a layer is up, a screen reader can't reach what is under
+            it: `accessibilityViewIsModal` hides only a view's own siblings,
+            and Android has no such flag at all. */}
+        <View
+          style={styles.fill}
+          accessibilityElementsHidden={entries.length > 0}
+          importantForAccessibility={
+            entries.length > 0 ? "no-hide-descendants" : "auto"
+          }
+          testID="layer-host-screen"
+        >
+          {children}
+        </View>
+        {entries.map(([id, node], index) => {
+          const under = index < entries.length - 1;
+          return (
+            <View
+              key={id}
+              style={styles.layer}
+              pointerEvents="box-none"
+              accessibilityElementsHidden={under}
+              importantForAccessibility={under ? "no-hide-descendants" : "auto"}
+              testID="layer"
+            >
+              {node}
+            </View>
+          );
+        })}
       </View>
     </LayerContext>
   );
@@ -89,21 +109,31 @@ export function Layer({
     host?.put(id, children);
   }, [host, id, children]);
   useEffect(() => () => host?.drop(id), [host, id]);
+  // One subscription for the layer's life, reading the latest `onBack`.
+  // Android calls the handler registered last first, so the layer opened
+  // last answers; re-subscribing whenever a caller's inline `onClose`
+  // changed identity would move a lower layer's handler above the top one's.
+  const back = useRef(onBack);
   useEffect(() => {
-    if (!onBack) return;
+    back.current = onBack;
+  }, [onBack]);
+  const answersBack = onBack !== undefined;
+  useEffect(() => {
+    if (!answersBack) return;
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {
-        onBack();
+        back.current?.();
         return true;
       },
     );
     return () => subscription.remove();
-  }, [onBack]);
+  }, [answersBack]);
   // No host (a component drawn outside the provider, as a spec may): in place.
   return host ? null : <>{children}</>;
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  layer: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
 });

@@ -40,13 +40,10 @@ export function GlassTabBar<Key extends string>({
   onTab,
   onPlus,
 }: GlassTabBarProps<Key>) {
-  const insets = useSafeAreaInsets();
+  const bottom = useFloatingBarBottom();
   const accent = useAccent();
   return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.bar, { bottom: Math.max(insets.bottom, size.screenPad) }]}
-    >
+    <View pointerEvents="box-none" style={[styles.bar, { bottom }]}>
       <Glass style={styles.pill}>
         <View style={styles.tabs} accessibilityRole="tablist">
           {tabs.map((tab) => {
@@ -89,10 +86,19 @@ export function GlassTabBar<Key extends string>({
   );
 }
 
+/**
+ * How far a floating bar (the tab bar, a screen's action bar) sits above the
+ * foot of the screen: clear of the home indicator, and never closer to the
+ * edge than the boards draw it.
+ */
+export function useFloatingBarBottom(): number {
+  const insets = useSafeAreaInsets();
+  return Math.max(insets.bottom, size.screenPad);
+}
+
 /** The room a screen leaves at its foot so its last row clears the bar. */
 export function useFloatingBarRoom(): number {
-  const insets = useSafeAreaInsets();
-  return size.floatingBar + Math.max(insets.bottom, size.screenPad) + space[4];
+  return useFloatingBarBottom() + size.floatingBar + space[4];
 }
 
 const styles = StyleSheet.create({

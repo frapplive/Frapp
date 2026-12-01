@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "./button";
 import { Glass } from "./glass";
+import { useFloatingBarBottom } from "./glass-tab-bar";
 import type { SymbolName } from "./symbol";
 
 type ActionBarProps = {
@@ -32,11 +32,9 @@ type ActionBarProps = {
  * 2026-11-20). It sits where the tab bar sits, on a screen that has none.
  */
 export function ActionBar({ main, summary, options }: ActionBarProps) {
-  const insets = useSafeAreaInsets();
+  const bottom = useFloatingBarBottom();
   return (
-    <View
-      style={[styles.bar, { bottom: Math.max(insets.bottom, size.screenPad) }]}
-    >
+    <View style={[styles.bar, { bottom }]}>
       {/* The glass is its own clipped layer, so the greyed button's reason
           can rise above the bar. */}
       <Glass style={styles.glass} />

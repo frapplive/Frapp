@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { SCREENLESS_ROUTES } from "./screenless-routes";
 
@@ -71,7 +72,7 @@ describe("every pushed phone screen has a way back", () => {
  * (`spec/ui/cutover.md` § The fence). Since Stage 1 (#6446) the new tree has
  * its own: the `Header` component's `lead`, a back arrow or a close. A new
  * route passes when the screen it draws (a component under `frapp/` that its
- * route file imports) gives its `Header` one. A route that can't pass that
+ * route file imports) hands its `Screen` a `Header` with one. A route that can't pass that
  * way is named here with what its stage owes this rule, or fails.
  */
 const NEW_TREE = path.join(APP, "(frapp)");
@@ -103,17 +104,59 @@ function newTreeRoutes(dir: string = NEW_TREE, prefix = ""): string[] {
 
 const NEW_TREE_ROUTES = newTreeRoutes();
 
-/** The new tree's back control: its `Header`, led by a back arrow or a close. */
-const NEW_BACK_CONTROL = /<Header\b[^>]*?\blead="(?:back|close)"/s;
+/**
+ * Whether a source file hands a `Screen` a `Header` with a way back: the
+ * element written in a `header={...}` attribute is a `<Header>` whose `lead`
+ * is `"back"` or `"close"`. Read from the syntax tree, so a `Header` drawn
+ * anywhere else in the file (the gallery shows samples) proves nothing, and
+ * the order of the header's props doesn't matter.
+ */
+function handsScreenAWayBack(source: string): boolean {
+  const file = ts.createSourceFile(
+    "screen.tsx",
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText() === "header" &&
+      node.initializer &&
+      ts.isJsxExpression(node.initializer) &&
+      node.initializer.expression
+    ) {
+      const drawn = node.initializer.expression;
+      const opening = ts.isJsxSelfClosingElement(drawn)
+        ? drawn
+        : ts.isJsxElement(drawn)
+          ? drawn.openingElement
+          : null;
+      if (opening && opening.tagName.getText() === "Header") {
+        found ||= opening.attributes.properties.some(
+          (attribute) =>
+            ts.isJsxAttribute(attribute) &&
+            attribute.name.getText() === "lead" &&
+            attribute.initializer !== undefined &&
+            ts.isStringLiteral(attribute.initializer) &&
+            ["back", "close"].includes(attribute.initializer.text),
+        );
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
 
 /** Whether a new route's screen, a `frapp/` component it imports, draws one. */
 function drawsNewBackControl(route: string): boolean {
   const source = readFileSync(path.join(NEW_TREE, `${route}.tsx`), "utf8");
   return [...source.matchAll(/from "@\/(frapp\/[^"]+)"/g)].some(([, spec]) => {
     const file = path.join(ROOT, `${spec}.tsx`);
-    return (
-      existsSync(file) && NEW_BACK_CONTROL.test(readFileSync(file, "utf8"))
-    );
+    return existsSync(file) && handsScreenAWayBack(readFileSync(file, "utf8"));
   });
 }
 
@@ -141,6 +184,31 @@ describe("every new-tree phone screen is walked, or named with what it owes", ()
 
   it("does not pass a screen whose header has no way back", () => {
     expect(drawsNewBackControl("x/messages")).toBe(false);
+  });
+
+  it("reads the screen's own header, whatever order its props come in", () => {
+    expect(
+      handsScreenAWayBack(
+        '<Screen header={<Header onLead={() => leave()} lead="back" />} />',
+      ),
+    ).toBe(true);
+    expect(
+      handsScreenAWayBack(
+        '<Screen header={<Header title="Edit" lead="close"></Header>} />',
+      ),
+    ).toBe(true);
+  });
+
+  it("is not satisfied by a Header drawn somewhere else on the screen", () => {
+    expect(
+      handsScreenAWayBack(
+        '<Screen header={<Header title="Gallery" />}>' +
+          '<Header title="A sample" lead="back" /></Screen>',
+      ),
+    ).toBe(false);
+    expect(
+      handsScreenAWayBack('<Screen header={<Header lead="none" />} />'),
+    ).toBe(false);
   });
 
   it.each(Object.keys(NEW_TREE_OWES))("%s is still a route", (route) => {

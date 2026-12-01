@@ -14,7 +14,7 @@ const palette = vi.hoisted(() => ({
 }));
 
 import { FRAPP_UI_COPY } from "@repo/validation";
-import { accent, opacity } from "@/frapp/theme";
+import { accent, color, opacity } from "@/frapp/theme";
 import { ActionBar } from "@/frapp/ui/action-bar";
 import { Button } from "@/frapp/ui/button";
 import { DiscardChanges } from "@/frapp/ui/dialog";
@@ -118,6 +118,38 @@ describe("what a press feels like", () => {
     ]);
     expect(open).not.toHaveBeenCalled();
     expect(pressable("Reply").props.accessibilityRole).toBe("menuitem");
+    // At the finger: the press point, as `menuPosition` places it in the
+    // suite's window (402 by 874, no insets).
+    const menu = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "menu",
+    );
+    expect(flat(menu.props.style)).toMatchObject({ left: 120, top: 300 });
+  });
+
+  it("opens the same menu somewhere else for a press somewhere else", async () => {
+    await draw(
+      <LongPress
+        label="A message"
+        items={[
+          { key: "reply", label: "Reply", symbol: "reply", onPress: vi.fn() },
+        ]}
+      >
+        <Text>A message</Text>
+      </LongPress>,
+    );
+    act(() =>
+      pressable("A message").props.onLongPress({
+        nativeEvent: { pageX: 40, pageY: 500 },
+      }),
+    );
+    const menu = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "menu",
+    );
+    expect(flat(menu.props.style)).toMatchObject({ left: 40, top: 500 });
   });
 });
 
@@ -303,5 +335,11 @@ describe("closing a form with changes not saved", () => {
     expect(onKeep).toHaveBeenCalledTimes(1);
     act(() => pressable(copy.discard).props.onPress());
     expect(onDiscard).toHaveBeenCalledTimes(1);
+    // Discard is the destructive answer: outlined like Keep editing, its
+    // words in the destructive tone (R9bPhones).
+    const ink = (label: string) =>
+      flat(pressable(label).findByType(Text).props.style).color;
+    expect(ink(copy.discard)).toBe(color.bad);
+    expect(ink(copy.keep)).toBe(color.text);
   });
 });
