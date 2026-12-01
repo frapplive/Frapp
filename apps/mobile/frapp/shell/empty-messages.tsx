@@ -26,6 +26,7 @@ export function EmptyMessages({
         </Text>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Current Frapp"
           accessibilityState={{ disabled: leaving }}
           disabled={leaving}
           onPress={onBack}

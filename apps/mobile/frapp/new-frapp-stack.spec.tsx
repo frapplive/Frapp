@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { useEffect, type ReactElement } from "react";
 import { act, create } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StackRouter } from "expo-router/build/react-navigation/routers/StackRouter";
@@ -48,6 +48,8 @@ const world = vi.hoisted(() => ({
 
 vi.mock("expo-router", () => ({
   Slot: "Slot",
+  // Each control here is drawn for one press, on the screen that has focus.
+  useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
   usePathname: () => world.pathname(),
   useGlobalSearchParams: () => world.params,
   useRouter: () => ({
@@ -57,7 +59,10 @@ vi.mock("expo-router", () => ({
     navigate: (href: string) => world.go("NAVIGATE", href),
   }),
 }));
-vi.mock("@repo/hooks", () => ({
+vi.mock("@repo/hooks", async () => ({
+  ...(await vi.importActual<typeof import("@repo/hooks/new-frapp-preview")>(
+    "@repo/hooks/new-frapp-preview",
+  )),
   useNewFrappPreview: () => world.preview,
   // The write always lands, as the API's does for an allowlisted account.
   useSetNewFrappPreview: () => ({
@@ -159,7 +164,7 @@ const pressTab = (label: string) =>
     press({ type: "Pressable", label }),
   );
 const pressCurrentFrapp = () =>
-  during(<NewFrappMessages />, (press) => press({ type: "Pressable" }));
+  during(<NewFrappMessages />, (press) => press({ type: "Pressable", label: "Current Frapp" }));
 function Launch() {
   useNewFrappLaunch({ ready: true });
   return null;

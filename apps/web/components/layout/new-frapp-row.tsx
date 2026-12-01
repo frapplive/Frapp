@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { Sparkle } from "lucide-react";
 import {
-  NEW_FRAPP_OPEN_FAILED,
+  newFrappFailureCopy,
   useNewFrappPreview,
   useSetNewFrappPreview,
 } from "@repo/hooks";
@@ -39,8 +39,10 @@ export function NewFrappRow({ onDone }: { onDone?: () => void }) {
             onDone?.();
             window.location.assign("/messages");
           },
-          onError: () =>
-            toast({ title: NEW_FRAPP_OPEN_FAILED, variant: "destructive" }),
+          onError: (error) => {
+            const { title, body } = newFrappFailureCopy("open", error);
+            toast({ title: `${title}. ${body}`, variant: "destructive" });
+          },
         });
       }}
     >

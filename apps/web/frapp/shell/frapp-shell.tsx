@@ -12,7 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  NEW_FRAPP_LEAVE_FAILED,
+  newFrappFailureCopy,
   useCurrentChapter,
   useSetNewFrappPreview,
 } from "@repo/hooks";
@@ -85,16 +85,20 @@ export function FrappShell({ children }: { children: ReactNode }) {
 
 /**
  * Turns the preview off and reloads the same address in the current app. A
- * write that fails says so above the button, until the next press.
+ * write that fails says so above the button, until the next press, in the
+ * words both apps share (`newFrappFailureCopy`).
  */
 function LeavePreview() {
   const pathname = realPathFor(usePathname());
   const setPreview = useSetNewFrappPreview();
+  const failed = setPreview.isError
+    ? newFrappFailureCopy("leave", setPreview.error)
+    : null;
   return (
     <>
-      {setPreview.isError ? (
+      {failed ? (
         <p role="alert" className="fr:px-3 fr:pb-2 fr:text-meta fr:text-text">
-          {NEW_FRAPP_LEAVE_FAILED}
+          {`${failed.title}. ${failed.body}`}
         </p>
       ) : null}
       <button

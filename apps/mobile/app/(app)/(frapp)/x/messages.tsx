@@ -1,6 +1,10 @@
 import { useRouter } from "expo-router";
 import { codeOf } from "@repo/api-sdk";
-import { useSetNewFrappPreview } from "@repo/hooks";
+import {
+  NEW_FRAPP_NOT_ALLOWED,
+  newFrappFailureCopy,
+  useSetNewFrappPreview,
+} from "@repo/hooks";
 import { EmptyMessages } from "@/frapp/shell/empty-messages";
 import { alertFailure } from "@/lib/failure-alert";
 
@@ -15,18 +19,20 @@ export default function NewFrappMessages() {
     setPreview.mutate(false, {
       onSuccess: leave,
       onError: (error) => {
-        // Taken off the allowlist since the switch was read: the new Frapp
-        // isn't theirs to stay in, so the way back still leads back.
-        if (codeOf(error) === "new_frapp.not_allowed") {
+        // Only an API older than this build answers this. Since this change
+        // the API never refuses turning the switch off: an account taken off
+        // the allowlist is answered `{ allowed: false, on: false }`, which is
+        // `onSuccess` above. A phone build can run ahead of the API it talks
+        // to, and the older one refused that account with this code. Either
+        // way the new Frapp isn't theirs to stay in, so the way back still
+        // leads back.
+        if (codeOf(error) === NEW_FRAPP_NOT_ALLOWED) {
           leave();
           return;
         }
-        alertFailure({
-          title: "Couldn't switch back",
-          error,
-          message: "Check your connection and try again.",
-          retry: switchBack,
-        });
+        // The words web shows too; Try again only when it can help.
+        const { title, body } = newFrappFailureCopy("leave", error);
+        alertFailure({ title, error, message: body, retry: switchBack });
       },
     });
   return (

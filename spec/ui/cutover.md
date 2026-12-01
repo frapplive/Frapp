@@ -50,12 +50,15 @@ the same as a read.
   opens over today's tabs, so back from the new Messages lands on them.
 - **The API is the truth.** Web keeps a `frapp_new` cookie only so the server can pick the tree before
   the page loads; the new tree's gate draws nothing until the API says the switch is on, and if it is
-  off, the account isn't allowed or the read fails, clears the cookie and reloads the same address in
-  today's app. It reloads once a tab at most, and only when it can see the cookie is gone; a cookie
+  off, the account isn't allowed or the first read fails, clears the cookie and reloads the same
+  address in today's app. Once the account has answered, a later read that fails changes nothing: the
+  last answer decides, so an unreachable API doesn't throw a switched-on tester out. It reloads once a tab at most, and only when it can see the cookie is gone; a cookie
   it can't clear (set by hand with another path or domain) is left by an address no rewrite takes,
   the same address with `frapp_new=0` in its query. That key keeps any address on today's app,
   whatever the cookie says (`CURRENT_APP_PARAM` in `apps/web/frapp/preview.js`). A switch write that
-  fails says so in plain words on both apps, and the app reads the switch again. Signing out clears
+  fails says so in plain words, the same on both apps (`newFrappFailureCopy` in `@repo/hooks`), and
+  the app reads the switch again. Only a write the network or the server may have lost says to check
+  the connection; an account the API refuses is told it can't preview the new Frapp. Signing out clears
   the cookie too. The phone reads the API at launch.
 
 ### Adding an account on staging
@@ -127,7 +130,8 @@ the new tree is checked like any other file, because a shipped file can import i
 may be reachable from the new tree through any chain of imports. This is what stops an open module
 carrying legacy across. The phone's `lib/events/use-event-menu` is open by its path, but it imports
 three legacy components, so a new screen that imports it fails. The failure names the two ends of the
-chain, the new-tree file and the legacy module, not the import between them.
+chain, the new-tree file and the legacy module, and prints the modules on the way from one to the
+other, in order, on a `through:` line under them.
 
 **Open:**
 
@@ -160,6 +164,11 @@ app's ESLint config, with `eslint-plugin-better-tailwindcss` on web. `npm run ch
 each line fires in the new tree and not in legacy, and that each legal form stays legal. A spec in the
 new tree (`*.spec.*`, `*.test.*`) draws nothing a member sees: it is held to the class check on web and
 to none of the other token rules.
+
+A TypeScript wrapper changes a value's type and nothing else, so every rule below that reads a written
+value, or a `className`'s source, reads through `as`, `satisfies` and `!`, two deep: `4 as const`,
+`"white" satisfies string` and `13 as const satisfies number` are caught as the bare values are. A
+wrapped read of a token (`space[2] as number`, `text("body" as const)`) is still a read.
 
 **Web catches:**
 
@@ -209,11 +218,11 @@ to none of the other token rules.
 - A number written under a size key: a radius, a margin, a padding or a gap in any of their forms,
   `width`, `height` and their `min` and `max`, `top`, `right`, `bottom`, `left`, `start`, `end`, `inset`
   and its sides, `fontSize`, `lineHeight` and `letterSpacing`. Written means the value itself, an arm of
-  a conditional or of `&&`, `||`, `??`, an operand of arithmetic (`space[3] + 2`), or under a minus
-  sign. Legal: `0`, a percentage (a string), and every read of a token, whose index or argument may be
+  a conditional or of `&&`, `||`, `??`, an operand of arithmetic (`space[3] + 2`), under a minus
+  sign, or spelt out in a template (`` `${4}` ``). Legal: `0`, a percentage (a string), and every read of a token, whose index or argument may be
   a literal: `space[2]`, `space[2.5]`, `size.row`, `radius.pane`, `...text("body", "bold")`,
   `...elevation("float")`.
-- A key however it is written: `gap`, `"gap"`, `["gap"]`.
+- A key however it is written: `gap`, `"gap"`, `["gap"]`, `` [`gap`] ``.
 - `fontWeight` at all, and a string under `fontFamily`. Android ignores a weight on a static face, so
   the family carries it, and the theme's `text()` picks the family.
 
