@@ -153,6 +153,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A link in a chat message now shows a preview card with the page's title and image.",
       "Grads can post in any channel whose settings let them, not only in their own channel and DMs.",
       "The Calendar marks an event that's on right now.",
+      "Channel settings now say Open to everyone or Only chosen roles, and name who each channel reaches.",
     ],
     web: [
       "Hover a chat message's time to see its full date and time.",
@@ -167,6 +168,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "The chat message box grows with what you type, up to six lines, before it scrolls.",
       "A task's photos open full screen on black, swiping between them the way an album's photos do.",
       "A chat message's photos open full screen on black, swiping between them the way an album's photos do.",
+      "The Chat tab shows a dot when a channel has unread messages, and a red count when someone mentions you.",
     ],
   },
   {
