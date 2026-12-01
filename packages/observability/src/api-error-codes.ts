@@ -80,7 +80,8 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   "meeting.action_item.not_posted",
   "meeting.action_item.empty",
   // The new Frapp preview switch (#6443): the clients draw no switch for an
-  // account not on the allowlist, so a write from one is a client bug.
+  // account not on the allowlist, so turning it on from one is a client bug.
+  // Turning it off is never refused.
   "new_frapp.not_allowed",
 ] as const;
 
