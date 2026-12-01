@@ -6,6 +6,7 @@ import { create, type ReactTestRenderer } from "react-test-renderer";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
+import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import { CARD_KINDS } from "@repo/chat-core/message-actions";
 import { reactionActionType } from "@repo/chat-core/types";
 import { SYSTEM_SENDER_ID } from "@repo/validation";
@@ -160,7 +161,12 @@ function renderRow(
     replyParent?: ChatMessage | null;
     onOpenActions?: (message: ChatMessage) => void;
     onClosePoll?: (messageId: string) => void;
-    onCloseCard?: (messageId: string, kind: "signup" | "form") => void;
+    onCloseCard?: (messageId: string, kind: ClosableCardKind) => void;
+    onScheduleFindTime?: (
+      messageId: string,
+      optionId: string,
+      eventId: string,
+    ) => Promise<void>;
     onJumpToMessage?: (messageId: string) => void;
     onUnblock?: (userId: string) => void;
     maskedRefresh?: ReadonlyMap<string, MaskedRefreshState>;
@@ -189,6 +195,7 @@ function renderRow(
           onVote={vi.fn()}
           onClosePoll={overrides.onClosePoll ?? vi.fn()}
           onCloseCard={overrides.onCloseCard ?? vi.fn()}
+          onScheduleFindTime={overrides.onScheduleFindTime}
           onRetry={vi.fn()}
           onDiscard={vi.fn()}
           onReact={vi.fn()}
@@ -1096,6 +1103,18 @@ describe("ThreadMessageRow — record cards (#3383)", () => {
       },
       eyebrow: "Sign-up",
     },
+    find_time: {
+      payload: {
+        title: "Formal planning",
+        duration_minutes: 60,
+        options: [
+          { id: "t1", starts_at: "2999-01-01T00:00:00.000Z" },
+          { id: "t2", starts_at: "2999-01-02T00:00:00.000Z" },
+          { id: "t3", starts_at: "2999-01-03T00:00:00.000Z" },
+        ],
+      },
+      eyebrow: "Find a time",
+    },
     form: {
       payload: {
         title: "Formal housing",
@@ -1452,7 +1471,7 @@ describe("ThreadMessageRow Close poll wiring (#3794)", () => {
     expect(onClosePoll).toHaveBeenCalledWith("poll-1");
   });
 
-  it("closes a form card as a form, and a sign-up card as a sign-up (#3926)", () => {
+  it("closes a form card as a form, a sign-up card as a sign-up and Find a time as itself (#3926, #6335)", () => {
     const onCloseCard = vi.fn();
     const closeOf = (tree: ReactTestRenderer, label: string) =>
       tree.root.findAll(
@@ -1505,6 +1524,31 @@ describe("ThreadMessageRow Close poll wiring (#3794)", () => {
     );
     act(() => closeOf(signup, "Close sign-ups").props.onPress());
     expect(onCloseCard).toHaveBeenLastCalledWith("signup-1", "signup");
+
+    // Find a time (#6335): its creator's Close names its own kind.
+    const findTime = renderRow(
+      {
+        message: message({
+          id: "find-1",
+          sender_id: VIEWER,
+          kind: "find_time",
+          content: "Formal planning",
+          payload: {
+            title: "Formal planning",
+            duration_minutes: 60,
+            options: [
+              { id: "t1", starts_at: "2999-01-01T00:00:00.000Z" },
+              { id: "t2", starts_at: "2999-01-02T00:00:00.000Z" },
+              { id: "t3", starts_at: "2999-01-03T00:00:00.000Z" },
+            ],
+          },
+        }),
+        visibility: "visible",
+      },
+      { onCloseCard },
+    );
+    act(() => closeOf(findTime, "Close").props.onPress());
+    expect(onCloseCard).toHaveBeenLastCalledWith("find-1", "find_time");
   });
 });
 
