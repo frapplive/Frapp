@@ -1,3 +1,5 @@
+> **LEGACY since 2026-12-01, deleted by the cutover's sweep ([#6461](https://github.com/frapplive/Frapp/issues/6461)).** This page is the token spec of Signet, the legacy design system. It binds legacy code only: the web, phone and desktop app members use until the flip (epic [#6440](https://github.com/frapplive/Frapp/issues/6440)), and the marketing site, which still draws from these tokens. Nothing in the new tree is built from it. The new UI's tokens are [`tokens.md`](tokens.md). This page stays until the sweep because `packages/theme/src/signet.spec.ts` holds the shipping legacy theme to its tables, and legacy code cites its sections by name.
+
 # Design Foundations
 
 > The Signet token foundation — fixed neutral and semantic colors, typography, radius, spacing, and elevation — transcribed from the written token spec (panel 4h) of the committed design reference, with the one recorded supersession (radius) called out below.

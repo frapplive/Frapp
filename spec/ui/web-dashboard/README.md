@@ -11,6 +11,8 @@ The #920 slices reskinned this surface onto Signet, and [#2140](https://github.c
 Both have closed, and the rules each settled that still bind are folded in here ([History](#history)).
 So this page is the truth for the legacy web app, and a gap between it and the legacy code in `apps/web` is drift to fix or file, as anywhere else in `spec/`.
 Until 2026-12-01 this line read "Active (Signet)" and called the page current truth for the web surface.
+**What the cutover's sweep keeps** ([#6461](https://github.com/frapplive/Frapp/issues/6461)): [Addresses](#addresses), [Gating & routing semantics](#gating--routing-semantics) and [Surviving data contracts](#surviving-data-contracts), rewritten there for the new app.
+Every other section describes the legacy app's look and layout and is deleted with it; a per-route decision under [Surface decisions](#surface-decisions) that still binds is carried into its screen family's own spec by the PR that builds that family.
 
 | File                                | Owns                                                                                                                                                                                                                                                |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

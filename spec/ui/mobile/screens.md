@@ -1,3 +1,8 @@
+> **LEGACY since 2026-12-01.**
+> This page is the legacy phone app's screen inventory.
+> It binds legacy code only, which the UI cutover (epic [#6440](https://github.com/frapplive/Frapp/issues/6440)) freezes to bug fixes and then deletes; nothing new is designed from it.
+> Each screen family's PR writes that family's own spec for web and phone together, and the sweep ([#6461](https://github.com/frapplive/Frapp/issues/6461)) deletes this page.
+>
 > **TARGET SPEC (partially built).**
 > Every route below now exists in `apps/mobile`.
 > `check-in` (from an event) and `host-check-in` (role-gated) are registered without an inbound link from the frozen tab layout's cluster list — `join` and `welcome` are now routed to by the auth gate (`lib/auth-gate.ts`) rather than waiting on an inbound link.
