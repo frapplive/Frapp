@@ -21,6 +21,13 @@ These pages hold what neither can: what a thing is for, and the rules for using 
 `accent-engine.md`, `iconography.md` and `writing.md` serve both design systems until the sweep, so each still describes legacy readers, glyph sets and screens beside the new ones, and says which is which.
 A string or a glyph the new screens change is fixed in the PR that builds that screen.
 
+### The design system page
+
+Paul's design system page is a private Claude artifact generated from this repo, so it is never a third hand-kept copy: the tokens from `packages/theme/src/tokens.ts`, the principles, the rulings in the reference manifest, [`tokens.md`](tokens.md), [`frapp-ui.md`](frapp-ui.md) and captures of the galleries.
+`npm run design-system:page` writes its files (`scripts/design-system-page.mjs`; `--captures <dir>` adds a `<Component>.png` per component and any `gallery-*.png`), and a chat with the Artifact tool publishes them to the page, whose link is on [#6448](https://github.com/frapplive/Frapp/issues/6448).
+The page says the date and the commit it was generated from.
+Never edit the page itself: change the repo and run it again.
+
 ## Legacy: the Signet design system
 
 > **LEGACY since 2026-12-01.** Everything from here down specifies Signet, the legacy design system. In the app (web, phone, desktop) it binds legacy code only, which the cutover freezes to bug fixes and then deletes; nothing new in the app is designed from it, and [`foundations.md`](foundations.md) and [`components.md`](components.md) are its token and component pages. The marketing site is outside the cutover: it still ships on these tokens and keeps its own boards ([`../landing/README.md`](../landing/README.md)). **What the sweep does with this page:** §4 (state completeness), §5 (entitlement gating) and §6 (accessibility) are standards, not look, and are rewritten to name the new components and kept. §1 to §3, §7 and §8 describe Signet and go with it; what the marketing site still reads (§7's motion budget and signature catalog, which `apps/landing/app/page.spec.ts` opens) moves to the landing's own spec first. Until 2026-12-01 this banner called Signet the target state the product was being built toward.

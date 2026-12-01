@@ -2,6 +2,8 @@
 
 > Icon style, sizing, color, accessibility rules, and the semantic intent → icon map for every Signet surface.
 
+> **Both design systems read this page until the cutover's sweep ([#6461](https://github.com/frapplive/Frapp/issues/6461)).** The picked boards draw the sidebar and tab glyphs in the duotone recipe (§1, §1.1), and every other symbol as a plain line symbol. In the new tree the web components take their line symbols from `lucide-react`; where its shell reads the navigation glyphs from is the shell brief's to settle ([#6447](https://github.com/frapplive/Frapp/issues/6447)), since their data, `packages/theme/src/nav-glyphs.ts`, sits behind the fence today ([`../cutover.md` § The fence](../cutover.md#the-fence)). §5 (interim packs) and the per-screen maps in §6.1 and §6.2 name legacy components and legacy screens only, and go with them; the "Signet Duotone" name is retired in the same sweep, since these headings are cited by anchor.
+
 ---
 
 ## 1. Canonical Style — Signet Duotone
