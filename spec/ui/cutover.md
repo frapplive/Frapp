@@ -52,7 +52,9 @@ the same as a read.
   it can't clear (set by hand with another path or domain) is left by an address no rewrite takes,
   the same address with `frapp_new=0` in its query. That key keeps any address on today's app,
   whatever the cookie says (`CURRENT_APP_PARAM` in `apps/web/frapp/preview.js`). A switch write that
-  fails says so in plain words on both apps, and the app reads the switch again. Signing out clears
+  fails says so in plain words, the same on both apps (`newFrappFailureCopy` in `@repo/hooks`), and
+  the app reads the switch again. Only a write the network or the server may have lost says to check
+  the connection; an account the API refuses is told it can't preview the new Frapp. Signing out clears
   the cookie too. The phone reads the API at launch.
 
 ### Adding an account on staging

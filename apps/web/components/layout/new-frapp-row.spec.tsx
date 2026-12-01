@@ -2,8 +2,14 @@ import type { ReactNode } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-type Callbacks = { onSuccess?: () => void; onError?: () => void };
+type Callbacks = {
+  onSuccess?: () => void;
+  onError?: (error: unknown) => void;
+};
+type FailureCopy = { title: string; body: string };
 const state = vi.hoisted(() => ({
+  /** Set, it is what the shared failure copy answers, whatever failed. */
+  copy: null as FailureCopy | null,
   pathname: "/events",
   read: { isSuccess: true, data: undefined } as {
     isSuccess: boolean;
@@ -14,15 +20,17 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => state.pathname }));
-vi.mock("@repo/hooks", async () => ({
-  NEW_FRAPP_OPEN_FAILED: (
-    await vi.importActual<typeof import("@repo/hooks/new-frapp-preview")>(
-      "@repo/hooks/new-frapp-preview",
-    )
-  ).NEW_FRAPP_OPEN_FAILED,
-  useNewFrappPreview: () => state.read,
-  useSetNewFrappPreview: () => ({ mutate: state.mutate, isPending: false }),
-}));
+vi.mock("@repo/hooks", async () => {
+  const shared = await vi.importActual<
+    typeof import("@repo/hooks/new-frapp-preview")
+  >("@repo/hooks/new-frapp-preview");
+  return {
+    newFrappFailureCopy: (kind: "open" | "leave", error: unknown) =>
+      state.copy ?? shared.newFrappFailureCopy(kind, error),
+    useNewFrappPreview: () => state.read,
+    useSetNewFrappPreview: () => ({ mutate: state.mutate, isPending: false }),
+  };
+});
 vi.mock("@/lib/hooks/use-toast", () => ({ toast: state.toast }));
 // The menu item without its menu: a press is its `onSelect`.
 vi.mock("@/components/ui/dropdown-menu", () => ({
@@ -53,6 +61,7 @@ beforeEach(() => {
     reload,
   });
   state.pathname = "/events";
+  state.copy = null;
   state.read = { isSuccess: true, data: { allowed: true, on: false } };
   state.mutate.mockReset();
   state.toast.mockReset();
@@ -103,10 +112,14 @@ describe("NewFrappRow", () => {
     expect(state.toast).not.toHaveBeenCalled();
   });
 
-  it("says in plain words when the write failed, and goes nowhere", () => {
+  const fail = (error: unknown) => {
     render(<NewFrappRow />);
     press();
-    state.mutate.mock.calls[0]![1]!.onError!();
+    state.mutate.mock.calls[0]![1]!.onError!(error);
+  };
+
+  it("says in plain words when the write got no answer, and goes nowhere", () => {
+    fail(new TypeError("Failed to fetch"));
 
     expect(state.toast).toHaveBeenCalledWith({
       title: "Couldn't open the new Frapp. Check your connection and try again.",
@@ -114,6 +127,26 @@ describe("NewFrappRow", () => {
     });
     expect(readNewFrappCookie()).toBe(false);
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("tells an account the API refused that it can't preview, not to check its connection", () => {
+    fail({ statusCode: 403, code: "new_frapp.not_allowed" });
+
+    expect(state.toast).toHaveBeenCalledWith({
+      title: "Couldn't open the new Frapp. This account can't preview the new Frapp.",
+      variant: "destructive",
+    });
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("takes its words from the copy both apps share", () => {
+    state.copy = { title: "Shared title", body: "Shared body." };
+    fail({ statusCode: 500 });
+
+    expect(state.toast).toHaveBeenCalledWith({
+      title: "Shared title. Shared body.",
+      variant: "destructive",
+    });
   });
 });
 

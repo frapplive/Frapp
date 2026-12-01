@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
-import { useNewFrappPreview, useSetNewFrappPreview } from "@repo/hooks";
+import {
+  newFrappFailureCopy,
+  useNewFrappPreview,
+  useSetNewFrappPreview,
+} from "@repo/hooks";
 import { ListRow } from "@/components/list-section";
 import {
   chatLaunchWindowLeftMs,
@@ -40,13 +44,11 @@ export function NewFrappRow({ leading }: { leading?: ReactNode }) {
   const turnOn = () =>
     setPreview.mutate(true, {
       onSuccess: open,
-      onError: (error) =>
-        alertFailure({
-          title: "Couldn't open the new Frapp",
-          error,
-          message: "Check your connection and try again.",
-          retry: turnOn,
-        }),
+      onError: (error) => {
+        // The words web shows too; Try again only when it can help.
+        const { title, body } = newFrappFailureCopy("open", error);
+        alertFailure({ title, error, message: body, retry: turnOn });
+      },
     });
   return (
     <ListRow

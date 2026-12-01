@@ -17,6 +17,8 @@ const preview = vi.hoisted(() => ({
   },
   writing: false,
   mutate: vi.fn(),
+  /** Set, it is what the shared failure copy answers, whatever failed. */
+  copy: null as { title: string; body: string } | null,
 }));
 
 vi.mock("expo-router", () => ({
@@ -29,13 +31,20 @@ vi.mock("expo-router", () => ({
     navigate: nav.navigate,
   }),
 }));
-vi.mock("@repo/hooks", () => ({
-  useNewFrappPreview: () => preview.read,
-  useSetNewFrappPreview: () => ({
-    mutate: preview.mutate,
-    isPending: preview.writing,
-  }),
-}));
+vi.mock("@repo/hooks", async () => {
+  const shared = await vi.importActual<
+    typeof import("@repo/hooks/new-frapp-preview")
+  >("@repo/hooks/new-frapp-preview");
+  return {
+    newFrappFailureCopy: (kind: "open" | "leave", error: unknown) =>
+      preview.copy ?? shared.newFrappFailureCopy(kind, error),
+    useNewFrappPreview: () => preview.read,
+    useSetNewFrappPreview: () => ({
+      mutate: preview.mutate,
+      isPending: preview.writing,
+    }),
+  };
+});
 vi.mock("@/components/list-section", () => ({ ListRow: "ListRow" }));
 vi.mock("@/lib/notifications/push", () => ({
   hasLaunchNotificationTap: () => false,
@@ -61,6 +70,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   preview.read = { isPending: true, data: undefined };
   preview.writing = false;
+  preview.copy = null;
   resetChatLaunchForTests();
 });
 afterEach(() => {
@@ -241,16 +251,25 @@ describe("NewFrappRow (#6443)", () => {
     expect(nav.push).toHaveBeenCalledWith("/x/messages");
   });
 
-  it("offers no second try for a write the API refused", () => {
+  it("tells an account the API refused that it can't preview, with no second try", () => {
     preview.read = { isPending: false, data: { allowed: true, on: false } };
     press();
     act(() =>
       handlers().onError({ statusCode: 403, code: "new_frapp.not_allowed" }),
     );
+    // Its connection is fine and trying again can't work, so neither is said.
     expect(Alert.alert).toHaveBeenCalledWith(
       "Couldn't open the new Frapp",
-      "Check your connection and try again.",
+      "This account can't preview the new Frapp.",
     );
     expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it("takes its words from the copy both apps share", () => {
+    preview.copy = { title: "Shared title", body: "Shared body." };
+    preview.read = { isPending: false, data: { allowed: true, on: false } };
+    press();
+    act(() => handlers().onError({ statusCode: 400 }));
+    expect(Alert.alert).toHaveBeenCalledWith("Shared title", "Shared body.");
   });
 });

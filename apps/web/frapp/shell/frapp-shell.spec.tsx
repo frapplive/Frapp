@@ -3,11 +3,15 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Callbacks = { onSuccess?: () => void };
+type FailureCopy = { title: string; body: string };
 const write = vi.hoisted(() => ({
   mutate: vi.fn<(on: boolean, callbacks?: Callbacks) => void>(),
   isPending: false,
   isError: false,
+  error: null as unknown,
 }));
+/** Set, it is what the shared failure copy answers, whatever failed. */
+const shared = vi.hoisted(() => ({ copy: null as FailureCopy | null }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/x/messages" }));
 vi.mock("next/link", () => ({
@@ -15,14 +19,16 @@ vi.mock("next/link", () => ({
     <a href={href}>{children}</a>
   ),
 }));
-vi.mock("@repo/hooks", async () => ({
-  NEW_FRAPP_LEAVE_FAILED: (
-    await vi.importActual<typeof import("@repo/hooks/new-frapp-preview")>(
-      "@repo/hooks/new-frapp-preview",
-    )
-  ).NEW_FRAPP_LEAVE_FAILED,
-  useSetNewFrappPreview: () => write,
-}));
+vi.mock("@repo/hooks", async () => {
+  const actual = await vi.importActual<
+    typeof import("@repo/hooks/new-frapp-preview")
+  >("@repo/hooks/new-frapp-preview");
+  return {
+    newFrappFailureCopy: (kind: "open" | "leave", error: unknown) =>
+      shared.copy ?? actual.newFrappFailureCopy(kind, error),
+    useSetNewFrappPreview: () => write,
+  };
+});
 
 import { FrappShell } from "./frapp-shell";
 import { NEW_FRAPP_COOKIE, readNewFrappCookie } from "../preview.js";
@@ -48,6 +54,8 @@ describe("FrappShell: Back to the current Frapp", () => {
     write.mutate.mockReset();
     write.isPending = false;
     write.isError = false;
+    write.error = null;
+    shared.copy = null;
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -88,8 +96,9 @@ describe("FrappShell: Back to the current Frapp", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("says in plain words when the write failed, and stays pressable", () => {
+  it("says in plain words when the write got no answer, and stays pressable", () => {
     write.isError = true;
+    write.error = new TypeError("Failed to fetch");
     render(<FrappShell>page</FrappShell>);
     expect(screen.getByRole("alert").textContent).toBe(
       "Couldn't switch back. Check your connection and try again.",
@@ -97,5 +106,24 @@ describe("FrappShell: Back to the current Frapp", () => {
     expect(back()).toHaveProperty("disabled", false);
     expect(replace).not.toHaveBeenCalled();
     expect(readNewFrappCookie()).toBe(true);
+  });
+
+  it("doesn't blame the connection for a write the API refused", () => {
+    write.isError = true;
+    write.error = { statusCode: 400 };
+    render(<FrappShell>page</FrappShell>);
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Couldn't switch back. Something went wrong. Try again in a moment.",
+    );
+  });
+
+  it("takes its words from the copy both apps share", () => {
+    shared.copy = { title: "Shared title", body: "Shared body." };
+    write.isError = true;
+    write.error = { statusCode: 500 };
+    render(<FrappShell>page</FrappShell>);
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Shared title. Shared body.",
+    );
   });
 });

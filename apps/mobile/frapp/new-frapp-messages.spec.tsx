@@ -8,15 +8,28 @@ const router = vi.hoisted(() => ({
   navigate: vi.fn(),
   push: vi.fn(),
 }));
-const write = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
+const write = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  isPending: false,
+  /** Set, it is what the shared failure copy answers, whatever failed. */
+  copy: null as { title: string; body: string } | null,
+}));
 
 vi.mock("expo-router", () => ({ useRouter: () => router }));
-vi.mock("@repo/hooks", () => ({
-  useSetNewFrappPreview: () => ({
-    mutate: write.mutate,
-    isPending: write.isPending,
-  }),
-}));
+vi.mock("@repo/hooks", async () => {
+  const shared = await vi.importActual<
+    typeof import("@repo/hooks/new-frapp-preview")
+  >("@repo/hooks/new-frapp-preview");
+  return {
+    NEW_FRAPP_NOT_ALLOWED: shared.NEW_FRAPP_NOT_ALLOWED,
+    newFrappFailureCopy: (kind: "open" | "leave", error: unknown) =>
+      write.copy ?? shared.newFrappFailureCopy(kind, error),
+    useSetNewFrappPreview: () => ({
+      mutate: write.mutate,
+      isPending: write.isPending,
+    }),
+  };
+});
 vi.mock("@/frapp/shell/empty-messages", () => ({
   EmptyMessages: "EmptyMessages",
 }));
@@ -37,6 +50,7 @@ describe("the new Messages' way back on the phone", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     write.isPending = false;
+    write.copy = null;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -106,14 +120,24 @@ describe("the new Messages' way back on the phone", () => {
     expect(router.dismissTo.mock.calls).toEqual([["/"]]);
   });
 
-  it("offers no second try for a write the server failed to decide", () => {
+  it("doesn't blame the connection for a write the API refused, and offers no second try", () => {
     pressBack();
     act(() => handlers().onError({ statusCode: 400 }));
     expect(Alert.alert).toHaveBeenCalledWith(
       "Couldn't switch back",
-      "Check your connection and try again.",
+      "Something went wrong. Try again in a moment.",
     );
     expectStillHere();
+  });
+
+  it("takes its words from the copy both apps share", () => {
+    write.copy = { title: "Shared title", body: "Shared body." };
+    pressBack();
+    act(() => handlers().onError({ statusCode: 500 }));
+    expect(vi.mocked(Alert.alert).mock.calls[0]!.slice(0, 2)).toEqual([
+      "Shared title",
+      "Shared body.",
+    ]);
   });
 
   it("still leads back for an account taken off the allowlist", () => {
