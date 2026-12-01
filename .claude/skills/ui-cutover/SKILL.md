@@ -40,9 +40,10 @@ Paul's concept canvases are his private artifacts; nothing an agent needs is onl
 - New UI lives only in the new tree: web `apps/web/frapp/`, phone `apps/mobile/frapp/`, each with its own
   routes. The exact paths, the route prefix, the preview switch and how the flip moves routes are in
   `spec/ui/cutover.md` (written by [#6443](https://github.com/frapplive/Frapp/issues/6443)).
-- The new tree never imports legacy UI: `apps/web/components/**`, the UI helpers in `apps/web/lib/**`,
-  legacy `apps/mobile/components/**`, or `@repo/theme/signet*`. dependency-cruiser's `new-ui-no-legacy`
-  rule fails the build if it does. Data and logic packages are shared: `packages/hooks`,
+- The new tree never imports legacy UI: the apps' own `components/` and legacy routes, web's `lib/`
+  and `hooks/`, the phone's theme modules, or the Signet theme in `@repo/theme`. dependency-cruiser's
+  `new-ui-no-legacy` rule fails the build if it does; the exact scope is in `spec/ui/cutover.md`
+  § The fence. Data and logic packages are shared: `packages/hooks`,
   `packages/api-sdk`, `packages/validation`, `packages/formatting`, `packages/color`, `packages/chat-core`.
 - Inside the new tree, lint rejects any colour, size, radius or spacing that isn't a token.
 - Something the new tree needs that only legacy has (a helper buried in a component) moves to a shared
