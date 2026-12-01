@@ -17,19 +17,26 @@
 --   - a photo pulled from a channel that isn't open shows only in the album
 --     linked to that channel, to its readers. Only the trigger and the
 --     catch-up put one there: a pull by hand still takes open channels only;
---   - deleting a channel that isn't open deletes its album with it, as its
---     messages go, so nothing it held turns chapter-wide when the link clears.
---     An open channel's album stays, unlinked, as before.
+--   - deleting a channel that isn't open hides its album from everyone
+--     (`channel_deleted_at`) rather than letting the cleared link make it
+--     chapter-wide. Nothing is deleted: what becomes of it waits on Paul.
+--     An open channel's album stays, unlinked and listed, as before.
 --
 -- Both tables stay RLS on with no policies and no client grants: a member's
 -- own token reads no album, photo or function here
 -- (scripts/pglite/tiers/photo-albums-private-channel.mjs proves it).
 --
--- Additive in shape: the two read functions gain a defaulted parameter
--- (dropped and recreated, since Postgres can't add a parameter in place; a
--- call by name with the old three still resolves), the trigger and
--- `set_channel_photo_album` widen which channels they take, and one trigger
--- is added on `chat_channels`. No column or row changes.
+-- Additive: one nullable column, the two read functions gain a defaulted
+-- parameter (dropped and recreated, since Postgres can't add a parameter in
+-- place; a call by name with the old arguments still resolves), the trigger
+-- and `set_channel_photo_album` widen which channels they take, and one
+-- trigger is added on `chat_channels`. No row changes.
+
+alter table public.photo_albums
+  add column if not exists channel_deleted_at timestamptz;
+
+comment on column public.photo_albums.channel_deleted_at is
+  'Set when the channel this album kept was deleted while not open to the whole chapter (#6438): the album then shows to nobody, so the cleared channel_id never makes it chapter-wide. Its rows and files are kept until Paul decides what becomes of them.';
 
 -- ---------------------------------------------------------------------------
 -- 1. What a member sees.
@@ -37,7 +44,8 @@
 --
 -- As 20261129223009's, plus `p_readable_channel_ids`: the linked channels the
 -- API found the reader may read. An album shows when it keeps no channel,
--- keeps one open to the whole chapter, or keeps one in that list. A pulled
+-- keeps one open to the whole chapter, or keeps one in that list, and never
+-- once a channel that wasn't open was deleted under it (section 3). A pulled
 -- photo shows, in an album that shows, while its message stands and its
 -- channel is open to the whole chapter, or is the album's own channel and in
 -- that list.
@@ -78,6 +86,7 @@ as $$
       left join public.chat_channels lc on lc.id = al.channel_id
      where al.chapter_id = p_chapter_id
        and (p_album_id is null or al.id = p_album_id)
+       and al.channel_deleted_at is null
        and (
          al.channel_id is null
          or al.channel_id = any (coalesce(p_readable_channel_ids, '{}'))
@@ -173,6 +182,7 @@ as $$
     left join counts n on n.album_id = al.id
     left join covers cv on cv.album_id = al.id
    where al.chapter_id = p_chapter_id
+     and al.channel_deleted_at is null
      and (
        al.channel_id is null
        or al.channel_id = any (coalesce(p_readable_channel_ids, '{}'))
@@ -365,19 +375,22 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 3. A channel that isn't open takes its album with it.
+-- 3. A channel that isn't open hides its album when it goes.
 -- ---------------------------------------------------------------------------
 --
 -- `photo_albums.channel_id` is `on delete set null`, and an album with no
 -- channel is chapter-wide. For a channel the whole chapter couldn't read that
 -- would hand its album, and whatever was uploaded into it, to everyone. So
--- before such a channel goes, its album goes: its rows cascade, as the
--- channel's own messages do. An open channel's album is left to the foreign
--- key and stays, unlinked, as 20261201042353 decided. Uploaded files stay in
--- the private `photos` bucket, unreferenced and unreachable, as a deleted
--- channel's chat files stay in theirs.
+-- before such a channel goes, its album is switched off and marked
+-- `channel_deleted_at`, which every read hides from everyone. Nothing is
+-- deleted: the rows stay, so their uploaded files stay referenced (no other
+-- album can claim one, `photo_album_photos_storage_path_key`), and what
+-- becomes of the album is Paul's call (#6508). The channel's own chat photos leave
+-- with their messages through the cascade, as before. An open channel's
+-- album is left to the foreign key and stays, unlinked and listed, as
+-- 20261201042353 decided.
 
-create or replace function public.delete_closed_channel_photo_album()
+create or replace function public.hide_closed_channel_photo_album()
 returns trigger
 language plpgsql
 security definer
@@ -387,30 +400,33 @@ begin
   if not (old.type = 'PUBLIC'
           and old.who_can_see is null
           and not coalesce(old.is_audit_log, false)) then
-    delete from public.photo_albums where channel_id = old.id;
+    update public.photo_albums
+       set channel_deleted_at = now(),
+           follows_channel = false
+     where channel_id = old.id;
   end if;
   return old;
 end;
 $$;
 
-revoke all on function public.delete_closed_channel_photo_album() from public;
+revoke all on function public.hide_closed_channel_photo_album() from public;
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke all on function public.delete_closed_channel_photo_album() from anon;
+    revoke all on function public.hide_closed_channel_photo_album() from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    revoke all on function public.delete_closed_channel_photo_album() from authenticated;
+    revoke all on function public.hide_closed_channel_photo_album() from authenticated;
   end if;
 end $$;
 
-drop trigger if exists trg_chat_channels_delete_closed_album on public.chat_channels;
-create trigger trg_chat_channels_delete_closed_album
+drop trigger if exists trg_chat_channels_hide_closed_album on public.chat_channels;
+create trigger trg_chat_channels_hide_closed_album
   before delete on public.chat_channels
   for each row
-  execute function public.delete_closed_channel_photo_album();
+  execute function public.hide_closed_channel_photo_album();
 
 comment on column public.photo_albums.channel_id is
-  'The channel this album keeps (#6438). Its readers are exactly the channel''s readers (#6439 A): visible_photo_album_photos and photo_album_summaries show it only for a channel open to the whole chapter or one the API passes as readable. Stays set while follows_channel is off. Deleting a channel that isn''t open deletes the album (trg_chat_channels_delete_closed_album).';
+  'The channel this album keeps (#6438). Its readers are exactly the channel''s readers (#6439 A): visible_photo_album_photos and photo_album_summaries show it only for a channel open to the whole chapter or one the API passes as readable. Stays set while follows_channel is off. Deleting a channel that isn''t open hides the album from everyone (channel_deleted_at, trg_chat_channels_hide_closed_album).';
 comment on column public.photo_albums.follows_channel is
   'On: every image posted in channel_id joins this album (trg_chat_attachments_follow_album), for a PUBLIC, ROLE_GATED or PRIVATE channel that isn''t the audit log.';

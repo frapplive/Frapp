@@ -1,9 +1,13 @@
 /**
- * Photos (#6263, `spec/behavior/photos.md`): chapter-wide photo albums.
- * Migration `20261129223009_photo_albums.sql`.
+ * Photos (#6263, `spec/behavior/photos.md`): chapter photo albums.
+ * Migration `20261129223009_photo_albums.sql`; a channel's album,
+ * `20261201042353` and `20261201060320` (#6438).
  */
 
-/** An album (`photo_albums`). Every member of the chapter sees it. */
+/**
+ * An album (`photo_albums`). Every member of the chapter sees it, except one
+ * a channel keeps, which only the channel's readers see (#6439 A).
+ */
 export interface PhotoAlbum {
   id: string;
   chapter_id: string;
@@ -18,6 +22,12 @@ export interface PhotoAlbum {
   channel_id: string | null;
   /** On: every image posted in `channel_id` joins the album as it's posted. */
   follows_channel: boolean;
+  /**
+   * Set when its channel was deleted while not open to the whole chapter:
+   * the album then shows to nobody (`20261201060320`). Optional so a row
+   * read before that migration still types.
+   */
+  channel_deleted_at?: string | null;
   created_at: string;
   updated_at: string;
 }

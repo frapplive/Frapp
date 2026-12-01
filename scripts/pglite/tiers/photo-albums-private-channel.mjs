@@ -10,7 +10,8 @@ import { ANON_KEY, probeAs, signedIn } from "../probe.mjs";
 // database owes that rule:
 //
 //   - a private channel can be linked, catches up its photos, and the trigger
-//     adds what is posted after; a DM or group DM can't be linked (42501);
+//     adds what is posted after; a DM, a group DM or the audit log can't be
+//     linked (42501);
 //   - without the channel in `p_readable_channel_ids` (a non-member, or an
 //     API on the previous revision passing nothing) the album is absent from
 //     `photo_album_summaries` and `visible_photo_album_photos` returns none of
@@ -19,8 +20,10 @@ import { ANON_KEY, probeAs, signedIn } from "../probe.mjs";
 //     in another album, even for a reader of the channel;
 //   - an album linked to an open channel still shows with nothing passed, and
 //     narrows to the channel's readers the moment the channel goes private;
-//   - deleting a private channel deletes its album, so nothing it held turns
-//     chapter-wide when the link would clear;
+//   - deleting a private channel, or one limited to a role, hides its album
+//     from everyone (channel_deleted_at) and deletes nothing, so nothing it
+//     held turns chapter-wide when the link clears; an open one's album
+//     stays listed;
 //   - directly, a member's own token (in the channel or not) and the anon key
 //     read no album or album photo row, and may not call the read functions.
 //
@@ -38,6 +41,8 @@ console.log(
   const DM = id(8);
   const GDM = id(9);
   const DOOMED = id(10);
+  const GATED = id(15);
+  const AUDIT = id(16);
   const [M1, M2, M3, M4] = [id(11), id(12), id(13), id(14)];
   const PLAIN = id(20);
   const results = [];
@@ -95,6 +100,10 @@ console.log(
         ('${DM}', '${CH}', 'dm-x', 'DM', array['${U_IN}', '${U_OUT}']::uuid[]),
         ('${GDM}', '${CH}', 'gdm-x', 'GROUP_DM', array['${U_IN}', '${U_OUT}']::uuid[]),
         ('${DOOMED}', '${CH}', 'short-lived', 'PRIVATE', array['${U_IN}']::uuid[]);
+      insert into chat_channels (id, chapter_id, name, type, member_ids, who_can_see) values
+        ('${GATED}', '${CH}', 'officers', 'ROLE_GATED', '{}'::uuid[], array['role:c6438100-0000-4000-8000-000000000099']);
+      insert into chat_channels (id, chapter_id, name, type, member_ids, is_audit_log) values
+        ('${AUDIT}', '${CH}', 'chapter-audit', 'PUBLIC', '{}'::uuid[], true);
       insert into chat_messages (id, channel_id, sender_id, content, kind) values
         ('${M1}', '${PRIV}', '${U_IN}', 'before', 'text'),
         ('${M2}', '${PRIV}', '${U_IN}', 'after', 'text'),
@@ -124,11 +133,15 @@ console.log(
       members,
     );
 
+    const refusals = [
+      await refusedCode(() => setAlbum(DM, true)),
+      await refusedCode(() => setAlbum(GDM, true)),
+      await refusedCode(() => setAlbum(AUDIT, true)),
+    ];
     check(
-      "a DM or group DM can't keep an album (42501)",
-      (await refusedCode(() => setAlbum(DM, true))) === "42501" &&
-        (await refusedCode(() => setAlbum(GDM, true))) === "42501",
-      null,
+      "a DM, a group DM or the audit log can't keep an album (42501)",
+      refusals.every((code) => code === "42501"),
+      refusals,
     );
 
     // A reader who isn't in the channel: the API passes nothing for it.
@@ -195,24 +208,58 @@ console.log(
       { openBefore, openAfter },
     );
 
-    // Deleting a private channel takes its album with it.
+    // Deleting a channel that isn't open hides its album, deleting nothing.
     const doomedAlbum = await setAlbum(DOOMED, true, "short-lived");
+    const gatedAlbum = await setAlbum(GATED, true, "officers");
     await db.exec(`
-      insert into photo_album_photos (album_id, chapter_id, added_by, storage_path)
-      values ('${doomedAlbum}', '${CH}', '${U_IN}', 'chapters/${CH}/photos/u2/doomed-upload.jpg');
-      delete from chat_channels where id = '${DOOMED}';
+      insert into photo_album_photos (album_id, chapter_id, added_by, storage_path) values
+        ('${doomedAlbum}', '${CH}', '${U_IN}', 'chapters/${CH}/photos/u2/doomed-upload.jpg'),
+        ('${gatedAlbum}', '${CH}', '${U_IN}', 'chapters/${CH}/photos/u3/gated-upload.jpg');
+      delete from chat_channels where id in ('${DOOMED}', '${GATED}');
     `);
     const left = (
       await db.query(
-        `select (select count(*)::int from photo_albums where id = $1) as albums,
-                (select count(*)::int from photo_album_photos where album_id = $1) as photos`,
-        [doomedAlbum],
+        `select al.id, al.channel_id, al.channel_deleted_at is not null as hidden,
+                al.follows_channel,
+                (select count(*)::int from photo_album_photos p
+                  where p.album_id = al.id and p.storage_path is not null) as uploads
+           from photo_albums al where al.id = any($1::uuid[]) order by al.title`,
+        [[doomedAlbum, gatedAlbum]],
       )
-    ).rows[0];
+    ).rows;
+    const shownAfter = await summaries([]);
+    const photosAfter = (
+      await db.query(
+        `select storage_path from visible_photo_album_photos($1, null, '{}', '{}')`,
+        [CH],
+      )
+    ).rows.map((r) => r.storage_path);
     check(
-      "deleting a private channel deletes its album and every photo in it, so none turns chapter-wide",
-      left.albums === 0 && left.photos === 0,
-      left,
+      "deleting a private or role-limited channel hides its album from everyone and keeps its rows",
+      left.length === 2 &&
+        left.every(
+          (r) =>
+            r.channel_id === null &&
+            r.hidden === true &&
+            r.follows_channel === false &&
+            r.uploads === 1,
+        ) &&
+        !shownAfter.some((r) => r.id === doomedAlbum || r.id === gatedAlbum) &&
+        !photosAfter.some(
+          (path) => path?.includes("doomed") || path?.includes("gated"),
+        ),
+      { left, shownAfter, photosAfter },
+    );
+    const reclaim = await refusedCode(() =>
+      db.exec(`
+        insert into photo_album_photos (album_id, chapter_id, added_by, storage_path)
+        values ('${PLAIN}', '${CH}', '${U_OUT}', 'chapters/${CH}/photos/u2/doomed-upload.jpg');
+      `),
+    );
+    check(
+      "a hidden album's upload can't be claimed into a chapter-wide album (23505)",
+      reclaim === "23505",
+      reclaim,
     );
 
     // Directly, with a member's own token: nothing. The probe roles get a
@@ -254,7 +301,7 @@ console.log(
         "public.visible_photo_album_photos(uuid, uuid, uuid[], uuid[])",
         "public.photo_album_summaries(uuid, uuid[], uuid[])",
         "public.set_channel_photo_album(uuid, uuid, boolean, text, uuid)",
-        "public.delete_closed_channel_photo_album()",
+        "public.hide_closed_channel_photo_album()",
       ]) {
         const ok = (
           await db.query(

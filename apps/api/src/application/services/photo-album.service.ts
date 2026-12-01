@@ -202,13 +202,15 @@ interface Reader {
  * Except an album a channel keeps (#6438): only the channel's readers see
  * it or touch it, decided by chat's own predicate
  * (`ChannelAccessService.filterAccessibleChannelIds`) on every request, so
- * someone taken out of the channel loses the album at once (#6439 A). To
- * anyone else it doesn't exist: listed nowhere, and 404 by id.
+ * someone taken out of the channel loses the album on their next request
+ * (#6439 A; signed URLs already handed out still expire on their own hour).
+ * To anyone else it doesn't exist: listed nowhere, and 404 by id.
  *
- * A pulled photo comes only from a channel the whole chapter can read
- * (`isOpenToWholeChapter`), checked on the pull; the database's reads apply
- * the same rule on every read, so a channel closed later stops showing its
- * photos, and a message deleted in chat leaves every album
+ * A pull by hand takes a photo only from a channel the whole chapter can read
+ * (`isOpenToWholeChapter`). The database's reads apply the same rule on every
+ * read, so a channel closed later stops showing its photos in other albums;
+ * only its own album keeps showing them, to its readers
+ * (`20261201060320`). A message deleted in chat leaves every album
  * (`20261129223009_photo_albums.sql`). Neither the reads nor the pull ever
  * hand out a photo by someone the reader blocked, as chat masks them.
  */
@@ -626,22 +628,30 @@ export class PhotoAlbumService {
   }
 
   /**
-   * The album and its reader, or a 404 when there's no such album or it is
-   * one a channel keeps and the reader doesn't read that channel: an album
-   * they can't see is one they can't learn exists (#6439 A).
+   * The album and its reader, or a 404 when there's no such album, it is
+   * one a channel keeps and the reader doesn't read that channel, or its
+   * channel was deleted while not open (`channel_deleted_at`, shown to
+   * nobody): an album they can't see is one they can't learn exists
+   * (#6439 A). Only the album's own channel is checked, since it is the only
+   * one that decides what this album shows.
    */
   private async readableAlbum(
     albumId: string,
     chapterId: string,
     userId: string,
   ): Promise<{ album: PhotoAlbum; reader: Reader }> {
-    const [album, reader] = await Promise.all([
-      this.albums.findById(albumId, chapterId),
-      this.reader(chapterId, userId),
-    ]);
+    const album = await this.albums.findById(albumId, chapterId);
+    if (!album || album.channel_deleted_at) {
+      throw new NotFoundException('Album not found');
+    }
+    const reader = await this.reader(
+      chapterId,
+      userId,
+      album.channel_id === null ? [] : [album.channel_id],
+    );
     if (
-      !album ||
-      (album.channel_id !== null && !reader.readable.includes(album.channel_id))
+      album.channel_id !== null &&
+      !reader.readable.includes(album.channel_id)
     ) {
       throw new NotFoundException('Album not found');
     }
@@ -664,17 +674,23 @@ export class PhotoAlbumService {
 
   /**
    * What every read needs to know about the reader, read once. `readable`
-   * runs the chapter's linked channels through chat's own read predicate;
-   * the database shows a linked album only for a channel in it (or one open
-   * to the whole chapter).
+   * runs `linked` (by default every channel the chapter's albums keep)
+   * through chat's own read predicate; the database shows a linked album
+   * only for a channel in it (or one open to the whole chapter). Membership
+   * is read fresh each time, never cached, so a member taken out of a
+   * channel loses its album on their next request.
    */
-  private async reader(chapterId: string, userId: string): Promise<Reader> {
+  private async reader(
+    chapterId: string,
+    userId: string,
+    linked?: readonly string[],
+  ): Promise<Reader> {
     const [hidden, managesAll, readable] = await Promise.all([
       this.chatBlocks.listBlockedUserIds(chapterId, userId),
       this.rbac.memberHasAnyPermission(chapterId, userId, [
         SystemPermissions.ALBUMS_MANAGE,
       ]),
-      this.readableLinkedChannels(chapterId, userId),
+      this.readableLinkedChannels(chapterId, userId, linked),
     ]);
     return { hidden, managesAll, readable };
   }
@@ -682,8 +698,11 @@ export class PhotoAlbumService {
   private async readableLinkedChannels(
     chapterId: string,
     userId: string,
+    only?: readonly string[],
   ): Promise<string[]> {
-    const linked = await this.albums.findLinkedChannelIds(chapterId);
+    const linked = only
+      ? [...only]
+      : await this.albums.findLinkedChannelIds(chapterId);
     if (linked.length === 0) return [];
     // Archived or not: an archived group DM can't keep an album anyway, and
     // the question here is "may they read it", not "is it in their list".

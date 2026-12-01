@@ -259,6 +259,10 @@ describe('PhotoAlbumService (#6263)', () => {
         await service.list(CHAPTER, MEMBER);
         await service.get(ALBUM, CHAPTER, MEMBER);
 
+        // The list asks about every linked channel; one album only its own.
+        expect(
+          channelAccess.filterAccessibleChannelIds.mock.calls.map((c) => c[2]),
+        ).toEqual([[PRIVATE, OTHER], [OTHER]]);
         expect(channelAccess.filterAccessibleChannelIds).toHaveBeenCalledWith(
           CHAPTER,
           MEMBER,
@@ -309,6 +313,36 @@ describe('PhotoAlbumService (#6263)', () => {
         expect(repo.delete).not.toHaveBeenCalled();
         expect(repo.insertPhotos).not.toHaveBeenCalled();
         expect(repo.deletePhoto).not.toHaveBeenCalled();
+      });
+
+      it('loses it on the next request once taken out of the channel', async () => {
+        channelAccess.filterAccessibleChannelIds
+          .mockResolvedValueOnce(new Set([PRIVATE]))
+          .mockResolvedValueOnce(new Set());
+        await expect(
+          service.get(ALBUM, CHAPTER, MEMBER),
+        ).resolves.toMatchObject({ id: ALBUM });
+        await expect(service.get(ALBUM, CHAPTER, MEMBER)).rejects.toThrow(
+          NotFoundException,
+        );
+      });
+
+      it('404s an album whose closed channel was deleted, to everyone', async () => {
+        rbac.memberHasAnyPermission.mockResolvedValue(true);
+        repo.findById.mockResolvedValue(
+          album({
+            channel_id: null,
+            channel_deleted_at: '2026-12-01T00:00:00Z',
+            created_by: MEMBER,
+          }),
+        );
+        await expect(service.get(ALBUM, CHAPTER, MEMBER)).rejects.toThrow(
+          NotFoundException,
+        );
+        await expect(service.remove(ALBUM, CHAPTER, MEMBER)).rejects.toThrow(
+          NotFoundException,
+        );
+        expect(repo.delete).not.toHaveBeenCalled();
       });
 
       it('reads it for a member of the channel', async () => {
