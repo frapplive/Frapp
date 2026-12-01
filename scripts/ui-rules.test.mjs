@@ -306,7 +306,7 @@ test("web new tree: no arbitrary value, raw colour or unknown class", async () =
     [div("fr:bg-red-500"), UNKNOWN],
   ]);
   await expectNone("web", NEW_WEB_FILES[0], [
-    div("fr:bg-pane fr:p-4 fr:text-muted"),
+    div("fr:bg-pane fr:p-4 fr:text-text-muted"),
     // A bracketed variant selects, it doesn't style; a link's anchor isn't a
     // colour, and a route's `[id]` isn't a class.
     'export const A = () => <a href="#add" className="fr:data-[state=open]:bg-held">x</a>;',
@@ -432,7 +432,7 @@ test("web new tree: a class reaches a className only from where lint reads it", 
     'export const A = ({ className, on }: { className?: string; on: boolean }) => <div className={cn("fr:flex", on ? "fr:bg-pane" : undefined, className)} />;',
     'export const A = (props: { className?: string }) => <div className={props.className ?? "fr:flex"} />;',
     // A condition is not a class.
-    'const ROWS = [{ label: "Messages", href: "/messages" }]; export const A = ({ at }: { at: string }) => <>{ROWS.map((row) => <a key={row.href} href={row.href} className={row.href === at ? "fr:text-chapter" : "fr:text-muted"}>{row.label}</a>)}</>;',
+    'const ROWS = [{ label: "Messages", href: "/messages" }]; export const A = ({ at }: { at: string }) => <>{ROWS.map((row) => <a key={row.href} href={row.href} className={row.href === at ? "fr:text-accent-text" : "fr:text-text-muted"}>{row.label}</a>)}</>;',
   ]);
   // Legacy names its constants as it likes.
   assert.deepEqual(
@@ -485,10 +485,11 @@ test("mobile new tree: tokens only", async () => {
     ["export const s = { fontWeight: weight.bold };", TYPE],
     ['export const s = { fontFamily: "Figtree_600SemiBold" };', TYPE],
   ]);
-  // The token sheet is where values are written; legacy keeps its own rules.
+  // No file in the new tree is exempt (the values are in @repo/theme/tokens,
+  // #6444); legacy keeps its own rules.
   const raw =
     'export const s = { color: "white", borderRadius: 12, width: 13, fontWeight: "600", fontFamily: "Figtree_600SemiBold", gap: space(3) + 2 };';
-  assert.deepEqual(await uiHits("mobile", "frapp/theme.ts", raw), []);
+  assert.notDeepEqual(await uiHits("mobile", "frapp/theme.ts", raw), []);
   assert.deepEqual(await uiHits("mobile", MOBILE_FILE, raw), []);
 });
 
@@ -716,9 +717,9 @@ function sheetStatementProblem({ prelude, block }) {
         : `an @source that leaves the new tree ("${target}")`;
     }
     case "theme":
-      // The token sheet: the one place a value is written (until #6444 moves
-      // the tokens to `@repo/theme`).
-      return null;
+      // A value written here would be a token web has and the phone doesn't.
+      // The tokens have one source, packages/theme/src/tokens.ts (#6444).
+      return "an @theme: a token is added to packages/theme/src/tokens.ts, never written in this sheet";
     case "config":
     case "plugin":
       return `@${rule}, which loads a Tailwind config or plugin from outside the new tree`;
@@ -806,12 +807,14 @@ test("new tree CSS: one stylesheet, and only its own Tailwind build in it", () =
       `expected one problem with "${words}", got: ${JSON.stringify(problems)}`,
     );
   }
-  // Stage 0's sheet (the tokens in an @theme), and the sheet #6444 leaves.
-  assert.deepEqual(cssFenceProblems(sheet("@theme { --*: initial; --color-pane: #141317; }")), []);
+  // The sheet as #6444 leaves it loads the tokens; it writes none itself.
   assert.deepEqual(cssFenceProblems(sheet('@import "@repo/theme/frapp.css";')), []);
+  assert.ok(
+    cssFenceProblems(sheet("@theme { --color-pane: #141317; }"))[0]?.includes("tokens.ts"),
+  );
   // A brace or a semicolon inside a string or a comment is not a statement.
   assert.deepEqual(
-    cssFenceProblems(sheet('/* @config "x"; .row { } */ @theme { --font-x: "a;b{c}"; }')),
+    cssFenceProblems(sheet('/* @config "x"; .row { } @theme { --font-x: "a;b{c}"; } */')),
     [],
   );
 });

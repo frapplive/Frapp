@@ -1,65 +1,28 @@
 /*
- * The new Frapp's styles (cutover Stage 0, #6443; `spec/ui/cutover.md`).
+ * The new Frapp's stylesheet (UI cutover, #6440; `spec/ui/cutover.md`).
  *
- * The new tree has its own Tailwind build, separate from the legacy
- * `app/globals.css`:
+ * The tokens are not here. They live once, in `@repo/theme`
+ * (`packages/theme/src/tokens.ts`), and `@repo/theme/frapp.css` is generated
+ * from them; this file only sets up the new tree's own Tailwind build around
+ * that theme (#6444):
  *
  * - `prefix(fr)` puts every class and every variable under `fr` (`fr:flex`,
  *   `--fr-color-pane`), so once this sheet has loaded, navigating back to a
  *   legacy page can't restyle it, and a legacy class can't reach in here.
- * - `--*: initial` drops Tailwind's default palette, sizes and radii, so the
- *   only colours, radii, sizes and fonts a class can name are the tokens
- *   below. `eslint-plugin-better-tailwindcss` reads this file, and lint fails
- *   any class it doesn't know and any arbitrary value (`eslint.config.js`).
+ * - The theme opens with `--*: initial`, which drops Tailwind's default
+ *   palette, sizes and radii, so the only colours, radii, sizes and type a
+ *   class can name are the tokens. `eslint-plugin-better-tailwindcss` reads
+ *   this file, and lint fails any class it doesn't know and any arbitrary
+ *   value (`eslint.config.js`).
  * - It scans only the new tree, so the legacy app's classes never land here.
  * - No preflight: the root layout's legacy sheet already resets the page.
  *
- * The values are the reference boards' (`spec/ui/reference/app/app.css`), for
- * the empty shell only. Stage 1 replaces this block with the new design
- * system's tokens and the chapter's colour from the accent engine.
+ * A value a board needs and no token names is added to `tokens.ts`, never
+ * written here.
  */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme) prefix(fr);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "@repo/theme/frapp.css";
 @source "./";
 @source "../app/(frapp)";
-
-@theme {
-  --*: initial;
-  --spacing: 0.25rem;
-
-  --color-ground: #0b0a0d;
-  --color-pane: #141317;
-  --color-raised: #1c1b21;
-  --color-held: #2b2a31;
-  --color-line: rgb(255 255 255 / 0.09);
-  --color-glass: rgb(21 20 25 / 0.56);
-  --color-glass-edge: rgb(255 255 255 / 0.1);
-  --color-text: #f5f5f5;
-  --color-muted: rgb(255 255 255 / 0.66);
-  --color-faint: rgb(255 255 255 / 0.52);
-  --color-chapter: #aab8ff;
-  --color-chapter-solid: #8597ff;
-  --color-chapter-wash: rgb(124 147 255 / 0.17);
-  --color-on-chapter: #0b0a0d;
-
-  --radius-pane: 20px;
-  --radius-row: 12px;
-  --radius-mark: 10px;
-
-  --text-body: 15px;
-  --text-body--line-height: 22px;
-  --text-row: 15.5px;
-  --text-row--line-height: 22px;
-  --text-meta: 13px;
-  --text-meta--line-height: 19px;
-  --text-title: 17px;
-  --text-title--line-height: 24px;
-
-  --font-sans: var(--font-figtree), system-ui, -apple-system, sans-serif;
-  --font-weight-regular: 400;
-  --font-weight-semibold: 600;
-  --font-weight-bold: 800;
-
-  --blur-glass: 26px;
-}

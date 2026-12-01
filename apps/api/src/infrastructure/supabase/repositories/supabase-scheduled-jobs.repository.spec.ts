@@ -500,7 +500,7 @@ describe('SupabaseScheduledJobsRepository', () => {
 
   describe('writeRecomputedPalette', () => {
     const columns = {
-      theme_palette: { '--signet-accent-primary': '#C34437' },
+      theme_palette: { '--accent-primary': '#C34437' },
       theme_palette_engine_version: 2,
     };
 
@@ -737,7 +737,7 @@ const tenantSeed = () => ({
       name: 'Alpha',
       university: 'State U',
       branding: { colors: { accent: '#8B0000' } },
-      theme_palette: { '--signet-accent-primary': '#8B0000' },
+      theme_palette: { '--accent-primary': '#8B0000' },
       theme_palette_engine_version: null,
     },
     {
@@ -745,7 +745,7 @@ const tenantSeed = () => ({
       name: 'Alpha',
       university: 'State U',
       branding: { colors: { accent: '#8B0000' } },
-      theme_palette: { '--signet-accent-primary': '#8B0000' },
+      theme_palette: { '--accent-primary': '#8B0000' },
       theme_palette_engine_version: null,
     },
   ],
@@ -982,7 +982,7 @@ describe('SupabaseScheduledJobsRepository — tenant scope', () => {
       repo.writeRecomputedPalette(
         { id: CHAPTER_B, seed: '#8B0000' },
         {
-          theme_palette: { '--signet-accent-primary': '#C34437' },
+          theme_palette: { '--accent-primary': '#C34437' },
           theme_palette_engine_version: 1,
         },
       ),
@@ -993,7 +993,7 @@ describe('SupabaseScheduledJobsRepository — tenant scope', () => {
     expect(byId.get(CHAPTER_B)?.theme_palette_engine_version).toBe(1);
     expect(byId.get(CHAPTER_A)?.theme_palette_engine_version).toBeNull();
     expect(byId.get(CHAPTER_A)?.theme_palette).toEqual({
-      '--signet-accent-primary': '#8B0000',
+      '--accent-primary': '#8B0000',
     });
   });
 

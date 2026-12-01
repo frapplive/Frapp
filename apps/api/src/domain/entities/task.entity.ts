@@ -109,6 +109,12 @@ export interface Task {
    * or edits the task (`tasks:manage`).
    */
   fixed_deadline: boolean;
+  /**
+   * Counted chat reminders (#6485, `task_reminders`), kept by the database.
+   * Every read carries it; optional only because a task built in code before
+   * its insert has none yet.
+   */
+  reminder_count?: number;
   created_at: string;
 }
 

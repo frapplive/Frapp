@@ -1,53 +1,93 @@
+import type { TextStyle, ViewStyle } from "react-native";
+import { Figtree_300Light } from "@expo-google-fonts/figtree/300Light";
+import { Figtree_400Regular } from "@expo-google-fonts/figtree/400Regular";
+import { Figtree_500Medium } from "@expo-google-fonts/figtree/500Medium";
+import { Figtree_600SemiBold } from "@expo-google-fonts/figtree/600SemiBold";
+import { Figtree_700Bold } from "@expo-google-fonts/figtree/700Bold";
+import {
+  shadow,
+  type as typeRoles,
+  type FontWeightToken,
+  type ShadowToken,
+  type TypeRoleName,
+} from "@repo/theme/tokens";
+
 /**
- * The new Frapp's phone tokens (UI cutover, #6440; `spec/ui/cutover.md`).
+ * The new Frapp's tokens on the phone (UI cutover, #6440; `spec/ui/cutover.md`).
  *
- * The phone's half of `apps/web/frapp/frapp.css`: the same colours, radii and
- * type, by the same names, so a screen reads the same on both apps. This is
- * the only place in the new tree a raw colour or a size is written; lint
- * rejects them anywhere else under `frapp/` and `app/(app)/(frapp)/`
- * (`packages/eslint-config/ui-rules.js`, `newTreeMobileSyntax`; this file is
- * the one exception, in `apps/mobile/eslint.config.mjs`). Stage 1 grows
- * it into the full set from the picked boards (`spec/ui/reference/`).
+ * The tokens live once, in `@repo/theme/tokens`, the same source web's
+ * stylesheet is generated from, so a colour, a size or a type role is the
+ * same value by the same name on both apps (#6444). This module re-exports
+ * them and adds only what React Native needs and CSS does not: one font
+ * family per weight, tracking in points, and a shadow as a style.
+ *
+ * No value is written here. A value a board needs and no token names is
+ * added to `packages/theme/src/tokens.ts`; lint rejects a raw colour or a
+ * bare size anywhere in the new tree, this file included.
  */
+export {
+  accent,
+  color,
+  curve,
+  eventTypeColor,
+  faceTint,
+  glass,
+  layer,
+  motion,
+  opacity,
+  radius,
+  size,
+  space,
+  wash,
+} from "@repo/theme/tokens";
 
-export const color = {
-  ground: "#0b0a0d",
-  pane: "#141317",
-  raised: "#1c1b21",
-  held: "#2b2a31",
-  line: "rgba(255, 255, 255, 0.09)",
-  glass: "rgba(21, 20, 25, 0.56)",
-  glassSolid: "rgba(21, 20, 25, 0.94)",
-  glassEdge: "rgba(255, 255, 255, 0.12)",
-  text: "#f5f5f5",
-  muted: "rgba(245, 245, 245, 0.66)",
-  faint: "rgba(245, 245, 245, 0.52)",
-  chapter: "#aab8ff",
-  chapterSolid: "#8597ff",
-  chapterWash: "rgba(170, 184, 255, 0.14)",
-  onChapter: "#0b0a0d",
-} as const;
+/**
+ * The Figtree faces the new tree draws with, keyed by the family name a style
+ * names. Android can't pick a static font's weight from `fontWeight`, so
+ * every text style carries the family for its weight: set type with
+ * {@link text}, never `fontWeight`.
+ *
+ * `FrappFonts` (`./fonts.tsx`) registers them when the new tree mounts. The
+ * light face is what a display title is set in; it ships like any other
+ * JavaScript asset, over the air (#6444).
+ */
+export const fontFaces = {
+  Figtree_300Light,
+  Figtree_400Regular,
+  Figtree_500Medium,
+  Figtree_600SemiBold,
+  Figtree_700Bold,
+};
 
-/** A 4-point grid: `space(4)` is 16. */
-export const space = (steps: number): number => steps * 4;
-
-export const radius = { pane: 20, row: 12, mark: 10 } as const;
-
-export const font = {
+export const font: Record<FontWeightToken, keyof typeof fontFaces> = {
+  light: "Figtree_300Light",
   regular: "Figtree_400Regular",
+  medium: "Figtree_500Medium",
   semibold: "Figtree_600SemiBold",
   bold: "Figtree_700Bold",
-} as const;
+};
 
-export const type = {
-  body: { fontSize: 15, lineHeight: 22, fontFamily: font.regular },
-  row: { fontSize: 15.5, lineHeight: 22, fontFamily: font.semibold },
-  meta: { fontSize: 13, lineHeight: 19, fontFamily: font.regular },
-  title: { fontSize: 17, lineHeight: 24, fontFamily: font.bold },
-  tab: { fontSize: 11, lineHeight: 14, fontFamily: font.semibold },
-} as const;
+/**
+ * A type role as a text style: `text("body")`, or `text("body", "bold")`
+ * where the same line has two states (an unread row). The role's own weight
+ * is the default.
+ */
+export function text(
+  role: TypeRoleName,
+  weight?: FontWeightToken,
+): Pick<TextStyle, "fontFamily" | "fontSize" | "lineHeight" | "letterSpacing"> {
+  const { size: fontSize, lineHeight, tracking, weight: own } = typeRoles[role];
+  return {
+    fontFamily: font[weight ?? own],
+    fontSize,
+    lineHeight,
+    // Tracking is in em in the tokens; React Native takes points.
+    letterSpacing: fontSize * tracking,
+  };
+}
 
-export const blur = { glass: 26 } as const;
-
-/** The tab bar's height above the home indicator. */
-export const tabBarHeight = 56;
+/** A layer's shadow as a style. Panes cast none; only a floating layer does. */
+export function elevation(name: ShadowToken): Pick<ViewStyle, "boxShadow"> {
+  const { y, blur, color: shadowColor } = shadow[name];
+  return { boxShadow: `0px ${y}px ${blur}px ${shadowColor}` };
+}

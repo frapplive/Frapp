@@ -3,6 +3,7 @@ import {
   TASK_SUGGESTION_DESCRIPTION_MAX_LENGTH,
   TaskSuggestionKind,
   readTaskPayload,
+  taskWithGuess,
 } from './ai-suggestion-task-kind';
 
 const MEMBER = '44444444-4444-4444-8444-444444444444';
@@ -529,6 +530,44 @@ describe('TaskSuggestionKind (#4309)', () => {
         kind.countsAsEdited(before, kind.applyEdits(before, { title: 'B' })),
       ).toBe(true);
       expect(kind.countsAsEdited(before, before)).toBe(false);
+    });
+  });
+
+  describe('taskWithGuess (2026-12-01)', () => {
+    const empty = {
+      assignee_ids: null,
+      audience: null,
+      audience_role_id: null,
+      audience_group_id: null,
+      audience_tier_id: null,
+      due_date: null,
+      due_at: null,
+    };
+    const guess = { assignee_id: MEMBER, due_date: '2026-12-12' };
+
+    it('puts the guess where the suggestion said nothing', () => {
+      expect(taskWithGuess(empty, guess)).toEqual({
+        view: { ...empty, assignee_ids: [MEMBER], due_date: '2026-12-12' },
+        guessed: ['assignee_ids', 'due_date'],
+      });
+    });
+
+    it.each([
+      ['audience', { audience: 'everyone' }],
+      ['audience_role_id', { audience_role_id: 'role' }],
+      ['audience_group_id', { audience_group_id: 'group' }],
+      ['audience_tier_id', { audience_tier_id: 'tier' }],
+    ])('ignores a guessed person when the suggestion names a %s', (_, said) => {
+      expect(taskWithGuess({ ...empty, ...said }, guess).guessed).toEqual([
+        'due_date',
+      ]);
+    });
+
+    it('ignores a guessed day when the suggestion has a due time', () => {
+      expect(
+        taskWithGuess({ ...empty, due_at: '2026-12-10T17:00:00Z' }, guess)
+          .guessed,
+      ).toEqual(['assignee_ids']);
     });
   });
 });

@@ -50,7 +50,6 @@
       "ignoreDependencies": [
         // Native modules Expo needs installed though no file imports them.
         "@expo/vector-icons",
-        "expo-font",
         // babel.config.js names it; `expo` depends on it, so it arrives with
         // `expo`, as in Expo's own template.
         "babel-preset-expo",

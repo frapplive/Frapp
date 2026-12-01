@@ -59,6 +59,7 @@ import { COUNCIL_ARCHETYPE, isModuleEnabled } from '@repo/validation';
 import {
   buildChapterPalette,
   chapterPaletteColumns,
+  disclosedContrastChecks,
   logChapterPaletteWarnings,
   type ChapterBrandingInput,
   type ChapterPaletteBuild,
@@ -1039,7 +1040,7 @@ export class ChapterConfigService {
     return {
       palette: build.palette,
       invalidSeed: build.invalidSeed,
-      failedContrastChecks: build.failedContrastChecks,
+      failedContrastChecks: disclosedContrastChecks(build),
     };
   }
 

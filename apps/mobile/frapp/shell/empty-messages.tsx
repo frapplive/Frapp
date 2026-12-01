@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { color, radius, space, type } from "../theme";
+import { accent, color, radius, size, space, text } from "../theme";
 
 /**
  * Messages in the new Frapp, empty on purpose: Stage 0 proves the switch, the
@@ -10,9 +10,12 @@ import { color, radius, space, type } from "../theme";
  */
 export function EmptyMessages({
   onBack,
+  onGlassTest,
   leaving,
 }: {
   onBack: () => void;
+  /** Opens the glass test (#3545); here until it has its answer. */
+  onGlassTest: () => void;
   leaving: boolean;
 }) {
   return (
@@ -23,36 +26,51 @@ export function EmptyMessages({
         </Text>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Current Frapp"
           accessibilityState={{ disabled: leaving }}
           disabled={leaving}
           onPress={onBack}
-          hitSlop={space(2)}
+          hitSlop={space[2]}
         >
           <Text style={[styles.back, leaving && styles.backHeld]}>
             Current Frapp
           </Text>
         </Pressable>
       </View>
-      <View style={styles.pane} />
+      <View style={styles.pane}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onGlassTest}
+          style={styles.paneRow}
+        >
+          <Text style={styles.paneRowText}>Glass test</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: space(4) },
+  screen: { flex: 1, paddingHorizontal: space[4] },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: space(3),
+    paddingVertical: space[3],
   },
-  title: { ...type.title, color: color.text },
-  back: { ...type.meta, color: color.chapter },
-  backHeld: { color: color.faint },
+  title: { ...text("displayLarge"), color: color.text },
+  back: { ...text("label", "semibold"), color: accent.text },
+  backHeld: { color: color.textFaint },
   pane: {
     flex: 1,
-    marginBottom: space(4),
+    marginBottom: space[4],
     borderRadius: radius.pane,
     backgroundColor: color.pane,
   },
+  paneRow: {
+    minHeight: size.rowLarge,
+    justifyContent: "center",
+    paddingHorizontal: size.screenPad,
+  },
+  paneRowText: { ...text("bodyLarge", "semibold"), color: color.text },
 });

@@ -43,6 +43,7 @@ import { compactControlClassName } from "@/components/shared/table-controls";
 import {
   buildEditDoc,
   chatMentionExtension,
+  chatTaskMentionExtension,
   chatText,
   composerMentionPicks,
   chatTextKit,
@@ -51,7 +52,11 @@ import {
   toggleTitleLine,
   useMentionSourceRefs,
 } from "./chat-editor";
-import { useRequestChatUploadUrl, useUploadSignedUrl } from "@repo/hooks";
+import {
+  useRefreshTaskMentionsAfterSend,
+  useRequestChatUploadUrl,
+  useUploadSignedUrl,
+} from "@repo/hooks";
 import * as Sentry from "@sentry/nextjs";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { describeChatPhoto } from "@/lib/chat/photo-preview";
@@ -739,6 +744,13 @@ export function Composer({
   const mayAskRef = useRef(false);
   const spacedNamesRef = useRef(spacedNames);
   const askAccess: AskAccess = ask ? "yes" : askUnknown ? "unknown" : "no";
+  // Whether `+` opens the task search (#6485): only once the module read has
+  // settled and Tasks is on, the way the palette waits on the same gate.
+  const tasksOn = slashCommandsStatus === "ready" && isModuleEnabled("tasks");
+  const tasksOnRef = useRef(tasksOn);
+  useEffect(() => {
+    tasksOnRef.current = tasksOn;
+  }, [tasksOn]);
   useEffect(() => {
     askRef.current = ask !== null;
     mayAskRef.current = askAccess !== "no";
@@ -836,6 +848,10 @@ export function Composer({
       // keystroke events, never synchronously during render.
       // eslint-disable-next-line react-hooks/refs -- read in items(), on a keystroke
       chatMentionExtension(rosterRef, rolesRef, { askRef }),
+      // `+` searches tasks (#6485) while the chapter has Tasks on; read on
+      // each keystroke, since the module read can land after the editor.
+      // eslint-disable-next-line react-hooks/refs -- read in the matcher, on a keystroke
+      chatTaskMentionExtension(tasksOnRef),
       // Submit on Enter; Shift+Enter falls through to StarterKit's hard
       // break. Tiptap registers this shortcut while constructing the editor;
       // the handler reads `sendRef.current` only on Enter, not during render.
@@ -1136,6 +1152,7 @@ export function Composer({
     },
     [renderPlusForm],
   );
+  const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
   const submit = useCallback(() => {
     if (!editor) return;
     const typed = chatText(editor).trim();
@@ -1244,6 +1261,12 @@ export function Composer({
     const sentUploads = uploadsStartedRef.current;
     const sentPicks = composerMentionPicks(channelId, editor);
     const sent = (async () => onSend(text, sentPending, sentPicks))();
+    // A task mention's reminder counts as the send lands: read the chips
+    // again then, so the sender sees the count they just added (#6485).
+    void sent.then(
+      () => refreshTaskMentions(text),
+      () => undefined,
+    );
     editor.commands.clearContent(true);
     setPending([]);
     void sent.catch((error: unknown) => {
@@ -1293,6 +1316,7 @@ export function Composer({
     onOpenCommandForm,
     pending,
     recruitmentVocab,
+    refreshTaskMentions,
     replyTo,
     reportDispatch,
     showPlusForm,

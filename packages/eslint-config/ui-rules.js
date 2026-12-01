@@ -248,7 +248,7 @@ const FENCE = "(spec/ui/cutover.md § The fence)";
 // an SVG reference, `url(#fade)`.
 const RAW_COLOUR =
   "/(^|[\\s:(,])(?<!url\\()#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})($|[\\s;,)\\]])|\\b(rgba?|hsla?|oklch|oklab|lab|lch)\\(/";
-const RAW_COLOUR_MESSAGE = `The new tree uses its colour tokens only ${FENCE}: a raw colour here is a token nobody named. Use a colour from frapp/frapp.css on web or the new tree's theme on the phone, or add the token there if the board needs one.`;
+const RAW_COLOUR_MESSAGE = `The new tree uses its colour tokens only ${FENCE}: a raw colour here is a token nobody named. Use a colour token (a class on web, the theme on the phone), or add the token to packages/theme/src/tokens.ts if the board needs one.`;
 const rawColour = [
   {
     selector: `Literal[value=${RAW_COLOUR}]:not(JSXAttribute[name.name=/^(href|to)$/] > Literal)`,
@@ -339,7 +339,7 @@ const NAMED_COLOUR =
 // modifier (`fr:bg-pane/[0.37]`, `fr:bg-pane/(--x)`).
 const TAILWIND_ARBITRARY =
   "/-\\[[^\\]]*\\](?!:)|-\\(--[\\w-]+\\)(?!:)|(^|\\s)fr:(\\S+:)?\\[[\\w-]+:[^\\]]*\\](?!:)|(^|\\s)fr:\\S*\\/(\\[[^\\]]*\\]|\\(--[\\w-]+\\))/";
-const TAILWIND_ARBITRARY_MESSAGE = `No arbitrary Tailwind value in the new tree ${FENCE}: it is a size or colour nobody named. Use a token from frapp/frapp.css, or add one there if the board needs it.`;
+const TAILWIND_ARBITRARY_MESSAGE = `No arbitrary Tailwind value in the new tree ${FENCE}: it is a size or colour nobody named. Use a token's class, or add the token to packages/theme/src/tokens.ts if the board needs it.`;
 
 // A number after `/` on a named value: `fr:bg-pane/50`, `fr:text-text/70`.
 // It is an alpha nobody named (or, on a type size, a line height: the type
@@ -348,7 +348,7 @@ const TAILWIND_ARBITRARY_MESSAGE = `No arbitrary Tailwind value in the new tree 
 // whose own name ends in a digit.
 const TAILWIND_MODIFIER =
   "/(^|\\s)fr:\\S*[a-z]\\/\\d|(^|\\s)fr:(\\S+:)?(bg|text|border|outline|ring|ring-offset|divide|decoration|accent|caret|fill|stroke|shadow|inset-shadow|inset-ring|drop-shadow|text-shadow|from|via|to|placeholder)-[a-z]\\S*\\/\\d/";
-const TAILWIND_MODIFIER_MESSAGE = `No number after "/" on a colour or type class in the new tree ${FENCE}: it is an alpha (or a line height) nobody named. Add the colour to frapp/frapp.css at the strength the board draws.`;
+const TAILWIND_MODIFIER_MESSAGE = `No number after "/" on a colour or type class in the new tree ${FENCE}: it is an alpha (or a line height) nobody named. Add the colour to packages/theme/src/tokens.ts at the strength the board draws.`;
 
 // Tailwind takes any bare number for these, whatever the theme defines, so a
 // number here skips the token scale: `fr:duration-150`, `fr:delay-75`,
@@ -356,7 +356,7 @@ const TAILWIND_MODIFIER_MESSAGE = `No number after "/" on a colour or type class
 // `fr:opacity-disabled`) is the token.
 const TAILWIND_BARE_NUMBER =
   "/(^|\\s)fr:(\\S+:)?!?-?(duration|delay|z|(backdrop-)?opacity)-\\d/";
-const TAILWIND_BARE_NUMBER_MESSAGE = `No bare number for a duration, a delay, a layer or an opacity in the new tree ${FENCE}: use the named step from frapp/frapp.css (fr:duration-micro, fr:z-float, fr:opacity-disabled), or add one there if the board needs it.`;
+const TAILWIND_BARE_NUMBER_MESSAGE = `No bare number for a duration, a delay, a layer or an opacity in the new tree ${FENCE}: use the named step (fr:duration-micro, fr:z-float, fr:opacity-disabled), or add one to packages/theme/src/tokens.ts if the board needs it.`;
 
 const classPattern = (pattern, message) => [
   { selector: `Literal[value=${pattern}]`, message },
@@ -366,7 +366,7 @@ const classPattern = (pattern, message) => [
 // A `style` object is for a value the code works out: a measured height, a
 // position that follows a pointer. A string or number written into one is a
 // size or colour nobody named, or a keyword a class already says.
-const STYLE_VALUE_MESSAGE = `In the new tree a style object carries only values the code works out, such as a measured height ${FENCE}. A value written here is a size or colour nobody named: use a class from frapp/frapp.css.`;
+const STYLE_VALUE_MESSAGE = `In the new tree a style object carries only values the code works out, such as a measured height ${FENCE}. A value written here is a size or colour nobody named: use a token's class.`;
 const STYLE_VALUE_LEGAL =
   "/^(0|currentColor|transparent|var\\(--fr-[\\w-]+\\))$/";
 const styleValue = [
@@ -385,7 +385,7 @@ const styleValue = [
 const SVG_PAINT = "/^(fill|stroke|stopColor|floodColor|lightingColor)$/";
 const SVG_PAINT_LEGAL =
   "/^(currentColor|none|transparent|inherit|url\\(#[\\w-]+\\)|var\\(--fr-[\\w-]+\\))$/";
-const SVG_PAINT_MESSAGE = `No raw paint on an SVG in the new tree ${FENCE}. Use currentColor and set the colour with a text class from frapp/frapp.css, or none.`;
+const SVG_PAINT_MESSAGE = `No raw paint on an SVG in the new tree ${FENCE}. Use currentColor and set the colour with a text colour token's class, or none.`;
 const svgPaint = [
   {
     selector: `JSXAttribute[name.name=${SVG_PAINT}] > Literal:not([value=${SVG_PAINT_LEGAL}])`,
@@ -518,7 +518,7 @@ export const newTreeWebSyntax = [
 // `zIndex`, `aspectRatio` and border widths are not on the list.
 const PHONE_SIZE_KEYS =
   "/^(borderRadius|border(Top|Bottom|Start|End)(Left|Right|Start|End)Radius|(margin|padding)(Top|Bottom|Left|Right|Horizontal|Vertical|Start|End|Block|Inline|BlockStart|BlockEnd|InlineStart|InlineEnd)?|gap|rowGap|columnGap|width|height|minWidth|minHeight|maxWidth|maxHeight|top|right|bottom|left|start|end|inset|inset(Block|Inline)(Start|End)?|fontSize|lineHeight|letterSpacing)$/";
-const PHONE_SIZE_MESSAGE = `The new tree uses its size tokens only ${FENCE}: a number written for a radius, a space, a size, a position or a type size is a value nobody named. Read it from the new tree's theme, or add the token there if the board needs it.`;
+const PHONE_SIZE_MESSAGE = `The new tree uses its size tokens only ${FENCE}: a number written for a radius, a space, a size, a position or a type size is a value nobody named. Read it from the new tree's theme, or add the token to packages/theme/src/tokens.ts if the board needs it.`;
 
 // A colour is read from the theme (`color.pane`, `accent.text`), so any
 // string under a colour key is one written raw: "white", "transparent", or a

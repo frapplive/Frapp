@@ -261,13 +261,22 @@ A message thread (#3785) opened from the channel shows the same background behin
   The guard is `apps/web/components/chat/chat-background-contrast.spec.ts`.
 - **Always formal** channels (#3787) get no exception: a channel shows its own background or the chapter default either way.
 - **The Holiday season** ([#6149](https://github.com/pdcarlson/Frapp/issues/6149), asked by Winston, 2026-11-26).
-  From December 1 to December 26, in the viewer's own local date, a channel that shows the chapter default while that default is Plain shows Holiday instead.
+  From December 1 to December 26, and on Hanukkah's dates (below), in the viewer's own local date, a channel that shows the chapter default while that default is Plain shows Holiday instead.
   A channel or a chapter that chose any other background keeps it, a channel whose own choice is Plain stays Plain, and DMs stay plain.
-  On December 27 it goes back by itself: the window is computed from the date by the clients (`withHolidaySeason` in `@repo/validation`, read by `useChatBackground`), so nothing is deployed or written to start or stop it, and the API never swaps the stored key.
+  On December 27 (or the day after Hanukkah, when Hanukkah runs later) it goes back by itself: the window is computed from the date by the clients (`withHolidaySeason` in `@repo/validation`, read by `useChatBackground`), so nothing is deployed or written to start or stop it, and the API never swaps the stored key.
   Whoever sets the chapter default (`CHAPTER_PROFILE_PERMISSIONS`) can turn it off for the chapter with one switch, "Holiday background this season": in Chat admin's Look group on web, and under the swatches in Settings → Chat background on the phone.
   It saves the moment it flips, is stored as `chapters.chat_background_holiday` (on by default), and is read by every member through `holiday_season` on both background reads.
   The season also dresses the app up (Winston, 2026-11-27): a Santa hat tipped onto the chapter crest (web's nav, the phone's Chat home title) and onto each message author's photo, and a holly sprig after each author's name, on every channel and DM, whatever the background, while the same switch is on (`holidayFlairOn` in `@repo/validation`; the shapes are `@repo/theme/holiday-flair`, drawn glyphs, never emoji). System posts get none. It sits beside the text, never behind it, so it changes no contrast, and it waits for the chapter's setting to load, so it never flashes on for a chapter that turned it off.
   The snow drifts slowly behind the messages, by transform alone (a composited layer on web, a Reanimated transform on the phone), and holds still under reduced motion and in the pickers' swatches.
+  Changed in #6528 by gampheadband, 2026-12-01: Hanukkah joins the season, below.
+- **Hanukkah** ([#6521](https://github.com/frapplive/Frapp/issues/6521), asked by Winston, 2026-12-01).
+  Hanukkah's days are the first candle's date through its last day, nine dates in the viewer's own local date, from a table of first-candle dates for 2026 to 2035 (`HANUKKAH_FIRST_CANDLE` in `@repo/validation`, from Hebcal and cross-checked against the arithmetic Hebrew calendar); a year past the table gets none, so the table is extended before 2035's ends.
+  Hanukkah can fall outside December 1 to 26 (2027 runs December 24 to January 1, 2032 starts November 27), and the season's swap and flair follow it there too.
+  On those dates, Holiday from the chapter (a Plain default's seasonal swap, or a chapter default of Holiday) draws as Hanukkah instead: deep blue with a soft silver glow and the same falling snow, AA-measured like every built-in (`withHanukkah`, read by `useChatBackground` as `paint`).
+  A channel's own Holiday stays evergreen, as the season never touches a channel's own choice. Hanukkah is not a stored key or a picker swatch.
+  The holly after each author's name becomes a menorah (`menorahGlyph` in `@repo/theme/holiday-flair`) with the shamash and that night's candles lit, one on the first date up to all eight on the last two, the lit ones set from the right. The Santa hat stays.
+  From the day after Hanukkah to December 26 it goes back to holly and evergreen Holiday.
+  The same switch, "Holiday background this season", turns Hanukkah off with the rest; there is no setting of its own.
 
 ## Direct Messages
 
@@ -2190,6 +2199,20 @@ The rules (`ChatMentionService`, `apps/api/src/application/services/chat-mention
   Those two are offered only once a letter is typed and only by the start of their name (`@e`, `@he`), as Slack offers them, and take none of the three role rows, so `@er` still lists the chapter's roles.
   Picking one inserts `@` and the role's name as a member's is inserted (`mentionPickLabel`: "Vice President" as written, a one-word or punctuated name reduced), which resolves through the folded whole-name match.
   The endpoint sends no membership: the server expands the role when the message lands.
+
+### Mentioning a task
+
+(#6485, asked by Winston 2026-12-01: "in chats people should be able to mention tasks to remind people about it. there also should be a counter for the amount of times someones been reminded". Linear's and GitHub's inline issue chips, Slack's `/remind` and Asana's nudge are the models.)
+
+- **Typing `+` opens the task search** in the composer on web and the phone, the way `@` opens people: a `+` at the start of the message or after a space, then nothing yet or a letter (`activeTaskMentionQuery` in `@repo/validation`). So `+1`, `2 + 2`, `a+b`, `C++` and `+$5` never open it, and the composer's + button keeps its menu. Spaces after the first letter keep it open, since titles have them; a new line or a run past 40 characters closes it. It is hidden while the chapter has Tasks off.
+  - It lists the tasks the member can see (their task list as the server scopes it: their own and the ones they follow, or every task for a `tasks:manage` holder), open ones first, then by due date, titles holding every word typed, starting-with first, at most eight (`taskMentionSuggestions`).
+  - Picking one mentions it. Web's composer draws the task as a chip in the draft; the phone's plain text field writes `+` and the title, and the send writes the token in its place where the draft still holds it whole (`withTaskPicksApplied`), so a label the member edited afterwards stays as the words they wrote.
+- **The token is the task's address**, `https://app.frapp.live/activity?task=<id>` (`taskMentionToken`), written into the body: after the start, a space, emphasis or an autolink's `<`, ending at a space, the end, sentence punctuation, emphasis or `>`. A task link pasted in that shape is a mention too, as an issue link is in Linear (Winston confirmed, 2026-12-01). In code (inline, fenced with backticks or tildes, or indented), in a Markdown link (its label or its address) or with more parameters after it, it is an ordinary link: the API strips those before it reads the body (`mentionableProse`), and the renderers' walk skips them, so the two agree on what reminds and what chips.
+  - The body holds no title, so neither the stored row, a search over it nor a reader who can't see the task learns what it is called.
+  - A phone build from before task mentions shows the address as a link, which opens the task ([`web-addresses.ts`](../../../packages/validation/src/web-addresses.ts) maps it to the phone's Activity screen). Frapp links get no preview card (§ Link previews and embeds).
+- **The chip.** Both renderers lift each token into a chip (`remarkTaskMentions` in `@repo/chat-core`, run before bare-URL linking): the task glyph, its title, who has it, its due, a done state and "Reminded N times" when it has been. Each reader's client asks `GET /v1/tasks/mentions?ids=…` (up to 40), which answers each task `ok` with those facts only to a member who may read it ([`tasks.md` § Visibility](../tasks.md#visibility)), `hidden` with nothing else when it is there and not theirs (the chip reads "a task" and doesn't open), and `removed` when it is gone. A click or tap opens the task: web's task panel (`/activity?task=<id>`), the phone's task screen.
+- **Previews read "a task"** (`plainTaskMentions`): the channel's line on Chat home, a reply's quote, a search hit, a chat push and its notification row. One push body and one preview serve every reader, and only some of them may see the title, so none of them carries it (Winston confirmed, 2026-12-01, over the issue's ask to show it to readers allowed to see it).
+- **Posting it reminds the assignee**, and counts: [`tasks.md` § Reminders from chat](../tasks.md#reminders-from-chat).
 
 ## Imported archive messages
 

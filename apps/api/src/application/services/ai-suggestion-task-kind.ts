@@ -25,6 +25,7 @@ import type {
 } from '#domain/utils/ai-suggestion-changes';
 import type {
   AiSuggestionChangeLog,
+  AiSuggestionGuess,
   AiSuggestionKindHandler,
 } from './ai-suggestion-kinds';
 import { TaskService } from './task.service';
@@ -295,7 +296,7 @@ function toPayload(task: TaskSuggestionPayload): AiSuggestionPayload {
 }
 
 /** What the change log compares for a suggested task (Paul, 2026-11-22). */
-const TASK_CHANGE_FIELDS: ChangeFieldSpec = {
+export const TASK_CHANGE_FIELDS: ChangeFieldSpec = {
   title: 'text',
   description: 'text',
   // Who: one person and several people read as one set.
@@ -342,6 +343,36 @@ export function taskChangeView(payload: AiSuggestionPayload): ChangeView {
 }
 
 /**
+ * A suggested task's proposal with the card's guess where the minutes left
+ * who or when out (2026-12-01): one member, only when the suggestion names
+ * nobody and no group, and a day, only when it names none.
+ */
+export function taskWithGuess(
+  view: ChangeView,
+  guess: AiSuggestionGuess,
+): { view: ChangeView; guessed: string[] } {
+  const next: Record<string, unknown> = { ...view };
+  const guessed: string[] = [];
+  const person = uuidOrNull(guess.assignee_id);
+  const saysWho =
+    view.assignee_ids !== null ||
+    view.audience !== null ||
+    view.audience_role_id !== null ||
+    view.audience_group_id !== null ||
+    view.audience_tier_id !== null;
+  if (person && !saysWho) {
+    next.assignee_ids = [person];
+    guessed.push('assignee_ids');
+  }
+  const day = dateOrNull(guess.due_date);
+  if (day && view.due_date === null && view.due_at === null) {
+    next.due_date = day;
+    guessed.push('due_date');
+  }
+  return { view: next, guessed };
+}
+
+/**
  * The task the chapter already has that an accept says this suggestion is
  * (#5562, "Already a task"), or null when the accept makes a new one. Only an
  * officer's accept sets it, never a proposal.
@@ -378,6 +409,8 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
   readonly changeLog: AiSuggestionChangeLog = {
     fields: TASK_CHANGE_FIELDS,
     view: taskChangeView,
+    withGuess: taskWithGuess,
+    linksExisting: (payload) => existingTaskIdOf(payload) !== null,
     readSaved: async ({ chapterId, payload }) => {
       const existingId = existingTaskIdOf(payload);
       if (!existingId) return null;

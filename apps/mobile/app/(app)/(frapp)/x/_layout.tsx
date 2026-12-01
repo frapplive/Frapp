@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Slot, useRouter } from "expo-router";
 import { useNewFrappPreview } from "@repo/hooks";
+import { FrappFonts } from "@/frapp/fonts";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 
 /**
@@ -24,8 +25,10 @@ export default function NewFrappLayout() {
   }, [leaving, router]);
   if (!on) return null;
   return (
-    <FrappShell>
-      <Slot />
-    </FrappShell>
+    <FrappFonts>
+      <FrappShell>
+        <Slot />
+      </FrappShell>
+    </FrappFonts>
   );
 }

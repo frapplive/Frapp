@@ -92,7 +92,7 @@ Three things about it are load-bearing:
   the accent engine substitutes the [house seed](../../spec/ui/design-system/accent-engine.md#3-default-seed), so the chapter gets a
   plausible-looking wrong brand color with no error anywhere. The seed originally
   shipped with 50 of its 100 values missing a leading `#` and nothing noticed (#840).
-  `deriveSignetPalette` reports the substitution on `invalidSeed` and the API callers
+  `deriveChapterPalette` reports the substitution on `invalidSeed` and the API callers
   log it, but the log is the only signal — nothing rejects the save.
 
   Neither wizard reads `default_colors.accent` first any more: `ORG_PROFILES` in

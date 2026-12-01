@@ -57,7 +57,9 @@ import { resolveAuthorLabel } from "@repo/hooks";
 import {
   withMentionPick,
   mentionPicksIn,
+  withTaskPicksApplied,
   type MentionPick,
+  type TaskMentionPick,
 } from "@repo/validation";
 import type { ComposerContext } from "@/components/chat/chat-composer";
 import type { SendOptions } from "./use-chat-channel";
@@ -95,6 +97,27 @@ function withoutKey<T>(
   const next = { ...map };
   delete next[key];
   return next;
+}
+
+/**
+ * How many times `label` stands whole in `text`, by the bounds
+ * `withTaskPicksApplied` swaps a label at: after the start or whitespace,
+ * before the end, whitespace or punctuation.
+ */
+export function wholeLabelCount(text: string, label: string): number {
+  let count = 0;
+  for (let from = text.indexOf(label); from >= 0;) {
+    const before = from === 0 ? "" : text.charAt(from - 1);
+    const after = text.charAt(from + label.length);
+    if (
+      (!before || /\s/u.test(before)) &&
+      (!after || /[\s.,;:!?)\]]/u.test(after))
+    ) {
+      count += 1;
+    }
+    from = text.indexOf(label, from + 1);
+  }
+  return count;
 }
 
 /** Applies `change` to a channel's open edit, if it is still that message's. */
@@ -149,6 +172,12 @@ export interface ComposerStagingInput {
    * another channel.
    */
   onSending?: () => void;
+  /**
+   * Runs with the body of a send once it is queued, or of an edit once it is
+   * saved: the screen hands `useRefreshTaskMentionsAfterSend`'s callback, so
+   * the sender's own task chips pick up the reminder it just counted (#6485).
+   */
+  onSent?: (body: string) => void;
 }
 
 export interface ComposerStaging {
@@ -181,6 +210,21 @@ export interface ComposerStaging {
    * `submit`: a scheduled one (#4956).
    */
   picksFor: (text: string) => MentionPick[];
+  /**
+   * A task the `+` picker wrote into the text (#6485). The next send or save
+   * writes the task's token in place of each label its text still holds whole.
+   */
+  addTaskPick: (pick: TaskMentionPick) => void;
+  /**
+   * The labels picked so far, for `activeTaskMentionQuery`: a `+` starting one
+   * is that pick, so typing on after it never reopens the list.
+   */
+  taskPickLabels: readonly string[];
+  /**
+   * The body `text` sends: its task labels swapped for their tokens
+   * (`withTaskPicksApplied`), for a message sent another way than `submit`.
+   */
+  bodyFor: (text: string) => string;
 }
 
 /** The reply strip for a staged parent: its author and one line of it. */
@@ -223,6 +267,7 @@ export function useComposerStaging({
   sendInFlight,
   edit,
   onSending,
+  onSent,
 }: ComposerStagingInput): ComposerStaging {
   // One staged reply and one open edit per channel, keyed by channel id: the
   // screen can be handed a new channel in place, and what a member left
@@ -265,6 +310,31 @@ export function useComposerStaging({
     (text: string) => mentionPicksIn(text, picksRef.current),
     [],
   );
+  // The tasks picked into this composer (#6485), every pick in the order
+  // made, shared by the draft and an open edit like the member picks. Never
+  // one per label: two copies of a group task share a title, and each pick
+  // sends its own token (`withTaskPicksApplied`). A pick whose label went out
+  // in a send is dropped once that send is queued; one still in the text (a
+  // failed send's words coming back) stays. Mirrored into state so the
+  // composer can tell a picked label from a new `+` search.
+  const taskPicksRef = useRef<TaskMentionPick[]>([]);
+  const [taskPickLabels, setTaskPickLabels] = useState<readonly string[]>([]);
+  const setTaskPicks = useCallback((next: TaskMentionPick[]) => {
+    taskPicksRef.current = next;
+    setTaskPickLabels([...new Set(next.map((pick) => pick.label))]);
+  }, []);
+  const bodyFor = useCallback(
+    (text: string) => withTaskPicksApplied(text, taskPicksRef.current),
+    [],
+  );
+  const dropSentTaskPicks = useCallback(
+    (sent: string) => {
+      setTaskPicks(
+        taskPicksRef.current.filter((pick) => !sent.includes(pick.label)),
+      );
+    },
+    [setTaskPicks],
+  );
 
   const activeReply = (channelId && replies[channelId]) || null;
   const editing = (channelId && edits[channelId]) || null;
@@ -279,6 +349,27 @@ export function useComposerStaging({
   if (editing && editGone) {
     setEdits((current) => withoutKey(current, editing.channelId));
   }
+
+  const shownText = activeEdit ? activeEdit.value : draft;
+  const addTaskPick = useCallback(
+    (pick: TaskMentionPick) => {
+      // A label the text held whole before this pick keeps its picks; ones
+      // past that count are left over from labels deleted since (picked,
+      // erased, picked again as another task), and the newest of them stand.
+      let keep = wholeLabelCount(shownText, pick.label);
+      const kept: TaskMentionPick[] = [];
+      for (let i = taskPicksRef.current.length - 1; i >= 0; i--) {
+        const earlier = taskPicksRef.current[i]!;
+        if (earlier.label === pick.label) {
+          if (keep === 0) continue;
+          keep -= 1;
+        }
+        kept.unshift(earlier);
+      }
+      setTaskPicks([...kept, pick]);
+    },
+    [setTaskPicks, shownText],
+  );
 
   const cancelReply = useCallback(() => {
     if (channelId) setReplies((current) => withoutKey(current, channelId));
@@ -373,16 +464,17 @@ export function useComposerStaging({
     if (activeEdit) {
       const { channelId: channel, messageId } = activeEdit;
       if (savingRef.current.has(messageId)) return;
-      const content = activeEdit.value.trim();
+      const typed = activeEdit.value.trim();
       // The composer already withholds Save on an empty edit, and the hint
       // below says why; this is the belt to that.
-      if (!content) return;
+      if (!typed) return;
       // Nothing changed: close without a request, so an unchanged save
       // doesn't stamp "edited" on a message nobody rewrote.
-      if (content === activeEdit.original.trim()) {
+      if (typed === activeEdit.original.trim()) {
         cancelEdit();
         return;
       }
+      const content = bodyFor(typed);
       setEdits((current) =>
         updateEdit(current, channel, messageId, (open) => ({
           ...open,
@@ -393,6 +485,8 @@ export function useComposerStaging({
       setSavingIds(new Set(savingRef.current));
       void edit(messageId, content, picksFor(content))
         .then(() => {
+          dropSentTaskPicks(typed);
+          onSent?.(content);
           // Only the edit this save was for: the member may have cancelled it
           // and opened another while the request was out.
           setEdits((current) =>
@@ -440,11 +534,19 @@ export function useComposerStaging({
     onSending?.();
     // `/title Rush week` is the message `# Rush week` (#6415). The phone has no
     // slash palette, but a title typed as web's command still posts as one.
-    const body = titleCommandText(draft.trim()) ?? draft;
+    const sent = draft;
+    const body = bodyFor(titleCommandText(sent.trim()) ?? sent);
     void send(body, {
       replyToId: staged?.messageId ?? null,
-      mentionPicks: picksFor(body),
+      mentionPicks: picksFor(sent),
+      // A send that fails puts back the words the member typed, labels and
+      // all, not the tokens, and the picks stay for the next try.
+      ...(body !== sent ? { restoreText: sent } : {}),
     }).then((dispatched) => {
+      if (dispatched) {
+        dropSentTaskPicks(sent);
+        onSent?.(body);
+      }
       if (!staged) return;
       if (replyInFlightRef.current === staged) replyInFlightRef.current = null;
       if (!dispatched) {
@@ -464,9 +566,12 @@ export function useComposerStaging({
     edit,
     hasAttachments,
     onSending,
+    onSent,
     send,
     sendInFlight,
     picksFor,
+    bodyFor,
+    dropSentTaskPicks,
   ]);
 
   // An edit emptied of the text it had can't be saved, and the composer greys
@@ -495,5 +600,8 @@ export function useComposerStaging({
     startEdit,
     addMentionPick,
     picksFor,
+    addTaskPick,
+    taskPickLabels,
+    bodyFor,
   };
 }

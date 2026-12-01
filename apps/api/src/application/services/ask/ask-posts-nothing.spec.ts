@@ -101,6 +101,9 @@ const CALLS = new Set([
   'askService.assertMayAsk',
   // What the member had open, looked up as them (`AskFromService`).
   'from.read',
+  // How members changed this chapter's recent Ask cards: codes, and the
+  // asker's own words (2026-12-01, `ask-edits-lessons.ts`). Read only.
+  'edits.recentForAsk',
   'consent.check',
   'consent.getConsentState',
   'consent.onConsentWithdrawn',

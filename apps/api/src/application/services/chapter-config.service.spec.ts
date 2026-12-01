@@ -32,18 +32,18 @@ jest.mock('@repo/org-archetypes', () => ({
   ],
 }));
 jest.mock('@repo/chapter-theme', () => ({
-  // Mirrors the real DeriveSignetPaletteResult shape — see the note in
+  // Mirrors the real DeriveChapterPaletteResult shape — see the note in
   // chapter-onboarding.service.spec.ts for why a partial double is a trap
   // here: `buildChapterPalette` (chapter-palette.ts, not mocked) reads
   // `invalidSeed` and iterates `contrastChecks` and `fillChecks`.
-  deriveSignetPalette: jest.fn(() => ({
-    palette: { '--signet-accent-primary': '#C49A3A' },
+  deriveChapterPalette: jest.fn(() => ({
+    palette: { '--accent-primary': '#C49A3A' },
     resolvedSeed: '#F2B72E',
     invalidSeed: false,
     fillChecks: [],
     contrastChecks: [
       {
-        role: '--signet-accent-text',
+        role: '--accent-text',
         against: '#0E0D0B',
         ratio: 7.2,
         passes: true,
@@ -52,9 +52,14 @@ jest.mock('@repo/chapter-theme', () => ({
   })),
   // The real constant, not a stand-in: a writer that dropped the stamp would
   // otherwise persist `undefined` here and still pass (#1165).
-  SIGNET_ENGINE_VERSION: jest.requireActual<{ SIGNET_ENGINE_VERSION: number }>(
-    '@repo/chapter-theme',
-  ).SIGNET_ENGINE_VERSION,
+  CHAPTER_PALETTE_ENGINE_VERSION: jest.requireActual<{
+    CHAPTER_PALETTE_ENGINE_VERSION: number;
+  }>('@repo/chapter-theme').CHAPTER_PALETTE_ENGINE_VERSION,
+  // The real bridge: `buildChapterPalette` stores the engine's map under both
+  // key sets, so the double has to carry the function that adds the second.
+  withLegacyPaletteKeys: jest.requireActual<
+    typeof import('@repo/chapter-theme')
+  >('@repo/chapter-theme').withLegacyPaletteKeys,
 }));
 
 jest.mock('@sentry/nestjs', () => ({
@@ -106,8 +111,8 @@ import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query
 
 // Read from the real package, not the mock above: compared against the mocked
 // value, a mock that dropped the constant would make both sides `undefined`.
-const { SIGNET_ENGINE_VERSION } = jest.requireActual<{
-  SIGNET_ENGINE_VERSION: number;
+const { CHAPTER_PALETTE_ENGINE_VERSION } = jest.requireActual<{
+  CHAPTER_PALETTE_ENGINE_VERSION: number;
 }>('@repo/chapter-theme');
 
 const CHAPTER_ID = 'ch-1';
@@ -639,7 +644,7 @@ describe('ChapterConfigService — branding accent (#795)', () => {
       });
     });
 
-    it('persists the Signet map alone in theme_palette', async () => {
+    it('persists the accent map under both key sets, and nothing else', async () => {
       const repos = makeRepos([]);
       const service = await buildService(repos);
 
@@ -648,17 +653,25 @@ describe('ChapterConfigService — branding accent (#795)', () => {
       });
 
       // The recompute is the second write. Since the #920 slice-9 cutover the
-      // column holds one map: `derivePalette` is gone, so there is no second
-      // half that could go stale against this one.
+      // column holds the accent roles and no other token map: `derivePalette`
+      // is gone, so there is no second half that could go stale against this
+      // one. Each role is there twice, under the engine's key and under the
+      // key shipped phone builds read (`buildChapterPalette`).
       const [, paletteUpdate] = repos.paletteWrite.mock.calls[0];
       expect(paletteUpdate.theme_palette).toMatchObject({
+        '--accent-primary': '#C49A3A',
         '--signet-accent-primary': '#C49A3A',
       });
       const written = Object.keys(
         paletteUpdate.theme_palette as Record<string, string>,
       );
       expect(written.length).toBeGreaterThan(0);
-      expect(written.every((key) => key.startsWith('--signet-'))).toBe(true);
+      expect(
+        written.every(
+          (key) =>
+            key.startsWith('--accent-') || key.startsWith('--signet-accent-'),
+        ),
+      ).toBe(true);
     });
 
     it('clears the engine stamp in the same write as a new branding seed (#1165)', async () => {
@@ -849,7 +862,9 @@ describe('ChapterConfigService — branding accent (#795)', () => {
       ).map(([, patch]) => patch);
       expect(paletteWrites).toHaveLength(2);
       for (const patch of paletteWrites) {
-        expect(patch.theme_palette_engine_version).toBe(SIGNET_ENGINE_VERSION);
+        expect(patch.theme_palette_engine_version).toBe(
+          CHAPTER_PALETTE_ENGINE_VERSION,
+        );
       }
     });
 
@@ -857,16 +872,16 @@ describe('ChapterConfigService — branding accent (#795)', () => {
       // `POST /v1/chapters/:id/theme-palette` returns the build. Spreading it
       // sent `failedFillChecks`, which only a broken lift causes, to the
       // client; the route picks what it discloses instead.
-      const { deriveSignetPalette } = jest.requireMock<{
-        deriveSignetPalette: jest.Mock;
+      const { deriveChapterPalette } = jest.requireMock<{
+        deriveChapterPalette: jest.Mock;
       }>('@repo/chapter-theme');
-      deriveSignetPalette.mockReturnValueOnce({
-        palette: { '--signet-accent-primary': '#8B0000' },
+      deriveChapterPalette.mockReturnValueOnce({
+        palette: { '--accent-primary': '#8B0000' },
         resolvedSeed: '#8B0000',
         invalidSeed: false,
         fillChecks: [
           {
-            role: '--signet-accent-primary',
+            role: '--accent-primary',
             against: '--popover',
             ratio: 1.5,
             passes: false,
@@ -883,12 +898,15 @@ describe('ChapterConfigService — branding accent (#795)', () => {
       const result = await service.recomputeAndPersistPalette(CHAPTER_ID);
 
       expect(result).toEqual({
-        palette: { '--signet-accent-primary': '#8B0000' },
+        palette: {
+          '--accent-primary': '#8B0000',
+          '--signet-accent-primary': '#8B0000',
+        },
         invalidSeed: false,
         failedContrastChecks: [],
       });
       expect(warn).toHaveBeenCalledWith(
-        `Signet accent fill below 3:1 for chapter ${CHAPTER_ID}: --signet-accent-primary on --popover = 1.50:1`,
+        `Chapter accent fill below 3:1 for chapter ${CHAPTER_ID}: --accent-primary on --popover = 1.50:1`,
       );
     });
 
@@ -896,22 +914,22 @@ describe('ChapterConfigService — branding accent (#795)', () => {
       // The engine reports a check for every ladder surface, passing or not;
       // only the failures belong in the log, or every save would log a fill
       // warning naming all four surfaces and bury the one a broken lift raises.
-      const { deriveSignetPalette } = jest.requireMock<{
-        deriveSignetPalette: jest.Mock;
+      const { deriveChapterPalette } = jest.requireMock<{
+        deriveChapterPalette: jest.Mock;
       }>('@repo/chapter-theme');
       const fillCheck = (against: string, ratio: number) => ({
-        role: '--signet-accent-primary',
+        role: '--accent-primary',
         against,
         ratio,
         passes: ratio >= 3,
       });
       const base = {
-        palette: { '--signet-accent-primary': '#C34437' },
+        palette: { '--accent-primary': '#C34437' },
         resolvedSeed: '#8B0000',
         invalidSeed: false,
         contrastChecks: [],
       };
-      deriveSignetPalette
+      deriveChapterPalette
         .mockReturnValueOnce({
           ...base,
           fillChecks: [
@@ -935,7 +953,7 @@ describe('ChapterConfigService — branding accent (#795)', () => {
       await service.recomputeAndPersistPalette(CHAPTER_ID);
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(
-        `Signet accent fill below 3:1 for chapter ${CHAPTER_ID}: --signet-accent-primary on --popover = 2.90:1`,
+        `Chapter accent fill below 3:1 for chapter ${CHAPTER_ID}: --accent-primary on --popover = 2.90:1`,
       );
 
       warn.mockClear();
@@ -947,16 +965,16 @@ describe('ChapterConfigService — branding accent (#795)', () => {
       // The engine fails a check on the unrounded ratio; `toFixed(2)` logged a
       // 4.4954 as "4.50:1" under "below AA", and would log a 2.996 fill as
       // "3.00:1" under "below 3:1". Both lines truncate.
-      const { deriveSignetPalette } = jest.requireMock<{
-        deriveSignetPalette: jest.Mock;
+      const { deriveChapterPalette } = jest.requireMock<{
+        deriveChapterPalette: jest.Mock;
       }>('@repo/chapter-theme');
-      deriveSignetPalette.mockReturnValueOnce({
-        palette: { '--signet-accent-primary': '#0086FE' },
+      deriveChapterPalette.mockReturnValueOnce({
+        palette: { '--accent-primary': '#0086FE' },
         resolvedSeed: '#0086FE',
         invalidSeed: false,
         fillChecks: [
           {
-            role: '--signet-accent-primary',
+            role: '--accent-primary',
             against: '--popover',
             ratio: 2.996,
             passes: false,
@@ -964,7 +982,7 @@ describe('ChapterConfigService — branding accent (#795)', () => {
         ],
         contrastChecks: [
           {
-            role: '--signet-accent-text',
+            role: '--accent-text',
             against: '#0A0A0A',
             ratio: 4.4954,
             passes: false,
@@ -977,13 +995,18 @@ describe('ChapterConfigService — branding accent (#795)', () => {
         .spyOn(service['logger'], 'warn')
         .mockImplementation(() => undefined);
 
-      await service.recomputeAndPersistPalette(CHAPTER_ID);
+      const result = await service.recomputeAndPersistPalette(CHAPTER_ID);
 
+      // Disclosed under the legacy role name the Settings accent tab matches
+      // on (`disclosedContrastChecks`); logged under the engine's.
+      expect(result.failedContrastChecks).toEqual([
+        { role: '--signet-accent-text', against: '#0A0A0A', ratio: 4.4954 },
+      ]);
       expect(warn).toHaveBeenCalledWith(
-        `Signet accent contrast below AA for chapter ${CHAPTER_ID}: --signet-accent-text on #0A0A0A = 4.49:1`,
+        `Chapter accent contrast below AA for chapter ${CHAPTER_ID}: --accent-text on #0A0A0A = 4.49:1`,
       );
       expect(warn).toHaveBeenCalledWith(
-        `Signet accent fill below 3:1 for chapter ${CHAPTER_ID}: --signet-accent-primary on --popover = 2.99:1`,
+        `Chapter accent fill below 3:1 for chapter ${CHAPTER_ID}: --accent-primary on --popover = 2.99:1`,
       );
     });
 
@@ -998,10 +1021,10 @@ describe('ChapterConfigService — branding accent (#795)', () => {
       // `chapters.accent_color` is a second source for the same fact and the
       // two can disagree; which one wins is open in #795. Until that lands the
       // engine must read `branding.colors.accent` and nothing else.
-      const { deriveSignetPalette } = jest.requireMock<{
-        deriveSignetPalette: jest.Mock;
+      const { deriveChapterPalette } = jest.requireMock<{
+        deriveChapterPalette: jest.Mock;
       }>('@repo/chapter-theme');
-      expect(deriveSignetPalette).toHaveBeenCalledWith('#8B0000');
+      expect(deriveChapterPalette).toHaveBeenCalledWith('#8B0000');
     });
 
     it('does not write the column for a branding PATCH that leaves the accent alone', async () => {
@@ -2106,6 +2129,7 @@ describe('ChapterConfigService — trailing getConfig cannot fail a committed PA
     expect(mockAuditLog.record).toHaveBeenCalledTimes(1);
     expect(result.branding).toMatchObject({ colors: { accent: '#8B0000' } });
     expect(result.theme_palette).toMatchObject({
+      '--accent-primary': '#C49A3A',
       '--signet-accent-primary': '#C49A3A',
     });
   });

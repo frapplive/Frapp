@@ -164,7 +164,7 @@ const pressTab = (label: string) =>
     press({ type: "Pressable", label }),
   );
 const pressCurrentFrapp = () =>
-  during(<NewFrappMessages />, (press) => press({ type: "Pressable" }));
+  during(<NewFrappMessages />, (press) => press({ type: "Pressable", label: "Current Frapp" }));
 function Launch() {
   useNewFrappLaunch({ ready: true });
   return null;

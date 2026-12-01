@@ -12,6 +12,7 @@ vi.mock("@/lib/chapter-branding", () => ({
 }));
 
 const mutateAsync = vi.fn();
+const refreshTaskMentions = vi.fn();
 const listFor = vi.fn();
 const rows: { current: ScheduledMessage[] } = { current: [] };
 
@@ -25,6 +26,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     return { data: channelId ? rows.current : undefined, isPending: false };
   },
   useScheduleMessage: () => ({ mutateAsync }),
+  useRefreshTaskMentionsAfterSend: () => refreshTaskMentions,
   useSendScheduledMessageNow: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteScheduledMessage: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateScheduledMessage: () => ({ mutate: vi.fn(), isPending: false }),
@@ -92,6 +94,7 @@ function setup(overrides: Partial<Props> = {}) {
 beforeEach(() => {
   vi.mocked(Alert.alert).mockClear();
   mutateAsync.mockReset();
+  refreshTaskMentions.mockClear();
   listFor.mockClear();
   rows.current = [];
 });
@@ -135,6 +138,34 @@ describe("useScheduleSend", () => {
       expect.objectContaining({ content: "## Rush week" }),
     );
     expect(props.picksFor).toHaveBeenCalledWith("## Rush week");
+  });
+
+  it("schedules the body with picked tasks as tokens, and refreshes their chips (#6485)", async () => {
+    mutateAsync.mockResolvedValue({});
+    const bodyFor = vi.fn((text: string) =>
+      text.replace("+Book the venue", "TOKEN"),
+    );
+    const { out, sheet } = setup({ draft: "see +Book the venue", bodyFor });
+    act(() => out.current!.openSchedule!());
+    const at = new Date(Date.now() + 3_600_000);
+    await act(() => sheet().props.onSchedule(at));
+    expect(bodyFor).toHaveBeenCalledWith("see +Book the venue");
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ content: "see TOKEN" }),
+    );
+    expect(refreshTaskMentions).toHaveBeenCalledWith("see TOKEN");
+  });
+
+  it("refreshes no chips for a schedule that was refused", async () => {
+    mutateAsync.mockRejectedValue(new Error("nope"));
+    const { out, sheet } = setup({ bodyFor: (text: string) => text });
+    act(() => out.current!.openSchedule!());
+    await act(async () => {
+      await sheet()
+        .props.onSchedule(new Date(Date.now() + 3_600_000))
+        .catch(() => {});
+    });
+    expect(refreshTaskMentions).not.toHaveBeenCalled();
   });
 
   it("schedules uploaded photos and the reply, clearing them once scheduled (#4971)", async () => {

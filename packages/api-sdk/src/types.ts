@@ -2530,7 +2530,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Turn the Holiday season (a Plain default shows Holiday, Dec 1 to 26) on or off for the chapter */
+        /** Turn the Holiday season (a Plain default shows Holiday, Dec 1 to 26 and on Hanukkah's dates) on or off for the chapter */
         put: operations["ChatBackgroundController_setHolidaySeason_v1"];
         post?: never;
         delete?: never;
@@ -3882,6 +3882,26 @@ export interface paths {
          * @description Clears the block 3 extensions in 30 days put on them; extensions granted before now stop counting. 404 when they could already ask.
          */
         post: operations["TaskController_restoreExtensions_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tasks/mentions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The tasks a chat message mentions, as the caller may see them (#6485)
+         * @description For the task chip a `+` mention draws. Each id answers `ok` with the task’s title, assignee, due, done and reminder count when the caller may read the task (its assignee, a `tasks:manage` holder, or a member of what follows it); `hidden` with nothing else when it is there and not theirs; `removed` when it is gone or another chapter’s. In the order asked, once each.
+         */
+        get: operations["TaskController_mentions_v1"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11194,7 +11214,7 @@ export interface components {
             source: "channel" | "chapter" | "none";
             /** @description A signed URL for the photo when `background` is `photo`; null otherwise, or when signing failed (draw plain). */
             photo_url: string | null;
-            /** @description Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 by the viewer's local date; the API never swaps the key. */
+            /** @description Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 and on Hanukkah's dates (#6521) by the viewer's local date; the API never swaps the key. */
             holiday_season: boolean;
         };
         SetChannelBackgroundDto: {
@@ -11222,7 +11242,7 @@ export interface components {
             /** @enum {string} */
             background: "plain" | "gold-glow" | "midnight" | "game-day" | "letters" | "holiday" | "photo";
             photo_url: string | null;
-            /** @description Whether the chapter shows Holiday in place of a Plain default from Dec 1 to 26 (#6149). The clients apply the season by the viewer's local date; the API never swaps the key. */
+            /** @description Whether the chapter shows Holiday in place of a Plain default from Dec 1 to 26 and on Hanukkah's dates (#6149, #6521). The clients apply the season by the viewer's local date; the API never swaps the key. */
             holiday_season: boolean;
         };
         SetChapterChatBackgroundDto: {
@@ -11235,7 +11255,7 @@ export interface components {
             storage_path?: string;
         };
         SetChatBackgroundHolidaySeasonDto: {
-            /** @description On: a Plain default shows Holiday from Dec 1 to 26. Off: it stays Plain. */
+            /** @description On: a Plain default shows Holiday from Dec 1 to 26 and on Hanukkah's dates. Off: it stays Plain. */
             enabled: boolean;
         };
         ReorderChannelsDto: {
@@ -12143,6 +12163,32 @@ export interface components {
              */
             user_id: string;
         };
+        TaskMentionDto: {
+            /** Format: uuid */
+            task_id: string;
+            /**
+             * @description `ok` when the caller may read the task; `hidden` when it is there and not theirs to read; `removed` when it is gone or never this chapter’s. Every field below is null unless `ok`, so a hidden task’s title never leaves the server.
+             * @enum {string}
+             */
+            state: "ok" | "hidden" | "removed";
+            title: string | null;
+            /** Format: uuid */
+            assignee_id: string | null;
+            assignee_name: string | null;
+            /** Format: date */
+            due_date: string | null;
+            /** Format: date-time */
+            due_at: string | null;
+            /**
+             * @description `OVERDUE` for an open task past its due, as task reads say it.
+             * @enum {string|null}
+             */
+            status: "TODO" | "IN_PROGRESS" | "COMPLETED" | "OVERDUE" | null;
+            /** @description Completed or confirmed. */
+            done: boolean | null;
+            /** @description Counted chat reminders (#6485): at most one per task per sender per hour. */
+            reminder_count: number | null;
+        };
         RequestTaskPhotoUploadUrlDto: {
             /** @description Original filename (a JPEG, PNG, GIF or WebP) */
             filename: string;
@@ -12345,6 +12391,8 @@ export interface components {
             attachments: components["schemas"]["FrappLinkDto"][];
             /** @description A fixed deadline (#6096): never eligible for an extension, and shown more urgent to its assignee. */
             fixed_deadline: boolean;
+            /** @description Counted chat reminders (#6485): each `+` mention of the task that pinged its assignee, at most one per sender per hour. Every task read carries it; shown as "Reminded N times", hidden at 0. */
+            reminder_count?: number;
             /** Format: date-time */
             created_at: string;
             /** @description Whether the accompanying chat card was posted. Only an explicit `false` is actionable: the task row committed and the card did not, so no Realtime echo will arrive to reconcile the caller’s optimistic placeholder — drop it and warn, without implying the create failed. Absent means the server reported no outcome (a dashboard create, or a request that did not attempt a card) — leave the placeholder for the echo. Full contract: `spec/behavior/chat/integrations.md` § Slash command dispatch. */
@@ -12951,6 +12999,15 @@ export interface components {
             /** @description More waiting suggestions exist than one list returns. */
             has_more: boolean;
         };
+        AiSuggestionGuessDto: {
+            /**
+             * Format: uuid
+             * @description The member the card suggested where the suggestion named nobody.
+             */
+            assignee_id?: string;
+            /** @description The due day (YYYY-MM-DD) the card suggested where the suggestion named none. */
+            due_date?: string;
+        };
         TaskSuggestionEditsDto: {
             title?: string;
             description?: string | null;
@@ -13028,6 +13085,8 @@ export interface components {
             point_value?: number;
         };
         AcceptAiSuggestionDto: {
+            /** @description What the card guessed where the suggestion said nothing, for the change log only (2026-12-01). */
+            guessed?: components["schemas"]["AiSuggestionGuessDto"];
             /** @description Changes to a suggested task, for edit-then-accept. */
             task?: components["schemas"]["TaskSuggestionEditsDto"];
             /** @description Changes to a proposed points change, for edit-then-accept. */
@@ -13061,10 +13120,10 @@ export interface components {
         };
         DismissAiSuggestionDto: {
             /**
-             * @description `already_doing`: the chapter is already doing what was suggested. Left out for a plain dismissal.
+             * @description Why, when the member said: `already_doing` (the chapter already does what was suggested), `not_a_task`, `already_done`, `wrong_details` (wrong person, day or words) or `other`. Kept as a code in the change log (2026-12-01). Left out for a plain dismissal.
              * @enum {string}
              */
-            reason?: "already_doing";
+            reason?: "already_doing" | "not_a_task" | "already_done" | "wrong_details" | "other";
         };
         NextAgendaMeetingDto: {
             /** Format: uuid */
@@ -13087,6 +13146,8 @@ export interface components {
             text: string;
         };
         AiSuggestionDecideItemDto: {
+            /** @description What the card guessed where the suggestion said nothing, for the change log only (2026-12-01). */
+            guessed?: components["schemas"]["AiSuggestionGuessDto"];
             /** @description Changes to a suggested task, for edit-then-accept. */
             task?: components["schemas"]["TaskSuggestionEditsDto"];
             /** @description Changes to a proposed points change, for edit-then-accept. */
@@ -13099,6 +13160,11 @@ export interface components {
             id: string;
             /** @enum {string} */
             action: "accept" | "dismiss";
+            /**
+             * @description With `dismiss`: why, as `POST …/dismiss` takes it.
+             * @enum {string}
+             */
+            reason?: "already_doing" | "not_a_task" | "already_done" | "wrong_details" | "other";
         };
         DecideAiSuggestionsDto: {
             items: components["schemas"]["AiSuggestionDecideItemDto"][];
@@ -25936,6 +26002,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TaskController_mentions_v1: {
+        parameters: {
+            query: {
+                /** @description Comma-separated task ids a message mentions, at most 40 */
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskMentionDto"][];
+                };
             };
             /** @description Error */
             default: {

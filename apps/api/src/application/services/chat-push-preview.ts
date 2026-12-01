@@ -1,4 +1,5 @@
 import {
+  plainTaskMentions,
   withoutObjectReplacement,
   withoutTitleMarkers,
 } from '@repo/validation';
@@ -23,6 +24,8 @@ export function chatPushPreview(
   // U+FFFC drawn as an "OBJ" box on the lock screen and in the list (#4346).
   // `ChatService` cleans what it saves; this covers a row written any other way.
   // A title's `#`s (#6415) are formatting, not words, as a client preview reads it.
+  // A task mention reads "a task" (#6485): one push body goes to every
+  // reader, and only some of them may see the task's title.
   const text = plain(row.content ?? '');
   if (text) return cut(text);
   // A forward with no comment (#4864) previews the copy. A recipient who
@@ -57,7 +60,9 @@ export interface ChatPushForwardedCopy {
 
 /** A body as the push shows it: no object boxes, no title markers, trimmed. */
 function plain(content: string): string {
-  return withoutTitleMarkers(withoutObjectReplacement(content)).trim();
+  return withoutTitleMarkers(
+    plainTaskMentions(withoutObjectReplacement(content)),
+  ).trim();
 }
 
 /** The first 200 code points, so an emoji is never split. */

@@ -12,6 +12,17 @@ function preview(overrides: MessagePreviewSource = {}): MessagePreviewSource {
  * web cannot drift.
  */
 describe("replyPreviewText", () => {
+  it("reads a task mention as 'a task', never its title or address (#6485)", () => {
+    expect(
+      replyPreviewText(
+        preview({
+          content:
+            "do https://app.frapp.live/activity?task=0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f today",
+        }),
+      ),
+    ).toBe("do a task today");
+  });
+
   it("uses the message body when there is one", () => {
     expect(replyPreviewText(preview({ content: "hey there" }))).toBe(
       "hey there",

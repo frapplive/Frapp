@@ -19,7 +19,7 @@
 // stack; the assertions look only at the fixtures.
 
 import { randomUUID } from 'node:crypto';
-import { SIGNET_ENGINE_VERSION } from '@repo/chapter-theme';
+import { CHAPTER_PALETTE_ENGINE_VERSION } from '@repo/chapter-theme';
 import { buildChapterPalette } from '../../src/application/services/chapter-palette';
 import { SupabaseScheduledJobsRepository } from '../../src/infrastructure/supabase/repositories/supabase-scheduled-jobs.repository';
 import { ScheduledJobsService } from '../../src/application/workers/scheduled-jobs.service';
@@ -34,7 +34,10 @@ jest.mock('@nestjs/schedule', () => ({
   CronExpression: new Proxy({}, { get: (_target, key) => String(key) }),
 }));
 
-/** A palette as #2541 found it: the raw crimson seed as the fill, plus a dead legacy key. */
+/**
+ * A palette as #2541 found it: the raw crimson seed as the fill, under the
+ * only key a row held before engine version 5, plus a dead legacy key.
+ */
 const STALE_CRIMSON = {
   '--signet-accent-primary': '#8B0000',
   '--side-bg': '#2B1F1F',
@@ -49,6 +52,7 @@ describeIntegration('Stale-palette sweep against live PostgREST', () => {
   const noAccent = randomUUID(); // never picked an accent, empty palette
   const current = randomUUID(); // already stamped by the running engine
   const behind = randomUUID(); // stamped by an older engine
+  const ahead = randomUUID(); // stamped by a newer engine than this one
   const racedSeed = randomUUID(); // accent changes between read and write
   const racedStamp = randomUUID(); // another writer stamps between read and write
   const fixtures: string[] = [
@@ -56,6 +60,7 @@ describeIntegration('Stale-palette sweep against live PostgREST', () => {
     noAccent,
     current,
     behind,
+    ahead,
     racedSeed,
     racedStamp,
   ];
@@ -120,12 +125,17 @@ describeIntegration('Stale-palette sweep against live PostgREST', () => {
           chapterRow(current, {
             branding: { colors: { accent: '#003087' } },
             theme_palette: { sentinel: 'untouched' },
-            theme_palette_engine_version: SIGNET_ENGINE_VERSION,
+            theme_palette_engine_version: CHAPTER_PALETTE_ENGINE_VERSION,
           }),
           chapterRow(behind, {
             branding: { colors: { accent: '#006400' } },
             theme_palette: { sentinel: 'old engine' },
-            theme_palette_engine_version: SIGNET_ENGINE_VERSION - 1,
+            theme_palette_engine_version: CHAPTER_PALETTE_ENGINE_VERSION - 1,
+          }),
+          chapterRow(ahead, {
+            branding: { colors: { accent: '#006400' } },
+            theme_palette: { sentinel: 'newer engine' },
+            theme_palette_engine_version: CHAPTER_PALETTE_ENGINE_VERSION + 1,
           }),
           chapterRow(racedSeed, {
             branding: { colors: { accent: '#8B0000' } },
@@ -147,7 +157,7 @@ describeIntegration('Stale-palette sweep against live PostgREST', () => {
 
   it('reads every unstamped or older row, with its seed as text, and skips a current one', async () => {
     const stale = await repo.findChaptersWithStalePalette(
-      SIGNET_ENGINE_VERSION,
+      CHAPTER_PALETTE_ENGINE_VERSION,
     );
     const byId = new Map(stale.map((row) => [row.id, row]));
 
@@ -155,11 +165,12 @@ describeIntegration('Stale-palette sweep against live PostgREST', () => {
     expect(byId.get(noAccent)).toEqual({ id: noAccent, seed: null });
     expect(byId.get(behind)).toEqual({ id: behind, seed: '#006400' });
     expect(byId.has(current)).toBe(false);
+    expect(byId.has(ahead)).toBe(false);
   });
 
   it('does not write over an accent that changed after the read', async () => {
     const [row] = (
-      await repo.findChaptersWithStalePalette(SIGNET_ENGINE_VERSION)
+      await repo.findChaptersWithStalePalette(CHAPTER_PALETTE_ENGINE_VERSION)
     ).filter((r) => r.id === racedSeed);
     // An officer's save from an API instance that predates the stamp column:
     // the accent moves and the stamp does not.
@@ -176,7 +187,7 @@ describeIntegration('Stale-palette sweep against live PostgREST', () => {
     const written = await repo.writeRecomputedPalette(row, {
       theme_palette: buildChapterPalette({ accent: row.seed ?? undefined })
         .palette,
-      theme_palette_engine_version: SIGNET_ENGINE_VERSION,
+      theme_palette_engine_version: CHAPTER_PALETTE_ENGINE_VERSION,
     });
 
     expect(written).toBe(false);
@@ -188,7 +199,7 @@ describeIntegration('Stale-palette sweep against live PostgREST', () => {
 
   it('does not write over a row another writer stamped after the read', async () => {
     const [row] = (
-      await repo.findChaptersWithStalePalette(SIGNET_ENGINE_VERSION)
+      await repo.findChaptersWithStalePalette(CHAPTER_PALETTE_ENGINE_VERSION)
     ).filter((r) => r.id === racedStamp);
     const officerSave = { sentinel: 'officer save' };
     assertOk(
@@ -198,7 +209,7 @@ describeIntegration('Stale-palette sweep against live PostgREST', () => {
           .from('chapters')
           .update({
             theme_palette: officerSave,
-            theme_palette_engine_version: SIGNET_ENGINE_VERSION,
+            theme_palette_engine_version: CHAPTER_PALETTE_ENGINE_VERSION,
           } as never)
           .eq('id', racedStamp)
       ).error,
@@ -207,7 +218,7 @@ describeIntegration('Stale-palette sweep against live PostgREST', () => {
     const written = await repo.writeRecomputedPalette(row, {
       theme_palette: buildChapterPalette({ accent: row.seed ?? undefined })
         .palette,
-      theme_palette_engine_version: SIGNET_ENGINE_VERSION,
+      theme_palette_engine_version: CHAPTER_PALETTE_ENGINE_VERSION,
     });
 
     expect(written).toBe(false);
@@ -220,10 +231,12 @@ describeIntegration('Stale-palette sweep against live PostgREST', () => {
     const crimsonRow = await read(crimson);
     expect(crimsonRow).toEqual({
       theme_palette: buildChapterPalette({ accent: '#8B0000' }).palette,
-      theme_palette_engine_version: SIGNET_ENGINE_VERSION,
+      theme_palette_engine_version: CHAPTER_PALETTE_ENGINE_VERSION,
     });
     // The §8 lift (#2541, and its hover floor #2586) reached a row written
-    // before it.
+    // before it, under both key sets: the engine's, and the one shipped phone
+    // builds read.
+    expect(crimsonRow.theme_palette?.['--accent-primary']).toBe('#D75748');
     expect(crimsonRow.theme_palette?.['--signet-accent-primary']).toBe(
       '#D75748',
     );
@@ -232,21 +245,27 @@ describeIntegration('Stale-palette sweep against live PostgREST', () => {
 
     expect(await read(noAccent)).toEqual({
       theme_palette: buildChapterPalette({}).palette,
-      theme_palette_engine_version: SIGNET_ENGINE_VERSION,
+      theme_palette_engine_version: CHAPTER_PALETTE_ENGINE_VERSION,
     });
     expect(await read(behind)).toEqual({
       theme_palette: buildChapterPalette({ accent: '#006400' }).palette,
-      theme_palette_engine_version: SIGNET_ENGINE_VERSION,
+      theme_palette_engine_version: CHAPTER_PALETTE_ENGINE_VERSION,
     });
     // The seed-raced row is picked up on the next tick with its new seed.
     expect(await read(racedSeed)).toEqual({
       theme_palette: buildChapterPalette({ accent: '#003087' }).palette,
-      theme_palette_engine_version: SIGNET_ENGINE_VERSION,
+      theme_palette_engine_version: CHAPTER_PALETTE_ENGINE_VERSION,
     });
 
     expect(await read(current)).toEqual({
       theme_palette: { sentinel: 'untouched' },
-      theme_palette_engine_version: SIGNET_ENGINE_VERSION,
+      theme_palette_engine_version: CHAPTER_PALETTE_ENGINE_VERSION,
+    });
+    // The sweep only moves a row forward (accent-engine.md §4, Engine
+    // rollback): one a newer engine stamped keeps its palette and its stamp.
+    expect(await read(ahead)).toEqual({
+      theme_palette: { sentinel: 'newer engine' },
+      theme_palette_engine_version: CHAPTER_PALETTE_ENGINE_VERSION + 1,
     });
   });
 
@@ -256,7 +275,7 @@ describeIntegration('Stale-palette sweep against live PostgREST', () => {
     await service.sweepStalePalettes();
 
     const stale = await repo.findChaptersWithStalePalette(
-      SIGNET_ENGINE_VERSION,
+      CHAPTER_PALETTE_ENGINE_VERSION,
     );
     expect(stale.filter((row) => fixtures.includes(row.id))).toEqual([]);
     expect(await Promise.all(fixtures.map(read))).toEqual(before);

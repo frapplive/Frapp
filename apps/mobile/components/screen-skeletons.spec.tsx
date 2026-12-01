@@ -504,6 +504,7 @@ describe("Placeholder rows sit on their real row's frame", () => {
           openTaskId: null,
           series: null,
           fixedDeadline: false,
+          reminderCount: 0,
           extension: null,
           extensionRequestsBlocked: false,
         }}

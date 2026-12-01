@@ -29,7 +29,8 @@ export function ChatBackground({ channelId }: { channelId: string | null }) {
   const letters = useChapterLetters();
 
   // An unknown key (a newer API than this bundle) draws plain, never throws.
-  const stored = data?.background ?? "plain";
+  // `paint`: Holiday drawn as Hanukkah on its dates (#6521).
+  const stored = data?.paint ?? "plain";
   const key =
     stored === "photo" || stored in CHAT_BACKGROUND_PAINTS ? stored : "plain";
   if (key === "photo") {

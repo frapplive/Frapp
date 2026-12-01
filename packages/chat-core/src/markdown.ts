@@ -22,6 +22,7 @@ export {
 } from "./markdown-flow";
 import { exceedsParseBudget } from "./markdown-parse-budget";
 export { remarkMentionChips } from "./markdown-mentions";
+export { remarkTaskMentions } from "./markdown-task-mentions";
 
 // Only the combined check is exported, not its two halves: a renderer that
 // asked one of them would pay the other's parse.
@@ -130,6 +131,8 @@ function typedWithHashes(node: MdastNode, content: string): boolean {
 export const MESSAGE_RENDER_ELEMENTS: readonly string[] = [
   ...MESSAGE_MARKDOWN_ELEMENTS,
   "mark",
+  // The task chip (#6485): only `remarkTaskMentions` emits a `data`.
+  "data",
 ];
 
 interface MdastNode {

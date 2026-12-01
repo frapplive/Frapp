@@ -16,11 +16,13 @@ import {
   remarkBareUrls,
   remarkDepthCap,
   remarkMentionChips,
+  remarkTaskMentions,
   remarkMessageTitles,
   skipsMarkdownParse,
   type HastNode,
 } from "@repo/chat-core/markdown";
 import { MENTION_CHIP, MENTION_CHIP_BUTTON } from "../chip";
+import { TaskMentionChip } from "../task-mention-chip";
 import { cn } from "@/lib/utils";
 
 /**
@@ -193,6 +195,9 @@ export const MessageMarkdown = memo(function MessageMarkdown({
               // Titles typed with `#`s only (#6415), while every node has its
               // position, as mobile runs it.
               [remarkMessageTitles, { content }],
+              // A task's address becomes its chip (#6485) before anything
+              // else reads the text, so no later pass sees it as a link.
+              remarkTaskMentions,
               // A URL typed on its own becomes a link (#2862), by the rule
               // mobile runs. Before `remark-breaks`, which leaves the text
               // nodes it splits without the positions a URL is measured by.
@@ -279,6 +284,16 @@ export const MessageMarkdown = memo(function MessageMarkdown({
             {children}
           </MentionChip>
         ),
+        // The task chip (#6485): `remarkTaskMentions` is the only source
+        // of a `data`, carrying the task's id; it asks for the title itself.
+        data: ({ children, ...rest }) => {
+          const taskId = (rest as Record<string, unknown>)["data-task-mention"];
+          return typeof taskId === "string" && taskId ? (
+            <TaskMentionChip taskId={taskId} />
+          ) : (
+            <>{children}</>
+          );
+        },
         // The block-code wrapper's own styling lives on `code` above so the
         // inline and block cases share one visual language; `pre` would only
         // double the padding/background around it.

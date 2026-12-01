@@ -6,7 +6,12 @@ import { useReducedMotion, withRepeat } from "react-native-reanimated";
 
 const state = vi.hoisted(() => ({
   data: undefined as
-    | { background: string; source: string; photo_url: string | null }
+    | {
+        background: string;
+        source: string;
+        photo_url: string | null;
+        paint?: string;
+      }
     | undefined,
 }));
 
@@ -16,7 +21,13 @@ vi.mock("@/lib/chapter-branding", async () => {
   return chapterBrandingMock({ ...PURPLE_BRANDING, chapterName: "Alpha Beta" });
 });
 vi.mock("@repo/hooks", () => ({
-  useChatBackground: () => ({ data: state.data }),
+  // The hook's `paint` is `background` unless Hanukkah applies (#6521).
+  useChatBackground: () => ({
+    data: state.data && {
+      ...state.data,
+      paint: state.data.paint ?? state.data.background,
+    },
+  }),
 }));
 
 import { FrappThemeProvider } from "@/lib/theme";
@@ -59,6 +70,22 @@ describe("ChatBackground: Holiday", () => {
     expect(snowfall(tree).length).toBeGreaterThan(0);
     expect(withRepeat).not.toHaveBeenCalled();
     vi.mocked(useReducedMotion).mockReturnValue(false);
+  });
+
+  it("draws chapter Holiday in Hanukkah's blue and silver, with the same falling snow (#6521)", () => {
+    state.data = {
+      background: "holiday",
+      source: "chapter",
+      photo_url: null,
+      paint: "hanukkah",
+    };
+    const tree = render(<ChatBackground channelId="ch-1" />);
+    expect(
+      tree.root.findAll(
+        (node) => node.props.testID === "chat-background-hanukkah",
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(snowfall(tree).length).toBeGreaterThan(0);
   });
 
   it("draws a swatch's snow still, with no moving layer", () => {

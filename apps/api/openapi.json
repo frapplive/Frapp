@@ -8250,7 +8250,7 @@
             "bearer": []
           }
         ],
-        "summary": "Turn the Holiday season (a Plain default shows Holiday, Dec 1 to 26) on or off for the chapter",
+        "summary": "Turn the Holiday season (a Plain default shows Holiday, Dec 1 to 26 and on Hanukkah's dates) on or off for the chapter",
         "tags": [
           "Chat"
         ]
@@ -12821,6 +12821,58 @@
           }
         ],
         "summary": "Let a member ask for more time again (#6096)",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/v1/tasks/mentions": {
+      "get": {
+        "description": "For the task chip a `+` mention draws. Each id answers `ok` with the task’s title, assignee, due, done and reminder count when the caller may read the task (its assignee, a `tasks:manage` holder, or a member of what follows it); `hidden` with nothing else when it is there and not theirs; `removed` when it is gone or another chapter’s. In the order asked, once each.",
+        "operationId": "TaskController_mentions_v1",
+        "parameters": [
+          {
+            "name": "ids",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated task ids a message mentions, at most 40",
+            "schema": {
+              "example": "3f0c1d9e-0000-4000-8000-000000000001,3f0c1d9e-0000-4000-8000-000000000002",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaskMentionDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The tasks a chat message mentions, as the caller may see them (#6485)",
         "tags": [
           "Tasks"
         ]
@@ -35473,7 +35525,7 @@
           },
           "holiday_season": {
             "type": "boolean",
-            "description": "Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 by the viewer's local date; the API never swaps the key."
+            "description": "Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 and on Hanukkah's dates (#6521) by the viewer's local date; the API never swaps the key."
           }
         },
         "required": [
@@ -35564,7 +35616,7 @@
           },
           "holiday_season": {
             "type": "boolean",
-            "description": "Whether the chapter shows Holiday in place of a Plain default from Dec 1 to 26 (#6149). The clients apply the season by the viewer's local date; the API never swaps the key."
+            "description": "Whether the chapter shows Holiday in place of a Plain default from Dec 1 to 26 and on Hanukkah's dates (#6149, #6521). The clients apply the season by the viewer's local date; the API never swaps the key."
           }
         },
         "required": [
@@ -35603,7 +35655,7 @@
         "properties": {
           "enabled": {
             "type": "boolean",
-            "description": "On: a Plain default shows Holiday from Dec 1 to 26. Off: it stays Plain."
+            "description": "On: a Plain default shows Holiday from Dec 1 to 26 and on Hanukkah's dates. Off: it stays Plain."
           }
         },
         "required": [
@@ -38318,6 +38370,80 @@
           "user_id"
         ]
       },
+      "TaskMentionDto": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "hidden",
+              "removed"
+            ],
+            "description": "`ok` when the caller may read the task; `hidden` when it is there and not theirs to read; `removed` when it is gone or never this chapter’s. Every field below is null unless `ok`, so a hidden task’s title never leaves the server."
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "assignee_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "assignee_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "TODO",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "OVERDUE"
+            ],
+            "nullable": true,
+            "description": "`OVERDUE` for an open task past its due, as task reads say it."
+          },
+          "done": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Completed or confirmed."
+          },
+          "reminder_count": {
+            "type": "number",
+            "nullable": true,
+            "description": "Counted chat reminders (#6485): at most one per task per sender per hour."
+          }
+        },
+        "required": [
+          "task_id",
+          "state",
+          "title",
+          "assignee_id",
+          "assignee_name",
+          "due_date",
+          "due_at",
+          "status",
+          "done",
+          "reminder_count"
+        ]
+      },
       "RequestTaskPhotoUploadUrlDto": {
         "type": "object",
         "properties": {
@@ -38734,6 +38860,10 @@
           "fixed_deadline": {
             "type": "boolean",
             "description": "A fixed deadline (#6096): never eligible for an extension, and shown more urgent to its assignee."
+          },
+          "reminder_count": {
+            "type": "number",
+            "description": "Counted chat reminders (#6485): each `+` mention of the task that pinged its assignee, at most one per sender per hour. Every task read carries it; shown as \"Reminded N times\", hidden at 0."
           },
           "created_at": {
             "type": "string",
@@ -40370,6 +40500,20 @@
           "has_more"
         ]
       },
+      "AiSuggestionGuessDto": {
+        "type": "object",
+        "properties": {
+          "assignee_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The member the card suggested where the suggestion named nobody."
+          },
+          "due_date": {
+            "type": "string",
+            "description": "The due day (YYYY-MM-DD) the card suggested where the suggestion named none."
+          }
+        }
+      },
       "TaskSuggestionEditsDto": {
         "type": "object",
         "properties": {
@@ -40524,6 +40668,14 @@
       "AcceptAiSuggestionDto": {
         "type": "object",
         "properties": {
+          "guessed": {
+            "description": "What the card guessed where the suggestion said nothing, for the change log only (2026-12-01).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiSuggestionGuessDto"
+              }
+            ]
+          },
           "task": {
             "description": "Changes to a suggested task, for edit-then-accept.",
             "allOf": [
@@ -40630,9 +40782,13 @@
           "reason": {
             "type": "string",
             "enum": [
-              "already_doing"
+              "already_doing",
+              "not_a_task",
+              "already_done",
+              "wrong_details",
+              "other"
             ],
-            "description": "`already_doing`: the chapter is already doing what was suggested. Left out for a plain dismissal."
+            "description": "Why, when the member said: `already_doing` (the chapter already does what was suggested), `not_a_task`, `already_done`, `wrong_details` (wrong person, day or words) or `other`. Kept as a code in the change log (2026-12-01). Left out for a plain dismissal."
           }
         }
       },
@@ -40698,6 +40854,14 @@
       "AiSuggestionDecideItemDto": {
         "type": "object",
         "properties": {
+          "guessed": {
+            "description": "What the card guessed where the suggestion said nothing, for the change log only (2026-12-01).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiSuggestionGuessDto"
+              }
+            ]
+          },
           "task": {
             "description": "Changes to a suggested task, for edit-then-accept.",
             "allOf": [
@@ -40740,6 +40904,17 @@
               "accept",
               "dismiss"
             ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "already_doing",
+              "not_a_task",
+              "already_done",
+              "wrong_details",
+              "other"
+            ],
+            "description": "With `dismiss`: why, as `POST …/dismiss` takes it."
           }
         },
         "required": [
