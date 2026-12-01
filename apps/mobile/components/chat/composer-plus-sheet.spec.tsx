@@ -46,6 +46,7 @@ function render(
   props: { photoDisabledReason?: string | null } = {},
 ) {
   const onPhoto = vi.fn();
+  const onCamera = vi.fn();
   const onOpenForm = vi.fn();
   const ref = React.createRef<never>();
   let tree!: ReactTestRenderer;
@@ -57,6 +58,7 @@ function render(
           model={plusMenuModel(context)}
           photoDisabledReason={props.photoDisabledReason ?? null}
           onPhoto={onPhoto}
+          onCamera={onCamera}
           onOpenForm={onOpenForm}
         />
       </FrappThemeProvider>,
@@ -72,7 +74,7 @@ function render(
   act(() =>
     tree.root.findByType("BottomSheetModal" as never).props.onAnimate(-1, 0),
   );
-  return { tree, onPhoto, onOpenForm };
+  return { tree, onPhoto, onCamera, onOpenForm };
 }
 
 const row = (tree: ReactTestRenderer, label: string) =>
@@ -100,7 +102,9 @@ describe("ComposerPlusSheet (#3865)", () => {
           node.props.accessibilityLabel !== "Cancel",
       )
       .map((node) => node.props.accessibilityLabel);
-    expect(labels).toEqual(expect.arrayContaining(["Photo", "Poll", "Event"]));
+    const named = labels.filter((label) => label !== undefined);
+    expect(named.slice(0, 2)).toEqual(["Photo", "Take photo"]);
+    expect(labels).toEqual(expect.arrayContaining(["Poll", "Event"]));
     expect(labels).not.toContain("Task");
     expect(screenText(tree)).toContain("Your role can't create tasks.");
   });
@@ -113,6 +117,9 @@ describe("ComposerPlusSheet (#3865)", () => {
     expect(event.props.disabled).toBe(true);
     expect(event.props.accessibilityLabel).toBe("Event, Reconnect first");
     expect(row(tree, "Photo").props.disabled).toBe(true);
+    expect(row(tree, "Take photo").props.accessibilityLabel).toBe(
+      "Take photo, Reconnect first",
+    );
     // A poll queues like a message.
     expect(row(tree, "Poll").props.disabled).toBe(false);
   });
@@ -122,6 +129,7 @@ describe("ComposerPlusSheet (#3865)", () => {
     expect(row(tree, "Photo").props.accessibilityLabel).toBe(
       "Photo, Up to 10 photos",
     );
+    expect(row(tree, "Take photo").props.disabled).toBe(true);
   });
 
   it("opens the chosen form only once the sheet has closed", () => {
@@ -142,6 +150,15 @@ describe("ComposerPlusSheet (#3865)", () => {
     act(() => row(tree, "Photo").props.onPress());
     finishClosing(tree);
     expect(onPhoto).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the camera (#6464) once the sheet has closed, never the library", () => {
+    const { tree, onPhoto, onCamera } = render(ctx());
+    act(() => row(tree, "Take photo").props.onPress());
+    expect(onCamera).not.toHaveBeenCalled();
+    finishClosing(tree);
+    expect(onCamera).toHaveBeenCalledTimes(1);
+    expect(onPhoto).not.toHaveBeenCalled();
   });
 });
 
@@ -223,6 +240,7 @@ describe("ComposerPlusSheet — dismissed by its host while closed (#5059)", () 
           model={plusMenuModel(ctx())}
           photoDisabledReason={null}
           onPhoto={vi.fn()}
+          onCamera={vi.fn()}
           onOpenForm={vi.fn()}
         />
       </FrappThemeProvider>

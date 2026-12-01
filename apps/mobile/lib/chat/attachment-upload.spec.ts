@@ -8,6 +8,9 @@ import {
   PHOTO_MAX_EDGE,
   pickChatPhotos,
   resolveUploadable,
+  takeChatPhoto,
+  takeImage,
+  CAMERA_COPY,
   uploadChatPhoto,
   type RequestUploadUrl,
   safeBasename,
@@ -87,7 +90,26 @@ beforeEach(() => {
     granted: false,
     canAskAgain: true,
   } as never);
+  picker.requestCameraPermissionsAsync.mockResolvedValue({
+    granted: false,
+    canAskAgain: true,
+  } as never);
+  picker.launchCameraAsync.mockResolvedValue({ canceled: true } as never);
 });
+
+function grantedCamera() {
+  picker.requestCameraPermissionsAsync.mockResolvedValue({
+    granted: true,
+    canAskAgain: true,
+  } as never);
+}
+
+function shot(asset: Record<string, unknown>) {
+  picker.launchCameraAsync.mockResolvedValue({
+    canceled: false,
+    assets: [asset],
+  } as never);
+}
 
 describe("safeBasename", () => {
   it("strips a directory part, so a URI fallback shows as a file name", () => {
@@ -866,5 +888,132 @@ describe("pickChatPhotos", () => {
     picker.launchImageLibraryAsync.mockRejectedValue(new Error("busy"));
     const result = await pickChatPhotos();
     expect(result.status).toBe("refused");
+  });
+});
+
+describe("takeChatPhoto (#6464)", () => {
+  it("opens the camera for one photo, without the crop or EXIF read-back", async () => {
+    grantedCamera();
+    shot({ uri: "file:///cam.jpg", width: 4032, height: 3024 });
+
+    const result = await takeChatPhoto();
+
+    expect(picker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    expect(picker.launchCameraAsync).toHaveBeenCalledWith({
+      mediaTypes: ["images"],
+      allowsEditing: false,
+      exif: false,
+    });
+    expect(result).toMatchObject({
+      status: "picked",
+      photos: [
+        {
+          previewUri: "file:///cam.jpg",
+          width: 4032,
+          height: 3024,
+          fromCamera: true,
+        },
+      ],
+    });
+    // Staged only: nothing goes up until the tray uploads it.
+    expect(fs.uploadAsync).not.toHaveBeenCalled();
+  });
+
+  it("asks again in a sentence while the OS still can", async () => {
+    expect(await takeChatPhoto()).toEqual({
+      status: "refused",
+      reason: CAMERA_COPY.askAccess,
+    });
+    expect(picker.launchCameraAsync).not.toHaveBeenCalled();
+  });
+
+  it("says the camera is off in Settings once the OS won't ask", async () => {
+    picker.requestCameraPermissionsAsync.mockResolvedValue({
+      granted: false,
+      canAskAgain: false,
+    } as never);
+    expect(await takeChatPhoto()).toEqual({
+      status: "blocked",
+      reason: CAMERA_COPY.settingsAccess,
+    });
+  });
+
+  it("reads a backed-out camera as cancelled, and a throw as a sentence", async () => {
+    grantedCamera();
+    expect(await takeChatPhoto()).toEqual({ status: "cancelled" });
+    picker.launchCameraAsync.mockRejectedValue(new Error("busy"));
+    expect((await takeChatPhoto()).status).toBe("refused");
+  });
+
+  it("re-encodes even a small camera JPEG on upload, so its metadata stays home", async () => {
+    grantedCamera();
+    shot({
+      uri: "file:///cam.jpg",
+      fileName: "cam.jpg",
+      mimeType: "image/jpeg",
+      width: 1200,
+      height: 900,
+      fileSize: 200 * 1024,
+    });
+    const taken = await takeChatPhoto();
+    if (taken.status !== "picked") throw new Error(taken.status);
+
+    const requestUploadUrl = vi.fn().mockResolvedValue(TICKET);
+    const result = await uploadChatPhoto(
+      "ch1",
+      taken.photos[0]!,
+      requestUploadUrl,
+    );
+
+    expect(manipulator.manipulate).toHaveBeenCalledWith("file:///cam.jpg");
+    expect(result.status).toBe("attached");
+    // The re-encode's bytes are what went up.
+    expect(fs.uploadAsync.mock.calls[0]![1]).toBe("file:///out.jpg");
+  });
+
+  it("leaves a small library JPEG as picked", async () => {
+    grantedLibrary();
+    picked({
+      uri: "file:///lib.jpg",
+      fileName: "lib.jpg",
+      mimeType: "image/jpeg",
+      width: 1200,
+      height: 900,
+      fileSize: 200 * 1024,
+    });
+    const result = await pickAndUploadPhoto(
+      "ch1",
+      vi.fn().mockResolvedValue(TICKET),
+    );
+    expect(result.status).toBe("attached");
+    expect(manipulator.manipulate).not.toHaveBeenCalled();
+  });
+});
+
+describe("takeImage (#6464)", () => {
+  const copy = { askAccess: "a", settingsAccess: "s", type: "t", size: "z" };
+
+  it("gates one shot as a pick, re-encoded, uploading nothing", async () => {
+    grantedCamera();
+    shot({
+      uri: "file:///cam.jpg",
+      fileName: "cam.jpg",
+      mimeType: "image/jpeg",
+      width: 1200,
+      height: 900,
+    });
+    const result = await takeImage({ kind: "image", copy });
+    expect(result).toMatchObject({
+      status: "picked",
+      image: { uri: "file:///out.jpg", contentType: "image/jpeg" },
+    });
+    expect(fs.uploadAsync).not.toHaveBeenCalled();
+  });
+
+  it("says the camera's own refusal, not the library's", async () => {
+    expect(await takeImage({ kind: "image", copy })).toEqual({
+      status: "refused",
+      reason: CAMERA_COPY.askAccess,
+    });
   });
 });

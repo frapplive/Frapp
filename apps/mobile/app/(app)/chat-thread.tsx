@@ -175,8 +175,12 @@ import { IconButton } from "@/components/icon-button";
 import {
   CHAT_PHOTO_LIMIT,
   pickChatPhotos,
+  takeChatPhoto,
   uploadChatPhoto,
+  type ChatPhotoPickResult,
+  type ChatPhotoTakeResult,
 } from "@/lib/chat/attachment-upload";
+import { offerCameraSettings } from "@/lib/camera-settings";
 import {
   confirmUnblockMember,
   useBlockActions,
@@ -678,9 +682,10 @@ function ChannelThreadScreen() {
   );
 
   /**
-   * Pick photos and stage them. The tray shows each one the moment the picker
-   * closes; its upload runs in the background (`addPhotos` in
-   * `use-chat-channel.ts`), so nothing here waits on the network.
+   * Pick photos, or take one with the camera (#6464), and stage them. The
+   * tray shows each one the moment the picker or camera closes; its upload
+   * runs in the background (`addPhotos` in `use-chat-channel.ts`), so nothing
+   * here waits on the network.
    *
    * `isPicking` covers the system photo sheet only, so the attach control
    * cannot open a second picker on top of the first. A refused pick (photo
@@ -722,39 +727,52 @@ function ChannelThreadScreen() {
   }
 
   const photoRoom = CHAT_PHOTO_LIMIT - photos.length;
-  const handleAttach = useCallback(() => {
-    if (pickingRef.current || !channelId || photoRoom < 1) return;
-    pickingRef.current = true;
-    const forChannelId = channelId;
-    setAttachError(null);
-    setIsPicking(true);
-    void (async () => {
-      try {
-        const result = await pickChatPhotos(photoRoom);
-        if (attachChannelRef.current !== forChannelId) return;
-        if (result.status === "picked") {
-          addPhotos(
-            result.photos.map((photo) => ({
-              previewUri: photo.previewUri,
-              width: photo.width,
-              height: photo.height,
-              upload: () =>
-                uploadChatPhoto(
-                  forChannelId,
-                  photo,
-                  requestUploadUrl.mutateAsync,
-                ),
-            })),
-          );
-        } else if (result.status === "refused") {
-          setAttachError(result.reason);
+  const stagePhotos = useCallback(
+    (pick: () => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>) => {
+      if (pickingRef.current || !channelId || photoRoom < 1) return;
+      pickingRef.current = true;
+      const forChannelId = channelId;
+      setAttachError(null);
+      setIsPicking(true);
+      void (async () => {
+        try {
+          const result = await pick();
+          if (attachChannelRef.current !== forChannelId) return;
+          if (result.status === "picked") {
+            addPhotos(
+              result.photos.map((photo) => ({
+                previewUri: photo.previewUri,
+                width: photo.width,
+                height: photo.height,
+                upload: () =>
+                  uploadChatPhoto(
+                    forChannelId,
+                    photo,
+                    requestUploadUrl.mutateAsync,
+                  ),
+              })),
+            );
+          } else if (result.status === "refused") {
+            setAttachError(result.reason);
+          } else if (result.status === "blocked") {
+            offerCameraSettings(result.reason);
+          }
+        } finally {
+          pickingRef.current = false;
+          if (attachChannelRef.current === forChannelId) setIsPicking(false);
         }
-      } finally {
-        pickingRef.current = false;
-        if (attachChannelRef.current === forChannelId) setIsPicking(false);
-      }
-    })();
-  }, [addPhotos, channelId, photoRoom, requestUploadUrl.mutateAsync]);
+      })();
+    },
+    [addPhotos, channelId, photoRoom, requestUploadUrl.mutateAsync],
+  );
+  const handleAttach = useCallback(
+    () => stagePhotos(() => pickChatPhotos(photoRoom)),
+    [stagePhotos, photoRoom],
+  );
+  const handleCamera = useCallback(
+    () => stagePhotos(takeChatPhoto),
+    [stagePhotos],
+  );
 
   // Whether a draft is a question for Frapp (#4713), set further down once
   // the roster it is read against is known; `false` for a member without Ask.
@@ -1882,6 +1900,7 @@ function ChannelThreadScreen() {
     replying: staging.context?.kind === "reply",
     offline: appOffline,
     onPhoto: handleAttach,
+    onCamera: handleCamera,
   });
 
   // The channel and reply on screen when a schedule settles, which may not

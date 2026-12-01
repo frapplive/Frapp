@@ -33,6 +33,7 @@ import {
   PlusGlyph,
   UploadGlyph,
 } from "@/components/control-glyphs";
+import { CameraGlyph } from "@/components/service-hours/camera-glyph";
 import { InlineNote } from "@/components/inline-note";
 import { ListRow, ListSection } from "@/components/list-section";
 import { OptionSheet } from "@/components/option-sheet";
@@ -61,10 +62,12 @@ import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { useConnection } from "@/lib/connection/use-connection";
 import { successHaptic } from "@/lib/haptics";
+import { offerCameraSettings } from "@/lib/camera-settings";
 import {
   addRoom,
   pickAlbumPhotos,
   sendAlbumPhotos,
+  takeAlbumPhoto,
 } from "@/lib/photos/add-photos";
 import { BottomSheetFlatList } from "@/lib/sheet-scrollables";
 import { typeRole, useFrappTheme } from "@/lib/theme";
@@ -76,8 +79,8 @@ type Cell =
 
 /**
  * Add photos (#6263, `spec/behavior/photos.md` § Screens): a sheet over the
- * album with the two sources, **Upload** (the library, several at once)
- * and **From a channel** (pick one of the channels the whole chapter reads,
+ * album with its sources, **Upload** (the library, several at once),
+ * **Take photo** (the camera, one at a time, #6464) and **From a channel** (pick one of the channels the whole chapter reads,
  * then tap its photos), as Google Photos' "Add to album" and Apple Photos'
  * add take a multi-select. What is picked from both stays picked, so a member
  * can take a few from the library and a few from #general in one add.
@@ -153,6 +156,22 @@ export const AddPhotosSheet = forwardRef<
       if (result.refused) setFailure(result.refused);
     } else if (result.status === "refused") {
       setFailure(result.reason);
+    }
+  }
+
+  /** One shot from the camera (#6464), picked beside the library's. */
+  async function takePhoto() {
+    if (picking || room === 0) return;
+    setPicking(true);
+    setFailure(null);
+    const result = await takeAlbumPhoto();
+    setPicking(false);
+    if (result.status === "picked") {
+      setPicked((held) => [...held, result.image].slice(0, ALBUM_ADD_MAX));
+    } else if (result.status === "refused") {
+      setFailure(result.reason);
+    } else if (result.status === "blocked") {
+      offerCameraSettings(result.reason);
     }
   }
 
@@ -237,6 +256,13 @@ export const AddPhotosSheet = forwardRef<
           disabled={room === 0 || sending}
           accessibilityHint="Opens your photo library to pick several."
           onPress={() => void upload()}
+        />
+        <ListRow
+          label={PHOTOS_COPY.takePhoto}
+          leading={<CameraGlyph color={tokens.color.text.mutedForeground} />}
+          disabled={room === 0 || sending}
+          accessibilityHint="Opens the camera to take one."
+          onPress={() => void takePhoto()}
         />
         <ListRow
           label={PHOTOS_COPY.fromChannel}
@@ -348,7 +374,7 @@ export const AddPhotosSheet = forwardRef<
                     <PickTile
                       selected
                       disabled={sending}
-                      label={`Photo from your library, ${cell.at + 1} of ${picked.length}`}
+                      label={`Photo you added, ${cell.at + 1} of ${picked.length}`}
                       onPress={() =>
                         setPicked((held) =>
                           held.filter((_, i) => i !== cell.at),

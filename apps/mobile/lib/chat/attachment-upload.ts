@@ -157,6 +157,12 @@ export async function resolveUploadable(
    * this decision reading from one list.
    */
   kind: UploadKind = "document",
+  /**
+   * Re-encode a JPEG whatever its size: a camera shot (#6464), so no EXIF,
+   * GPS included, leaves the phone. The library's JPEGs keep theirs unless
+   * they are shrunk.
+   */
+  stripMetadata = false,
 ): Promise<{ uri: string; filename: string; contentType: string }> {
   const filename = safeBasename(asset.fileName ?? asset.uri, "photo.jpg");
 
@@ -182,7 +188,10 @@ export async function resolveUploadable(
     // A camera JPEG is the one allowlisted type worth shrinking: no
     // transparency or animation to lose, and a phone's 12-48 MP original is
     // most of what made an upload slow (see `PHOTO_MAX_EDGE`).
-    if (declared === "image/jpeg" && isOversizedPhoto(asset)) {
+    if (
+      declared === "image/jpeg" &&
+      (stripMetadata || isOversizedPhoto(asset))
+    ) {
       const shrunk = await encodeJpeg(asset);
       return { uri: shrunk, filename, contentType: "image/jpeg" };
     }
@@ -396,6 +405,8 @@ export interface ImagePickOptions {
    * a profile photo encodes JPEG, a chapter logo PNG or JPEG.
    */
   avatar?: "photo" | "logo";
+  /** Taken with the camera: re-encoded to drop its metadata (#6464). */
+  fromCamera?: boolean;
   /** The sentences a refusal reads as, in the caller's own words. */
   copy: {
     /** Library access was refused and the prompt can be shown again. */
@@ -519,6 +530,51 @@ async function launchLibrary(
 }
 
 /**
+ * The camera's refusals (#6464), the same for every caller. `blocked` is
+ * refused for good: only the Settings app can turn the camera back on, so the
+ * caller offers to open it ({@link offerCameraSettings}).
+ */
+export const CAMERA_COPY = {
+  askAccess: "Frapp needs access to your camera to take a photo.",
+  settingsAccess: "Allow camera access for Frapp in Settings to take a photo.",
+} as const;
+
+/** Why a shot didn't come back, beyond a cancel. */
+export type CameraRefusal =
+  | { status: "refused"; reason: string }
+  /** The camera is off for Frapp in Settings; the OS won't ask again. */
+  | { status: "blocked"; reason: string };
+
+/**
+ * Ask for the camera and take one photo (#6464). The system camera ends on
+ * its own Retake and Use Photo, on iOS and on Android's camera apps, so what
+ * comes back is a shot the member already chose to use.
+ */
+async function launchCamera(): Promise<
+  | { status: "cancelled" }
+  | CameraRefusal
+  | { status: "picked"; asset: LibraryAsset }
+> {
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) {
+    return permission.canAskAgain
+      ? { status: "refused", reason: CAMERA_COPY.askAccess }
+      : { status: "blocked", reason: CAMERA_COPY.settingsAccess };
+  }
+  const shot = await ImagePicker.launchCameraAsync({
+    mediaTypes: ["images"],
+    // No crop: on Android it re-encodes in the picker, and chat draws the
+    // photo as taken.
+    allowsEditing: false,
+    // Not read back; the upload re-encodes without it (`fromCamera`).
+    exif: false,
+  });
+  if (shot.canceled) return { status: "cancelled" };
+  const asset = shot.assets?.[0];
+  return asset ? { status: "picked", asset } : { status: "cancelled" };
+}
+
+/**
  * Turn one picked asset into the bytes to PUT: transcode or shrink when
  * `resolveUploadable` says to, then gate type and size. Throws only from the
  * native calls; {@link pickImage} and {@link uploadChatPhoto} guard it.
@@ -535,7 +591,7 @@ async function preparePickedAsset(
   try {
     uploadable = options.avatar
       ? await encodeAvatar(asset, options.avatar)
-      : await resolveUploadable(asset, kind);
+      : await resolveUploadable(asset, kind, options.fromCamera === true);
   } catch {
     return { status: "refused", reason: copy.type };
   }
@@ -607,6 +663,30 @@ export async function pickImage(
 ): Promise<ImagePickResult> {
   try {
     return await pickImageUnguarded(options);
+  } catch {
+    return { status: "refused", reason: PICK_FAILED };
+  }
+}
+
+/** What a shot came back with: {@link ImagePickResult}, or the camera off. */
+export type ImageTakeResult =
+  Exclude<ImagePickResult, { status: "refused" }> | CameraRefusal;
+
+/**
+ * Take one photo with the camera and gate it, uploading nothing: the camera's
+ * {@link pickImage}, for an album's Add photos (#6464). Re-encoded on the
+ * way, so the shot's metadata stays on the phone. Never throws.
+ */
+export async function takeImage(
+  options: ImagePickOptions,
+): Promise<ImageTakeResult> {
+  try {
+    const launched = await launchCamera();
+    if (launched.status !== "picked") return launched;
+    return await preparePickedAsset(launched.asset, {
+      ...options,
+      fromCamera: true,
+    });
   } catch {
     return { status: "refused", reason: PICK_FAILED };
   }
@@ -815,6 +895,8 @@ export interface PickedChatPhoto {
   height: number | null;
   /** The picker's asset, handed back to {@link uploadChatPhoto}. */
   asset: LibraryAsset;
+  /** Taken with the camera (#6464): re-encoded on upload, metadata dropped. */
+  fromCamera?: boolean;
 }
 
 export type ChatPhotoPickResult =
@@ -838,13 +920,39 @@ export async function pickChatPhotos(
     if (launched.status !== "picked") return launched;
     return {
       status: "picked",
-      photos: launched.assets.map((asset) => ({
-        previewUri: asset.uri,
-        width: asset.width > 0 ? asset.width : null,
-        height: asset.height > 0 ? asset.height : null,
-        asset,
-      })),
+      photos: launched.assets.map((asset) => chatPhotoOf(asset, false)),
     };
+  } catch {
+    return { status: "refused", reason: PICK_FAILED };
+  }
+}
+
+/** What a chat shot came back with: a pick of one, or the camera off. */
+export type ChatPhotoTakeResult =
+  Exclude<ChatPhotoPickResult, { status: "refused" }> | CameraRefusal;
+
+function chatPhotoOf(
+  asset: LibraryAsset,
+  fromCamera: boolean,
+): PickedChatPhoto {
+  return {
+    previewUri: asset.uri,
+    width: asset.width > 0 ? asset.width : null,
+    height: asset.height > 0 ? asset.height : null,
+    asset,
+    ...(fromCamera ? { fromCamera: true } : {}),
+  };
+}
+
+/**
+ * Take one photo with the camera for the composer's tray (#6464): the
+ * camera's {@link pickChatPhotos}. Uploads nothing; never throws.
+ */
+export async function takeChatPhoto(): Promise<ChatPhotoTakeResult> {
+  try {
+    const launched = await launchCamera();
+    if (launched.status !== "picked") return launched;
+    return { status: "picked", photos: [chatPhotoOf(launched.asset, true)] };
   } catch {
     return { status: "refused", reason: PICK_FAILED };
   }
@@ -865,6 +973,7 @@ export async function uploadChatPhoto(
     prepared = await preparePickedAsset(photo.asset, {
       kind: "document",
       copy: CHAT_COPY,
+      fromCamera: photo.fromCamera === true,
     });
   } catch {
     return { status: "refused", reason: PICK_FAILED };
