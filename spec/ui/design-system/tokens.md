@@ -89,5 +89,5 @@ Each was lifted onto a scale; anything within a pixel or two of a step took the 
 - **The onboarding house's art** (the rooms, windows, lamplight, the warm glows): about 200 one-off colours and gradients that belong to one illustration. Stage 4 builds it as art, with its own palette beside it.
 - **Pictures standing in for content** on the boards (photo and document placeholders, the page inside the file viewer): they are content, not chrome.
 - **The phone's bezel and the board frames** (`.fone`, `.bo`, `.bf`): the drawing's own furniture.
-- **Component-only sizes** (a menu's width, a dialog's width, the month grid's cell): added with the component that needs them, in #6445 and #6446.
+- **Component-only sizes** are added with the component that needs them. The web components (#6445) added a menu's, a popover's, a dialog's and a toast's widths, a text area's height, a picker's tallest list and the button around a status symbol, plus the states the boards don't draw: the main and danger buttons under the pointer and held down, and a filled button that can't be pressed yet, which is a solid grey and not an opacity so its focus ring stays whole. The phone's come with #6446.
 - **Border widths** stay Tailwind's and React Native's own (1, 2, 3): they have never been how a look drifts.

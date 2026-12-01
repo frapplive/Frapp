@@ -93,6 +93,11 @@ export const color = {
   /** The main button under the pointer, and held down. */
   mainButtonHover: "#e6e6e9",
   mainButtonPressed: "#d3d3d8",
+  /**
+   * A filled button that can't be pressed yet: the boards' 38% over a pane,
+   * written as a solid so the button's focus ring stays whole.
+   */
+  mainButtonOff: "#69686c",
   /** A danger button under the pointer and held down, and the words on it. */
   badHover: "#ff8a8a",
   badPressed: "#f47c7c",

@@ -126,7 +126,7 @@ export const PICKER_SEARCH_PAST = 8;
  * moment it opens. It runs before the popover looks for something to focus,
  * and the popover leaves focus where it finds it.
  */
-export function useFocusOnOpen<T extends HTMLElement>(enabled: boolean) {
+function useFocusOnOpen<T extends HTMLElement>(enabled: boolean) {
   const ref = useRef<T>(null);
   useEffect(() => {
     if (enabled) ref.current?.focus();

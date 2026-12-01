@@ -41,7 +41,7 @@ const SEGMENT_HELD_CLASSES = {
   warn: "fr:bg-warn-wash fr:text-warn",
 } as const;
 
-export type SegmentTone = keyof typeof SEGMENT_HELD_CLASSES;
+type SegmentTone = keyof typeof SEGMENT_HELD_CLASSES;
 export type SegmentSize = keyof typeof SEGMENT_SIZE_CLASSES;
 
 export type SegmentOption<T extends string> = {

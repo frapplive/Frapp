@@ -2,7 +2,6 @@
 
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "./cn";
-import { FOCUS_INSET_CLASS } from "./focus";
 
 /**
  * A group: rows on one raised, edged surface, ruled apart by a line. A list
@@ -123,6 +122,3 @@ export function Row({
     </div>
   );
 }
-
-/** For a row drawn by hand inside a Group: the same inset focus ring. */
-export const ROW_FOCUS_CLASS = FOCUS_INSET_CLASS;

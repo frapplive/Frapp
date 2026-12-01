@@ -37,6 +37,7 @@ import {
   EmptyLine,
   ErrorCard,
   Skeleton,
+  SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
@@ -566,6 +567,13 @@ function States() {
             <SkeletonRow width="long" />
             <SkeletonRow width="short" />
           </Group>
+        </Skeleton>
+      </Sample>
+      <Sample stack label="Skeleton: lines of text that are loading, by SkeletonLine">
+        <Skeleton label="Loading the description" className="fr:flex fr:flex-col fr:gap-2.5 fr:px-1">
+          <SkeletonLine width="full" />
+          <SkeletonLine width="long" />
+          <SkeletonLine width="short" size="meta" />
         </Skeleton>
       </Sample>
       <Sample stack label="Skeleton: compact rows with a thing's face">

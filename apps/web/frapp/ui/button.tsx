@@ -25,18 +25,41 @@ import { HoverWord } from "./hover-word";
  * nothing moves (principle 14).
  */
 const BUTTON_BASE_CLASS =
-  "fr:inline-flex fr:shrink-0 fr:cursor-pointer fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-full fr:border fr:text-label fr:font-bold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:opacity-disabled fr:aria-disabled:cursor-default fr:aria-disabled:opacity-disabled fr:aria-busy:cursor-default fr:aria-busy:opacity-disabled";
+  "fr:inline-flex fr:shrink-0 fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-full fr:border fr:text-label fr:font-bold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:opacity-disabled";
 
+/**
+ * A variant at rest and under the pointer. `cn` doesn't merge, so a button
+ * that is held back (greyed or pending) takes its own whole list below
+ * instead of these.
+ */
 const BUTTON_VARIANT_CLASSES = {
-  main: "fr:border-transparent fr:bg-main-button fr:text-on-main-button fr:enabled:hover:bg-main-button-hover fr:enabled:active:bg-main-button-pressed",
+  main: "fr:cursor-pointer fr:border-transparent fr:bg-main-button fr:text-on-main-button fr:enabled:hover:bg-main-button-hover fr:enabled:active:bg-main-button-pressed",
   quiet:
-    "fr:border-control-edge fr:bg-transparent fr:text-text fr:enabled:hover:bg-fill-hover fr:enabled:active:bg-fill-active fr:data-[state=open]:bg-fill-active",
+    "fr:cursor-pointer fr:border-control-edge fr:bg-transparent fr:text-text fr:enabled:hover:bg-fill-hover fr:enabled:active:bg-fill-active fr:data-[state=open]:bg-fill-active",
   danger:
-    "fr:border-transparent fr:bg-bad fr:text-on-bad fr:enabled:hover:bg-bad-hover fr:enabled:active:bg-bad-pressed",
+    "fr:cursor-pointer fr:border-transparent fr:bg-bad fr:text-on-bad fr:enabled:hover:bg-bad-hover fr:enabled:active:bg-bad-pressed",
   quietOn:
-    "fr:border-accent-border fr:bg-accent-subtle-bg fr:text-accent-text fr:enabled:hover:bg-accent-subtle-bg",
+    "fr:cursor-pointer fr:border-accent-border fr:bg-accent-subtle-bg fr:text-accent-text",
   quietDanger:
-    "fr:border-control-edge fr:bg-transparent fr:text-bad fr:enabled:hover:bg-fill-hover fr:enabled:active:bg-fill-active",
+    "fr:cursor-pointer fr:border-control-edge fr:bg-transparent fr:text-bad fr:enabled:hover:bg-fill-hover fr:enabled:active:bg-fill-active",
+} as const;
+
+/**
+ * A variant held back: greyed until its requirement is met, or dimmed while
+ * its work is in flight. Dimmed by colour, not by opacity, because the
+ * button stays focusable and an opacity would dim its focus ring with it.
+ */
+const BUTTON_FILLED_HELD_CLASS =
+  "fr:cursor-default fr:border-transparent fr:bg-main-button-off fr:text-on-main-button";
+const BUTTON_QUIET_HELD_CLASS =
+  "fr:cursor-default fr:border-line-strong fr:bg-transparent fr:text-text-off";
+
+const BUTTON_HELD_CLASSES = {
+  main: BUTTON_FILLED_HELD_CLASS,
+  danger: BUTTON_FILLED_HELD_CLASS,
+  quiet: BUTTON_QUIET_HELD_CLASS,
+  quietOn: BUTTON_QUIET_HELD_CLASS,
+  quietDanger: BUTTON_QUIET_HELD_CLASS,
 } as const;
 
 const BUTTON_SIZE_CLASSES = {
@@ -44,8 +67,8 @@ const BUTTON_SIZE_CLASSES = {
   small: "fr:h-control-small fr:px-3.5",
 } as const;
 
-export type ButtonVariant = keyof typeof BUTTON_VARIANT_CLASSES;
-export type ButtonSize = keyof typeof BUTTON_SIZE_CLASSES;
+type ButtonVariant = keyof typeof BUTTON_VARIANT_CLASSES;
+type ButtonSize = keyof typeof BUTTON_SIZE_CLASSES;
 
 export type ButtonProps = ComponentPropsWithRef<"button"> & {
   variant?: ButtonVariant;
@@ -79,7 +102,7 @@ export function Button({
         aria-busy={pending ? true : undefined}
         className={cn(
           BUTTON_BASE_CLASS,
-          BUTTON_VARIANT_CLASSES[variant],
+          held ? BUTTON_HELD_CLASSES[variant] : BUTTON_VARIANT_CLASSES[variant],
           BUTTON_SIZE_CLASSES[size],
           FOCUS_CLASS,
           className,

@@ -15,7 +15,7 @@ import { accent, color, faceTint, glass, wash } from "@repo/theme/tokens";
 type Paint = string | { paint: string; alpha: number };
 
 /** A text colour by the name its class carries (`fr:text-<name>`). */
-export type TextToken =
+type TextToken =
   | "text"
   | "text-muted"
   | "text-faint"
@@ -67,7 +67,7 @@ function over(top: Paint, under: Rgb): Rgb {
 }
 
 /** A stack composited to the one colour the eye gets. */
-export function flatten(stack: readonly Paint[]): Rgb {
+function flatten(stack: readonly Paint[]): Rgb {
   return stack.reduce<Rgb>((under, paint) => over(paint, under), WHITE);
 }
 

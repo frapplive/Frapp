@@ -78,6 +78,3 @@ export function Popover({
     </RadixPopover.Root>
   );
 }
-
-/** Closes the popover it is in: wrap the control that finishes the job. */
-export const PopoverClose = RadixPopover.Close;
