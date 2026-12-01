@@ -13,7 +13,7 @@ The legacy UI's components are in [`components.md`](components.md) and bind lega
 | | |
 | --- | --- |
 | The components | `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/` |
-| The words a component shows | `packages/validation/src/component-words.ts`, read by both apps as `@repo/validation` |
+| The words a component shows | `@repo/validation`, read by both apps, so a word is written once |
 | Every component in every state | The gallery, at `/x/gallery` on both apps, behind the preview switch ([`../cutover.md` § The preview switch](../cutover.md#the-preview-switch)) |
 | The values | [`tokens.md`](tokens.md) says where |
 
@@ -29,7 +29,7 @@ The legacy UI's components are in [`components.md`](components.md) and bind lega
    One name, and the same variants, states, words and order (P6).
    A phone form of a component (a sheet where web has a popover, a long press where web has a right click) is the same component, not a second design.
 4. **Words are named, not typed.**
-   A word a component shows itself comes from `component-words.ts`.
+   A word a component shows itself comes from the shared words in `@repo/validation`, never from a string typed in one app.
    Everything else is passed in by the screen, which gives a thing its own word where it has a better one (a status reads Here or Approved, not Done).
 5. **Solid floats, glass is chrome.**
    A menu, a popover, a picker, a dialog, a hover word and a toast are solid floating layers.
@@ -60,6 +60,7 @@ Its narrow width is the page beside chat.
 Chrome only: the sidebar, bars, headers, the phone's tab bar.
 Never under something that is read, and never inside content.
 Where nothing can blur, or the person asked their device for less transparency, it is near solid.
+On an iPhone that has the system's own glass, it is that glass.
 
 ### Wash
 
@@ -220,7 +221,55 @@ It is still, with no shimmer, and nothing jumps when the content lands.
 For something that has left the screen ("Deleted"), with at most one action, usually Undo.
 A change that can show where it happened shows there, not in a toast (P4.7).
 
+## On the phone
+
+The phone has every component above, under the same name.
+These are the ones only it has.
+
+### FrappUi
+
+The provider every new phone screen sits inside.
+It hands a screen the tokens and the chapter's colour by role, and knows whether the person asked their device for less transparency or less motion.
+A screen reads the chapter's colour from it, never from the chapter's record.
+
+### Screen
+
+The frame of one phone screen: its header, its content, and the bar at its foot.
+Content never sits under the notch, the home indicator or the tab bar (P7.2).
+
+### Header
+
+A phone screen's header, the phone's form of `PaneHeader`: a way back or a close, the title, the views, the actions.
+A tab's own screen opens on its large title.
+Every pushed screen draws its way back as well as swiping back (P7.1).
+
+### GlassTabBar
+
+The four tabs and the plus, on glass at the foot of the screen.
+The current tab takes the chapter's colour.
+It stays where it is from tab to tab (P4.4).
+
+### ActionBar
+
+The floating glass bar that carries a screen's commit: the one main action, named, with a short summary and its related options beside it.
+It is where a phone form commits, so no phone screen ends in a full-width button (principle 12).
+Its main action greys the way `Button` does until it can be done.
+
+### Sheet
+
+For one short pick or one action over what is under it, and for the plus (`QuickActions`).
+Several sections to fill in is a pushed screen, not a sheet.
+A tap outside, a drag down or Android's back closes it.
+
+### LongPress
+
+`LongPress` and `useMenu`: a long press, with a haptic, opens the same `Menu` the "..." button opens.
+The phone has no other menu, and never the system's action sheet.
+
+### Symbol
+
+The phone's line symbols, asked for by meaning (`back`, `close`, `done`, `waiting`), never by drawing, so one meaning is one symbol on every screen.
+
 ## Not built yet
 
 A switch, a checkbox and a radio are drawn on the boards and belong to the first screen family that needs one.
-The components only the phone has (its tab bar, its action bar, its sheet and its screen header) are added here with [#6446](https://github.com/frapplive/Frapp/issues/6446), under the names it gives them.
