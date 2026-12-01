@@ -1,5 +1,10 @@
 import { config as reactInternalConfig } from "@repo/eslint-config/react-internal";
-import { mobileUiSyntaxExcept, TEST_FILES } from "@repo/eslint-config/ui-rules";
+import {
+  mobileUiSyntaxExcept,
+  NEW_TREE_FILES,
+  newTreeMobileSyntax,
+  TEST_FILES,
+} from "@repo/eslint-config/ui-rules";
 
 /**
  * A dynamic `import()` of a non-Expo-Go native module (see the rule below).
@@ -141,6 +146,22 @@ export default [
             },
           ],
         },
+      ],
+    },
+  },
+  {
+    // The new tree (UI cutover, #6440) draws from its own tokens only: no
+    // raw colour, no bare number for a radius, a space or a type size. Its
+    // token sheet, frapp/theme.ts, is where those values are written. Restates
+    // the native-module guard, as below.
+    files: NEW_TREE_FILES,
+    ignores: ["frapp/theme.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...mobileUiSyntaxExcept([]),
+        ...newTreeMobileSyntax,
+        nativeModuleImport,
       ],
     },
   },

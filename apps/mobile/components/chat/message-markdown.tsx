@@ -59,8 +59,8 @@ import {
  * react-markdown with `remark-breaks`, behind the #2209 depth cap and the
  * element allowlist from `@repo/chat-core/markdown`. So a body gets the same
  * bold, italic, code and links on both clients, parsed by the same parser.
- * Mobile adds `remarkBareUrls`, because it has linked a bare URL since #2775
- * and web doesn't yet (#2862). `@Name` takes the in-body mention chip, from
+ * Both link a bare URL with `remarkBareUrls` (mobile since #2775, web since
+ * #2862). `@Name` takes the in-body mention chip, from
  * the same `remarkMentionChips` web runs (`components.md` § In-body mention
  * chip). A task's address becomes the task chip (`remarkTaskMentions`,
  * #6485; `task-mention-chip.tsx`).

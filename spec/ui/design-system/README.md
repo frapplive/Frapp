@@ -30,14 +30,14 @@ complete, so add the row in the same change that adds the file.
 
 | Doc | Owns |
 | --- | --- |
-| [`principles.md`](principles.md) | The eight UI principles every screen is checked against, as yes/no checks |
+| [`principles.md`](../../../.claude/skills/ui-development/principles.md) | Moved 2026-12-01 to the `ui-development` skill: Frapp's UI principles and the P1 to P8 yes/no checks every screen passes ([`principles.md`](principles.md) is a pointer) |
 | [`foundations.md`](foundations.md) | Neutral ladder, semantic colors, type scale, radius map, spacing grid |
 | [`components.md`](components.md) | Buttons, inputs, cards, badges, sheets, tabs, and their variants |
 | [`iconography.md`](iconography.md) | Duotone icon recipe, sizing, usage |
 | [`writing.md`](writing.md) | UX writing: microcopy, errors, empty states, tone |
 | [`accent-engine.md`](accent-engine.md) | Chapter accent pipeline: seed → Radix scale → roles, caching |
-| [`reference/signet-design-system.dc.html`](reference/signet-design-system.dc.html) | System panels: foundations, accent stress tests, components, states |
-| [`reference/canvas-screens.dc.html`](reference/canvas-screens.dc.html) | The 23 locked mobile screens |
+| `reference/signet-design-system.dc.html` (retired board, deleted 2026-12-01 by #6441) | System panels: foundations, accent stress tests, components, states |
+| `reference/canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441) | The 23 locked mobile screens |
 
 ---
 
@@ -94,7 +94,7 @@ Every async view MUST include all relevant states:
 4. Offline/degraded (if network-dependent) — see [`../resilience/`](../resilience/README.md)
 5. Success confirmation (for mutating actions)
 
-Skeleton, empty, and error render as one visual family — the states panel (4f) in [`reference/signet-design-system.dc.html`](reference/signet-design-system.dc.html) is the model. Web dashboards use the shared state modules in `apps/web/components/shared/async-states.tsx` and `nested-states.tsx` for empty, error and offline (a list that keeps its layout says it's empty in one line instead, `inline-note.tsx`, [`components.md`](components.md) §10 Empty), and draw loading from the page-shaped pieces in `apps/web/components/shared/page-skeletons.tsx` ([`components.md`](components.md) §10).
+Skeleton, empty, and error render as one visual family — the states panel (4f) in `reference/signet-design-system.dc.html` (retired board, deleted 2026-12-01 by #6441) is the model. Web dashboards use the shared state modules in `apps/web/components/shared/async-states.tsx` and `nested-states.tsx` for empty, error and offline (a list that keeps its layout says it's empty in one line instead, `inline-note.tsx`, [`components.md`](components.md) §10 Empty), and draw loading from the page-shaped pieces in `apps/web/components/shared/page-skeletons.tsx` ([`components.md`](components.md) §10).
 
 **A disabled query is not a loading state.** TanStack Query v5 keeps `isPending` true for a query whose `enabled` flag is false — nothing is in flight, and nothing will be (`fetchStatus: "idle"`). Gate spinners on `isLoading` (`isPending && isFetching`) or `fetchStatus === "paused"` (offline, no cached data). Treat `isPending && fetchStatus === "idle"` as the entitlement/empty branch (permission denied, no chapter selected), not as a spinner. Do not use `isPending && !isFetching` for that branch — paused queries share those flags and are not disabled. `/backwork` (no chapter) is the reference surface (`/polls`, gated on `polls:view_all`, was the other until #3871 retired it).
 
@@ -295,6 +295,6 @@ A UI change is not ready unless it passes:
 7. Responsive/adaptive behavior checks
 8. Copy clarity per [`writing.md`](writing.md) — no placeholder language
 9. De-Google guardrails respected per their Binds column (§2) — behavioral bans on every surface, visual bans on Signet surfaces
-10. Each changed screen passes the checks in [`principles.md`](principles.md), on web and mobile, at its real-scale volumes, or each failed check is filed and named in the PR
+10. Each changed screen passes the checks in [`principles.md`](../../../.claude/skills/ui-development/principles.md), on web and mobile, at its real-scale volumes, or each failed check is filed and named in the PR
 
 Icon standards: [`iconography.md`](iconography.md). Typography roles: [`foundations.md`](foundations.md). Logos, favicons, Open Graph, and asset sync: [`../assets.md`](../assets.md).

@@ -34,6 +34,11 @@ vi.mock("@/lib/auth-session", () => ({
 vi.mock("@/components/whats-new/whats-new-host", () => ({
   WhatsNewHost: "WhatsNewHost",
 }));
+// The new Frapp's launch redirect (#6443) reads the API; its own spec is the
+// switch's business, so the stack is drawn as it is for everyone else.
+vi.mock("@/components/new-frapp-row", () => ({
+  useNewFrappLaunch: () => {},
+}));
 vi.mock("@/lib/chapter-branding", () => ({
   useChapterBranding: () => ({ accent: "#F4CB63" }),
 }));

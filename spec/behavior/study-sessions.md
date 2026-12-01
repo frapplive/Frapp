@@ -34,7 +34,7 @@ The pause is **server-owned**: a client that only stops its local heartbeat is n
 While a study session is active, the app displays a dedicated study mode screen.
 
 **This list is intent; the locked Canvas artboard is the visual truth** (s10 in
-[`../ui/design-system/reference/canvas-screens.dc.html`](../ui/design-system/reference/canvas-screens.dc.html),
+`../ui/design-system/reference/canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441),
 and [`../ui/README.md`](../ui/README.md) for the precedence rule). Where the two
 disagreed, what shipped is recorded here so the next reader is not working from
 a screen that does not exist:

@@ -106,6 +106,7 @@ import {
 import { planSeriesStart, readTaskRule } from './task-series-schedule';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
 /** Task photos' private bucket (#4565). */
 const TASKS_BUCKET = 'tasks';
@@ -523,7 +524,7 @@ export class TaskService {
    * paths had a member folder are held paths, which `checkedPhotoPaths`
    * keeps without this check.
    */
-  private async assertPhotoPath(
+  private async claimPhotoPath(
     chapterId: string,
     userId: string,
     path: string,
@@ -545,6 +546,9 @@ export class TaskService {
         `${field} is already attached to a task; upload the photo again`,
       );
     }
+    // The member's own unattached upload, so it is theirs to rewrite: the
+    // photo is attached without the place it was taken (#6470).
+    await stripUploadedPhotoMetadata(this.storageProvider, TASKS_BUCKET, path);
   }
 
   /**
@@ -572,7 +576,7 @@ export class TaskService {
     await Promise.all(
       unique
         .filter((path) => !held.has(path))
-        .map((path) => this.assertPhotoPath(chapterId, userId, path, field)),
+        .map((path) => this.claimPhotoPath(chapterId, userId, path, field)),
     );
     return unique;
   }

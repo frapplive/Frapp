@@ -1,6 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import { ChatBackgroundService } from './chat-background.service';
 import type { ChatChannel } from '#domain/entities/chat.entity';
+import {
+  CLEAN_PHOTO,
+  downloadsGeotaggedPhoto,
+} from '#test/helpers/geotagged-photo.fixture';
 
 const CHAPTER = 'chapter-1';
 const FOLDER = `chapters/${CHAPTER}/chat-backgrounds`;
@@ -38,6 +42,8 @@ interface SetupOptions {
   stored?: string[];
   line?: { id: string; is_deleted: boolean } | null;
   channels?: ChatChannel[];
+  /** What the stored photo holds; nothing to read unless a test says so. */
+  downloadFile?: jest.Mock;
 }
 
 function setup({
@@ -45,6 +51,7 @@ function setup({
   stored = [PHOTO],
   line = { id: 'msg-1', is_deleted: false },
   channels = [channel()],
+  downloadFile = jest.fn(async () => null),
 }: SetupOptions = {}) {
   const channelRepo = {
     findById: jest.fn(
@@ -71,6 +78,8 @@ function setup({
     getSignedUploadUrl: jest.fn(async () => 'https://upload'),
     getSignedDownloadUrl: jest.fn(async () => 'https://signed'),
     listObjects: jest.fn(async () => stored.map((p) => ({ path: p }))),
+    downloadFile,
+    uploadFile: jest.fn(async () => undefined),
   };
   const access = {
     assertChannelAccess: jest.fn(async (id: string) =>
@@ -205,6 +214,28 @@ describe('ChatBackgroundService (#3973)', () => {
         background_photo_path: PHOTO,
         background_message_id: 'msg-new',
       });
+    });
+
+    it("strips the photo's location before the background is saved (#6470)", async () => {
+      const { service, channelRepo, storage } = setup({
+        downloadFile: downloadsGeotaggedPhoto(),
+      });
+      await service.setChannelBackground(
+        'ch-1',
+        CHAPTER,
+        'actor',
+        'photo',
+        PHOTO,
+      );
+      expect(storage.uploadFile).toHaveBeenCalledWith(
+        'branding',
+        PHOTO,
+        CLEAN_PHOTO,
+        'image/jpeg',
+      );
+      expect(storage.uploadFile.mock.invocationCallOrder[0]).toBeLessThan(
+        channelRepo.update.mock.invocationCallOrder[0],
+      );
     });
 
     it.each([

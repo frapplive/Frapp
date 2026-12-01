@@ -34,13 +34,44 @@ export interface NativeApp {
   scheme: string;
   /** The name on the phone's home screen, for an "Open in …" button. */
   name: string;
+  /**
+   * Where a phone installs this app, per platform, or null where no link is
+   * known yet. The one default for the web's Get the app buttons
+   * (`apps/web/lib/app-install.ts`) and the API's update screen
+   * (`client-policy.service.ts`); `MOBILE_UPDATE_URL_*` and
+   * `NEXT_PUBLIC_*_INSTALL_URL` only override it.
+   */
+  installUrls: Readonly<Record<NativePlatform, string | null>>;
 }
+
+/**
+ * The store listings. During the beta the iOS app is on TestFlight and the
+ * Android app on Play's internal track, so these open for testers only until
+ * each store lists the app publicly.
+ */
+export const STORE_LISTING_URLS: Readonly<Record<NativePlatform, string>> = {
+  ios: `https://apps.apple.com/app/id${APP_STORE_APP_ID}`,
+  android: `https://play.google.com/store/apps/details?id=${NATIVE_APP_ID}`,
+};
+
+/**
+ * Frapp Staging's TestFlight public link: App Store Connect → Frapp Staging →
+ * TestFlight → the external group "Tau Nu Fiji" → Public Link (made
+ * 2026-11-19). Anyone can open it without being added by Apple ID. It is
+ * public, and it lives here rather than in each environment's settings so
+ * the staging API's update screen and the staging web's Get the app button
+ * can't fall back to the store app's listing (#6487: until 2026-12-01 they
+ * did, because the setting was never filled).
+ */
+export const STAGING_TESTFLIGHT_URL =
+  "https://testflight.apple.com/join/9GW4bxcS";
 
 /** The store app, which runs against production. */
 export const PRODUCTION_NATIVE_APP: NativeApp = Object.freeze({
   id: NATIVE_APP_ID,
   scheme: NATIVE_APP_SCHEME,
   name: "Frapp",
+  installUrls: STORE_LISTING_URLS,
 });
 
 /**
@@ -52,6 +83,9 @@ export const STAGING_NATIVE_APP: NativeApp = Object.freeze({
   id: "live.frapp.mobile.staging",
   scheme: "frapp-staging",
   name: "Frapp Staging",
+  // Play's tester link for the staging package isn't recorded anywhere yet
+  // (#6487), so Android has none rather than a guessed one.
+  installUrls: Object.freeze({ ios: STAGING_TESTFLIGHT_URL, android: null }),
 });
 
 /**
@@ -74,16 +108,6 @@ export function nativeAppForOrigin(
     ? PRODUCTION_NATIVE_APP
     : STAGING_NATIVE_APP;
 }
-
-/**
- * The store listings. During the beta the iOS app is on TestFlight and the
- * Android app on Play's internal track, so these open for testers only until
- * each store lists the app publicly.
- */
-export const STORE_LISTING_URLS: Readonly<Record<NativePlatform, string>> = {
-  ios: `https://apps.apple.com/app/id${APP_STORE_APP_ID}`,
-  android: `https://play.google.com/store/apps/details?id=${NATIVE_APP_ID}`,
-};
 
 /**
  * The paths on the dashboard origin the app claims as universal links (iOS)
@@ -110,7 +134,10 @@ export const APP_LINK_PATHS = ["/join", "/check-in"] as const;
  * agree on which links are the app's own. An origin that doesn't parse
  * matches nothing.
  */
-export function isOnOneOfOrigins(url: URL, origins: readonly string[]): boolean {
+export function isOnOneOfOrigins(
+  url: URL,
+  origins: readonly string[],
+): boolean {
   return origins.some((origin) => {
     try {
       return new URL(origin).origin === url.origin;

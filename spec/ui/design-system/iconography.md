@@ -7,8 +7,8 @@
 ## 1. Canonical Style — Signet Duotone
 
 All Signet-reskinned surfaces draw icons with the duotone recipe locked in the
-[design-system reference](reference/signet-design-system.dc.html) and rendered
-throughout the [Canvas screens](reference/canvas-screens.dc.html). On web the
+design-system reference (retired board, deleted 2026-12-01 by #6441) and rendered
+throughout the Canvas screens (retired board, deleted 2026-12-01 by #6441). On web the
 recipe is one module — [`apps/web/components/ui/duotone.tsx`](../../../apps/web/components/ui/duotone.tsx)
 — which every stroke-recipe glyph composes, so a surface cannot drift off it
 while looking like it complies. On mobile it is
@@ -622,7 +622,7 @@ draw their path data from `MARK_GLYPH_PATHS` (`@repo/theme/nav-glyphs`), which
 mobile's s12 draws too (`apps/mobile/components/documents/document-glyphs.tsx`,
 in the More family's strokes, solid while on since #4289), so the two apps keep one pin and one star.
 
-[`canvas-screens.dc.html`](reference/canvas-screens.dc.html) marks every
+`canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441) marks every
 document row on **s12** (the Documents screen) and **s21** (the upload sheet)
 with a file glyph, which `/documents` did not (the rows carried no glyph at
 all), so the leading marker was added with the pack change rather than left

@@ -6,6 +6,10 @@ import type {
   IStorageProvider,
   StorageObject,
 } from '#domain/adapters/storage.interface';
+import {
+  CLEAN_PHOTO,
+  downloadsGeotaggedPhoto,
+} from '#test/helpers/geotagged-photo.fixture';
 import type { MeetingService } from './meeting.service';
 import {
   ABANDONED_MINUTES_UPLOAD_MS,
@@ -129,6 +133,9 @@ function setup(opts: {
     listFolders: jest.fn(() => Promise.resolve(Object.keys(objects))),
     deleteFile: jest.fn(() => Promise.resolve()),
     deleteFiles: jest.fn(() => Promise.resolve()),
+    // A photo path reads back geotagged, for the #6470 strip.
+    downloadFile: downloadsGeotaggedPhoto(),
+    uploadFile: jest.fn(() => Promise.resolve()),
   } as unknown as jest.Mocked<IStorageProvider>;
   const service = new MeetingMinutesFileService(
     meetings as unknown as MeetingService,
@@ -277,6 +284,28 @@ describe('MeetingMinutesFileService', () => {
       );
       expect(state.file?.file_name).toBe('Minutes Nov 30.pdf');
       expect(deletedPaths()).toEqual([OLD_PATH]);
+    });
+
+    it('strips a photographed page’s location before the file is saved (#6470)', async () => {
+      const photo = `${PREFIX}/${UPLOAD}/minutes.jpg`;
+      const { service, files, storage } = setup({
+        editors: ['secretary'],
+        objects: { [UPLOAD]: [{ path: photo, createdAt: JUST_NOW() }] },
+      });
+      await service.uploaded(CHAPTER, MEETING, 'secretary', photo, {
+        filename: 'minutes.jpg',
+        content_type: 'image/jpeg',
+        size_bytes: 1000,
+      });
+      expect(storage.uploadFile).toHaveBeenCalledWith(
+        'documents',
+        photo,
+        CLEAN_PHOTO,
+        'image/jpeg',
+      );
+      expect(storage.uploadFile.mock.invocationCallOrder[0]).toBeLessThan(
+        files.replace.mock.invocationCallOrder[0],
+      );
     });
 
     it('clears an upload nobody confirmed once it is long abandoned', async () => {

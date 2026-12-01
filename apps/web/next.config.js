@@ -6,6 +6,7 @@ import {
 } from "@repo/observability/next/sentry-build-config.js";
 import { assertProductionWebPublicEnv } from "./lib/assert-production-public-env.js";
 import { contentSecurityPolicyHeaders } from "./lib/content-security-policy.js";
+import { newFrappRedirects, newFrappRewrites } from "./frapp/preview.js";
 
 // Vercel Production (`VERCEL_ENV=production`) inlines NEXT_PUBLIC_* into the
 // dashboard. Unset/staging/localhost would ship FrappProvider's
@@ -35,6 +36,15 @@ const nextConfig = {
   // `Content-Security-Policy` limits what the app may frame (#6410).
   async headers() {
     return [...searchIndexingHeaders(), ...contentSecurityPolicyHeaders()];
+  },
+  // The new Frapp preview (#6443, `frapp/preview.js`): with the account's
+  // `frapp_new` cookie on, the URLs the new app has are served from its `/x`
+  // pages; without it, `/x` goes back to the real URL.
+  async rewrites() {
+    return { beforeFiles: newFrappRewrites(), afterFiles: [], fallback: [] };
+  },
+  async redirects() {
+    return newFrappRedirects();
   },
   experimental: {
     // Next 16 defaults this to true and then looks for `typescript/bin/tsc`.

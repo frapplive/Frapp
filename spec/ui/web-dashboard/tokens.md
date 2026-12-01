@@ -179,7 +179,7 @@ here.
 
 The values in §1 came from the bullet in #2143, not from a committed reference, and the repo's rule
 ([`../README.md`](../README.md)) is that committed HTML beats written docs. The framework board is
-now committed at [`reference/web-framework.dc.html`](reference/web-framework.dc.html). Its token
+now committed at `reference/web-framework.dc.html` (retired board, deleted 2026-12-01 by #6441). Its token
 sheet is option `3a`.
 
 **It states the same four hexes and the same seed.** Nothing in §1's ladder lands again.

@@ -34,6 +34,10 @@ import {
   PresenceGlyph,
 } from "@/components/members/presence-dot";
 import { CustomStatusDialog } from "@/components/layout/custom-status-dialog";
+import {
+  NewFrappCookieSync,
+  NewFrappRow,
+} from "@/components/layout/new-frapp-row";
 import { SETTINGS_TITLE } from "@/components/layout/page-title";
 import { START_COUNCIL_ENTRY } from "@/components/councils/council-copy";
 import { START_COUNCIL_PATH } from "@/lib/auth/join-visit";
@@ -395,6 +399,8 @@ export function AccountMenu({
           </>
         ) : null}
         <DropdownMenuSeparator />
+        {/* Drawn only for an account on the preview allowlist (#6443). */}
+        <NewFrappRow onDone={onNavigate} />
         <DropdownMenuItem asChild>
           <Link href="/whats-new" onClick={onNavigate}>
             <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -422,6 +428,7 @@ export function AccountMenu({
         </DropdownMenuItem>
       </DropdownMenuContent>
       {confirmDropDialog}
+      <NewFrappCookieSync />
       {editingLine ? (
         <CustomStatusDialog
           current={own?.line ?? null}

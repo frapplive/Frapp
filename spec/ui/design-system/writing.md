@@ -42,7 +42,7 @@ Three things already pointed the same way:
 
 **What this rule does NOT already describe, stated so nobody reads it as settled everywhere.**
 The Title Case controls this document knew of on the web dashboard are gone (corrected 2026-11-13: `Open Documents`, in the top bar's Ask pill, went with the pill in #4702, and `/events`' `New Event` became `New event` in November 2026;
-nobody has swept for others), but [`../web-dashboard/reference/web-framework.dc.html`](../web-dashboard/reference/web-framework.dc.html), which outranks written docs on the web surface ([`../web-dashboard/README.md` § Sources and precedence](../web-dashboard/README.md#sources-and-precedence)), draws Title Case on some of its controls.
+nobody has swept for others), but `../web-dashboard/reference/web-framework.dc.html` (retired board, deleted 2026-12-01 by #6441), which outranks written docs on the web surface ([`../web-dashboard/README.md` § Sources and precedence](../web-dashboard/README.md#sources-and-precedence)), draws Title Case on some of its controls.
 That is real drift against this rule rather than an exception to it, it is tracked as [#2386](https://github.com/pdcarlson/Frapp/issues/2386), and that issue carries the question the drift actually turns on: whether a board outranks this document on a control's *words* as well as on its looks.
 Do not "fix" it by re-widening this rule.
 
