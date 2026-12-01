@@ -887,7 +887,7 @@ describe('PhotoAlbumService (#6263)', () => {
       // literal; a change to the constant has to move them too.
       // 20261201060320 redefines both, so each file holds the pair.
       for (const file of [
-        '20261201042353_channel_photo_albums.sql',
+        '20261201175116_channel_photo_albums.sql',
         '20261201060320_private_channel_photo_albums.sql',
       ]) {
         const sql = readFileSync(
