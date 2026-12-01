@@ -16,6 +16,10 @@ import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import type { IStorageProvider } from '#domain/adapters/storage.interface';
 import { ProfilePhotoUrlService } from './profile-photo-url.service';
 import { userFixture } from '#test/helpers/entity-fixtures';
+import {
+  CLEAN_PHOTO,
+  downloadsGeotaggedPhoto,
+} from '#test/helpers/geotagged-photo.fixture';
 
 jest.mock('@sentry/nestjs', () => ({
   ...jest.requireActual<typeof import('@sentry/nestjs')>('@sentry/nestjs'),
@@ -614,6 +618,24 @@ describe('UserService', () => {
         `${FOLDER}/old.jpg`,
       ]);
       expect(result.avatar_url).toBe(`signed:${NEW_PATH}`);
+    });
+
+    it("strips the photo's location before the profile points at it (#6470)", async () => {
+      mockRepo.findById.mockResolvedValue(userWith(null));
+      mockStorageProvider.listObjects.mockResolvedValue(stored([NEW_PATH, 0]));
+      mockStorageProvider.downloadFile = downloadsGeotaggedPhoto();
+
+      await service.confirmAvatarUpload('ch-1', 'user-1', NEW_PATH);
+
+      expect(mockStorageProvider.uploadFile).toHaveBeenCalledWith(
+        'profiles',
+        NEW_PATH,
+        CLEAN_PHOTO,
+        'image/jpeg',
+      );
+      expect(
+        mockStorageProvider.uploadFile.mock.invocationCallOrder[0],
+      ).toBeLessThan(mockRepo.update.mock.invocationCallOrder[0]);
     });
 
     it("leaves another device's recent, unconfirmed upload alone", async () => {

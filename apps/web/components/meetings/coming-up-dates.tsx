@@ -22,7 +22,7 @@ import {
   comingUpMenu,
   comingUpReminderFor,
   comingUpReminderTime,
-  suggestTaskOwner,
+  suggestDateOwner,
   type ComingUpMenuAction,
   type MeetingDateItem,
 } from "@repo/validation";
@@ -137,7 +137,7 @@ export function ComingUpDates({
   }
 
   const guessedOwner = taskFor
-    ? suggestTaskOwner(taskFor.text, roster.data ?? [])
+    ? suggestDateOwner(taskFor.text, roster.data ?? [])
     : null;
 
   return (
