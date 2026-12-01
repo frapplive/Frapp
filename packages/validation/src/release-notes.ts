@@ -149,10 +149,12 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Events wear their type's color on Activity and the Calendar, and officers can pick each type's color.",
       "Chat moderators can mute a member in one channel or in every channel until they unmute them.",
       "Filter alumni by graduation year, city or company from one Filter menu, picking from what alumni have shared.",
+      "Ask Frapp for a task with no deadline and it makes one with no due date.",
     ],
     web: [
       "Hover a chat message's time to see its full date and time.",
       "Menus on a narrow screen now open their choices inside the menu, not off the screen's edge.",
+      "A bar at the top of the web app offers the Frapp desktop app for Windows and Mac.",
     ],
     phone: [
       "The event editor's Save and Discard now sit below the status bar, where you can tap them.",
