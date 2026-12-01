@@ -193,8 +193,8 @@ export interface ChatComposerProps {
    */
   onCamera?: () => void;
   /**
-   * Holds the camera greyed, still visible: offline, or the tray full. The
-   * hint line says why, as it does for the + sheet's Photo.
+   * Holds the camera greyed, still visible: offline (the connection pill
+   * says why) or the tray full (ten photos in view say it themselves).
    */
   cameraDisabled?: boolean;
   /** A staged reply or an edit in progress; `null` for an ordinary send. */
