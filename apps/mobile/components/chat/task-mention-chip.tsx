@@ -70,16 +70,18 @@ export function TaskMentionChip({
               : styles.title
         }
       >
-        {shown.title}
+        {/* "a task" and the other muted labels never split across lines. */}
+        {shown.muted ? shown.title.replace(/ /g, "\u00a0") : shown.title}
       </Text>
       {shown.facts.map((fact) => (
         <Text
           key={fact.text}
           style={fact.overdue ? styles.overdue : styles.fact}
         >
-          {/* Non-breaking, so a line never starts on "·" and a fact
-              ("Reminded 2 times") never splits. */}
-          {`\u00a0·\u00a0${fact.text.replace(/ /g, "\u00a0")}`}
+          {/* A non-breaking space before "·", so a line never starts on it,
+              and a plain one after, so the run can still break between
+              facts; each fact's own spaces hold it together. */}
+          {`\u00a0· ${fact.text.replace(/ /g, "\u00a0")}`}
         </Text>
       ))}
     </Text>

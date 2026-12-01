@@ -172,16 +172,6 @@ export function TaskMentionChip({
     >
       <TaskStateMark done={done} />
       {title}
-      {reminded ? (
-        // The count is what a reminder is about, so it never truncates: the
-        // other facts give way first (#6485 captures at 576 and 375).
-        <span
-          className="shrink-0 whitespace-nowrap text-caption text-muted-foreground"
-          aria-hidden="true"
-        >
-          {reminded}
-        </span>
-      ) : null}
       {facts.length > 0 ? (
         // The facts give way before the title does (rulebook § 2: a row's
         // title never gives way to its facts).
@@ -197,6 +187,18 @@ export function TaskMentionChip({
               </span>
             </span>
           ))}
+        </span>
+      ) : null}
+      {reminded ? (
+        // Last, as on the phone, and never truncated: the count is what a
+        // reminder is about, so the other facts give way first (#6485
+        // captures at 576 and 375).
+        <span
+          className="shrink-0 whitespace-nowrap text-caption text-muted-foreground"
+          aria-hidden="true"
+        >
+          {facts.length > 0 ? "· " : null}
+          {reminded}
         </span>
       ) : null}
     </Link>

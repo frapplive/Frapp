@@ -662,14 +662,22 @@ describe("MessageMarkdown: task mentions (#6485)", () => {
       reminder_count: null,
     });
     const tree = render(`see ${TOKEN}`);
-    expect(drawnText(chip(tree)!).trim()).toBe("a task");
+    expect(
+      drawnText(chip(tree)!)
+        .replace(/\u00a0/g, " ")
+        .trim(),
+    ).toBe("a task");
     expect(drawnText(texts(tree)[0]!)).not.toContain("Book the venue");
     expect(chip(tree)!.props.onPress).toBeUndefined();
   });
 
   it("says Removed task once it is gone, and Task while the read is out", () => {
     taskReads.byId.set(TASK, { ...ok, state: "removed", title: null });
-    expect(drawnText(chip(render(TOKEN))!).trim()).toBe("Removed task");
+    expect(
+      drawnText(chip(render(TOKEN))!)
+        .replace(/\u00a0/g, " ")
+        .trim(),
+    ).toBe("Removed task");
     taskReads.byId.delete(TASK);
     expect(drawnText(chip(render(TOKEN))!).trim()).toBe("Task");
   });
