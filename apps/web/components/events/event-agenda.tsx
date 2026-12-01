@@ -1,6 +1,14 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   CirclePause,
   GripVertical,
@@ -385,20 +393,7 @@ function AgendaPart({
   onChange: (update: (current: EventAgendaItem[]) => EventAgendaItem[]) => void;
 }) {
   const [said, setSaid] = useState("");
-  // The row whose grip takes focus back once a keyboard move or a nesting
-  // has redrawn the list: by id, since a group moves past several rows.
-  // The moved row's grip takes focus back once the list has redrawn: by
-  // id, since a group moves past several rows. Item ids are unique on the
-  // page, so the grip is found without holding a ref.
-  function refocus(id: string) {
-    requestAnimationFrame(() => {
-      for (const grip of document.querySelectorAll<HTMLElement>(
-        "[data-agenda-grip]",
-      )) {
-        if (grip.dataset.agendaGrip === id) grip.focus();
-      }
-    });
-  }
+  const refocus = useRefocusGrip();
   const sortable = useSortableList({
     count: rows.length,
     disabled: locked || !reshape,
@@ -602,6 +597,31 @@ function AgendaPart({
       ) : null}
     </>
   );
+}
+
+/**
+ * Gives a moved row's grip focus back once the list has redrawn: by id, since
+ * a group moves past several rows. Item ids are unique on the page, so the
+ * grip is found without holding a ref to it. One frame at a time, cancelled
+ * on unmount, so a move made just before the section closes can't pull focus
+ * onto whatever the page draws next.
+ */
+function useRefocusGrip(): (id: string) => void {
+  const frame = useRef(0);
+  useEffect(() => {
+    const pending = frame;
+    return () => cancelAnimationFrame(pending.current);
+  }, []);
+  return useCallback((id: string) => {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      for (const grip of document.querySelectorAll<HTMLElement>(
+        "[data-agenda-grip]",
+      )) {
+        if (grip.dataset.agendaGrip === id) grip.focus();
+      }
+    });
+  }, []);
 }
 
 /**

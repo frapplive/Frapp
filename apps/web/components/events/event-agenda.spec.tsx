@@ -196,6 +196,24 @@ describe("EventAgendaSection", () => {
     ).toHaveFocus();
   });
 
+  it("drops a pending refocus when the section closes", async () => {
+    const first = render(
+      <EventAgendaSection agenda={agenda} canEdit onChange={vi.fn()} />,
+    );
+    // Synchronous, so the move's frame is still waiting at the unmount.
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: "Reorder Treasurer report" }),
+      { key: "ArrowDown" },
+    );
+    first.unmount();
+    // The same agenda drawn again, before the closed one's frame has run.
+    render(<EventAgendaSection agenda={agenda} canEdit onChange={vi.fn()} />);
+    const other = screen.getByRole("button", { name: "Reorder Rush recap" });
+    other.focus();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(other).toHaveFocus();
+  });
+
   it("moves a row dragged by its grip past its neighbour's middle", () => {
     // Each row 40px tall, stacked from the top: the second's middle is 60.
     const rect = vi
