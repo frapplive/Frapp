@@ -113,7 +113,7 @@ describe('EventService — agenda and attachments', () => {
         recurrence_rule: 'WEEKLY',
         agenda: [{ id: 'a1', text: 'Opening', done: false }],
         attachments: [
-          { id: 'x1', kind: 'link', url: 'https://a.example', title: 'A' },
+          { id: 'x1', kind: 'link', url: 'https://a.example.com', title: 'A' },
         ],
       });
       const rows = occurrenceRows(mockEventRepo);
@@ -361,7 +361,7 @@ describe('EventService — agenda and attachments', () => {
       await service.update('evt-1', 'ch-1', {
         attachments: [
           held,
-          { id: 'x2', kind: 'link', url: 'https://a.example', title: 'A' },
+          { id: 'x2', kind: 'link', url: 'https://a.example.com', title: 'A' },
         ],
       });
       expect(mockDocumentRepo.findByIds).not.toHaveBeenCalled();
@@ -369,7 +369,7 @@ describe('EventService — agenda and attachments', () => {
         attachments: [
           // The name an older save stored gives way to the kind's word.
           { ...held, title: 'Document' },
-          { id: 'x2', kind: 'link', url: 'https://a.example', title: 'A' },
+          { id: 'x2', kind: 'link', url: 'https://a.example.com', title: 'A' },
         ],
       });
     });
@@ -388,13 +388,13 @@ describe('EventService — agenda and attachments', () => {
       await service.update('evt-1', 'ch-1', {
         attachments: [
           held,
-          { id: 'x2', kind: 'link', url: 'https://a.example', title: 'A' },
+          { id: 'x2', kind: 'link', url: 'https://a.example.com', title: 'A' },
         ],
       });
       expect(mockEventRepo.update).toHaveBeenCalledWith('evt-1', 'ch-1', {
         attachments: [
           held,
-          { id: 'x2', kind: 'link', url: 'https://a.example', title: 'A' },
+          { id: 'x2', kind: 'link', url: 'https://a.example.com', title: 'A' },
         ],
       });
     });
@@ -431,7 +431,7 @@ describe('EventService — agenda and attachments', () => {
       const link = {
         id: 'x2',
         kind: 'link' as const,
-        url: 'https://a.example',
+        url: 'https://a.example.com',
         title: 'A',
       };
       mockEventRepo.findById.mockResolvedValue({
@@ -547,7 +547,7 @@ describe('EventService — agenda and attachments', () => {
           {
             name: 'Renamed',
             attachments: [
-              { id: 'x1', kind: 'link', url: 'https://a.example', title: 'A' },
+              { id: 'x1', kind: 'link', url: 'https://a.example.com', title: 'A' },
             ],
           },
           'series',
@@ -559,7 +559,7 @@ describe('EventService — agenda and attachments', () => {
           'ch-1',
           {
             attachments: [
-              { id: 'x1', kind: 'link', url: 'https://a.example', title: 'A' },
+              { id: 'x1', kind: 'link', url: 'https://a.example.com', title: 'A' },
             ],
           },
         );

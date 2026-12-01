@@ -2416,7 +2416,7 @@ describe('TaskService', () => {
       await service.update('task-1', 'ch-1', 'admin-1', {
         attachments: [
           held,
-          { id: 'b', kind: 'link', url: 'https://a.example', title: 'A' },
+          { id: 'b', kind: 'link', url: 'https://a.example.com', title: 'A' },
         ],
       });
       expect(mockTaskRepo.updateUnconfirmed).toHaveBeenCalledWith(
@@ -2425,7 +2425,7 @@ describe('TaskService', () => {
         {
           attachments: [
             held,
-            { id: 'b', kind: 'link', url: 'https://a.example', title: 'A' },
+            { id: 'b', kind: 'link', url: 'https://a.example.com', title: 'A' },
           ],
         },
       );
@@ -2436,7 +2436,7 @@ describe('TaskService', () => {
       const held = {
         id: 'a',
         kind: 'link' as const,
-        url: 'https://a.example',
+        url: 'https://a.example.com',
         title: 'A',
       };
       mockTaskRepo.findById.mockResolvedValue({
