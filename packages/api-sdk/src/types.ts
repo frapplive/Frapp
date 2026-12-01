@@ -9770,6 +9770,10 @@ export interface components {
             read_receipts: boolean;
             /** @description Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped. */
             autoplay_gifs: boolean;
+            /** @description The member has run the Windows desktop app signed in. `false` until the app says so. The web "Get the desktop app" bar offers Open in place of Download when it is set. */
+            desktop_app_windows: boolean;
+            /** @description The member has run the Mac desktop app signed in. `false` until the app says so. */
+            desktop_app_mac: boolean;
         };
         UpdateUserSettingsDto: {
             /** @description Quiet hours start (HH:mm format, e.g. 22:00). Pass null or an empty string to clear. */
@@ -9804,6 +9808,10 @@ export interface components {
             read_receipts?: boolean;
             /** @description Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is. */
             autoplay_gifs?: boolean;
+            /** @description The member uses the Windows desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is. */
+            desktop_app_windows?: boolean;
+            /** @description The member uses the Mac desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is. */
+            desktop_app_mac?: boolean;
         };
         EventAttendancePicksDto: {
             /** @description Role ids and `tier:<role tier id>` entries that must attend. */

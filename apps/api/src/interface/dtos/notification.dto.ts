@@ -414,6 +414,24 @@ export class UpdateUserSettingsDto {
   @IsOptional()
   @IsStrictBoolean()
   autoplay_gifs?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'The member uses the Windows desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is.',
+    type: Boolean,
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  desktop_app_windows?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'The member uses the Mac desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is.',
+    type: Boolean,
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  desktop_app_mac?: boolean;
 }
 
 /**
@@ -500,4 +518,18 @@ export class UserSettingsDto implements UserSettingsValues {
     type: Boolean,
   })
   autoplay_gifs: boolean;
+
+  @ApiProperty({
+    description:
+      'The member has run the Windows desktop app signed in. `false` until the app says so. The web "Get the desktop app" bar offers Open in place of Download when it is set.',
+    type: Boolean,
+  })
+  desktop_app_windows: boolean;
+
+  @ApiProperty({
+    description:
+      'The member has run the Mac desktop app signed in. `false` until the app says so.',
+    type: Boolean,
+  })
+  desktop_app_mac: boolean;
 }

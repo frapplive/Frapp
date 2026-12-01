@@ -16,6 +16,7 @@ const bridge: FrappDesktopBridge = {
   version: versionArg ? versionArg.slice(VERSION_ARG.length) : "",
   platform: process.platform as FrappDesktopBridge["platform"],
   setBadgeCount: (count) => ipcRenderer.send("frapp-desktop:set-badge-count", count),
+  setUnreadMessages: (unread) => ipcRenderer.send("frapp-desktop:set-unread-messages", unread),
   openExternal: (url) => ipcRenderer.invoke("frapp-desktop:open-external", url),
   showWindow: () => ipcRenderer.send("frapp-desktop:show-window"),
 };

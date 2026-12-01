@@ -1,7 +1,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { IPC, parseBadgeCount, parseExternalUrl } from "./bridge";
+import { IPC, parseBadgeCount, parseExternalUrl, parseUnreadMessages } from "./bridge";
+
+describe("parseUnreadMessages", () => {
+  it("takes a boolean and nothing else", () => {
+    expect(parseUnreadMessages(true)).toBe(true);
+    expect(parseUnreadMessages(false)).toBe(false);
+    for (const value of [1, "true", null, undefined, {}]) expect(parseUnreadMessages(value)).toBeNull();
+  });
+});
 
 describe("parseBadgeCount", () => {
   it("accepts whole counts from zero, capped where the dock stops", () => {
