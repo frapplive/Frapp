@@ -123,6 +123,18 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-01",
+    title: "New in this update",
+    changes: [
+      "Minutes action items now carry their context, and suggested tasks show it on the card and keep it in the description. A suggested task no longer goes to someone it is only sent to or about.",
+      "Photos you share in chat, albums, tasks and documents no longer include where they were taken.",
+      "TikTok links copied from the app now play right in chat, like full TikTok links.",
+    ],
+    web: [
+      "Links pasted into a chat message are now clickable on the web and in the desktop app.",
+    ],
+  },
+  {
     date: "2026-11-30",
     title: "New in this update",
     changes: [

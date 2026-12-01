@@ -56,6 +56,25 @@ export function desktopDownloadUrl(platform: DesktopPlatform): string {
   return `${normalizeApiBaseUrl(api)}/v1/desktop/downloads/${platform}`;
 }
 
+/**
+ * The account setting that says the member uses the desktop app on a kind of
+ * computer (`GET /v1/settings`). A web page can't tell whether an app is
+ * installed, so the app sets it itself (`use-desktop-runtime.ts`).
+ */
+export const DESKTOP_APP_SETTING = {
+  windows: "desktop_app_windows",
+  mac: "desktop_app_mac",
+} as const satisfies Record<DesktopPlatform, string>;
+
+/** The setting the running desktop app owns, or null on Linux and in a browser. */
+export function desktopAppSettingForShell(
+  platform: string | undefined,
+): (typeof DESKTOP_APP_SETTING)[DesktopPlatform] | null {
+  if (platform === "win32") return DESKTOP_APP_SETTING.windows;
+  if (platform === "darwin") return DESKTOP_APP_SETTING.mac;
+  return null;
+}
+
 export const GET_THE_DESKTOP_APP_DISMISSED_STORAGE_KEY =
   "frapp.web.get-the-desktop-app-dismissed";
 

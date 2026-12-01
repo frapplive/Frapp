@@ -198,6 +198,19 @@ export class MeetingTabledItemDto {
   @Min(1)
   @Max(MEETING_TABLED_MAX_TIMES)
   times: number;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 100,
+    description:
+      'The agenda item marked Tabled during the meeting that this row is (#6478). The agenda’s mark keeps the row on the list: a save that leaves it out gets it back, and it comes off once the item is un-marked. Absent on a row the minute-taker or the draft added.',
+  })
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  agenda_item_id?: string | null;
 }
 
 /** Every section of the minutes, as a read returns them. */

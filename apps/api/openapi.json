@@ -31550,6 +31550,14 @@
           "autoplay_gifs": {
             "type": "boolean",
             "description": "Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped."
+          },
+          "desktop_app_windows": {
+            "type": "boolean",
+            "description": "The member has run the Windows desktop app signed in. `false` until the app says so. The web \"Get the desktop app\" bar offers Open in place of Download when it is set."
+          },
+          "desktop_app_mac": {
+            "type": "boolean",
+            "description": "The member has run the Mac desktop app signed in. `false` until the app says so."
           }
         },
         "required": [
@@ -31562,7 +31570,9 @@
           "custom_status",
           "custom_status_expires_at",
           "read_receipts",
-          "autoplay_gifs"
+          "autoplay_gifs",
+          "desktop_app_windows",
+          "desktop_app_mac"
         ]
       },
       "UpdateUserSettingsDto": {
@@ -31629,6 +31639,14 @@
           "autoplay_gifs": {
             "type": "boolean",
             "description": "Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is."
+          },
+          "desktop_app_windows": {
+            "type": "boolean",
+            "description": "The member uses the Windows desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is."
+          },
+          "desktop_app_mac": {
+            "type": "boolean",
+            "description": "The member uses the Mac desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is."
           }
         }
       },
@@ -31711,6 +31729,22 @@
                 "$ref": "#/components/schemas/EventAgendaTabledFromDto"
               }
             ]
+          },
+          "indented": {
+            "type": "boolean",
+            "description": "A sub-item of the top-level item above it, one level deep (#6478). The first item of the agenda or of New business is never one. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id."
+          },
+          "tabled": {
+            "type": "boolean",
+            "description": "Marked tabled during the meeting, in place of being checked off (#6478). The meeting’s minutes list it under Tabled. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id."
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "agenda",
+              "new_business"
+            ],
+            "description": "The part of the agenda the item is in (#6478): its own items (absent, or `agenda`) or New business, which stays open once the meeting starts. Stored with New business last. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id."
           }
         },
         "required": [
@@ -32752,7 +32786,7 @@
             "maxLength": 20000
           },
           "agenda": {
-            "description": "This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. Once the meeting has started only check-offs (`done`) change: adding, removing, moving or rewording an item is a 409 `event.agenda_locked`.",
+            "description": "This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. Once the meeting has started only check-offs (`done`) and tabling (`tabled`) change on the agenda's own items: adding, removing, moving, rewording or re-nesting one is a 409 `event.agenda_locked`. New business stays open (#6478).",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/EventAgendaItemDto"
@@ -32768,6 +32802,10 @@
           "attachments_all_kinds": {
             "type": "boolean",
             "description": "Set with `attachments` by a build that sends every Frapp link kind, so the list replaces what is stored. Without it, the stored minutes, event and message links are kept, since phone builds from before Frapp links drop the kinds they cannot read."
+          },
+          "agenda_outline": {
+            "type": "boolean",
+            "description": "Set with `agenda` by a build that sends each item's outline (`indented`, `tabled`, `section`, #6478), so the sent values replace what is stored. Without it, each item keeps the stored outline of the item with its id, since phone builds from before the outline drop those fields."
           },
           "check_in_zone": {
             "description": "Optional check-in geofence: polygon vertices a member must stand inside to check in. At least 3 points; the closing edge is implicit. Omit for an event with no geofence. Send an empty array to clear an existing zone.",
@@ -36324,6 +36362,12 @@
             "minimum": 1,
             "maximum": 99,
             "description": "How many meetings have tabled it, this one included."
+          },
+          "agenda_item_id": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "The agenda item marked Tabled during the meeting that this row is (#6478). The agenda’s mark keeps the row on the list: a save that leaves it out gets it back, and it comes off once the item is un-marked. Absent on a row the minute-taker or the draft added."
           }
         },
         "required": [
