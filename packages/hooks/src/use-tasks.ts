@@ -349,6 +349,10 @@ export function invalidateTask(
 ): void {
   queryClient.invalidateQueries({ queryKey: taskKeys.detail(chapterId, id) });
   queryClient.invalidateQueries({ queryKey: taskKeys.lists(chapterId) });
+  // A chat chip that mentions it (#6485, `taskMentionKeys`).
+  queryClient.invalidateQueries({
+    queryKey: ["tasks", chapterId, "mention", id],
+  });
   // Activity lists the same tasks from its own read (To do, Running), and on
   // web the task panel and New task sit on Activity itself since #5948.
   queryClient.invalidateQueries({
