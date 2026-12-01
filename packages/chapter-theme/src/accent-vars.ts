@@ -40,34 +40,68 @@ export interface ChapterPalette {
 }
 
 /**
- * The seven solid roles a surface paints with. The alpha family is not among
- * them, so a palette needs only these to be painted.
+ * The seven solid roles a surface paints with, as the new UI's tokens name
+ * them. The alpha family is not among them, so a palette needs only these to
+ * be painted. Values are the stored strings, unchanged.
  */
-export const CHAPTER_ACCENT_ROLES = [
-  "--accent-primary",
-  "--accent-hover",
-  "--accent-ring",
-  "--accent-subtle-bg",
-  "--accent-border",
-  "--accent-text",
-  "--accent-on-primary",
-] as const;
+export interface ChapterAccentRoles {
+  primary: string;
+  hover: string;
+  ring: string;
+  subtleBg: string;
+  border: string;
+  text: string;
+  /** Text and icons on `primary`, and on `hover`. */
+  onPrimary: string;
+}
 
-/** The part of a {@link ChapterPalette} a surface paints with. */
-export type ChapterAccentRoles = Pick<
-  ChapterPalette,
-  (typeof CHAPTER_ACCENT_ROLES)[number]
+/** The custom properties the new UI's stylesheet reads the chapter accent from. */
+export type ChapterAccentVars = Record<
+  | "--accent-primary"
+  | "--accent-hover"
+  | "--accent-ring"
+  | "--accent-subtle-bg"
+  | "--accent-border"
+  | "--accent-text"
+  | "--accent-on-primary",
+  string
 >;
 
-function hasChapterAccentRoles(palette: object): palette is ChapterAccentRoles {
-  return CHAPTER_ACCENT_ROLES.every(
-    (key) => typeof Reflect.get(palette, key) === "string",
-  );
+/**
+ * The seven roles of `palette` under one key set, or `null` unless every one
+ * of them is there as a string.
+ */
+function rolesUnder(
+  palette: object,
+  prefix: "--accent-" | "--signet-accent-",
+): ChapterAccentRoles | null {
+  const read = (role: string): unknown =>
+    Reflect.get(palette, `${prefix}${role}`);
+  const primary = read("primary");
+  const hover = read("hover");
+  const ring = read("ring");
+  const subtleBg = read("subtle-bg");
+  const border = read("border");
+  const text = read("text");
+  const onPrimary = read("on-primary");
+  if (
+    typeof primary !== "string" ||
+    typeof hover !== "string" ||
+    typeof ring !== "string" ||
+    typeof subtleBg !== "string" ||
+    typeof border !== "string" ||
+    typeof text !== "string" ||
+    typeof onPrimary !== "string"
+  ) {
+    return null;
+  }
+  return { primary, hover, ring, subtleBg, border, text, onPrimary };
 }
 
 /**
  * The seven solid roles of a stored palette, or `null` when it does not carry
- * a whole set.
+ * a whole set. The phone paints from the roles; web hands them to
+ * {@link chapterAccentVars}.
  *
  * `chapters.theme_palette` is a `jsonb` blob, and the contract types it
  * `{ [key: string]: unknown }`, so a client has to check it before painting
@@ -77,56 +111,38 @@ function hasChapterAccentRoles(palette: object): palette is ChapterAccentRoles {
  * Reads the `--accent-*` keys when all seven are there. Otherwise it reads the
  * legacy keys (see the bridge below), which is all a row holds until the
  * version-5 sweep reaches it, and all an API that predates version 5 sends.
- * The two sets are never mixed: a row is read from one or the other.
+ * The two sets are never mixed: a row is read from one or the other. The
+ * fallback is deleted with the bridge.
  */
 export function readChapterAccent(
   palette: object | null | undefined,
 ): ChapterAccentRoles | null {
   if (!palette) return null;
-  if (hasChapterAccentRoles(palette)) {
-    return {
-      "--accent-primary": palette["--accent-primary"],
-      "--accent-hover": palette["--accent-hover"],
-      "--accent-ring": palette["--accent-ring"],
-      "--accent-subtle-bg": palette["--accent-subtle-bg"],
-      "--accent-border": palette["--accent-border"],
-      "--accent-text": palette["--accent-text"],
-      "--accent-on-primary": palette["--accent-on-primary"],
-    };
-  }
-  if (hasLegacyPaletteRoles(palette)) {
-    return {
-      "--accent-primary": palette["--signet-accent-primary"],
-      "--accent-hover": palette["--signet-accent-hover"],
-      "--accent-ring": palette["--signet-accent-ring"],
-      "--accent-subtle-bg": palette["--signet-accent-subtle-bg"],
-      "--accent-border": palette["--signet-accent-border"],
-      "--accent-text": palette["--signet-accent-text"],
-      "--accent-on-primary": palette["--signet-accent-on-primary"],
-    };
-  }
-  return null;
+  return (
+    rolesUnder(palette, "--accent-") ?? rolesUnder(palette, "--signet-accent-")
+  );
 }
 
 /**
- * The CSS custom properties a stylesheet reads the chapter accent from, for
- * the roles {@link readChapterAccent} returned.
+ * The CSS custom properties the new UI's stylesheet
+ * (`packages/theme/src/frapp.css`) reads the chapter accent from, for the
+ * roles {@link readChapterAccent} returned.
  *
- * The property names equal the role names today. It exists so a surface makes
- * one call and the names it writes onto `:root` have one owner: a stylesheet
- * that renames a property changes this map, not every caller.
+ * It exists so a surface makes one call and the names it writes onto `:root`
+ * have one owner: a stylesheet that renames a property changes this map, not
+ * every caller.
  */
 export function chapterAccentVars(
   roles: ChapterAccentRoles,
-): Record<string, string> {
+): ChapterAccentVars {
   return {
-    "--accent-primary": roles["--accent-primary"],
-    "--accent-hover": roles["--accent-hover"],
-    "--accent-ring": roles["--accent-ring"],
-    "--accent-subtle-bg": roles["--accent-subtle-bg"],
-    "--accent-border": roles["--accent-border"],
-    "--accent-text": roles["--accent-text"],
-    "--accent-on-primary": roles["--accent-on-primary"],
+    "--accent-primary": roles.primary,
+    "--accent-hover": roles.hover,
+    "--accent-ring": roles.ring,
+    "--accent-subtle-bg": roles.subtleBg,
+    "--accent-border": roles.border,
+    "--accent-text": roles.text,
+    "--accent-on-primary": roles.onPrimary,
   };
 }
 

@@ -20,11 +20,7 @@ import {
   withLegacyPaletteKeys,
   type ChapterPalette,
 } from "./engine.js";
-import {
-  CHAPTER_ACCENT_ROLES,
-  hasLegacyPaletteRoles,
-  LEGACY_PALETTE_ROLES,
-} from "./accent-vars.js";
+import { hasLegacyPaletteRoles, LEGACY_PALETTE_ROLES } from "./accent-vars.js";
 import { generateRadixColors } from "./vendor/generate-radix-colors.js";
 
 /**
@@ -765,15 +761,33 @@ describe("CHAPTER_PALETTE_ENGINE_VERSION", () => {
  */
 describe("readChapterAccent", () => {
   const { palette } = deriveChapterPalette("#8B0000");
-  const roles = Object.fromEntries(
-    CHAPTER_ACCENT_ROLES.map((key) => [key, palette[key]]),
-  );
+  /** Each role beside the engine key that holds it. */
+  const KEY_OF_ROLE = {
+    primary: "--accent-primary",
+    hover: "--accent-hover",
+    ring: "--accent-ring",
+    subtleBg: "--accent-subtle-bg",
+    border: "--accent-border",
+    text: "--accent-text",
+    onPrimary: "--accent-on-primary",
+  } as const;
+  const roles = {
+    primary: palette["--accent-primary"],
+    hover: palette["--accent-hover"],
+    ring: palette["--accent-ring"],
+    subtleBg: palette["--accent-subtle-bg"],
+    border: palette["--accent-border"],
+    text: palette["--accent-text"],
+    onPrimary: palette["--accent-on-primary"],
+  };
   const stored = withLegacyPaletteKeys(palette);
   /** A row no version-5 writer has reached: the legacy keys alone. */
   const legacyOnly = legacyHalf(palette);
 
   it("reads the seven solid roles off the palette the engine returns", () => {
     expect(readChapterAccent(palette)).toEqual(roles);
+    // Seven different values, so a role wired to the wrong key cannot pass.
+    expect(new Set(Object.values(roles)).size).toBe(7);
   });
 
   it("reads the same roles off a stored row, which holds both key sets", () => {
@@ -784,17 +798,27 @@ describe("readChapterAccent", () => {
     expect(readChapterAccent(legacyOnly)).toEqual(roles);
   });
 
-  it("returns only the seven roles, under the new names", () => {
-    for (const row of [stored, legacyOnly]) {
-      expect(Object.keys(readChapterAccent(row)!).sort()).toEqual(
-        [...CHAPTER_ACCENT_ROLES].sort(),
-      );
-    }
+  it("returns the values as stored", () => {
+    // No normalising: what the row holds is what paints.
+    const lowerCase = Object.fromEntries(
+      Object.entries(legacyOnly).map(([key, value]) => [
+        key,
+        value.toLowerCase(),
+      ]),
+    );
+    expect(readChapterAccent(lowerCase)).toEqual(
+      Object.fromEntries(
+        Object.entries(roles).map(([role, value]) => [
+          role,
+          value.toLowerCase(),
+        ]),
+      ),
+    );
   });
 
   it("prefers the new keys when a row holds both", () => {
     const disagreeing = { ...stored, "--signet-accent-primary": "#000000" };
-    expect(readChapterAccent(disagreeing)!["--accent-primary"]).toBe(
+    expect(readChapterAccent(disagreeing)!.primary).toBe(
       palette["--accent-primary"],
     );
   });
@@ -805,19 +829,19 @@ describe("readChapterAccent", () => {
     expect(readChapterAccent({})).toBeNull();
   });
 
-  it.each(CHAPTER_ACCENT_ROLES)(
+  it.each(Object.values(KEY_OF_ROLE))(
     "reads one key set or the other, never a mix: missing %s",
-    (role) => {
+    (key) => {
       // Without one new key the row is read from its legacy half, whole.
       const partial: Record<string, unknown> = { ...stored };
-      delete partial[role];
+      delete partial[key];
       partial["--signet-accent-primary"] = "#123456";
       expect(readChapterAccent(partial)).toEqual({
         ...roles,
-        "--accent-primary": "#123456",
+        primary: "#123456",
       });
       // And with neither set whole, nothing is read.
-      delete partial[role.replace("--", "--signet-")];
+      delete partial[key.replace("--", "--signet-")];
       expect(readChapterAccent(partial)).toBeNull();
     },
   );
@@ -831,25 +855,25 @@ describe("readChapterAccent", () => {
 });
 
 describe("chapterAccentVars", () => {
+  const { palette } = deriveChapterPalette("#8B0000");
+
   it("writes each role under the property the new stylesheet reads", () => {
-    const roles = readChapterAccent(deriveChapterPalette("#8B0000").palette)!;
-    expect(chapterAccentVars(roles)).toEqual({
-      "--accent-primary": roles["--accent-primary"],
-      "--accent-hover": roles["--accent-hover"],
-      "--accent-ring": roles["--accent-ring"],
-      "--accent-subtle-bg": roles["--accent-subtle-bg"],
-      "--accent-border": roles["--accent-border"],
-      "--accent-text": roles["--accent-text"],
-      "--accent-on-primary": roles["--accent-on-primary"],
+    // Exactly the seven custom properties `packages/theme/src/frapp.css`
+    // reads the chapter accent from, and each holds its own role.
+    expect(chapterAccentVars(readChapterAccent(palette)!)).toEqual({
+      "--accent-primary": palette["--accent-primary"],
+      "--accent-hover": palette["--accent-hover"],
+      "--accent-ring": palette["--accent-ring"],
+      "--accent-subtle-bg": palette["--accent-subtle-bg"],
+      "--accent-border": palette["--accent-border"],
+      "--accent-text": palette["--accent-text"],
+      "--accent-on-primary": palette["--accent-on-primary"],
     });
   });
 
-  it("drops anything else it is handed", () => {
-    const stored = withLegacyPaletteKeys(
-      deriveChapterPalette("#8B0000").palette,
-    );
-    expect(Object.keys(chapterAccentVars(stored)).sort()).toEqual(
-      [...CHAPTER_ACCENT_ROLES].sort(),
+  it("writes the same properties for a row read from its legacy keys", () => {
+    expect(chapterAccentVars(readChapterAccent(legacyHalf(palette))!)).toEqual(
+      chapterAccentVars(readChapterAccent(palette)!),
     );
   });
 });

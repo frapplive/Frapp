@@ -34,6 +34,7 @@ import Color from "colorjs.io";
 
 import type {
   ChapterAccentRoles,
+  ChapterAccentVars,
   ChapterPalette,
   LegacyPaletteKeys,
 } from "./accent-vars.js";
@@ -41,7 +42,12 @@ import { generateRadixColors } from "./vendor/generate-radix-colors.js";
 
 // Re-exported from the leaf that owns them so consumers need not know where
 // they sit.
-export type { ChapterAccentRoles, ChapterPalette, LegacyPaletteKeys };
+export type {
+  ChapterAccentRoles,
+  ChapterAccentVars,
+  ChapterPalette,
+  LegacyPaletteKeys,
+};
 
 /**
  * The legacy UI's neutral ladder (foundations.md §2), darkest to lightest:

@@ -29,6 +29,7 @@ export {
   LEGACY_FILL_SURFACES,
   NEW_SURFACES,
   type ChapterAccentRoles,
+  type ChapterAccentVars,
   type ChapterPalette,
   type DeriveChapterPaletteResult,
   type PaletteContrastCheck,
