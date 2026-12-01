@@ -35,6 +35,7 @@ import {
   useSheetBackgroundStyle,
   useSheetClose,
   useGuardedSheetRef,
+  useSheetTopInset,
 } from "@/components/sheet-scaffold";
 import { FilterChips } from "@/components/filter-chips";
 import { MoreOptionsRow } from "@/components/more-options-row";
@@ -131,6 +132,7 @@ export const NewFindTimeSheet = forwardRef<
   const brand = useChapterBranding();
   const styles = createStyles(tokens, brand);
   const backgroundStyle = useSheetBackgroundStyle();
+  const sheetTopInset = useSheetTopInset();
   const closeSheet = useSheetClose(ref);
   // Its host dismisses it on a blur or a channel switch, up or not (#5059).
   const { modalRef, onAnimate, markClosed, dismiss, visit, isSameVisit } =
@@ -248,6 +250,7 @@ export const NewFindTimeSheet = forwardRef<
       stackBehavior={SHEET_STACK_BEHAVIOR}
       enableDynamicSizing
       keyboardBehavior="interactive"
+      topInset={sheetTopInset}
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}
       backdropComponent={SheetScrim}
