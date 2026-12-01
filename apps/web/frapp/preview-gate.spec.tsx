@@ -65,13 +65,27 @@ describe("PreviewGate", () => {
   it.each([
     ["an account not on the allowlist", { isSuccess: true, isError: false, data: { allowed: false, on: false } }],
     ["a switch turned off elsewhere", { isSuccess: true, isError: false, data: { allowed: true, on: false } }],
-    ["a read that failed", { isSuccess: false, isError: true }],
+    ["a first read that failed", { isSuccess: false, isError: true }],
+    [
+      "a re-read that failed after the account answered off",
+      { isSuccess: false, isError: true, data: { allowed: true, on: false } },
+    ],
   ])("sends %s to today's app at the same address, cookie cleared", (_, state) => {
     read.value = state;
     draw();
     expect(screen.queryByText("new app")).toBeNull();
     expect(replace).toHaveBeenCalledWith("/messages?channel=c-1");
     expect(document.cookie).not.toContain(`${NEW_FRAPP_COOKIE}=1`);
+  });
+
+  // A failed write reads the switch again; with the API unreachable that
+  // read fails too, and the query is in error with its last answer kept.
+  it("keeps a tester in the new app when a re-read fails and the last answer said on", () => {
+    read.value = { isSuccess: false, isError: true, data: { allowed: true, on: true } };
+    draw();
+    expect(screen.getByText("new app")).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+    expect(document.cookie).toContain(`${NEW_FRAPP_COOKIE}=1`);
   });
 
   // A cookie the gate can't clear still steers the reload back to the new

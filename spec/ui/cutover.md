@@ -47,8 +47,9 @@ the same as a read.
   opens over today's tabs, so back from the new Messages lands on them.
 - **The API is the truth.** Web keeps a `frapp_new` cookie only so the server can pick the tree before
   the page loads; the new tree's gate draws nothing until the API says the switch is on, and if it is
-  off, the account isn't allowed or the read fails, clears the cookie and reloads the same address in
-  today's app. It reloads once a tab at most, and only when it can see the cookie is gone; a cookie
+  off, the account isn't allowed or the first read fails, clears the cookie and reloads the same
+  address in today's app. Once the account has answered, a later read that fails changes nothing: the
+  last answer decides, so an unreachable API doesn't throw a switched-on tester out. It reloads once a tab at most, and only when it can see the cookie is gone; a cookie
   it can't clear (set by hand with another path or domain) is left by an address no rewrite takes,
   the same address with `frapp_new=0` in its query. That key keeps any address on today's app,
   whatever the cookie says (`CURRENT_APP_PARAM` in `apps/web/frapp/preview.js`). A switch write that

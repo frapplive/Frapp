@@ -16,7 +16,7 @@ const RELOADED_KEY = "frapp_new_reloaded";
 /**
  * The cookie only steers routing; the account's switch is the truth (#6443).
  * When the account turns out not to back the cookie (not allowlisted, switched
- * off on another device, signed out, or the read fails), the cookie is
+ * off on another device, signed out, or the first read fails), the cookie is
  * cleared and the page reloads at the same address, query included, which
  * then serves the current app.
  *
@@ -31,11 +31,20 @@ export function PreviewGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const preview = useNewFrappPreview();
   // Fails closed: nothing of the new app draws until the account is known to
-  // back the cookie, and a read that fails (after the client's own retries)
-  // sends the browser to the current app, as a switch that is off does. A
-  // cookie left from another account on this browser never shows it.
-  const backed = preview.isSuccess && preview.data.on;
-  const refused = (preview.isSuccess && !preview.data.on) || preview.isError;
+  // back the cookie, and a first read that fails (after the client's own
+  // retries) sends the browser to the current app, as a switch that is off
+  // does. A cookie left from another account on this browser never shows it.
+  //
+  // Once the account has answered, its answer decides, not the state of the
+  // latest read. A failed write reads the switch again
+  // (`useSetNewFrappPreview`), and when that read fails too (the API is
+  // down, or the connection is up but going nowhere) the query is in error
+  // with the last answer still held. Taking that for a refusal would throw
+  // a tester out of the new app with their switch still on, and the next
+  // page load would pull them back in.
+  const known = preview.data;
+  const backed = known?.on === true;
+  const refused = known ? !known.on : preview.isError;
   // Strict mode runs an effect twice; the second run must not read the first
   // run's mark as a reload that failed.
   const leaving = useRef(false);
