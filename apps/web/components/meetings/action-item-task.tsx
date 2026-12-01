@@ -42,6 +42,7 @@ import {
   SuggestionTaskForm,
   acceptBlocked,
   editsFor,
+  guessedFrom,
   isWaitingTask,
   rowValues,
   suggestionGuess,
@@ -279,7 +280,11 @@ function ActionItemTaskRow({
 
   const values = rowValues(waiting, edits, guess ?? undefined);
   const acceptWith = async (task: TaskSuggestionEdits | undefined) => {
-    await accept.mutateAsync({ id: waiting.id, task });
+    await accept.mutateAsync({
+      id: waiting.id,
+      task,
+      guessed: guessedFrom(guess),
+    });
   };
   /** Already a task: the suggestion is that task, and its item follows it. */
   async function link(existing: ExistingTask) {

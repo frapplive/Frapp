@@ -37,6 +37,11 @@ export interface FieldChange {
   proposed?: ChangeValue;
   saved?: ChangeValue;
   delta_minutes?: number;
+  /**
+   * The proposal compared was Frapp's guess on the card (a person or a day
+   * the source left out), not the stored suggestion (2026-12-01).
+   */
+  guessed?: boolean;
 }
 
 export interface SuggestionChanges {
@@ -175,12 +180,14 @@ function compareOne(
  * names. A field empty on both sides is left out, and so is one `saved`
  * has no key for (it couldn't be read back). `saved` null means
  * nothing was saved (dismissed, expired): only the proposal's words are
- * kept and no field is compared.
+ * kept and no field is compared. A field named in `guessed` is marked so:
+ * its proposal was Frapp's guess on the card.
  */
 export function compareSuggestion(
   spec: ChangeFieldSpec,
   proposed: ChangeView,
   saved: ChangeView | null,
+  guessed: ReadonlySet<string> = new Set(),
 ): SuggestionChanges {
   const fields: Record<string, FieldChange> = {};
   const changed: string[] = [];
@@ -196,7 +203,7 @@ export function compareSuggestion(
     if (!saved || !(name in saved)) continue;
     const change = compareOne(type, proposed[name], saved[name]);
     if (!change) continue;
-    fields[name] = change;
+    fields[name] = guessed.has(name) ? { ...change, guessed: true } : change;
     if (change.verdict !== 'kept') changed.push(name);
   }
   return { fields, changed, words };
@@ -246,6 +253,7 @@ export function changeFieldsAreCodes(fields: unknown): boolean {
     return Object.entries(record).every(
       ([key, value]) =>
         key === 'verdict' ||
+        (key === 'guessed' && typeof value === 'boolean') ||
         (['proposed', 'saved', 'delta_minutes'].includes(key) &&
           valueOk(value)),
     );

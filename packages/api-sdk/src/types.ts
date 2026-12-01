@@ -12902,6 +12902,15 @@ export interface components {
             /** @description More waiting suggestions exist than one list returns. */
             has_more: boolean;
         };
+        AiSuggestionGuessDto: {
+            /**
+             * Format: uuid
+             * @description The member the card suggested where the suggestion named nobody.
+             */
+            assignee_id?: string;
+            /** @description The due day (YYYY-MM-DD) the card suggested where the suggestion named none. */
+            due_date?: string;
+        };
         TaskSuggestionEditsDto: {
             title?: string;
             description?: string | null;
@@ -12979,6 +12988,8 @@ export interface components {
             point_value?: number;
         };
         AcceptAiSuggestionDto: {
+            /** @description What the card guessed where the suggestion said nothing, for the change log only (2026-12-01). */
+            guessed?: components["schemas"]["AiSuggestionGuessDto"];
             /** @description Changes to a suggested task, for edit-then-accept. */
             task?: components["schemas"]["TaskSuggestionEditsDto"];
             /** @description Changes to a proposed points change, for edit-then-accept. */
@@ -13012,10 +13023,10 @@ export interface components {
         };
         DismissAiSuggestionDto: {
             /**
-             * @description `already_doing`: the chapter is already doing what was suggested. Left out for a plain dismissal.
+             * @description Why, when the member said: `already_doing` (the chapter already does what was suggested), `not_a_task`, `already_done`, `wrong_details` (wrong person, day or words) or `other`. Kept as a code in the change log (2026-12-01). Left out for a plain dismissal.
              * @enum {string}
              */
-            reason?: "already_doing";
+            reason?: "already_doing" | "not_a_task" | "already_done" | "wrong_details" | "other";
         };
         NextAgendaMeetingDto: {
             /** Format: uuid */
@@ -13038,6 +13049,8 @@ export interface components {
             text: string;
         };
         AiSuggestionDecideItemDto: {
+            /** @description What the card guessed where the suggestion said nothing, for the change log only (2026-12-01). */
+            guessed?: components["schemas"]["AiSuggestionGuessDto"];
             /** @description Changes to a suggested task, for edit-then-accept. */
             task?: components["schemas"]["TaskSuggestionEditsDto"];
             /** @description Changes to a proposed points change, for edit-then-accept. */
@@ -13050,6 +13063,11 @@ export interface components {
             id: string;
             /** @enum {string} */
             action: "accept" | "dismiss";
+            /**
+             * @description With `dismiss`: why, as `POST …/dismiss` takes it.
+             * @enum {string}
+             */
+            reason?: "already_doing" | "not_a_task" | "already_done" | "wrong_details" | "other";
         };
         DecideAiSuggestionsDto: {
             items: components["schemas"]["AiSuggestionDecideItemDto"][];

@@ -1274,6 +1274,8 @@ Frapp does not keep the text of prompts or answers, with five exceptions.
 - **What people change in a suggestion is kept, so Frapp learns what it got wrong** (Paul, 2026-11-22: "we defo need to log what humans change when Frapp AI makes suggestions. that's how we learn what is good and not good").
   When a member confirms, edits or dismisses a suggestion (an Ask card for an event, a task or points, a task suggested from minutes, or a "this time last year" event), sends it to the next meeting's agenda (kept as dismissed), or it expires untouched, Frapp keeps one record of it: how it was decided, whether through the card or the full form its Edit opened, and field by field whether what was saved kept, changed, added or removed what was proposed.
   Who is invited (the roles, and whether anyone outside them is), who a task is for, times, days and points are kept as ids and numbers, with the shift in minutes; a text field is kept only as kept, changed, added or removed.
+  Where a suggested task left who or when out and the card showed Frapp's guess, the guess is compared as the proposal and marked as a guess, so an officer who picks someone else shows as a change (2026-12-01).
+  A dismissal keeps why, as a code (not a task, already done, wrong details, something else, already doing it, or sent to the agenda), when the member said (2026-12-01).
   A "this time last year" event is always made in its own form from last year's, so its record holds the decision alone.
   An event made in the form is read back as it was saved, so a change made there (who is invited, above all) is in the record.
   A card Ask made names the Ask turn that made it, so the record can be read beside that turn's trace.

@@ -26,7 +26,10 @@ import {
 import { aiStoredTextKeyRing } from '../../config/ai-stored-text-config';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { AiConsentService } from './ai/ai-consent.service';
-import type { AiSuggestionKindHandler } from './ai-suggestion-kinds';
+import type {
+  AiSuggestionGuess,
+  AiSuggestionKindHandler,
+} from './ai-suggestion-kinds';
 
 /** How long a change log row is kept (Paul's pick, 2026-11-22). */
 export const AI_SUGGESTION_CHANGE_KEEP_DAYS = 90;
@@ -64,6 +67,13 @@ export interface AiSuggestionDecided {
   /** The accepted payload, edits applied. Absent on a dismissal. */
   accepted?: AiSuggestionPayload;
   resultId?: string;
+  /**
+   * What the card guessed where the suggestion said nothing, on an accept:
+   * compared as the proposal, and marked `guessed` (2026-12-01).
+   */
+  guess?: AiSuggestionGuess;
+  /** Why it was dismissed, as a code, when the member said. */
+  reason?: string;
 }
 
 /**
@@ -125,10 +135,14 @@ export class AiSuggestionChangeLogService {
     const log = input.handler?.changeLog;
     if (!log) return { fields: {}, changed: [], words: emptyWords() };
     try {
-      const proposed = log.view(input.row.payload);
+      const proposal = log.view(input.row.payload);
       if (input.decision !== 'accepted' || !input.accepted) {
-        return compareSuggestion(log.fields, proposed, null);
+        return compareSuggestion(log.fields, proposal, null);
       }
+      const guessed =
+        input.guess && log.withGuess
+          ? log.withGuess(proposal, input.guess)
+          : { view: proposal, guessed: [] };
       const read =
         log.readSaved && input.resultId
           ? await log.readSaved({
@@ -139,8 +153,9 @@ export class AiSuggestionChangeLogService {
           : null;
       return compareSuggestion(
         log.fields,
-        proposed,
+        guessed.view,
         read ?? log.view(input.accepted),
+        new Set(guessed.guessed),
       );
     } catch (error) {
       this.report('ai-suggestion-change-compare', input.row, error);
@@ -183,6 +198,10 @@ export class AiSuggestionChangeLogService {
               : null,
           fields,
           words_sealed: words,
+          reason:
+            input.decision === 'dismissed' && reasonIsACode(input.reason)
+              ? input.reason
+              : null,
         }),
       ]);
     } catch (error) {
@@ -209,6 +228,7 @@ export class AiSuggestionChangeLogService {
             via: null,
             fields: {},
             words_sealed: null,
+            reason: null,
           }),
         ),
       );
@@ -241,6 +261,7 @@ export class AiSuggestionChangeLogService {
       | 'via'
       | 'fields'
       | 'words_sealed'
+      | 'reason'
     >,
   ): NewAiSuggestionChange {
     return {
@@ -335,6 +356,11 @@ export class AiSuggestionChangeLogService {
  */
 function drewOnChat(row: AiSuggestion): boolean {
   return row.drew_on_chat === true || row.source_type === 'channel';
+}
+
+/** A dismissal reason the table takes: a short snake_case code. */
+function reasonIsACode(reason: string | undefined): reason is string {
+  return reason !== undefined && /^[a-z][a-z0-9_]{0,31}$/.test(reason);
 }
 
 function emptyWords(): SuggestionChanges['words'] {

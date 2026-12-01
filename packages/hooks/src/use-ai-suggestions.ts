@@ -30,7 +30,13 @@ export type TaskSuggestionEdits =
 /** An officer's changes to a proposed points change, sent with Confirm. */
 export type PointsSuggestionEdits =
   components["schemas"]["PointsSuggestionEditsDto"];
-/** Why a suggestion is dismissed, when the member says: `already_doing`. */
+/**
+ * What a card filled in where the suggestion said nothing (Frapp's guess at
+ * who and when), sent with Accept so the change log can tell a kept guess
+ * from an overridden one (2026-12-01). Never changes what is made.
+ */
+export type AiSuggestionGuess = components["schemas"]["AiSuggestionGuessDto"];
+/** Why a suggestion is dismissed, when the member says. */
 export type AiSuggestionDismissReason = NonNullable<
   components["schemas"]["DismissAiSuggestionDto"]["reason"]
 >;
@@ -150,6 +156,7 @@ export function useAcceptAiSuggestion() {
     mutationFn: async ({
       id,
       task,
+      guessed,
       points,
       eventId,
       newEventId,
@@ -157,6 +164,8 @@ export function useAcceptAiSuggestion() {
     }: {
       id: string;
       task?: TaskSuggestionEdits;
+      /** What the card guessed, for the change log only. */
+      guessed?: AiSuggestionGuess;
       points?: PointsSuggestionEdits;
       /**
        * For a suggested event (#3930): the event the officer just added
@@ -180,7 +189,13 @@ export function useAcceptAiSuggestion() {
       else if (newEventPoints !== undefined) {
         body = { new_event: { point_value: newEventPoints } };
       } else if (eventId) body = { event: { event_id: eventId } };
-      else body = { ...(task ? { task } : {}), ...(points ? { points } : {}) };
+      else {
+        body = {
+          ...(task ? { task } : {}),
+          ...(points ? { points } : {}),
+          ...(guessed && Object.keys(guessed).length > 0 ? { guessed } : {}),
+        };
+      }
       const result = await client.POST("/v1/ai/suggestions/{id}/accept", {
         params: { path: { id } },
         body,

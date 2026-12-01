@@ -151,3 +151,20 @@ export function nextAgendaOutcomeLines(
     body: AI_SUGGESTION_COPY.toAgendaWaitingBody,
   };
 }
+
+/**
+ * Why a suggestion was dismissed, when the member says (2026-12-01): kept as
+ * a code in the change log so Frapp can learn what it gets wrong
+ * (`spec/behavior/ai.md` § Stored AI text). `already_doing` is "We already
+ * do this" on a suggestion from last year (#3930); the rest are for a card
+ * that asks why. Leaving it out is a plain dismissal.
+ */
+export const AI_SUGGESTION_DISMISS_REASONS = [
+  "already_doing",
+  "not_a_task",
+  "already_done",
+  "wrong_details",
+  "other",
+] as const;
+export type AiSuggestionDismissReasonCode =
+  (typeof AI_SUGGESTION_DISMISS_REASONS)[number];

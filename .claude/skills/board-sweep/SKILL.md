@@ -3,7 +3,8 @@ name: board-sweep
 description: >
   Run the Board Sweep routine (2 of 3): once a week, in one session, harvest what last week's PRs
   left for a human (pr-followups), maintain the agent-owned suggestions and file a few new ones
-  (issue-curator), then prioritize the triage inbox and groom a Backlog batch (issue-triage), and
+  (issue-curator), find what Frapp Intelligence's suggestions keep getting wrong from people's edits
+  (ai-edits-review), then prioritize the triage inbox and groom a Backlog batch (issue-triage), and
   tell the owner only about decisions waiting on him. Use when the scheduled "Board Sweep" routine
   fires, or when asked for the weekly tracker pass.
 ---
@@ -23,8 +24,10 @@ The order matters: each phase files what the next one sorts.
 1. **PR follow-ups**: follow [`pr-followups`](../pr-followups/SKILL.md) (audit, harvest, publish
    the Human Action List).
 2. **Curate**: follow [`issue-curator`](../issue-curator/SKILL.md).
-3. **Triage**: follow [`issue-triage`](../issue-triage/SKILL.md), Pass A (the inbox, including
-   what phases 1 and 2 just filed) and Pass B (its Backlog batch).
+3. **AI edits review**: follow [`ai-edits-review`](../ai-edits-review/SKILL.md) (added
+   2026-12-01, Paul: learn from what people change in Frapp Intelligence's suggestions).
+4. **Triage**: follow [`issue-triage`](../issue-triage/SKILL.md), Pass A (the inbox, including
+   what phases 1 to 3 just filed) and Pass B (its Backlog batch).
 
 Inside a phase, its skill wins, with four exceptions that this skill owns:
 
@@ -37,7 +40,7 @@ Inside a phase, its skill wins, with four exceptions that this skill owns:
   2026-10-23 Curator run stopped part way through about 213), and triage never runs.
 
 - **One run record.** A phase posts no run record of its own; the record at the end of this run
-  covers all three.
+  covers every phase.
 - **One self-maintenance PR.** Collect mechanical drift from every phase and open at most one
   docs-only PR for the whole run, on the
   [self-maintenance allowlist](../../../docs/ci-cd/routines.md#self-maintenance-the-update-themselves-contract).

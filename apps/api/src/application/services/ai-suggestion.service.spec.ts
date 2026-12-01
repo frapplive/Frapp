@@ -1711,6 +1711,97 @@ describe('AiSuggestionService change log (Paul, 2026-11-22)', () => {
     ]);
   });
 
+  it("logs the card's guess as the proposal, so an override of it shows (2026-12-01)", async () => {
+    const { service, repo } = build({
+      changeLog: { consent: 'yes', key: false },
+    });
+    // The minutes said nobody and no day; the card guessed both.
+    const { created } = await service.proposeBatch({
+      chapterId: CHAPTER,
+      batchId: BATCH,
+      requestedFor: OFFICER,
+      source: { type: 'meeting', id: MEETING, title: 'Chapter meeting' },
+      proposals: [
+        taskProposal('Send both items to Mark', {
+          assignee_id: null,
+          due_date: null,
+        }),
+      ],
+    });
+    await service.accept(CHAPTER, OFFICER, created[0].id, {
+      edits: {
+        kind: 'task',
+        fields: { assignee_id: MEMBER, due_date: '2026-11-21' },
+      },
+      guess: { assignee_id: ASSIGNEE, due_date: '2026-11-21' },
+      enabledModules,
+    });
+    expect(repo.changes[0].fields).toMatchObject({
+      assignee_ids: {
+        verdict: 'changed',
+        proposed: [ASSIGNEE],
+        saved: [MEMBER],
+        guessed: true,
+      },
+      due_date: { verdict: 'kept', guessed: true },
+    });
+  });
+
+  it('ignores a guess where the suggestion already said who and when', async () => {
+    const { service, repo } = build({
+      changeLog: { consent: 'yes', key: false },
+    });
+    const suggestion = await proposeOne(service);
+    await service.accept(CHAPTER, OFFICER, suggestion.id, {
+      guess: { assignee_id: MEMBER, due_date: '2026-12-31' },
+      enabledModules,
+    });
+    const fields = repo.changes[0].fields as Record<string, object>;
+    expect(fields.assignee_ids).toEqual({
+      verdict: 'kept',
+      proposed: [ASSIGNEE],
+      saved: [ASSIGNEE],
+    });
+    expect(fields.due_date).not.toHaveProperty('guessed');
+  });
+
+  it('keeps why a suggestion was dismissed, as a code (2026-12-01)', async () => {
+    const { service, repo } = build({
+      changeLog: { consent: 'yes', key: false },
+    });
+    const first = await proposeOne(service);
+    await service.dismiss(CHAPTER, OFFICER, first.id, 'not_a_task');
+    expect(repo.changes[0]).toMatchObject({
+      decision: 'dismissed',
+      reason: 'not_a_task',
+    });
+  });
+
+  it('keeps no reason on a plain dismissal, and to_agenda on one sent to the agenda', async () => {
+    const { service, repo } = build({
+      changeLog: { consent: 'yes', key: false },
+    });
+    const { created } = await service.proposeBatch({
+      chapterId: CHAPTER,
+      batchId: BATCH,
+      requestedFor: OFFICER,
+      source: { type: 'meeting', id: MEETING, title: 'Chapter meeting' },
+      proposals: [taskProposal('Book the venue'), taskProposal('Call Sam')],
+    });
+    await service.dismiss(CHAPTER, OFFICER, created[0].id);
+    await service.handleElsewhere(CHAPTER, OFFICER, created[1].id, {
+      reason: 'to_agenda',
+      accepts: () => true,
+      findMade: async () => null,
+      make: async () => ({ id: 'item' }),
+      unmake: async () => undefined,
+    });
+    expect(repo.changes.map((change) => change.reason)).toEqual([
+      null,
+      'to_agenda',
+    ]);
+  });
+
   it('keeps the changes when the words cannot be sealed', async () => {
     const { service, repo } = build({
       changeLog: { consent: 'fails', key: true },

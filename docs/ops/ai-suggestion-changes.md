@@ -11,8 +11,11 @@ One row of `ai_suggestion_changes` per suggestion decided or expired, written by
 | `decision`     | `accepted`, `dismissed` or `expired`                                                                                                                                                                                                                                                            |
 | `via`          | On an accept: `card` (as shown, or with the card's own fields) or `form` (made in the full form the card's Edit opened)                                                                                                                                                                         |
 | `fields`       | Field by field: `verdict` (`kept`, `changed`, `added`, `removed`), and for fields that are not free text the `proposed` and `saved` values as ids, numbers and booleans, with `delta_minutes` for a moment or a day. A text field has its verdict only. A field empty on both sides is left out |
+| `reason`       | On a dismissal, why, as a code, when the member said: `already_doing`, `not_a_task`, `already_done`, `wrong_details`, `other`, or `to_agenda` when it was sent to the next meeting's agenda (2026-12-01). Null on a plain dismissal |
 | `ask_id`       | The Ask turn that made the card, the `id` of its row in `ai_ask_traces` ([`ask-answer-quality.md`](ask-answer-quality.md)), while that trace is kept. Null for a card from the older request lane (`ASK_AGENT` off), which keeps no trace                                                       |
 | `words_sealed` | The member's question, the proposed text and the saved text, sealed with `AI_STORED_TEXT_KEY`, only when the member who decided has Frapp Intelligence on. Null without the key, and for a card drawn from chat (`ai_suggestions.drew_on_chat`, or a channel source)                                      |
+
+Where the suggestion left who or when out, the suggested task card fills in Frapp's guess (`suggestTaskOwner`, `suggestTaskDue`), and the accept says what it guessed. That guess is compared as the proposal and its field carries `guessed: true`, so an officer who kept Frapp's guess reads `kept` and one who picked someone else reads `changed` (2026-12-01). Before that the guess read as `added`.
 
 The fields each kind compares are its handler's `changeLog` (`ai-suggestion-*-kind.ts`). A new event is always compared with the event as saved, read back, so who it invites is in the row even when it was set in the form.
 
@@ -79,6 +82,10 @@ As the other stored AI text ([`ai-stored-text.md` § Reading what was kept](ai-s
    Each line is `{"id": …, "request": …, "proposed": {…}, "saved": {…}}`.
 
 Treat the output as stored text: don't paste it into an issue, a PR, Sentry, PostHog or a chat. To make an eval case from one, write the case by hand in `apps/api/test/ai-evals/` with invented names, as the existing cases are, and delete the export and the output when done.
+
+## The weekly review
+
+The Board Sweep reads this table once a week, codes only, and files an issue for each suggestion people keep correcting or dismissing, with the eval case and prompt fix it needs: [`ai-edits-review`](../../.claude/skills/ai-edits-review/SKILL.md).
 
 ## Not covered yet
 
