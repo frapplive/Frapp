@@ -7,9 +7,14 @@ import {
   chatLaunchWindowLeftMs,
   takeChatLaunch,
 } from "@/lib/chat/last-channel";
+import { alertFailure } from "@/lib/failure-alert";
+import { asRoute } from "@/lib/href";
 
-/** Where the new Frapp opens (`spec/ui/cutover.md`). */
-export const NEW_FRAPP_HOME = "/x/messages";
+/**
+ * Where the new Frapp opens (`spec/ui/cutover.md`). Through `asRoute`, so
+ * `lib/routes.spec.ts` checks it against the route files.
+ */
+export const NEW_FRAPP_HOME = asRoute("/x/messages");
 
 /** Whether this account is on the preview allowlist, so You draws the row. */
 export function useNewFrappAllowed(): boolean {
@@ -20,12 +25,29 @@ export function useNewFrappAllowed(): boolean {
  * "New Frapp" on You (cutover Stage 0, #6443): drawn only for an account on
  * the staging allowlist, so every other member sees You as it is. Turning it
  * on opens the new app's Messages.
+ *
+ * It opens pushed over the tabs, as every screen outside them is
+ * (`spec/ui/mobile/navigation.md` § Going back), so back from it lands here
+ * on You. `replace` or `dismissTo` would put it in the tabs' place: nothing
+ * would be under it, and a tab in its shell would then stack the tabs again.
  */
 export function NewFrappRow({ leading }: { leading?: ReactNode }) {
   const router = useRouter();
   const preview = useNewFrappPreview();
   const setPreview = useSetNewFrappPreview();
   if (!preview.data?.allowed) return null;
+  const open = () => router.push(NEW_FRAPP_HOME);
+  const turnOn = () =>
+    setPreview.mutate(true, {
+      onSuccess: open,
+      onError: (error) =>
+        alertFailure({
+          title: "Couldn't open the new Frapp",
+          error,
+          message: "Check your connection and try again.",
+          retry: turnOn,
+        }),
+    });
   return (
     <ListRow
       label="New Frapp"
@@ -34,13 +56,8 @@ export function NewFrappRow({ leading }: { leading?: ReactNode }) {
       accessibilityHint="Opens the new Frapp. Current Frapp at its top brings you back."
       onPress={() => {
         if (setPreview.isPending) return;
-        if (preview.data?.on) {
-          router.replace(NEW_FRAPP_HOME);
-          return;
-        }
-        setPreview.mutate(true, {
-          onSuccess: () => router.replace(NEW_FRAPP_HOME),
-        });
+        if (preview.data?.on) open();
+        else turnOn();
       }}
     />
   );
@@ -53,7 +70,7 @@ export function NewFrappRow({ leading }: { leading?: ReactNode }) {
  * before this read answers. A notification or a link that opened a screen
  * keeps it, and once this launch has decided, a tab in the new shell that
  * opens today's screens isn't sent back. `ready` once the auth gate lets the
- * member into the tabs, so the stack it replaces into is drawn.
+ * member into the tabs, so the stack it opens over is drawn.
  *
  * Only inside the launch window chat home's own jump keeps
  * (`lib/chat/last-channel.ts`): a read that answers later (offline, a busy
@@ -76,6 +93,10 @@ export function useNewFrappLaunch({ ready }: { ready: boolean }) {
     // Chat home's jump to the last channel must not land over the new Frapp,
     // whether it has yet to claim the launch or is already reading for it.
     takeChatLaunch();
-    router.replace(NEW_FRAPP_HOME);
+    // Either way it ends up over Chat home with nothing between, so back
+    // from the new Messages never depends on which answered first: pushed
+    // over Chat home, or in place of the channel the jump opened over it.
+    if (pathname === "/") router.push(NEW_FRAPP_HOME);
+    else router.dismissTo(NEW_FRAPP_HOME);
   }, [preview.isPending, preview.data?.on, pathname, landing, router]);
 }
