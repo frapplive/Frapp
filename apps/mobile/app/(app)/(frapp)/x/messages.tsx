@@ -19,8 +19,13 @@ export default function NewFrappMessages() {
     setPreview.mutate(false, {
       onSuccess: leave,
       onError: (error) => {
-        // Taken off the allowlist since the switch was read: the new Frapp
-        // isn't theirs to stay in, so the way back still leads back.
+        // Only an API older than this build answers this. Since this change
+        // the API never refuses turning the switch off: an account taken off
+        // the allowlist is answered `{ allowed: false, on: false }`, which is
+        // `onSuccess` above. A phone build can run ahead of the API it talks
+        // to, and the older one refused that account with this code. Either
+        // way the new Frapp isn't theirs to stay in, so the way back still
+        // leads back.
         if (codeOf(error) === NEW_FRAPP_NOT_ALLOWED) {
           leave();
           return;

@@ -140,9 +140,11 @@ describe("the new Messages' way back on the phone", () => {
     ]);
   });
 
-  it("still leads back for an account taken off the allowlist", () => {
-    // The write is refused because the account may no longer preview; the
-    // new Frapp isn't theirs to be left in, and nothing failed for them.
+  it("still leads back when an older API refuses an account taken off the allowlist", () => {
+    // Today's API answers that account `{ allowed: false, on: false }`, a
+    // write that went through. One older than this build refused it with
+    // this code, and a phone can run ahead of its API. The new Frapp isn't
+    // theirs to be left in, and nothing failed for them.
     pressBack();
     act(() =>
       handlers().onError({ statusCode: 403, code: "new_frapp.not_allowed" }),
