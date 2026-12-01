@@ -14,8 +14,9 @@ import { db, miss } from "../harness.mjs";
 //   - off stops adding and keeps the album; on again reuses it and catches up;
 //   - on while already on changes nothing, so a removed photo stays out;
 //   - a full album (500) takes no more, and the photo still posts;
-//   - deleting a followed channel succeeds and leaves its album unlinked;
-//   - a closed channel can't be linked (42501) and its trigger adds nothing.
+//   - deleting a followed open channel succeeds and leaves its album unlinked;
+//   - a channel with a who-can-see list links, and one limited after it was
+//     linked keeps adding (both since 20261201060320, #6439 A).
 //
 // Everything runs inside one transaction and is rolled back.
 console.log(
@@ -218,7 +219,9 @@ console.log(
     // Deleting a channel whose switch is on unlinks it; the album stays.
     await db.exec(`delete from chat_channels where id = '${CAP}';`);
     const unlinked = (
-      await db.query(`select channel_id from photo_albums where id = $1`, [capAlbum])
+      await db.query(`select channel_id from photo_albums where id = $1`, [
+        capAlbum,
+      ])
     ).rows[0];
     check(
       "deleting a channel whose album is on succeeds and keeps the album, unlinked",
@@ -226,28 +229,25 @@ console.log(
       unlinked,
     );
 
-    let refused = null;
-    await db.exec("savepoint gated;");
-    try {
-      await setAlbum(GATED, true);
-    } catch (e) {
-      refused = e?.code ?? String(e);
-    }
-    await db.exec("rollback to savepoint gated;");
+    // 20261201060320 (#6439 A) lets a channel with a who-can-see list keep
+    // an album whose readers are the channel's; the read side of that is in
+    // photo-albums-private-channel.mjs.
+    const gated = await setAlbum(GATED, true, "officers");
     check(
-      "a channel with a who-can-see list can't be linked (42501)",
-      refused === "42501",
-      refused,
+      "a channel with a who-can-see list can be linked since 20261201060320",
+      typeof gated === "string",
+      gated,
     );
 
-    // Linked while open, then closed: the trigger adds nothing.
+    // Linked while open, then limited to a role: the trigger keeps adding,
+    // since the album now shows only to the channel's readers.
     await db.exec(`
       update chat_channels set type = 'ROLE_GATED', who_can_see = array['role:c6438000-0000-4000-8000-000000000040'] where id = '${OPEN}';
     `);
     await attach(M1, OPEN, "closed.jpg");
     check(
-      "a channel closed after it was linked adds nothing new",
-      !(await held(album)).includes("closed.jpg"),
+      "a channel limited to a role after it was linked keeps adding (its album follows its readers)",
+      (await held(album)).includes("closed.jpg"),
       await held(album),
     );
   } catch (e) {

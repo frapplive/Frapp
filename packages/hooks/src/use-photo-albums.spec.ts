@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { channelAlbumRowState } from "./use-photo-albums";
 
-const read = (over: Partial<{ open: boolean; following: boolean }> = {}) => ({
+const read = (
+  over: Partial<{ open: boolean; can_keep: boolean; following: boolean }> = {},
+) => ({
   channel_id: "c1",
   open: true,
+  can_keep: true,
   following: false,
   album: null,
   ...over,
@@ -21,14 +24,26 @@ describe("channelAlbumRowState (#6438)", () => {
     });
   });
 
-  it("offers nothing on a closed channel that keeps no album", () => {
-    expect(channelAlbumRowState(read({ open: false }), null).shown).toBe(false);
+  it("offers the switch on a private channel too (#6439 A)", () => {
+    expect(channelAlbumRowState(read({ open: false }), null)).toMatchObject({
+      shown: true,
+      open: false,
+    });
   });
 
-  it("keeps the row on a closed channel that still keeps one, so it can be turned off", () => {
+  it("offers nothing on a channel that can't keep an album", () => {
     expect(
-      channelAlbumRowState(read({ open: false, following: true }), null),
-    ).toMatchObject({ shown: true, following: true, open: false });
+      channelAlbumRowState(read({ open: false, can_keep: false }), null).shown,
+    ).toBe(false);
+  });
+
+  it("keeps the row on one that still keeps an album, so it can be turned off", () => {
+    expect(
+      channelAlbumRowState(
+        read({ open: false, can_keep: false, following: true }),
+        null,
+      ),
+    ).toMatchObject({ shown: true, following: true });
   });
 
   it("shows where the switch is going while a change is in flight", () => {

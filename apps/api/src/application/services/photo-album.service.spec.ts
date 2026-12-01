@@ -22,6 +22,7 @@ import type {
 } from '#domain/entities/photo-album.entity';
 import type { RbacService } from './rbac.service';
 import type { ChatBlockService } from './chat-block.service';
+import type { ChannelAccessService } from './channel-access.service';
 
 const CHAPTER = 'ch-1';
 const CREATOR = 'u-creator';
@@ -99,6 +100,10 @@ describe('PhotoAlbumService (#6263)', () => {
   >;
   let rbac: { memberHasAnyPermission: jest.Mock };
   let blocks: { listBlockedUserIds: jest.Mock };
+  let channelAccess: {
+    canRead: jest.Mock;
+    filterAccessibleChannelIds: jest.Mock;
+  };
   let service: PhotoAlbumService;
 
   beforeEach(() => {
@@ -119,6 +124,7 @@ describe('PhotoAlbumService (#6263)', () => {
       findChannelAlbum: jest.fn().mockResolvedValue(null),
       setChannelAlbum: jest.fn().mockResolvedValue('set'),
       findChannelPhotos: jest.fn().mockResolvedValue([]),
+      findLinkedChannelIds: jest.fn().mockResolvedValue([]),
     };
     storage = {
       getSignedDownloadUrls: jest.fn(async (bucket: string, paths: string[]) =>
@@ -137,11 +143,19 @@ describe('PhotoAlbumService (#6263)', () => {
     };
     rbac = { memberHasAnyPermission: jest.fn().mockResolvedValue(false) };
     blocks = { listBlockedUserIds: jest.fn().mockResolvedValue([BLOCKED]) };
+    // Reads every channel it's asked about unless a test says otherwise.
+    channelAccess = {
+      canRead: jest.fn().mockResolvedValue(true),
+      filterAccessibleChannelIds: jest.fn(
+        async (_chapter: string, _user: string, ids: string[]) => new Set(ids),
+      ),
+    };
     service = new PhotoAlbumService(
       repo,
       storage as unknown as IStorageProvider,
       rbac as unknown as RbacService,
       blocks as unknown as ChatBlockService,
+      channelAccess as unknown as ChannelAccessService,
     );
   });
 
@@ -167,7 +181,7 @@ describe('PhotoAlbumService (#6263)', () => {
 
       const [summary] = await service.list(CHAPTER, MEMBER);
 
-      expect(repo.listSummaries).toHaveBeenCalledWith(CHAPTER, [BLOCKED]);
+      expect(repo.listSummaries).toHaveBeenCalledWith(CHAPTER, [BLOCKED], []);
       expect(summary.cover).toEqual({
         url: 'https://signed/chat/chat/p1.jpg',
         preview_url: 'https://signed/chat/chat/preview/preview.jpg',
@@ -219,9 +233,92 @@ describe('PhotoAlbumService (#6263)', () => {
     it("reads an album's photos without the reader's blocked members", async () => {
       await service.get(ALBUM, CHAPTER, MEMBER);
 
-      expect(repo.findVisiblePhotos).toHaveBeenCalledWith(CHAPTER, ALBUM, [
-        BLOCKED,
-      ]);
+      expect(repo.findVisiblePhotos).toHaveBeenCalledWith(
+        CHAPTER,
+        ALBUM,
+        [BLOCKED],
+        [],
+      );
+    });
+
+    describe("an album a channel keeps shows only to the channel's readers (#6439 A)", () => {
+      const PRIVATE = 'chan-private';
+      const OTHER = 'chan-other';
+
+      beforeEach(() => {
+        repo.findLinkedChannelIds.mockResolvedValue([PRIVATE, OTHER]);
+        repo.findById.mockResolvedValue(album({ channel_id: PRIVATE }));
+      });
+
+      it('passes the linked channels the reader reads to every read', async () => {
+        channelAccess.filterAccessibleChannelIds.mockResolvedValue(
+          new Set([OTHER]),
+        );
+        repo.findById.mockResolvedValue(album({ channel_id: OTHER }));
+
+        await service.list(CHAPTER, MEMBER);
+        await service.get(ALBUM, CHAPTER, MEMBER);
+
+        expect(channelAccess.filterAccessibleChannelIds).toHaveBeenCalledWith(
+          CHAPTER,
+          MEMBER,
+          [PRIVATE, OTHER],
+          { includeArchived: true },
+        );
+        expect(repo.listSummaries).toHaveBeenCalledWith(
+          CHAPTER,
+          [BLOCKED],
+          [OTHER],
+        );
+        expect(repo.findVisiblePhotos).toHaveBeenCalledWith(
+          CHAPTER,
+          ALBUM,
+          [BLOCKED],
+          [OTHER],
+        );
+      });
+
+      it('asks nothing of chat when no album keeps a channel', async () => {
+        repo.findLinkedChannelIds.mockResolvedValue([]);
+        repo.findById.mockResolvedValue(album());
+        await service.list(CHAPTER, MEMBER);
+        expect(channelAccess.filterAccessibleChannelIds).not.toHaveBeenCalled();
+      });
+
+      it("404s every route on it to someone who can't read the channel, an officer too", async () => {
+        channelAccess.filterAccessibleChannelIds.mockResolvedValue(new Set());
+        rbac.memberHasAnyPermission.mockResolvedValue(true);
+        repo.findById.mockResolvedValue(
+          album({ channel_id: PRIVATE, created_by: MEMBER }),
+        );
+
+        const attempts: Promise<unknown>[] = [
+          service.get(ALBUM, CHAPTER, MEMBER),
+          service.update(ALBUM, CHAPTER, MEMBER, { title: 'Mine now' }),
+          service.remove(ALBUM, CHAPTER, MEMBER),
+          service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+            chat_attachment_ids: ['att-1'],
+          }),
+          service.removePhoto(ALBUM, CHAPTER, MEMBER, 'p1'),
+        ];
+        for (const attempt of attempts) {
+          await expect(attempt).rejects.toThrow(NotFoundException);
+        }
+        expect(repo.findVisiblePhotos).not.toHaveBeenCalled();
+        expect(repo.update).not.toHaveBeenCalled();
+        expect(repo.delete).not.toHaveBeenCalled();
+        expect(repo.insertPhotos).not.toHaveBeenCalled();
+        expect(repo.deletePhoto).not.toHaveBeenCalled();
+      });
+
+      it('reads it for a member of the channel', async () => {
+        channelAccess.filterAccessibleChannelIds.mockResolvedValue(
+          new Set([PRIVATE]),
+        );
+        await expect(
+          service.get(ALBUM, CHAPTER, MEMBER),
+        ).resolves.toMatchObject({ id: ALBUM });
+      });
     });
 
     it('answers every edit with the album as the reader sees it, without their blocked members', async () => {
@@ -247,9 +344,9 @@ describe('PhotoAlbumService (#6263)', () => {
       await service.removePhoto(ALBUM, CHAPTER, CREATOR, 'p1');
 
       expect(repo.findVisiblePhotos.mock.calls).toEqual([
-        [CHAPTER, ALBUM, [BLOCKED]],
-        [CHAPTER, ALBUM, [BLOCKED]],
-        [CHAPTER, ALBUM, [BLOCKED]],
+        [CHAPTER, ALBUM, [BLOCKED], []],
+        [CHAPTER, ALBUM, [BLOCKED], []],
+        [CHAPTER, ALBUM, [BLOCKED], []],
       ]);
     });
 
@@ -703,25 +800,31 @@ describe('PhotoAlbumService (#6263)', () => {
     it("caps the channel album in the database at the album's own cap", () => {
       // The trigger and set_channel_photo_album copy ALBUM_PHOTOS_MAX as a
       // literal; a change to the constant has to move them too.
-      const sql = readFileSync(
-        join(
-          __dirname,
-          '../../../../../supabase/migrations/20261201042353_channel_photo_albums.sql',
-        ),
-        'utf8',
-      );
-      const caps = [...sql.matchAll(/(?:< |greatest\()(\d+)/g)].map((m) =>
-        Number(m[1]),
-      );
-      expect(caps).toEqual([ALBUM_PHOTOS_MAX, ALBUM_PHOTOS_MAX]);
+      // 20261201060320 redefines both, so each file holds the pair.
+      for (const file of [
+        '20261201042353_channel_photo_albums.sql',
+        '20261201060320_private_channel_photo_albums.sql',
+      ]) {
+        const sql = readFileSync(
+          join(__dirname, '../../../../../supabase/migrations', file),
+          'utf8',
+        );
+        const caps = [...sql.matchAll(/(?:< |greatest\()(\d+)/g)].map((m) =>
+          Number(m[1]),
+        );
+        expect(caps).toEqual([ALBUM_PHOTOS_MAX, ALBUM_PHOTOS_MAX]);
+      }
     });
 
     const CHANNEL = 'chan-1';
 
     it('reads the switch: off with no album, then on with its album', async () => {
-      await expect(service.channelAlbum(CHAPTER, CHANNEL)).resolves.toEqual({
+      await expect(
+        service.channelAlbum(CHAPTER, CREATOR, CHANNEL),
+      ).resolves.toEqual({
         channel_id: CHANNEL,
         open: true,
+        can_keep: true,
         following: false,
         album: null,
       });
@@ -729,9 +832,12 @@ describe('PhotoAlbumService (#6263)', () => {
       repo.findChannelAlbum.mockResolvedValue(
         album({ channel_id: CHANNEL, follows_channel: true, title: 'flicks' }),
       );
-      await expect(service.channelAlbum(CHAPTER, CHANNEL)).resolves.toEqual({
+      await expect(
+        service.channelAlbum(CHAPTER, CREATOR, CHANNEL),
+      ).resolves.toEqual({
         channel_id: CHANNEL,
         open: true,
+        can_keep: true,
         following: true,
         album: { id: ALBUM, title: 'flicks' },
       });
@@ -759,24 +865,74 @@ describe('PhotoAlbumService (#6263)', () => {
       expect(view.album).toEqual({ id: ALBUM, title: 'flicks' });
     });
 
-    it('refuses on for a channel the whole chapter cannot read, but lets it go off', async () => {
+    it('keeps an album for a private channel, which only its readers see (#6439 A)', async () => {
+      repo.findChannel.mockResolvedValue({
+        ...OPEN_CHANNEL,
+        type: 'PRIVATE',
+      });
+      repo.findChannelAlbum.mockResolvedValue(
+        album({ channel_id: CHANNEL, follows_channel: true, title: 'flicks' }),
+      );
+      await expect(
+        service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
+      ).resolves.toMatchObject({
+        open: false,
+        can_keep: true,
+        following: true,
+      });
+      expect(repo.setChannelAlbum).toHaveBeenCalledWith(
+        CHAPTER,
+        CHANNEL,
+        true,
+        'flicks',
+        CREATOR,
+      );
+    });
+
+    it('keeps one for a channel limited to some roles too', async () => {
       repo.findChannel.mockResolvedValue({
         ...OPEN_CHANNEL,
         who_can_see: ['tier:officers'],
       });
       await expect(
         service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
-      ).rejects.toThrow(ForbiddenException);
+      ).resolves.toMatchObject({ open: false, can_keep: true });
+    });
+
+    it('refuses on for a DM, a group DM or the audit log, but lets it go off', async () => {
+      for (const channel of [
+        { ...OPEN_CHANNEL, type: 'DM' },
+        { ...OPEN_CHANNEL, type: 'GROUP_DM' },
+        { ...OPEN_CHANNEL, is_audit_log: true },
+      ]) {
+        repo.findChannel.mockResolvedValue(channel);
+        await expect(
+          service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
+        ).rejects.toThrow(ForbiddenException);
+      }
       expect(repo.setChannelAlbum).not.toHaveBeenCalled();
 
       await expect(
         service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, false),
-      ).resolves.toMatchObject({ open: false, following: false });
-      expect(repo.setChannelAlbum).toHaveBeenCalledWith(
-        CHAPTER,
+      ).resolves.toMatchObject({ can_keep: false, following: false });
+    });
+
+    it("404s the switch, either way, to someone who can't read the channel", async () => {
+      channelAccess.canRead.mockResolvedValue(false);
+      await expect(
+        service.channelAlbum(CHAPTER, CREATOR, CHANNEL),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, false),
+      ).rejects.toThrow(NotFoundException);
+      expect(repo.findChannelAlbum).not.toHaveBeenCalled();
+      expect(repo.setChannelAlbum).not.toHaveBeenCalled();
+      expect(channelAccess.canRead).toHaveBeenCalledWith(
         CHANNEL,
-        false,
-        'flicks',
+        CHAPTER,
         CREATOR,
       );
     });
@@ -790,9 +946,9 @@ describe('PhotoAlbumService (#6263)', () => {
 
     it('404s a channel the chapter lacks', async () => {
       repo.findChannel.mockResolvedValue(null);
-      await expect(service.channelAlbum(CHAPTER, CHANNEL)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.channelAlbum(CHAPTER, CREATOR, CHANNEL),
+      ).rejects.toThrow(NotFoundException);
       await expect(
         service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
       ).rejects.toThrow(NotFoundException);
