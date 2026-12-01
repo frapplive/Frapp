@@ -134,13 +134,33 @@ Known limits until Stage 1:
 
 ## Seeing the phone layout in a browser
 
-Expo web renders the new tree: `npx expo export --platform web` from `apps/mobile` builds it (about two
-minutes), and the shell draws at iPhone size in Chromium (checked on 2026-12-01, Stage 0). The real
-`/x/messages` sits behind the auth gate, so a browser render needs a signed-in session against a running
-API (the cloud sandbox's local stack, `docs/internal/environment/CLOUD_SANDBOX.md`). Glass is CSS
-`backdrop-filter` there, not the phone's blur, and native-only modules are absent, so a browser render
-answers layout, order and words, not feel. The review checklist's phone step uses it where a device
-can't run.
+Expo's web build renders the new tree, and the shell draws at iPhone size in Chromium (checked on
+2026-12-01, Stage 0). The real `/x/messages` sits behind the sign-in gate and the preview switch, so
+it needs a signed-in, switched-on account against a running API. On the local stack (a cloud
+sandbox's, `docs/internal/environment/CLOUD_SANDBOX.md`, or a laptop's):
+
+1. `apps/mobile/.env.local` exists with the local Supabase URL and anon key, the API's address and
+   `EXPO_PUBLIC_WEB_SECURE_STORE=1`. A cloud sandbox's bring-up writes it; on a laptop write it by
+   hand ([`demo-data.md` § Mobile setup](../../docs/guides/demo-data.md#mobile-setup) has the four
+   lines). Without that flag the web build keeps no session and every route goes back to `/sign-in`.
+   Expo inlines these values when it bundles, so the file comes first.
+2. The API is running: `npm run start:dev -w apps/api`.
+3. From `apps/mobile`: `npx expo start --web --port 3002 --clear`. Port 3002 because the API's local
+   CORS list names `http://localhost:3002` and nothing else for Expo
+   (`apps/api/src/interface/http/cors.options.ts`), so open it as `http://localhost:3002`, not by IP,
+   in Chromium at phone size. Give the first bundle a minute.
+4. Sign in as the seeded demo account ([`demo-data.md`](../../docs/guides/demo-data.md)), give it a row ([§ Adding an account on the local stack](#adding-an-account-on-the-local-stack)),
+   reload, and press **New Frapp** on You.
+
+`npx expo export --platform web` from `apps/mobile` also builds the new tree (about two minutes),
+which proves it bundles, but nothing in this repo serves the exported `dist/` folder, and a server
+on any other port is refused by the API's CORS list. Use the dev server above to look at a screen.
+
+Glass is CSS `backdrop-filter` there, not the phone's blur, and native-only modules are absent, so a
+browser render answers layout, order and words, not feel. The review checklist's phone step uses it
+where a device can't run. Running Expo web leaves two generated files that break
+`npm run check-types -w apps/mobile` until they are deleted
+([`demo-data.md`](../../docs/guides/demo-data.md), "Running Expo web breaks `check-types` afterwards").
 
 ## How the flip moves routes
 
