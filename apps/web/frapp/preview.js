@@ -48,6 +48,10 @@ const ON = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
  * `beforeFiles` rewrites: with the cookie on, each real URL is served from its
  * `/x` page. `beforeFiles`, because the legacy page at the same path would
  * otherwise win.
+ *
+ * The second rule is `:path+`, one segment or more: `:path*` also matches the
+ * route itself, and would take every address the first rule leaves to today's
+ * page.
  */
 export function newFrappRewrites() {
   return NEW_FRAPP_ROUTES.flatMap((route) => [
@@ -58,9 +62,9 @@ export function newFrappRewrites() {
       destination: `${NEW_FRAPP_PREFIX}${route}`,
     },
     {
-      source: `${route}/:path*`,
+      source: `${route}/:path+`,
       has: ON,
-      destination: `${NEW_FRAPP_PREFIX}${route}/:path*`,
+      destination: `${NEW_FRAPP_PREFIX}${route}/:path+`,
     },
   ]);
 }
