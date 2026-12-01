@@ -19,6 +19,25 @@ const PAYLOAD = {
 const CHANNELS = [{ id: "c1", name: "ana-fans" }];
 
 describe("buildFindResults", () => {
+  it("labels a message's task mention 'a task', never its address (#6485)", () => {
+    const rows = buildFindResults({
+      query: "do",
+      filter: "All",
+      channels: CHANNELS,
+      payload: {
+        messages: [
+          {
+            id: "m2",
+            content:
+              "do https://app.frapp.live/activity?task=0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f",
+            channel_id: "c1",
+          },
+        ],
+      },
+    });
+    expect(rows.find((row) => row.group === "Messages")?.label).toBe("do a task");
+  });
+
   it("names the thing each row is, for the client to open its own way", () => {
     const targets = buildFindResults({
       query: "ana",

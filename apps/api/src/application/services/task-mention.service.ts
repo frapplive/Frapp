@@ -1,6 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   extractTaskMentionIds,
+  isModuleEnabled,
+  TASK_MENTION_RESOLVE_MAX,
   TASK_REMINDER_WINDOW_SECONDS,
   taskReminderTitle,
 } from '@repo/validation';
@@ -14,7 +16,7 @@ import {
   type IUserRepository,
 } from '#domain/repositories/user.repository.interface';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { taskDueInstant } from '#domain/utils/member-nudge';
+import { mayReadTask, taskDisplayStatus } from '#domain/utils/task-read';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
@@ -53,6 +55,8 @@ export interface PostedMessage {
   sender_id: string;
   content: string;
   thread_root_id: string | null;
+  /** The chapter's module toggles, as the send read them; `null` is all on. */
+  enabled_modules: Record<string, boolean> | null;
 }
 
 /** Why a mention didn't remind anyone, for the spec and the logs. */
@@ -72,7 +76,6 @@ export interface TaskReminderOutcome {
   skipped?: TaskReminderSkip;
 }
 
-const MAX_RESOLVE_IDS = 40;
 
 const isDone = (task: Pick<Task, 'status' | 'confirmed_at'>): boolean =>
   task.status === TaskStatus.COMPLETED || task.confirmed_at !== null;
@@ -113,26 +116,26 @@ export class TaskMentionService {
     ]);
   }
 
-  /** `TaskService.mayRead`'s rule, with the follow entries read once a caller. */
+  /**
+   * `mayReadTask` for one caller, with their `tasks:manage` and follow entries
+   * each read at most once however many tasks are asked about.
+   */
   private reader(chapterId: string, userId: string) {
     let isAdmin: Promise<boolean> | null = null;
     let follows: Promise<string[]> | null = null;
-    return async (
-      task: Pick<Task, 'assignee_id' | 'followed_by'>,
-    ): Promise<boolean> => {
-      if (task.assignee_id === userId) return true;
-      isAdmin ??= this.managesTasks(chapterId, userId);
-      if (await isAdmin) return true;
-      if (!task.followed_by) return false;
-      follows ??= this.audiences.followEntriesOf(chapterId, userId);
-      return (await follows).includes(task.followed_by);
-    };
+    return (task: Pick<Task, 'assignee_id' | 'followed_by'>): Promise<boolean> =>
+      mayReadTask(
+        task,
+        userId,
+        () => (isAdmin ??= this.managesTasks(chapterId, userId)),
+        () => (follows ??= this.audiences.followEntriesOf(chapterId, userId)),
+      );
   }
 
   /**
    * Each task as `userId` may see it: named when they may read it, `hidden`
    * when it is there and not theirs to read, `removed` when it is gone or was
-   * never this chapter's. At most {@link MAX_RESOLVE_IDS} ids, once each.
+   * never this chapter's. At most {@link TASK_MENTION_RESOLVE_MAX} ids, once each.
    */
   async resolve(
     chapterId: string,
@@ -141,7 +144,7 @@ export class TaskMentionService {
   ): Promise<ResolvedTaskMention[]> {
     const wanted = [...new Set(ids.map((id) => id.toLowerCase()))].slice(
       0,
-      MAX_RESOLVE_IDS,
+      TASK_MENTION_RESOLVE_MAX,
     );
     if (wanted.length === 0) return [];
     const found = await this.tasks.findByIds(chapterId, wanted);
@@ -154,7 +157,7 @@ export class TaskMentionService {
     const names = await this.namesOf([
       ...new Set([...readable.values()].map((task) => task.assignee_id)),
     ]);
-    const now = Date.now();
+    const now = new Date();
     return wanted.map((id): ResolvedTaskMention => {
       const task = readable.get(id);
       if (!task) {
@@ -171,9 +174,6 @@ export class TaskMentionService {
           reminder_count: null,
         };
       }
-      const open =
-        task.status === TaskStatus.TODO ||
-        task.status === TaskStatus.IN_PROGRESS;
       return {
         task_id: id,
         state: 'ok',
@@ -182,8 +182,7 @@ export class TaskMentionService {
         assignee_name: names.get(task.assignee_id) ?? null,
         due_date: task.due_date,
         due_at: task.due_at,
-        status:
-          open && taskDueInstant(task) <= now ? TaskStatus.OVERDUE : task.status,
+        status: taskDisplayStatus(task, now),
         done: isDone(task),
         reminder_count: task.reminder_count ?? 0,
       };
@@ -205,12 +204,16 @@ export class TaskMentionService {
    * it (#6485). Never throws: the message has already committed, so a failure
    * here is reported and costs only the reminder.
    *
-   * No reminder, and no count, when the sender can't read the task, is its
+   * No reminder, and no count, while the chapter has Tasks off, or when the
+   * sender can't read the task, is its
    * assignee, the task is done or confirmed, the assignee can't read the
    * channel or has blocked the sender, or the sender reminded about it within
    * the hour ({@link TASK_REMINDER_WINDOW_SECONDS}). The chip still draws.
    */
   async remindFrom(message: PostedMessage): Promise<TaskReminderOutcome[]> {
+    // A chapter with Tasks off reminds nobody: its chips can't be read
+    // either (`GET /v1/tasks/mentions` is `@RequireModule('tasks')`).
+    if (!isModuleEnabled(message.enabled_modules, 'tasks')) return [];
     const ids = extractTaskMentionIds(message.content);
     if (ids.length === 0) return [];
     try {

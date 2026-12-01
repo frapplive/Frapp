@@ -51,9 +51,6 @@ interface TaskMentionNode extends MdastNode {
   };
 }
 
-/** The element name a renderer maps to its chip. */
-export const TASK_MENTION_ELEMENT = "data";
-
 function taskMention(taskId: string): TaskMentionNode {
   return {
     type: "taskMention",

@@ -1,5 +1,5 @@
 import { formatDay, formatDayTime } from "@repo/formatting";
-import { backworkCourseCode } from "@repo/validation";
+import { backworkCourseCode, plainTaskMentions } from "@repo/validation";
 import { memberLabel } from "./display-names";
 import { jumpableChannels, rankChannelMatches } from "./channel-jump";
 import type { SettingMatch } from "./settings-search";
@@ -121,7 +121,9 @@ const MESSAGE_PREVIEW_CHARS = 120;
  * UTF-16 units, so it could split an emoji's surrogate pair and leave a
  * replacement glyph at the end of the row.
  */
-function preview(content: string): string {
+function preview(raw: string): string {
+  // A task mention reads "a task", never its address or title (#6485).
+  const content = plainTaskMentions(raw);
   if (content.length <= MESSAGE_PREVIEW_CHARS) return content;
   return Array.from(content).slice(0, MESSAGE_PREVIEW_CHARS).join("");
 }

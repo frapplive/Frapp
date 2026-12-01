@@ -55,6 +55,27 @@ describe("findTaskMentionSpans", () => {
 });
 
 describe("extractTaskMentionIds", () => {
+  it("reads a token in emphasis and an autolink, as the renderers chip them", () => {
+    expect(extractTaskMentionIds(`**${tokenA}**`)).toEqual([A]);
+    expect(extractTaskMentionIds(`see <${tokenA}>`)).toEqual([A]);
+  });
+
+  it("skips every code shape and a Markdown link, which the renderers don't chip", () => {
+    for (const body of [
+      `\` ${tokenA} \``,
+      `\`\`x ${tokenA}\`\``,
+      `~~~\n${tokenA}\n~~~`,
+      "```\n" + tokenA,
+      `para\n\n    ${tokenA}`,
+      `[see ${tokenA}](https://x.test)`,
+      `[x](${tokenA})`,
+    ]) {
+      expect(extractTaskMentionIds(body)).toEqual([]);
+    }
+    expect(extractTaskMentionIds(`\`code\` then ${tokenA}`)).toEqual([A]);
+  });
+
+
   it("names each task once, in order", () => {
     expect(
       extractTaskMentionIds(`${tokenA} ${taskMentionToken(B)} ${tokenA}`),
@@ -100,6 +121,12 @@ describe("activeTaskMentionQuery", () => {
     expect(at("C++")).toBeNull();
     expect(at("2 + 2")).toBeNull();
     expect(at("+$5")).toBeNull();
+  });
+
+  it("never reopens on a label a pick already wrote", () => {
+    const text = "see +Book the venue p";
+    expect(activeTaskMentionQuery(text, text.length, ["+Book the venue"])).toBeNull();
+    expect(activeTaskMentionQuery(text, text.length)).not.toBeNull();
   });
 
   it("closes on a new line, and on a run longer than a search", () => {
@@ -157,6 +184,22 @@ describe("a plain-text draft's picks", () => {
       "hey +Book the venues",
     );
     expect(withTaskPicksApplied("hey +Book the", [pick])).toBe("hey +Book the");
+  });
+
+  it("sends one token per pick when two tasks share a title", () => {
+    const first = { task_id: A, label: "+Clean kitchen" };
+    const second = { task_id: B, label: "+Clean kitchen" };
+    expect(
+      withTaskPicksApplied("+Clean kitchen and +Clean kitchen", [first, second]),
+    ).toBe(`${tokenA} and ${taskMentionToken(B)}`);
+  });
+
+  it("never lets a shorter label take the front of a longer one", () => {
+    const venue = { task_id: A, label: "+Book venue" };
+    const deposit = { task_id: B, label: "+Book venue deposit" };
+    expect(
+      withTaskPicksApplied("+Book venue deposit, then +Book venue", [deposit, venue]),
+    ).toBe(`${taskMentionToken(B)}, then ${tokenA}`);
   });
 
   it("cuts a long title", () => {

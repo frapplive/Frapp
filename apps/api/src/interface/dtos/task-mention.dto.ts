@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsUUID } from 'class-validator';
+import { TASK_MENTION_RESOLVE_MAX } from '@repo/validation';
 import { TaskStatus } from '#domain/entities/task.entity';
 import type {
   ResolvedTaskMention,
@@ -9,12 +10,10 @@ import type {
 import type { AssertNever } from './drift-guard';
 import { splitIdList } from './id-list-query';
 
-/** The most tasks one chip read names (#6485). */
-const MAX_TASK_MENTION_IDS = 40;
 
 export class TaskMentionsQueryDto {
   @ApiProperty({
-    description: `Comma-separated task ids a message mentions, at most ${MAX_TASK_MENTION_IDS}`,
+    description: `Comma-separated task ids a message mentions, at most ${TASK_MENTION_RESOLVE_MAX}`,
     type: String,
     example:
       '3f0c1d9e-0000-4000-8000-000000000001,3f0c1d9e-0000-4000-8000-000000000002',
@@ -22,7 +21,7 @@ export class TaskMentionsQueryDto {
   @Transform(({ value }: { value: unknown }) => splitIdList(value))
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(MAX_TASK_MENTION_IDS)
+  @ArrayMaxSize(TASK_MENTION_RESOLVE_MAX)
   @IsUUID(undefined, { each: true })
   ids: string[];
 }

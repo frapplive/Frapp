@@ -75,11 +75,14 @@ export function TaskMentionChip({
   pickedTitle?: string | null;
   className?: string;
 }) {
-  const { data, isPending } = useTaskMention(taskId);
+  const { data } = useTaskMention(taskId);
   const now = useNow();
   const box = cn(TASK_MENTION_CHIP, className);
 
-  if (isPending && !data) {
+  // Loading, or a read that failed (a network error, or the chapter turned
+  // Tasks off): the neutral "Task", never "Removed task", which would say the
+  // task was deleted when nobody knows that.
+  if (data === undefined) {
     return (
       <span className={box} data-task-mention={taskId} data-state="loading">
         <TaskStateMark done={false} />
@@ -92,7 +95,7 @@ export function TaskMentionChip({
     );
   }
 
-  if (!data || data.state === "removed") {
+  if (data === null || data.state === "removed") {
     return (
       <span className={box} data-task-mention={taskId} data-state="removed">
         <TaskStateMark done={false} />

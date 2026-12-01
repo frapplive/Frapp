@@ -21,10 +21,7 @@ export {
 } from "./markdown-flow";
 import { exceedsParseBudget } from "./markdown-parse-budget";
 export { remarkMentionChips } from "./markdown-mentions";
-export {
-  remarkTaskMentions,
-  TASK_MENTION_ELEMENT,
-} from "./markdown-task-mentions";
+export { remarkTaskMentions } from "./markdown-task-mentions";
 
 // Only the combined check is exported, not its two halves: a renderer that
 // asked one of them would pay the other's parse.

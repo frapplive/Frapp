@@ -29,6 +29,7 @@ import type {
 } from '#domain/entities/task.entity';
 import { TaskStatus } from '#domain/entities/task.entity';
 import { taskDueInstant } from '#domain/utils/member-nudge';
+import { mayReadTask, taskDisplayStatus } from '#domain/utils/task-read';
 import {
   normalizeProofLink,
   proofLinkOpens,
@@ -147,11 +148,7 @@ function displayStatusOf(
   task: Pick<Task, 'status' | 'due_date' | 'due_at'>,
   now: Date,
 ): TaskStatus {
-  return (task.status === TaskStatus.TODO ||
-    task.status === TaskStatus.IN_PROGRESS) &&
-    isPastDue(task, now)
-    ? TaskStatus.OVERDUE
-    : task.status;
+  return taskDisplayStatus(task, now);
 }
 
 /**
@@ -1230,10 +1227,9 @@ export class TaskService {
     userId: string,
     isAdmin: boolean,
   ): Promise<boolean> {
-    if (isAdmin || task.assignee_id === userId) return true;
-    if (!task.followed_by) return false;
-    const follows = await this.audiences.followEntriesOf(chapterId, userId);
-    return follows.includes(task.followed_by);
+    return mayReadTask(task, userId, isAdmin, () =>
+      this.audiences.followEntriesOf(chapterId, userId),
+    );
   }
 
   /** The follower entries a member is in now (#5473). */

@@ -19,10 +19,12 @@
  * the token is one fixed string to find. A pasted task link of that exact
  * shape is a mention too, as pasting an issue link is in Linear and GitHub.
  *
- * Where a token counts: at the start of the body or after whitespace, and
- * ending at whitespace, the end, or sentence punctuation. So a task link inside
- * a Markdown link (`[x](…)`), inside backticks, or with more parameters after
- * it is an ordinary link, on every client and on the API alike.
+ * Where a token counts: at the start of a run of prose or after whitespace,
+ * emphasis (`**…**`) or an autolink's `<`, and ending at whitespace, the end,
+ * sentence punctuation, emphasis or `>`. Code (inline, fenced or indented) and
+ * a Markdown link (`[x](…)`, its label and its address) are stripped before the
+ * API reads the body ({@link mentionableProse}), which is what the renderers'
+ * walk skips too, so a task link quoted there reminds nobody and draws no chip.
  */
 
 import { PRODUCTION_APP_ORIGIN } from "./invite-token";
@@ -33,9 +35,12 @@ export const TASK_MENTION_PATH = "/activity";
 
 /**
  * At most this many task mentions in one message remind anyone; a chip still
- * draws for every token. Ten is the Frapp link list's own cap.
+ * draws for every token.
  */
 export const TASK_MENTIONS_MAX = 10;
+
+/** The most tasks one `GET /v1/tasks/mentions` names. */
+export const TASK_MENTION_RESOLVE_MAX = 40;
 
 /**
  * One counted reminder per task per sender per this many seconds: a further
@@ -61,9 +66,11 @@ const TOKEN_BODY = `${escapeRegExp(PRODUCTION_APP_ORIGIN)}${escapeRegExp(
  * sentence punctuation (which stays outside it, as a bare link's does).
  */
 const TASK_MENTION_TOKEN = new RegExp(
-  `(?<=^|\\s)${TOKEN_BODY}(?=$|\\s|[.,;:!?)\\]]+(?:\\s|$))`,
+  `(?<=^|[\\s*_~<])${TOKEN_BODY}(?=$|[\\s*_~>]|[.,;:!?)\\]]+(?:[\\s*_~]|$))`,
   "g",
 );
+
+const TOKEN_PREFIX = `${PRODUCTION_APP_ORIGIN}${TASK_MENTION_PATH}?${WEB_ADDRESS_PARAMS.activity.task}=`;
 
 /** The whole of a string being exactly one token, for a link's own address. */
 const WHOLE_TOKEN = new RegExp(`^${TOKEN_BODY}$`);
@@ -101,13 +108,25 @@ export function findTaskMentionSpans(text: string): TaskMentionSpan[] {
 }
 
 /**
+ * A raw body with what the renderers never chip blanked out: fenced code
+ * (backticks or tildes, closed or running to the end), indented code lines,
+ * inline code spans, and Markdown links whole (label and address). Each run
+ * becomes one space, so the prose around it keeps its boundaries.
+ */
+export function mentionableProse(content: string): string {
+  return content
+    .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[ \t]*$|(?![\s\S]))/gm, " ")
+    .replace(/^(?: {4}|\t)[^\n]*$/gm, " ")
+    .replace(/(`+)[^`]*?\1/g, " ")
+    .replace(/!?\[[^\]\n]*\]\([^)\n]*\)/g, " ");
+}
+
+/**
  * The tasks a message body mentions, once each, in order, at most
- * {@link TASK_MENTIONS_MAX}. Fenced code blocks are left out first, since no
- * client chips a token there (the link preview's rule, too); inline code
- * already fails the "after whitespace" boundary.
+ * {@link TASK_MENTIONS_MAX}: the tokens in its {@link mentionableProse}.
  */
 export function extractTaskMentionIds(content: string): string[] {
-  const prose = content.replace(/```[\s\S]*?```/g, " ");
+  const prose = mentionableProse(content);
   const ids: string[] = [];
   for (const span of findTaskMentionSpans(prose)) {
     if (!ids.includes(span.taskId)) ids.push(span.taskId);
@@ -116,9 +135,12 @@ export function extractTaskMentionIds(content: string): string[] {
   return ids;
 }
 
-/** Whether a body holds any task token, a cheap check before a resolve. */
+/**
+ * Whether a body may hold a task mention in any shape a renderer chips (a bare
+ * token, `<token>`, a token in emphasis): a cheap check before the walk.
+ */
 export function hasTaskMention(content: string): boolean {
-  return findTaskMentionSpans(content).length > 0;
+  return content.includes(TOKEN_PREFIX);
 }
 
 /**
@@ -165,14 +187,21 @@ export const TASK_MENTION_QUERY_MAX = 40;
  */
 const ACTIVE_TASK_MENTION = /(?<=^|\s)\+((?:\p{L}[^\n+@]*)?)$/u;
 
-/** The `+` mention being typed at `caret`, or `null` when there is none. */
+/**
+ * The `+` mention being typed at `caret`, or `null` when there is none.
+ * `picked` holds the labels a plain-text draft already picked
+ * ({@link TaskMentionPick}): a `+` that starts one is that pick, not a new
+ * search, so typing on after a pick never reopens the list.
+ */
 export function activeTaskMentionQuery(
   text: string,
   caret: number,
+  picked: readonly string[] = [],
 ): ActiveTaskMentionQuery | null {
   if (caret < 1 || caret > text.length) return null;
   const match = ACTIVE_TASK_MENTION.exec(text.slice(0, caret));
   if (!match) return null;
+  if (picked.some((label) => text.startsWith(label, match.index))) return null;
   const query = match[1] ?? "";
   if (query.length > TASK_MENTION_QUERY_MAX) return null;
   return { start: match.index, query, end: caret };
@@ -264,27 +293,47 @@ export function draftWithTaskPick(
  * The body a draft sends: each pick's label, where the draft still holds it
  * whole, replaced by its task's token. A label the member edited since is
  * left as the text they wrote, which mentions nothing.
+ *
+ * Picks are kept one per pick, in the order made, so two copies of a group
+ * task with one title ("+Clean kitchen" twice) each send their own token, in
+ * the order they were picked. The longest labels go first, so "+Book venue"
+ * never takes the front of "+Book venue deposit".
  */
 export function withTaskPicksApplied(
   text: string,
   picks: readonly TaskMentionPick[],
 ): string {
   let out = text;
-  for (const pick of picks) {
-    const index = out.indexOf(pick.label);
+  const ordered = picks
+    .map((pick, order) => ({ pick, order }))
+    .sort((a, b) => b.pick.label.length - a.pick.label.length || a.order - b.order);
+  for (const { pick } of ordered) {
+    const index = labelIndex(out, pick.label);
     if (index < 0) continue;
-    const after = out.charAt(index + pick.label.length);
-    // The label must end where a word does, or "+Book the venue" would match
-    // inside "+Book the venues".
-    if (after && !/[\s.,;:!?)\]]/u.test(after)) continue;
-    const before = index === 0 ? "" : out.charAt(index - 1);
-    if (before && !/\s/u.test(before)) continue;
     out =
       out.slice(0, index) +
       taskMentionToken(pick.task_id) +
       out.slice(index + pick.label.length);
   }
   return out;
+}
+
+/**
+ * Where a label first stands whole in `text`: after the start or whitespace,
+ * before the end, whitespace or punctuation, so "+Book the venue" never
+ * matches inside "+Book the venues". -1 when it doesn't.
+ */
+function labelIndex(text: string, label: string): number {
+  for (let from = 0; ; ) {
+    const index = text.indexOf(label, from);
+    if (index < 0) return -1;
+    const after = text.charAt(index + label.length);
+    const before = index === 0 ? "" : text.charAt(index - 1);
+    if ((!after || /[\s.,;:!?)\]]/u.test(after)) && (!before || /\s/u.test(before))) {
+      return index;
+    }
+    from = index + 1;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -300,12 +349,4 @@ export function remindedTimesLabel(count: number | null | undefined): string | n
 /** The reminder push's title: "{Sender} reminded you". */
 export function taskReminderTitle(senderName: string | null): string {
   return `${senderName?.trim() || "Someone"} reminded you`;
-}
-
-/** The reminder as one line, for the in-app row: "{Sender} reminded you: {title}". */
-export function taskReminderLine(
-  senderName: string | null,
-  taskTitle: string,
-): string {
-  return `${taskReminderTitle(senderName)}: ${taskTitle}`;
 }

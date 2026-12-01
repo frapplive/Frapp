@@ -50,13 +50,14 @@ const message = (content: string): PostedMessage => ({
   sender_id: SENDER,
   content,
   thread_root_id: null,
+  enabled_modules: null,
 });
 
 function setup(
   options: {
-    tasks?: Task[];
-    managers?: string[];
-    follows?: Record<string, string[]>;
+    tasks?: readonly Task[];
+    managers?: readonly string[];
+    follows?: Record<string, readonly string[]>;
     canRead?: boolean;
     blocked?: boolean;
     counted?: boolean;
@@ -211,6 +212,17 @@ describe('TaskMentionService.remindFrom', () => {
     expect(outcomes).toEqual([{ task_id: TASK, reminded: false, skipped }]);
     expect(notifications.notifyUser).not.toHaveBeenCalled();
     if (skipped !== 'limited') expect(tasks.recordReminder).not.toHaveBeenCalled();
+  });
+
+  it('reminds nobody while the chapter has Tasks off', async () => {
+    const { service, tasks, notifications } = setup({ managers: [SENDER] });
+    const outcomes = await service.remindFrom({
+      ...message(body),
+      enabled_modules: { tasks: false },
+    });
+    expect(outcomes).toEqual([]);
+    expect(tasks.findByIds).not.toHaveBeenCalled();
+    expect(notifications.notifyUser).not.toHaveBeenCalled();
   });
 
   it('reads nothing for a message with no task in it', async () => {

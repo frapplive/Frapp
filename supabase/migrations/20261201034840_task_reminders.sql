@@ -21,7 +21,9 @@
 -- Locks. The foreign keys add triggers to `tasks`, `chapters`, `users` and
 -- `chat_messages`, each taking a SHARE ROW EXCLUSIVE lock until commit; the
 -- table is new and empty, so that is milliseconds. The new column has a
--- constant default, so adding it rewrites nothing.
+-- constant default, so adding it rewrites nothing. Replacing the tasks
+-- calendar trigger takes a SHARE ROW EXCLUSIVE lock on `tasks` for the
+-- statement, also milliseconds.
 
 create table if not exists public.task_reminders (
   id uuid primary key default gen_random_uuid(),
@@ -71,13 +73,44 @@ begin
 end;
 $$;
 
--- A trigger function needs no grant; it is not an RPC.
+-- A trigger function needs no grant; it is not an RPC. Supabase grants
+-- `anon` and `authenticated` execute directly, so they are revoked by name
+-- (guarded: the roles are absent in bare Postgres).
 revoke all on function public.task_reminders_count() from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on function public.task_reminders_count() from anon;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke all on function public.task_reminders_count() from authenticated;
+  end if;
+end
+$$;
 
 drop trigger if exists task_reminders_count on public.task_reminders;
 create trigger task_reminders_count
   after insert on public.task_reminders
   for each row execute function public.task_reminders_count();
+
+-- A count is not something a calendar shows. `tasks_mark_google_calendar_due`
+-- (20261113040008) pulls every active Google Calendar connection in the
+-- chapter forward on any change to a task, so without this each counted
+-- reminder would resync the chapter's calendars for nothing. The trigger is
+-- split: inserts and deletes as before, and an update only when something
+-- other than `reminder_count` changed.
+drop trigger if exists tasks_mark_google_calendar_due on public.tasks;
+create trigger tasks_mark_google_calendar_due
+  after insert or delete on public.tasks
+  for each row
+  execute function public.google_calendar_mark_chapter_due();
+
+drop trigger if exists tasks_mark_google_calendar_due_on_update on public.tasks;
+create trigger tasks_mark_google_calendar_due_on_update
+  after update on public.tasks
+  for each row
+  when ((to_jsonb(old) - 'reminder_count') is distinct from (to_jsonb(new) - 'reminder_count'))
+  execute function public.google_calendar_mark_chapter_due();
 
 -- Record one reminder, or answer false when it isn't counted: the sender
 -- reminded about this task within `p_window` already, or this message

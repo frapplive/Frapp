@@ -1477,6 +1477,7 @@ export class ChatService {
         sender_id: input.sender_id,
         content: input.content,
         thread_root_id: threadRootId,
+        enabled_modules: input.enabled_modules ?? null,
       });
     }
 

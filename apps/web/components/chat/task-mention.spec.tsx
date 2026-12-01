@@ -111,6 +111,13 @@ describe("a task mention in a message (#6485)", () => {
     expect(loading.container.textContent).not.toContain("https://");
   });
 
+  it("reads 'Task', never 'Removed task', after a failed read", () => {
+    mention.current = { data: undefined, isPending: false };
+    const { container } = render(<MessageMarkdown content={body} />);
+    expect(container.textContent).toContain("Task");
+    expect(container.textContent).not.toContain("Removed task");
+  });
+
   it("leaves a task address inside backticks as code", () => {
     mention.current = ok();
     const { container } = render(

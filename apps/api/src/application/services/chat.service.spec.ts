@@ -3825,6 +3825,7 @@ describe('ChatService', () => {
           sender_id: 'user-1',
           content: expect.stringContaining('activity?task='),
           thread_root_id: null,
+          enabled_modules: null,
         });
       });
 
