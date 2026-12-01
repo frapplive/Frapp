@@ -288,6 +288,7 @@ export function EventAgendaSection({
         agenda={agenda}
         canEdit={canEdit}
         reshape={reshape}
+        gripSpace={reshape || (canEdit && showNewBusiness)}
         showChecks={showChecks}
         checkOffOpen={checkOffOpen}
         canTable={showChecks && checkOffOpen}
@@ -325,6 +326,7 @@ export function EventAgendaSection({
             agenda={agenda}
             canEdit={canEdit}
             reshape={canEdit}
+            gripSpace={reshape || (canEdit && showNewBusiness)}
             showChecks={showChecks}
             checkOffOpen={checkOffOpen}
             canTable={showChecks && checkOffOpen}
@@ -362,6 +364,7 @@ function AgendaPart({
   agenda,
   canEdit,
   reshape,
+  gripSpace,
   showChecks,
   checkOffOpen,
   canTable,
@@ -375,6 +378,11 @@ function AgendaPart({
   canEdit: boolean;
   /** Add, move, nest and remove: the part is open to this editor. */
   reshape: boolean;
+  /**
+   * Keep the grip's room on a row with no grip, so both parts line up when
+   * only New business is still open (#6478).
+   */
+  gripSpace: boolean;
   showChecks: boolean;
   checkOffOpen: boolean;
   /** Mark tabled: the meeting has started and this member edits it. */
@@ -528,6 +536,8 @@ function AgendaPart({
                   onIndent={indentable ? () => nest(item, true) : undefined}
                   onOutdent={outdentable ? () => nest(item, false) : undefined}
                 />
+              ) : gripSpace ? (
+                <span aria-hidden="true" className="-ml-1 w-5 shrink-0" />
               ) : null}
               {item.tabled ? (
                 <Badge variant="warning" className="shrink-0">
