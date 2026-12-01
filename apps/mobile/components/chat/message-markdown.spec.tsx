@@ -20,6 +20,9 @@ import { drawnText } from "@/test/screen-text";
 import Markdown from "react-markdown";
 import { taskMentionToken } from "@repo/validation";
 import { router } from "expo-router";
+import { taskDueLine, taskMentionKeys, type TaskMention } from "@repo/hooks";
+import { queryClient as appQueryClient } from "@/lib/query-client";
+import { taskMentionShown } from "./task-mention-chip";
 import {
   linkA11yActions,
   MessageMarkdown,
@@ -671,6 +674,7 @@ describe("MessageMarkdown: task mentions (#6485)", () => {
   });
 
   it("offers the chip to a screen reader as Open task", () => {
+    appQueryClient.setQueryData(taskMentionKeys.one("chapter-1", TASK), ok);
     const parsed = parseMessageMarkdown(`see ${TOKEN}`);
     expect(linkA11yActions(parsed.links)).toEqual([
       { name: "openLink:0", label: "Open task" },
@@ -680,6 +684,45 @@ describe("MessageMarkdown: task mentions (#6485)", () => {
     expect(routerPush).toHaveBeenCalledWith({
       pathname: "/task-details",
       params: { id: TASK },
+    });
+    appQueryClient.clear();
+  });
+
+  it("opens nothing from a screen reader for a chip a tap wouldn't open", () => {
+    const parsed = parseMessageMarkdown(`see ${TOKEN}`);
+    routerPush.mockClear();
+    // Still loading: nothing read yet.
+    expect(runLinkA11yAction(parsed.links, "openLink:0")).toBe(true);
+    // Hidden from this reader.
+    appQueryClient.setQueryData(taskMentionKeys.one("chapter-1", TASK), {
+      ...ok,
+      state: "hidden",
+      title: null,
+    });
+    expect(runLinkA11yAction(parsed.links, "openLink:0")).toBe(true);
+    // Removed.
+    appQueryClient.setQueryData(taskMentionKeys.one("chapter-1", TASK), null);
+    expect(runLinkA11yAction(parsed.links, "openLink:0")).toBe(true);
+    expect(routerPush).not.toHaveBeenCalled();
+    appQueryClient.clear();
+  });
+
+  it("draws a chip for a token written as an autolink", () => {
+    taskReads.byId.set(TASK, ok);
+    const tree = render(`see <${TOKEN}>`);
+    expect(chip(tree)).toBeDefined();
+    expect(drawnText(texts(tree)[0]!)).not.toContain("app.frapp.live");
+  });
+
+  it("turns a due red on the shared rule: past due, even before the board marks it", () => {
+    const now = new Date(2026, 7, 17, 12);
+    const shown = taskMentionShown(
+      { ...ok, due_date: "2026-08-14", status: "TODO" } as TaskMention,
+      now,
+    );
+    expect(shown.facts).toContainEqual({
+      text: taskDueLine("2026-08-14", "TODO", now)!.text,
+      overdue: true,
     });
   });
 

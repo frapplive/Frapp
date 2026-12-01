@@ -1,7 +1,13 @@
 import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
-import { useTaskMention, type TaskMention } from "@repo/hooks";
+import type { QueryClient } from "@tanstack/react-query";
+import {
+  taskDueLine,
+  taskMentionKeys,
+  useTaskMention,
+  type TaskMention,
+} from "@repo/hooks";
 import {
   remindedTimesLabel,
   TASK_MENTION_HIDDEN_LABEL,
@@ -10,7 +16,7 @@ import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 import { SignetTokens } from "@repo/theme/signet";
 import { NavGlyph } from "@/components/nav-glyph";
 import { CheckGlyph } from "@/components/tasks/task-glyphs";
-import { formatDueSubtitle } from "@/lib/tasks/format";
+import { queryClient as appQueryClient } from "@/lib/query-client";
 import { useFrappTheme } from "@/lib/theme";
 
 /**
@@ -129,12 +135,44 @@ export function taskMentionShown(
   if (done) {
     facts.push({ text: "Done", overdue: false });
   } else {
-    const due = formatDueSubtitle(mention.due_at ?? mention.due_date, now);
-    if (due) facts.push({ text: due, overdue: mention.status === "OVERDUE" });
+    // The shared due line (`taskDueLine`), so a chip turns red on the same
+    // day on both clients.
+    const due = taskDueLine(
+      mention.due_at ?? mention.due_date,
+      mention.status ?? "TODO",
+      now,
+    );
+    if (due) facts.push(due);
   }
   const reminded = remindedTimesLabel(mention.reminder_count);
   if (reminded) facts.push({ text: reminded, overdue: false });
   return { title: mention.title, facts, muted: false, done, opens: true };
+}
+
+/**
+ * Whether a chip for this task opens it now: the read this reader already has
+ * (`taskMentionKeys.one`) says it may see the task. A screen reader's "Open
+ * task" asks this at the moment it runs, so a hidden, removed or still-loading
+ * chip opens nothing there either, as a tap on it doesn't.
+ */
+export function taskMentionOpens(
+  taskId: string,
+  client: QueryClient = appQueryClient,
+): boolean {
+  const reads = client.getQueriesData<TaskMention | null>({
+    predicate: (query) => {
+      const chapterId = query.queryKey[1];
+      const key = taskMentionKeys.one(
+        typeof chapterId === "string" ? chapterId : null,
+        taskId,
+      );
+      return (
+        query.queryKey.length === key.length &&
+        key.every((part, index) => query.queryKey[index] === part)
+      );
+    },
+  });
+  return reads.some(([, read]) => taskMentionShown(read, new Date()).opens);
 }
 
 /** Opens a mentioned task's screen, as a task push does. */

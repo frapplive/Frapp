@@ -42,6 +42,7 @@ import { SignetTokens } from "@repo/theme/signet";
 import { openMessageLink } from "@/lib/chat/open-link";
 import {
   openTaskMention,
+  taskMentionOpens,
   TaskMentionChip,
 } from "@/components/chat/task-mention-chip";
 import {
@@ -516,13 +517,17 @@ export function linkA11yActions(
 export function runLinkA11yAction(
   links: MessageLink[],
   actionName: string,
+  /** Whether a task chip opens now (`taskMentionOpens`); injectable for specs. */
+  taskOpens: (taskId: string) => boolean = taskMentionOpens,
 ): boolean {
   if (!actionName.startsWith(OPEN_LINK_ACTION_PREFIX)) return false;
   const link = links[Number(actionName.slice(OPEN_LINK_ACTION_PREFIX.length))];
   if (!link) return false;
   const taskId = taskIdOfMentionHref(link.href);
   if (taskId) {
-    openTaskMention(taskId);
+    // Only a chip whose read says the reader may see the task opens, as only
+    // that chip takes a tap: hidden, removed and loading ones do nothing.
+    if (taskOpens(taskId)) openTaskMention(taskId);
     return true;
   }
   void openMessageLink(link.href, { dashboardLinksInApp: true });

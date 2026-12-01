@@ -197,6 +197,12 @@ export interface SendOptions {
    * picked name reaches that member or nobody, never another by name.
    */
   mentionPicks?: readonly MentionPick[] | null;
+  /**
+   * What goes back into the draft when the send can't be queued, when that
+   * isn't the body: the composer's task labels, which the body carries as
+   * tokens (#6485). Absent, the body itself.
+   */
+  restoreText?: string;
 }
 
 /** What a failed Close sign-ups or Close form says when chat-core says nothing. */
@@ -1062,8 +1068,9 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
               "Your last message couldn't be queued and was discarded. Re-enter it to try again.",
             );
           } else {
-            latestDraftRef.current = body;
-            setDraftState(body);
+            const restored = options?.restoreText ?? body;
+            latestDraftRef.current = restored;
+            setDraftState(restored);
             // Put the photos back too, or the member loses a photo that is
             // still sitting in the bucket with no way to reach it again.
             if (staged.length > 0) {

@@ -227,6 +227,12 @@ export interface ChatComposerProps {
    */
   onPickTask?: (pick: TaskMentionPick) => void;
   /**
+   * The labels already picked into this text (`useComposerStaging`'s
+   * `taskPickLabels`): a `+` starting one is that pick, so typing on after it
+   * never reopens the list.
+   */
+  taskPickLabels?: readonly string[];
+  /**
    * A member with Ask, in a composer that can ask from where it is (#4713):
    * `@` offers Frapp. `naming` is true while the draft names `@Frapp`, so
    * Send will ask instead of posting. Null or absent for everyone else.
@@ -260,6 +266,8 @@ export interface ChatComposerProps {
 
 /** Dictation's cleanup where nothing may reach Frapp Intelligence: the words as heard. */
 const KEEP_AS_HEARD = async (): Promise<string | null> => null;
+/** No task picked yet: one shared empty list, so the default never changes identity. */
+const NO_LABELS: readonly string[] = [];
 
 export function ChatComposer({
   value,
@@ -284,6 +292,7 @@ export function ChatComposer({
   onPickMember,
   taskMentions = false,
   onPickTask,
+  taskPickLabels = NO_LABELS,
   ask = null,
   onSchedule,
   scheduled = null,
@@ -312,7 +321,7 @@ export function ChatComposer({
   // can't hold an `@`, so the two never claim the same caret anyway.
   const taskQuery =
     taskMentions && !mention.open && mention.typingCaret !== null
-      ? activeTaskMentionQuery(value, mention.typingCaret)
+      ? activeTaskMentionQuery(value, mention.typingCaret, taskPickLabels)
       : null;
   const sendClear = useClearedOnSend(inputRef, value);
   // An edit opened just after a send is the member's own typing: nothing in

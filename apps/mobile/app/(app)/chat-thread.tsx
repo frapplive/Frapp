@@ -90,6 +90,7 @@ import {
   useImportantMessages,
   ASK_TURNS_ABOVE_ALL,
   placeAskTurns,
+  useRefreshTaskMentionsAfterSend,
 } from "@repo/hooks";
 import { useSaveMessage } from "@/lib/chat/save-message";
 import { useRemindMessage } from "@/lib/chat/message-reminder";
@@ -1264,6 +1265,8 @@ function ChannelThreadScreen() {
   // A staged reply or an open edit (#2775), keyed by channel. Typing into the
   // draft still emits typing; typing into an edit does not, since nothing new
   // is on its way.
+  // The sender's own task chips read again once a send counted its reminder.
+  const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
   const staging = useComposerStaging({
     channelId,
     viewerId,
@@ -1277,6 +1280,7 @@ function ChannelThreadScreen() {
     sendInFlight,
     edit,
     onSending: followSend,
+    onSent: refreshTaskMentions,
   });
   const submitComposer = staging.submit;
   const addMentionPick = staging.addMentionPick;
@@ -2477,6 +2481,7 @@ function ChannelThreadScreen() {
               onPickMember={addMentionPick}
               taskMentions={taskMentions}
               onPickTask={staging.addTaskPick}
+              taskPickLabels={staging.taskPickLabels}
               ask={mayAskHere ? { naming: asksFrapp } : null}
               dictationTarget={channelId}
               tidyDictation={

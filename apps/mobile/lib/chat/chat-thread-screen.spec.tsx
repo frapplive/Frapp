@@ -537,6 +537,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     // GIFs (#4631): off here, so the + sheet offers no GIF row.
     useGifAvailability: () => ({ available: false, provider: "" }),
     useActiveChapterId: () => "chapter-1",
+    useRefreshTaskMentionsAfterSend: () => () => {},
     // Pinned and Saved (#3723): nothing saved, no pins, writes that succeed.
     useBookmarkedMessageIds: () => SAVED,
     useBookmarkMessage: () => bookmarkWrites.save,

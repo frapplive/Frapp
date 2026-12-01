@@ -13,6 +13,7 @@ import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
   formatScheduledFor,
   useScheduledMessages,
+  useRefreshTaskMentionsAfterSend,
   useScheduleMessage,
 } from "@repo/hooks";
 import type { MentionPick } from "@repo/validation";
@@ -119,6 +120,9 @@ export function useScheduleSend({
   const listChannel = showList ? channelId : null;
   const list = useScheduledMessages(listChannel, threadRootId);
   const create = useScheduleMessage();
+  // The sender's own task chips read again once a schedule with a task in it
+  // is saved (#6485).
+  const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
   // What the open sheet schedules, why it can't, and when it opened, as they
   // stood on the long press.
   const [target, setTarget] = useState<{
@@ -177,10 +181,11 @@ export function useScheduleSend({
         shown.threadRootId === target.threadRootId &&
         shown.draft.trim() === target.text;
       if (cleared) setDraft("");
+      const content = bodyFor ? bodyFor(target.text) : target.text;
       try {
         await create.mutateAsync({
           channelId: target.channelId,
-          content: bodyFor ? bodyFor(target.text) : target.text,
+          content,
           sendAt: at,
           mentionPicks: picksFor(target.text),
           attachments: target.attachments.map(attachmentRequestBody),
@@ -209,6 +214,7 @@ export function useScheduleSend({
         }
         throw error;
       }
+      refreshTaskMentions(content);
       onScheduled?.({
         channelId: target.channelId,
         photoKeys: target.photoKeys,
@@ -218,7 +224,16 @@ export function useScheduleSend({
         `Scheduled for ${formatScheduledFor(at, new Date())}`,
       );
     },
-    [bodyFor, create, onScheduled, picksFor, restoreDraftFor, setDraft, target],
+    [
+      bodyFor,
+      create,
+      onScheduled,
+      picksFor,
+      refreshTaskMentions,
+      restoreDraftFor,
+      setDraft,
+      target,
+    ],
   );
 
   // Leaving the channel, or the thread, closes both, as the + sheet's forms

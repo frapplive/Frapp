@@ -1493,6 +1493,17 @@ describe("ChatComposer + task picker (#6485)", () => {
     });
   });
 
+  it("stays shut while the member types on after a pick", () => {
+    const labels = { taskPickLabels: ["+Book the venue"] };
+    expect(offered(typed("see +Book the venue", labels).tree)).toEqual([]);
+    const typingOn = typed("see +Book the venue tomorrow", labels).tree;
+    expect(drawnText(typingOn.root)).not.toContain("No matching tasks");
+    // A fresh `+` after the pick is a new search.
+    expect(offered(typed("see +Book the venue and +co", labels).tree)).toEqual([
+      "Mention task Collect dues. Done",
+    ]);
+  });
+
   it("leaves the + button's sheet alone", () => {
     const onOpenPlus = vi.fn();
     const { tree } = typed("", { onOpenPlus });

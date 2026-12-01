@@ -248,6 +248,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useAuthorAvatars: () => ({ data: undefined }),
   usePermissionList: () => permissions,
   useActiveChapterId: () => "chapter-1",
+  useRefreshTaskMentionsAfterSend: () => () => {},
   useChapterRoster: () => ({
     data: [
       { user_id: "u-fan", display_name: "Frapp Fan" },
