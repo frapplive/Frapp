@@ -14,6 +14,7 @@ import {
   AUDIT_ATTEMPTS,
   AUDIT_BACKOFF_MS,
   AUDIT_TIMEOUT_MS,
+  auditWorstCaseMs,
   exitCodeFor,
   noVerdictHint,
   throwIfSpawnFailed,
@@ -697,8 +698,7 @@ cliTest("the offline path gives npm a budget measured in seconds, not minutes", 
 test("both jobs that run the gate give it its whole retry budget (#3571)", async () => {
   const { workflowJobs } = await import("./helpers/workflow-yaml.mjs");
   const workflows = join(fileURLToPath(new URL("../../../.github/workflows/", import.meta.url)));
-  const budgetMs =
-    AUDIT_ATTEMPTS * AUDIT_TIMEOUT_MS + AUDIT_BACKOFF_MS.slice(0, AUDIT_ATTEMPTS - 1).reduce((a, b) => a + b, 0);
+  const budgetMs = auditWorstCaseMs();
   for (const [file, jobId] of [
     ["ci.yml", "dependency-audit"],
     ["npm-audit-watch.yml", "audit"],
@@ -712,4 +712,20 @@ test("both jobs that run the gate give it its whole retry budget (#3571)", async
       `${file} ${jobId}: timeout-minutes ${capMs / 60_000} is under the gate's ${Math.ceil(budgetMs / 60_000)}-minute budget plus setup`,
     );
   }
+});
+
+test("auditWorstCaseMs matches runAuditWithRetry's own schedule, reusing the last backoff (#3571)", async () => {
+  assert.equal(auditWorstCaseMs(), AUDIT_ATTEMPTS * AUDIT_TIMEOUT_MS + 70_000);
+  assert.equal(auditWorstCaseMs({ attempts: 4, attemptMs: 0, backoffMs: [10, 60] }), 130);
+  const slept = [];
+  await runAuditWithRetry({
+    runOnce: () => {
+      throw new AuditUnavailableError("down", { retriable: true });
+    },
+    attempts: 4,
+    backoffMs: [10, 60],
+    sleep: async (ms) => slept.push(ms),
+    onRetry: () => {},
+  }).catch(() => {});
+  assert.equal(slept.reduce((a, b) => a + b, 0), auditWorstCaseMs({ attempts: 4, attemptMs: 0, backoffMs: [10, 60] }));
 });

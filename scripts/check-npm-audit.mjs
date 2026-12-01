@@ -58,8 +58,8 @@
  *   spawn cap sits just ABOVE that ceiling — it fires only for a process that
  *   is genuinely stuck, never for one still inside npm's own budget.
  *
- *   Worst case is AUDIT_ATTEMPTS × AUDIT_TIMEOUT_MS plus the backoff, about
- *   18 minutes. Both jobs that run this, `dependency-audit` in ci.yml and the
+ *   Worst case (auditWorstCaseMs) is AUDIT_ATTEMPTS × AUDIT_TIMEOUT_MS plus
+ *   the backoff, about 18 minutes. Both jobs that run this, `dependency-audit` in ci.yml and the
  *   daily npm-audit-watch.yml, set `timeout-minutes: 20` to cover it, so a
  *   slow registry ends in this gate's exit 2 rather than a cancelled job
  *   (#3571). A job cap below the budget would hide that verdict; a budget cut
@@ -447,6 +447,26 @@ export const AUDIT_TIMEOUT_MS = NPM_FETCH_TIMEOUT_MS + TIMEOUT_MARGIN_MS;
 export const AUDIT_ATTEMPTS = 3;
 export const AUDIT_BACKOFF_MS = [10_000, 60_000];
 
+/** The wait before retry `attempt` (1-based); runAuditWithRetry's schedule. */
+function backoffBefore(attempt, backoffMs) {
+  return backoffMs[attempt - 1] ?? backoffMs.at(-1) ?? 1000;
+}
+
+/**
+ * The CI path's worst case: every attempt runs to its spawn cap and every
+ * backoff is slept. The jobs that run the gate must allow at least this
+ * (plus setup); a test holds both workflow caps to it (#3571).
+ */
+export function auditWorstCaseMs({
+  attempts = AUDIT_ATTEMPTS,
+  attemptMs = AUDIT_TIMEOUT_MS,
+  backoffMs = AUDIT_BACKOFF_MS,
+} = {}) {
+  let total = attempts * attemptMs;
+  for (let attempt = 1; attempt < attempts; attempt += 1) total += backoffBefore(attempt, backoffMs);
+  return total;
+}
+
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -472,7 +492,7 @@ export async function runAuditWithRetry({
       lastError = error;
       if (attempt === attempts) break;
       onRetry({ attempt, attempts, error });
-      await sleep(backoffMs[attempt - 1] ?? backoffMs.at(-1) ?? 1000);
+      await sleep(backoffBefore(attempt, backoffMs));
     }
   }
   // `attempts < 1` would leave lastError unset and reject with undefined; the
