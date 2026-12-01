@@ -6,7 +6,7 @@ import {
   parseClientVersionHeader,
   parseVersionWithBuild,
 } from '#domain/constants/client-version';
-import { STORE_LISTING_URLS } from '@repo/validation';
+import { type NativeApp, PRODUCTION_NATIVE_APP } from '@repo/validation';
 import { type Env, envValue } from '#domain/utils/env-value';
 
 /**
@@ -31,26 +31,18 @@ export const MINIMUM_VERSION_ENV: Readonly<Record<ClientPlatform, string>> = {
 };
 
 /**
- * Where the blocking update screen sends the member. Optional overrides for
- * {@link DEFAULT_UPDATE_URLS}: during the beta the right place may be a
- * TestFlight link rather than the App Store listing, and the binary cannot
- * learn a new link any other way, which is why it is never baked into it.
+ * Overrides for where the blocking update screen sends the member. Optional:
+ * each app's own links (`installUrls` in `@repo/validation`'s `native-app.ts`:
+ * the store listings for Frapp, the TestFlight link for Frapp Staging) are the
+ * default, so neither environment depends on remembering to fill these in
+ * (until 2026-12-01 staging fell back to the store app's listing, #6487). The
+ * binary cannot learn a new link any other way, which is why it is never
+ * baked into it.
  */
 const UPDATE_URL_ENV: Readonly<Record<ClientPlatform, string>> = {
   ios: 'MOBILE_UPDATE_URL_IOS',
   android: 'MOBILE_UPDATE_URL_ANDROID',
 };
-
-/**
- * The store listings (`STORE_LISTING_URLS` in `@repo/validation`, which the
- * web's Get the app buttons fall back to for the store app,
- * `apps/web/lib/app-install.ts`). A set `MOBILE_UPDATE_URL_*` replaces it here,
- * and the web reads the same value through an Infisical reference. The App Store id is App Store Connect's
- * Apple ID for `live.frapp.mobile` (`apps/mobile/store/README.md`); the Play
- * URL keys on the package name, which is permanent from the first upload.
- */
-export const DEFAULT_UPDATE_URLS: Readonly<Record<ClientPlatform, string>> =
-  STORE_LISTING_URLS;
 
 export interface ClientPolicy {
   updateRequired: boolean;
@@ -100,7 +92,9 @@ export function validateClientPolicyEnv(env: Env): string[] {
 
 /**
  * The policy for one request. Pure over `env` so the spec needs no process
- * state; the service reads `process.env` at call time.
+ * state; the service reads `process.env` at call time. `app` is the one this
+ * deployment serves (Frapp Staging talks only to staging), and its links are
+ * the default update link.
  *
  * Every doubt resolves to "supported": a missing or malformed header, an
  * unknown platform, an unset or (past boot, impossible) malformed minimum. A
@@ -110,6 +104,7 @@ export function validateClientPolicyEnv(env: Env): string[] {
 export function resolveClientPolicy(
   header: string | string[] | undefined,
   env: Env,
+  app: NativeApp = PRODUCTION_NATIVE_APP,
 ): ClientPolicy {
   const client = parseClientVersionHeader(header);
   if (!client) return { updateRequired: false, updateUrl: null };
@@ -118,7 +113,7 @@ export function resolveClientPolicy(
   const updateUrl =
     configuredUrl !== undefined && isHttpsUrl(configuredUrl)
       ? configuredUrl
-      : DEFAULT_UPDATE_URLS[client.platform];
+      : app.installUrls[client.platform];
 
   const rawMinimum = envValue(env, MINIMUM_VERSION_ENV[client.platform]);
   const minimum =
@@ -132,7 +127,10 @@ export function resolveClientPolicy(
 
 @Injectable()
 export class ClientPolicyService {
-  resolve(header: string | string[] | undefined): ClientPolicy {
-    return resolveClientPolicy(header, process.env);
+  resolve(
+    header: string | string[] | undefined,
+    app: NativeApp = PRODUCTION_NATIVE_APP,
+  ): ClientPolicy {
+    return resolveClientPolicy(header, process.env, app);
   }
 }

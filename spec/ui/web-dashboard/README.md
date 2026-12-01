@@ -543,7 +543,7 @@ What the read returns, and who sees which row, is [`../../behavior/activity.md`]
 - **The page is what is left to do, then what the member has running** ([#5779](https://github.com/frapplive/Frapp/issues/5779);
   Paul's direction A, 2026-11-20: one home per question; [`activity.md` § Cards](../../behavior/activity.md#cards) has the table of what moved where).
   It is the phone's Activity tab on web, from the same model in `@repo/hooks` (`activityWeekSummary`, `activityAgenda`, `activityReview`, `activityGroups`), so the two say the same things in the same order ([`../mobile/screens.md`](../mobile/screens.md), Activity;
-  [`principles.md`](../design-system/principles.md) P6).
+  [`principles.md`](../../../.claude/skills/ui-development/principles.md) P6).
   Top to bottom: Now, then the member's cards in their order (To do and Running; the Frapp card is the phone's and holds its place on web, where Edit Activity marks it "On your phone"), then Snoozed and Archive.
   The page header holds the week ring and **Edit Activity**, a small secondary button, as the app's other pages put their actions beside the title (#5686).
 - **Mine and Everyone's** ([#5948](https://github.com/frapplive/Frapp/issues/5948), step 4 of #5943; Paul's pick of 2026-11-24, "two homes": Activity is yours, the Calendar is the chapter's; rules in [`activity.md` § Mine and Everyone's](../../behavior/activity.md#mine-and-everyones)).
@@ -555,7 +555,7 @@ What the read returns, and who sees which row, is [`../../behavior/activity.md`]
   Comparable apps: Asana's My tasks beside a project's board, Linear's My issues beside the team's, and GitHub's Assigned to you beside a repository's issues; each keeps the person's list and the team's board as two views of one place rather than two pages.
   _Changed in #5948 by `pdcarlson`, 2026-11-25:_ "an inbox beside chat, not a home" (#3897) still holds for Mine; the Tasks page, which listed the same tasks a third time (Activity's To do, the Tasks page's My tasks, the Events agenda), is gone.
   Until #5779 the page was the week card, Last week, This semester, To review, To do, the Calendar row, Reminders, Waiting on others and Links (#4766, #5520). _Changed in #5779 by `pdcarlson`, 2026-11-20._
-  It is drawn and checked for four people ([`principles.md` § Three people](../design-system/principles.md#three-people)): a member with nothing due, an average member, a committee chair and the president.
+  It is drawn and checked for four people ([`principles.md` § Three people](../../../.claude/skills/ui-development/principles.md#three-people)): a member with nothing due, an average member, a committee chair and the president.
 - **Edit Activity** (`components/activity/activity-editor.tsx`) swaps the page for the editor as Archive does: Shown (Now first, fixed, then each card with Hide, Move up and Move down as icon buttons, To do without Hide) and Hidden (each with Show), Reset to the default once the member has saved one, and Done, which saves and goes back. `‹ Activity` is Done too. A failed save is a toast, and the page goes back to the saved arrangement.
 - **It lays out by its own width, never the window's.**
   The page is usually a pane beside chat (about 825px in a 1440px window since #5575, and as narrow as 375px when the member widens chat), and the whole window only when chat is closed, so its breakpoints are container queries on the page (`@container`): under 768px of page it is the phone's column, and from 768px a To do row has room for its detail on one line.

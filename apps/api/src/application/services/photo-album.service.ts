@@ -52,6 +52,7 @@ import {
   type StoredObject,
 } from './signed-objects';
 import { keptPhotoEdge, keptThumbhash } from './photo-metadata';
+import { stripUploadedPhotosMetadata } from './uploaded-photo-metadata';
 
 /** Signed-URL lifetime for an album photo, in seconds, as chat's. */
 const PHOTO_URL_TTL_SECONDS = 60 * 60;
@@ -568,6 +569,23 @@ export class PhotoAlbumService {
           `An album holds at most ${ALBUM_PHOTOS_MAX} photos`,
         );
       }
+      // Last before the rows, so no member is handed a link to a photo that
+      // still says where it was taken (#6470); a few at a time, since an add
+      // carries up to fifty. A path another album already files is refused by
+      // the insert below, after its object lost its metadata here: the only
+      // write a refused add can make, and it changes no pixel.
+      await stripUploadedPhotosMetadata(
+        this.storage,
+        PHOTOS_BUCKET,
+        uploadRows.flatMap((row) =>
+          'storage_path' in row
+            ? [
+                row.storage_path,
+                ...(row.preview_storage_path ? [row.preview_storage_path] : []),
+              ]
+            : [],
+        ),
+      );
       const inserted = await this.albums.insertPhotos(
         chapterId,
         albumId,

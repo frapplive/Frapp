@@ -393,7 +393,7 @@ title", 2026-11-20; it was a card with a 96px ring and the next thing to do, #47
 Five of these rules were open points until 2026-11-13, when Paul left them to the build ("make an
 educated choice", [#4793](https://github.com/pdcarlson/Frapp/issues/4793)). Each was kept as built,
 judged for an average member, a committee chair and the president
-([`principles.md` § Three people](../ui/design-system/principles.md#three-people)):
+([`principles.md` § Three people](../../.claude/skills/ui-development/principles.md#three-people)):
 
 - **The week starts Sunday, not Monday.** The Study hours gauge under the ring is "this week" too,
   and a weekly study goal already resets on Sunday; two different weeks on one screen would be

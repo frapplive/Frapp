@@ -36275,6 +36275,12 @@
             "type": "string",
             "maxLength": 1000
           },
+          "details": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "The context the person doing it needs; the suggested task's description. A save that leaves it out keeps the stored item's."
+          },
           "owner_user_id": {
             "type": "string",
             "format": "uuid",
@@ -49969,6 +49975,11 @@
           },
           "text": {
             "type": "string"
+          },
+          "details": {
+            "type": "string",
+            "nullable": true,
+            "description": "An action item version’s context, as on an action item."
           },
           "vote": {
             "nullable": true,
