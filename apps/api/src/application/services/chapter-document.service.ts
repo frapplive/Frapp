@@ -75,7 +75,7 @@ import { RbacService } from './rbac.service';
 import { MeetingService, type PostedMinutesFacts } from './meeting.service';
 import {
   assertUploadRequestAllowed,
-  assertUploadedPathUnder,
+  claimUploadedPathUnder,
   mintChapterUpload,
 } from './chapter-upload';
 
@@ -847,7 +847,7 @@ export class ChapterDocumentService {
     // The bytes must be there before the row moves onto them and the old
     // file goes: a path that was minted but never uploaded to would leave
     // the document pointing at nothing, with its earlier file deleted.
-    await assertUploadedPathUnder(
+    await claimUploadedPathUnder(
       this.storageProvider,
       DOCUMENTS_BUCKET,
       `chapters/${chapterId}/documents/`,

@@ -43,6 +43,7 @@ import {
 } from './google-drive-sync.service';
 import { holdsCode } from './google-drive.service';
 import { toReportableError } from '../../../infrastructure/observability/reportable-error';
+import { withoutPhotoMetadata } from '#domain/utils/image-metadata';
 
 /** How long a check waits after Google asks Frapp to slow down. */
 const RETRY_AFTER_MS = 5 * 60 * 1000;
@@ -173,7 +174,8 @@ export class GoogleDriveLinkService {
     await this.storage.uploadFile(
       DOCUMENTS_BUCKET,
       storagePath,
-      bytes,
+      // A photo filed from Drive keeps no location either (#6470).
+      withoutPhotoMetadata(bytes),
       planned.contentType,
     );
     let document: ChapterDocument;
@@ -303,7 +305,8 @@ export class GoogleDriveLinkService {
       await this.storage.uploadFile(
         DOCUMENTS_BUCKET,
         storagePath,
-        bytes,
+        // A photo filed from Drive keeps no location either (#6470).
+        withoutPhotoMetadata(bytes),
         planned.contentType,
       );
       let replaced: boolean;

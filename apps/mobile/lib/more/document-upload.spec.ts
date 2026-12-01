@@ -262,7 +262,9 @@ describe("pickDocumentPhoto", () => {
 
     await expect(pickDocumentPhoto()).resolves.toEqual({
       status: "picked",
-      image: IMAGE,
+      // The re-encoded copy, measured on disk: a JPEG never goes up as
+      // picked, so its EXIF location stays on the phone (#6470).
+      image: { ...IMAGE, uri: "file:///out.jpg", byteSize: 2048 },
     });
     expect(fs.uploadAsync).not.toHaveBeenCalled();
     // No crop: a document keeps the whole page the member photographed.
@@ -277,7 +279,7 @@ describe("pickDocumentPhoto", () => {
       assets: [
         {
           // A PNG: a JPEG this size is shrunk under the cap rather than
-          // refused (`attachment-upload.ts` § "Camera photos are shrunk").
+          // refused (`attachment-upload.ts` § "Every JPEG is re-encoded").
           uri: "file:///huge.png",
           fileName: "huge.png",
           mimeType: "image/png",

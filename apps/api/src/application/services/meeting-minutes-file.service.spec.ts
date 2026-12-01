@@ -117,7 +117,7 @@ function setup(opts: {
     getSignedInlineAndAttachmentUrls: jest.fn(() =>
       Promise.resolve({ inline: 'https://inline', attachment: 'https://save' }),
     ),
-    // `assertUploadedPathUnder`'s existence check.
+    // `claimUploadedPathUnder`'s existence check.
     listFiles: jest.fn((_bucket: string, folder: string) =>
       Promise.resolve(
         (objects[folder.slice(PREFIX.length + 1)] ?? []).map((o) => o.path),

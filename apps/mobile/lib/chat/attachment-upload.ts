@@ -70,13 +70,20 @@ import {
  * accepted, stored, and served — and then render as a broken image in
  * `message-attachments.tsx`. Re-encoding means the header is true.
  *
- * ## Camera photos are shrunk
+ * ## Every JPEG is re-encoded, which strips its location
  *
- * The one re-encode that is not about the type: a camera photo (a JPEG, or the
- * HEIC transcode) larger than `PHOTO_MAX_EDGE` is brought down to it at
- * `PHOTO_JPEG_QUALITY`. A full-size phone photo is 4 MB and up, and sending it
- * was most of a slow upload. PNG, GIF and WebP are never touched, for the
- * reasons above.
+ * The one re-encode that is not about the type: every camera photo (a JPEG,
+ * or the HEIC transcode) is re-encoded at `PHOTO_JPEG_QUALITY`, and brought
+ * down to `PHOTO_MAX_EDGE` when it is larger. A full-size phone photo is 4 MB
+ * and up, and sending it was most of a slow upload. The re-encode also writes
+ * no EXIF, so the photo loses the GPS position and device details the camera
+ * stored in it, with the orientation applied to the pixels. Until #6470 a JPEG
+ * small enough to need no shrinking went up as picked, location included, so
+ * a member sharing a photo told the channel where it was taken. The API strips
+ * the same metadata from whatever it is handed (`uploaded-photo-metadata.ts`),
+ * which covers older builds; this keeps it off the wire in the first place.
+ * PNG, GIF and WebP are never touched, for the reasons above; a phone camera
+ * writes none of them, and the API strips what they might carry.
  */
 
 /** The mutation the screen already holds, narrowed to what this needs. */
@@ -179,12 +186,13 @@ export async function resolveUploadable(
   // no `fileName` at all both land here; iOS returns a null `fileName` for a
   // limited-permission library pick, which is not a rare path.
   if (declared && isAllowedUploadExtension(kind, filename)) {
-    // A camera JPEG is the one allowlisted type worth shrinking: no
-    // transparency or animation to lose, and a phone's 12-48 MP original is
-    // most of what made an upload slow (see `PHOTO_MAX_EDGE`).
-    if (declared === "image/jpeg" && isOversizedPhoto(asset)) {
-      const shrunk = await encodeJpeg(asset);
-      return { uri: shrunk, filename, contentType: "image/jpeg" };
+    // A camera JPEG is the one allowlisted type re-encoded: no transparency
+    // or animation to lose, a phone's 12-48 MP original is most of what made
+    // an upload slow (see `PHOTO_MAX_EDGE`), and the re-encode drops the EXIF
+    // with its GPS position, whatever the photo's size (#6470).
+    if (declared === "image/jpeg") {
+      const encoded = await encodeJpeg(asset);
+      return { uri: encoded, filename, contentType: "image/jpeg" };
     }
     return { uri: asset.uri, filename, contentType: declared };
   }
@@ -214,18 +222,6 @@ export const PHOTO_MAX_EDGE = 2560;
 
 /** JPEG quality for a re-encoded photo: no visible loss at this size. */
 export const PHOTO_JPEG_QUALITY = 0.8;
-
-/** A JPEG this many bytes or more is re-encoded even when its size is unknown. */
-const PHOTO_MAX_BYTES = 1.5 * 1024 * 1024;
-
-function isOversizedPhoto(asset: {
-  width?: number;
-  height?: number;
-  fileSize?: number;
-}): boolean {
-  const edge = Math.max(asset.width ?? 0, asset.height ?? 0);
-  return edge > PHOTO_MAX_EDGE || (asset.fileSize ?? 0) > PHOTO_MAX_BYTES;
-}
 
 /**
  * Re-encode a photo as JPEG, its longest edge brought down to
@@ -295,7 +291,9 @@ function pickedAsAllowlisted(asset: {
  * 24-112px avatar and crest downloads.
  *
  * - An image already within the bound and small, of an allowlisted type other
- *   than GIF, goes up as picked: re-encoding it would only cost it quality.
+ *   than GIF or JPEG, goes up as picked: re-encoding it would only cost it
+ *   quality. A JPEG is always re-encoded, because the re-encode is what drops
+ *   the EXIF location a phone photo carries (#6470).
  * - Anything else is re-encoded, so a GIF keeps one frame and HEIC becomes an
  *   allowlisted type. It is scaled down only, never up. A photo is JPEG. A logo
  *   is PNG when its source may be transparent and JPEG otherwise; PNG and JPEG
@@ -315,7 +313,11 @@ async function encodeAvatar(
   avatar: "photo" | "logo",
 ): Promise<{ uri: string; filename: string; contentType: string }> {
   const original = pickedAsAllowlisted(asset);
-  const keepable = original !== null && original.contentType !== "image/gif";
+  // GIF keeps one frame; JPEG loses its EXIF location (#6470).
+  const keepable =
+    original !== null &&
+    original.contentType !== "image/gif" &&
+    original.contentType !== "image/jpeg";
 
   // The picker can report 0 for either side; the rendered image knows its own.
   let width = asset.width ?? 0;

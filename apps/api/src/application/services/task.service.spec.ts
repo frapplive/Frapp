@@ -95,6 +95,7 @@ describe('TaskService', () => {
       | 'getSignedDownloadUrl'
       | 'listFiles'
       | 'deleteFiles'
+      | 'downloadFile'
     >
   >;
 
@@ -240,6 +241,7 @@ describe('TaskService', () => {
       getSignedDownloadUrl: jest.fn().mockResolvedValue('https://view'),
       listFiles: jest.fn().mockResolvedValue([]),
       deleteFiles: jest.fn().mockResolvedValue(undefined),
+      downloadFile: jest.fn().mockResolvedValue(null),
     };
 
     mockChatService = {

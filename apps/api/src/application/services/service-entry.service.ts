@@ -29,7 +29,7 @@ import {
   WORKFLOW_HOURS_RECEIPT,
 } from './chapter-workflows.service';
 import {
-  assertUploadedPathUnder,
+  claimUploadedPathUnder,
   assertUploadRequestAllowed,
   memberUploadPrefix,
   mintChapterUpload,
@@ -152,7 +152,7 @@ export class ServiceEntryService {
 
   /**
    * Proof paths are client-echoed from the upload-url flow, so re-validate
-   * server-side before persisting (`assertUploadedPathUnder`): inside the
+   * server-side before persisting (`claimUploadedPathUnder`): inside the
    * creator's own folder of the active chapter's service-proof prefix, so
    * only a path minted for this member, and naming an uploaded object.
    * Whether another entry already holds the path is `create`'s question.
@@ -164,7 +164,7 @@ export class ServiceEntryService {
     userId: string,
     proofPath: string,
   ): Promise<void> {
-    await assertUploadedPathUnder(
+    await claimUploadedPathUnder(
       this.storageProvider,
       SERVICE_BUCKET,
       memberProofPrefix(chapterId, userId),

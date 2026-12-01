@@ -117,6 +117,11 @@ export interface IStorageProvider {
    * to Storage is outbound bandwidth Render bills, so a file fetched from a
    * third party is copied inside Supabase instead: the Discord bot importer's
    * attachments go through `IArchiveMediaCopier` (ADR-26).
+   *
+   * One deliberate exception: a member's photo rewritten without its location
+   * metadata goes back over the original (#6470, `stripUploadedPhotoMetadata`).
+   * Only a photo that still carried metadata is written, which a current
+   * phone build never sends.
    */
   uploadFile(
     bucket: string,

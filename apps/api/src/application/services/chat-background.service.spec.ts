@@ -71,6 +71,7 @@ function setup({
     getSignedUploadUrl: jest.fn(async () => 'https://upload'),
     getSignedDownloadUrl: jest.fn(async () => 'https://signed'),
     listObjects: jest.fn(async () => stored.map((p) => ({ path: p }))),
+    downloadFile: jest.fn(async () => null),
   };
   const access = {
     assertChannelAccess: jest.fn(async (id: string) =>

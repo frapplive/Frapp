@@ -88,6 +88,7 @@ describe('PhotoAlbumService (#6263)', () => {
       | 'getSignedDownloadUrls'
       | 'getSignedUploadUrl'
       | 'listFiles'
+      | 'downloadFile'
       | 'deleteFiles'
     >
   >;
@@ -126,6 +127,7 @@ describe('PhotoAlbumService (#6263)', () => {
         `${folder}/a.jpg`,
       ]),
       deleteFiles: jest.fn().mockResolvedValue(undefined),
+      downloadFile: jest.fn().mockResolvedValue(null),
     };
     rbac = { memberHasAnyPermission: jest.fn().mockResolvedValue(false) };
     blocks = { listBlockedUserIds: jest.fn().mockResolvedValue([BLOCKED]) };

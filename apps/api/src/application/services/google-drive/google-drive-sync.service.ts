@@ -37,6 +37,7 @@ import { listNoWiderThan } from '#domain/utils/document-access';
 import { DOCUMENTS_BUCKET } from '#domain/constants/storage';
 import { chapterUploadKey } from '../chapter-upload';
 import { toReportableError } from '../../../infrastructure/observability/reportable-error';
+import { withoutPhotoMetadata } from '#domain/utils/image-metadata';
 
 /**
  * Folder levels read: the folder itself and nine below it (#5331; until then
@@ -603,7 +604,8 @@ export class GoogleDriveSyncService {
     await this.storage.uploadFile(
       DOCUMENTS_BUCKET,
       storagePath,
-      bytes,
+      // A photo filed from Drive keeps no location either (#6470).
+      withoutPhotoMetadata(bytes),
       file.contentType,
     );
     if (previous) {

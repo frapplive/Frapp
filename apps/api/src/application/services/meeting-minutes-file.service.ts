@@ -28,7 +28,7 @@ import {
 import { MeetingService } from './meeting.service';
 import {
   assertUploadRequestAllowed,
-  assertUploadedPathUnder,
+  claimUploadedPathUnder,
   mintChapterUpload,
   mintedUploadId,
 } from './chapter-upload';
@@ -171,7 +171,7 @@ export class MeetingMinutesFileService implements OnModuleInit {
     if (uploadId === null) {
       throw new BadRequestException('That upload is not for these minutes');
     }
-    await assertUploadedPathUnder(
+    await claimUploadedPathUnder(
       this.storage,
       DOCUMENTS_BUCKET,
       prefix,

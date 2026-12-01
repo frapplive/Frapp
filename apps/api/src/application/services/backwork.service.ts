@@ -52,7 +52,7 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 import { storedFilename } from '#domain/constants/storage';
 import { hasValue } from '#domain/utils/backwork-fill';
 import {
-  assertUploadedPathUnder,
+  claimUploadedPathUnder,
   assertUploadRequestAllowed,
   mintChapterUpload,
 } from './chapter-upload';
@@ -254,7 +254,7 @@ export class BackworkService {
     chapterId: string,
     storagePath: string,
   ) {
-    await assertUploadedPathUnder(
+    await claimUploadedPathUnder(
       this.storageProvider,
       BACKWORK_BUCKET,
       `chapters/${chapterId}/backwork/`,

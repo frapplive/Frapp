@@ -96,6 +96,7 @@ describe('ChapterService', () => {
     deleteFile: jest.Mock;
     deleteFiles: jest.Mock;
     listObjects: jest.Mock;
+    downloadFile: jest.Mock;
   };
   let mockChannelRepo: { createMany: jest.Mock };
   let mockAuditLog: AuditLogServiceMock;
@@ -118,6 +119,9 @@ describe('ChapterService', () => {
       // The logo confirm lists the branding folder to prove the upload
       // happened (#2592). The logo paths these tests confirm are all there
       // unless a test says otherwise.
+      // The confirm reads the logo back to strip its metadata (#6470);
+      // these tests' uploads are not real files, so there is nothing to read.
+      downloadFile: jest.fn().mockResolvedValue(null),
       listObjects: jest
         .fn()
         .mockResolvedValue(

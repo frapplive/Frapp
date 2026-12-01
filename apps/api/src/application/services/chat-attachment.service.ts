@@ -47,6 +47,7 @@ import { keptPhotoEdge, keptThumbhash } from './photo-metadata';
 import { isFromBlockedSender } from './chat-block-mask';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { stripUploadedPhotosMetadata } from './uploaded-photo-metadata';
 import {
   assertUploadRequestAllowed,
   mintChapterUpload,
@@ -358,6 +359,24 @@ export class ChatAttachmentService {
       thumbhash,
       preview_storage_path: preview,
     };
+  }
+
+  /**
+   * Removes the location and device metadata from a message's photos
+   * (#6470, `stripUploadedPhotoMetadata`), over the stored objects. The send
+   * runs it before the message row exists, so no reader, live or later, is
+   * ever handed a link to a photo that still says where it was taken. Never
+   * throws. A scheduled message's photos go through here when it goes out,
+   * since that send is an ordinary `sendMessage`.
+   */
+  async stripPhotoMetadata(
+    attachments: readonly SendMessageAttachmentInput[],
+  ): Promise<void> {
+    await stripUploadedPhotosMetadata(
+      this.storageProvider,
+      CHAT_BUCKET,
+      attachments.map((attachment) => attachment.storage_path),
+    );
   }
 
   /**

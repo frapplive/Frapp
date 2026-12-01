@@ -67,7 +67,7 @@ import {
   type IStorageProvider,
 } from '#domain/adapters/storage.interface';
 import {
-  assertUploadedPathUnder,
+  claimUploadedPathUnder,
   assertUploadRequestAllowed,
   memberUploadPrefix,
   mintChapterUpload,
@@ -532,7 +532,7 @@ export class TaskService {
     path: string,
     field: string,
   ): Promise<void> {
-    await assertUploadedPathUnder(
+    await claimUploadedPathUnder(
       this.storageProvider,
       TASKS_BUCKET,
       memberUploadPrefix(taskPhotoPrefix(chapterId), userId),

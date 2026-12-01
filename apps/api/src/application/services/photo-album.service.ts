@@ -37,7 +37,7 @@ import { isUnsafeStoragePath } from '#domain/utils/storage-path';
 import { RbacService } from './rbac.service';
 import { ChatBlockService } from './chat-block.service';
 import {
-  assertUploadedPathUnder,
+  claimUploadedPathUnder,
   assertUploadRequestAllowed,
   mintChapterUpload,
   mintedUploadId,
@@ -578,7 +578,7 @@ export class PhotoAlbumService {
     }
     await Promise.all(
       paths.map((path) =>
-        assertUploadedPathUnder(
+        claimUploadedPathUnder(
           this.storage,
           PHOTOS_BUCKET,
           albumUploadPrefix(chapterId),
