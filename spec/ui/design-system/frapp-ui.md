@@ -3,7 +3,9 @@
 The components every new screen is composed from, on web and the phone.
 The code holds each component's props, sizes and states; this page holds what each one is for and the rules for using it.
 The tokens they draw with are in [`tokens.md`](tokens.md).
-Built in Stage 1 of the UI cutover ([#6445](https://github.com/frapplive/Frapp/issues/6445) web, [#6446](https://github.com/frapplive/Frapp/issues/6446) phone, epic [#6440](https://github.com/frapplive/Frapp/issues/6440)).
+They are Stage 1 of the UI cutover ([#6445](https://github.com/frapplive/Frapp/issues/6445) web, [#6446](https://github.com/frapplive/Frapp/issues/6446) phone, epic [#6440](https://github.com/frapplive/Frapp/issues/6440)), and this page was written from the contract those two briefs build to.
+A component, its words and its gallery entry are in the code once its brief's PR has merged.
+Until both have, a folder may hold fewer components than this page names; the ones not there yet are being built to this page.
 The legacy UI's components are in [`components.md`](components.md) and bind legacy code only, until the cutover's sweep deletes both ([#6461](https://github.com/frapplive/Frapp/issues/6461)); the new tree may not import them ([`../cutover.md` § The fence](../cutover.md#the-fence)).
 
 ## Where they live

@@ -431,7 +431,8 @@ describe("each surface imports exactly its own system", () => {
  *    key to it retints that token on every chapter at once, and is caught today
  *    only indirectly — by a value assertion that happens to notice, and would
  *    not if the mapped value coincided with the house default, which for the
- *    house tenant it does. `tokens.md` L-01 names this exact trap ("A lane that
+ *    house tenant it does. The deleted web token record's L-01
+ *    (`spec/ui/README.md` § The cutover) names this exact trap ("A lane that
  *    merges them on the board's authority breaks the no-retint rule on every
  *    chapter that picks an accent") and nothing stated it as a rule.
  * 3. **`::selection`**, which had no value, no token and no test before lane 7.

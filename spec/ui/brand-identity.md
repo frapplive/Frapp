@@ -137,7 +137,7 @@ Until then this section said nothing on `main` was legacy, which meant the bone 
 **Until the flip, everything a member opens.**
 The web app, the phone app and the desktop frame draw the legacy UI, the design system that was named Signet internally.
 The new UI is on `main` beside it, behind a preview switch only allowlisted accounts see ([`cutover.md`](cutover.md)).
-The flip PR moves everyone over at once, and the sweep after it ([#6461](https://github.com/frapplive/Frapp/issues/6461)) deletes what is listed here:
+The flip PR moves everyone over at once, and the sweep after it ([#6461](https://github.com/frapplive/Frapp/issues/6461)) deletes what is listed here, in the order and with the one exception [`cutover.md` § The sweep PR](cutover.md#the-sweep-pr) states:
 
 | Legacy | Where | What replaces it |
 | --- | --- | --- |
@@ -149,7 +149,7 @@ The flip PR moves everyone over at once, and the sweep after it ([#6461](https:/
 
 **The marketing site is not part of the cutover.**
 `apps/landing` draws from the Signet theme through the shared preset and keeps its own boards ([`landing/README.md`](landing/README.md)); its look is the marketing track's to change ([#6138](https://github.com/frapplive/Frapp/issues/6138)).
-The sweep can't delete the Signet theme until the landing no longer reads it.
+So the Signet theme, and the legacy token page a test holds it to, outlive the sweep until the landing is off them ([`cutover.md` § The sweep PR](cutover.md#the-sweep-pr)).
 
 **Two golds until the flip.**
 The legacy UI's house gold is `#EFB63B` ([§ 2](#2-the-mark)), which is also what the push notification icon and the billing provider's branding use.

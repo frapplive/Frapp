@@ -29,7 +29,8 @@ Stage 5.
 3. **The new design system:** the tokens
    ([`tokens.md`](../../../spec/ui/design-system/tokens.md), values in `packages/theme/src/tokens.ts`)
    and the components ([`frapp-ui.md`](../../../spec/ui/design-system/frapp-ui.md), code in
-   `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`). The code holds every value; the two pages hold
+   `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`, each landing with its Stage 1 brief, #6445 and
+   #6446). The code holds every value; the two pages hold
    what each thing is for and its rules. `foundations.md` and `components.md` in the same folder are
    the legacy design system's and bind legacy code only.
 4. **Behaviour:** [`spec/behavior/`](../../../spec/behavior/README.md) and the API. A board that needs

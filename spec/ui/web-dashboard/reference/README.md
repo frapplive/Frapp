@@ -150,6 +150,12 @@ a question for the transcript, and getting it in is another run of the route abo
 
 ## Rules for adding an artifact
 
+**Retired with the board (2026-12-01): no artifact is added to this folder any more**
+([`DOCUMENTATION_CONVENTIONS.md` § Where things go](../../../../docs/internal/DOCUMENTATION_CONVENTIONS.md#where-things-go)).
+The rules below are kept only as the record of how the board was committed. Rules 2 and 4 name
+`../tokens.md`, the web token record, which #6448 deleted: nothing is recorded there now, and a
+conflict in the legacy web theme is a GitHub issue.
+
 1. **Commit the artifact itself, not a link to it.** The epic cites paths on a machine this
    repository cannot see. An artifact that is not committed is not a source of truth, because no
    agent and no reviewer can read it.
