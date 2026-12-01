@@ -2,6 +2,22 @@
 
 Shared Tailwind preset, CSS variables and design tokens for Frapp apps.
 
+## The new Frapp's tokens (`./tokens`, `./frapp.css`)
+
+The UI cutover's new tree (epic #6440) draws from one source: `src/tokens.ts`, exported as
+`@repo/theme/tokens`. `src/frapp.css` (`@repo/theme/frapp.css`) is a Tailwind 4 `@theme` block
+generated from it by `src/frapp-css.ts`; `src/tokens.spec.ts` fails when the two disagree, compiles the
+theme to prove it is a closed set, and measures every text colour's contrast. After changing a token:
+
+```bash
+npm run tokens:write -w packages/theme
+```
+
+Web loads the stylesheet through `apps/web/frapp/frapp.css`; the phone reads the module through
+`apps/mobile/frapp/theme.ts`. What each group is for, the rules, and where the reference boards were
+rounded: [`spec/ui/design-system/tokens.md`](../../spec/ui/design-system/tokens.md). Everything below
+this section is the legacy theme, which the new tree may not import and the cutover's sweep deletes.
+
 ## Signet tokens (`./signet`)
 
 `getSignetTokens()` / `signetDarkTokens` are the dark-only Signet design tokens
