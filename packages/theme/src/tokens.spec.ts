@@ -3,11 +3,22 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import {
+  chapterAccentVars,
+  deriveChapterPalette,
+  NEW_SURFACES,
+  readChapterAccent,
+} from "@repo/chapter-theme";
 import { AA_NORMAL, contrastRatio, parseHex, type Rgb } from "@repo/color";
 import { compile } from "tailwindcss";
 import { describe, expect, it } from "vitest";
 
-import { frappThemeVars, renderFrappCss, tokenName } from "./frapp-css";
+import {
+  accentRuntimeVar,
+  frappThemeVars,
+  renderFrappCss,
+  tokenName,
+} from "./frapp-css";
 import {
   accent,
   color,
@@ -134,6 +145,44 @@ describe("the brief's fixed values (#6444)", () => {
       "context",
       "signature",
     ]);
+  });
+});
+
+describe("the tokens and the accent engine agree", () => {
+  // The engine cannot import this package (the dependency runs the other
+  // way), so it restates the surfaces it measures a chapter's colour against,
+  // and the defaults here restate what it derives. Both are pinned.
+  it("measures contrast against these surfaces", () => {
+    expect(
+      Object.fromEntries(
+        Object.entries(NEW_SURFACES).map(([k, v]) => [k, v.toLowerCase()]),
+      ),
+    ).toEqual({
+      ground: color.ground,
+      pane: color.pane,
+      raised: color.raised,
+      held: color.held,
+    });
+  });
+
+  it("defaults to the house seed run through the engine", () => {
+    const house = readChapterAccent(deriveChapterPalette().palette);
+    expect(house).not.toBeNull();
+    expect(
+      Object.fromEntries(
+        Object.entries(house!).map(([k, v]) => [k, v.toLowerCase()]),
+      ),
+    ).toEqual(accent);
+  });
+
+  it("reads each role from the property the engine's bridge writes", () => {
+    const written = Object.keys(chapterAccentVars(accent)).sort();
+    const read = Object.keys(accent).map(accentRuntimeVar).sort();
+    expect(read).toEqual(written);
+  });
+
+  it("uses the engine's house gold as Frapp's own gold", () => {
+    expect(color.houseGold).toBe(accent.text);
   });
 });
 
