@@ -7,14 +7,17 @@ import { ConnectionPill } from "@/components/shared/connection-pill";
 import { Toaster } from "@/components/ui/toaster";
 
 /*
- * Figtree is the Signet typeface (brand-identity.md §3 — Geist is explicitly
- * rejected). Variable file, 400–700: the locked weights are 400/600/700 and
- * foundations.md §7 allows no others.
+ * Figtree is Frapp's typeface (brand-identity.md §3 — Geist is explicitly
+ * rejected). One variable file, declared over the weights it holds (300 to
+ * 900). The current app sets type at 400, 600 and 700 only (foundations.md
+ * §7), so it draws as before; the new tree also uses 300 for display titles
+ * and 500 (`@repo/theme/tokens`, #6444), which a narrower range would
+ * silently clamp to 400 and 700.
  */
 const figtree = localFont({
   src: "../../../packages/theme/fonts/FigtreeVF.woff2",
   variable: "--font-figtree",
-  weight: "400 700",
+  weight: "300 900",
   display: "swap",
 });
 

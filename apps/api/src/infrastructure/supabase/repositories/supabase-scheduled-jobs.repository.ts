@@ -83,8 +83,8 @@ interface PollCandidateRow {
  * the read and the guarded write, so "stale" means one thing in both.
  */
 function stalePaletteFilter(engineVersion: number): string {
-  // An integer by construction (`SIGNET_ENGINE_VERSION`); asserted anyway,
-  // because it is interpolated into a filter string.
+  // An integer by construction (`CHAPTER_PALETTE_ENGINE_VERSION`); asserted
+  // anyway, because it is interpolated into a filter string.
   if (!Number.isInteger(engineVersion)) {
     throw new Error(`engine version must be an integer, got ${engineVersion}`);
   }

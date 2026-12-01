@@ -31,7 +31,8 @@ complete, so add the row in the same change that adds the file.
 | Doc | Owns |
 | --- | --- |
 | [`principles.md`](../../../.claude/skills/ui-development/principles.md) | Moved 2026-12-01 to the `ui-development` skill: Frapp's UI principles and the P1 to P8 yes/no checks every screen passes ([`principles.md`](principles.md) is a pointer) |
-| [`foundations.md`](foundations.md) | Neutral ladder, semantic colors, type scale, radius map, spacing grid |
+| [`tokens.md`](tokens.md) | The new UI tree's tokens (UI cutover, #6444): what each group is for, the rules, and where the reference boards were rounded. The values are in `packages/theme/src/tokens.ts` |
+| [`foundations.md`](foundations.md) | Legacy UI: neutral ladder, semantic colors, type scale, radius map, spacing grid |
 | [`components.md`](components.md) | Buttons, inputs, cards, badges, sheets, tabs, and their variants |
 | [`iconography.md`](iconography.md) | Duotone icon recipe, sizing, usage |
 | [`writing.md`](writing.md) | UX writing: microcopy, errors, empty states, tone |

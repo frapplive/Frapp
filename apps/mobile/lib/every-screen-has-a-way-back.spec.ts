@@ -81,6 +81,9 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "to go back to. Its header's Current Frapp leaves the preview. Stage 2, " +
     "which builds Messages, removes this line; the first pushed screen in " +
     "the new tree teaches this walk the new back row instead of joining it.",
+  "x/glass-test":
+    "The glass test (#3545): a temporary screen with its own Back in its " +
+    "glass header. Deleted once #3545 has its answer, and this line with it.",
 };
 
 /** Each route file under the new tree, as its path without the extension. */

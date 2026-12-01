@@ -137,13 +137,13 @@ function readHex(
  *
  * `accentPrimary`/`accentOnPrimary` are gated **together**, both-or-neither —
  * not chained off `generatedAccent`'s own presence check, and not defaulted
- * independently. `SignetPalette` guarantees every engine token together in
+ * independently. `LegacyPaletteKeys` guarantees every engine token together in
  * principle, but nothing here re-validates that at the type level (`palette`
  * is a loosely-typed `jsonb` blob), so treating a palette with one of the pair
  * present and the other missing as "engine path, half-resolved" would pair a
  * chapter's real fill with the *house* foreground (or vice versa) — exactly
  * the uncontrasted combination this hook exists to prevent. Mirrors the
- * all-or-nothing `hasSignetSemanticRoles` gate (`@repo/chapter-theme/accent-vars`)
+ * all-or-nothing `hasLegacyPaletteRoles` gate (`@repo/chapter-theme/accent-vars`)
  * that `apps/web/lib/hooks/use-chapter-theme.ts` applies to this same
  * `theme_palette` data for the same reason.
  */
