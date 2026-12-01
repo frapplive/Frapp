@@ -660,6 +660,8 @@ describe("The agenda's outline (#6478)", () => {
       screen.getByRole("button", { name: 'More for "Rush recap"' }),
     );
     await user.click(await screen.findByRole("menuitem", { name: "Indent" }));
+    // The indented row's grip takes focus back a frame later.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     screen.getByRole("button", { name: "Reorder Line items" }).focus();
     await user.keyboard("{Control>}[[{/Control}");
     const runs = applied(onChange, outline);

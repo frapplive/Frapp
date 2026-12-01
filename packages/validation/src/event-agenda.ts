@@ -170,7 +170,10 @@ export function withAgendaOutline(
   item: EventAgendaItem,
   outline: AgendaOutlineFields,
 ): EventAgendaItem {
-  const { indented: _i, tabled: _t, section: _s, ...rest } = item;
+  const rest: EventAgendaItem = { ...item };
+  delete rest.indented;
+  delete rest.tabled;
+  delete rest.section;
   return {
     ...rest,
     ...(outline.indented ? { indented: true } : {}),

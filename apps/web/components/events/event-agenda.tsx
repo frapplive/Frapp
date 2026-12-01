@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import {
   CirclePause,
   GripVertical,
@@ -394,18 +387,18 @@ function AgendaPart({
   const [said, setSaid] = useState("");
   // The row whose grip takes focus back once a keyboard move or a nesting
   // has redrawn the list: by id, since a group moves past several rows.
-  const [focusId, setFocusId] = useState<string | null>(null);
-  const listRef = useRef<HTMLOListElement>(null);
-  useEffect(() => {
-    if (!focusId) return;
-    setFocusId(null);
-    const grips =
-      listRef.current?.querySelectorAll<HTMLElement>("[data-agenda-grip]") ??
-      [];
-    for (const grip of grips) {
-      if (grip.dataset.agendaGrip === focusId) grip.focus();
-    }
-  }, [focusId, rows]);
+  // The moved row's grip takes focus back once the list has redrawn: by
+  // id, since a group moves past several rows. Item ids are unique on the
+  // page, so the grip is found without holding a ref.
+  function refocus(id: string) {
+    requestAnimationFrame(() => {
+      for (const grip of document.querySelectorAll<HTMLElement>(
+        "[data-agenda-grip]",
+      )) {
+        if (grip.dataset.agendaGrip === id) grip.focus();
+      }
+    });
+  }
   const sortable = useSortableList({
     count: rows.length,
     disabled: locked || !reshape,
@@ -427,7 +420,7 @@ function AgendaPart({
         ? indentAgendaItem(current, item.id)
         : outdentAgendaItem(current, item.id),
     );
-    setFocusId(item.id);
+    refocus(item.id);
     setSaid(
       inward
         ? `${item.text}, indented under the item above`
@@ -439,7 +432,7 @@ function AgendaPart({
   // group next to it (`stepAgendaItem`), so the arrows never split one.
   function step(item: EventAgendaItem, direction: "up" | "down") {
     onChange((current) => stepAgendaItem(current, item.id, direction));
-    setFocusId(item.id);
+    refocus(item.id);
     // Said as a drag's move is: where it landed in its part.
     const after = agendaOutlineRows(
       stepAgendaItem(agenda, item.id, direction),
@@ -451,7 +444,7 @@ function AgendaPart({
 
   return (
     <>
-      <ol ref={listRef} aria-label={label} className="grid">
+      <ol aria-label={label} className="grid">
         {rows.map(({ item, depth, marker }, index) => {
           const indentable = reshape && canIndentAgendaItem(agenda, item.id);
           const outdentable = reshape && canOutdentAgendaItem(agenda, item.id);
