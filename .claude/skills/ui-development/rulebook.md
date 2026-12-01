@@ -120,7 +120,10 @@ These cause most of the iterations, so they come first.
   hand-rolled `<Button>New …</Button>`. On the phone's pushed
   screens it is the floating glass "+" (`ScreenShell`'s `createAction`); on the four tabs that spot is the
   tab bar's quick-actions "+". Whether the phone moves it into the header is open with Paul (11-19).
-  (11-05, 11-19, P8.2)
+  (11-05, 11-19, P8.2) *Changed (2026-12-01), from Paul's 11-27 and 11-28 rulings: one create control
+  with one look stays the rule, but on the boards it is the white filled main button (principle 25 and
+  § 7's accent line; R2Month's "New event" is the boards' `.btn`), not outlined accent; `NewButton` and
+  its outlined-accent style are the legacy tree's.*
 - **Every page beside chat can close** (`ToolPageHeader`'s close; Escape too), and its title sits in its
   own 48px header at `lg` (1024px) and wider, paired with chat's channel header (1056px until 11-24,
   #5946). Top-level pages show the title alone, no chapter-name prefix; only Settings pages read
