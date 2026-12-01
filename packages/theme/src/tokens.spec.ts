@@ -399,9 +399,20 @@ describe("the theme compiles, and is closed", () => {
     expect(classes.filter((cls) => !has(css, cls))).toEqual([]);
   });
 
-  it("writes the chapter's colour as its runtime variable over the house default", async () => {
-    const css = await build(["fr:text-accent-text"]);
-    expect(css).toContain(`var(--accent-text, ${accent.text})`);
+  // The chapter's palette is set on a scope (the shell), not on the root. A
+  // class reaches it only if the `var()` is in the class's own rule: resolved
+  // in a root variable it would be fixed before the scope's value applies.
+  it("reads the chapter's colour inside the class, so a scope's palette reaches it", async () => {
+    const css = await build(["fr:text-accent-text", "fr:bg-accent-subtle-bg"]);
+    const rule = (cls: string) =>
+      new RegExp(`\\.fr\\\\:${cls}\\s*\\{[^}]*\\}`).exec(css)?.[0] ?? "";
+    expect(rule("text-accent-text")).toContain(
+      `var(--accent-text, ${accent.text})`,
+    );
+    expect(rule("bg-accent-subtle-bg")).toContain(
+      `var(--accent-subtle-bg, ${accent.subtleBg})`,
+    );
+    expect(css).not.toContain("--fr-color-accent-text:");
   });
 
   it("sets a display title light, with its tracking", async () => {

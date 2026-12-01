@@ -17,7 +17,8 @@ and how the flip and the sweep after it move it into place. Why and in what orde
 | What a member's address bar or link shows | `/<route>`, the same as today | `/x/<route>` inside the app |
 
 The tokens have one source for both apps and the desktop frame, `packages/theme/src/tokens.ts`
-([`design-system/tokens.md`](design-system/tokens.md)); neither app writes a value of its own.
+([`design-system/tokens.md`](design-system/tokens.md)); neither app writes a value of its own. The
+desktop frame still draws from the legacy theme until the shell brief (#6447) moves it.
 
 Every new route sits under the `/x` prefix, so the new tree and legacy can both serve `/messages` until
 the flip. On web the prefix never shows: a switched-on browser asking for `/messages` is served
@@ -247,13 +248,13 @@ so one line there could switch that check off. `npm run check:ui-rules` holds it
   fails, in either app.
 - That file sets up the new tree's Tailwind build and nothing else. It may hold the layer order, an
   `@import` of `tailwindcss/theme.css`, `tailwindcss/utilities.css` or `@repo/theme/frapp.css`, an
-  `@source` path inside the new tree, and `@theme` (Stage 0's tokens, until #6444 moves them).
+  `@source` path inside the new tree.
 - Everything else in it fails: any other `@import`, `@config`, `@plugin`, an `@source` that leaves the
-  new tree, `@utility`, `@custom-variant`, `@media` and every other at-rule, and a style rule written
+  new tree, an `@theme` (a token is added to `packages/theme/src/tokens.ts`, never written here), `@utility`, `@custom-variant`, `@media` and every other at-rule, and a style rule written
   by hand. One is added to the check's list on purpose, with its reason.
 
-Not checked: the values inside `@theme`, which is where a value is written, and
-`@repo/theme/frapp.css`, which is generated from the tokens.
+Not checked here: `@repo/theme/frapp.css`, which is generated from the tokens and pinned to them by
+`packages/theme/src/tokens.spec.ts`.
 
 ## What the switch shows in Stage 0
 

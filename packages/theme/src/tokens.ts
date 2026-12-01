@@ -6,8 +6,8 @@
  * `frapp.css` beside this file is generated from it (`frapp-css.ts`) and
  * pinned to it by `tokens.spec.ts`, so a value is written once, here:
  *
- * - web and the desktop frame read `@repo/theme/frapp.css` (a Tailwind 4
- *   `@theme` block, imported by `apps/web/frapp/frapp.css`);
+ * - web reads `@repo/theme/frapp.css` (a Tailwind 4 `@theme` block, imported
+ *   by `apps/web/frapp/frapp.css`), and so will the desktop frame (#6447);
  * - the phone reads this module through `apps/mobile/frapp/theme.ts`, which
  *   only adds what React Native needs (a font family per weight, tracking in
  *   points).
@@ -106,7 +106,7 @@ export type ColorToken = keyof typeof color;
  * run through the accent engine (`@repo/chapter-theme`, pinned by
  * `tokens.spec.ts`), which is what a chapter with no colour of its own gets.
  * A chapter's own palette replaces them at runtime, by the same role names
- * (`chapterAccentVars` on web, the new tree's provider on the phone).
+ * (`chapterAccentVars` on web; the phone's provider follows in #6446).
  *
  * The chapter's colour marks only what is selected, on, or a link, plus the
  * chapter's mark (Paul, 2026-11-27 and 11-28).

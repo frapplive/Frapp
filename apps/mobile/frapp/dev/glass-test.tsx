@@ -212,8 +212,11 @@ export function GlassTest() {
           <Pressable
             accessibilityRole="button"
             onPress={() => {
-              void Clipboard.setStringAsync(summary).then(() =>
-                setCopied(true),
+              // A failed copy leaves the button as it was; the numbers
+              // stay on screen and can be read out or selected.
+              Clipboard.setStringAsync(summary).then(
+                () => setCopied(true),
+                () => undefined,
               );
             }}
             style={styles.quietButton}

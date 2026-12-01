@@ -717,9 +717,9 @@ function sheetStatementProblem({ prelude, block }) {
         : `an @source that leaves the new tree ("${target}")`;
     }
     case "theme":
-      // The token sheet: the one place a value is written (until #6444 moves
-      // the tokens to `@repo/theme`).
-      return null;
+      // A value written here would be a token web has and the phone doesn't.
+      // The tokens have one source, packages/theme/src/tokens.ts (#6444).
+      return "an @theme: a token is added to packages/theme/src/tokens.ts, never written in this sheet";
     case "config":
     case "plugin":
       return `@${rule}, which loads a Tailwind config or plugin from outside the new tree`;
@@ -807,12 +807,14 @@ test("new tree CSS: one stylesheet, and only its own Tailwind build in it", () =
       `expected one problem with "${words}", got: ${JSON.stringify(problems)}`,
     );
   }
-  // Stage 0's sheet (the tokens in an @theme), and the sheet #6444 leaves.
-  assert.deepEqual(cssFenceProblems(sheet("@theme { --*: initial; --color-pane: #141317; }")), []);
+  // The sheet as #6444 leaves it loads the tokens; it writes none itself.
   assert.deepEqual(cssFenceProblems(sheet('@import "@repo/theme/frapp.css";')), []);
+  assert.ok(
+    cssFenceProblems(sheet("@theme { --color-pane: #141317; }"))[0]?.includes("tokens.ts"),
+  );
   // A brace or a semicolon inside a string or a comment is not a statement.
   assert.deepEqual(
-    cssFenceProblems(sheet('/* @config "x"; .row { } */ @theme { --font-x: "a;b{c}"; }')),
+    cssFenceProblems(sheet('/* @config "x"; .row { } @theme { --font-x: "a;b{c}"; } */')),
     [],
   );
 });

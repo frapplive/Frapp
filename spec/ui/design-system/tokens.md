@@ -1,6 +1,6 @@
 # The new Frapp's tokens
 
-The values the new UI tree draws with: every colour, size, radius, type role, shadow and motion class, on web, the phone and the desktop frame.
+The values the new UI tree draws with: every colour, size, radius, type role, shadow and motion class, on web and the phone, and on the desktop frame once the shell brief (#6447) moves it off the legacy theme.
 The code holds the values; this page holds what they are for, the rules for using them, and where the reference boards were rounded to get them.
 Written in Stage 1 of the UI cutover ([#6444](https://github.com/frapplive/Frapp/issues/6444), epic [#6440](https://github.com/frapplive/Frapp/issues/6440)).
 The legacy UI's tokens are in [`foundations.md`](foundations.md) and bind legacy code only, until the cutover deletes it.
@@ -10,7 +10,7 @@ The legacy UI's tokens are in [`foundations.md`](foundations.md) and bind legacy
 | | |
 | --- | --- |
 | The one source | `packages/theme/src/tokens.ts`, exported as `@repo/theme/tokens` |
-| Web and the desktop frame | `@repo/theme/frapp.css`, a Tailwind 4 `@theme` block generated from the source by `packages/theme/src/frapp-css.ts` |
+| Web (and the desktop frame from #6447) | `@repo/theme/frapp.css`, a Tailwind 4 `@theme` block generated from the source by `packages/theme/src/frapp-css.ts` |
 | The phone | `apps/mobile/frapp/theme.ts`, which re-exports the source and adds a font family per weight, tracking in points and a shadow as a style |
 | What holds them together | `packages/theme/src/tokens.spec.ts`: the committed CSS must equal what the source renders, the theme must compile as a closed set, and every text colour must clear 4.5:1 where it is used |
 
@@ -32,7 +32,7 @@ Neither app has a token file of its own: Stage 0 gave each app one (`apps/web/fr
 - **Lines and fills.** `line` edges a pane and rules rows; `line-strong` edges a floating layer, a field or a picture; `control-edge` outlines a quiet button; `control-mark` rings an empty check. `fill-field`, `fill-hover` and `fill-active` are the three washes a control takes.
 - **Text** has four levels: `text`, `text-muted` (meta lines, section titles), `text-faint` (counts, timestamps, placeholders), `text-off` (cannot be used).
 - **Status** is `ok`, `warn`, `bad`, drawn as a symbol's colour, each with a wash and an edge for the rare boxed state.
-- **The chapter's colour** (`accent-*`) marks only what is selected, on or a link, plus the chapter's mark. Its seven roles come from the accent engine ([`accent-engine.md`](accent-engine.md)) at runtime; the defaults are the house gold run through the same engine.
+- **The chapter's colour** (`accent-*`) marks only what is selected, on or a link, plus the chapter's mark. Its seven roles come from the accent engine ([`accent-engine.md`](accent-engine.md)) at runtime; the defaults are the house gold run through the same engine. Web's shell sets a chapter's palette on its own element, and each class reads it there (the theme's accent block is `@theme inline` for that reason). The phone's new tree draws the default until its provider reads the palette (#6446, which also adds the engine package to the phone's dependencies).
 - **The main button** is white (`main-button`). **House gold** only where Frapp speaks as itself.
 - **Event types** take one of eight fixed colours (`event-*`). The keys are stored with the type once the backend lands (#6449): add a key, never rename one.
 - **Glass** (`chrome-glass*`) is for chrome only: the sidebar, bars, headers, the tab bar. Only the Glass primitive draws it. **The wash** is the field of colour at the top of the window; only the Wash primitive draws it.

@@ -203,6 +203,11 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
   ];
 }
 
+/** A section whose values are read at runtime from a scope's own properties. */
+function isRuntime(lines: readonly Line[]): boolean {
+  return lines.some(([, value]) => value.startsWith("var(--accent-"));
+}
+
 export function renderFrappCss(): string {
   const header = [
     "/*",
@@ -217,8 +222,22 @@ export function renderFrappCss(): string {
     " * radii, type and motion a class can name are the tokens below.",
     " */",
   ].join("\n");
-  const sections = frappThemeVars()
+  const all = frappThemeVars();
+  const fixed = all
+    .filter(([, lines]) => !isRuntime(lines))
     .map(([title, lines]) => section(title, lines))
     .join("\n\n");
-  return `${header}\n@theme {\n  --*: initial;\n\n${sections}\n}\n`;
+  const runtime = all
+    .filter(([, lines]) => isRuntime(lines))
+    .map(([title, lines]) => section(title, lines))
+    .join("\n\n");
+  // The chapter's colour is `inline`: Tailwind then writes
+  // `var(--accent-text, <default>)` into each class itself, so it resolves on
+  // the element that wears the class and takes the palette of whatever scope
+  // that element is in. In the plain block it would resolve once, at the
+  // root, and a palette set on the shell could never reach a class.
+  return (
+    `${header}\n@theme {\n  --*: initial;\n\n${fixed}\n}\n\n` +
+    `@theme inline {\n${runtime}\n}\n`
+  );
 }

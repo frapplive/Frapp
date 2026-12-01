@@ -45,15 +45,6 @@
   --color-house-gold-wash: rgba(231, 200, 107, 0.14);
   --color-focus: rgba(255, 255, 255, 0.7);
 
-  /* The chapter's colour: its own palette at runtime, the house default otherwise */
-  --color-accent-primary: var(--accent-primary, #ddb844);
-  --color-accent-hover: var(--accent-hover, #d2ad37);
-  --color-accent-ring: var(--accent-ring, #796938);
-  --color-accent-subtle-bg: var(--accent-subtle-bg, #342b11);
-  --color-accent-border: var(--accent-border, #5f522c);
-  --color-accent-text: var(--accent-text, #e7c86b);
-  --color-accent-on-primary: var(--accent-on-primary, #292109);
-
   /* Event types */
   --color-event-amber: #f2c063;
   --color-event-coral: #ff8a7a;
@@ -239,4 +230,15 @@
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
   --default-transition-duration: 120ms;
   --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@theme inline {
+  /* The chapter's colour: its own palette at runtime, the house default otherwise */
+  --color-accent-primary: var(--accent-primary, #ddb844);
+  --color-accent-hover: var(--accent-hover, #d2ad37);
+  --color-accent-ring: var(--accent-ring, #796938);
+  --color-accent-subtle-bg: var(--accent-subtle-bg, #342b11);
+  --color-accent-border: var(--accent-border, #5f522c);
+  --color-accent-text: var(--accent-text, #e7c86b);
+  --color-accent-on-primary: var(--accent-on-primary, #292109);
 }

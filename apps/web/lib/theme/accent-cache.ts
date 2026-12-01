@@ -168,8 +168,8 @@ export interface CachedAccent {
  *
  * `deriveChapterPalette` emits exactly this for all seven semantic roles (each
  * goes through `normalizeHex`), so it rejects nothing the engine can
- * legitimately write. The engine's other output — the `--signet-accent-*-alpha`
- * family — is **eight**-digit `#RRGGBBAA`, and the bridge does not map it, so
+ * legitimately write. The engine's other output — the `--accent-*-alpha`
+ * family (stored again as `--signet-accent-*-alpha`) — is **eight**-digit `#RRGGBBAA`, and the bridge does not map it, so
  * the six-digit bound is both what the roles are and a second reason an alpha
  * value could never arrive here by accident.
  *
