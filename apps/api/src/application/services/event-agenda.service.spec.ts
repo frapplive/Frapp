@@ -547,7 +547,12 @@ describe('EventService — agenda and attachments', () => {
           {
             name: 'Renamed',
             attachments: [
-              { id: 'x1', kind: 'link', url: 'https://a.example.com', title: 'A' },
+              {
+                id: 'x1',
+                kind: 'link',
+                url: 'https://a.example.com',
+                title: 'A',
+              },
             ],
           },
           'series',
@@ -559,7 +564,12 @@ describe('EventService — agenda and attachments', () => {
           'ch-1',
           {
             attachments: [
-              { id: 'x1', kind: 'link', url: 'https://a.example.com', title: 'A' },
+              {
+                id: 'x1',
+                kind: 'link',
+                url: 'https://a.example.com',
+                title: 'A',
+              },
             ],
           },
         );

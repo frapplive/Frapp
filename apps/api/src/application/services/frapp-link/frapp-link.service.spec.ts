@@ -263,7 +263,12 @@ describe('keepUnseenLinks', () => {
         title: 'Document',
       },
       { id: 'b', kind: 'minutes' as const, meeting_id: 'm1', title: 'Minutes' },
-      { id: 'c', kind: 'link' as const, url: 'https://a.example.com', title: 'A' },
+      {
+        id: 'c',
+        kind: 'link' as const,
+        url: 'https://a.example.com',
+        title: 'A',
+      },
       {
         id: 'd',
         kind: 'message' as const,
