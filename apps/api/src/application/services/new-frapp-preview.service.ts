@@ -41,9 +41,7 @@ export class NewFrappPreviewService {
     if (current && current.switched_on === on) {
       return { allowed: true, on };
     }
-    const row = current
-      ? await this.previews.setSwitchedOn(userId, on)
-      : null;
+    const row = current ? await this.previews.setSwitchedOn(userId, on) : null;
     if (!row) {
       throw new ForbiddenException({
         code: 'new_frapp.not_allowed',

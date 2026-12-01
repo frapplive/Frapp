@@ -14,9 +14,7 @@ const SELECT = 'user_id, switched_on, added_at, switched_at';
  * read and write is keyed by the account.
  */
 @Injectable()
-export class SupabaseNewFrappPreviewRepository
-  implements INewFrappPreviewRepository
-{
+export class SupabaseNewFrappPreviewRepository implements INewFrappPreviewRepository {
   constructor(
     @Inject(SUPABASE_CLIENT) private readonly supabase: FrappSupabaseClient,
   ) {}

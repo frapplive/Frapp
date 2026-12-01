@@ -105,9 +105,9 @@ describe('NewFrappPreviewController (#6443)', () => {
       const refusal = controller.set(MEMBER, { on: true });
       await expect(refusal).rejects.toBeInstanceOf(ForbiddenException);
       await expect(
-        controller.set(MEMBER, { on: true }).catch(
-          (error: ForbiddenException) => error.getResponse(),
-        ),
+        controller
+          .set(MEMBER, { on: true })
+          .catch((error: ForbiddenException) => error.getResponse()),
       ).resolves.toEqual(
         expect.objectContaining({ code: 'new_frapp.not_allowed' }),
       );
