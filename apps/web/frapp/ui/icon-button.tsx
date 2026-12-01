@@ -1,0 +1,62 @@
+"use client";
+
+import type { ComponentPropsWithRef } from "react";
+import { cn } from "./cn";
+import { FOCUS_CLASS } from "./focus";
+import { HoverWord } from "./hover-word";
+
+/**
+ * A round button that is only a symbol. Its `label` is required: it is the
+ * accessible name and the word shown on hover, so no control is a guess
+ * (principle 17). Use it for a symbol everyone reads the same (close, more,
+ * search, back); anything else gets a worded Button.
+ *
+ * `held` is the pressed look for a toggle that is on or a menu that is open.
+ */
+const ICON_BUTTON_CLASS =
+  "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-muted fr:transition-colors fr:hover:bg-fill-hover fr:hover:text-text fr:active:bg-fill-active fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:hover:bg-transparent fr:data-[state=open]:bg-fill-active fr:data-[state=open]:text-text fr:aria-pressed:bg-fill-active fr:aria-pressed:text-text";
+
+const ICON_BUTTON_SIZE_CLASSES = {
+  base: "fr:size-control",
+  small: "fr:size-control-small",
+} as const;
+
+export type IconButtonProps = Omit<
+  ComponentPropsWithRef<"button">,
+  "aria-label"
+> & {
+  /** What it does, in a word or two: "Close", "More for Calendar". */
+  label: string;
+  size?: keyof typeof ICON_BUTTON_SIZE_CLASSES;
+  /** Don't show the word on hover: for a control whose word is beside it. */
+  quietLabel?: boolean;
+};
+
+export function IconButton({
+  label,
+  size = "base",
+  quietLabel = false,
+  className,
+  type,
+  children,
+  ...props
+}: IconButtonProps) {
+  return (
+    <HoverWord word={quietLabel ? null : label}>
+      <button
+        type={type ?? "button"}
+        aria-label={label}
+        className={cn(
+          ICON_BUTTON_CLASS,
+          ICON_BUTTON_SIZE_CLASSES[size],
+          FOCUS_CLASS,
+          "fr:[&>svg]:size-icon",
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </button>
+    </HoverWord>
+  );
+}

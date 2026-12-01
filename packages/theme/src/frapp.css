@@ -41,6 +41,11 @@
   --color-bad-edge: rgba(255, 156, 156, 0.34);
   --color-main-button: #f5f5f5;
   --color-on-main-button: #0b0a0d;
+  --color-main-button-hover: #e6e6e9;
+  --color-main-button-pressed: #d3d3d8;
+  --color-bad-hover: #ff8a8a;
+  --color-bad-pressed: #f47c7c;
+  --color-on-bad: #0b0a0d;
   --color-house-gold: #e7c86b;
   --color-house-gold-wash: rgba(231, 200, 107, 0.14);
   --color-focus: rgba(255, 255, 255, 0.7);
@@ -140,6 +145,14 @@
   --spacing-face-medium: 36px;
   --spacing-face-large: 40px;
   --spacing-mark: 30px;
+  --spacing-menu: 236px;
+  --spacing-popover: 340px;
+  --spacing-hover-word: 280px;
+  --spacing-dialog: 420px;
+  --spacing-dialog-wide: 580px;
+  --spacing-toast: 360px;
+  --spacing-field-area: 96px;
+  --spacing-status-button: 28px;
 
   /* Radius */
   --radius-pane: 20px;
@@ -210,6 +223,7 @@
   --shadow-dialog: 0 30px 90px rgba(0, 0, 0, 0.6);
 
   /* Layers */
+  --z-index-wash: -1;
   --z-index-sticky: 10;
   --z-index-chrome: 20;
   --z-index-float: 40;

@@ -1,0 +1,85 @@
+"use client";
+
+import { ChevronDown, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+import { cn } from "./cn";
+import { FOCUS_CLASS } from "./focus";
+
+/**
+ * A section's title: small, muted, in sentence case, never bold capitals
+ * (rulebook § 7). A count sits after it in the fainter grey, and one quiet
+ * action may sit at the trailing edge ("Add people").
+ *
+ * Pass `folded` and `onFoldedChange` and the title is a button that folds
+ * the section, with the chevron after the name.
+ */
+export function SectionHeader({
+  title,
+  count,
+  action,
+  folded,
+  onFoldedChange,
+  className,
+}: {
+  title: string;
+  /** "4 people · 1 done", or a number. */
+  count?: ReactNode;
+  action?: ReactNode;
+  folded?: boolean;
+  onFoldedChange?: (folded: boolean) => void;
+  className?: string;
+}) {
+  const Chevron = folded ? ChevronRight : ChevronDown;
+  return (
+    <div
+      className={cn(
+        "fr:flex fr:min-h-8 fr:items-center fr:gap-2 fr:px-1 fr:text-label fr:text-text-muted",
+        className,
+      )}
+    >
+      {onFoldedChange ? (
+        <h2 className="fr:m-0 fr:text-label fr:font-semibold">
+          <button
+            type="button"
+            aria-expanded={!folded}
+            onClick={() => onFoldedChange(!folded)}
+            className={cn(
+              "fr:flex fr:cursor-pointer fr:items-center fr:gap-1 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:font-semibold fr:text-text-muted fr:hover:text-text",
+              FOCUS_CLASS,
+            )}
+          >
+            {title}
+            <Chevron aria-hidden="true" className="fr:size-icon-small" />
+          </button>
+        </h2>
+      ) : (
+        <h2 className="fr:m-0 fr:text-label fr:font-semibold">{title}</h2>
+      )}
+      {count !== undefined && count !== null ? (
+        <span className="fr:text-text-faint">{count}</span>
+      ) : null}
+      {action ? <div className="fr:ml-auto fr:flex">{action}</div> : null}
+    </div>
+  );
+}
+
+/**
+ * The quiet worded action a section header or an empty line carries: a link
+ * in the chapter's colour, which is what the colour is for.
+ */
+export function LinkButton({
+  className,
+  ...props
+}: React.ComponentPropsWithRef<"button">) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-label fr:font-semibold fr:text-accent-text fr:hover:underline",
+        FOCUS_CLASS,
+        className,
+      )}
+      {...props}
+    />
+  );
+}

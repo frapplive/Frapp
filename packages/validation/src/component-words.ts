@@ -1,0 +1,111 @@
+/**
+ * The words the new Frapp's shared components show, on web and on the phone
+ * (UI cutover Stage 1, #6445 and #6446; epic #6440). One home, so the same
+ * moment reads the same on both apps (P6.5): a component imports its words
+ * from here and never types them.
+ *
+ * A screen still owns the words about its own things ("No tasks yet.", "You
+ * changed your major and have not saved it."). What is here is what a
+ * component says whatever screen it is on.
+ */
+
+/**
+ * The five statuses a status symbol draws, on four glyphs: late is the same
+ * yellow clock as waiting, and the word tells them apart (principle 7 and its
+ * 2026-12-01 note; rulebook § 5).
+ */
+export const STATUS_SYMBOLS = [
+  "done",
+  "waiting",
+  "late",
+  "excused",
+  "absent",
+] as const;
+
+export type StatusSymbolName = (typeof STATUS_SYMBOLS)[number];
+
+/**
+ * The word a status shows on hover or tap when its screen gives none. A
+ * screen passes its own where the thing has a better one: "Here",
+ * "Approved", "Waiting for approval", "Missed", "Not approved".
+ */
+export const STATUS_WORDS: Readonly<Record<StatusSymbolName, string>> = {
+  done: "Done",
+  waiting: "Waiting",
+  late: "Late",
+  excused: "Excused",
+  absent: "Absent",
+};
+
+/**
+ * The unsaved-changes guard (Paul, 2026-11-30): leaving keeps the draft and
+ * marks it; Cancel, the X or anything else that would throw it away asks
+ * first. The line under the title is the screen's, and says what changed.
+ */
+export const UNSAVED_CHANGES_WORDS = {
+  title: "Discard your changes?",
+  keep: "Keep editing",
+  discard: "Discard",
+  /** Beside a form that opened with a kept draft in it. */
+  draftRestored: "Draft restored",
+} as const;
+
+/** The create control: "New event", "New task", "New folder". */
+export function newThingLabel(thing: string): string {
+  return `New ${thing}`;
+}
+
+/** The names of the controls a page header and a field carry. */
+export const CONTROL_WORDS = {
+  search: "Search",
+  clearSearch: "Clear search",
+  filter: "Filter",
+  more: "More",
+  close: "Close",
+  back: "Back",
+  dismiss: "Dismiss",
+  previousMonth: "Previous month",
+  nextMonth: "Next month",
+} as const;
+
+/** The Filter button once filters are on: "Filter, 2 on". */
+export function filterButtonLabel(count: number): string {
+  return count > 0
+    ? `${CONTROL_WORDS.filter}, ${count} on`
+    : CONTROL_WORDS.filter;
+}
+
+/** A search that matched nothing: one line where the rows would be. */
+export function nothingMatchesLine(query: string): string {
+  return `Nothing for "${query.trim()}"`;
+}
+
+/**
+ * The error card, when a screen has no better words for what failed: what
+ * happened and what to do, never a status code (P2.3).
+ */
+export const ERROR_CARD_WORDS = {
+  title: "This didn't load",
+  body: "Check your connection, then try again.",
+  retry: "Try again",
+} as const;
+
+/** The action a toast offers to take back what was just done. */
+export const TOAST_UNDO_WORD = "Undo";
+
+/**
+ * The letters a face shows when it has no picture: the first letter of the
+ * first and the last word of the name, so "Elias Brandt" is "EB" and
+ * "Northfield" is "N". The same on both apps, so a person is the same two
+ * letters everywhere. An empty name gives an empty string: the caller draws
+ * the loading shape, never a made-up identity (P2.4).
+ */
+export function faceInitials(name: string | null | undefined): string {
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  const first = words[0];
+  if (!first) return "";
+  const last = words.length > 1 ? words[words.length - 1] : undefined;
+  const letter = (word: string | undefined) =>
+    word ? (Array.from(word)[0] ?? "").toUpperCase() : "";
+  return `${letter(first)}${letter(last)}`;
+}
