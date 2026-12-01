@@ -15,9 +15,10 @@ import {
  *
  * This module says who gets which hue or slot, and holds no look: the fill
  * and the letters' color are each UI tree's own (#6515). Legacy paints a hue
- * with `@repo/theme/member-avatar-tint`; the new tree picks from its own
- * `faceTint` tokens by {@link memberHashIndex}. A tree hands its paint to the
- * hooks through `MemberAvatarPaintContext` (`./member-avatar-paint`).
+ * with `@repo/theme/member-avatar-tint` ({@link memberAvatarPaintByHue}); the
+ * new tree picks from its own `faceTint` tokens by the member's slot
+ * ({@link memberAvatarPaintBySlot}). A tree hands its paint to the hooks
+ * through `MemberAvatarPaintContext` (`./member-avatar-paint`).
  */
 
 /**
@@ -95,4 +96,15 @@ export function memberAvatarPaintByHue(
   tintOf: (hue: string) => MemberAvatarTint,
 ): MemberAvatarPaint {
   return (userId, roleColor) => tintOf(memberAvatarHue(userId, roleColor));
+}
+
+/**
+ * A paint for a tree that keeps a fixed set of tints: every member gets
+ * their stable slot in it ({@link memberHashIndex}), whatever their role.
+ * The new tree mounts its `faceTint` tokens through this.
+ */
+export function memberAvatarPaintBySlot(
+  tints: readonly [MemberAvatarTint, ...MemberAvatarTint[]],
+): MemberAvatarPaint {
+  return (userId) => tints[memberHashIndex(userId, tints.length)]!;
 }

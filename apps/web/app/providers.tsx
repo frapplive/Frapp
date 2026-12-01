@@ -19,7 +19,8 @@ import { ObservabilityIdentityProvider } from "@/lib/providers/observability-ide
  * over the card. `@repo/hooks` says whose face it is and reads no theme, so
  * each UI tree hands it its own paint (#6515). This root still wraps the new
  * tree (`spec/ui/cutover.md` § What the switch shows in Stage 0), which mounts
- * its own paint over this one.
+ * its own paint over this one in `app/(frapp)/x/layout.tsx`
+ * (`frapp/face-paint.tsx`).
  */
 const LEGACY_MEMBER_AVATAR_PAINT = memberAvatarPaintByHue(memberAvatarTint);
 

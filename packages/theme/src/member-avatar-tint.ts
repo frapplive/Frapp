@@ -26,16 +26,14 @@ import { signetDarkTokens } from "./signet";
  */
 const MEMBER_AVATAR_TINT_ALPHA = 0.14;
 
-/** An initials avatar's paint: the circle's fill and the initials' color. */
-export interface MemberAvatarTint {
-  /** The hue at 14% over `--card`, flattened to an opaque hex. */
-  fill: string;
-  /** The full hue. */
-  text: string;
-}
-
-/** Style A ("tinted"): the hue at 14% over `--card`, initials in the hue. */
-export function memberAvatarTint(hue: string): MemberAvatarTint {
+/**
+ * Style A ("tinted"): `fill` is the hue at 14% over `--card`, flattened to an
+ * opaque hex, and `text`, the initials' color, is the full hue. The shape is
+ * `MemberAvatarTint` in `@repo/hooks`, declared there once: this package
+ * can't import the hooks, and the apps' type checks hold the two together
+ * where they hand this paint to them.
+ */
+export function memberAvatarTint(hue: string): { fill: string; text: string } {
   return {
     fill: applyAlpha(
       hue,

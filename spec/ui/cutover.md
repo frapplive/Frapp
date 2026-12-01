@@ -149,15 +149,17 @@ order, on a `through:` line under them.
   chain rule keeps it so: a shared package says who or what a thing is (whose face, which kind of
   row, which seed a chapter starts from) and each UI tree draws it from its own tokens. Where a hook
   must hand back something drawn, the tree hands it the paint: `@repo/hooks` tints a member's
-  initials with whatever `MemberAvatarPaintContext` holds, which legacy mounts from
-  `@repo/theme/member-avatar-tint` and the new tree mounts from its `faceTint` tokens.
+  initials with whatever `MemberAvatarPaintContext` holds, which legacy mounts at its roots from
+  `@repo/theme/member-avatar-tint` and the new tree mounts over them from its `faceTint` tokens, in
+  its own layout (`frapp/face-paint.tsx` in each app, pinned by a spec beside it).
 
 **Not caught:**
 
 - Anything that isn't an import: a value handed over in props or through a context, a route named in
   a string. The new tree draws under the legacy root until the shell brief (#6447) gives it its own,
-  so a paint legacy mounted there (the avatar paint above) reaches a new screen unless the new tree
-  mounts its own over it. CSS has its own check, below.
+  so anything legacy mounts there in a context reaches a new screen unless the new tree mounts its
+  own over it, as it does for the avatar paint above. A context added to a legacy root is checked
+  for that in review. CSS has its own check, below.
 - A raw colour written as data in a shared package: the role palette and the event-type hues in
   `@repo/validation` and the accent presets in `@repo/hooks` are stored values (a role's colour, a
   chapter's seed), which is why they are there. Whether the new tree draws with them is each family

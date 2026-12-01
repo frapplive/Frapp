@@ -20,7 +20,7 @@ describe("DEFAULT_CHAPTER_ACCENT", () => {
     // Equality with the engine's seed, not a hex literal: a seed change must
     // move this without anyone editing a test (#2102). The legacy theme's own
     // copy of the seed is held to the same value in `@repo/theme`'s
-    // `signet.spec.ts`, so legacy draws the default it always did (#6515).
+    // `signet.css.spec.ts`, so legacy draws the default it always did (#6515).
     expect(DEFAULT_CHAPTER_ACCENT).toBe(HOUSE_SEED);
     expect(EMPTY_CHAPTER_IDENTITY.colorAccent).toBe(DEFAULT_CHAPTER_ACCENT);
   });

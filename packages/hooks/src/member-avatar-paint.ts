@@ -21,8 +21,10 @@ const UNPAINTED_MEMBER_AVATAR: MemberAvatarPaint =
  * `useActivityFaces`). Each UI tree mounts its own at its root, from its own
  * tokens, which is how this package draws a face in either tree while reading
  * neither tree's theme (#6515; `spec/ui/cutover.md` § The fence). Legacy web
- * and the legacy phone mount `@repo/theme/member-avatar-tint`; the new tree
- * mounts its `faceTint` tokens.
+ * and the legacy phone mount `@repo/theme/member-avatar-tint` at their roots
+ * (`apps/web/app/providers.tsx`, `apps/mobile/lib/frapp-client.tsx`). Those
+ * roots still wrap the new tree, so it mounts its `faceTint` tokens over
+ * them in its own layout (`frapp/face-paint.tsx` in each app).
  */
 export const MemberAvatarPaintContext = createContext<MemberAvatarPaint>(
   UNPAINTED_MEMBER_AVATAR,

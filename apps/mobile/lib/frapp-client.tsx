@@ -141,7 +141,8 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
       {/*
         The legacy tree's paint for a member with no photo. `@repo/hooks`
         says whose face it is and reads no theme, so each UI tree hands it
-        its own paint (#6515); the new tree mounts its own over this one.
+        its own paint (#6515); the new tree mounts its own over this one
+        in `app/(app)/(frapp)/x/_layout.tsx` (`frapp/face-paint.tsx`).
       */}
       <MemberAvatarPaintContext value={LEGACY_MEMBER_AVATAR_PAINT}>
         <FrappClientProvider

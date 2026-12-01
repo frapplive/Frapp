@@ -5,6 +5,7 @@ import {
   fnv1a32,
   memberAvatarHue,
   memberAvatarPaintByHue,
+  memberAvatarPaintBySlot,
   memberHashHue,
   memberHashIndex,
 } from "./member-avatar-color";
@@ -128,5 +129,31 @@ describe("memberAvatarPaintByHue", () => {
       fill: `over-${hashed}`,
       text: hashed,
     });
+  });
+});
+
+describe("memberAvatarPaintBySlot", () => {
+  const tints = [
+    { fill: "fill-0", text: "text-0" },
+    { fill: "fill-1", text: "text-1" },
+    { fill: "fill-2", text: "text-2" },
+  ] as const;
+
+  it("gives a member their stable slot in the tree's own tints, whatever their role", () => {
+    const paint = memberAvatarPaintBySlot(tints);
+    const id = "3f2c9a10-5b7e-4c1d-9a44-0e6f2b8d7c15";
+    const slot = tints[memberHashIndex(id, tints.length)];
+    expect(paint(id, null)).toBe(slot);
+    // A role color paints a name, never a face, in a tree that tints by slot.
+    expect(paint(id, "#6FD08C")).toBe(slot);
+    expect(paint(id.toUpperCase(), undefined)).toBe(slot);
+  });
+
+  it("reaches every tint across a chapter's worth of members", () => {
+    const paint = memberAvatarPaintBySlot(tints);
+    const seen = new Set(
+      Array.from({ length: 60 }, (_, i) => paint(`member-${i}`, null).fill),
+    );
+    expect(seen.size).toBe(tints.length);
   });
 });

@@ -35,8 +35,8 @@ import { HOUSE_SEED } from "@repo/chapter-theme/accent-vars";
  * `.js` specifiers Turbopack cannot resolve, so importing the barrel passes
  * vitest and fails `next build`. Until #6515 this read the legacy theme's copy
  * of the seed (`@repo/theme/signet`), which put the legacy theme behind every
- * import of this package; `packages/theme/src/signet.spec.ts` now holds that
- * copy to the engine's.
+ * import of this package; `packages/theme/src/signet.css.spec.ts` now holds
+ * that copy to the engine's.
  */
 export const DEFAULT_CHAPTER_ACCENT = HOUSE_SEED;
 
