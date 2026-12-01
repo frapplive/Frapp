@@ -232,6 +232,7 @@
   --z-index-toast: 70;
 
   /* Opacity */
+  --opacity-hidden: 0;
   --opacity-disabled: 0.38;
   --opacity-away: 0.55;
 

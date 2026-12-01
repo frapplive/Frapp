@@ -11,8 +11,10 @@ import { HoverWord } from "./hover-word";
  *
  * - `main`: the one white filled action on a surface (principle 25).
  * - `quiet`: everything else that is worded: Cancel, Edit, Send back.
- * - `danger`: the confirming press of something that destroys, inside the
- *   dialog that asked. Never on a page.
+ * - `danger`: the confirming press of something that destroys ("Delete",
+ *   "Remove"), inside the dialog that asked. Never on a page.
+ * - `quietDanger`: a quiet button in red words, for the press that throws
+ *   work away ("Discard") beside the one that keeps it.
  *
  * A main action is greyed until its requirement is met: pass `unmet` with the
  * reason ("Add a title first"). The button stays focusable and says why on
@@ -29,6 +31,8 @@ const BUTTON_VARIANT_CLASSES = {
     "fr:border-control-edge fr:bg-transparent fr:text-text fr:enabled:hover:bg-fill-hover fr:enabled:active:bg-fill-active fr:data-[state=open]:bg-fill-active",
   danger:
     "fr:border-transparent fr:bg-bad fr:text-on-bad fr:enabled:hover:bg-bad-hover fr:enabled:active:bg-bad-pressed",
+  quietDanger:
+    "fr:border-control-edge fr:bg-transparent fr:text-bad fr:enabled:hover:bg-fill-hover fr:enabled:active:bg-fill-active",
 } as const;
 
 const BUTTON_SIZE_CLASSES = {

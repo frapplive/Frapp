@@ -460,6 +460,8 @@ export const layer = {
 export type LayerToken = keyof typeof layer;
 
 export const opacity = {
+  /** Where a layer that fades in starts from. */
+  hidden: 0,
   /** A main action that cannot be pressed yet, and anything else disabled. */
   disabled: 0.38,
   /** Someone who is away: their face, dimmed. */
