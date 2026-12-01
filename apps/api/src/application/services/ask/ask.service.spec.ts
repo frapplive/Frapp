@@ -118,6 +118,8 @@ function build(options: {
   traced?: boolean;
   agentTools?: AgentReadTool[];
   proposeTools?: AgentProposeTool[];
+  /** The change log's read for Ask (2026-12-01). Left out, none is wired. */
+  edits?: { recentForAsk: jest.Mock };
 }) {
   const retrieval = {
     retrieve: jest.fn(
@@ -196,6 +198,7 @@ function build(options: {
     trace as never,
     from as never,
     options.proposeTools ?? [],
+    options.edits as never,
   );
   return {
     service,
@@ -2412,6 +2415,79 @@ describe('AskService', () => {
         expect((await names(OFFICER, { cards: 'many' })).maxCards).toBe(5);
         // And the prompt says nothing of cards to a member offered none.
         expect((await names(OFFICER, {})).system).not.toContain('card');
+      });
+
+      it('reads how this chapter changed its recent cards, of the kinds offered, only when cards are (2026-12-01)', async () => {
+        const change = (kind: string) => ({
+          suggestion_id: `s-${kind}`,
+          chapter_id: CHAPTER,
+          member_id: null,
+          decided_by: 'someone',
+          requested_for: 'someone',
+          ask_id: null,
+          kind,
+          source_type: 'request',
+          decision: 'dismissed',
+          via: null,
+          fields: {},
+          words_sealed: null,
+          reason: null,
+          decided_at: NOW.toISOString(),
+          expires_at: NOW.toISOString(),
+        });
+        const edits = {
+          recentForAsk: jest.fn(async () => ({
+            rows: [change('task'), change('points')],
+            opened: new Map(),
+          })),
+        };
+        const turn = async (over: Partial<AskInput>, read = edits) => {
+          const { service, loop } = build({
+            permissions: OFFICER,
+            agentTools: [agentTool()],
+            proposeTools: [proposeTool()],
+            loop: [{ type: 'end', outcome: outcome() }],
+            edits: read,
+          });
+          const { answer } = await run(service, over);
+          return { given: offeredTo(loop), answer };
+        };
+
+        const offered = await turn({ cards: 'one' });
+        expect(edits.recentForAsk).toHaveBeenCalledWith(CHAPTER, USER, NOW, {
+          days: 30,
+          limit: 80,
+        });
+        const block = offered.given.context.find(
+          (source) => source.id === 'edits',
+        );
+        // Task cards only: this member is offered no points card.
+        expect(block?.text).toContain('- Task cards: 1 dismissed.');
+        expect(block?.text).not.toContain('Points cards');
+        expect(offered.given.system).toContain(
+          'A block titled "How members changed your recent cards"',
+        );
+
+        edits.recentForAsk.mockClear();
+        const none = await turn({});
+        expect(edits.recentForAsk).not.toHaveBeenCalled();
+        expect(none.given.context.map((source) => source.id)).not.toContain(
+          'edits',
+        );
+
+        const failing = await turn(
+          { cards: 'one' },
+          {
+            recentForAsk: jest.fn(async () => {
+              throw new Error('record down');
+            }),
+          },
+        );
+        expect(failing.answer).toBeDefined();
+        expect(failing.given.context.map((source) => source.id)).not.toContain(
+          'edits',
+        );
+        expect(failing.given.system).not.toContain('How members changed');
       });
 
       it('says a card is being worked out, from the loop’s own progress', async () => {

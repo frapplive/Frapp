@@ -265,6 +265,10 @@ describe("Create task from an action item's row (#6051)", () => {
         assignee_id: "u-sam",
       }),
     );
+    // The guess goes with it, so the record compares against it (#6492).
+    expect(mocks.accept.mock.calls[0]![0].guessed).toMatchObject({
+      assignee_id: "u-sam",
+    });
   });
 
   it("opens the quick create from the row's ⋯ menu, and keeps it open as the menu closes", async () => {
@@ -310,6 +314,8 @@ describe("Create task from an action item's row (#6051)", () => {
         task: { existing_task_id: "t-old" },
       }),
     );
+    // A link overrode no guess (#6492).
+    expect(mocks.accept.mock.calls[0]![0].guessed).toBeUndefined();
   });
 
   it("offers Create task in the row's menu too, and Change before creating opens the task form under the row", async () => {

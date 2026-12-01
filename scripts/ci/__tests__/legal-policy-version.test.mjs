@@ -84,6 +84,10 @@
 //   build's consent screen still says Frapp AI and links the policy, and two
 //   Privacy sentences that named the two old names were reworded so they do
 //   not repeat the one new name.
+//   Saying that Frapp Intelligence's later suggestions in the same chapter
+//   read the record of what members changed (2026-12-01, the wording Paul
+//   approved on his decision card) was ruled non-material by the owner the
+//   same day, so it moved only the Privacy pin.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -127,7 +131,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "November 2026",
-    fingerprint: "e56bbf2a598dd547",
+    fingerprint: "ad6e4c4534de21f4",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

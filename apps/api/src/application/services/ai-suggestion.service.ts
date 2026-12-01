@@ -10,7 +10,10 @@ import {
   Optional,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { isModuleEnabled } from '@repo/validation';
+import {
+  isModuleEnabled,
+  type AiSuggestionDismissReasonCode,
+} from '@repo/validation';
 import { WILDCARD } from '#domain/constants/permissions';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import type {
@@ -25,6 +28,7 @@ import {
 } from '#domain/repositories/ai-suggestion.repository.interface';
 import {
   AI_SUGGESTION_KIND_HANDLERS,
+  type AiSuggestionGuess,
   type AiSuggestionKindHandler,
 } from './ai-suggestion-kinds';
 import {
@@ -161,8 +165,13 @@ export interface AiSuggestionDecisionResult {
 }
 
 export type AiSuggestionDecideItem =
-  | { id: string; action: 'accept'; edits?: AiSuggestionEdits }
-  | { id: string; action: 'dismiss' };
+  | {
+      id: string;
+      action: 'accept';
+      edits?: AiSuggestionEdits;
+      guess?: AiSuggestionGuess;
+    }
+  | { id: string; action: 'dismiss'; reason?: AiSuggestionDismissReasonCode };
 
 export type AiSuggestionDecideOutcome =
   | ({ id: string; ok: true } & AiSuggestionDecisionResult)
@@ -729,7 +738,12 @@ export class AiSuggestionService {
     chapterId: string,
     userId: string,
     id: string,
-    options: { edits?: AiSuggestionEdits; enabledModules: EnabledModules },
+    options: {
+      edits?: AiSuggestionEdits;
+      /** What the card guessed, for the change log only (2026-12-01). */
+      guess?: AiSuggestionGuess;
+      enabledModules: EnabledModules;
+    },
   ): Promise<AiSuggestionDecisionResult> {
     const { row, handler } = await this.loadForDecision(chapterId, userId, id);
     if (!this.isWaiting(row)) {
@@ -809,6 +823,7 @@ export class AiSuggestionService {
       handler,
       accepted: payload,
       resultId,
+      guess: options.guess,
     };
     const changes = await this.logDecision(decided);
 
@@ -888,13 +903,14 @@ export class AiSuggestionService {
   /**
    * Dismisses a suggestion. Dismissing one already dismissed changes nothing.
    * `reason` says why when the member said (`already_doing`: the chapter is
-   * already on it, #3930); it goes to the analytics event and is not stored.
+   * already on it, #3930; the rest since 2026-12-01); it goes to the
+   * analytics event and, as a code, to the change log.
    */
   async dismiss(
     chapterId: string,
     userId: string,
     id: string,
-    reason?: 'already_doing',
+    reason?: AiSuggestionDismissReasonCode,
   ): Promise<AiSuggestionDecisionResult> {
     const { row, handler } = await this.loadForDecision(chapterId, userId, id);
     if (!this.isWaiting(row)) {
@@ -913,7 +929,13 @@ export class AiSuggestionService {
         'dismissed',
       );
     }
-    await this.logDecision({ row, decision: 'dismissed', userId, handler });
+    await this.logDecision({
+      row,
+      decision: 'dismissed',
+      userId,
+      handler,
+      reason,
+    });
     this.emit(
       this.analytics.track('ai-suggestion-dismissed', userId, {
         chapterId,
@@ -990,6 +1012,7 @@ export class AiSuggestionService {
       decision: 'dismissed',
       userId,
       handler: this.kinds.get(row.kind),
+      reason: handling.reason,
     });
     this.emit(
       this.analytics.track('ai-suggestion-dismissed', userId, {
@@ -1045,6 +1068,9 @@ export class AiSuggestionService {
       }
       throw this.refusal(after);
     }
+    // The send to the agenda is taken back, so its record is too: the
+    // decision made next is the one the change log keeps.
+    await this.changeLog?.forget(row);
     try {
       await handling.unmake(made);
     } catch (error) {
@@ -1082,9 +1108,10 @@ export class AiSuggestionService {
           item.action === 'accept'
             ? await this.accept(chapterId, userId, item.id, {
                 edits: item.edits,
+                guess: item.guess,
                 enabledModules,
               })
-            : await this.dismiss(chapterId, userId, item.id);
+            : await this.dismiss(chapterId, userId, item.id, item.reason);
         outcomes.push({ id: item.id, ok: true, ...decided });
       } catch (error) {
         if (!(error instanceof HttpException)) throw error;

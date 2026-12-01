@@ -136,6 +136,7 @@ export class AiSuggestionController {
     return AiSuggestionDecisionDto.from(
       await this.suggestions.accept(chapterId, userId, id, {
         edits: editsOf(dto),
+        guess: dto.guessed,
         enabledModules,
       }),
     );
@@ -207,8 +208,13 @@ export class AiSuggestionController {
       userId,
       dto.items.map((item) =>
         item.action === 'accept'
-          ? { id: item.id, action: 'accept', edits: editsOf(item) }
-          : { id: item.id, action: 'dismiss' },
+          ? {
+              id: item.id,
+              action: 'accept',
+              edits: editsOf(item),
+              guess: item.guessed,
+            }
+          : { id: item.id, action: 'dismiss', reason: item.reason },
       ),
       enabledModules,
     );

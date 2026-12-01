@@ -40370,6 +40370,20 @@
           "has_more"
         ]
       },
+      "AiSuggestionGuessDto": {
+        "type": "object",
+        "properties": {
+          "assignee_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The member the card suggested where the suggestion named nobody."
+          },
+          "due_date": {
+            "type": "string",
+            "description": "The due day (YYYY-MM-DD) the card suggested where the suggestion named none."
+          }
+        }
+      },
       "TaskSuggestionEditsDto": {
         "type": "object",
         "properties": {
@@ -40524,6 +40538,14 @@
       "AcceptAiSuggestionDto": {
         "type": "object",
         "properties": {
+          "guessed": {
+            "description": "What the card guessed where the suggestion said nothing, for the change log only (2026-12-01).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiSuggestionGuessDto"
+              }
+            ]
+          },
           "task": {
             "description": "Changes to a suggested task, for edit-then-accept.",
             "allOf": [
@@ -40630,9 +40652,13 @@
           "reason": {
             "type": "string",
             "enum": [
-              "already_doing"
+              "already_doing",
+              "not_a_task",
+              "already_done",
+              "wrong_details",
+              "other"
             ],
-            "description": "`already_doing`: the chapter is already doing what was suggested. Left out for a plain dismissal."
+            "description": "Why, when the member said: `already_doing` (the chapter already does what was suggested), `not_a_task`, `already_done`, `wrong_details` (wrong person, day or words) or `other`. Kept as a code in the change log (2026-12-01). Left out for a plain dismissal."
           }
         }
       },
@@ -40698,6 +40724,14 @@
       "AiSuggestionDecideItemDto": {
         "type": "object",
         "properties": {
+          "guessed": {
+            "description": "What the card guessed where the suggestion said nothing, for the change log only (2026-12-01).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiSuggestionGuessDto"
+              }
+            ]
+          },
           "task": {
             "description": "Changes to a suggested task, for edit-then-accept.",
             "allOf": [
@@ -40740,6 +40774,17 @@
               "accept",
               "dismiss"
             ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "already_doing",
+              "not_a_task",
+              "already_done",
+              "wrong_details",
+              "other"
+            ],
+            "description": "With `dismiss`: why, as `POST …/dismiss` takes it."
           }
         },
         "required": [
