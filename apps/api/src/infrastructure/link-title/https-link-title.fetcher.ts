@@ -280,7 +280,8 @@ export class HttpsLinkTitleFetcher
    * {@link publicUrl} rather than the sign-up list, so any public site.
    */
   async fetchPreview(url: string): Promise<LinkPreviewResult> {
-    return this.read(
+    const addresses: string[] = [];
+    const result = await this.read(
       url,
       publicUrl,
       HTML_ACCEPT,
@@ -290,9 +291,14 @@ export class HttpsLinkTitleFetcher
           await readHead(response, charsetOf(type)),
           finalUrl,
         );
-        return preview === null ? NONE : { outcome: 'preview', preview };
+        return preview === null
+          ? NONE
+          : { outcome: 'preview' as const, preview };
       },
+      addresses,
     );
+    // A short link's video id is only in the addresses it went to (#6474).
+    return { ...result, addresses };
   }
 
   /**
@@ -321,7 +327,7 @@ export class HttpsLinkTitleFetcher
    * every address its host resolves to checked in the connection, redirects
    * followed by hand at most {@link LINK_TITLE_MAX_REDIRECTS} times, and one
    * deadline over the whole chain. `onPage` reads a `200`; anything else ends
-   * the read here.
+   * the read here. `trail`, when given, gets every address asked for, in order.
    */
   private async read<T>(
     url: string,
@@ -332,6 +338,7 @@ export class HttpsLinkTitleFetcher
       contentType: string,
       finalUrl: URL,
     ) => Promise<T | typeof NONE>,
+    trail?: string[],
   ): Promise<T | typeof NONE | ReadFailed> {
     const controller = new AbortController();
     const timer = setTimeout(
@@ -342,6 +349,7 @@ export class HttpsLinkTitleFetcher
     try {
       let target = allow(url);
       for (let hop = 0; target && hop <= LINK_TITLE_MAX_REDIRECTS; hop += 1) {
+        trail?.push(target.href);
         const response = await this.get(target, deadline, accept);
         const status = response.statusCode ?? 0;
         const type = String(response.headers['content-type'] ?? '');

@@ -500,8 +500,35 @@ describe('HttpsLinkTitleFetcher previews (#4806)', () => {
         description: 'What it is about',
         image_url: 'https://www.example.com/img/cover.jpg',
       },
+      addresses: [PAGE],
     });
     expect(net.optionsSeen[0].headers).not.toHaveProperty('cookie');
+  });
+
+  it('gives every address a short link went to, card or not (#6474)', async () => {
+    const SHORT = 'https://vm.tiktok.com/ZMabc123/';
+    const VIDEO = 'https://www.tiktok.com/@frapp/video/7412345678901234567';
+    const LOGIN = 'https://www.tiktok.com/login';
+    const net = fakeNetwork({
+      [SHORT]: { status: 301, headers: { location: VIDEO } },
+      [VIDEO]: { status: 302, headers: { location: LOGIN } },
+      [LOGIN]: { status: 403, headers: HTML, body: '' },
+    });
+    await expect(
+      new HttpsLinkTitleFetcher(net).fetchPreview(SHORT),
+    ).resolves.toEqual({ outcome: 'none', addresses: [SHORT, VIDEO, LOGIN] });
+
+    const failing = fakeNetwork({
+      [SHORT]: { status: 301, headers: { location: VIDEO } },
+      [VIDEO]: { status: 503 },
+    });
+    await expect(
+      new HttpsLinkTitleFetcher(failing).fetchPreview(SHORT),
+    ).resolves.toEqual({
+      outcome: 'failed',
+      reason: 'server-error',
+      addresses: [SHORT, VIDEO],
+    });
   });
 
   it('never connects to a host that resolves to a private address', async () => {
@@ -519,7 +546,10 @@ describe('HttpsLinkTitleFetcher previews (#4806)', () => {
       new HttpsLinkTitleFetcher(net).fetchPreview(
         'https://internal.example.com/',
       ),
-    ).resolves.toEqual(NONE);
+    ).resolves.toEqual({
+      ...NONE,
+      addresses: ['https://internal.example.com/'],
+    });
     expect(net.responses).toHaveLength(0);
   });
 
@@ -532,7 +562,7 @@ describe('HttpsLinkTitleFetcher previews (#4806)', () => {
     });
     await expect(
       new HttpsLinkTitleFetcher(net).fetchPreview(PAGE),
-    ).resolves.toEqual(NONE);
+    ).resolves.toEqual({ ...NONE, addresses: [PAGE] });
     expect(net.requested).toEqual([PAGE]);
   });
 
@@ -544,7 +574,10 @@ describe('HttpsLinkTitleFetcher previews (#4806)', () => {
       'https://example.com:8443/',
       'https://localhost/',
     ]) {
-      await expect(fetcher.fetchPreview(url)).resolves.toEqual(NONE);
+      await expect(fetcher.fetchPreview(url)).resolves.toEqual({
+        ...NONE,
+        addresses: [],
+      });
     }
     expect(net.requested).toEqual([]);
   });
@@ -558,6 +591,7 @@ describe('HttpsLinkTitleFetcher previews (#4806)', () => {
       await expect(read).resolves.toEqual({
         outcome: 'failed',
         reason: 'timeout',
+        addresses: [PAGE],
       });
     } finally {
       jest.useRealTimers();
