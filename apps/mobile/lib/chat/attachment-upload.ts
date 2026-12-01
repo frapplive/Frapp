@@ -555,11 +555,19 @@ async function launchCamera(): Promise<
   | CameraRefusal
   | { status: "picked"; asset: LibraryAsset }
 > {
-  const permission = await ImagePicker.requestCameraPermissionsAsync();
+  // Read before asking: iOS answers a first "Don't Allow" with
+  // `canAskAgain: false` straight away, so only a camera that was already off
+  // before this tap is sent to Settings. One the member just declined reads
+  // as the hint, as a declined library does.
+  const before = await ImagePicker.getCameraPermissionsAsync();
+  if (!before.granted && !before.canAskAgain) {
+    return { status: "blocked", reason: CAMERA_COPY.settingsAccess };
+  }
+  const permission = before.granted
+    ? before
+    : await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
-    return permission.canAskAgain
-      ? { status: "refused", reason: CAMERA_COPY.askAccess }
-      : { status: "blocked", reason: CAMERA_COPY.settingsAccess };
+    return { status: "refused", reason: CAMERA_COPY.askAccess };
   }
   const shot = await ImagePicker.launchCameraAsync({
     mediaTypes: ["images"],

@@ -13,11 +13,14 @@ import { Frame, paint } from "@/components/glyph-recipe";
 export function CameraGlyph({
   color,
   size = 17,
+  neutral = false,
 }: {
   color: string;
   size?: number;
+  /** §1's neutral fill, as a row among neutral glyphs draws it (the + sheet). */
+  neutral?: boolean;
 }) {
-  const { body, detail } = paint({ color });
+  const { body, detail } = paint({ color, neutral });
   return (
     <Frame size={size} hidden={false}>
       <Rect x={3.5} y={6.5} width={17} height={13} rx={3} {...body} />

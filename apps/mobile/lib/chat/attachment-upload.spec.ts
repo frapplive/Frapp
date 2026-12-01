@@ -94,6 +94,10 @@ beforeEach(() => {
     granted: false,
     canAskAgain: true,
   } as never);
+  picker.getCameraPermissionsAsync.mockResolvedValue({
+    granted: false,
+    canAskAgain: true,
+  } as never);
   picker.launchCameraAsync.mockResolvedValue({ canceled: true } as never);
 });
 
@@ -927,14 +931,28 @@ describe("takeChatPhoto (#6464)", () => {
     expect(picker.launchCameraAsync).not.toHaveBeenCalled();
   });
 
-  it("says the camera is off in Settings once the OS won't ask", async () => {
-    picker.requestCameraPermissionsAsync.mockResolvedValue({
+  it("says the camera is off in Settings when it was off before the tap", async () => {
+    picker.getCameraPermissionsAsync.mockResolvedValue({
       granted: false,
       canAskAgain: false,
     } as never);
     expect(await takeChatPhoto()).toEqual({
       status: "blocked",
       reason: CAMERA_COPY.settingsAccess,
+    });
+    // The OS won't show its prompt again, so it isn't asked.
+    expect(picker.requestCameraPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it("reads a first decline on iOS as the hint, not Settings", async () => {
+    // iOS reports canAskAgain false the moment the member taps Don't Allow.
+    picker.requestCameraPermissionsAsync.mockResolvedValue({
+      granted: false,
+      canAskAgain: false,
+    } as never);
+    expect(await takeChatPhoto()).toEqual({
+      status: "refused",
+      reason: CAMERA_COPY.askAccess,
     });
   });
 

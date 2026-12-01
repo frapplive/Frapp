@@ -263,7 +263,7 @@ describe("taking a photo for an album (#6464)", () => {
   });
 
   it("hands back a camera that's off for good as blocked, for Settings", async () => {
-    vi.mocked(ImagePicker.requestCameraPermissionsAsync).mockResolvedValue({
+    vi.mocked(ImagePicker.getCameraPermissionsAsync).mockResolvedValue({
       granted: false,
       canAskAgain: false,
     } as never);

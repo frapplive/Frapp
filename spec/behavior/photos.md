@@ -9,7 +9,7 @@ Comparables: GroupMe's albums (a group's shared albums, each a title and a cover
 - **Albums are chapter-wide.** Every member of the chapter sees every album. There is no private album.
 - **Anyone makes an album and adds photos.** Any member, Alumni included, can make an album and add photos to any album. Both need only `members:view`, which every tier holds.
 - **The album's creator, or an officer, changes it.** Renaming, changing the cover, removing a photo and deleting the album take the album's creator or a holder of `albums:manage` ([`rbac.md`](rbac.md)), which the officer tiers hold. Someone who added a photo to another member's album can't take it out again; the creator or an officer can.
-- **Photos come from two places.**
+- **Photos come from three places** (Take photo on the phone only).
   - **Upload:** a member's own photos, several at once (JPEG, PNG, GIF or WebP, up to the shared 25 MB cap).
   - **Take photo** (the phone only, #6464, Winston, 2026-12-01): one shot from the system camera, whose own Retake and Use Photo is the preview, picked beside the library's and sent with them. It is re-encoded as JPEG, so its EXIF, location included, stays on the phone. A camera turned off in Settings offers Open Settings.
   - **From a channel:** photos already posted in a channel the whole chapter can read, newest first. Only a public channel with no who-can-see list, which every member can read, is offered; a private channel, one limited to some roles or groups, a DM and the audit log are never listed and never accepted. So a private channel's photos never reach a member it doesn't show to.
@@ -34,7 +34,7 @@ Comparables: GroupMe's albums (a group's shared albums, each a title and a cover
 
 ## Screens
 
-A new **Photos** page: in the web sidebar and as a row on the phone's You tab, which took the More menu's place in #3839 (the sidebar rethink, #5943, may move it). Web and phone have the same structure and words.
+A new **Photos** page: in the web sidebar and as a row on the phone's You tab, which took the More menu's place in #3839 (the sidebar rethink, #5943, may move it). Web and phone have the same structure and words, but for the phone's Take photo row in Add photos.
 
 - **Photos:** a scrollable grid of album covers, each with its title and photo count ("12 photos"), and **New album** in the header.
 - **New album:** a title, then **Add photos** with its sources: **Upload** (several at once), **Take photo** on the phone (one from the camera) and **From a channel** (pick a channel, then tap photos to select them).

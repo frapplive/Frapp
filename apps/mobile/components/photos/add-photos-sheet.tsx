@@ -72,7 +72,10 @@ import {
 import { BottomSheetFlatList } from "@/lib/sheet-scrollables";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
-/** One cell of the sheet's grid: a photo picked from the library, or a channel's. */
+/**
+ * One cell of the sheet's grid: a photo the member added (from the library
+ * or the camera), or a channel's.
+ */
 type Cell =
   | { kind: "upload"; image: PickedImage; at: number }
   | { kind: "channel"; photo: ChannelPhoto };
@@ -80,10 +83,11 @@ type Cell =
 /**
  * Add photos (#6263, `spec/behavior/photos.md` § Screens): a sheet over the
  * album with its sources, **Upload** (the library, several at once),
- * **Take photo** (the camera, one at a time, #6464) and **From a channel** (pick one of the channels the whole chapter reads,
- * then tap its photos), as Google Photos' "Add to album" and Apple Photos'
- * add take a multi-select. What is picked from both stays picked, so a member
- * can take a few from the library and a few from #general in one add.
+ * **Take photo** (the camera, one at a time, #6464) and **From a channel**
+ * (pick one of the channels the whole chapter reads, then tap its photos), as
+ * Google Photos' "Add to album" and Apple Photos' add take a multi-select.
+ * What is picked from each stays picked, so a member can take a few from the
+ * library, shoot one, and add a few from #general in one add.
  *
  * The commit is the floating glass bar's pill (rulebook § 9), "Add 5 photos",
  * off with nothing picked and while offline (the connection pill says why;
@@ -91,7 +95,7 @@ type Cell =
  * away, not an add. While the add is on its way the grid dims in place and
  * the pill reads "Uploading" (rulebook § 5: pending is a dim in place).
  *
- * Sized to what it holds (dynamic sizing, as the short sheets are): the two
+ * Sized to what it holds (dynamic sizing, as the short sheets are): the three
  * sources and the pill while nothing is showing, the picked photos' rows as
  * they come, and the full height once a channel's photos are up, since that
  * grid scrolls and pages. It opened full height with two rows in it, mostly

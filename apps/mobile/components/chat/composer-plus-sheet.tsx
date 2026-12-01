@@ -260,9 +260,9 @@ function GifRowGlyph(props: TabGlyphProps) {
   );
 }
 
-/** The camera, in the row's muted stroke like its siblings. */
+/** The camera, in the muted stroke and neutral fill of its sibling rows. */
 function CameraRowGlyph({ muted, size }: TabGlyphProps) {
-  return <CameraGlyph color={muted} size={size} />;
+  return <CameraGlyph color={muted} size={size} neutral />;
 }
 
 function PollGlyph(props: TabGlyphProps) {

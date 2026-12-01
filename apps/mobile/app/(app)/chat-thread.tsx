@@ -687,8 +687,8 @@ function ChannelThreadScreen() {
    * runs in the background (`addPhotos` in `use-chat-channel.ts`), so nothing
    * here waits on the network.
    *
-   * `isPicking` covers the system photo sheet only, so the attach control
-   * cannot open a second picker on top of the first. A refused pick (photo
+   * `isPicking` covers the system photo sheet and the camera, so the attach
+   * control cannot open a second one on top of the first. A refused pick (photo
    * access) lands in `attachError`, which feeds the composer hint: there is no
    * toast on this platform, so a swallowed error would be invisible.
    */

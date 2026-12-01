@@ -74,6 +74,9 @@ vi.mock("expo-image-picker", () => ({
     .mockResolvedValue({ granted: false, canAskAgain: true }),
   launchImageLibraryAsync: vi.fn().mockResolvedValue({ canceled: true }),
   // The camera (#6464), denied and cancelled the same way.
+  getCameraPermissionsAsync: vi
+    .fn()
+    .mockResolvedValue({ granted: false, canAskAgain: true }),
   requestCameraPermissionsAsync: vi
     .fn()
     .mockResolvedValue({ granted: false, canAskAgain: true }),
