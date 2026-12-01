@@ -1254,6 +1254,16 @@ It is drawn in the ops nudge's Accent recipe ([`ops-setup-nudge.tsx`](../../../a
 Chapter setup isn't pushed to the app: the card suggests and the dashboard keeps working.
 Its strings: [`writing.md` § Get the app (dashboard, phones)](../design-system/writing.md#get-the-app-dashboard-phones).
 
+### Get the desktop app (computers)
+
+In a browser on a Windows or Mac computer (`desktopPlatform` in [`lib/desktop/get-the-desktop-app.ts`](../../../apps/web/lib/desktop/get-the-desktop-app.ts)), every dashboard page shows one slim line in the same place that points at the desktop app ([`get-the-desktop-app-bar.tsx`](../../../apps/web/components/layout/get-the-desktop-app-bar.tsx), #6423; Paul, 2026-11-30: "do something similar in the web UI to discord and tell people to download the app").
+It says what the app adds, the unread count first ("the badges are more important than the notifications themselves. most people turn off notifications on desktop"), with one **Download for Windows** or **Download for Mac** button and a close.
+The button follows `GET /v1/desktop/downloads/{platform}` on the environment's API, which always redirects to the newest installer.
+The bar shows only once that environment has released a version to everyone on the visitor's kind of computer (`GET /v1/desktop/downloads`), so it never offers a dead link: production shows nothing until Frapp itself is released.
+It never shows inside the desktop app, on a phone or a tablet (an iPad says it is a Mac and is told apart by its touch screen), or on Linux.
+Closing it keeps it closed in that browser, and pressing Download closes it too, since the member has acted on it.
+Its strings: [`writing.md` § Get the desktop app (dashboard, computers)](../design-system/writing.md#get-the-desktop-app-dashboard-computers).
+
 ### Shell chrome
 
 Owner decision, 2026-11-05: the chrome rule in [`components.md` § Chrome weight](../design-system/components.md#chrome-weight).

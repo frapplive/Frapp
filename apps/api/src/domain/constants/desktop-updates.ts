@@ -53,3 +53,50 @@ export function desktopReleaseObject(file: string): string | null {
   if (file.includes('..')) return null;
   return `${DESKTOP_RELEASES_PREFIX}/${file}`;
 }
+
+/** The computers a desktop app is published for. */
+export const DESKTOP_PLATFORMS = ['windows', 'mac'] as const;
+export type DesktopPlatform = (typeof DESKTOP_PLATFORMS)[number];
+
+export function isDesktopPlatform(value: string): value is DesktopPlatform {
+  return (DESKTOP_PLATFORMS as readonly string[]).includes(value);
+}
+
+/**
+ * The feed that says which version everyone gets on a platform: the `latest`
+ * channel, never `beta`, so a download is the version installed apps are on.
+ */
+export function desktopLatestFeed(platform: DesktopPlatform): string {
+  return platform === 'mac' ? 'latest-mac.yml' : 'latest.yml';
+}
+
+/** What a person downloads to install: the installer, not the updater's zip. */
+const INSTALLER: Record<DesktopPlatform, string> = {
+  windows: '.exe',
+  mac: '.dmg',
+};
+
+/**
+ * The version a feed names and its installer for a platform, or null when
+ * the feed names none this API would serve. A feed is the small YAML file
+ * electron-builder writes (`version: 0.2.0`, then each file under `url:`);
+ * only those two keys are read, so no YAML parser is needed.
+ */
+export function desktopInstallerInFeed(
+  feed: string,
+  platform: DesktopPlatform,
+): { version: string; file: string } | null {
+  const version = /^version:\s*['"]?([0-9A-Za-z.+-]{1,40})['"]?\s*$/m.exec(
+    feed,
+  )?.[1];
+  if (!version) return null;
+  for (const match of feed.matchAll(
+    /^\s*(?:-\s*)?url:\s*['"]?(\S+?)['"]?\s*$/gm,
+  )) {
+    const file = match[1];
+    if (file.endsWith(INSTALLER[platform]) && desktopReleaseObject(file)) {
+      return { version, file };
+    }
+  }
+  return null;
+}
