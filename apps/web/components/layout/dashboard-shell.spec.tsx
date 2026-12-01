@@ -67,6 +67,11 @@ vi.mock("@/lib/use-phone-platform", () => ({
     id: "live.frapp.mobile",
     scheme: "frapp",
     name: "Frapp",
+    installUrls: {
+      ios: "https://apps.apple.com/app/id6812025642",
+      android:
+        "https://play.google.com/store/apps/details?id=live.frapp.mobile",
+    },
   }),
 }));
 
@@ -122,6 +127,12 @@ vi.mock("@/components/layout/desktop-runtime", () => ({
 vi.mock("@repo/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@repo/hooks")>();
   return {
+    // The new Frapp preview switch (#6443): not on the allowlist.
+    useNewFrappPreview: () => ({
+      data: { allowed: false, on: false },
+      isSuccess: true,
+    }),
+    useSetNewFrappPreview: () => ({ mutate: () => {}, isPending: false }),
     // The real rules for which counts mean "unread" and which get past a mute.
     sidebarUnreadCounts: actual.sidebarUnreadCounts,
     countsAddressMember: actual.countsAddressMember,
@@ -142,8 +153,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     }),
     useHiddenUnsetFeatures: () => new Set(),
     // Activity's count (#5946): the real rule over a stubbed read.
-    activityCountChip: actual.activityCountChip,
-    useActivity: () => ({ data: mockActivity.value }),
+    useActivityCountChip: () =>
+      actual.activityCountChip(
+        mockActivity.value as Parameters<typeof actual.activityCountChip>[0],
+      ),
     // A server with no AI, the default. Ask's entry is in the chat composer
     // (`ask/ask-host.tsx`), and the bar never carries one (#4702).
     aiAvailableFrom: actual.aiAvailableFrom,

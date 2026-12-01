@@ -380,6 +380,8 @@ vi.mock("react-native-gesture-handler", () => {
       "onUpdate",
       "onEnd",
       "onFinalize",
+      "onTouchesDown",
+      "onTouchesMove",
     ]) {
       gesture[method] = (handler: (...args: unknown[]) => void) => {
         gesture.handlers[method] = handler;
@@ -394,6 +396,7 @@ vi.mock("react-native-gesture-handler", () => {
       "activeOffsetX",
       "failOffsetY",
       "enabled",
+      "manualActivation",
     ]) {
       // The argument is kept under `config`, so a spec can pin a gesture's
       // activation (a pan that starts only one way).

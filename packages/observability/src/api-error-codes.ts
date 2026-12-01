@@ -79,6 +79,10 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   // of only punctuation: the row never offers either.
   "meeting.action_item.not_posted",
   "meeting.action_item.empty",
+  // The new Frapp preview switch (#6443): the clients draw no switch for an
+  // account not on the allowlist, so turning it on from one is a client bug.
+  // Turning it off is never refused.
+  "new_frapp.not_allowed",
 ] as const;
 
 export const MEMBER_CAUSED_ERROR_CODES = [
@@ -171,6 +175,9 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // timed out (#6006). A state the member is in, which the composer answers
   // with its "You're timed out until …" banner.
   "chat.timed_out",
+  // The same in the one channel an officer muted the member in (#6334),
+  // answered with its "You're muted in #…" banner.
+  "chat.muted",
   // An AI route while `AI_ENABLED` is off on the server (#4310, and
   // `AiEnabledGuard`, ADR-28). A state the deployment is in, and how a
   // client learns to hide its AI entry points.

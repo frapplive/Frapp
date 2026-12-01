@@ -11,13 +11,16 @@ import { listOr } from "./list-words";
  * The composer's **+** (#3865): one menu for what a message can carry besides
  * text. The attachment rows (web's Attach a file, the phone's Photo and GIF),
  * Title (#6415), then a short row per thing members post most: Poll, Event,
+ * Find a time,
  * Task.
  *
  * Paul cut it to that on 2026-11-20 (#5772): "most of the time I want to add
  * a photo or a GIF", and the rest was "a little overwhelming". Service hours
  * and Points left the menu but keep their forms, which a bare `/hours` or
  * `/points` still opens. Sign-up sheets, forms and role pickers left
- * altogether; the cards already posted keep working.
+ * altogether; the cards already posted keep working. Find a time (#6335,
+ * Winston, 2026-11-30) came back in after Event, since planning an event is
+ * what the menu is for and its card has nowhere else to start from in chat.
  *
  * Web and the phone draw it differently (a card, a bottom sheet) but offer,
  * grey and explain the form rows by this one model, so the two can't drift.
@@ -34,16 +37,18 @@ import { listOr } from "./list-words";
 export const PLUS_MENU_COMMANDS = [
   "poll",
   "event",
+  "find_time",
   "task",
   "hours",
   "points",
 ] as const;
 export type PlusMenuCommand = (typeof PLUS_MENU_COMMANDS)[number];
 
-/** The menu's rows, in order (#5772). */
+/** The menu's rows, in order (#5772, #6335). */
 export const PLUS_MENU_ROWS = [
   "poll",
   "event",
+  "find_time",
   "task",
 ] as const satisfies readonly PlusMenuCommand[];
 export type PlusMenuRowCommand = (typeof PLUS_MENU_ROWS)[number];
@@ -55,6 +60,7 @@ const PLUS_MENU_ROW_COPY: Record<
 > = {
   poll: { label: "Poll", noun: "polls" },
   event: { label: "Event", noun: "events" },
+  find_time: { label: "Find a time", noun: "Find a time polls" },
   task: { label: "Task", noun: "tasks" },
   hours: { label: "Service hours", noun: "service hours" },
   points: { label: "Points", noun: "points" },
@@ -80,6 +86,10 @@ export const PLUS_MENU_PERMISSIONS: Record<PlusMenuCommand, readonly string[]> =
   {
     poll: ["polls:create"],
     event: EVENT_CREATE_PERMISSIONS,
+    // Find a time ends in an event its organizer makes, so it's offered to
+    // the roles that can make one. Like a poll, the card itself goes through
+    // the chat send route, which doesn't check it.
+    find_time: EVENT_CREATE_PERMISSIONS,
     task: ["members:view"],
     hours: ["service:log"],
     points: ["points:adjust", "members:view"],
@@ -91,8 +101,13 @@ export const PLUS_MENU_PERMISSIONS: Record<PlusMenuCommand, readonly string[]> =
  */
 export { TASK_CREATE_PERMISSIONS };
 
-/** The `enabled_modules` key a command's form needs: its `SLASH_COMMANDS` entry's. */
+/**
+ * The `enabled_modules` key a command's form needs: its `SLASH_COMMANDS`
+ * entry's, or Events for Find a time, which has no slash command and whose
+ * card the send route gates on that module.
+ */
 function rowModule(command: PlusMenuCommand): string | null {
+  if (command === "find_time") return "events";
   return getSlashCommand(command)?.requiredModule ?? null;
 }
 
@@ -102,7 +117,10 @@ export function plusMenuShortcut(command: PlusMenuCommand): string | null {
 }
 
 /** The forms that post through the outbox like a message, so work offline. */
-const QUEUED_COMMANDS: ReadonlySet<PlusMenuCommand> = new Set(["poll"]);
+const QUEUED_COMMANDS: ReadonlySet<PlusMenuCommand> = new Set([
+  "poll",
+  "find_time",
+]);
 
 /**
  * One form the host can open, and whether the member's role may use it:
@@ -214,7 +232,10 @@ export function plusMenuModel(ctx: PlusMenuContext): PlusMenuModel {
     ) {
       // No row's module is beta-off (`BETA_OFF_MODULES` is Dues alone), so
       // "turned off in Settings" is always the true reason here.
-      switchedOff.push(moduleLabel(moduleKey));
+      // Event and Find a time share Events: name it once.
+      if (!switchedOff.includes(moduleLabel(moduleKey))) {
+        switchedOff.push(moduleLabel(moduleKey));
+      }
       continue;
     }
     if (form.roleAllows === "unknown") {
@@ -259,7 +280,7 @@ function rowDisabledReason(
   command: PlusMenuCommand,
   ctx: PlusMenuContext,
 ): string | null {
-  // A poll goes through the outbox, so it works offline.
+  // A poll or a Find a time goes through the outbox, so it works offline.
   if (ctx.offline && !QUEUED_COMMANDS.has(command)) return "Reconnect first";
   // The module read only holds back a form that needs a module.
   if (rowModule(command)) {

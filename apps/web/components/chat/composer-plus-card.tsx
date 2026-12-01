@@ -29,6 +29,7 @@ import { GifGlyph } from "./gif-picker";
 import {
   AttachGlyph,
   EventsGlyph,
+  FindTimeGlyph,
   PlusGlyph,
   PointsGlyph,
   PollsGlyph,
@@ -59,6 +60,7 @@ import {
 const ROW_GLYPH: Record<PlusMenuCommand, ComponentType<ChatGlyphProps>> = {
   poll: PollsGlyph,
   event: EventsGlyph,
+  find_time: FindTimeGlyph,
   task: TasksGlyph,
   hours: ServiceGlyph,
   points: PointsGlyph,
@@ -68,6 +70,7 @@ const ROW_GLYPH: Record<PlusMenuCommand, ComponentType<ChatGlyphProps>> = {
 const PLUS_FORM_TITLE: Record<PlusMenuCommand, string> = {
   poll: "New poll",
   event: "New event",
+  find_time: "Find a time",
   // Link one the member can see, or make a new one (#5772).
   task: "Add a task",
   hours: "Log service hours",

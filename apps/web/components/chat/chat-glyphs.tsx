@@ -39,6 +39,9 @@ export {
   ServiceGlyph,
   TasksGlyph,
 } from "@/components/layout/nav-glyphs";
+// Find a time's + row (#6335): the event sheet's schedule clock, so it reads
+// as "when" beside Event's calendar.
+export { ScheduleGlyph as FindTimeGlyph } from "@/components/events/chapter-ops-glyphs";
 
 export type ChatGlyphProps = DuotoneGlyphProps;
 
@@ -153,6 +156,26 @@ export function JumpToLatestGlyph({ className }: ChatGlyphProps) {
   return (
     <Svg className={className}>
       <g transform="rotate(180 12 12)">{SEND_ARROW}</g>
+    </Svg>
+  );
+}
+
+/**
+ * Play — a video link's card (#6410), on the round button over its
+ * thumbnail. Solid, as every player draws its play button and as the phone's
+ * recorder `PlayGlyph` (`control-glyphs.tsx`) draws the same path: a stroke
+ * triangle on a photo reads as a shape, not a control.
+ */
+export function PlayGlyph({ className }: ChatGlyphProps) {
+  return (
+    <Svg className={className}>
+      <path
+        d="M8 5.5v13l10.5-6.5z"
+        fill="currentColor"
+        stroke="currentColor"
+        strokeWidth={1.5}
+        strokeLinejoin="round"
+      />
     </Svg>
   );
 }

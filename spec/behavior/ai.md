@@ -829,7 +829,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   The card says the same things in the same words.
   Two things differ, both because of the size of the screen.
   A member is added to a points change from the chapter's roster in a tall sheet with a search field, which is how the phone picks a member everywhere else.
-  A task's who and when are changed in the ordinary New task form opened on the proposal, where web changes them on the card; Confirm on a task missing either opens that form.
+  A task's who and when are changed in the ordinary New task form opened on the proposal, where web changes them on the card; Confirm on a task missing who opens that form, and one with no due date is made with none (#5761).
   A finished task links to Tasks and a finished event to that event; a finished points change links to the Directory's points standing ("See standings") on the phone, which has no chapter ledger, while web's links to the chapter ledger ("Open the ledger") for a `points:view_all` holder and to the standing for anyone else (#5950).
 - **Every card has Edit beside Cancel and Confirm** (Paul, 2026-11-15, #5117).
   _(Changed in #5148 by pdcarlson, 2026-11-16: Cancel is now Dismiss in the card's ··· menu, and Confirm is named for the action; see How a card reads below.)_
@@ -839,7 +839,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   _(Changed for the phone by pdcarlson, 2026-11-23, the same pick: until then the phone's Edit opened the form as its own sheet over Ask.)_
   The event is made either way, and the card says it was added.
   If the form's answer carries no event id, or the proposal can no longer record it, the proposal is taken down instead, so it is never drawn again with a Confirm that would make the event a second time.
-  A task's Edit opens the task form on the phone (as Confirm on a task missing who or when already did), with its points, proof and From; on web, where who and when are already fields on the card, it turns the name, details, points, proof and From into fields on the card, and steps are changed on the task once made (2026-11-22; Paul picked in place, the same day).
+  A task's Edit opens the task form on the phone (as Confirm on a task missing who already did), with its points, proof and From; on web, where who and when are already fields on the card, it turns the name, details, points, proof and From into fields on the card, and steps are changed on the task once made (2026-11-22; Paul picked in place, the same day).
   A points card's Edit turns its amount and reason into fields on the card, on both; Confirm then sends only what changed.
   The forms keep what was typed when closed, as every form does (#4593).
   Comparable: Google Calendar's "Add to calendar" on an event found in mail opens its full editor; Siri's suggested reminders and Linear's issue-from-text hand the draft to the ordinary form.
@@ -863,6 +863,9 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
     Ask reads the chapter's roles, tiers and groups (`chapter_roles` with `for_card task`) before it names one; a name that is none of them, or could be two, makes no card, and Ask is told to read the list again. A From the member is not in is left off, and a task up for grabs is from nobody.
     The card names everyone it reaches and its points, proof, steps and From, before and after it is decided; its Who is the task form's Who picker on both.
     _(Changed by pdcarlson, 2026-11-22: until then a task card was for one member only, and its points, proof, steps and From could not be set from Ask.)_
+    A task asked for with no day, or with "no deadline", is meant to be proposed with **No due date**, as a member can make one by hand ([tasks.md](tasks.md)): Ask's tool and prompt tell the model a task needs no due date and not to ask for a day it wasn't given (#6310, 2026-11-30; how often the model follows that is not measured by any eval yet).
+    A time with no day ("by 9pm") is due today at that time, as the task form reads it.
+    One up for grabs still needs a day: with none given, no card is made and Ask asks for the day.
   - **Put one event, or a repeating series, on the calendar** (`events:create`), inviting whom the event is for.
     A series is weekly, every other week or monthly, on the first meeting's weekday or day of the month, as long as the event form's own default (13 meetings weekly or every other week, 7 monthly), and the card says so ("Every Sunday until February 7, 2027", with "13 times" under it).
     Who is invited is decided per event, in the chapter's own role and tier names, and the card's people row says it ("Cabinet required, nobody else invited") (#5853).
@@ -1014,6 +1017,32 @@ Comparable: Gmail and Apple Mail finding an event in a message and offering Add 
 > **Added 2026-11-30 (#6301, the building session's, Paul's to change).** What counts as a to-do in the gate; a task offered on `tasks:manage` without `ai:act`, like the event; who it is for read from the send's resolved mentions, never the reading; and a role mention making it that role's.
 >
 > **Added 2026-11-30 (#6300, the building session's, Paul's to change).** A same-name meeting the same day counts as the one meant; three weekly meetings in a row, the last within 28 days, make a weekly habit; and a meeting not on its series' day is a one-time event rather than a change to the series, since moving a series' meeting in one tap is `update_event` (#6100), not this.
+
+### What Frapp AI can do to a task or an event
+
+Paul, 2026-11-30 (#6311, relayed by Shawn): Frapp AI should be able to do anything a member could do to a task or an event in the same place, and keep up when those change.
+It acts with the asking member's permissions, so matching a member never widens what anyone may do.
+Where this stands, action by action; the field-by-field record, and the guard that fails CI when a task or event field or route is added without an entry, is [`ai-parity.spec.ts`](../../apps/api/src/interface/controllers/ai-parity.spec.ts).
+
+| What a member can do | Route | Frapp AI |
+| --- | --- | --- |
+| Make a task: title, details, one member, several, or a role, tier or group each doing it, due day and time or none, points, proof, steps, From | `POST /v1/tasks` | Yes (`create_task`) |
+| Post a task up for grabs, for one of several to claim | `POST /v1/open-tasks` | Yes (`create_task`, `who_does: one`) |
+| Make a minutes action item a task | `POST /v1/meetings/:id/action-items/:index/task` | Yes, from the minutes Ask read (`create_task`), though not tied back to the item |
+| Make a task that repeats, has a fixed deadline, carries links or reference photos, or posts to a chat | `POST /v1/tasks` | Not yet: #6321 |
+| Edit a task (reassign, move its due, points, proof, From, links, repeat), add or delete a step, add to or take off a group task | `PATCH /v1/tasks/:id`, `.../subtasks`, `.../group/*` | Not yet: #6319 |
+| Delete a task, or the rest of its series | `DELETE /v1/tasks/:id` | Not yet: #6320 |
+| Mark done, tick a step, sign off, send back, ask for or answer more time, give a claimed task back, share to chat | `PATCH :id/status`, `POST :id/confirm`, `:id/reject`, `:id/extension-requests/*`, `:id/release`, `:id/share` | Not yet: #6324 |
+| Change, take down, claim or assign a task up for grabs | `PATCH`/`DELETE /v1/open-tasks/:id`, `POST :id/claim`, `:id/assign` | Not yet: #6327 |
+| Read tasks | `GET /v1/tasks`, `GET /v1/tasks/:id` | Yes (`chapter_tasks`, `my_tasks`) |
+| Put an event or a weekly, every-other-week or monthly series on the calendar: name, day, times, place, details, who's invited, event type, points | `POST /v1/events` | Yes (`create_event`) |
+| Make an event all-day or multi-day, tentative or calendar-only, invite people by name, with notes, an agenda, links, a check-in zone and opening time, any other repeat, or post it to a chat | `POST /v1/events` | Not yet: #6323 |
+| Edit or delete an event, or the rest of its series | `PATCH /v1/events/:id`, `DELETE /v1/events/:id` | Not yet: #6322 |
+| Check in, set the check-in screen, mark who came, excuses, agenda suggestions | `/v1/events/:eventId/attendance/*`, `.../excuses/*`, `.../agenda-suggestions/*` | Not yet: #6326 |
+| Read events | `GET /v1/events`, `GET /v1/events/:id` | Yes (`events`, `open_event`) |
+
+Left out on purpose: uploading a photo's bytes (a model holds no file; the slices that set photos decide how) and the chat client's idempotency key.
+The guard covers the task, task-up-for-grabs and event create and update bodies, making an action item a task, and those controllers' routes; #6326 extends it to the attendance, excuse and agenda-suggestion controllers as it lands.
 
 ## Suggestions
 

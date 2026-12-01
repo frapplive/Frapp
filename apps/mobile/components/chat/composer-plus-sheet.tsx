@@ -30,13 +30,14 @@ import {
   type TabGlyphProps,
 } from "@/components/tab-glyphs";
 import { STROKE_WIDTH } from "@/components/glyph-recipe";
+import { FindTimeGlyph } from "./card-glyphs";
 
 /**
  * The composer's **+** on the phone (#3865): Photo, GIF and Title (#6415),
- * then Poll, Event and Task (#5772, Paul's cut on 2026-11-20), in web's + menu order. Which
- * form rows it offers, greys and explains is `plusMenuModel` in
- * `@repo/chat-core/plus-menu`, web's own rule, so the two can't drift (Photo,
- * GIF and Title are the host's):
+ * then Poll, Event, Find a time (#6335) and Task (#5772, Paul's cut on
+ * 2026-11-20), in web's + menu order. Which form rows it offers, greys and
+ * explains is `plusMenuModel` in `@repo/chat-core/plus-menu`, web's own rule,
+ * so the two can't drift (Photo, GIF and Title are the host's):
  *
  * - a row the role can't use, or whose module the chapter turned off, is left
  *   out, and a line at the bottom says why;
@@ -77,6 +78,7 @@ export interface ComposerPlusSheetProps {
 const ROW_GLYPH: Record<PlusMenuRowCommand, ComponentType<TabGlyphProps>> = {
   poll: PollGlyph,
   event: EventsGlyph,
+  find_time: FindTimeGlyph,
   task: TasksGlyph,
 };
 

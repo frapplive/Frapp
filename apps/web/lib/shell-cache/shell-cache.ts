@@ -12,7 +12,7 @@
  * Read, never seeded. `ShellCacheSync` reads the rows once per scope and
  * offers them to the few screens that draw from them while their live read is
  * out (`useShellCached`): the account row, the nav, the chapter head, members'
- * names, and the Calendar. Nothing goes into the query cache, because a
+ * names, the Calendar and Activity. Nothing goes into the query cache, because a
  * seeded answer reads as a live one to everything else: a redirect, a module
  * gate or a one-time reopen would act on a week-old answer (the review of
  * #5049 found three that did).
@@ -20,7 +20,8 @@
  * What is left out, on purpose: `["user","me"]` (only the name and photo are
  * kept, through their own row), nothing about money (the chapter row keeps
  * its name, logo and branding, not its billing state), nobody else's contact
- * details, no tokens, no messages (chat keeps its own first-chunk cache).
+ * details, no tokens, no messages (chat keeps its own first-chunk cache, and
+ * Activity's kept copy drops every row that carries chat text).
  *
  * `localStorage`, not IndexedDB: this sits on the shell path of every route,
  * and Dexie there would cost every page the bundle `first-chunk-wipe.ts`
@@ -30,6 +31,7 @@
  */
 import type { QueryKey } from "@tanstack/react-query";
 import {
+  activityKeys,
   currentChapterQueryKey,
   eventsQueryKey,
   keptEventList,
@@ -38,6 +40,7 @@ import {
 } from "@repo/hooks";
 import {
   KEPT_ROW_MAX_CHARS,
+  pickFields,
   usableKeptRow,
   type KeptRow,
 } from "@repo/hooks/kept-rows";
@@ -96,6 +99,47 @@ function chapterHead(data: unknown): unknown {
   };
 }
 
+/**
+ * The Activity read (`GET /v1/activity`) cut to the member's own lists
+ * (#6131): which sections are kept, and why the rest aren't, is
+ * `spec/ui/resilience/caching.md` § Shell cache. The sections are an
+ * allowlist; the rows inside a kept section (tasks, events, minutes) are kept
+ * whole. Each left-out list is kept empty rather than marked unavailable, so
+ * the kept paint says nothing failed.
+ */
+export function keptActivity(data: unknown): unknown {
+  const top = pickFields(data, [
+    "coming_up",
+    "minutes",
+    "needs_you_count",
+    "unavailable",
+    "week",
+    "unread_since",
+  ]);
+  const needsYou = pickFields(
+    (data as { needs_you?: unknown } | null)?.needs_you,
+    ["tasks", "task_confirmations"],
+  );
+  const madeByYou = pickFields(
+    (data as { made_by_you?: unknown } | null)?.made_by_you,
+    ["tasks", "task_items", "task_items_total", "events"],
+  );
+  if (!top || !needsYou || !madeByYou) return undefined;
+  return {
+    ...top,
+    needs_you: {
+      ...needsYou,
+      task_extensions: [],
+      hours_approvals: [],
+      polls: [],
+      cards: [],
+    },
+    made_by_you: { ...madeByYou, polls: [] },
+    links: [],
+    reminders: [],
+  };
+}
+
 /** The queries kept. */
 export const SHELL_QUERY_PARTS: readonly ShellQueryPart[] = [
   { name: "roster", key: (c) => rosterQueryKey(c) },
@@ -106,6 +150,7 @@ export const SHELL_QUERY_PARTS: readonly ShellQueryPart[] = [
     key: (c) => eventsQueryKey(c),
     keep: (data) => keptEventList(data),
   },
+  { name: "activity", key: (c) => activityKeys.chapter(c), keep: keptActivity },
 ];
 
 /** The member's own name and photo, the one identity row (never `["user","me"]`). */

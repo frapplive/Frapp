@@ -2120,6 +2120,22 @@ describe('reportedContentSnapshot', () => {
     ).toBe('Rooms\nRoom picks\n- By Friday\n- Name\n- Room\n- Room A');
   });
 
+  it("keeps a Find a time card's title and details, not its times (#6335)", () => {
+    expect(
+      reportedContentSnapshot({
+        ...text,
+        content: 'Planning',
+        kind: 'find_time',
+        payload: {
+          title: 'Formal planning',
+          note: 'Bring ideas',
+          duration_minutes: 60,
+          options: [{ id: 'a', starts_at: '2099-01-01T19:00:00.000Z' }],
+        },
+      }),
+    ).toBe('Planning\nFormal planning\n- Bring ideas');
+  });
+
   it("adds the card's question when it differs from content, since the card shows the question", () => {
     expect(
       reportedContentSnapshot({

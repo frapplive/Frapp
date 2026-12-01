@@ -66,6 +66,7 @@ export * from "./chat-catch-up";
 export * from "./chat-hints";
 export * from "./chat-message";
 export * from "./chat-message-flags";
+export * from "./chat-mute";
 export * from "./chat-notification-defaults";
 export * from "./chat-sidebar";
 export * from "./chat-timeout";
@@ -247,6 +248,8 @@ export * from "./phone";
 export * from "./phone-reach";
 // Photos' album limits (#6263).
 export * from "./photo-albums";
+// The phone's photo viewers' shared words.
+export * from "./photo-viewer";
 // What each points category is called, and the officer action's one name,
 // on web and phone (#5950).
 export * from "./point-category";
@@ -362,6 +365,7 @@ export {
   normalizeExtension,
   type UploadKind,
 } from "./upload-allowlists";
+export * from "./video-embed";
 export * from "./web-addresses";
 export * from "./week-start";
 export * from "./welcome-card";

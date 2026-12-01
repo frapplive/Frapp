@@ -1,0 +1,139 @@
+/**
+ * The new Frapp preview (cutover Stage 0, #6443; `spec/ui/cutover.md`).
+ *
+ * The new app's pages live under `/x/...` (`app/(frapp)/x/`). For an account
+ * whose preview switch is on, the web app sets the `frapp_new` cookie, and
+ * `next.config.js` serves each real URL the new app already has (`/messages`)
+ * from its `/x` page, so the address bar never shows `/x`. Without the cookie
+ * nothing changes, and `/x/...` itself sends the visitor to the real URL, so a
+ * member never lands on the new app.
+ *
+ * The cookie only steers routing. The account's switch is the truth
+ * (`GET /v1/users/me/new-frapp`): the new app's layout checks it on load and
+ * clears a cookie the account doesn't back (`preview-gate.tsx`).
+ *
+ * Plain JavaScript because `next.config.js` loads it with Node. At the flip
+ * (Stage 5) these routes stop being conditional and this file goes.
+ */
+
+/** The cookie that mirrors an account's switch: "1" when on. */
+export const NEW_FRAPP_COOKIE = "frapp_new";
+
+/** Where the new app's pages live until the flip. */
+export const NEW_FRAPP_PREFIX = "/x";
+
+/**
+ * The real URLs the new app serves so far, each with everything under it.
+ * A route joins this list in the PR that builds its page under `app/(frapp)/x/`.
+ */
+export const NEW_FRAPP_ROUTES = Object.freeze(["/messages"]);
+
+/**
+ * Addresses that name something only today's page can open (a conversation,
+ * a "new message" intent), by the query parameters that name it. While the
+ * new page can't open them, they stay on today's page even with the switch
+ * on, so a link or notification never lands on an empty new page. Each
+ * route's list empties as its new page learns them. The `/messages` keys are
+ * `WEB_ADDRESS_PARAMS.messages` and the `new` mark from `@repo/validation`
+ * (`web-addresses.ts`), written out because Node loads this file;
+ * `preview.spec.ts` keeps them equal.
+ */
+export const LEGACY_ADDRESS_PARAMS = Object.freeze({
+  "/messages": Object.freeze(["channel", "thread", "message", "new"]),
+});
+
+/**
+ * In the query, keeps any address on today's app whatever the cookie says: no
+ * rewrite takes an address that carries it. The gate leaves by it when the
+ * cookie can't be cleared (`preview-gate.tsx`), where a plain reload would be
+ * rewritten straight back.
+ */
+export const CURRENT_APP_PARAM = "frapp_new";
+
+const ON = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
+
+/**
+ * `beforeFiles` rewrites: with the cookie on, each real URL is served from its
+ * `/x` page. `beforeFiles`, because the legacy page at the same path would
+ * otherwise win.
+ *
+ * The second rule is `:path+`, one segment or more: `:path*` also matches the
+ * route itself, and would take every address the first rule leaves to today's
+ * page.
+ */
+export function newFrappRewrites() {
+  return NEW_FRAPP_ROUTES.flatMap((route) => [
+    {
+      source: route,
+      has: ON,
+      ...missingParams(route),
+      destination: `${NEW_FRAPP_PREFIX}${route}`,
+    },
+    {
+      source: `${route}/:path+`,
+      has: ON,
+      ...missingParams(),
+      destination: `${NEW_FRAPP_PREFIX}${route}/:path+`,
+    },
+  ]);
+}
+
+/**
+ * A rewrite applies only when none of these is in the query: the mark for
+ * today's app, and for the route itself the keys only today's page can open.
+ */
+function missingParams(route) {
+  const keys = [CURRENT_APP_PARAM, ...(LEGACY_ADDRESS_PARAMS[route] ?? [])];
+  return { missing: keys.map((key) => ({ type: "query", key })) };
+}
+
+/**
+ * Without the cookie, `/x/...` goes to the real URL (the legacy page), so
+ * nobody but a previewing account ever sees the new app.
+ */
+export function newFrappRedirects() {
+  return [
+    {
+      source: NEW_FRAPP_PREFIX,
+      missing: ON,
+      destination: "/",
+      permanent: false,
+    },
+    {
+      source: `${NEW_FRAPP_PREFIX}/:path*`,
+      missing: ON,
+      destination: "/:path*",
+      permanent: false,
+    },
+  ];
+}
+
+/** The real URL for a new-app path: `/x/messages` reads as `/messages`. */
+export function realPathFor(pathname) {
+  if (pathname === NEW_FRAPP_PREFIX) return "/";
+  return pathname.startsWith(`${NEW_FRAPP_PREFIX}/`)
+    ? pathname.slice(NEW_FRAPP_PREFIX.length)
+    : pathname;
+}
+
+/** The same address, marked to stay on today's app (`CURRENT_APP_PARAM`). */
+export function currentAppAddress(pathname, search) {
+  const query = new URLSearchParams(search);
+  query.set(CURRENT_APP_PARAM, "0");
+  return `${pathname}?${query}`;
+}
+
+/** Sets or clears the cookie in this browser. A year, like a preference. */
+export function writeNewFrappCookie(on) {
+  const secure = window.location.protocol === "https:" ? "; secure" : "";
+  document.cookie = on
+    ? `${NEW_FRAPP_COOKIE}=1; path=/; max-age=31536000; samesite=lax${secure}`
+    : `${NEW_FRAPP_COOKIE}=; path=/; max-age=0; samesite=lax${secure}`;
+}
+
+/** Whether this browser has the cookie on. */
+export function readNewFrappCookie() {
+  return document.cookie
+    .split("; ")
+    .some((pair) => pair === `${NEW_FRAPP_COOKIE}=1`);
+}

@@ -23,6 +23,34 @@ vi.mock("@/lib/hooks/use-tenant-kind", async (importOriginal) => ({
   }),
 }));
 
+// The real `Can` gate over a mocked permission read, so the screen's own
+// fallbacks are what renders (#4225).
+const perms = vi.hoisted(() => ({
+  value: {
+    data: { permissions: ["members:view"] },
+    isPending: false,
+    isError: false,
+    fetchStatus: "idle",
+  } as Record<string, unknown>,
+  refetch: vi.fn(),
+}));
+vi.mock("@repo/hooks", () => ({
+  useMyPermissions: () => ({ refetch: perms.refetch, ...perms.value }),
+}));
+const chapter = vi.hoisted(() => ({ id: "chapter-1" as string | null }));
+vi.mock("@/lib/stores/chapter-store", () => ({
+  useChapterStore: (
+    selector: (s: { activeChapterId: string | null }) => unknown,
+  ) => selector({ activeChapterId: chapter.id }),
+}));
+const network = vi.hoisted(() => ({ isOffline: false }));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => network,
+}));
+vi.mock("@/components/members/directory-skeleton", () => ({
+  DirectoryBodySkeleton: () => <p data-testid="directory-skeleton" />,
+}));
+
 vi.mock("@/components/members/members-directory", () => ({
   MembersDirectory: () => <p data-testid="actives-list" />,
 }));
@@ -32,7 +60,18 @@ vi.mock("@/components/alumni/alumni-directory", () => ({
 
 import { DirectoryPage } from "@/components/members/directory-page";
 
+const GRANTED = {
+  data: { permissions: ["members:view"] },
+  isPending: false,
+  isError: false,
+  fetchStatus: "idle",
+};
+
 afterEach(() => {
+  perms.value = GRANTED;
+  chapter.id = "chapter-1";
+  perms.refetch.mockClear();
+  network.isOffline = false;
   tenant.council = false;
   window.history.replaceState(null, "", "/members");
 });
@@ -75,5 +114,86 @@ describe("DirectoryPage's header (#5577)", () => {
     render(<DirectoryPage />);
     expect(await screen.findByTestId("actives-list")).toBeInTheDocument();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+  });
+});
+
+describe("DirectoryPage for a role without members:view (#4225)", () => {
+  function expectNoLists() {
+    // The lists are where the reads live; unmounted, none fires.
+    expect(screen.queryByTestId("actives-list")).toBeNull();
+    expect(screen.queryByTestId("alumni-list")).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
+  }
+
+  it("says the role can't see the directory, and who to ask, with no Retry", () => {
+    perms.value = { ...GRANTED, data: { permissions: ["chat:view"] } };
+    render(<DirectoryPage />);
+    expect(
+      screen.getByText(
+        "Your role can't see the directory. Ask your chapter president for access.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
+    expectNoLists();
+  });
+
+  it("draws the body skeleton while the permission read is in flight", () => {
+    perms.value = {
+      data: undefined,
+      isPending: true,
+      isError: false,
+      fetchStatus: "fetching",
+    };
+    render(<DirectoryPage />);
+    expect(screen.getByTestId("directory-skeleton")).toBeInTheDocument();
+    expect(screen.queryByText(/your role can't/i)).toBeNull();
+    expectNoLists();
+  });
+
+  it("shows an error with Retry, not the denied line, when the read failed", async () => {
+    const user = userEvent.setup();
+    perms.value = {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      fetchStatus: "idle",
+    };
+    render(<DirectoryPage />);
+    expect(screen.getByText("Couldn't check your access")).toBeInTheDocument();
+    expect(screen.queryByText(/your role can't/i)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(perms.refetch).toHaveBeenCalled();
+    expectNoLists();
+  });
+
+  it("draws the page, never the denied line, before a chapter is known", () => {
+    // The server render, hydration and a member of several chapters with
+    // none picked: nothing has been read, and the lists hold their reads
+    // and draw their own no-chapter state.
+    chapter.id = null;
+    perms.value = {
+      data: undefined,
+      isPending: true,
+      isError: false,
+      fetchStatus: "idle",
+    };
+    render(<DirectoryPage />);
+    expect(screen.queryByText(/your role can't/i)).toBeNull();
+    expect(screen.getByTestId("actives-list")).toBeInTheDocument();
+  });
+
+  it("shows the offline state when the read can't run offline", () => {
+    network.isOffline = true;
+    perms.value = {
+      data: undefined,
+      isPending: true,
+      isError: false,
+      fetchStatus: "paused",
+    };
+    render(<DirectoryPage />);
+    expect(
+      screen.getByText("Reconnect to check whether you can see the directory."),
+    ).toBeInTheDocument();
+    expectNoLists();
   });
 });

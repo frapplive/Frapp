@@ -22,10 +22,14 @@ import {
   guessMeetingType,
   MINUTES_WITHOUT_MEETING_NAME,
   readMeetingContent,
+  minutesActionItemMatchKey,
+  type MeetingActionItem,
   type MeetingContent,
   type MeetingTabledItem,
   type MeetingSectionKey,
   type MeetingType,
+  readEventAgenda,
+  withAgendaTabled,
 } from '@repo/validation';
 import { MEETING_REPOSITORY } from '#domain/repositories/meeting.repository.interface';
 import type {
@@ -39,6 +43,7 @@ import type { IMemberRepository } from '#domain/repositories/member.repository.i
 import {
   LIVE_RECORDING_STALE_MS,
   type Meeting,
+  type MeetingNote,
   type PostedMeetingSummary,
 } from '#domain/entities/meeting.entity';
 import type { Event } from '#domain/entities/event.entity';
@@ -69,6 +74,21 @@ export interface MeetingListFacts {
   started: boolean;
   /** Who is recording the meeting on their phone right now, else `null`. */
   recording_by: string | null;
+}
+
+/** The drafts' facts `listFacts` reads unless it is handed them. */
+interface DraftFactReads {
+  recorded: Set<string>;
+  withNotes: Set<string>;
+  recorders: Map<string, string>;
+}
+
+/** What `MeetingService.activityReads` returns (#5949, #6061 step 2). */
+export interface ActivityMinutesReads {
+  withMinutes: Set<string>;
+  noMinutes: Set<string>;
+  drafts: { rows: Meeting[]; facts: Map<string, MeetingListFacts> };
+  notes: MeetingNote[];
 }
 
 /**
@@ -331,39 +351,52 @@ export class MeetingService {
     viewerId: string,
     rows: readonly Meeting[],
     known: ReadonlyMap<string, Event> = new Map(),
+    options: {
+      /** The drafts' facts, when they were read already (`activityReads`). */
+      draftFacts?: DraftFactReads;
+      /**
+       * `false` reads no events for the series facts and serves them null:
+       * for a caller that draws none (Activity's Drafts, #6061 step 2).
+       */
+      series?: boolean;
+    } = {},
   ): Promise<Map<string, MeetingListFacts>> {
+    const series = options.series !== false;
     const events = new Map(known);
-    const unread = rows.flatMap((row) =>
-      row.event_id && !events.has(row.event_id) ? [row.event_id] : [],
-    );
-    for (const event of await this.visibleEvents(chapterId, viewerId, unread)) {
-      events.set(event.id, event);
-    }
-    const headIds = [...events.values()].flatMap((event) =>
-      event.parent_event_id && !events.has(event.parent_event_id)
-        ? [event.parent_event_id]
-        : [],
-    );
-    for (const head of await this.visibleEvents(chapterId, viewerId, headIds)) {
-      events.set(head.id, head);
+    if (series) {
+      const unread = rows.flatMap((row) =>
+        row.event_id && !events.has(row.event_id) ? [row.event_id] : [],
+      );
+      for (const event of await this.visibleEvents(
+        chapterId,
+        viewerId,
+        unread,
+      )) {
+        events.set(event.id, event);
+      }
+      const headIds = [...events.values()].flatMap((event) =>
+        event.parent_event_id && !events.has(event.parent_event_id)
+          ? [event.parent_event_id]
+          : [],
+      );
+      for (const head of await this.visibleEvents(
+        chapterId,
+        viewerId,
+        headIds,
+      )) {
+        events.set(head.id, head);
+      }
     }
     const drafts = rows.flatMap((row) =>
       row.status === 'draft' ? [row.id] : [],
     );
-    const [recorded, withNotes, recorders] = await Promise.all([
-      this.meetingRepo.findRecordedIds(chapterId, drafts),
-      this.meetingRepo.findWithNotesIds(chapterId, drafts),
-      this.meetingRepo.findLiveRecorders(
-        chapterId,
-        drafts,
-        new Date(Date.now() - LIVE_RECORDING_STALE_MS).toISOString(),
-      ),
-    ]);
+    const { recorded, withNotes, recorders } =
+      options.draftFacts ?? (await this.readDraftFacts(chapterId, drafts));
 
     const facts = new Map<string, MeetingListFacts>();
     for (const row of rows) {
       const event = row.event_id ? events.get(row.event_id) : undefined;
-      const seriesKey = event ? eventSeriesKey(event) : null;
+      const seriesKey = series && event ? eventSeriesKey(event) : null;
       const content = readMeetingContent(row.content);
       facts.set(row.id, {
         series_key: seriesKey,
@@ -383,6 +416,23 @@ export class MeetingService {
       });
     }
     return facts;
+  }
+
+  /** Which of the drafts were recorded, have notes, and who records each now. */
+  private async readDraftFacts(
+    chapterId: string,
+    drafts: readonly string[],
+  ): Promise<DraftFactReads> {
+    const [recorded, withNotes, recorders] = await Promise.all([
+      this.meetingRepo.findRecordedIds(chapterId, drafts),
+      this.meetingRepo.findWithNotesIds(chapterId, drafts),
+      this.meetingRepo.findLiveRecorders(
+        chapterId,
+        drafts,
+        new Date(Date.now() - LIVE_RECORDING_STALE_MS).toISOString(),
+      ),
+    ]);
+    return { recorded, withNotes, recorders };
   }
 
   /**
@@ -426,51 +476,66 @@ export class MeetingService {
   }
 
   /**
-   * Of `eventIds`, the events that already have minutes, posted or a draft,
-   * whoever started them (#5949): Activity's Write minutes rows leave those
-   * out, so an officer is never asked to write minutes another officer's
-   * unreadable draft already holds. It says only that minutes exist, which
-   * New minutes already says ("Has minutes"), never what they hold.
+   * Activity's Minutes reads (#5949). The meetings tables are read in one
+   * round trip (#6061 step 2, `IMeetingRepository.readActivityMinutes`);
+   * deciding which drafts the viewer may still read then reads their events
+   * (`readableWithEvents`) when there are drafts. Their series facts are
+   * served null, since Activity draws none:
+   *
+   * - `withMinutes`: of `endedEventIds`, the events that already have
+   *   minutes, posted or a draft, whoever started them. Activity's Write
+   *   minutes rows leave those out, so an officer is never asked to write
+   *   minutes another officer's unreadable draft already holds. It says only
+   *   that minutes exist, which New minutes already says ("Has minutes"),
+   *   never what they hold.
+   * - `noMinutes`: of `endedEventIds`, those marked "No minutes".
+   * - `drafts`: the viewer's own unposted minutes they may still read, newest
+   *   meeting first, at most `draftLimit`, with each one's list facts (the
+   *   series ones null): a draft
+   *   whose event no longer shows itself to its author is left out, as
+   *   `readable` leaves it out of the Minutes list.
+   * - `notes`: the viewer's own note-taker rows, when `notes` asks for them.
    */
-  async eventIdsWithMinutes(
-    chapterId: string,
-    eventIds: readonly string[],
-  ): Promise<Set<string>> {
-    const found = new Set<string>();
-    for (const chunk of chunkIds([...new Set(eventIds)])) {
-      for (const id of await this.meetingRepo.findEventIdsWithMinutes(
-        chapterId,
-        chunk,
-      )) {
-        found.add(id);
-      }
-    }
-    return found;
-  }
-
-  /**
-   * The viewer's own unposted minutes they may still read, newest meeting
-   * first, with each one's list facts (#5949, Activity's To do): a draft
-   * whose event no longer shows itself to its author is left out, as
-   * `readable` leaves it out of the Minutes list.
-   */
-  async ownDrafts(
+  async activityReads(
     chapterId: string,
     viewerId: string,
-    limit: number,
-  ): Promise<{ rows: Meeting[]; facts: Map<string, MeetingListFacts> }> {
-    const drafts = await this.meetingRepo.findDraftsBy(
+    options: {
+      endedEventIds: readonly string[];
+      draftLimit: number;
+      notes: boolean;
+    },
+  ): Promise<ActivityMinutesReads> {
+    const read = await this.meetingRepo.readActivityMinutes(
       chapterId,
       viewerId,
-      limit,
+      {
+        ...options,
+        liveSince: new Date(Date.now() - LIVE_RECORDING_STALE_MS).toISOString(),
+      },
     );
     const { rows, events } = await this.readableWithEvents(
       chapterId,
       viewerId,
-      drafts,
+      read.drafts,
     );
-    const facts = await this.listFacts(chapterId, viewerId, rows, events);
-    return { rows, facts };
+    // Activity draws a draft's state, never its series, so no event is read
+    // for it.
+    const facts = await this.listFacts(chapterId, viewerId, rows, events, {
+      draftFacts: {
+        recorded: new Set(read.recorded),
+        withNotes: new Set(read.with_notes),
+        recorders: new Map(
+          read.live_recorders.map((row) => [row.meeting_id, row.user_id]),
+        ),
+      },
+      series: false,
+    });
+    return {
+      withMinutes: new Set(read.with_minutes),
+      noMinutes: new Set(read.no_minutes),
+      drafts: { rows, facts },
+      notes: read.notes,
+    };
   }
 
   /** The rows of `rows` the viewer may read (`readable`), in their order. */
@@ -822,10 +887,17 @@ export class MeetingService {
           : meeting.other_label,
       );
     }
+    const event = await this.liveEvent(chapterId, meeting);
     if (input.content) {
       await this.assertOwnersAreMembers(chapterId, input.content);
       const stored = readMeetingContent(meeting.content);
       const patch = pickContent(input.content);
+      if (patch.action_items !== undefined) {
+        patch.action_items = keepActionItemDetails(
+          patch.action_items,
+          stored.action_items,
+        );
+      }
       if (patch.tabled !== undefined) {
         patch.tabled = await this.tabledFromChapter(
           chapterId,
@@ -833,9 +905,13 @@ export class MeetingService {
           stored,
         );
       }
-      write.content = { ...stored, ...patch };
+      // What the agenda marked Tabled stays on the list (#6478): a save or
+      // a draft that left one out gets it back. Only until the minutes are
+      // posted: from then on they say what they said when posted.
+      const merged = { ...stored, ...patch };
+      write.content =
+        meeting.status === 'posted' ? merged : withEventTabled(merged, event);
     }
-    const event = await this.liveEvent(chapterId, meeting);
     if (event) {
       write.event_name = event.name;
       write.event_start_time = event.start_time;
@@ -889,6 +965,10 @@ export class MeetingService {
         posted_at: new Date().toISOString(),
         posted_by: userId,
         updated_by: userId,
+        // Posted with what the agenda marked Tabled since the last save
+        // (#6478), so every reader of the stored minutes finds it. After
+        // this the agenda's marks no longer change them.
+        content: withEventTabled(readMeetingContent(meeting.content), event),
         ...(event
           ? { event_name: event.name, event_start_time: event.start_time }
           : {}),
@@ -1339,7 +1419,13 @@ export class MeetingService {
         : null;
     return {
       meeting,
-      content: readMeetingContent(meeting.content),
+      // A draft reads with what the agenda marked Tabled (#6478), so it
+      // shows an item marked since it was last saved. Posted minutes read
+      // as posted: a mark made later doesn't change the record.
+      content:
+        meeting.status === 'posted'
+          ? readMeetingContent(meeting.content)
+          : withEventTabled(readMeetingContent(meeting.content), event),
       sections,
       attendees,
       event_end_time: event?.end_time ?? null,
@@ -1582,6 +1668,50 @@ function otherLabelFor(
 }
 
 /**
+ * An action item keeps its details through a save that doesn't send them
+ * (a build from before them, or one that doesn't edit them): an item sent
+ * without the field takes the stored item's with the same words, matched as
+ * the item's task is (`minutesActionItemMatchKey`). When an older build
+ * reworded an item, so no words match, a list of the same length takes the
+ * details from the same place, unless that stored item's words are still in
+ * the list. One sent with null or empty details clears them.
+ */
+export function keepActionItemDetails(
+  next: readonly MeetingActionItem[],
+  stored: readonly MeetingActionItem[],
+): MeetingActionItem[] {
+  const detailsOf = new Map(
+    stored.flatMap((item) =>
+      item.details
+        ? [[minutesActionItemMatchKey(item.text), item.details] as const]
+        : [],
+    ),
+  );
+  const nextKeys = new Set(
+    next.map((item) => minutesActionItemMatchKey(item.text)),
+  );
+  return next.map((item, at) => {
+    if (item.details !== undefined) {
+      return item.details ? item : withoutDetails(item);
+    }
+    const byWords = detailsOf.get(minutesActionItemMatchKey(item.text));
+    if (byWords) return { ...item, details: byWords };
+    const there = next.length === stored.length ? stored[at] : undefined;
+    const byPlace =
+      there?.details && !nextKeys.has(minutesActionItemMatchKey(there.text))
+        ? there.details
+        : undefined;
+    return byPlace ? { ...item, details: byPlace } : item;
+  });
+}
+
+function withoutDetails(item: MeetingActionItem): MeetingActionItem {
+  const rest = { ...item };
+  delete rest.details;
+  return rest;
+}
+
+/**
  * A tabled matter keeps where it was first tabled (#5522): a list written
  * without it (a draft asked for again) takes the first date and count of
  * the stored item with the same words, so drafting again never makes a
@@ -1609,6 +1739,22 @@ export function keepTabledOrigins(
         }
       : item;
   });
+}
+
+/**
+ * The minutes with each item their meeting's agenda marked Tabled on the
+ * Tabled list (#6478, `withAgendaTabled`). Minutes with no event keep
+ * theirs as they are.
+ */
+export function withEventTabled(
+  content: MeetingContent,
+  event: Pick<Event, 'agenda'> | null,
+): MeetingContent {
+  if (!event) return content;
+  return {
+    ...content,
+    tabled: withAgendaTabled(content.tabled, readEventAgenda(event.agenda)),
+  };
 }
 
 /** Only the known sections of a patch, so a stray key is never stored. */

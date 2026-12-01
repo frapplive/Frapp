@@ -4,6 +4,7 @@ import {
   MEETING_DRAFT_PROMPT_VERSION,
   MEETING_DATES_MAX_ITEMS,
   MEETING_DECISION_HEADLINE_MAX_LENGTH,
+  MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
   MEETING_ITEM_TEXT_MAX_LENGTH,
   MEETING_LIST_MAX_ITEMS,
   MEETING_SECTIONS,
@@ -110,6 +111,12 @@ export interface MinutesSource {
 export interface MinutesAgendaItem {
   text: string;
   tabledFrom?: EventAgendaTabledFrom | null;
+  /** A sub-item of the top-level item above it (#6478). */
+  subItem?: boolean;
+  /** Under New business: raised at the meeting (#6478). */
+  newBusiness?: boolean;
+  /** Marked Tabled on the agenda during the meeting (#6478). */
+  tabledOnAgenda?: boolean;
 }
 
 /** The request's agenda as items, its empty ones left out. */
@@ -120,7 +127,11 @@ export function minutesAgenda(
     .map((item) =>
       typeof item === 'string'
         ? { text: oneLine(item), tabledFrom: null }
-        : { text: oneLine(item.text), tabledFrom: item.tabledFrom ?? null },
+        : {
+            ...item,
+            text: oneLine(item.text),
+            tabledFrom: item.tabledFrom ?? null,
+          },
     )
     .filter((item) => item.text.length > 0);
 }
@@ -214,6 +225,43 @@ export const TLDR_GUIDE = `tldr: the TL;DR, for a member who reads nothing else;
  */
 export const TABLED_BEFORE_MARK = '[tabled at an earlier meeting]';
 
+/**
+ * How the prompt marks an agenda item the meeting marked Tabled on the
+ * agenda itself (#6478): the minutes list it under Tabled whatever the
+ * draft says, so the draft only needs to know it was put off.
+ */
+export const TABLED_ON_AGENDA_MARK = '[marked tabled on the agenda]';
+
+/** The heading the prompt puts over the agenda's New business (#6478). */
+export const NEW_BUSINESS_HEADING =
+  'New business (raised at the meeting; draft these into new_business when it is asked for):';
+
+/**
+ * The agenda as the prompt reads it (#6478): an outline, each item numbered
+ * in order (the number a drafted tabled matter's agenda_item names), a
+ * sub-item indented under its item, and New business under its own heading.
+ */
+export function minutesAgendaLines(
+  agenda: readonly MinutesAgendaItem[],
+): string[] {
+  const lines: string[] = [];
+  let inNewBusiness = false;
+  agenda.forEach((item, index) => {
+    if (item.newBusiness && !inNewBusiness) {
+      inNewBusiness = true;
+      lines.push(NEW_BUSINESS_HEADING);
+    }
+    const marks = [
+      ...(item.tabledFrom ? [TABLED_BEFORE_MARK] : []),
+      ...(item.tabledOnAgenda ? [TABLED_ON_AGENDA_MARK] : []),
+    ];
+    lines.push(
+      `${item.subItem ? '    ' : ''}${index + 1}. ${[item.text, ...marks].join(' ')}`,
+    );
+  });
+  return lines;
+}
+
 const SECTION_GUIDE: Readonly<Record<string, string>> = {
   tldr: TLDR_GUIDE,
   summary:
@@ -226,7 +274,7 @@ const SECTION_GUIDE: Readonly<Record<string, string>> = {
     'decisions: one entry per outcome the meeting settled: what was approved, rejected, chosen, elected, set or agreed, with the substance (the amount, the conditions, the person, the date). Never a procedural step (see the rules). headline: the outcome in at most ten plain words, read before text ("Officer installation on Saturday, November 28"); text then gives the full outcome with its conditions.',
   action_items:
     'action_items: one entry per follow-up someone agreed to do after the meeting, small ones included. An action item is something the chapter would want a reminder or a task for. Leave out a step done in the room while the meeting ran, or one that takes a moment and needs no reminder: typing an email address or a link into the chat, sharing a screen, adding someone to a group chat right then, passing something around. Those go in discussion_log when they matter at all.',
-  tabled: `tabled: one entry per matter the meeting tabled, postponed or pushed to a later meeting ("let\u2019s table this", "push it to next week", "come back to it next cabinet"): text names the matter in a few words, as it would be written on the next agenda ("Formal budget"), and quote is the line where it was put off, copied as a decision\u2019s quote is. A matter the meeting settled is not tabled, even if it was put off earlier in the meeting. When the matter is one of tonight\u2019s agenda items marked ${TABLED_BEFORE_MARK}, agenda_item is that item\u2019s number; otherwise leave agenda_item out.`,
+  tabled: `tabled: one entry per matter the meeting tabled, postponed or pushed to a later meeting ("let\u2019s table this", "push it to next week", "come back to it next cabinet"): text names the matter in a few words, as it would be written on the next agenda ("Formal budget"), and quote is the line where it was put off, copied as a decision\u2019s quote is. A matter the meeting settled is not tabled, even if it was put off earlier in the meeting. When the matter is one of tonight\u2019s agenda items marked ${TABLED_BEFORE_MARK}, agenda_item is that item\u2019s number; otherwise leave agenda_item out. Leave out an agenda item marked ${TABLED_ON_AGENDA_MARK}: the minutes list it already.`,
   officer_reports:
     'officer_reports: what each officer reported, one officer per line, led by their office.',
   old_business: 'old_business: items carried over from an earlier meeting.',
@@ -259,7 +307,9 @@ const SYSTEM_RULES = [
   '- source, on every decision and action item: the id of the source its quote is copied from.',
   '- conflicts: when two sources disagree about the same decision or action item (a different vote count, a different owner, a different date, a different outcome), do not choose between them. List it once in conflicts, with one version per source, each written from that source alone with that source’s own quote, and leave it out of decisions and action_items. Sources that agree, or where one only adds detail the other lacks, are not a conflict: write one item and quote the fuller line. With one source, conflicts is empty.',
   '- decisions: give the vote only when the notes give the count ("passed 22-5" is 22 for, 5 against, 0 abstaining). Otherwise vote is null.',
-  '- action_items: start each with a verb. Give an owner only when the notes name a person or an office for that item, written as the full name exactly as the roster has it. When the name could be more than one member, when two people share the item, or when nobody is named, owner is null.',
+  '- action_items: start each with a verb. Give an owner only when the notes name the person or office who does that item, written as the full name exactly as the roster has it; never someone the item is sent to, asked, told or about ("Send the items to Mark Holloway", "Ask Ryan Ellis whether\u2026" name no owner). When the name could be more than one member, when two people share the item, or when nobody is named, owner is null.',
+  '- An action item becomes a task, read weeks later by someone who may not have been there. Its text is the task\u2019s title: short (about 12 words at most), and clear on its own. Name the things it is about ("Send Ben\u2019s two reimbursement items to Mark Holloway"), never "both items", "it", "that", "the form" or "the issue" without saying which.',
+  '- details, on each action item and each action item version of a conflict: the context the person doing it needs from the discussion, in one or two short plain sentences: why it is needed, what exactly is involved, the amounts and dates said, and who else is involved. Name who someone is when they are not on the member list and the sources say it ("Mark Holloway, the house corporation treasurer"). Only what the sources say. An empty string when the text already says it all.',
   '- Points are never an action item. Officers award points by hand.',
   '- due_date is YYYY-MM-DD, worked out from the meeting date when the notes say a weekday; null when the notes say no day.',
   '- quote, on every decision and action item: copy the words of its source where it was settled, character for character, typos and filler included: one line, or for a transcript one or two sentences of it. Never join two lines, never mix two sources, never stitch words from different places, and never quote the roster.',
@@ -284,9 +334,7 @@ export function buildMinutesDraftPrompt(
     }`;
   });
   const type = meetingTypeLabel(request.meetingType, request.otherLabel);
-  const agenda = minutesAgenda(request).map((item) =>
-    item.tabledFrom ? `${item.text} ${TABLED_BEFORE_MARK}` : item.text,
-  );
+  const agenda = minutesAgendaLines(minutesAgenda(request));
   const sources = sourcesOf(request).map((source) => {
     const attrs = [
       `id="${source.id}"`,
@@ -318,7 +366,7 @@ export function buildMinutesDraftPrompt(
     ...(agenda.length > 0
       ? [
           'Agenda (the order the meeting followed; follow it in the summary and the discussion log):',
-          ...agenda.map((item, index) => `${index + 1}. ${item}`),
+          ...agenda,
           '',
         ]
       : []),
@@ -443,6 +491,7 @@ export function verifyMinutesDraft(
   };
   const checkAction = (drafted: {
     text: string;
+    details?: string;
     quote: string;
     source?: string;
     owner: string | null;
@@ -459,8 +508,13 @@ export function verifyMinutesDraft(
     const source = locate(drafted.quote, drafted.source, sources);
     if (!source) return 'unquoted' as const;
     const owner = ownerNamedIn(drafted.owner, drafted.quote, request.roster);
+    const details = clamp(
+      drafted.details ?? '',
+      MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
+    );
     return {
       text,
+      details: details && details !== text ? details : null,
       quote: drafted.quote,
       source,
       owner,
@@ -502,6 +556,9 @@ export function verifyMinutesDraft(
     if (kept.ownerCleared) ownersCleared += 1;
     actionItems.push({
       text: kept.text,
+      // Null, not absent: a draft that says nothing more clears what an
+      // earlier draft said (a save without the field keeps it).
+      details: kept.details,
       owner_user_id: kept.owner,
       due_date: kept.due_date,
     });
@@ -772,6 +829,7 @@ function checkConflict(
       },
   checkAction: (drafted: {
     text: string;
+    details?: string;
     quote: string;
     source?: string;
     owner: string | null;
@@ -782,6 +840,7 @@ function checkConflict(
     | 'unquoted'
     | {
         text: string;
+        details: string | null;
         quote: string;
         source: MinutesSource;
         owner: string | null;
@@ -839,6 +898,7 @@ function checkConflict(
           from: kept.source.label,
           quote: kept.quote,
           text: kept.text,
+          details: kept.details,
           vote: null,
           owner_user_id: kept.owner,
           due_date: kept.due_date,
@@ -1079,7 +1139,7 @@ function ownerNamedIn(
 
   const named = handlesOf(member).some(
     (handle) =>
-      mentions(quote, handle) &&
+      mentionsMember(quote, handle, member) &&
       roster.filter((other) =>
         handlesOf(other).some((theirs) => sameHandle(theirs, handle)),
       ).length === 1,
@@ -1092,7 +1152,7 @@ function ownerNamedIn(
       other.userId !== member.userId &&
       handlesOf(other).some(
         (theirs) =>
-          mentions(quote, theirs) &&
+          mentionsMember(quote, theirs, other) &&
           !handlesOf(member).some((own) => sameHandle(own, theirs)),
       ),
   );
@@ -1137,6 +1197,36 @@ function sameHandle(a: Handle, b: Handle): boolean {
 }
 
 /** Whether `quote` holds `handle` as a word of its own. */
+/**
+ * Whether the quote names this member by this handle. A first name followed
+ * by another surname is someone else: "send both items to Mark Holloway"
+ * never names Mark Reyes (Paul, 2026-12-01).
+ */
+function mentionsMember(
+  quote: string,
+  handle: Handle,
+  member: MinutesRosterMember,
+): boolean {
+  const words = member.name.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2 || handle.text !== words[0]) {
+    return mentions(quote, handle);
+  }
+  const last = words[words.length - 1].toLowerCase();
+  const escaped = handle.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])(?:\\s+(\\p{Lu}[\\p{L}'’-]*))?`,
+    'giu',
+  );
+  for (const match of quote.matchAll(pattern)) {
+    // Case-blind matching lets a lowercase word through: only a capital
+    // starts another surname.
+    const after = match[1];
+    if (!after || !/^\p{Lu}/u.test(after)) return true;
+    if (after.replace(/['’]s$/u, '').toLowerCase() === last) return true;
+  }
+  return false;
+}
+
 function mentions(quote: string, handle: Handle): boolean {
   const escaped = handle.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pattern = new RegExp(

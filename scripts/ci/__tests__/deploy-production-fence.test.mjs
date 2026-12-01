@@ -1070,19 +1070,28 @@ describe("SHA validation runs before the production environment (run 34234768094
     assert.equal(sharedSteps().some((s) => s.name === "Verify confirmation phrase"), false);
   });
 
-  // One job names the environment, so a release is one Approve click: the
-  // shared job, called once. A job that calls a workflow can't name one, and
-  // no other job here does.
-  it("deploy needs validate and calls the shared job, the only production-environment job", () => {
+  // A release is one Approve click. The shared job, called once, is the
+  // deploy; a job that calls a workflow can't name an environment. The one
+  // other job that names production is `desktop` (#6409), which must write
+  // production's bucket. It needs exactly what `deploy` needs, so the two
+  // reach the reviewer gate together and one review of the environment
+  // approves both; any other `needs` would make it ask again later.
+  it("deploy needs validate and calls the shared job; desktop, the only other production job, waits beside it", () => {
     const deploy = callerJob("deploy");
     assert.equal(deploy.keys.get("needs"), "validate");
     assert.equal(deploy.keys.get("uses"), "./.github/workflows/_deploy.yml");
     // Without it the called job reads production's secrets empty (#2804,
     // run 36479856561 on staging); workflow-secrets-scope rule E pins it too.
     assert.equal(deploy.keys.get("secrets"), "inherit", "the call passes secrets: inherit");
-    for (const job of workflowJobs(CALLER)) {
+    for (const job of workflowJobs(CALLER).filter((j) => j.jobId !== "desktop")) {
       assert.equal(job.keys.has("environment"), false, `job "${job.jobId}" names an environment: a second Approve click`);
     }
+    const desktop = callerJob("desktop");
+    assert.equal(desktop.keys.get("environment"), "production");
+    assert.equal(desktop.keys.get("needs"), deploy.keys.get("needs"), "desktop must reach the gate when deploy does");
+    // It waits for the deploy by this name (scripts/ci/desktop-production.mjs).
+    const step = workflowSteps(CALLER).find((s) => s.jobId === "desktop" && s.env.has("DEPLOY_JOB"));
+    assert.equal(step.env.get("DEPLOY_JOB"), deploy.keys.get("name"));
     const shared = workflowJobs(SHARED);
     assert.deepEqual(shared.map((j) => j.jobId), ["deploy"]);
     assert.equal(shared[0].keys.get("environment"), "${{ inputs.environment }}");

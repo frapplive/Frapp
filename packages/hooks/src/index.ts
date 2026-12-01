@@ -26,6 +26,7 @@ export * from "./chat-activity";
 export * from "./chat-hints";
 export * from "./chat-record-writes";
 export * from "./coming-up-tracking";
+export * from "./desktop-downloads";
 export * from "./display-names";
 export * from "./dm-search";
 export * from "./document-download";
@@ -50,6 +51,8 @@ export * from "./member-assignments";
 export * from "./member-avatar-color";
 export * from "./member-phone-reach";
 export * from "./member-threads";
+// The new Frapp preview switch (cutover Stage 0, #6443).
+export * from "./new-frapp-preview";
 export * from "./new-messages";
 export * from "./open-chat-transport";
 // Your own custom-field values (#581).

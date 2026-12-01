@@ -6,13 +6,19 @@ import {
 } from '@nestjs/common';
 import { EMPTY_MEETING_CONTENT } from '@repo/validation';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
-import type { IMeetingRepository } from '#domain/repositories/meeting.repository.interface';
+import type {
+  ActivityMinutesReadOptions,
+  IMeetingRepository,
+} from '#domain/repositories/meeting.repository.interface';
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
-import type { Meeting } from '#domain/entities/meeting.entity';
+import {
+  LIVE_RECORDING_STALE_MS,
+  type Meeting,
+} from '#domain/entities/meeting.entity';
 import type { Event } from '#domain/entities/event.entity';
 import type { Member } from '#domain/entities/member.entity';
-import { MeetingService } from './meeting.service';
+import { keepActionItemDetails, MeetingService } from './meeting.service';
 import type { EventService } from './event.service';
 import type { RbacService } from './rbac.service';
 import type { NotificationService } from './notification.service';
@@ -190,21 +196,35 @@ describe('MeetingService', () => {
       findByChapter: jest.fn(async (_chapterId: string, _limit: number) => [
         ...rows.values(),
       ]),
-      findEventIdsWithMinutes: jest.fn(
-        async (_chapterId: string, eventIds: readonly string[]) =>
-          new Set(
-            [...rows.values()].flatMap((row) =>
-              row.event_id && eventIds.includes(row.event_id)
-                ? [row.event_id]
-                : [],
+      readActivityMinutes: jest.fn(
+        async (
+          _chapterId: string,
+          userId: string,
+          options: ActivityMinutesReadOptions,
+        ) => ({
+          with_minutes: [
+            ...new Set(
+              [...rows.values()].flatMap((row) =>
+                row.event_id && options.endedEventIds.includes(row.event_id)
+                  ? [row.event_id]
+                  : [],
+              ),
             ),
-          ),
-      ),
-      findDraftsBy: jest.fn(
-        async (_chapterId: string, userId: string, _limit: number) =>
-          [...rows.values()].filter(
+          ],
+          no_minutes: [],
+          drafts: [...rows.values()].filter(
             (row) => row.status === 'draft' && row.created_by === userId,
           ),
+          recorded: [],
+          with_notes: [],
+          live_recorders: [...liveRecorders]
+            .filter(([, live]) => live.seenAt >= options.liveSince)
+            .map(([meetingId, live]) => ({
+              meeting_id: meetingId,
+              user_id: live.userId,
+            })),
+          notes: [],
+        }),
       ),
       findPostedSince: jest.fn(
         async (_chapterId: string, _since: string, _limit: number) =>
@@ -501,20 +521,21 @@ describe('MeetingService', () => {
   });
 
   describe("Activity's minutes reads (#5949)", () => {
-    it('eventIdsWithMinutes names an event with any minutes, a draft the caller cannot read included', async () => {
+    it('activityReads names an ended event with any minutes, a draft the caller cannot read included', async () => {
       // The VP's draft on the chapter meeting: the secretary can't read it.
       rows.set(
         'mtg-vp',
         meeting({ id: 'mtg-vp', created_by: VP, status: 'draft' }),
       );
-      const ids = await service.eventIdsWithMinutes(CHAPTER, [
-        CHAPTER_EVENT.id,
-        EXEC_EVENT.id,
-      ]);
-      expect([...ids]).toEqual([CHAPTER_EVENT.id]);
+      const reads = await service.activityReads(CHAPTER, SECRETARY, {
+        endedEventIds: [CHAPTER_EVENT.id, EXEC_EVENT.id],
+        draftLimit: 10,
+        notes: false,
+      });
+      expect([...reads.withMinutes]).toEqual([CHAPTER_EVENT.id]);
     });
 
-    it('ownDrafts lists only the caller’s drafts they may still read, with their state', async () => {
+    it('activityReads lists only the caller’s drafts they may still read, with their state, from one read', async () => {
       rows.set('mtg-mine', meeting({ id: 'mtg-mine' }));
       // The secretary's own, on an event that no longer invites them.
       events.set(
@@ -537,17 +558,141 @@ describe('MeetingService', () => {
         seenAt: new Date().toISOString(),
       });
 
-      const { rows: drafts, facts } = await service.ownDrafts(
-        CHAPTER,
-        SECRETARY,
-        10,
-      );
+      const reads = await service.activityReads(CHAPTER, SECRETARY, {
+        endedEventIds: [],
+        draftLimit: 10,
+        notes: false,
+      });
 
-      expect(drafts.map((row) => row.id)).toEqual(['mtg-mine']);
-      expect(facts.get('mtg-mine')).toMatchObject({
+      expect(reads.drafts.rows.map((row) => row.id)).toEqual(['mtg-mine']);
+      expect(reads.drafts.facts.get('mtg-mine')).toMatchObject({
         started: false,
         recording_by: VP,
       });
+      // The drafts' facts came with the one read, not three more.
+      expect(repo.readActivityMinutes).toHaveBeenCalledTimes(1);
+      expect(repo.readActivityMinutes).toHaveBeenCalledWith(
+        CHAPTER,
+        SECRETARY,
+        expect.objectContaining({ draftLimit: 10, notes: false }),
+      );
+      expect(repo.findRecordedIds).not.toHaveBeenCalled();
+      expect(repo.findWithNotesIds).not.toHaveBeenCalled();
+      expect(repo.findLiveRecorders).not.toHaveBeenCalled();
+    });
+
+    it('activityReads serves each key the one read returned: marks, facts and note rows', async () => {
+      const recorded = meeting({ id: 'mtg-recorded' });
+      const noted = meeting({ id: 'mtg-noted' });
+      const bare = meeting({ id: 'mtg-bare' });
+      const note = {
+        meeting_id: 'mtg-theirs',
+        chapter_id: CHAPTER,
+        user_id: SECRETARY,
+        notes: 'mine',
+        added_by: VP,
+        created_at: '2026-11-01T00:00:00.000Z',
+        updated_at: '2026-11-01T00:00:00.000Z',
+      };
+      repo.readActivityMinutes.mockResolvedValueOnce({
+        with_minutes: [CHAPTER_EVENT.id],
+        no_minutes: [EXEC_EVENT.id],
+        drafts: [recorded, noted, bare],
+        recorded: ['mtg-recorded'],
+        with_notes: ['mtg-noted'],
+        live_recorders: [],
+        notes: [note],
+      });
+
+      const reads = await service.activityReads(CHAPTER, SECRETARY, {
+        endedEventIds: [CHAPTER_EVENT.id, EXEC_EVENT.id],
+        draftLimit: 10,
+        notes: true,
+      });
+
+      expect([...reads.withMinutes]).toEqual([CHAPTER_EVENT.id]);
+      expect([...reads.noMinutes]).toEqual([EXEC_EVENT.id]);
+      expect(
+        reads.drafts.rows.map((row) => [
+          row.id,
+          reads.drafts.facts.get(row.id)?.started,
+          reads.drafts.facts.get(row.id)?.recorded,
+        ]),
+      ).toEqual([
+        ['mtg-recorded', true, true],
+        ['mtg-noted', true, false],
+        ['mtg-bare', false, false],
+      ]);
+      expect(reads.notes).toEqual([note]);
+    });
+
+    it('activityReads asks only for recordings heard from within the stale window', async () => {
+      rows.set('mtg-live', meeting({ id: 'mtg-live' }));
+      rows.set('mtg-stale', meeting({ id: 'mtg-stale' }));
+      liveRecorders.set('mtg-live', {
+        userId: VP,
+        seenAt: new Date().toISOString(),
+      });
+      // A phone that stopped beating a minute past the window is no longer
+      // recording.
+      liveRecorders.set('mtg-stale', {
+        userId: VP,
+        seenAt: new Date(
+          Date.now() - LIVE_RECORDING_STALE_MS - 60_000,
+        ).toISOString(),
+      });
+      const before = Date.now();
+
+      const reads = await service.activityReads(CHAPTER, SECRETARY, {
+        endedEventIds: [],
+        draftLimit: 10,
+        notes: false,
+      });
+
+      const { liveSince } = repo.readActivityMinutes.mock.calls[0][2];
+      expect(Date.parse(liveSince)).toBeGreaterThanOrEqual(
+        before - LIVE_RECORDING_STALE_MS,
+      );
+      expect(Date.parse(liveSince)).toBeLessThanOrEqual(
+        Date.now() - LIVE_RECORDING_STALE_MS,
+      );
+      expect(reads.drafts.facts.get('mtg-live')?.recording_by).toBe(VP);
+      expect(reads.drafts.facts.get('mtg-stale')?.recording_by).toBeNull();
+    });
+
+    it('activityReads reads no events for series facts Activity never draws', async () => {
+      // An editor reads every draft without asking about its event, and this
+      // one is an occurrence of a series whose first event isn't read.
+      events.set(
+        'evt-head',
+        event({ id: 'evt-head', recurrence_rule: 'WEEKLY' }),
+      );
+      events.set(
+        'evt-child',
+        event({ id: 'evt-child', parent_event_id: 'evt-head' }),
+      );
+      rows.set(
+        'mtg-child',
+        meeting({
+          id: 'mtg-child',
+          event_id: 'evt-child',
+          created_by: PRESIDENT,
+        }),
+      );
+      eventService.findVisibleByIds.mockClear();
+
+      const reads = await service.activityReads(CHAPTER, PRESIDENT, {
+        endedEventIds: [],
+        draftLimit: 10,
+        notes: false,
+      });
+
+      expect(reads.drafts.rows.map((row) => row.id)).toEqual(['mtg-child']);
+      expect(reads.drafts.facts.get('mtg-child')).toMatchObject({
+        series_key: null,
+        series_rule: null,
+      });
+      expect(eventService.findVisibleByIds).not.toHaveBeenCalled();
     });
   });
 
@@ -1078,6 +1223,53 @@ describe('MeetingService', () => {
       expect(second.content.action_items).toHaveLength(2);
     });
 
+    it('keeps an action item’s details through a save that leaves them out, and clears them on null (Paul, 2026-12-01)', async () => {
+      const first = await service.update(CHAPTER, 'mtg-1', SECRETARY, {
+        expected_updated_at: meeting().updated_at,
+        content: {
+          action_items: [
+            {
+              text: 'Send the two reimbursement items to Mark Holloway.',
+              details: 'Ben paid cash and has no invoice.',
+              owner_user_id: null,
+              due_date: null,
+            },
+          ],
+        },
+      });
+      // An older phone build's save, which doesn't know the field.
+      const second = await service.update(CHAPTER, 'mtg-1', SECRETARY, {
+        expected_updated_at: first.meeting.updated_at,
+        content: {
+          action_items: [
+            {
+              text: 'Send the two reimbursement items to Mark Holloway.',
+              owner_user_id: JAKE,
+              due_date: null,
+            },
+          ],
+        },
+      });
+      expect(second.content.action_items[0]?.details).toBe(
+        'Ben paid cash and has no invoice.',
+      );
+      // A draft asked for again that says nothing more clears them.
+      const third = await service.update(CHAPTER, 'mtg-1', SECRETARY, {
+        expected_updated_at: second.meeting.updated_at,
+        content: {
+          action_items: [
+            {
+              text: 'Send the two reimbursement items to Mark Holloway.',
+              details: null,
+              owner_user_id: JAKE,
+              due_date: null,
+            },
+          ],
+        },
+      });
+      expect(third.content.action_items[0]?.details).toBeUndefined();
+    });
+
     describe('tabled items (#5522)', () => {
       const FIRST = '2026-11-03T23:00:00.000Z';
       const tabled = (text: string, first: string | null, times = 1) => ({
@@ -1098,6 +1290,64 @@ describe('MeetingService', () => {
           content: { summary: 'Budget came up.' },
         });
         expect(second.content.tabled).toEqual([tabled('Formal budget', null)]);
+      });
+
+      it('keeps what the agenda marked Tabled, and drops it once un-marked (#6478)', async () => {
+        events.set(CHAPTER_EVENT.id, {
+          ...CHAPTER_EVENT,
+          agenda: [
+            { id: 'a1', text: 'Formal budget', done: false, tabled: true },
+            { id: 'a2', text: 'Rush', done: true },
+          ],
+        });
+        const row = { ...tabled('Formal budget', null), agenda_item_id: 'a1' };
+        // Read before any save: the minutes already list it.
+        const read = await service.update(CHAPTER, 'mtg-1', SECRETARY, {
+          expected_updated_at: meeting().updated_at,
+          content: { summary: 'Budget came up.' },
+        });
+        expect(read.content.tabled).toEqual([row]);
+        // A hand-edit that leaves it out gets it back.
+        const saved = await service.update(CHAPTER, 'mtg-1', SECRETARY, {
+          expected_updated_at: read.meeting.updated_at,
+          content: { tabled: [tabled('Dues', null)] },
+        });
+        expect(saved.content.tabled).toEqual([tabled('Dues', null), row]);
+        // Un-marked on the agenda, it comes off; the hand-tabled one stays.
+        events.set(CHAPTER_EVENT.id, {
+          ...CHAPTER_EVENT,
+          agenda: [{ id: 'a1', text: 'Formal budget', done: false }],
+        });
+        const after = await service.update(CHAPTER, 'mtg-1', SECRETARY, {
+          expected_updated_at: saved.meeting.updated_at,
+          content: { summary: 'Budget came up again.' },
+        });
+        expect(after.content.tabled).toEqual([tabled('Dues', null)]);
+      });
+
+      it("posts with the agenda's marks, and a later mark leaves posted minutes alone (#6478)", async () => {
+        events.set(CHAPTER_EVENT.id, {
+          ...CHAPTER_EVENT,
+          agenda: [
+            { id: 'a1', text: 'Formal budget', done: false, tabled: true },
+          ],
+        });
+        const posted = await service.post(
+          CHAPTER,
+          'mtg-1',
+          SECRETARY,
+          meeting().updated_at,
+        );
+        const row = { ...tabled('Formal budget', null), agenda_item_id: 'a1' };
+        expect(posted.content.tabled).toEqual([row]);
+        expect(rows.get('mtg-1')?.content).toMatchObject({ tabled: [row] });
+        // Un-marked a week later: the posted record still says it.
+        events.set(CHAPTER_EVENT.id, {
+          ...CHAPTER_EVENT,
+          agenda: [{ id: 'a1', text: 'Formal budget', done: false }],
+        });
+        const read = await service.get(CHAPTER, 'mtg-1', SECRETARY);
+        expect(read.content.tabled).toEqual([row]);
       });
 
       it('keeps a carried item’s first date and count when a draft lists it again', async () => {
@@ -1766,5 +2016,78 @@ describe('MeetingService', () => {
         }),
       ).rejects.toBeInstanceOf(ConflictException);
     });
+  });
+});
+
+describe('keepActionItemDetails', () => {
+  const stored = [
+    {
+      text: 'Send the two reimbursement items to Mark Holloway.',
+      details: 'Ben paid cash and has no invoice.',
+      owner_user_id: null,
+      due_date: null,
+    },
+  ];
+
+  it('keeps the stored details for a save that leaves the field out, by the item’s words', () => {
+    expect(
+      keepActionItemDetails(
+        [
+          {
+            text: 'send the two reimbursement items to Mark Holloway',
+            owner_user_id: null,
+            due_date: '2026-12-07',
+          },
+          { text: 'Order shirts.', owner_user_id: null, due_date: null },
+        ],
+        stored,
+      ),
+    ).toEqual([
+      {
+        text: 'send the two reimbursement items to Mark Holloway',
+        details: 'Ben paid cash and has no invoice.',
+        owner_user_id: null,
+        due_date: '2026-12-07',
+      },
+      { text: 'Order shirts.', owner_user_id: null, due_date: null },
+    ]);
+  });
+
+  it('keeps them through an older build’s rewording, by the item’s place', () => {
+    const [reworded] = keepActionItemDetails(
+      [
+        {
+          text: 'Send Ben’s two reimbursement items to Mark Holloway.',
+          owner_user_id: null,
+          due_date: null,
+        },
+      ],
+      stored,
+    );
+    expect(reworded.details).toBe('Ben paid cash and has no invoice.');
+    // Another list, or the stored item still in it: no guess by place.
+    const [added] = keepActionItemDetails(
+      [
+        { text: 'Order shirts.', owner_user_id: null, due_date: null },
+        { ...stored[0], details: undefined },
+      ],
+      stored,
+    );
+    expect(added).not.toHaveProperty('details');
+  });
+
+  it('takes a save’s own details, and clears them for null or empty', () => {
+    const [changed] = keepActionItemDetails(
+      [{ ...stored[0], details: 'Also on the stewardship sheet.' }],
+      stored,
+    );
+    expect(changed.details).toBe('Also on the stewardship sheet.');
+    for (const details of [null, '']) {
+      const [cleared] = keepActionItemDetails(
+        [{ ...stored[0], details }],
+        stored,
+      );
+      expect(cleared).not.toHaveProperty('details');
+    }
   });
 });

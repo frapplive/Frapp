@@ -1,6 +1,6 @@
 # The owner's UI rulebook
 
-Every UI ruling Paul has given, from 2026-11-04 to 2026-11-26, as rules you follow without being told
+Every UI ruling Paul has given, from 2026-11-04 to 2026-11-30, as rules you follow without being told
 again. He has said most of these more than once, and the reason this file exists is his message of
 2026-11-19: "I'M SO SO TIRED OF TELLING YOU THE SAME STUFF EVERY FUCKING TIME AND ITERATING ON EVERY
 FUCKING UI CHANGE … it's like a never ending loop of fix one problem and find 4 more that you fix to a
@@ -8,15 +8,23 @@ mediocre level."
 
 How to read it:
 
-- The eight checks every screen passes are [`spec/ui/design-system/principles.md`](../../../spec/ui/design-system/principles.md)
-  (P1 to P8). This file doesn't restate them. It holds the concrete rulings behind them, cited by check
-  id where one exists, so a rule here is never weaker than the check it refines.
+- The principles and the eight checks every screen passes (P1 to P8) are [`principles.md`](principles.md).
+  This file doesn't restate them. It holds the concrete rulings behind them, cited by check id where one
+  exists, so a rule here is never weaker than the check it refines.
+- **The cutover (2026-12-01).** The app is being rebuilt in a new look in a fenced new tree
+  ([`ui-cutover`](../ui-cutover/SKILL.md)). The look is the picked boards in
+  `spec/ui/reference/` and the rulings in its `MANIFEST.md`; where a
+  picked board draws something differently from a line here, the board wins and the line is fixed in the
+  PR that builds that screen. The rulings about behaviour, words, states and process carry over whole.
+  The component names below (`PageActions`, `NewButton`, `RowMenu`, `ScreenShell` …) are the legacy
+  UI's; the new tree keeps the rule and uses its own component for the job, never an import of these.
+  Look rules the new design reversed are marked **Changed (2026-12-01)** with the rule that replaced them.
 - This is an index of rulings, one line each. Where a spec under `spec/ui/` owns the detail (sizes,
   row anatomy, motion, copy), the spec is canonical and the line here points at it. When Paul gives a
   new ruling, the PR that acts on it changes the owning spec and adds or edits its line here; if the two
   ever disagree, the spec wins and the disagreement is fixed in that PR (`AGENTS.md` § Spec vs code).
-- A rule here beats a pattern already on screen. The repo is mid-rebuild, so code that breaks a rule is
-  debt, not precedent (`AGENTS.md` § Tech debt protocol).
+- A rule here beats a pattern already on screen. Legacy code that breaks a rule is debt, not precedent
+  (`AGENTS.md` § Tech debt protocol).
 - Dates are 2026. A ruling marked **changed** replaced an earlier one; the earlier one is gone, don't
   bring it back.
 - Rules marked **lint** are enforced by `packages/eslint-config/ui-rules.js`. The rest are on you and the
@@ -30,7 +38,7 @@ These cause most of the iterations, so they come first.
 
 1. **Fix the class, not the instance.** When Paul names one problem on one screen, find every screen
    with the same problem, on web and on the phone, and fix them together or file the rest
-   ([review checklist § Sibling sweep](review-checklist.md#2-sibling-sweep)). Never fix only the one he
+   ([review checklist § Sibling sweep](review-checklist.md#3-sibling-sweep)). Never fix only the one he
    named. (11-19)
 2. **Real use, not the literal ask.** "Looks and sounds good from a high level, but once you actually use
    features as intended, they suck." Frame each feature around who uses it, how often, at real scale,
@@ -53,10 +61,21 @@ These cause most of the iterations, so they come first.
 8. **Stop handing Paul options.** Recommend one and build it. A real decision goes on its own decision
    card with a recommended option, never only in prose. (11-17, 11-19)
 9. **Show it.** A visual change gets a before/after page of the real screens (`SKILL.md` § Proposing a
-   UI change). A changed documented pattern updates its spec in the same PR. (11-05)
+   UI change). A changed documented pattern updates its spec in the same PR. (11-05) *Changed 11-23 by
+   Paul: the page comes at planning, as a concept; no screenshots after building, only the agent's own
+   look.* *Changed (2026-12-01): a cutover screen's concept is its picked reference board, so it gets no
+   page of its own; its PR names the board and every departure from it (Paul, 11-30).*
 10. **Don't re-propose what Paul already rejected:** the gray surface ladder (11-11), removing pages
     beside chat (11-12), overlay side cards (11-19), message previews on chat home's channel rows (11-07),
-    a switcher over a list or a boxed switch for a page's views (11-24, § 2).
+    a switcher over a list or a boxed switch for a page's views (11-24, § 2), and every board the
+    reference manifest lists as not exported (11-28 to 11-30).
+    *Changed (2026-12-01) by Paul (#6445): in the new app a page's views are a rounded switch in the
+    header, as the picked boards draw it (R2Schedule, R2Month, R15Required, R15Profile); the legacy `ViewLabels`
+    rule binds legacy screens only; a switcher over a list is still banned.*
+11. **One screen at a time in a concept round.** Never start the next screen while Paul reviews the
+    current one. (11-28)
+12. **Mobbin first.** Before drawing, study how apps people already use handle the screen and its flow,
+    many per pattern, and name them in the PR. (11-27, 11-30; principle 31)
 
 ## 2. Page layout
 
@@ -65,10 +84,9 @@ These cause most of the iterations, so they come first.
   Slack put them. A row of controls under the header is the defect Paul called out on Events, Meetings,
   Service hours, Documents, Points and Directory (the Service hours and Points pages are gone since
   #5950). On web a page renders its actions inside `PageActions`
-  (`components/layout/page-actions.tsx`); with #5686 it portals them into the page header between the
-  title and the close at every width. Until #5686 merges, `PageActions` still draws its own row, so a
-  page built before then is checked again after. Only a control that needs the page's width stays in
-  the body. (11-19, P8.1)
+  (`components/layout/page-actions.tsx`), which since #5686 (merged 11-19) portals them into the page
+  header between the title and the close at every width. Only a control that needs the page's width
+  stays in the body. (11-19, P8.1)
 - **A list opens on the viewer's own items, and nothing sits between the header and the first item at
   rest.** Whose items is the header's view switch and the filters are § Filtering a list's one Filter
   button, so nothing waits under the header until a filter is on; a create row appears only after New
@@ -86,16 +104,25 @@ These cause most of the iterations, so they come first.
   the sweep of the switches already on screen is #5947. **lint** rejects the segmented control in a page
   or screen header; one drawn over a list in the body is the same defect, caught in review.
   (11-24, #5943)
+  *Changed (2026-12-01) by Paul (#6445): in the new app a page's views are a rounded switch in the
+  header, as the picked boards draw it (R2Schedule, R2Month, R15Required, R15Profile): Calendar's Schedule,
+  Month and Tasks, Mine and Whole chapter, Profile's About, Points and Hours. It is one small switch,
+  the current view on the held grey, never the chapter's colour. The legacy `ViewLabels` rule and its
+  lint bind legacy screens only; a switcher over a list is still banned.*
 - **One create button, one look, everywhere.** Every "New …" action is the same shared component with
   the same icon, style and wording pattern ("New event", "New minutes", "New task"), on web and phone.
   A filled pill on one page and an outlined button on the next is a defect. On web it is
   `<NewButton thing="event" />` (`components/ui/new-button.tsx`, outlined accent, Paul's pick 11-19), and
   a page's main action that isn't "New" (Log hours, Upload, Adjust points) is
-  `<Button variant="action">`; both land with #5686, which also adds the lint rule against a
-  hand-rolled `<Button>New …</Button>`. On the phone's pushed
+  `<Button variant="action">`; both exist since #5686 (merged 11-19). No lint rule rejects a
+  hand-rolled `<Button>New …</Button>` (checked against `packages/eslint-config/ui-rules.js` and
+  `apps/web/eslint.config.js`, 2026-12-01), so that one is caught in review. On the phone's pushed
   screens it is the floating glass "+" (`ScreenShell`'s `createAction`); on the four tabs that spot is the
   tab bar's quick-actions "+". Whether the phone moves it into the header is open with Paul (11-19).
-  (11-05, 11-19, P8.2)
+  (11-05, 11-19, P8.2) *Changed (2026-12-01), from Paul's 11-27 and 11-28 rulings: one create control
+  with one look stays the rule, but on the boards it is the white filled main button (principle 25 and
+  § 7's accent line; R2Month's "New event" is the boards' `.btn`), not outlined accent; `NewButton` and
+  its outlined-accent style are the legacy tree's.*
 - **Every page beside chat can close** (`ToolPageHeader`'s close; Escape too), and its title sits in its
   own 48px header at `lg` (1024px) and wider, paired with chat's channel header (1056px until 11-24,
   #5946). Top-level pages show the title alone, no chapter-name prefix; only Settings pages read
@@ -105,16 +132,25 @@ These cause most of the iterations, so they come first.
   ran under its count and the title vanished. The title and the views keep their room and the actions
   fold first (glyphs, then one View menu); a board's columns share the width and empty ones fold; a table
   drops its least-read columns before its ⋯ scrolls off; a row's title never gives way to its facts.
-  The widths to capture are in [`review-checklist.md`](review-checklist.md) § 1. (11-24)
+  The widths to capture are in [`review-checklist.md`](review-checklist.md) § 2. (11-24)
 - **Keep pages beside chat (the split).** Only Settings, which needs the room, is full width and opens
   its tools inside itself, not in drawers. (11-11, 11-12) *Changed 11-25 by Paul (#6032): both Settings
   pages, Chapter settings and the member's own, take the full width, so a rail stands as a column.*
+  *Changed (2026-12-01), Paul 11-30 (1:02 PM and 11:36 AM, `MANIFEST.md` § Rulings after the boards):
+  Settings is no longer two pages. On web it is one window over the app holding one list in two
+  groups, User and Chapter, with no switch between them; your own menu at the foot of the sidebar
+  opens it at User and the chapter's name opens it at Chapter (R12You, R12Member, R12Chair). On the
+  phone the same pages are two lists, yours from Profile and the chapter's from the chapter's page
+  (R12Phones).*
 - **No overlay side cards, ever.** "I NEVER WANT TO SEE ANOTHER ONE OF THESE SIDE CARDS." A record or a
   form docks in place (`Panel docked`); a short question is a centred dialog; a quick list is a dropdown
   under its button; a name opens a profile popout; the bell is a popover; Catch me up is inline in the
   channel. (11-12, 11-19)
 - **Rare controls a couple of taps away behind `⋯`**, never on the header or the row: settings, mute
-  state, rename, move, report. Don't expose everything at once. (11-06, P3.4, P3.5)
+  state, rename, move, report. Don't expose everything at once. (11-06, P3.4, P3.5) A rare action
+  never gets a loud button: Edit profile lives in the "..." menu. (11-30)
+- **A thing has one page, and every action on it lives there**, however you arrive; a row only opens it
+  and keeps at most its one most-used action. (11-28, principle 1)
 - **Destructive actions never sit in a record's body or footer.** An action aimed at a person lives in
   the header's `⋯`, comes last, and is never offered against yourself. A big red "Remove member" card
   on a profile is the anti-pattern. (11-11)
@@ -124,8 +160,10 @@ These cause most of the iterations, so they come first.
 - **Scope a panel to what opened it.** Chat admin opened on a channel is about that channel, with no
   list of every channel, and reports at the bottom. (11-11)
 - **Create forms are a borderless title plus property rows** (Type, When, Repeat, Location, Who's coming,
-  Points, Description, Notes, Check-in for an event), each opening its menu in place, identical on web
+  Points, Description, Notes for an event), each opening its menu in place, identical on web
   and phone. Create is small in the header. No "More options", no big Cancel/Create footer. (11-19)
+  *Changed (2026-12-01): an event's form has no Check-in row, because members no longer check in
+  (Paul, 11-30, `MANIFEST.md` § Rulings after the boards; R15Calendar draws the form without it).*
   Changed in #5748 by shawnatomklein-eng, 2026-11-20: on both apps the rows sit in three framed groups
   on the raised surface; on web every clickable value is a quiet chip with the control edge (a chevron on
   a menu), and the phone keeps its row chevrons
@@ -137,6 +175,12 @@ These cause most of the iterations, so they come first.
   *Changed 11-22 by Paul: a record page also follows its clock. An event shows who's coming before
   check-in opens, leads with check-in and the roster while it's open, and opens on who came after; a
   section nobody can act on yet (a roster a month out) stays off the page.*
+  *Changed (2026-12-01), Paul 11-28 and 11-30 (`MANIFEST.md` § Rulings after the boards and the notes
+  under Round 3): the page still follows its clock, but there is no RSVP and no member check-in or
+  code. Before the event the page shows who is expected and the excuses. While it is on, it leads with
+  who is here and who is missing, and the organizer's one main button is Take attendance. Afterwards
+  it opens on who came. Attendance is changed through one Edit attendance button with Here, Late and
+  Excused.*
 - **Long content is scannable:** one meta line, a short summary (3 bullets or fewer), collapsible topic
   rows, a pinned jump bar, sticky title and primary action. "Nothing stands out" is the failure.
   (11-16 to 11-19, minutes)
@@ -149,19 +193,22 @@ These cause most of the iterations, so they come first.
 - **Rows, not cards.** Compact, Slack-style one-line rows, "simple and FAST". A card around every row is
   P3.6. Excuses, suggested tasks and channel rows are one clean row each. (11-07, 11-15, 11-19)
 - **A row carries the details people decide by, the same on both apps** (Paul, 11-19: "did a better job
-  of showing details"): an event its start to end and "Check-in is open", a task how it repeats, its
+  of showing details"): an event its start to end, a task how it repeats, its
   checklist and photos, a study session its zone, a document its effective day. Still one row: the
   facts sit in its muted meta line, in the same words and order on both apps, read through one shared
-  helper (`taskRowFacts`, `formatEventRowTime`, `CHECK_IN_OPEN_LABEL`; an event row reads
+  helper (`taskRowFacts`, `formatEventRowTime`; an event row reads
   `formatEventRowTime`, which says "All day" or "Time TBD" for a dated event, #6098). A pane too narrow to draw a fact
-  still speaks it to a screen reader. (11-19)
+  still speaks it to a screen reader. (11-19) *Changed (2026-12-01): "Check-in is open" is no longer an
+  event row's fact, because members no longer check in and there is no RSVP (Paul, 11-28 and 11-30,
+  `MANIFEST.md` § Rulings after the boards); `CHECK_IN_OPEN_LABEL` stays in the legacy tree only.*
 - **Chat home's channel rows show no date and no message preview.** Read rows are muted gray, unread
   rows bold white with a pip (11-07, 11-11). The Messages screen's conversation rows are the exception:
   they show the last line and when it was sent, WhatsApp-style (changed in #5519, 2026-11-18;
   `spec/ui/mobile/screens.md`).
 - **Every row with actions has a menu:** right-click on web, long-press with a haptic on the phone, in
   Frapp's own glass menu (`ItemActionsMenu`, `GlassMenu`, web `RowMenu`). No hover-only pins. Delete is
-  red and last. (11-06, 11-18, P7.4)
+  red and last. (11-06, 11-18, P7.4) *Changed (2026-12-01) by Paul (#6445): the rule stands, and the
+  glass menu is the legacy phone's; in the new app a menu is a solid floating layer (§ 7).*
 - **Reorder by dragging with feel** (the held row lifts and tilts, rows slide apart, a slot shows where it
   lands), on both platforms. Up and down arrows read as cheap: "arrows" were called bad on 11-19. (11-11,
   11-19)
@@ -196,6 +243,14 @@ These cause most of the iterations, so they come first.
   yourself). A destructive step uses `useConfirmDialog`.
 - **Never "are you sure" on leaving a form. Keep the draft** (Gmail, Linear): Back, Escape, click-away or
   leaving the page keeps it; Cancel and Save drop it (`useKeptFormDraft`, `useKeptSheetDraft`). (11-13)
+  *Changed 11-30 by Paul (11:01 AM): leaving still keeps the draft, and now marks it; Cancel, the X or
+  anything else that would throw the draft away asks first ("Discard your changes?"), only when work would
+  be lost.*
+- **A main action is greyed until its requirement is met**, Mark done until the proof link is added, on
+  every screen and platform. (11-28, principle 13)
+- **No bare control whose result is a guess.** A choice is named (attendance is Here, Late, Excused);
+  one named button opens a section's edit state ("Edit attendance") rather than a verb on every row.
+  Known icons (compose, pencil, plus) need no word. (11-28, 11-30, principles 17 to 19)
 - **Validate on blur or submit, never per keystroke.** Placeholders never contradict other fields; don't
   ask for the same thing twice. (11-06, P4.5)
 - **Text is centred in its box**, inputs and points included: off-centre text was "a common issue ALL
@@ -207,6 +262,7 @@ These cause most of the iterations, so they come first.
 - **Show nothing for an option that's off** (quiet hours off shows no times). (11-06)
 - **One shared picker per job:** the "Who" picker (people with checkboxes, then groups or roles) and
   "Who's coming" (Everyone else first, then a row per role). Don't build another. (11-12, 11-18)
+  *Changed 11-30 by Paul: groups are removed, so the "Who" picker is people, then roles.*
 - **Never give a person a raw token, UUID or link to paste.** Offer email entry or the share sheet with a
   copy button. (11-06)
 
@@ -222,6 +278,12 @@ These cause most of the iterations, so they come first.
   up. (11-05, P1.3, P1.4) A place with nothing in it yet says what will be there: its glyph on a tile in
   its hue, a short title, one line, and the one action that starts it, not a card (phone
   `place-empty-state.tsx`; web has no shared one yet). (11-19, #5574)
+- **Status is a symbol, the word on tap or hover:** a green check circle, a yellow waiting clock, a grey
+  dash for excused, a red cross for absent. No text pills for status. (11-30, principle 7) *Added
+  (2026-12-01, audit of Stage 0, #6440): late is the same yellow clock as waiting (R7Phones' Late and
+  R9bHours' Waiting for approval are one glyph), told apart by its word; while attendance is being
+  taken, Late is one of the three named choices and the held one is tinted yellow (R3Attend, R3Phones,
+  R15Calendar).*
 - **One connection indicator**, the pill in the sidebar's head (in the top bar below `lg`). Never draw your
   own offline notice. (11-06; changed 11-24, #5946)
 - **Plain-words errors:** what happened and what to do, never a permission key, status code or raw
@@ -261,11 +323,15 @@ These cause most of the iterations, so they come first.
   Settings row 36 on a mouse; 44 for touch), through the `h-control-*` tokens, never a literal `h-9`.
   "All the bubbles just feel way too big." (11-05, foundations §9) *Changed 11-26 by Paul: "buttons in
   general have been too big for too long", so the mouse column moved one step denser after Claude,
-  Discord, Slack and Linear; labels stay 14 and touch stays 44 (#6115).*
+  Discord, Slack and Linear; labels stay 14 and touch stays 44 (#6115).* *Changed (2026-12-01): the
+  scale above is the legacy UI's. The new tree's sizes, radii and type come from the picked boards
+  (sidebar rows 40, channel rows 36, body text 15, panes rounded 20) through the new design system's
+  tokens (cutover Stage 1); compact still holds, and lint rejects a literal size in the new tree.*
 - **Section titles are small, muted and in sentence case**, with a fold chevron after the name: "Pinned ⌄",
   as Claude and Discord draw them. Never bold capitals or letter-spacing. `EYEBROW` in `text-muted` on
   web, `eyebrowStyle` in `muted` on the phone. "can we make the section titles smaller? more like claude
-  and discord." (11-26, #6115)
+  and discord." (11-26, #6115) *Changed (2026-12-01): the boards keep small, muted, sentence-case
+  titles, so the rule stands; `EYEBROW` and `eyebrowStyle` are legacy and the new tree draws its own.*
 - **No giant full-width buttons.** A button is sized to its label, from the control size scale, never
   stretched across a profile, card, panel or page body. A person's profile puts Message beside the other
   actions as a compact button (iMessage, Slack and Linear profiles), not a bar under the name. Web and phone
@@ -276,21 +342,44 @@ These cause most of the iterations, so they come first.
   tinted tiles only on You. (11-05, 11-11, 11-13) *Changed 11-30 in #5311 by shawnatomklein-eng, from Paul's
   "there's just a lot of lack of color on the activity page" (11-17): Activity's and the Calendar's lead tiles
   wear their kind's hue (an event its type's), never the state; `foundations.md` § A place's hue.*
+  *Changed (2026-12-01): the boards set a near-black ground with Frapp's colour wash at the top behind
+  glass chrome, solid raised panes on it (principles 23 and 24); dark only until after the beta (11-30,
+  3:22 PM). The phone follows the same rule, so its cards no longer sit a step down: a group on a phone
+  board is a pane raised above the ground, as on web. The tab the line above calls You is named
+  Profile (Paul, 11-30, 11:50 AM, `MANIFEST.md` § Rulings after the boards).*
 - **Every pane and every section has a hairline edge.** The sidebar, the page and chat each meet at a
   full-height `border` line; a page's sections (a summary card, then To do, then a list) are split by a
   hairline or sit in a bordered group, never by a heading and a gap alone. The fill steps stay soft; the
   line does the separating, at `--border` (18% white since 11-20). Phone alike: a section is a
-  `ListSection` or a card, each edged. "more hairlines. I cant tell surfaces apart" (11-20)
+  `ListSection` or a card, each edged. "more hairlines. I cant tell surfaces apart" (11-20) *Changed
+  (2026-12-01), from Paul's pick of 11-28: panes no longer meet at a shared line. Each is a solid,
+  rounded pane floating with space around the edges and between panes (the gap separates them), edged
+  by a faint line; "what I like most is the space around the edges and the general floating feel with
+  space between each component" (principle 23).*
 - **The accent goes only where `foundations.md` § Where the accent goes allows it.** Scrollbars, mention
-  chips, hover fills and icons blend in. (11-05, 11-06)
+  chips, hover fills and icons blend in. (11-05, 11-06) *Changed 11-27 and 11-28 by Paul: the chapter's
+  colour marks only what is selected, on or a link, plus the chapter's mark; the main button is white;
+  Frapp's gold only where Frapp speaks as itself; an event's colour comes from its type, from a fixed set
+  (principle 25).*
 - **Mobile chrome is floating glass** (the Bevel direction): glass tab pill, round glass "+", glass back
-  capsule; nothing glass inside content; no glows or shadows. (11-05, 11-06)
+  capsule; nothing glass inside content; no glows or shadows. (11-05, 11-06) *Changed 11-28 by Paul
+  (picked): glass chrome on every platform, not only the phone: the web sidebar, bars, headers and menus
+  are glass, and anything read sits on a solid floating pane. Nothing glass inside content still holds.
+  A floating layer (a menu, a popover, a dialog) casts a soft dark shadow, as the boards draw it.*
+  *Changed (2026-12-01) by Paul (#6445): menus, popovers and dialogs are solid, as the boards draw
+  them; glass is the sidebar, bars, headers and the tab bar.* The phone's "glass menu" in § 3 and § 9
+  (`GlassMenu`, `ItemActionsMenu`) is the legacy phone's menu, which the new tree does not follow.
 - **Status colours and shapes match across apps.** (P6.2)
 - **Motion comes from the four shared classes** (micro-feedback, standard transition, context shift,
   signature) in `foundations.md` § 11, never a one-off duration or curve. Signature is only for the few
   deliberate fun moments its catalog lists. (11-05, 11-06)
 - **Icons are drawn glyphs** from the duotone set, consistent per meaning across the app ("just be
-  consistent"). (11-05)
+  consistent"). (11-05) *Changed (2026-12-01): consistency stands; the glyphs are the line symbols the
+  boards draw, set by the new design system (Stage 1), and reactions and markers are line symbols too
+  (principle 10).*
+- **Simplicity to a degree.** A moment that matters (joining, a bid, the first day) gets real art,
+  motion and care, drawn in full detail; a bare screen with a gradient and a button is "past that
+  degree". (11-30, principle 28)
 
 ## 8. Navigation and gestures
 
@@ -304,6 +393,17 @@ These cause most of the iterations, so they come first.
   allowing stuff like this to slip through?" (11-20). Checked on every route by
   `apps/web/components/layout/every-page-has-a-way-back.spec.ts` and
   `apps/mobile/lib/every-screen-has-a-way-back.spec.ts`: a new page fails there until it has both.
+  *Changed (2026-12-01): the rule stands and its examples are the legacy sidebar's. The new sidebar is
+  Messages, Calendar, Resources, More (Paul, 11-30, 1:54 PM), there is no Meetings page (minutes are
+  on the meeting's page), and the boards light the row a page lives under: an event's page and a
+  meeting's page light Calendar (R3Event, R7Meeting), Documents lights Resources (R4Docs), and
+  Recruitment, which More holds, lights More (R14Board). The two specs above walk the legacy routes
+  for their title, close and sidebar row (`app/(dashboard)` on web, the files directly in `app/(app)`
+  on the phone). They can't read the new shell yet, so each also lists every page in the new tree
+  (`app/(frapp)` on web, `app/(app)/(frapp)` on the phone) and fails one that isn't named in its
+  `NEW_TREE_OWES` with what its stage must add: a new page there fails until it is named, or until
+  the walk is taught the new shell. The address spec below holds a new-tree page to the address
+  table in the same way.*
 - **Everything that draws its own back arrow or X has an address; Back does what that arrow does.** A folder, a
   record, an editor, a Settings page or a named view is in the web address's query, so Back, a reload and a shared
   link land on it (Paul, 2026-11-25, #6034; `spec/ui/web-dashboard/README.md` § Addresses). Every route and
@@ -336,7 +436,7 @@ the plan and the screens still to migrate are #5739. A site not yet migrated is 
   swatches only for a look (accent,
   background, density). Never a hand-drawn radio list, and never filter chips used as a form picker.
 - **lint** (partly) **Acting on a thing:** one action menu. Web: `RowMenu` (right-click plus the row's ⋯) and
-  `ActionMenuButton` (a header's ⋯), the same entries. Phone: the glass menu, `useItemMenu` for a row's
+  `ActionMenuButton` (a header's ⋯), the same entries. Phone: the glass menu (the legacy phone's; the new app's menu is solid, § 7, 2026-12-01), `useItemMenu` for a row's
   long-press and `openItemMenu` from any other press (a ⋯, a value row, a repeating item's "this one or
   all upcoming"). The phone has no other menu system: no iOS system sheet, no Android dialog list (Paul,
   11-20: the system menus "take up almost the whole screen"). Most used first, at most three groups, Delete red and last and confirmed.
@@ -365,6 +465,9 @@ the plan and the screens still to migrate are #5739. A site not yet migrated is 
   Alumni, All / Unread) is a view, not a filter, and its views are the plain labels beside the title
   (§ 2), `ViewLabels` on both apps. *Changed 11-24 by Paul: until then this read "a segmented view switch"; the boxed switch is no
   longer a way to change views.*
+  *Changed (2026-12-01) by Paul (#6445): in the new app a page's views are a rounded switch in the
+  header, as the picked boards draw it (R2Schedule, R2Month, R15Required, R15Profile); the legacy `ViewLabels`
+  rule binds legacy screens only; a switcher over a list is still banned.*
 - **Creating and editing:** a borderless title plus property rows (§ 2), on the record itself when
   editing, saved per row. **Phone commit is the floating glass action bar** from task approval
   (`TaskActionBar`; Paul, 11-20: "i like the one for the task approval a lot and how it has options

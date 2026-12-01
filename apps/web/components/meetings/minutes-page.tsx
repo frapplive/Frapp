@@ -51,6 +51,7 @@ import {
   MEETING_COPY,
   MEETING_DATES_MAX_ITEMS,
   MEETING_DECISION_HEADLINE_MAX_LENGTH,
+  MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
   MEETING_ITEM_TEXT_MAX_LENGTH,
   MEETING_LIST_MAX_ITEMS,
   MEETING_TABLED_MAX_ITEMS,
@@ -72,6 +73,7 @@ import {
   meetingDraftQuote,
   MINUTES_AUTOSAVE_MS,
   minutesTablingOffers,
+  meetingTabledNote,
   tabledRowFromAgenda,
   type MeetingDraftQuote,
   MEETING_NOTE_TAKERS_COPY,
@@ -1540,7 +1542,7 @@ function TabledEditor({
         </div>
       ) : null}
       {items.map((item, index) => {
-        const from = meetingTabledFromLabel(item);
+        const note = meetingTabledNote(item, meetingTabledFromLabel(item));
         return (
           <div key={index} className="space-y-1">
             <div className="flex items-start gap-2">
@@ -1561,15 +1563,22 @@ function TabledEditor({
                   )
                 }
               />
-              <IconButton
-                label={MINUTES_EDITOR_COPY.tabled.remove(index + 1)}
-                onClick={() => onChange(items.filter((_, at) => at !== index))}
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </IconButton>
+              {/* A row the agenda's Tabled mark keeps has no Remove: the
+                  save would put it back (#6478). Un-marking it on the
+                  agenda takes it off. */}
+              {item.agenda_item_id ? null : (
+                <IconButton
+                  label={MINUTES_EDITOR_COPY.tabled.remove(index + 1)}
+                  onClick={() =>
+                    onChange(items.filter((_, at) => at !== index))
+                  }
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </IconButton>
+              )}
             </div>
-            {from ? (
-              <p className="text-caption text-muted-foreground">{from}</p>
+            {note ? (
+              <p className="text-caption text-muted-foreground">{note}</p>
             ) : null}
           </div>
         );
@@ -1640,6 +1649,15 @@ function ActionItemsEditor({
               <X className="h-4 w-4" aria-hidden="true" />
             </IconButton>
           </div>
+          <GrowingTextarea
+            aria-label={copy.details(index + 1)}
+            placeholder={copy.detailsPlaceholder}
+            rows={1}
+            className="min-h-10 text-muted-foreground"
+            value={item.details ?? ""}
+            maxLength={MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH}
+            onChange={(event) => set(index, { details: event.target.value })}
+          />
           <NotesQuote quote={quoteFor(item.text)} />
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid min-w-0 gap-1">

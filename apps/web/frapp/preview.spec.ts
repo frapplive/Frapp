@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vitest";
+import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match";
+import {
+  matchHas,
+  prepareDestination,
+} from "next/dist/shared/lib/router/utils/prepare-destination";
+import nextConfig from "../next.config.js";
+import {
+  ONE_SHOT_ADDRESS_PARAMS,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation/web-addresses";
+import {
+  CURRENT_APP_PARAM,
+  LEGACY_ADDRESS_PARAMS,
+  NEW_FRAPP_COOKIE,
+  currentAppAddress,
+  newFrappRedirects,
+  newFrappRewrites,
+  realPathFor,
+} from "./preview.js";
+
+/**
+ * The new Frapp preview's routing (#6443): only a browser with the cookie on
+ * is served the new app, at the real URL, and `/x` itself never shows to
+ * anyone else.
+ */
+describe("new Frapp preview routing", () => {
+  it("serves /messages and everything under it from /x, only with the cookie on", () => {
+    expect(newFrappRewrites()).toEqual([
+      {
+        source: "/messages",
+        has: [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }],
+        missing: [
+          CURRENT_APP_PARAM,
+          "channel",
+          "thread",
+          "message",
+          "new",
+        ].map((key) => ({ type: "query", key })),
+        destination: "/x/messages",
+      },
+      {
+        source: "/messages/:path+",
+        has: [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }],
+        missing: [{ type: "query", key: CURRENT_APP_PARAM }],
+        destination: "/x/messages/:path+",
+      },
+    ]);
+  });
+
+  // What Next's own router does with the rules, not what the rules look like:
+  // `/messages/:path*` read as "everything under it" and still took every
+  // address the first rule had left to today's page.
+  describe("as Next matches it", () => {
+    const ON = `${NEW_FRAPP_COOKIE}=1`;
+
+    it.each([
+      ["/messages", "/x/messages"],
+      ["/messages/a", "/x/messages/a"],
+      ["/messages/a/b", "/x/messages/a/b"],
+    ])("with the cookie on, %s is served from %s", (address, served) => {
+      expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
+    });
+
+    it.each([
+      "/messages?channel=x",
+      "/messages?thread=x",
+      "/messages?message=x",
+      "/messages?new=1",
+      "/messages?channel=x&message=y",
+      "/messagesx",
+      "/events",
+    ])("with the cookie on, %s stays on today's page", (address) => {
+      expect(servedFrom(newFrappRewrites(), address, ON)).toBeNull();
+    });
+
+    // The gate's way out when it can't clear the cookie (`preview-gate.tsx`):
+    // if a rewrite took this address too, the gate would be sent back to
+    // itself.
+    it.each([
+      ["/messages", ""],
+      ["/messages", "?channel=x"],
+      ["/messages/a", ""],
+      ["/messages/a/b", "?page=2"],
+    ])(
+      "with the cookie on, %s%s marked for today's app stays there",
+      (pathname, search) => {
+        const address = currentAppAddress(pathname, search);
+        expect(new URL(address, "http://frapp.test").pathname).toBe(pathname);
+        for (const [key, value] of new URLSearchParams(search)) {
+          expect(new URL(address, "http://frapp.test").searchParams.get(key)).toBe(value);
+        }
+        expect(servedFrom(newFrappRewrites(), address, ON)).toBeNull();
+      },
+    );
+
+    it.each(["/messages", "/messages/a", "/messages?channel=x"])(
+      "without the cookie, %s stays on today's page",
+      (address) => {
+        expect(servedFrom(newFrappRewrites(), address, "")).toBeNull();
+        expect(
+          servedFrom(newFrappRewrites(), address, `${NEW_FRAPP_COOKIE}=0`),
+        ).toBeNull();
+      },
+    );
+
+    it.each([
+      ["/x", "/"],
+      ["/x/messages", "/messages"],
+      ["/x/messages/a", "/messages/a"],
+    ])("without the cookie, %s is sent to %s", (address, sent) => {
+      expect(servedFrom(newFrappRedirects(), address, "")).toBe(sent);
+    });
+
+    it.each(["/x", "/x/messages"])(
+      "with the cookie on, %s is not sent away",
+      (address) => {
+        expect(servedFrom(newFrappRedirects(), address, ON)).toBeNull();
+      },
+    );
+  });
+
+  // A DM link, a notification or "New message" names something only today's
+  // page can open, so it stays there until the new page can (#6443 review).
+  it("keeps every address today's Messages owns off the empty new page", () => {
+    expect([...LEGACY_ADDRESS_PARAMS["/messages"]].sort()).toEqual(
+      [
+        ...Object.values(WEB_ADDRESS_PARAMS.messages),
+        ONE_SHOT_ADDRESS_PARAMS.new,
+      ].sort(),
+    );
+  });
+
+  it("sends /x back to the real URL without the cookie", () => {
+    expect(newFrappRedirects()).toEqual([
+      expect.objectContaining({
+        source: "/x",
+        destination: "/",
+        permanent: false,
+        missing: [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }],
+      }),
+      expect.objectContaining({
+        source: "/x/:path*",
+        destination: "/:path*",
+        permanent: false,
+        missing: [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }],
+      }),
+    ]);
+  });
+
+  it("is wired into next.config.js before the app's own pages", async () => {
+    const config = nextConfig as {
+      rewrites?: () => Promise<{ beforeFiles: unknown[] }>;
+      redirects?: () => Promise<unknown[]>;
+    };
+    await expect(config.rewrites?.()).resolves.toEqual(
+      expect.objectContaining({ beforeFiles: newFrappRewrites() }),
+    );
+    await expect(config.redirects?.()).resolves.toEqual(newFrappRedirects());
+  });
+
+  it("reads a new-app path as its real URL", () => {
+    expect(realPathFor("/x/messages")).toBe("/messages");
+    expect(realPathFor("/x/messages/abc")).toBe("/messages/abc");
+    expect(realPathFor("/x")).toBe("/");
+    expect(realPathFor("/messages")).toBe("/messages");
+  });
+});
+
+/** A rule as `preview.js` writes it; plain JavaScript, so `type` is a string. */
+type Condition = { type: string; key: string; value?: string };
+type Rule = {
+  source: string;
+  destination: string;
+  has?: readonly Condition[];
+  missing?: readonly Condition[];
+};
+type RouteHas = NonNullable<Parameters<typeof matchHas>[2]>;
+
+/**
+ * Where the first rule that takes `address` sends it, or null when none does:
+ * the path matcher of Next's router (`router-utils/filesystem.js`), its
+ * `has` / `missing` check and its destination builder (`resolve-routes.js`).
+ */
+function servedFrom(
+  rules: readonly Rule[],
+  address: string,
+  cookie: string,
+): string | null {
+  const url = new URL(address, "http://frapp.test");
+  const query = Object.fromEntries(url.searchParams);
+  const request = { headers: { cookie } } as Parameters<typeof matchHas>[0];
+  for (const rule of rules) {
+    const params = getPathMatch(rule.source, {
+      strict: true,
+      removeUnnamedParams: true,
+    })(url.pathname);
+    if (!params) continue;
+    const matched = matchHas(
+      request,
+      query,
+      rule.has as RouteHas | undefined,
+      rule.missing as RouteHas | undefined,
+    );
+    if (!matched) continue;
+    return (
+      prepareDestination({
+        appendParamsToQuery: false,
+        destination: rule.destination,
+        params: { ...params, ...matched },
+        query,
+      }).parsedDestination.pathname ?? null
+    );
+  }
+  return null;
+}

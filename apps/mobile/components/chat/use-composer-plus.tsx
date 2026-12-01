@@ -33,6 +33,7 @@ import {
 import { ComposerPlusSheet } from "@/components/chat/composer-plus-sheet";
 import { toggleTitleLine } from "@/lib/chat/title-line";
 import { NewPollSheet } from "@/components/chat/new-poll-sheet";
+import { NewFindTimeSheet } from "@/components/chat/new-find-time-sheet";
 import { GifPickerSheet } from "@/components/chat/gif-picker-sheet";
 import { TaskLinkSheet } from "@/components/chat/task-link-sheet";
 import {
@@ -45,11 +46,12 @@ import { CHAT_PHOTO_LIMIT } from "@/lib/chat/attachment-upload";
 import type { UseChatChannelResult } from "@/lib/chat/use-chat-channel";
 
 /**
- * The forms the phone's + offers, in the menu's order (#5772): Poll, Event
- * and Task, as on web. The phone has no typed shortcuts, so Service hours
- * and Points, which web keeps for a bare `/hours` or `/points`, aren't here.
+ * The forms the phone's + offers, in the menu's order (#5772): Poll, Event,
+ * Find a time (#6335) and Task, as on web. The phone has no typed shortcuts,
+ * so Service hours and Points, which web keeps for a bare `/hours` or
+ * `/points`, aren't here.
  */
-const PHONE_PLUS_COMMANDS = ["poll", "event", "task"] as const;
+const PHONE_PLUS_COMMANDS = ["poll", "event", "find_time", "task"] as const;
 
 /** The forms mounted on first use, since each reads its own data. */
 type ChannelForm = "event" | "task";
@@ -58,10 +60,14 @@ const NO_FORMS: ReadonlySet<ChannelForm> = new Set();
 
 /** What each form's posted-but-not-quite outcome is called in its alert. */
 const OUTCOME_TITLES: Record<
-  "poll" | "task" | "link",
+  "poll" | "find_time" | "task" | "link",
   { posted: string; unconfirmed: string }
 > = {
   poll: { posted: "Poll posted", unconfirmed: "Couldn't confirm the poll" },
+  find_time: {
+    posted: "Find a time posted",
+    unconfirmed: "Couldn't confirm Find a time",
+  },
   task: { posted: "Task created", unconfirmed: "Couldn't confirm the task" },
   link: { posted: "Task linked", unconfirmed: "Couldn't confirm the link" },
 };
@@ -74,7 +80,7 @@ const OUTCOME_TITLES: Record<
  * read this before trying again.
  */
 export function presentPostOutcome(
-  form: "poll" | "task" | "link",
+  form: "poll" | "find_time" | "task" | "link",
   result: { warning?: string; unconfirmed?: boolean },
   alert: typeof Alert.alert = Alert.alert,
 ): void {
@@ -133,6 +139,7 @@ export function useComposerPlus({
   channel: Pick<
     UseChatChannelResult,
     | "sendPoll"
+    | "sendFindTime"
     | "postTask"
     | "linkTask"
     | "trackEventCard"
@@ -198,6 +205,7 @@ export function useComposerPlus({
   // GIFs (#4631): the row shows only once the server says search is set up.
   const gifs = useGifAvailability();
   const pollRef = useRef<BottomSheetModal>(null);
+  const findTimeRef = useRef<BottomSheetModal>(null);
   const taskLinkRef = useRef<BottomSheetModal>(null);
   const eventRef = useRef<BottomSheetModal>(null);
   const taskRef = useRef<BottomSheetModal>(null);
@@ -265,6 +273,10 @@ export function useComposerPlus({
         pollRef.current?.present();
         return;
       }
+      if (command === "find_time") {
+        findTimeRef.current?.present();
+        return;
+      }
       // The Task row opens the picker (#5772); its New task opens the form.
       if (command === "task") {
         taskLinkRef.current?.present();
@@ -289,6 +301,7 @@ export function useComposerPlus({
           plusRef,
           gifRef,
           pollRef,
+          findTimeRef,
           taskLinkRef,
           eventRef,
           taskRef,
@@ -299,7 +312,14 @@ export function useComposerPlus({
     }, [channelId]),
   );
 
-  const { sendPoll, postTask, linkTask, trackEventCard, sendGif } = channel;
+  const {
+    sendPoll,
+    sendFindTime,
+    postTask,
+    linkTask,
+    trackEventCard,
+    sendGif,
+  } = channel;
   const openGif = useCallback(() => {
     Keyboard.dismiss();
     gifRef.current?.present();
@@ -319,6 +339,14 @@ export function useComposerPlus({
       return result;
     },
     [sendPoll],
+  );
+  const postFindTimeHere = useCallback(
+    async (card: Parameters<typeof sendFindTime>[0]) => {
+      const result = await sendFindTime(card);
+      if (result.ok) presentPostOutcome("find_time", result);
+      return result;
+    },
+    [sendFindTime],
   );
   const onTaskPosted = useCallback(
     (result: DispatchResult) => presentPostOutcome("task", result),
@@ -390,6 +418,11 @@ export function useComposerPlus({
         ref={pollRef}
         onPost={postPollHere}
         canCloseEarly={can("polls:create", granted)}
+      />
+      <NewFindTimeSheet
+        key={`find-time-${key}`}
+        ref={findTimeRef}
+        onPost={postFindTimeHere}
       />
       <TaskLinkSheet
         key={`task-link-${key}`}

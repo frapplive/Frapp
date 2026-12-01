@@ -43,7 +43,7 @@ export const stateMicrocopy = {
     noFilterMatches: "No events match these filters.",
     // The agenda (#5560): seven days from where it starts hold nothing.
     nothingThisWeek: "Nothing this week.",
-    offlineTitle: "Events workspace unavailable offline",
+    offlineTitle: "Calendar unavailable offline",
     offlineDescription:
       "Reconnect to load event schedules and attendance updates.",
     errorTitle: EVENTS_COPY.loadError,

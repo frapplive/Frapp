@@ -38,6 +38,7 @@ import {
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { ChannelAccessService } from './channel-access.service';
+import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
 const BRANDING_BUCKET = 'branding';
 /**
@@ -214,7 +215,7 @@ export class ChatBackgroundService {
     if (background === CHAT_BACKGROUND_PHOTO) {
       const photoPath = await this.assertUploadedPhoto(chapterId, storagePath);
       // The announcing line is the actor's own post, so it needs the actor's
-      // own right to post there (read-only, private, role-gated, alumni).
+      // own right to post there (read-only, private, role-gated).
       await this.channelAccess.assertChannelAccess(
         channel.id,
         chapterId,
@@ -400,6 +401,13 @@ export class ChatBackgroundService {
         'storage_path does not reference an uploaded photo',
       );
     }
+    // Every member of the channel sees a background; it keeps no location
+    // (#6470).
+    await stripUploadedPhotoMetadata(
+      this.storageProvider,
+      BRANDING_BUCKET,
+      storagePath,
+    );
     return storagePath;
   }
 

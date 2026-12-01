@@ -58,6 +58,7 @@ const {
 // The sheet's council check (#5933): these members are a chapter's.
 vi.mock("@/lib/hooks/use-tenant-kind", () => ({ useIsCouncil: () => false }));
 
+const unmuteMutateAsync = vi.fn();
 const liftMutateAsync = vi.fn();
 const restoreMutate = vi.fn();
 const mockBlocked = vi.hoisted(() => ({
@@ -93,6 +94,13 @@ vi.mock("@repo/hooks", async () => ({
     isPending: false,
   }),
   useTimeOutMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  // Chat mutes (#6334).
+  useUnmuteMember: () => ({
+    mutateAsync: unmuteMutateAsync,
+    isPending: false,
+  }),
+  useMuteMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useChannels: () => ({ data: [] }),
   // Restore extension requests (#6096).
   useBlockedFromExtensions: ({ enabled }: { enabled?: boolean } = {}) => ({
     data: enabled ? mockBlocked.current : undefined,
@@ -713,6 +721,59 @@ describe("MemberDetailSheet chat timeout", () => {
     await waitFor(() =>
       expect(liftMutateAsync).toHaveBeenCalledWith({ memberId: "m1" }),
     );
+  });
+});
+
+// Chat mutes (#6334): Mute in all channels while there's none, and an
+// Unmute per mute, behind the ⋯ where the API says `viewer_can_mute`.
+describe("MemberDetailSheet chat mutes", () => {
+  const moreButton = () =>
+    screen.queryByRole("button", { name: "More for Jane Smith" });
+
+  it("offers Mute in all channels with no mute, drawing the ⋯ for it alone", async () => {
+    const user = userEvent.setup();
+    renderProfile({ ...baseMember, viewer_can_mute: true, chat_mutes: [] });
+    await user.click(moreButton()!);
+    expect(
+      await screen.findByRole("menuitem", { name: "Mute in all channels" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a mute on all channels and unmutes it after confirming", async () => {
+    const user = userEvent.setup();
+    unmuteMutateAsync.mockResolvedValue({});
+    renderProfile({
+      ...baseMember,
+      viewer_can_mute: true,
+      chat_mutes: [{ channel_id: null, reason: "spamming" }],
+    });
+    expect(
+      screen.getByText("Muted in all channels · spamming"),
+    ).toBeInTheDocument();
+    await user.click(moreButton()!);
+    expect(
+      screen.queryByRole("menuitem", { name: "Mute in all channels" }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Unmute in all channels" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Unmute Jane Smith in all channels?",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Unmute in all channels" }),
+    );
+    await waitFor(() =>
+      expect(unmuteMutateAsync).toHaveBeenCalledWith({
+        memberId: "m1",
+        channelId: null,
+      }),
+    );
+  });
+
+  it("draws no ⋯ for a viewer who can't mute", () => {
+    renderProfile({ ...baseMember, viewer_can_mute: false });
+    expect(moreButton()).not.toBeInTheDocument();
   });
 });
 

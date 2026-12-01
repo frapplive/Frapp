@@ -2,18 +2,16 @@ import { Inject, Injectable } from '@nestjs/common';
 import { NEEDS_MINUTES_DAYS, can, minutesToWrite } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { isAiEnabled } from '#domain/utils/ai-enabled';
-import { MEETING_NO_MINUTES_REPOSITORY } from '#domain/repositories/meeting-no-minutes.repository.interface';
-import type { IMeetingNoMinutesRepository } from '#domain/repositories/meeting-no-minutes.repository.interface';
-import { MEETING_NOTES_REPOSITORY } from '#domain/repositories/meeting-notes.repository.interface';
-import type { IMeetingNotesRepository } from '#domain/repositories/meeting-notes.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { displayNamesById } from './display-names';
 import type { Event } from '#domain/entities/event.entity';
+import type { MeetingNote } from '#domain/entities/meeting.entity';
 import { noteTakingRows } from './meeting-notes.service';
 import { MeetingService } from './meeting.service';
+import type { ActivityMinutesReads } from './meeting.service';
 
 /**
  * A meeting on the calendar that ended in the last 30 days with no minutes
@@ -103,30 +101,33 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  *   `EventService.activityReads`) that ended in the last
  *   `NEEDS_MINUTES_DAYS` days and whose name reads as a meeting
  *   (`minutesToWrite`), less those with minutes by anyone, a draft the
- *   caller can't read included (`MeetingService.eventIdsWithMinutes`), and
+ *   caller can't read included (`MeetingService.activityReads`), and
  *   those marked "No minutes" (`meeting_no_minutes`; the events are already
  *   the caller's, so the marks need no read rule of their own).
  * - **Drafts**: the caller's own unposted minutes they may still read
- *   (`MeetingService.ownDrafts`).
+ *   (`MeetingService.activityReads`).
  * - **Taking notes**: other officers' drafts the caller is a note-taker on,
  *   added or joined, by note-taking's own rule (`noteTakingRows`, which
  *   `MeetingNotesService.listForUser` applies too), on a server with AI on,
  *   where note-taking's routes exist.
  *
- * It reads the two meetings tables through their repositories, as this
- * module does the chat ones, rather than importing their feature modules:
- * an import would move those modules' routes in the OpenAPI document. The
- * caller's module check is `ActivityService`'s: it asks only while the
+ * Most of it is one round trip (`MeetingService.activityReads`, #6061
+ * step 2), after To write's events, which Activity reads with its other event
+ * lists: which of those have minutes or are marked "No minutes", the caller's
+ * drafts with their facts, and the caller's note-taker rows. Who may read
+ * which draft is still `MeetingService`'s rule, which reads the drafts'
+ * events when there are any. A recorder's name is read when someone else is
+ * recording, and Taking notes reads the drafts and the roster when the caller
+ * has note rows (`draftsVisibleTo`). The members table is read through its repository,
+ * as this module does the chat ones, rather than importing its feature
+ * module: an import would move that module's routes in the OpenAPI document.
+ * The caller's module check is `ActivityService`'s: it asks only while the
  * chapter has Meetings on.
  */
 @Injectable()
 export class ActivityMinutesService {
   constructor(
     private readonly meetings: MeetingService,
-    @Inject(MEETING_NO_MINUTES_REPOSITORY)
-    private readonly noMinutes: IMeetingNoMinutesRepository,
-    @Inject(MEETING_NOTES_REPOSITORY)
-    private readonly notes: IMeetingNotesRepository,
     @Inject(MEMBER_REPOSITORY) private readonly memberRepo: IMemberRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
   ) {}
@@ -143,36 +144,42 @@ export class ActivityMinutesService {
     now: number,
     endedEvents: () => Promise<Event[]>,
   ): Promise<ActivityMinutes> {
-    const [toWrite, drafts, takingNotes] = await Promise.all([
-      writesMinutes(permissions)
-        ? this.toWrite(chapterId, now, endedEvents)
-        : Promise.resolve([]),
-      this.drafts(chapterId, userId),
-      isAiEnabled()
-        ? this.takingNotes(chapterId, userId, permissions)
-        : Promise.resolve([]),
-    ]);
-    return { to_write: toWrite, drafts, taking_notes: takingNotes };
-  }
-
-  private async toWrite(
-    chapterId: string,
-    now: number,
-    endedEvents: () => Promise<Event[]>,
-  ): Promise<ActivityMinutesToWrite[]> {
-    const events = await endedEvents();
     // The meetings that ended in the window, newest first, before asking
     // which have minutes, so that read names only these.
-    const ended = minutesToWrite(events, new Set(), now).needs;
-    if (ended.length === 0) return [];
-    const endedIds = ended.map((event) => event.id);
-    const [started, marked] = await Promise.all([
-      this.meetings.eventIdsWithMinutes(chapterId, endedIds),
-      this.noMinutes.listFor(chapterId, endedIds),
+    const ended = writesMinutes(permissions)
+      ? minutesToWrite(await endedEvents(), new Set(), now).needs
+      : [];
+    // An editor opens every draft as its editor, so takes notes on none, and
+    // note-taking's routes exist only on a server with AI on.
+    const notes =
+      isAiEnabled() && !can(SystemPermissions.MEETINGS_EDIT, permissions);
+    const reads = await this.meetings.activityReads(chapterId, userId, {
+      endedEventIds: ended.map((event) => event.id),
+      draftLimit: DRAFT_LIMIT,
+      notes,
+    });
+    const [drafts, takingNotes] = await Promise.all([
+      this.drafts(userId, reads.drafts),
+      notes
+        ? this.takingNotes(chapterId, userId, permissions, reads.notes)
+        : Promise.resolve([]),
     ]);
-    const skipped = new Set(marked.map((mark) => mark.event_id));
+    return {
+      to_write: this.toWrite(ended, reads),
+      drafts,
+      taking_notes: takingNotes,
+    };
+  }
+
+  private toWrite(
+    ended: ReturnType<typeof minutesToWrite>['needs'],
+    reads: ActivityMinutesReads,
+  ): ActivityMinutesToWrite[] {
     return ended
-      .filter((event) => !started.has(event.id) && !skipped.has(event.id))
+      .filter(
+        (event) =>
+          !reads.withMinutes.has(event.id) && !reads.noMinutes.has(event.id),
+      )
       .map((event) => ({
         event_id: event.id,
         name: event.name,
@@ -182,14 +189,9 @@ export class ActivityMinutesService {
   }
 
   private async drafts(
-    chapterId: string,
     userId: string,
+    { rows, facts }: ActivityMinutesReads['drafts'],
   ): Promise<ActivityMinutesDraft[]> {
-    const { rows, facts } = await this.meetings.ownDrafts(
-      chapterId,
-      userId,
-      DRAFT_LIMIT,
-    );
     const recorders = rows.flatMap((row) => {
       const by = facts.get(row.id)?.recording_by;
       return by && by !== userId ? [by] : [];
@@ -217,12 +219,10 @@ export class ActivityMinutesService {
     chapterId: string,
     userId: string,
     permissions: readonly string[],
+    mine: MeetingNote[],
   ): Promise<ActivityNoteTaking[]> {
-    // An editor opens every draft as its editor, so takes notes on none.
-    if (can(SystemPermissions.MEETINGS_EDIT, permissions)) return [];
     // Only minutes the member has notes on (added, or joined by writing)
-    // wait on them, so with none there is nothing to read.
-    const mine = await this.notes.findByUser(chapterId, userId);
+    // wait on them, so with none there is nothing more to read.
     if (mine.length === 0) return [];
     const [drafts, identities] = await Promise.all([
       this.meetings.draftsVisibleTo(chapterId, userId),

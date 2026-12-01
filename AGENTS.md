@@ -56,13 +56,14 @@ Work lives in GitHub Issues on this repo, never in a scratch file. Issues are th
 
 ## Tech debt protocol
 
-The repo is mid-rebuild (legacy Frapp → the Signet design system; the product itself is named Frapp, ADR-25), so treat existing code as possibly dead until checked, not as precedent. Standard: [`spec/engineering.md` § Changing existing code](spec/engineering.md#changing-existing-code).
+Since 2026-12-01 the whole UI is being rebuilt in a new look in a fenced new tree and switched over in one move (the cutover, epic [#6440](https://github.com/frapplive/Frapp/issues/6440); [`ui-cutover`](.claude/skills/ui-cutover/SKILL.md)), so treat existing code as possibly dead until checked, not as precedent. Standard: [`spec/engineering.md` § Changing existing code](spec/engineering.md#changing-existing-code).
 
+- Legacy UI is frozen (Paul, 2026-11-30): from the cutover's Stage 1, legacy screens get bug fixes only. A new UI idea, polish or redesign goes into the new tree, never onto a legacy screen. The new tree never imports legacy UI ([`ui-cutover` § The fence](.claude/skills/ui-cutover/SKILL.md#the-fence)).
 - Before extending code, confirm it has real consumers. A definition or an `index.ts` re-export is not a caller, and building on an orphan doubles the debt.
 - Never silently work around orphaned, superseded, or contradictory code. Fix it inline when it's inside your change's blast radius, otherwise file it per `file-follow-up`; either way, flag it in the response and PR body. Blast radius decides, not diff radius: "out of scope" and "pre-existing" are not verdicts on a defect.
 - A copy of a helper, rule or constant on your change's surfaces (one your PR creates or extends, or finds while working there) is consolidated in that PR when it's small (one shared home and a few call sites, roughly under 100 changed lines), not filed: a filed 20-line fix costs a whole future session. File it instead when it's large, sits outside those surfaces, would edit a screen another open PR is changing heavily, or is an auth, RLS or billing rule, which is never a drive-by (Paul, 2026-11-16).
 - When the existing shape is wrong, rebuild rather than patch around it. A much larger diff is an acceptable price for a more correct, consistent system, and the typecheck, test, CI and review gates exist so a change that size can be trusted. Age is not evidence of correctness. A rebuild too large for one reviewable change becomes an ordered series, each step independently valuable and revertable, scoped before you start.
-- A cutover deletes what it replaces in the same change, unless there's an explicit reason to keep both (a flag, a documented migration window); "we might need it later" is not one. Checklist: [`signet-cutover`](.claude/skills/signet-cutover/SKILL.md).
+- A cutover deletes what it replaces in the same change, unless there's an explicit reason to keep both (a flag, a documented migration window); "we might need it later" is not one. How: [`ui-cutover` § Cutover deletes what it replaces](.claude/skills/ui-cutover/SKILL.md#cutover-deletes-what-it-replaces).
 - The tracker is the only debt list. No `TECH-DEBT.md`: issues already carry status, owner, priority, and close-on-merge.
 - When an audit or implementation turns up debt, name it in the response and the PR body, one line per item with its issue number. There's no need to report that none was found.
 
@@ -83,7 +84,7 @@ Turborepo + npm workspaces: 5 apps, 13 shared packages. Product and architecture
 
 | Step | Command |
 | ---- | ------- |
-| Lint | `npm run lint` / `npm run lint:api` (read-only); `npm run check:ui-rules` proves the UI rules in `packages/eslint-config/ui-rules.js` still fire |
+| Lint | `npm run lint` / `npm run lint:api` (read-only); `npm run check:ui-rules` proves the UI rules in `packages/eslint-config/ui-rules.js` still fire, and checks the new tree's CSS |
 | Lint autofix | `npm run lint:api:fix`, the only lint script that writes; see [`CONTRIBUTING.md` § Linting, types, and tests](CONTRIBUTING.md#linting-types-and-tests) |
 | Tests | `npm run test -w apps/api` |
 | Build | `npm run build` |
@@ -105,7 +106,7 @@ Gate postures: [`quality-gates.md`](docs/ci-cd/quality-gates.md). Testing detail
 
 Read the matching skill before deep work. Skills live in [`.claude/skills/`](.claude/skills/), each at `<name>/SKILL.md` with its own trigger description.
 
-- Building: `api-development`, `ui-development`, `signet-cutover`, `realtime-resilience`, `testing`.
+- Building: `api-development`, `ui-development`, `ui-cutover` (the UI cutover: where the new look is defined, the fence, the stages; deleted at its Stage 5), `realtime-resilience`, `testing`.
 - Reviewing and verifying: `diff-review` (the pre-push gate; [runbook](docs/ci-cd/ai-code-review-runbook.md)), `audit`, `infrastructure-research`, `live-verification` (deployed staging only, never production).
 - Tracker and sessions: `file-follow-up`, `needs-me`, `handoff`, `coordinator` (a standing chat that routes Paul's input to worker sessions and keeps the shared board).
 - Multi-agent work: `multi-agent` (costs, effort and mechanics for any Workflow or subagent fan-out).

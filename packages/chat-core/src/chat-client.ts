@@ -19,6 +19,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  CHAT_MUTED_CODE,
+  CHAT_MUTED_REFUSAL,
   CHAT_TIMED_OUT_CODE,
   CHAT_TIMED_OUT_REFUSAL,
   MY_CHAT_TIMEOUT_QUERY_ROOT,
@@ -316,6 +318,15 @@ export function classifyChatError(error: unknown): {
       busy: false,
     };
   }
+  // So does a mute in this channel (#6334); the banner names the channel.
+  if (codeOf(error) === CHAT_MUTED_CODE) {
+    return {
+      terminal: true,
+      status,
+      message: CHAT_MUTED_REFUSAL,
+      busy: false,
+    };
+  }
   // A busy server's 429 (Cloud Run's `Rate exceeded.` when every copy of the
   // API is full) is nobody's pace: it reads as busy on every chat write.
   const busy =
@@ -364,15 +375,17 @@ export function definitiveRefusalMessage(error: unknown): string | null {
 }
 
 /**
- * A write the API refused for a chat timeout (#6006): re-read the member's own
- * timeout, so the composer's "You're timed out until …" banner replaces it now
- * rather than at the next poll. Anything else is left alone.
+ * A write the API refused for a chat timeout (#6006) or a mute (#6334):
+ * re-read the member's own moderation (one read holds both), so the
+ * composer's "You're timed out until …" or "You're muted in #…" banner
+ * replaces it now rather than at the next poll. Anything else is left alone.
  */
 export function refreshTimeoutIfRefused(
   queryClient: QueryClient,
   error: unknown,
 ): void {
-  if (codeOf(error) !== CHAT_TIMED_OUT_CODE) return;
+  const code = codeOf(error);
+  if (code !== CHAT_TIMED_OUT_CODE && code !== CHAT_MUTED_CODE) return;
   void queryClient.invalidateQueries({
     queryKey: [MY_CHAT_TIMEOUT_QUERY_ROOT],
   });
@@ -1286,6 +1299,27 @@ export async function setMessageFlag(
   );
 }
 
+export interface RemoveLinkPreviewArgs extends RowTarget {
+  messageId: string;
+}
+
+/**
+ * The sender's "Remove preview" (#4806): the card goes for everyone and the
+ * link stays plain. Not optimistic, like `editMessage`: the row the server
+ * returns is the confirmation, and everyone else's timeline drops the card
+ * from the Realtime UPDATE echo.
+ */
+export async function removeLinkPreview(
+  ctx: ChatActionContext,
+  args: RemoveLinkPreviewArgs,
+): Promise<void> {
+  await writeHeldRow(ctx, args, "Couldn't remove preview", () =>
+    ctx.apiClient.DELETE("/v1/channels/messages/{messageId}/link-preview", {
+      params: { path: { messageId: args.messageId } },
+    }),
+  );
+}
+
 export interface SetMessagePinnedArgs extends RowTarget {
   messageId: string;
   /** `true` pins the message for the channel, `false` unpins it. */
@@ -1375,10 +1409,10 @@ export async function closePoll(
 export interface CloseCardArgs extends RowTarget {
   messageId: string;
   /** Which card, for the failure toast's words. A sign-up when absent. */
-  kind?: "signup" | "form";
+  kind?: "signup" | "form" | "find_time";
 }
 
-/** The cards Close takes: a sign-up sheet and a form. */
+/** The cards Close takes: a sign-up sheet, a form and Find a time. */
 export type ClosableCardKind = NonNullable<CloseCardArgs["kind"]>;
 
 /**
@@ -1396,10 +1430,39 @@ export async function closeCard(
   const title =
     args.kind === "form"
       ? "Couldn't close the form"
-      : "Couldn't close sign-ups";
+      : args.kind === "find_time"
+        ? "Couldn't close Find a time"
+        : "Couldn't close sign-ups";
   await writeHeldRow(ctx, args, title, () =>
     ctx.apiClient.POST("/v1/channels/messages/{messageId}/close", {
       params: { path: { messageId: args.messageId } },
+    }),
+  );
+}
+
+export interface ScheduleFindTimeArgs extends RowTarget {
+  messageId: string;
+  /** The proposed time the organizer scheduled. */
+  optionId: string;
+  /** The event they made for it, through the events route. */
+  eventId: string;
+}
+
+/**
+ * Link the event the organizer just made to their Find a time card (#6335):
+ * the card records the time and the event, and closes
+ * (`ChatFindTimeService.schedule`). Not optimistic, as {@link closeCard}
+ * isn't: the stamped row the server returns is merged as the confirmation,
+ * and everyone else's card redraws from the Realtime UPDATE.
+ */
+export async function scheduleFindTime(
+  ctx: ChatActionContext,
+  args: ScheduleFindTimeArgs,
+): Promise<void> {
+  await writeHeldRow(ctx, args, "Couldn't link the event to Find a time", () =>
+    ctx.apiClient.POST("/v1/channels/messages/{messageId}/schedule", {
+      params: { path: { messageId: args.messageId } },
+      body: { option_id: args.optionId, event_id: args.eventId },
     }),
   );
 }

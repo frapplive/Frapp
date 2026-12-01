@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { AgentToolContext } from '../ask/agent/agent-tool';
+import { askAgentSystem } from '../ask/agent/ask-agent-prompt';
 import { actProposeTools, proposalNote } from './act-agent-tools';
 import type { ActOutcome, ActTool } from './act-tool';
 import type { ActService } from './act.service';
@@ -73,6 +74,23 @@ describe('the cards the tool loop may propose', () => {
         {} as ActService,
       ),
     ).toEqual([]);
+  });
+
+  it('tells the model a task may have no due date, and not to ask for one it was not given (#6310)', () => {
+    // The fix for #6310 is these words: without them the model asks "what
+    // day is it due?" for a task the member wanted with no deadline.
+    expect(build().named('create_task').description).toContain(
+      'It needs no due date.',
+    );
+    const schema = z.toJSONSchema(build().named('create_task').input) as {
+      properties: Record<string, { description?: string }>;
+    };
+    expect(schema.properties.due_date.description).toContain(
+      'Never ask for a day only to fill this in.',
+    );
+    expect(
+      askAgentSystem('Monday', { asker: true, from: false, cards: true }),
+    ).toContain('A detail a tool says may be left out is never missing');
   });
 
   it('says in every description that the card changes nothing by itself', () => {

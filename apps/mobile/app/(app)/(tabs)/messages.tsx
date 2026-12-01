@@ -94,7 +94,7 @@ const MEMBERS_LOADING = "Loading your chapter's members…";
  * at the top right of Chat home (owner, 2026-11-07, option B of the
  * round-two redesign) and a swipe left from it (#3774); the tab replaced
  * both. Chat home lists only channels. The tab's badge counts conversations
- * with anything unread (`lib/chat/unread-conversations.ts`).
+ * with anything unread (`lib/chat/tab-unread.ts`).
  *
  * Newest conversation first, as every messaging app orders an inbox, and each
  * row keeps its last line: in a DM the last message is what the member is

@@ -5,13 +5,19 @@ import {
   closeCard as closeCardAction,
   type ClosableCardKind,
   deleteMessage,
+  removeLinkPreview,
   editMessage,
   react as reactAction,
+  scheduleFindTime as scheduleFindTimeAction,
   unreact as unreactAction,
 } from "@repo/chat-core/chat-client";
 import type { MentionPick } from "@repo/validation";
 import { MemberFacingError } from "@repo/hooks/error-copy";
-import { closeCardFailure, withFailureMessage } from "./use-chat-channel";
+import {
+  closeCardFailure,
+  SCHEDULE_FIND_TIME_FAILURE,
+  withFailureMessage,
+} from "./use-chat-channel";
 import { useChatActionContext } from "./use-chat-runtime";
 
 export interface ThreadRowWritesInput {
@@ -45,10 +51,18 @@ export interface ThreadRowWrites {
   ) => Promise<void>;
   /** Rejects with the member-facing reason, for the confirm's alert. */
   remove: (messageId: string) => Promise<void>;
+  /** The sender's Remove preview (#4806); rejects with the member-facing reason. */
+  removePreview: (messageId: string) => Promise<void>;
   /** Rejects with the member-facing reason, for the confirm's alert. */
   closePoll: (messageId: string) => Promise<void>;
   /** Rejects with the member-facing reason, for the confirm's alert. */
   closeCard: (messageId: string, kind: ClosableCardKind) => Promise<void>;
+  /** Links a made event to a Find a time card's time (#6335); rejects like `closeCard`. */
+  scheduleFindTime: (
+    messageId: string,
+    optionId: string,
+    eventId: string,
+  ) => Promise<void>;
   /**
    * Why the latest reaction didn't land, or `null`; the channel's
    * `reactionError`, the same banner (`spec/ui/mobile/patterns.md` § Chat).
@@ -231,6 +245,25 @@ export function useThreadRowWrites({
     [ctx, channelId, targetOf, settle],
   );
 
+  const removePreview = useCallback(
+    async (messageId: string) => {
+      const failure = "Couldn't remove preview. Try again.";
+      if (!ctx) throw new MemberFacingError(failure);
+      await settle(
+        messageId,
+        withFailureMessage(
+          (onError) =>
+            removeLinkPreview(
+              { ...ctx, onError },
+              { channelId, messageId, threadRootId: targetOf(messageId) },
+            ),
+          failure,
+        ),
+      );
+    },
+    [ctx, channelId, targetOf, settle],
+  );
+
   const closePoll = useCallback(
     async (messageId: string) => {
       const failure = "Couldn't close poll. Try again.";
@@ -274,14 +307,40 @@ export function useThreadRowWrites({
     [ctx, channelId, targetOf, settle],
   );
 
+  const scheduleFindTime = useCallback(
+    async (messageId: string, optionId: string, eventId: string) => {
+      if (!ctx) throw new MemberFacingError(SCHEDULE_FIND_TIME_FAILURE);
+      await settle(
+        messageId,
+        withFailureMessage(
+          (onError) =>
+            scheduleFindTimeAction(
+              { ...ctx, onError },
+              {
+                channelId,
+                messageId,
+                optionId,
+                eventId,
+                threadRootId: targetOf(messageId),
+              },
+            ),
+          SCHEDULE_FIND_TIME_FAILURE,
+        ),
+      );
+    },
+    [ctx, channelId, targetOf, settle],
+  );
+
   return {
     react,
     unreact,
     act,
     edit,
     remove,
+    removePreview,
     closePoll,
     closeCard,
+    scheduleFindTime,
     reactionError,
     clearReactionError,
     actionError,

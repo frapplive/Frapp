@@ -1,0 +1,317 @@
+import { useEffect } from "react";
+import { Alert } from "react-native";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const nav = vi.hoisted(() => ({
+  pathname: "/",
+  params: {} as { landing?: string },
+  push: vi.fn(),
+  dismissTo: vi.fn(),
+  replace: vi.fn(),
+  navigate: vi.fn(),
+  /** What the mounted screen runs each time it has focus again. */
+  onFocus: new Set<() => void>(),
+}));
+const preview = vi.hoisted(() => ({
+  read: { isPending: true, data: undefined } as {
+    isPending: boolean;
+    data?: { allowed: boolean; on: boolean };
+  },
+  writing: false,
+  mutate: vi.fn(),
+  /** Set, it is what the shared failure copy answers, whatever failed. */
+  copy: null as { title: string; body: string } | null,
+}));
+
+vi.mock("expo-router", () => ({
+  usePathname: () => nav.pathname,
+  useGlobalSearchParams: () => nav.params,
+  // On mount, as a focused screen runs it, and again on `refocus()`.
+  useFocusEffect: (effect: () => void) => {
+    useEffect(() => {
+      effect();
+      nav.onFocus.add(effect);
+      return () => {
+        nav.onFocus.delete(effect);
+      };
+    }, [effect]);
+  },
+  useRouter: () => ({
+    push: nav.push,
+    dismissTo: nav.dismissTo,
+    replace: nav.replace,
+    navigate: nav.navigate,
+  }),
+}));
+vi.mock("@repo/hooks", async () => {
+  const shared = await vi.importActual<
+    typeof import("@repo/hooks/new-frapp-preview")
+  >("@repo/hooks/new-frapp-preview");
+  return {
+    newFrappFailureCopy: (kind: "open" | "leave", error: unknown) =>
+      preview.copy ?? shared.newFrappFailureCopy(kind, error),
+    useNewFrappPreview: () => preview.read,
+    useSetNewFrappPreview: () => ({
+      mutate: preview.mutate,
+      isPending: preview.writing,
+    }),
+  };
+});
+vi.mock("@/components/list-section", () => ({ ListRow: "ListRow" }));
+vi.mock("@/lib/notifications/push", () => ({
+  hasLaunchNotificationTap: () => false,
+}));
+
+import { NewFrappRow, useNewFrappLaunch } from "@/components/new-frapp-row";
+import {
+  chatLaunchTaken,
+  claimChatLaunch,
+  resetChatLaunchForTests,
+} from "@/lib/chat/last-channel";
+
+type WriteHandlers = {
+  onSuccess: () => void;
+  onError: (error: unknown) => void;
+};
+
+let tree: ReactTestRenderer | undefined;
+
+beforeEach(() => {
+  nav.pathname = "/";
+  nav.params = {};
+  vi.clearAllMocks();
+  preview.read = { isPending: true, data: undefined };
+  preview.writing = false;
+  preview.copy = null;
+  resetChatLaunchForTests();
+});
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = undefined;
+});
+
+/** You has focus again: the screen pushed over it was closed. */
+function refocus() {
+  act(() => {
+    for (const effect of [...nav.onFocus]) effect();
+  });
+}
+
+/** No call that puts a route in another's place, or stacks a second copy. */
+function expectNoStackedCopy() {
+  expect(nav.replace).not.toHaveBeenCalled();
+  expect(nav.navigate).not.toHaveBeenCalled();
+}
+
+function Probe({ ready }: { ready: boolean }) {
+  useNewFrappLaunch({ ready });
+  return null;
+}
+
+describe("useNewFrappLaunch (#6443)", () => {
+  const mount = () => {
+    act(() => {
+      tree = create(<Probe ready />);
+    });
+  };
+  const rerender = () => {
+    act(() => {
+      tree?.update(<Probe ready />);
+    });
+  };
+  const expectNoMove = () => {
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(nav.dismissTo).not.toHaveBeenCalled();
+    expectNoStackedCopy();
+  };
+
+  it("opens a switched-on account in the new Frapp over Chat home", () => {
+    mount();
+    expectNoMove();
+    preview.read = { isPending: false, data: { allowed: true, on: true } };
+    rerender();
+    // Pushed, so Chat home stays under it: `dismissTo` from the tabs would
+    // put the new Frapp in their place.
+    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+    expect(nav.dismissTo).not.toHaveBeenCalled();
+    expectNoStackedCopy();
+  });
+
+  it("takes the place of the last channel the launch jump opened before the read answered", () => {
+    nav.pathname = "/chat-thread";
+    nav.params = { landing: "1" };
+    preview.read = { isPending: false, data: { allowed: true, on: true } };
+    mount();
+    // Not pushed over the channel: back from the new Messages lands on Chat
+    // home, as it does when the read answers first.
+    expect(nav.dismissTo).toHaveBeenCalledWith("/x/messages");
+    expect(nav.push).not.toHaveBeenCalled();
+    expectNoStackedCopy();
+  });
+
+  it("leaves a screen a notification or a link opened", () => {
+    nav.pathname = "/chat-thread";
+    preview.read = { isPending: false, data: { allowed: true, on: true } };
+    mount();
+    expectNoMove();
+  });
+
+  it("leaves the member where they are when the read answers after launch", () => {
+    // Offline, or a busy server: the read answers minutes in, with the member
+    // back on Chat home or still in the channel launch opened.
+    resetChatLaunchForTests(Date.now() - 60_000);
+    mount();
+    preview.read = { isPending: false, data: { allowed: true, on: true } };
+    rerender();
+    expectNoMove();
+
+    // And it has decided: nothing moves them later either.
+    resetChatLaunchForTests();
+    rerender();
+    expectNoMove();
+  });
+
+  it("takes the launch from Chat home's jump when it opens the new Frapp", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: true } };
+    mount();
+    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+    // A jump Chat home has not claimed yet, and one it is still reading for.
+    expect(claimChatLaunch()).toBe(false);
+    expect(chatLaunchTaken()).toBe(true);
+  });
+
+  it("leaves the launch to Chat home when it does not open the new Frapp", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: false } };
+    mount();
+    expect(chatLaunchTaken()).toBe(false);
+    expect(claimChatLaunch()).toBe(true);
+  });
+
+  it("decides once a launch, so a tab that opens today's screen isn't sent back", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: false } };
+    mount();
+    preview.read = { isPending: false, data: { allowed: true, on: true } };
+    rerender();
+    expectNoMove();
+  });
+});
+
+describe("NewFrappRow (#6443)", () => {
+  const press = () => {
+    act(() => {
+      tree = create(<NewFrappRow />);
+    });
+    const row = tree!.root.findByType("ListRow" as never);
+    act(() => row.props.onPress());
+    return row;
+  };
+  const handlers = () => preview.mutate.mock.calls.at(-1)![1] as WriteHandlers;
+
+  it("draws nothing for an account that isn't on the allowlist", () => {
+    preview.read = { isPending: false, data: { allowed: false, on: false } };
+    act(() => {
+      tree = create(<NewFrappRow />);
+    });
+    expect(tree!.toJSON()).toBeNull();
+  });
+
+  it("turns the switch on, then opens the new Messages over You", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: false } };
+    expect(press().props.value).toBe("Off");
+    expect(preview.mutate).toHaveBeenCalledTimes(1);
+    expect(preview.mutate.mock.calls[0]![0]).toBe(true);
+    // Nothing opens until the write is in.
+    expect(nav.push).not.toHaveBeenCalled();
+
+    act(() => handlers().onSuccess());
+    expect(nav.push).toHaveBeenCalledTimes(1);
+    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+    expect(nav.dismissTo).not.toHaveBeenCalled();
+    expectNoStackedCopy();
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it("opens the new Messages without a write when the switch is already on", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: true } };
+    expect(press().props.value).toBe("On");
+    expect(preview.mutate).not.toHaveBeenCalled();
+    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+    expect(nav.dismissTo).not.toHaveBeenCalled();
+    expectNoStackedCopy();
+  });
+
+  it("opens it once for a double tap, and again after coming back to You", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: true } };
+    const row = press();
+    // The second press of a double tap, before the new screen covers You.
+    act(() => row.props.onPress());
+    expect(nav.push.mock.calls).toEqual([["/x/messages"]]);
+
+    // Back on You, the row opens it again.
+    refocus();
+    act(() => row.props.onPress());
+    expect(nav.push.mock.calls).toEqual([["/x/messages"], ["/x/messages"]]);
+  });
+
+  it("opens it once when a write is answered twice", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: false } };
+    press();
+    const first = handlers();
+    act(() => first.onSuccess());
+    act(() => first.onSuccess());
+    expect(nav.push.mock.calls).toEqual([["/x/messages"]]);
+  });
+
+  it("does nothing while a write is out", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: false } };
+    preview.writing = true;
+    press();
+    expect(preview.mutate).not.toHaveBeenCalled();
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it("says a failed switch failed, and offers the same write again", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: false } };
+    press();
+    act(() => handlers().onError(new TypeError("Network request failed")));
+
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    const [title, body, buttons] = vi.mocked(Alert.alert).mock.calls[0]!;
+    expect(title).toBe("Couldn't open the new Frapp");
+    expect(body).toBe("Check your connection and try again.");
+    expect(buttons?.map((button) => button.text)).toEqual([
+      "Not now",
+      "Try again",
+    ]);
+
+    act(() => buttons!.find((b) => b.text === "Try again")!.onPress!());
+    expect(preview.mutate).toHaveBeenCalledTimes(2);
+    expect(preview.mutate.mock.calls[1]![0]).toBe(true);
+    act(() => handlers().onSuccess());
+    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+  });
+
+  it("tells an account the API refused that it can't preview, with no second try", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: false } };
+    press();
+    act(() =>
+      handlers().onError({ statusCode: 403, code: "new_frapp.not_allowed" }),
+    );
+    // Its connection is fine and trying again can't work, so neither is said.
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "Couldn't open the new Frapp",
+      "This account can't preview the new Frapp.",
+    );
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it("takes its words from the copy both apps share", () => {
+    preview.copy = { title: "Shared title", body: "Shared body." };
+    preview.read = { isPending: false, data: { allowed: true, on: false } };
+    press();
+    act(() => handlers().onError({ statusCode: 400 }));
+    expect(Alert.alert).toHaveBeenCalledWith("Shared title", "Shared body.");
+  });
+});

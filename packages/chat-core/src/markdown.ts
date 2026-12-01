@@ -177,8 +177,7 @@ const URL_CAN_SPAN = new Set(["text", "emphasis", "strong"]);
  * from source the parser decoded. That needs the parser's source positions:
  * run this before `remark-breaks`, whose split text nodes carry none.
  *
- * Mobile runs it, since mobile has linked bare URLs since #2775. Web doesn't
- * yet (#2862). Run it after `remarkDepthCap`, which has to see the tree first;
+ * Both clients run it: mobile since #2775, web since #2862. Run it after `remarkDepthCap`, which has to see the tree first;
  * the walk is an explicit stack for the same reason the cap's is. It is
  * linear: a raw measurement reads only the siblings it then covers, and the
  * one it stops at.

@@ -559,12 +559,14 @@ describe('MeetingDraftService', () => {
         action_items: [
           {
             text: 'Email the six members who have not paid.',
+            details: null,
             owner_user_id: PRIYA,
             due_date: '2026-11-11',
           },
           // Named by the model, by nobody in the notes: left for the officer.
           {
             text: 'Send the thank-you email.',
+            details: null,
             owner_user_id: null,
             due_date: null,
           },

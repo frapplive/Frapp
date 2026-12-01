@@ -138,6 +138,9 @@ console.log("\n=== Functional smoke: anonymize_user ===");
       -- ballot, whose purge line this same migration adds.
       insert into users (id, supabase_auth_id, email, display_name)
       values ('${OTHER}', gen_random_uuid(), 'other@example.com', 'Other Member');
+      -- #6443: both accounts on the new Frapp preview allowlist, switched on.
+      insert into new_frapp_preview (user_id, switched_on)
+      values ('${U}', true), ('${OTHER}', true);
       insert into chat_member_blocks (chapter_id, blocker_user_id, blocked_user_id)
       values ('${C}', '${U}', '${OTHER}'), ('${C}', '${OTHER}', '${U}');
       insert into chat_message_reports (chapter_id, message_id, reporter_user_id, reason, reported_content)
@@ -372,6 +375,19 @@ console.log("\n=== Functional smoke: anonymize_user ===");
           rows.length === 1 &&
           rows[0].assignee === "Deleted User" &&
           rows[0].content === 'Assigned "Z" to Deleted User (due later)',
+      },
+      {
+        // #6443. The users row is tombstoned, never deleted, so the table's
+        // ON DELETE CASCADE can't fire: the `users_drop_new_frapp_preview`
+        // trigger alone takes a deleted account off the allowlist. Goes with
+        // the table at the cutover sweep (#6440).
+        name: "new Frapp preview allowlist: the deleted account's row is gone, another account's stays",
+        sql: `select user_id::text as user_id, switched_on from new_frapp_preview
+               where user_id in ('${U}', '${OTHER}')`,
+        ok: (rows) =>
+          rows.length === 1 &&
+          rows[0].user_id === OTHER &&
+          rows[0].switched_on === true,
       },
       {
         name: "member-typed free text is NOT rewritten (only system-generated cards)",

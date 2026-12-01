@@ -1254,12 +1254,12 @@ describe("DocumentsPage upload metadata", () => {
 
     const dialog = screen.getByRole("dialog");
     pickFile(dialog, "exec-minutes.pdf");
-    // No folder picked, so the open choice reads Everyone.
+    // No folder picked, so the open choice reads as a channel's does.
     expect(
-      within(dialog).getByRole("radio", { name: "Everyone" }),
+      within(dialog).getByRole("radio", { name: "Open to everyone" }),
     ).toHaveAttribute("aria-checked", "true");
     await userEvent.click(
-      within(dialog).getByRole("radio", { name: "Chosen roles" }),
+      within(dialog).getByRole("radio", { name: "Only chosen roles" }),
     );
 
     const submit = within(dialog).getByRole("button", { name: /^upload$/i });
@@ -1415,7 +1415,9 @@ describe("DocumentsPage upload metadata", () => {
     const file = new File(["%PDF-1.4"], "chapter-budget.pdf", {
       type: "application/pdf",
     });
-    fireEvent.drop(window, { dataTransfer: { types: ["Files"], files: [file] } });
+    fireEvent.drop(window, {
+      dataTransfer: { types: ["Files"], files: [file] },
+    });
     expect(
       await within(dialog).findByText("chapter-budget.pdf"),
     ).toBeInTheDocument();
@@ -1843,7 +1845,9 @@ describe("DocumentsPage search, filters and sort (#3852)", () => {
         (item) => item.textContent,
       ),
     ).toEqual(["Any type", "PDF", "Spreadsheet"]);
-    await user.click(screen.getByRole("menuitemradio", { name: "Spreadsheet" }));
+    await user.click(
+      screen.getByRole("menuitemradio", { name: "Spreadsheet" }),
+    );
     await waitFor(() => expect(rowTitles()).toEqual(["Rush schedule"]));
 
     // The applied chip takes it off again.
@@ -2289,7 +2293,7 @@ describe("DocumentsPage folder management (#791)", () => {
     ).toBeInTheDocument();
     // Who can see it stays the folder's own to set.
     expect(
-      screen.getByRole("radio", { name: "Chosen roles" }),
+      screen.getByRole("radio", { name: "Only chosen roles" }),
     ).toBeInTheDocument();
   });
 
@@ -4122,7 +4126,7 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
     );
     const dialog = await screen.findByRole("dialog");
     await user.click(
-      within(dialog).getByRole("radio", { name: "Chosen roles" }),
+      within(dialog).getByRole("radio", { name: "Only chosen roles" }),
     );
 
     expect(within(dialog).getByText("Executive board")).toBeInTheDocument();
@@ -4148,7 +4152,7 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
     await user.click(screen.getByRole("button", { name: /edit governance/i }));
     const dialog = await screen.findByRole("dialog");
     await user.click(
-      within(dialog).getByRole("radio", { name: "Chosen roles" }),
+      within(dialog).getByRole("radio", { name: "Only chosen roles" }),
     );
     await user.click(
       within(dialog).getByRole("button", { name: /add to who can see/i }),
@@ -4250,7 +4254,7 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
     );
     const dialog = await screen.findByRole("dialog");
     await user.click(
-      within(dialog).getByRole("radio", { name: "Chosen roles" }),
+      within(dialog).getByRole("radio", { name: "Only chosen roles" }),
     );
 
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
@@ -4298,7 +4302,7 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
       within(dialog).getByText(/once you hold a role in one of the chapter/i),
     ).toBeInTheDocument();
     expect(
-      within(dialog).queryByRole("radio", { name: "Chosen roles" }),
+      within(dialog).queryByRole("radio", { name: "Only chosen roles" }),
     ).not.toBeInTheDocument();
   });
 
@@ -4311,7 +4315,7 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText(/folder name/i), "Finance");
     await user.click(
-      within(dialog).getByRole("radio", { name: "Chosen roles" }),
+      within(dialog).getByRole("radio", { name: "Only chosen roles" }),
     );
     await user.click(
       within(dialog).getByRole("button", { name: /add to who can see/i }),
@@ -4336,7 +4340,7 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
 
     const dialog = screen.getByRole("dialog");
     expect(
-      within(dialog).queryByRole("radio", { name: "Chosen roles" }),
+      within(dialog).queryByRole("radio", { name: "Only chosen roles" }),
     ).not.toBeInTheDocument();
   });
 
@@ -4350,7 +4354,7 @@ describe("DocumentsPage who can see (#3642 piece 1)", () => {
     await user.click(screen.getByRole("button", { name: /edit governance/i }));
     const dialog = await screen.findByRole("dialog");
     expect(
-      within(dialog).queryByRole("radio", { name: "Chosen roles" }),
+      within(dialog).queryByRole("radio", { name: "Only chosen roles" }),
     ).not.toBeInTheDocument();
   });
 });

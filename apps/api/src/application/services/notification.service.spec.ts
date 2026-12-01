@@ -2156,6 +2156,8 @@ describe('NotificationService', () => {
       read_receipts: true,
       // GIFs play until the member turns Play GIFs automatically off.
       autoplay_gifs: true,
+      desktop_app_windows: false,
+      desktop_app_mac: false,
     } as const;
 
     // `toStrictEqual`, not `toEqual`: the response is the editable
@@ -2563,6 +2565,24 @@ describe('NotificationService', () => {
         expect(mockSettingsRepo.upsert.mock.calls[0][0]).not.toHaveProperty(
           'autoplay_gifs',
         );
+      });
+
+      it('writes a desktop app flag only when it is sent', async () => {
+        mockSettingsRepo.upsert.mockResolvedValue({
+          ...baseSettings,
+          desktop_app_windows: true,
+        });
+
+        const result = await service.updateSettings('u-1', {
+          desktop_app_windows: true,
+        });
+
+        expect(mockSettingsRepo.upsert).toHaveBeenCalledWith({
+          user_id: 'u-1',
+          desktop_app_windows: true,
+        });
+        expect(result.desktop_app_windows).toBe(true);
+        expect(result.desktop_app_mac).toBe(false);
       });
 
       it('treats autoplay_gifs: null as not supplied, since the column is NOT NULL', async () => {

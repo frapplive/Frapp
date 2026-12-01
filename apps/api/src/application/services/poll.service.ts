@@ -102,8 +102,7 @@ export class PollService {
   ): Promise<void> {
     // Voting writes into the poll's channel — authorize before revealing
     // anything about the poll (type, expiry, options). "vote" clears the same
-    // read-only gate as posting but is exempt from the Alumni lifecycle rule:
-    // participating in a poll they can read is not posting.
+    // read-only gate as posting.
     const message = await this.loadPollForOperation(
       messageId,
       chapterId,
@@ -173,8 +172,8 @@ export class PollService {
     chapterId: string,
   ): Promise<void> {
     // Removing a vote mutates the poll's channel — authorize as a "vote"
-    // (same gates as posting, minus the Alumni lifecycle rule) so a vote that
-    // was allowed can always be retracted.
+    // (the same gates as casting one) so a vote that was allowed can always be
+    // retracted.
     const message = await this.loadPollForOperation(
       messageId,
       chapterId,
@@ -345,7 +344,7 @@ export class PollService {
    * with no deadline whose creator lost `polls:create` or left the chapter can
    * still end with its tally kept (#4046). Channel access is authorized as a
    * `close`: read access, with archive and the audit log refusing it, but not
-   * who can post nor the Alumni rule, which would strand an open-ended poll
+   * who can post, which would strand an open-ended poll
    * the moment its creator lost post rights there. `isPollExpired` never trips
    * without a deadline.
    */

@@ -6,12 +6,15 @@ const state = vi.hoisted(() => ({
   notifications: undefined as unknown,
   unread: [] as unknown,
   channels: [] as unknown,
+  prefs: [] as unknown,
   chapterId: "ch-1",
   push: vi.fn(),
   markRead: vi.fn(),
   markManyRead: vi.fn(),
   invalidateLists: vi.fn(),
   invalidateQueries: vi.fn(),
+  settings: undefined as unknown,
+  updateSettings: vi.fn(),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -22,7 +25,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useNotifications: () => ({ data: state.notifications }),
   useChannelUnreadCounts: () => ({ data: state.unread }),
   useChannels: () => ({ data: state.channels }),
+  useChannelNotificationPreferences: () => ({ data: state.prefs }),
   useMarkNotificationRead: () => ({ mutate: state.markRead }),
+  useUserSettings: () => ({ data: state.settings }),
+  useUpdateUserSettings: () => ({ mutate: state.updateSettings }),
 }));
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: state.invalidateQueries }),
@@ -56,6 +62,7 @@ class FakeNotification {
 const bridge = {
   openExternal: vi.fn(),
   setBadgeCount: vi.fn(),
+  setUnreadMessages: vi.fn(),
   showWindow: vi.fn(),
 };
 // Server times, deliberately nowhere near this machine's clock.
@@ -78,6 +85,7 @@ beforeEach(() => {
   state.unread = [];
   state.channels = [];
   state.chapterId = "ch-1";
+  state.settings = undefined;
 });
 
 afterEach(() => {
@@ -105,6 +113,29 @@ describe("useDesktopRuntime", () => {
     ];
     renderHook(() => useDesktopRuntime());
     expect(bridge.setBadgeCount).toHaveBeenLastCalledWith(1 + 2 + 3);
+  });
+
+  it("says when a channel has new messages that address nobody, and stays quiet for a muted channel or a DM", () => {
+    state.channels = [
+      { id: "c-1", type: "PUBLIC" },
+      { id: "c-2", type: "PUBLIC" },
+      { id: "dm-1", type: "DM" },
+    ];
+    state.prefs = [{ channel_id: "c-2", level: "off" }];
+    state.unread = [
+      { channel_id: "c-2", unread_count: 4, mention_count: 0 },
+      { channel_id: "dm-1", unread_count: 3, mention_count: 0 },
+    ];
+    const { rerender, unmount } = renderHook(() => useDesktopRuntime());
+    expect(bridge.setUnreadMessages).toHaveBeenLastCalledWith(false);
+
+    state.unread = [{ channel_id: "c-1", unread_count: 1, mention_count: 0 }];
+    rerender();
+    expect(bridge.setUnreadMessages).toHaveBeenLastCalledWith(true);
+
+    bridge.setUnreadMessages.mockClear();
+    unmount();
+    expect(bridge.setUnreadMessages).toHaveBeenLastCalledWith(false);
   });
 
   it("raises nothing for what was already waiting when the app opened", () => {
@@ -236,6 +267,45 @@ describe("useDesktopRuntime", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("recording that the member uses the desktop app (#6491)", () => {
+  const inApp = (platform: string) => {
+    (window as { frappDesktop?: unknown }).frappDesktop = { ...bridge, platform };
+  };
+
+  it("tells the account once on Windows, and not before the settings are read", () => {
+    inApp("win32");
+    const view = renderHook(() => useDesktopRuntime());
+    expect(state.updateSettings).not.toHaveBeenCalled();
+
+    state.settings = { desktop_app_windows: false, desktop_app_mac: false };
+    view.rerender();
+    view.rerender();
+    expect(state.updateSettings).toHaveBeenCalledTimes(1);
+    expect(state.updateSettings).toHaveBeenCalledWith({
+      desktop_app_windows: true,
+    });
+  });
+
+  it("records the Mac on a Mac", () => {
+    inApp("darwin");
+    state.settings = { desktop_app_windows: true, desktop_app_mac: false };
+    renderHook(() => useDesktopRuntime());
+    expect(state.updateSettings).toHaveBeenCalledWith({ desktop_app_mac: true });
+  });
+
+  it("writes nothing when it is already recorded, on Linux, or from an older app that names no platform", () => {
+    inApp("win32");
+    state.settings = { desktop_app_windows: true, desktop_app_mac: false };
+    renderHook(() => useDesktopRuntime()).unmount();
+    state.settings = { desktop_app_windows: false, desktop_app_mac: false };
+    inApp("linux");
+    renderHook(() => useDesktopRuntime()).unmount();
+    (window as { frappDesktop?: unknown }).frappDesktop = bridge;
+    renderHook(() => useDesktopRuntime()).unmount();
+    expect(state.updateSettings).not.toHaveBeenCalled();
   });
 });
 

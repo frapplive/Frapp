@@ -12,6 +12,7 @@ import {
 } from "react";
 import { OpenLinkedEvent } from "./open-linked-event";
 import { CalendarSubscribeMenu } from "./calendar-subscribe-menu";
+import { EventNowPill } from "./now-card";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { RolesGlyph } from "@/components/events/chapter-ops-glyphs";
 import {
@@ -673,7 +674,6 @@ function AddressedEventsPage() {
         // Today always heads Upcoming and All; under Past, a picked day does.
         forceAnchor: timeFilter !== "past" || anchorKey !== null,
         eventsBeforeAnchor: timeFilter === "all",
-        overdueBefore: timeFilter === "upcoming" ? todayKey : undefined,
         hidden: hiddenKinds,
       }),
     // `anchor` is derived from `anchorKey` and today, both listed.
@@ -1292,6 +1292,15 @@ function AddressedEventsPage() {
                   Required
                 </span>
               ) : null}
+              {/* On right now (#5781): the sheet's "Now · until 10:25 PM"
+                  pill, so the Calendar says what's on as Chat and Activity
+                  do (#5777). */}
+              <EventNowPill
+                event={event}
+                now={nowTick}
+                liveOnly
+                className="shrink-0 self-center"
+              />
               {shape.is_tentative ? (
                 // A status beside the name, not an alarm (#6098).
                 <Badge variant="outline" className="shrink-0">
@@ -1723,26 +1732,6 @@ function AddressedEventsPage() {
               {agenda.blocks.map((block) =>
                 block.type === "day" ? (
                   renderDay(block.day)
-                ) : block.type === "overdue" ? (
-                  <div
-                    key="overdue"
-                    id="events-day-overdue"
-                    role="group"
-                    aria-labelledby="events-day-overdue-label"
-                  >
-                    <h3
-                      id="events-day-overdue-label"
-                      className="px-2 pb-1 pt-3 text-caption font-semibold text-destructive-text"
-                    >
-                      Overdue
-                    </h3>
-                    <ul
-                      role="list"
-                      className={cn(denseListClassName, "space-y-1")}
-                    >
-                      {block.rows.map(renderAgendaRow)}
-                    </ul>
-                  </div>
                 ) : (
                   <p
                     key="quiet-week"

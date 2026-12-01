@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
@@ -235,4 +236,588 @@ test("mobile: one action menu, never the system's", async () => {
       "One action menu",
     ),
   );
+});
+
+// The new tree's fence (UI cutover, #6440): only its own tokens.
+// `spec/ui/cutover.md` § The fence states what the lint catches and what it
+// leaves alone; each line of that has a case here, firing in the new tree and
+// not in legacy, which keeps its own rules until the flip deletes it.
+
+/** A snippet's fence messages (the syntax rules and the class check), with their rule. */
+async function fenceHits(app, file, code) {
+  const eslint = linter(app);
+  const filePath = path.join(REPO_ROOT, "apps", app, file);
+  const [result] = await eslint.lintText(code, { filePath });
+  return result.messages
+    .filter(
+      (m) =>
+        m.ruleId === "no-restricted-syntax" ||
+        m.ruleId?.startsWith("better-tailwindcss/"),
+    )
+    .map((m) => `${m.ruleId}: ${m.message}`);
+}
+
+const NEW_WEB_FILES = ["frapp/zz-ui-rules-probe.tsx", "app/(frapp)/x/zz-probe/page.tsx"];
+const NEW_MOBILE_FILES = [
+  "frapp/zz-ui-rules-probe.tsx",
+  "app/(app)/(frapp)/x/zz-ui-rules-probe.tsx",
+];
+
+const div = (className) => `export const A = () => <div className="${className}" />;`;
+
+async function expectEach(app, files, cases) {
+  for (const file of files) {
+    for (const [code, words] of cases) {
+      const hits = await fenceHits(app, file, code);
+      assert.ok(has(hits, words), `expected "${words}" in ${file} for: ${code}\n${hits}`);
+    }
+  }
+}
+
+async function expectNone(app, file, cases, hitsOf = fenceHits) {
+  for (const code of cases) {
+    assert.deepEqual(await hitsOf(app, file, code), [], code);
+  }
+}
+
+const ARBITRARY = "No arbitrary Tailwind value";
+const COLOUR = "colour tokens only";
+const UNKNOWN = "Unknown class";
+
+test("web new tree: no arbitrary value, raw colour or unknown class", async () => {
+  await expectEach("web", NEW_WEB_FILES, [
+    [div("fr:p-[13px]"), ARBITRARY],
+    [div("fr:bg-[#111]"), ARBITRARY],
+    ["export const c = (x: string) => `${x} fr:w-(--w)`;", ARBITRARY],
+    // No `-` before the bracket: an arbitrary property, with or without a
+    // variant, and an arbitrary or variable alpha.
+    [div("fr:[color:#111]"), ARBITRARY],
+    [div("fr:[color:#111]"), COLOUR],
+    [div("fr:[padding:13px]"), ARBITRARY],
+    [div("fr:hover:[color:red]"), ARBITRARY],
+    [div("fr:bg-pane/[0.37]"), ARBITRARY],
+    [div("fr:bg-pane/(--x)"), ARBITRARY],
+    // A constant is read like any other string.
+    ['export const c = "fr:flex fr:[color:red]";', ARBITRARY],
+    ['export const A = () => <div style={{ color: "#0b0a0d" }} />;', COLOUR],
+    ['export const c = "rgb(0 0 0 / 0.5)";', COLOUR],
+    // A class the new sheet doesn't define: a legacy token, or a stock colour.
+    [div("bg-background"), UNKNOWN],
+    [div("fr:bg-red-500"), UNKNOWN],
+  ]);
+  await expectNone("web", NEW_WEB_FILES[0], [
+    div("fr:bg-pane fr:p-4 fr:text-muted"),
+    // A bracketed variant selects, it doesn't style; a link's anchor isn't a
+    // colour, and a route's `[id]` isn't a class.
+    'export const A = () => <a href="#add" className="fr:data-[state=open]:bg-held">x</a>;',
+    'export const A = () => <a href="/members/[id]" className="fr:group/row fr:p-2.5">x</a>;',
+    'export const route = "/x/members/[id]/edit";',
+  ]);
+  // Legacy keeps its own rules: the same arbitrary value and hex pass there.
+  assert.deepEqual(
+    await uiHits(
+      "web",
+      WEB_FILE,
+      'export const A = () => <div className="p-[13px] [color:#111] bg-pane/50 z-10" style={{ color: "#0b0a0d", padding: 13 }} />;',
+    ),
+    [],
+  );
+});
+
+test("web new tree: no alpha after a slash, and no bare number for motion, a layer or an opacity", async () => {
+  const MODIFIER = 'No number after "/"';
+  const BARE = "No bare number";
+  await expectEach("web", NEW_WEB_FILES, [
+    [div("fr:bg-pane/50"), MODIFIER],
+    [div("fr:hover:text-text/70"), MODIFIER],
+    [div("fr:border-line/5"), MODIFIER],
+    [div("fr:duration-150"), BARE],
+    [div("fr:delay-75"), BARE],
+    [div("fr:z-10"), BARE],
+    [div("fr:-z-10"), BARE],
+    [div("fr:opacity-50"), BARE],
+    [div("fr:hover:opacity-50"), BARE],
+    [div("fr:backdrop-opacity-50"), BARE],
+    ['export const FADE_CLASS = "fr:transition fr:duration-150";', BARE],
+  ]);
+  // The syntax rules only: the named steps arrive with the tokens (#6444), so
+  // the class check doesn't know them yet.
+  await expectNone(
+    "web",
+    NEW_WEB_FILES[0],
+    [
+      // A fraction is a layout, not an alpha.
+      div("fr:w-1/2 fr:basis-2/3 fr:-translate-x-1/2 fr:aspect-16/9"),
+      div("fr:duration-micro fr:delay-micro fr:z-float fr:opacity-disabled"),
+      // Not restricted: border, outline and ring widths, grid columns, line
+      // clamps, and the spacing scale.
+      div("fr:border-2 fr:outline-2 fr:ring-2 fr:grid-cols-3 fr:line-clamp-2 fr:w-67 fr:p-2.5"),
+    ],
+    uiHits,
+  );
+});
+
+test("web new tree: a style object, an SVG's paint and a colour keyword", async () => {
+  const STYLE = "a style object carries only values the code works out";
+  const PAINT = "No raw paint on an SVG";
+  await expectEach("web", NEW_WEB_FILES, [
+    ['export const A = () => <div style={{ color: "white" }} />;', STYLE],
+    ["export const A = () => <div style={{ padding: 13 }} />;", STYLE],
+    ['export const A = () => <div style={{ padding: "13px" }} />;', STYLE],
+    ["export const A = () => <div style={{ borderRadius: 7 }} />;", STYLE],
+    ["export const A = () => <div style={{ top: -4 }} />;", STYLE],
+    ["export const A = () => <div style={{ width: `13px` }} />;", STYLE],
+    ['export const A = () => <div style={{ display: "none" }} />;', STYLE],
+    [
+      'export const A = () => <div style={{ background: "linear-gradient(red, blue)" }} />;',
+      STYLE,
+    ],
+    [
+      "export const A = ({ on }: { on: boolean }) => <div style={{ margin: on ? 12 : 16 }} />;",
+      STYLE,
+    ],
+    [
+      "export const A = ({ h }: { h: number }) => <div style={{ height: h + 8 }} />;",
+      STYLE,
+    ],
+    ['export const A = () => <svg><path fill="black" /></svg>;', PAINT],
+    ['export const A = () => <svg><path stroke="tomato" /></svg>;', PAINT],
+    ['export const A = () => <svg><stop stopColor={"#fff"} /></svg>;', PAINT],
+    ['export const A = () => <svg><feFlood floodColor="red" /></svg>;', PAINT],
+    // A colour keyword under a key or a prop that takes a colour.
+    ['export const tone = { color: "white" };', COLOUR],
+    ['export const tone = { "background": "black" };', COLOUR],
+    ['export const tone = (on: boolean) => ({ borderColor: on ? "tomato" : undefined });', COLOUR],
+    ['export const A = () => <i color="tomato" />;', COLOUR],
+  ]);
+  await expectNone("web", NEW_WEB_FILES[0], [
+    // What the code works out, zero, and a read of a token.
+    "export const A = ({ h, on }: { h: number; on: boolean }) => <div style={{ height: h, width: `${h}px`, top: 0, left: on ? h : 0 }} />;",
+    'export const A = () => <div style={{ color: "currentColor", background: "transparent", outlineColor: "var(--fr-color-line)" }} />;',
+    'export const A = () => <svg><path fill="none" stroke="currentColor" strokeWidth={1.5} /><rect fill="url(#fade)" /></svg>;',
+    // The word is only a colour where a colour goes.
+    'export const copy = "white"; export const v = { variant: "red", color: "primary", label: "Black" };',
+    'export const A = () => <i title="white" />;',
+  ]);
+});
+
+test("web new tree: a class reaches a className only from where lint reads it", async () => {
+  const UNREAD = "Lint can't read the classes";
+  const A = "export const A = ({ on }: { on: boolean }) =>";
+  await expectEach("web", NEW_WEB_FILES, [
+    // A constant named for what it holds is read, whatever its shape.
+    ['const ROW_CLASS = "bg-background fr:flex"; export const A = () => <div className={ROW_CLASS} />;', UNKNOWN],
+    ['const rowClasses = { on: "fr:flex shadow-lg", off: "fr:hidden" }; ' + `${A} <div className={on ? rowClasses.on : rowClasses.off} />;`, UNKNOWN],
+    ['const rowClass = (on: boolean) => (on ? "fr:flex shadow-lg" : "fr:hidden"); ' + `${A} <div className={rowClass(on)} />;`, UNKNOWN],
+    ['const ROWS = [{ label: "Messages", rowClass: "bg-background" }]; export const A = () => <>{ROWS.map((row) => <p key={row.label} className={row.rowClass}>{row.label}</p>)}</>;', UNKNOWN],
+    // The helpers the plugin knows.
+    [`${A} <div className={cn("fr:flex", on && "bg-background")} />;`, UNKNOWN],
+    [`${A} <div className={clsx("fr:flex", { "shadow-lg": on })} />;`, UNKNOWN],
+    ['const buttonClass = cva("fr:flex bg-background", { variants: { size: { sm: "fr:p-1" } } }); export const A = () => <button className={buttonClass({ size: "sm" })} />;', UNKNOWN],
+    ['const buttonClass = cva("fr:flex", { variants: { size: { sm: "shadow-lg" } } }); export const A = () => <button className={buttonClass({ size: "sm" })} />;', UNKNOWN],
+    ['export const A = () => <Row iconClassName="bg-background" />;', UNKNOWN],
+    // Anything else can't feed a className: lint would never see inside it.
+    ['const ROW = "bg-background"; export const A = () => <div className={ROW} />;', UNREAD],
+    [`const ROW = "bg-background"; ${A} <div className={on ? ROW : "fr:flex"} />;`, UNREAD],
+    [`const ROW = "bg-background"; ${A} <div className={cn("fr:flex", on && ROW)} />;`, UNREAD],
+    ["const ROW = \"bg-background\"; export const A = () => <div className={`fr:flex ${ROW}`} />;", UNREAD],
+    ['const row = { look: "bg-background" }; export const A = () => <div className={row.look} />;', UNREAD],
+    ['const look = () => "bg-background"; export const A = () => <div className={look()} />;', UNREAD],
+    ['const button = cva("fr:flex"); export const A = () => <button className={button()} />;', UNREAD],
+    ['function rowClass(on: boolean) { return on ? "bg-background" : "fr:flex"; } ' + `${A} <div className={rowClass(on)} />;`, UNREAD],
+  ]);
+  await expectNone("web", NEW_WEB_FILES[0], [
+    'const ROW_CLASS = "fr:flex fr:bg-pane"; export const A = () => <div className={ROW_CLASS} />;',
+    // A component passes its own `className` prop on.
+    'export const A = ({ className, on }: { className?: string; on: boolean }) => <div className={cn("fr:flex", on ? "fr:bg-pane" : undefined, className)} />;',
+    'export const A = (props: { className?: string }) => <div className={props.className ?? "fr:flex"} />;',
+    // A condition is not a class.
+    'const ROWS = [{ label: "Messages", href: "/messages" }]; export const A = ({ at }: { at: string }) => <>{ROWS.map((row) => <a key={row.href} href={row.href} className={row.href === at ? "fr:text-chapter" : "fr:text-muted"}>{row.label}</a>)}</>;',
+  ]);
+  // Legacy names its constants as it likes.
+  assert.deepEqual(
+    await uiHits(
+      "web",
+      WEB_FILE,
+      'const ROW = "bg-background"; export const A = () => <div className={ROW} />;',
+    ),
+    [],
+  );
+});
+
+const SIZE = "size tokens only";
+const TYPE = "Set type with the theme's text()";
+
+test("mobile new tree: tokens only", async () => {
+  await expectEach("mobile", NEW_MOBILE_FILES, [
+    ['export const s = { color: "#0b0a0d" };', COLOUR],
+    ['export const s = { backgroundColor: "rgba(0, 0, 0, 0.5)" };', COLOUR],
+    // Any string under a colour key is a colour written raw.
+    ['export const s = { backgroundColor: "white" };', COLOUR],
+    ['export const s = { borderColor: "transparent" };', COLOUR],
+    ['export const s = { shadowColor: "black" };', COLOUR],
+    ['export const s = { "color": "white" };', COLOUR],
+    ['export const s = { ["tintColor"]: "white" };', COLOUR],
+    ['export const s = { color: `#${"fff"}` };', COLOUR],
+    ['export const s = (on: boolean) => ({ backgroundColor: on ? "white" : color.pane });', COLOUR],
+    ['export const A = () => <Feather name="hash" color="white" />;', COLOUR],
+    ["export const s = { borderRadius: 12 };", SIZE],
+    ["export const s = { paddingHorizontal: 16 };", SIZE],
+    ["export const s = { marginTop: -4 };", SIZE],
+    ["export const s = { fontSize: 15 };", SIZE],
+    // However the key is written.
+    ['export const s = { "margin": 9 };', SIZE],
+    ['export const s = { ["gap"]: 6 };', SIZE],
+    // A box's size and place, and tracking.
+    ["export const s = { width: 13 };", SIZE],
+    ["export const s = { minHeight: 44 };", SIZE],
+    ["export const s = { top: 7 };", SIZE],
+    ["export const s = { insetInlineStart: 8 };", SIZE],
+    ["export const s = { letterSpacing: 0.4 };", SIZE],
+    // A number written beside a token is still written.
+    ["export const s = { borderRadius: space(3) + 2 };", SIZE],
+    ["export const s = { gap: space[2] + 2 };", SIZE],
+    ["export const s = { fontSize: 1 * 15 };", SIZE],
+    ["export const s = (a: boolean) => ({ padding: a ? 12 : 16 });", SIZE],
+    ["export const s = (a: boolean) => ({ height: a ? size.row : 40 });", SIZE],
+    // The face carries the weight.
+    ['export const s = { fontWeight: "600" };', TYPE],
+    ["export const s = { fontWeight: weight.bold };", TYPE],
+    ['export const s = { fontFamily: "Figtree_600SemiBold" };', TYPE],
+  ]);
+  // The token sheet is where values are written; legacy keeps its own rules.
+  const raw =
+    'export const s = { color: "white", borderRadius: 12, width: 13, fontWeight: "600", fontFamily: "Figtree_600SemiBold", gap: space(3) + 2 };';
+  assert.deepEqual(await uiHits("mobile", "frapp/theme.ts", raw), []);
+  assert.deepEqual(await uiHits("mobile", MOBILE_FILE, raw), []);
+});
+
+// The token API (#6444) is read in every one of these shapes. A rule that
+// starts flagging one of them has broken the theme for every screen.
+test("mobile new tree: every way of reading a token stays legal", async () => {
+  await expectNone("mobile", NEW_MOBILE_FILES[0], [
+    "export const s = { padding: space[2] };",
+    "export const s = { gap: space[2.5] };",
+    "export const s = { height: size.row, minHeight: size.row };",
+    "export const s = { borderRadius: radius.pane };",
+    'export const s = { ...text("body", "bold") };',
+    'export const s = { ...text("body") };',
+    'export const s = { ...elevation("float") };',
+    "export const s = { borderWidth: StyleSheet.hairlineWidth, borderTopWidth: StyleSheet.hairlineWidth };",
+    "export const s = { backgroundColor: color.pane, color: accent.text, borderColor: color.line };",
+    // Stage 0's theme: a call.
+    "export const s = { margin: space(4), gap: space(1) };",
+    "export const s = { ...type.title, fontFamily: font.bold };",
+    // Tokens combined, negated or chosen between, with no number written.
+    "export const s = (on: boolean) => ({ marginTop: -space[1], padding: on ? space[2] : space[3], height: size.row + space[2] });",
+    "export const s = (insets: { bottom: number }) => ({ paddingBottom: tabBarHeight + insets.bottom });",
+    // A comparison beside a colour is not a colour.
+    'export const s = { backgroundColor: Platform.OS === "android" ? color.glassSolid : color.glass };',
+    'export const A = ({ tint }: { tint: string }) => <><Feather name="hash" color={tint} /><BlurView tint="dark" /></>;',
+    // Zero is not a size, a percentage is a string, and these keys aren't sizes.
+    'export const s = { margin: 0, left: 0, right: 0, width: "100%", flex: 1, opacity: 0.5, zIndex: 2, aspectRatio: 1.5, borderWidth: 1 };',
+    // The word is only a colour under a colour key.
+    'export const label = "white"; export const o = { tone: "black", title: "Calendar" };',
+  ]);
+});
+
+// TypeScript's wrappers change a value's type and nothing else. `as const` is
+// an everyday idiom in a React Native style object, and a rule that read only
+// a bare literal let every value under one through.
+test("new tree: a value under a TypeScript wrapper is as written as a bare one", async () => {
+  const STYLE = "a style object carries only values the code works out";
+  const PAINT = "No raw paint on an SVG";
+  const UNREAD = "Lint can't read the classes";
+  await expectEach("mobile", NEW_MOBILE_FILES, [
+    ["export const s = { padding: 4 as const };", SIZE],
+    ["export const s = { gap: 8 satisfies number };", SIZE],
+    ["export const s = { borderRadius: 12! };", SIZE],
+    ["export const s = { width: 13 as const satisfies number };", SIZE],
+    ["export const s = { padding: (4) };", SIZE],
+    ["export const s = { padding: (4 as const) };", SIZE],
+    ["export const s = { marginTop: -(4 as number) };", SIZE],
+    ["export const s = { gap: space[2] + (2 as number) };", SIZE],
+    ["export const s = (a: boolean) => ({ padding: a ? (12 as const) : space[2] });", SIZE],
+    ["export const s = (a: boolean) => ({ height: (a ? size.row : 40) as number });", SIZE],
+    ['export const s = { backgroundColor: "white" as const };', COLOUR],
+    ['export const s = { borderColor: "transparent" satisfies string };', COLOUR],
+    ['export const s = { color: `#${"fff"}` as const };', COLOUR],
+    ['export const s = (on: boolean) => ({ color: on ? ("white" as const) : color.text });', COLOUR],
+    ['export const A = () => <Feather name="hash" color={"white" as const} />;', COLOUR],
+    ['export const A = () => <Feather name="hash" color={"white" as const satisfies string} />;', COLOUR],
+    ['export const A = () => <Feather name="hash" color={`white` as const} />;', COLOUR],
+    ['export const s = { fontFamily: "Figtree_600SemiBold" as const };', TYPE],
+    // A key written as a template, and a number spelt out in one.
+    ["export const s = { [`gap`]: 4 };", SIZE],
+    ['export const s = { [`tintColor`]: "white" };', COLOUR],
+    ["export const s = { width: `${4}` };", SIZE],
+  ]);
+  await expectEach("web", NEW_WEB_FILES, [
+    ["export const A = () => <div style={{ padding: 4 as const }} />;", STYLE],
+    ['export const A = () => <div style={{ color: "white" as const }} />;', STYLE],
+    ['export const A = () => <div style={{ display: "none" satisfies string }} />;', STYLE],
+    ["export const A = () => <div style={{ width: `13px` as const }} />;", STYLE],
+    ["export const A = () => <div style={{ top: -(4 as number) }} />;", STYLE],
+    ["export const A = () => <div style={{ width: `${13}px` }} />;", STYLE],
+    [
+      "export const A = ({ on }: { on: boolean }) => <div style={{ margin: on ? (12 as const) : 0 }} />;",
+      STYLE,
+    ],
+    ['export const A = () => <svg><path fill={"black" as const} /></svg>;', PAINT],
+    ['export const A = () => <svg><stop stopColor={"#fff" as const satisfies string} /></svg>;', PAINT],
+    ['export const tone = { color: "white" as const };', COLOUR],
+    ['export const tone = { [`background`]: "black" };', COLOUR],
+    ['export const A = () => <i color={"tomato" as const} />;', COLOUR],
+    // A class source by another name is no easier to read under a wrapper.
+    ['const ROW = "bg-background"; export const A = () => <div className={ROW as string} />;', UNREAD],
+    ['const ROW: string | undefined = "bg-background"; export const A = () => <div className={ROW!} />;', UNREAD],
+  ]);
+  // A wrapper on a token read, or on its index or argument, is still a read.
+  await expectNone("mobile", NEW_MOBILE_FILES[0], [
+    "export const s = { padding: space[2] as number, gap: space(1) satisfies number };",
+    "export const s = { height: size.row!, borderRadius: radius.pane as number };",
+    'export const s = { ...text("body" as const), ...(elevation("float") as object) };',
+    "export const s = { backgroundColor: color.pane as string, color: accent.text! };",
+    "export const s = (on: boolean) => ({ padding: (on ? space[2] : space[3]) as number });",
+    'export const s = { [`padding`]: space[2], width: "50%" as const, left: 0 as const };',
+    "export const s = (pct: number) => ({ width: `${pct}%` as const });",
+    'export const A = ({ tint }: { tint: string | undefined }) => <Feather name="hash" color={tint!} />;',
+  ]);
+  await expectNone("web", NEW_WEB_FILES[0], [
+    "export const A = ({ h }: { h: number | undefined }) => <div style={{ height: h!, width: `${h as number}px`, top: 0 as const }} />;",
+    'export const A = () => <div style={{ color: "currentColor" as const, outlineColor: "var(--fr-color-line)" satisfies string }} />;',
+    'export const A = () => <svg><path fill={"none" as const} stroke={"currentColor" as const} /></svg>;',
+    'const ROW_CLASS = "fr:flex fr:bg-pane"; export const A = () => <div className={ROW_CLASS as string} />;',
+    'export const A = (props: { className?: string }) => <div className={props.className!} />;',
+  ]);
+  // Legacy keeps its own rules.
+  assert.deepEqual(
+    await uiHits(
+      "mobile",
+      MOBILE_FILE,
+      'export const s = { padding: 4 as const, backgroundColor: "white" as const };',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    await uiHits(
+      "web",
+      WEB_FILE,
+      'export const A = () => <div style={{ padding: 4 as const, color: "white" as const }} />;',
+    ),
+    [],
+  );
+});
+
+// A spec draws nothing a member sees. The apps' spec override replaces the
+// syntax rules for it, so only web's class check still reads one.
+test("new tree: a spec is held to the class check on web, and to no other token rule", async () => {
+  assert.deepEqual(
+    await fenceHits(
+      "web",
+      "frapp/zz-ui-rules-probe.spec.tsx",
+      'export const A = () => <div className="fr:p-[13px] bg-background" style={{ color: "#fff", padding: 13 }} />;',
+    ),
+    ["better-tailwindcss/no-unknown-classes: Unknown class detected: bg-background"],
+  );
+  assert.deepEqual(
+    await fenceHits(
+      "mobile",
+      "frapp/zz-ui-rules-probe.spec.tsx",
+      'export const s = { color: "#fff", padding: 13, fontWeight: "600" };',
+    ),
+    [],
+  );
+});
+
+// CSS in the new tree. The two gates above read JavaScript: dependency-cruiser
+// follows no `@import` inside a stylesheet, and the token lint reads no CSS.
+// So a second stylesheet with raw values, or one line in `frapp/frapp.css`
+// (an `@import` of the legacy theme, an `@config`, an `@source` over legacy
+// classes), would get past both, and that file is also what
+// `no-unknown-classes` takes its list of known classes from. This is the
+// check for it: the new tree has one stylesheet, and that stylesheet only
+// sets up the new tree's Tailwind build around its tokens.
+
+const NEW_TREE_SHEET = "apps/web/frapp/frapp.css";
+const NEW_TREE_DIRS = [
+  "apps/web/frapp",
+  "apps/web/app",
+  "apps/mobile/frapp",
+  "apps/mobile/app",
+];
+const IN_NEW_TREE = /^apps\/(web|mobile)\/(frapp\/|app\/(.*\/)?\(frapp\)\/)/;
+const STYLESHEET = /\.(css|pcss|scss|sass|less)$/;
+
+// `@repo/theme/frapp.css` is the stylesheet generated from the new tree's
+// tokens. It arrives with #6444 and is allowed ahead of it, so that change
+// does not have to touch this check.
+const SHEET_IMPORTS = [
+  "tailwindcss/theme.css",
+  "tailwindcss/utilities.css",
+  "@repo/theme/frapp.css",
+];
+
+/** A stylesheet's top-level statements, comments dropped: `{ prelude, block }`. */
+function cssStatements(css) {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const statements = [];
+  let depth = 0;
+  let start = 0;
+  let quote = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\") i += 1;
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "{") depth += 1;
+    else if (ch === "}") depth -= 1;
+    if (!quote && depth === 0 && (ch === ";" || ch === "}")) {
+      statements.push(text.slice(start, i + 1));
+      start = i + 1;
+    }
+  }
+  statements.push(text.slice(start));
+  return statements
+    .map((statement) => statement.trim())
+    .filter(Boolean)
+    .map((statement) => {
+      const brace = statement.indexOf("{");
+      return brace === -1
+        ? { prelude: statement.replace(/;$/, "").trim(), block: false }
+        : { prelude: statement.slice(0, brace).trim(), block: true };
+    });
+}
+
+const quoted = (prelude) => /["']([^"']*)["']/.exec(prelude)?.[1];
+
+/** What is wrong with one statement of the new tree's stylesheet, or null. */
+function sheetStatementProblem({ prelude, block }) {
+  const rule = /^@([\w-]+)/.exec(prelude)?.[1];
+  switch (rule) {
+    case "layer":
+      // The order of the layers, as a statement. A block would hold rules.
+      return block ? "a style rule written inside @layer" : null;
+    case "import": {
+      const target = quoted(prelude);
+      return SHEET_IMPORTS.includes(target)
+        ? null
+        : `an @import of "${target}"`;
+    }
+    case "source": {
+      // Which files Tailwind scans for classes. Scanning legacy would build
+      // legacy's classes into the new sheet, and lint would then know them.
+      const target = /^@source\s+["']([^"']*)["']$/.exec(prelude)?.[1];
+      if (target === undefined) return `"${prelude}", which is not a path`;
+      const scanned = `${path.posix.join(path.posix.dirname(NEW_TREE_SHEET), target)}/`;
+      return IN_NEW_TREE.test(scanned)
+        ? null
+        : `an @source that leaves the new tree ("${target}")`;
+    }
+    case "theme":
+      // The token sheet: the one place a value is written (until #6444 moves
+      // the tokens to `@repo/theme`).
+      return null;
+    case "config":
+    case "plugin":
+      return `@${rule}, which loads a Tailwind config or plugin from outside the new tree`;
+    case undefined:
+      return `a style rule written by hand ("${prelude}")`;
+    default:
+      // @utility, @custom-variant, @apply, @media, @font-face and the rest:
+      // each can hold a value no token names. Adding one is a decision; add
+      // it to this list with the reason.
+      return `@${rule}, which this sheet has no use for yet`;
+  }
+}
+
+/**
+ * What breaks the fence in the new tree's CSS, given every stylesheet under
+ * the new tree as `{ "repo/relative/path.css": contents }`.
+ */
+function cssFenceProblems(sheets) {
+  const problems = [];
+  for (const [file, css] of Object.entries(sheets)) {
+    if (file !== NEW_TREE_SHEET) {
+      problems.push(`${file}: the new tree has one stylesheet, ${NEW_TREE_SHEET}`);
+      continue;
+    }
+    for (const statement of cssStatements(css)) {
+      const problem = sheetStatementProblem(statement);
+      if (problem) problems.push(`${file}: ${problem}`);
+    }
+  }
+  return problems;
+}
+
+/** Every stylesheet under the new tree, on disk. */
+function newTreeSheets() {
+  const sheets = {};
+  const walk = (dir) => {
+    for (const entry of readdirSync(path.join(REPO_ROOT, dir), { withFileTypes: true })) {
+      const file = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) {
+        if (entry.name !== "node_modules") walk(file);
+      } else if (STYLESHEET.test(entry.name) && IN_NEW_TREE.test(file)) {
+        sheets[file] = readFileSync(path.join(REPO_ROOT, file), "utf8");
+      }
+    }
+  };
+  NEW_TREE_DIRS.forEach(walk);
+  return sheets;
+}
+
+const SHEET_SETUP =
+  "@layer theme, base, components, utilities;\n" +
+  '@import "tailwindcss/theme.css" layer(theme) prefix(fr);\n' +
+  '@import "tailwindcss/utilities.css" layer(utilities) source(none);\n' +
+  '@source "./";\n@source "../app/(frapp)";\n';
+
+test("new tree CSS: one stylesheet, and only its own Tailwind build in it", () => {
+  const sheet = (extra) => ({ [NEW_TREE_SHEET]: `${SHEET_SETUP}${extra}` });
+  const refused = [
+    // A second stylesheet, wherever it sits in the new tree.
+    [{ ...sheet(""), "apps/web/frapp/shell/shell.css": ".row { color: #fff; }" }, "one stylesheet"],
+    [{ ...sheet(""), "apps/web/app/(frapp)/x/messages/page.module.css": ".row {}" }, "one stylesheet"],
+    [{ ...sheet(""), "apps/mobile/frapp/shell/shell.css": ".row {}" }, "one stylesheet"],
+    // The legacy theme, by any door.
+    [sheet('@import "@repo/theme/signet.css";'), '@import of "@repo/theme/signet.css"'],
+    [sheet('@import "../app/globals.css" layer(base);'), '@import of "../app/globals.css"'],
+    [sheet('@import "tailwindcss";'), '@import of "tailwindcss"'],
+    [sheet('@config "../tailwind.config.ts";'), "@config"],
+    [sheet('@plugin "tailwindcss-animate";'), "@plugin"],
+    // Legacy's classes, scanned into the new sheet.
+    [sheet('@source "../components";'), "leaves the new tree"],
+    [sheet('@source "../app";'), "leaves the new tree"],
+    [sheet('@source "../../../packages/theme/src";'), "leaves the new tree"],
+    [sheet('@source inline("bg-red-500");'), "not a path"],
+    // A value nobody named, written as CSS.
+    [sheet(".row { color: #fff; padding: 13px; }"), "written by hand"],
+    [sheet("@layer components { .row { color: #fff; } }"), "inside @layer"],
+    [sheet("@utility pad-odd { padding: 13px; }"), "@utility"],
+    [sheet("@custom-variant dark (&:where(.dark, .dark *));"), "@custom-variant"],
+    [sheet("@media (min-width: 900px) { .row { color: #fff; } }"), "@media"],
+  ];
+  for (const [sheets, words] of refused) {
+    const problems = cssFenceProblems(sheets);
+    assert.ok(
+      problems.length === 1 && problems[0].includes(words),
+      `expected one problem with "${words}", got: ${JSON.stringify(problems)}`,
+    );
+  }
+  // Stage 0's sheet (the tokens in an @theme), and the sheet #6444 leaves.
+  assert.deepEqual(cssFenceProblems(sheet("@theme { --*: initial; --color-pane: #141317; }")), []);
+  assert.deepEqual(cssFenceProblems(sheet('@import "@repo/theme/frapp.css";')), []);
+  // A brace or a semicolon inside a string or a comment is not a statement.
+  assert.deepEqual(
+    cssFenceProblems(sheet('/* @config "x"; .row { } */ @theme { --font-x: "a;b{c}"; }')),
+    [],
+  );
+});
+
+test("new tree CSS: the real tree passes", () => {
+  const sheets = newTreeSheets();
+  assert.deepEqual(Object.keys(sheets), [NEW_TREE_SHEET]);
+  assert.deepEqual(cssFenceProblems(sheets), []);
 });

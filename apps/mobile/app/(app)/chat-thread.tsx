@@ -346,9 +346,8 @@ function ChannelThreadScreen() {
   // Channel-level metadata (#704) — mobile had no read-only/post gating of any
   // kind before this, unlike web's `chat-shell.tsx`. `can_post` already folds
   // in `is_read_only` for posting; `postRefusalHint` picks which disabled hint
-  // applies (an archived Group DM, read-only-without-permission, or the alumni
-  // restriction — the cases `spec/ui/design-system/writing.md` § Chat
-  // documents). Reply follows `can_post` alone (`channelAllowsReplies`): a
+  // applies (an archived Group DM or read-only-without-permission, the cases
+  // `spec/ui/design-system/writing.md` § Chat documents). Reply follows `can_post` alone (`channelAllowsReplies`): a
   // quote reply is a post (#3722). `selectPostCapability` parses the payload defensively
   // the same way `selectChannels` does — `GET /v1/channels/{id}` infers as
   // `never` in the generated SDK.
@@ -397,14 +396,17 @@ function ChannelThreadScreen() {
     send,
     sendInFlight,
     sendPoll,
+    sendFindTime,
     sendGif,
     postTask,
     linkTask,
     trackEventCard,
     edit,
     remove,
+    removePreview,
     closePoll,
     closeCard,
+    scheduleFindTime,
     flag,
     setPinned,
     react,
@@ -534,6 +536,7 @@ function ChannelThreadScreen() {
   const timeoutHere = useChatTimeoutHere(openChannel?.channel ?? null);
   const timedOutHint = timeoutHere.hint;
   const timeOutTargetFor = timeoutHere.targetFor;
+  const muteTargetFor = timeoutHere.muteTargetFor;
   const canPostNow = channelCanPost && !timedOutHint;
   const canReplyHere = channelAllowsReplies({
     can_post: channelCanPost,
@@ -1372,6 +1375,17 @@ function ChannelThreadScreen() {
     [remove],
   );
 
+  // Remove preview (#4806): no confirm, as Slack's and Discord's have none;
+  // the card goes when the server's row lands.
+  const handleRemovePreview = useCallback(
+    (messageId: string) => {
+      removePreview(messageId).catch((error: unknown) => {
+        Alert.alert("Couldn't remove preview", errorCopy(error));
+      });
+    },
+    [removePreview],
+  );
+
   // The sheet's Flag row (#3921). The answer redraws the row; a refusal, a
   // lost race included, says so here.
   const handleFlag = useCallback(
@@ -1655,6 +1669,7 @@ function ChannelThreadScreen() {
           viewerId,
         ),
         canEdit: actions.canEdit,
+        canRemovePreview: actions.canRemovePreview,
         // Someone else's message from a real member, where the viewer can
         // post: the system actor and an imported author have nobody to ping.
         canMention:
@@ -1668,6 +1683,11 @@ function ChannelThreadScreen() {
         canReport: actions.canReport,
         blockUserId: actions.canBlock ? message.sender_id : null,
         timeOut: timeOutTargetFor(
+          message,
+          viewerId,
+          resolveAuthorName(message, nameFor),
+        ),
+        mute: muteTargetFor(
           message,
           viewerId,
           resolveAuthorName(message, nameFor),
@@ -1718,6 +1738,7 @@ function ChannelThreadScreen() {
       refetchRoster,
       staging.isEditing,
       timeOutTargetFor,
+      muteTargetFor,
       viewerId,
     ],
   );
@@ -1790,6 +1811,8 @@ function ChannelThreadScreen() {
           }
           onClosePoll={handleClosePoll}
           onCloseCard={handleCloseCard}
+          onScheduleFindTime={scheduleFindTime}
+          trackEventCard={trackEventCard}
           onRetry={(id) => void retry(id)}
           onDiscard={(id) => void discard(id)}
           onReact={handleReact}
@@ -1843,6 +1866,8 @@ function ChannelThreadScreen() {
       act,
       handleClosePoll,
       handleCloseCard,
+      scheduleFindTime,
+      trackEventCard,
       byId,
       layout,
       blockState,
@@ -1867,6 +1892,7 @@ function ChannelThreadScreen() {
     channelId,
     channel: {
       sendPoll,
+      sendFindTime,
       postTask,
       linkTask,
       trackEventCard,
@@ -1972,7 +1998,7 @@ function ChannelThreadScreen() {
     }, [channelId, closeMuteMenu]),
   );
 
-  // The image viewer (#2874) covers the whole thread and is drawn last, below.
+  // The image viewer (#2874) opens the photo pager over the whole window.
   // It closes on a blur or a channel switch for the mute menu's reason: left
   // open, it would come back over the next channel.
   const imageViewer = useImageViewer();
@@ -2549,9 +2575,11 @@ function ChannelThreadScreen() {
         onReply={staging.startReply}
         onStartThread={openThreadFor}
         onEdit={staging.startEdit}
+        onRemovePreview={handleRemovePreview}
         onDelete={handleDelete}
         onMention={handleMention}
         onTimeOut={timeoutHere.open}
+        onMute={timeoutHere.openMute}
         onMarkUnread={handleMarkUnread}
         onReact={handleReact}
         onUnreact={handleUnreact}

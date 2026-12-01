@@ -2982,6 +2982,72 @@ describe('ChatService', () => {
         expect(cleared.metadata).not.toHaveProperty('attachment_photos');
       });
 
+      // #6470: a photo's location and device metadata is gone from the stored
+      // object before the row that links to it exists.
+      it('strips the photos it validated before the message is inserted (#6470)', async () => {
+        mockChannelRepo.findById.mockResolvedValue(baseChannel);
+        mockMessageRepo.create.mockResolvedValue(baseMessage);
+        const strip = jest.spyOn(attachments, 'stripPhotoMetadata');
+
+        await service.sendMessage({
+          chapter_id: 'ch-1',
+          channel_id: 'ch-chan-1',
+          sender_id: 'user-1',
+          content: 'look',
+          attachments: [ATTACHMENT, PHOTO],
+        });
+
+        expect(strip).toHaveBeenCalledTimes(1);
+        expect(strip).toHaveBeenCalledWith([
+          expect.objectContaining({ storage_path: ATTACHMENT.storage_path }),
+          expect.objectContaining({ storage_path: PHOTO.storage_path }),
+        ]);
+        expect(strip.mock.invocationCallOrder[0]).toBeLessThan(
+          mockMessageRepo.create.mock.invocationCallOrder[0],
+        );
+      });
+
+      it('strips nothing for a send it refuses first (#6470)', async () => {
+        const strip = jest.spyOn(attachments, 'stripPhotoMetadata');
+        mockChannelRepo.findById.mockResolvedValue(baseChannel);
+
+        await expect(
+          service.sendMessage({
+            chapter_id: 'ch-1',
+            channel_id: 'ch-chan-1',
+            sender_id: 'user-1',
+            content: '',
+            gif: {
+              provider: 'klipy',
+              id: 'dance',
+              title: 'Happy dance',
+              url: 'https://static.klipy.com/h.webp',
+              width: 498,
+              height: 280,
+            },
+            attachments: [PHOTO],
+          }),
+        ).rejects.toThrow('A GIF message has no text and no attachments');
+
+        mockChannelRepo.findById.mockResolvedValue({
+          ...baseChannel,
+          type: 'PRIVATE',
+          member_ids: ['someone-else'],
+        });
+        await expect(
+          service.sendMessage({
+            chapter_id: 'ch-1',
+            channel_id: 'ch-chan-1',
+            sender_id: 'user-1',
+            content: 'look',
+            attachments: [PHOTO],
+          }),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+
+        expect(strip).not.toHaveBeenCalled();
+        expect(mockMessageRepo.create).not.toHaveBeenCalled();
+      });
+
       it('writes the attachments on the dedupe retry, not just the first attempt', async () => {
         // A retry reaches the dedupe path precisely when the first attempt
         // committed the message and then failed writing attachments. Returning
@@ -3442,6 +3508,72 @@ describe('ChatService', () => {
         });
 
         expect(mockMessageRepo.create).toHaveBeenCalled();
+      });
+    });
+
+    // The answer and Schedule routes trust the stored times, so Find a time
+    // is checked and rebuilt on send (#6335), and it's the Events module's.
+    describe('a Find a time card is checked on send (#6335)', () => {
+      beforeEach(() => {
+        mockChannelRepo.findById.mockResolvedValue(baseChannel);
+        mockMessageRepo.create.mockResolvedValue(baseMessage);
+      });
+
+      const card = {
+        title: ' Formal planning ',
+        duration_minutes: 60,
+        options: [
+          { id: 'b', starts_at: '2026-12-04T00:00:00.000Z' },
+          { id: 'a', starts_at: '2026-12-03T00:00:00.000Z' },
+          { id: 'c', starts_at: '2026-12-05T00:00:00.000Z' },
+        ],
+        event_id: 'forged',
+        closed_at: '2026-01-01T00:00:00.000Z',
+      };
+      const sendFindTime = (
+        payload: Record<string, unknown>,
+        enabled_modules?: Record<string, boolean> | null,
+      ) =>
+        service.sendMessage({
+          chapter_id: 'ch-1',
+          channel_id: 'ch-chan-1',
+          sender_id: 'user-1',
+          content: 'Formal planning',
+          kind: 'find_time',
+          payload,
+          enabled_modules,
+        });
+
+      it('stores the card rebuilt, times sorted, server fields dropped', async () => {
+        await sendFindTime(card);
+        expect(mockMessageRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            kind: 'find_time',
+            payload: {
+              title: 'Formal planning',
+              duration_minutes: 60,
+              options: [
+                { id: 'a', starts_at: '2026-12-03T00:00:00.000Z' },
+                { id: 'b', starts_at: '2026-12-04T00:00:00.000Z' },
+                { id: 'c', starts_at: '2026-12-05T00:00:00.000Z' },
+              ],
+            },
+          }),
+        );
+      });
+
+      it('refuses a card with too few times, writing nothing', async () => {
+        await expect(
+          sendFindTime({ ...card, options: card.options.slice(0, 2) }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(mockMessageRepo.create).not.toHaveBeenCalled();
+      });
+
+      it('refuses it while Events is off', async () => {
+        await expect(
+          sendFindTime(card, { events: false }),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        expect(mockMessageRepo.create).not.toHaveBeenCalled();
       });
     });
 
@@ -4292,12 +4424,15 @@ describe('ChatService', () => {
     });
 
     // An edit writes new member-authored content into the channel, so it must
-    // clear the same post-side gates as sending. Otherwise the alumni rule and
-    // the read-only gate are both bypassable by editing an older message
-    // instead of sending a new one.
-    it('blocks an alumni member from rewriting their own message in an operational channel', async () => {
+    // clear the same post-side gates as sending. Otherwise the read-only gate
+    // is bypassable by editing an older message instead of sending a new one.
+    it('blocks rewriting a message in a channel whose who-can-post list leaves the sender out', async () => {
       mockMessageRepo.findById.mockResolvedValue(baseMessage);
-      mockRbac.getChannelAccessHolder.mockResolvedValue(ALUMNUS);
+      mockChannelRepo.findById.mockResolvedValue({
+        ...baseChannel,
+        is_read_only: true,
+        who_can_post: [OFFICERS],
+      });
 
       await expect(
         service.editMessage('msg-1', 'ch-1', 'user-1', 'Rewritten'),
@@ -5231,6 +5366,68 @@ describe('ChatService', () => {
     });
   });
 
+  describe('closeCard on a Find a time card (#6335)', () => {
+    const card: ChatMessage = {
+      ...baseMessage,
+      kind: 'find_time',
+      sender_id: 'user-1',
+      payload: {
+        title: 'Formal planning',
+        duration_minutes: 60,
+        options: [{ id: 'a', starts_at: '2099-01-01T19:00:00.000Z' }],
+      },
+    };
+
+    it('closes it through the write that won’t erase a Schedule', async () => {
+      mockMessageRepo.findById.mockResolvedValue(card);
+      mockMessageRepo.updateIfLiveAndUnscheduled.mockImplementation(
+        async (_id: string, data: Partial<ChatMessage>) => ({
+          ...card,
+          ...data,
+        }),
+      );
+
+      const closed = await service.closeCard('msg-1', 'ch-1', 'user-1');
+
+      expect(mockMessageRepo.updateIfLiveAndUnscheduled).toHaveBeenCalledWith(
+        card.id,
+        {
+          payload: {
+            ...card.payload,
+            closed_at: expect.any(String),
+            closed_by: 'user-1',
+          },
+        },
+      );
+      expect(mockMessageRepo.updateIfLive).not.toHaveBeenCalled();
+      expect(closed.payload).toMatchObject({ closed_by: 'user-1' });
+    });
+
+    it('refuses a close that lost the race to a Schedule', async () => {
+      mockMessageRepo.findById.mockResolvedValue(card);
+      mockMessageRepo.updateIfLiveAndUnscheduled.mockResolvedValue(null);
+
+      await expect(
+        service.closeCard('msg-1', 'ch-1', 'user-1'),
+      ).rejects.toThrow('Find a time is already closed');
+    });
+
+    it('is frozen with the Events module', async () => {
+      mockMessageRepo.findById.mockResolvedValue(card);
+
+      await expect(
+        service.closeCard(
+          'msg-1',
+          'ch-1',
+          'user-1',
+          () => Promise.resolve(false),
+          { events: false },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockMessageRepo.updateIfLiveAndUnscheduled).not.toHaveBeenCalled();
+    });
+  });
+
   describe('closeCard (#3926 steps 2 and 3)', () => {
     const card: ChatMessage = {
       ...baseMessage,
@@ -5334,7 +5531,7 @@ describe('ChatService', () => {
       mockMessageRepo.findById.mockResolvedValue({ ...card, kind: 'poll' });
       await expect(
         service.closeCard('msg-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow('Message is not a sign-up or form card');
+      ).rejects.toThrow('Message is not a sign-up, form or Find a time card');
 
       mockMessageRepo.findById.mockResolvedValue({ ...card, is_deleted: true });
       await expect(
@@ -6261,16 +6458,21 @@ describe('ChatService', () => {
         expected: 'allowed',
       },
       {
-        name: 'an alumni member in an operational channel',
+        // No alumni rule since 2026-11-30: the channel's lists decide.
+        name: 'an alumni member in an open channel',
         channel: {},
         holder: ALUMNUS,
-        expected: 'denied',
+        expected: 'allowed',
       },
       {
-        // A private channel is operational too: only a DM, a group DM or a
-        // channel whose lists name the Alumni role takes their posts.
         name: 'an alumni member in a private channel they belong to',
         channel: { type: 'PRIVATE', member_ids: ['user-1', 'user-2'] },
+        holder: ALUMNUS,
+        expected: 'allowed',
+      },
+      {
+        name: "an alumni member left off a channel's who-can-post list",
+        channel: { is_read_only: true, who_can_post: [OFFICERS] },
         holder: ALUMNUS,
         expected: 'denied',
       },

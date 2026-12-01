@@ -952,6 +952,24 @@ describe("a role's page", () => {
     });
   });
 
+  // FRAPP-API-1T: an untouched Save role sent `{}`, which the API answered
+  // with a 500. It stays greyed until something changed, as on the phone.
+  it("greys Save role until something on the role changed", async () => {
+    const user = userEvent.setup();
+    rolePage("brother");
+    const save = screen.getByRole("button", { name: "Save role" });
+    expect(save).toBeDisabled();
+    await user.click(
+      screen.getByRole("switch", { name: /anyone can @mention/i }),
+    );
+    expect(save).toBeEnabled();
+    await user.click(
+      screen.getByRole("switch", { name: /anyone can @mention/i }),
+    );
+    expect(save).toBeDisabled();
+    expect(h.updateRole).not.toHaveBeenCalled();
+  });
+
   it("renames the role on Save role", async () => {
     const user = userEvent.setup();
     rolePage("brother");

@@ -123,6 +123,20 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-01",
+    title: "New in this update",
+    changes: [
+      "Minutes action items now carry their context, and suggested tasks show it on the card and keep it in the description. A suggested task no longer goes to someone it is only sent to or about.",
+      "Photos you share in chat, albums, tasks and documents no longer include where they were taken.",
+      "TikTok links copied from the app now play right in chat, like full TikTok links.",
+    ],
+    web: [
+      "Links pasted into a chat message are now clickable on the web and in the desktop app.",
+      "The desktop app icon shows a speech bubble for new messages and a count when someone mentions you.",
+      "In a browser, the desktop app bar offers Open in the desktop app once you use the app on that computer.",
+    ],
+  },
+  {
     date: "2026-11-30",
     title: "New in this update",
     changes: [
@@ -147,13 +161,29 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Officers can choose who can @mention a pledge class, class year or major in Pledge class settings.",
       "Photo albums: anyone can make one for the chapter from their own photos or photos already posted in a channel everyone can read.",
       "Events wear their type's color on Activity and the Calendar, and officers can pick each type's color.",
+      "Chat moderators can mute a member in one channel or in every channel until they unmute them.",
+      "Filter alumni by graduation year, city or company from one Filter menu, picking from what alumni have shared.",
+      "Ask Frapp for a task with no deadline and it makes one with no due date.",
+      "A link in a chat message now shows a preview card with the page's title and image.",
+      "Grads can post in any channel whose settings let them, not only in their own channel and DMs.",
+      "The Calendar marks an event that's on right now.",
+      "Channel settings now say Open to everyone or Only chosen roles, and name who each channel reaches.",
+      "YouTube, Instagram and TikTok links in chat play right in the message: tap the video to start it.",
     ],
     web: [
       "Hover a chat message's time to see its full date and time.",
+      "Menus on a narrow screen now open their choices inside the menu, not off the screen's edge.",
+      "A bar at the top of the web app offers the Frapp desktop app for Windows and Mac.",
+      "The Directory and Backwork say when your role can't open them, instead of failing to load.",
+      "The Calendar no longer lists your overdue tasks; they stay in Activity's To do.",
     ],
     phone: [
       "The event editor's Save and Discard now sit below the status bar, where you can tap them.",
       "Minutes with nothing posted yet now say where they'll be filed, with New minutes for whoever records them.",
+      "The chat message box grows with what you type, up to six lines, before it scrolls.",
+      "A task's photos open full screen on black, swiping between them the way an album's photos do.",
+      "A chat message's photos open full screen on black, swiping between them the way an album's photos do.",
+      "The Chat tab shows a dot when a channel has unread messages, and a red count when someone mentions you.",
     ],
   },
   {
@@ -987,6 +1017,10 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
 const EMOJI = /\p{Extended_Pictographic}/u;
 // Leaks members should never read: issue/PR numbers, versions, Signet.
 const INTERNALS = /#\d|\bv?\d+\.\d+\.\d+\b|signet|\bPR\b|\bOTA\b|\bAPI\b/i;
+// Screen ids from spec/ (s05). Lowercase only, so "S10" is left alone. Feature
+// codes have no fixed form here to match, and an F-number pattern would refuse
+// real key names such as Shift+F10, so they stay a rule for the writer.
+const SCREEN_ID = /\bs\d{2}\b/;
 
 /**
  * What's wrong with one line (or a title) by the writing rules a machine can
@@ -1002,6 +1036,7 @@ export function releaseNoteLineProblem(line: string): string | null {
   if (EMOJI.test(line)) return "has an emoji";
   if (INTERNALS.test(line))
     return "names an issue number, a version or an internal term";
+  if (SCREEN_ID.test(line)) return "names a screen id";
   if (line.includes("\u2014")) return "has an em dash";
   return null;
 }

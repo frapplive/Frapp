@@ -8,6 +8,7 @@ import {
 import * as Sentry from '@sentry/nestjs';
 import { PollService } from './poll.service';
 import { ChannelAccessService } from './channel-access.service';
+import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import { ChatBlockService } from './chat-block.service';
 import { BLOCKED_MESSAGE_CONTENT } from './chat-block-mask';
 import { RbacService } from './rbac.service';
@@ -120,6 +121,7 @@ describe('PollService', () => {
       findById: jest.fn(),
       findByChannel: jest.fn(),
       findPinnedByChannel: jest.fn(),
+      updateIfLiveAndUnscheduled: jest.fn(),
       findImportantInChannel: jest.fn(),
       findLatestPerChannel: jest.fn(),
       countPinnedByChannel: jest.fn(),
@@ -185,8 +187,7 @@ describe('PollService', () => {
     };
 
     mockRbac = {
-      // Holds nothing on any list, and not Alumni, by default; alumni posting
-      // is covered in channel-access.service.spec.ts.
+      // Holds nothing on any list, and not Alumni, by default.
       getChannelAccessHolder: jest.fn().mockResolvedValue(MEMBER_ACCESS_HOLDER),
     };
 
@@ -230,6 +231,11 @@ describe('PollService', () => {
         {
           provide: ChatBlockService,
           useValue: mockChatBlocks,
+        },
+        // Chat mutes (#6334): nobody is muted.
+        {
+          provide: CHAT_MUTE_REPOSITORY,
+          useValue: { findApplying: jest.fn().mockResolvedValue(null) },
         },
       ],
     }).compile();
@@ -1653,11 +1659,11 @@ describe('PollService', () => {
     });
   });
 
-  // Alumni are restricted from *posting*, not from participating. Creating a
-  // poll authors a message into the channel; voting does not. These run through
-  // the real ChannelAccessService, so they cover the PollService → predicate
-  // wiring end to end. See spec/behavior/alumni.md.
-  describe('Alumni lifecycle', () => {
+  // Alumni have no chat rule of their own since 2026-11-30: a channel's lists
+  // decide what they post, as for anyone. These run through the real
+  // ChannelAccessService, so they cover the PollService → predicate wiring
+  // end to end. See spec/behavior/alumni.md.
+  describe('Alumni', () => {
     beforeEach(() => {
       mockMemberRepo.findByUserAndChapter.mockResolvedValue({
         id: 'm-1',
@@ -1666,20 +1672,19 @@ describe('PollService', () => {
       mockRbac.getChannelAccessHolder.mockResolvedValue(ALUMNUS);
     });
 
-    it('denies an alumni member creating a poll in a PUBLIC channel', async () => {
+    it('lets an alumni member create a poll in a PUBLIC channel', async () => {
       mockChannelRepo.findById.mockResolvedValue(baseChannel);
+      mockMessageRepo.create.mockResolvedValue(basePollMessage);
 
-      await expect(
-        service.createPoll({
-          channelId: 'channel-1',
-          chapterId: 'ch-1',
-          senderId: 'user-2',
-          question: 'Pick one',
-          options: ['a', 'b'],
-        }),
-      ).rejects.toThrow(ForbiddenException);
+      await service.createPoll({
+        channelId: 'channel-1',
+        chapterId: 'ch-1',
+        senderId: 'user-2',
+        question: 'Pick one',
+        options: ['a', 'b'],
+      });
 
-      expect(mockMessageRepo.create).not.toHaveBeenCalled();
+      expect(mockMessageRepo.create).toHaveBeenCalled();
     });
 
     it('still lets an alumni member vote in a poll they can read', async () => {

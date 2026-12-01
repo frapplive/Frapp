@@ -27,10 +27,12 @@ import {
   toMentionRoleEntry,
 } from '../../application/services/chat-mention.service';
 import { ChatAttachmentService } from '../../application/services/chat-attachment.service';
+import { ChatLinkPreviewService } from '../../application/services/chat-link-preview.service';
 import { ChatNotificationPreferenceService } from '../../application/services/chat-notification-preference.service';
 import { ChatCategoryService } from '../../application/services/chat-category.service';
 import { ChannelAccessListService } from '../../application/services/channel-access-list.service';
 import { ChatReactionService } from '../../application/services/chat-reaction.service';
+import { ChatFindTimeService } from '../../application/services/chat-find-time.service';
 import { RbacService } from '../../application/services/rbac.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
@@ -85,11 +87,13 @@ import {
   KindNotificationPreferenceDto,
   ClearedKindNotificationPreferenceDto,
   ResolveAuthorAvatarsDto,
+  ListLinkPreviewImagesQueryDto,
   ListMessagesAttachmentsQueryDto,
   GetChannelMessagesQueryDto,
   ChatMessageDto,
   ForwardMessageDto,
   ForwardResultDto,
+  ScheduleFindTimeDto,
 } from '../dtos/chat.dto';
 import type {
   ChannelType,
@@ -125,6 +129,8 @@ export class ChatController {
     private readonly mentions: ChatMentionService,
     private readonly accessLists: ChannelAccessListService,
     private readonly gifs: GifService,
+    private readonly linkPreviews: ChatLinkPreviewService,
+    private readonly findTimes: ChatFindTimeService,
   ) {}
 
   // ── Channels ─────────────────────────────────────────────────────────
@@ -722,6 +728,38 @@ export class ChatController {
   }
 
   /**
+   * Signed URLs for the link preview images of up to 50 messages in this
+   * channel, keyed by message id (#4806). A route of its own for the reason
+   * attachments have one: the URLs expire, and a Realtime echo carries no
+   * join. `link_preview.has_image` on the row says it is worth calling. Three
+   * segments, so it cannot meet `:id/messages/:messageId/attachments`.
+   */
+  @Get(':id/messages/link-preview-images')
+  @ApiOperation({
+    summary:
+      'Signed URLs for link preview images on several messages, keyed by message id',
+  })
+  @ApiOkResponse({
+    schema: {
+      type: 'object',
+      additionalProperties: { type: 'string', nullable: true },
+    },
+  })
+  async listLinkPreviewImages(
+    @Param('id', ParseUUIDPipe) channelId: string,
+    @Query() query: ListLinkPreviewImagesQueryDto,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<Record<string, string | null>> {
+    return this.linkPreviews.imageUrls(
+      channelId,
+      chapterId,
+      userId,
+      query.message_ids,
+    );
+  }
+
+  /**
    * Attachments on one message, each with a signed download URL.
    *
    * A route of its own rather than a field on the message read: the URLs expire,
@@ -879,7 +917,7 @@ export class ChatController {
   @Post('messages/:messageId/close')
   @ApiOperation({
     summary:
-      'Close a sign-up or form card early (its creator, or channels:manage); answers already made stay',
+      'Close a sign-up, form or Find a time card early (its creator, or channels:manage); answers already made stay',
   })
   // The closed row, so a client can draw the close before its Realtime echo.
   @ApiCreatedResponse({ type: ChatMessageDto })
@@ -887,14 +925,51 @@ export class ChatController {
     @Param('messageId', ParseUUIDPipe) messageId: string,
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
+    // A Find a time card is the Events module's (#6335).
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
   ) {
     // Resolved here rather than by `@RequirePermissions`, as `deleteMessage`
     // does: the card's creator needs no permission. Lazy: asked only when the
     // caller isn't the creator.
-    return this.chatService.closeCard(messageId, chapterId, userId, () =>
-      this.rbacService.memberHasAnyPermission(chapterId, userId, [
-        SystemPermissions.CHANNELS_MANAGE,
-      ]),
+    return this.chatService.closeCard(
+      messageId,
+      chapterId,
+      userId,
+      () =>
+        this.rbacService.memberHasAnyPermission(chapterId, userId, [
+          SystemPermissions.CHANNELS_MANAGE,
+        ]),
+      enabledModules,
+    );
+  }
+
+  // ── Find a time (#6335) ──────────────────────────────────────────────
+
+  @Post('messages/:messageId/schedule')
+  @ApiOperation({
+    summary:
+      'Link the event the organizer made from a Find a time card (its creator, or channels:manage); closes the card',
+  })
+  // The scheduled row, so a client can draw it before its Realtime echo.
+  @ApiCreatedResponse({ type: ChatMessageDto })
+  async scheduleFindTime(
+    @Param('messageId', ParseUUIDPipe) messageId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: ScheduleFindTimeDto,
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
+  ) {
+    // Who may schedule is Close's rule, resolved the same way.
+    return this.findTimes.schedule(
+      messageId,
+      chapterId,
+      userId,
+      { option_id: dto.option_id, event_id: dto.event_id },
+      () =>
+        this.rbacService.memberHasAnyPermission(chapterId, userId, [
+          SystemPermissions.CHANNELS_MANAGE,
+        ]),
+      enabledModules,
     );
   }
 
@@ -998,6 +1073,25 @@ export class ChatController {
       userId,
       hasManagePermission,
     );
+  }
+
+  // ── Link previews (#4806) ────────────────────────────────────────────
+
+  /**
+   * The sender's "Remove preview": the card goes for everyone and the link
+   * stays plain. Only the sender; the service checks it.
+   */
+  @Delete('messages/:messageId/link-preview')
+  @ApiOperation({
+    summary: "Remove a message's link preview card (its sender only)",
+  })
+  @ApiOkResponse({ type: ChatMessageDto })
+  async removeLinkPreview(
+    @Param('messageId', ParseUUIDPipe) messageId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.linkPreviews.remove(messageId, chapterId, userId);
   }
 
   // ── Actions (chat_message_actions hot-path: reactions / votes / RSVPs) ──

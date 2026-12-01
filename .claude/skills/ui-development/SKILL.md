@@ -20,8 +20,10 @@ to a mediocre level." Every thread builds its screen from its own brief, so a ru
 never reached the next. These files are where his rulings now live, and every UI change follows them
 without being told:
 
-1. **Before designing, read [`rulebook.md`](rulebook.md) in full** (every ruling Paul has given, by
-   theme) and [`principles.md`](../../../spec/ui/design-system/principles.md) (the P1 to P8 checks). A
+1. **Before designing, read [`principles.md`](principles.md)** (what good UI means for Frapp, and the
+   P1 to P8 checks) **and [`rulebook.md`](rulebook.md) in full** (every ruling Paul has given, by
+   theme). During the cutover, also load [`ui-cutover`](../ui-cutover/SKILL.md): the look comes from the
+   picked reference boards, new UI goes only in the new tree, and legacy UI gets bug fixes only. A
    brief that contradicts a ruling is built only when Paul asked for it, or when Shawn, Winston or Evan
    is deliberately trying something new as `AGENTS.md` § ADR discipline allows; either way the PR names
    the ruling it changes and edits its line. A coordinator's brief that contradicts one by accident
@@ -37,12 +39,14 @@ without being told:
 
 ### Shared components, by job
 
-Reach for these before writing markup. A screen that hand-builds one of these jobs fails P8.
+Reach for these before writing markup. A screen that hand-builds one of these jobs fails P8. These are
+the legacy UI's components, for legacy bug fixes; the new tree may not import them and gets its own for
+each job in cutover Stage 1.
 
 | Job                            | Web (`apps/web/components/`)                                                                           | Phone (`apps/mobile/components/`)                                                                              |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Page actions in the header     | `layout/page-actions.tsx` `PageActions` (moves into the page header with #5686)                        | `screen-shell.tsx` header, `header-button.tsx` `HeaderButton`                                                  |
-| Create ("New …")               | `ui/new-button.tsx` `NewButton`; other main actions `<Button variant="action">` (both land with #5686) | `ScreenShell` `createAction` (`floating-create-button.tsx`)                                                    |
+| Page actions in the header     | `layout/page-actions.tsx` `PageActions` (portals into the page header since #5686)                     | `screen-shell.tsx` header, `header-button.tsx` `HeaderButton`                                                  |
+| Create ("New …")               | `ui/new-button.tsx` `NewButton`; other main actions `<Button variant="action">` (both since #5686)     | `ScreenShell` `createAction` (`floating-create-button.tsx`)                                                    |
 | A record or long form          | `shared/panel.tsx` `Panel` (docked)                                                                    | `sheet-scaffold.tsx`                                                                                           |
 | Row and action menu            | `shared/row-menu.tsx` `RowMenu`, `ActionMenuButton` (never `ui/context-menu.tsx` directly)             | `item-actions-menu.tsx`: `useItemMenu` for a row's long-press, `openItemMenu` from any other press             |
 | A pick from options            | `ui/select.tsx`, `ui/dropdown-menu.tsx`, `shared/searchable-picker.tsx`                                | `option-sheet.tsx`                                                                                             |
@@ -55,20 +59,24 @@ Reach for these before writing markup. A screen that hand-builds one of these jo
 | A short pick inside a form     | `ui/segmented.tsx` `SegmentedChoice` (2 to 4 answers, never a view)                                    | `segmented.tsx` `Segmented`                                                                                    |
 | Filtering a list               | `shared/filter-menu.tsx` `FilterMenu` + `ActiveFilterChips` (`shared/filter-chip.tsx` is legacy, #5739) | `filter-sheet.tsx` `FilterSheet` + `ActiveFilterChips` (`filter-chips.tsx` is legacy, #6235)                   |
 
-Where frontend code lives and the conventions that aren't obvious from reading it. For which
-tokens and typefaces are current, which reference board is visual truth, and how a cutover
-works, see [`signet-cutover`](../signet-cutover/SKILL.md). For realtime subscriptions, connection
+Where frontend code lives and the conventions that aren't obvious from reading it. For where
+the new look comes from, what the cutover's fence allows and how a cutover deletes what it replaces,
+see [`ui-cutover`](../ui-cutover/SKILL.md). For realtime subscriptions, connection
 state, and topic teardown, see [`realtime-resilience`](../realtime-resilience/SKILL.md).
 
 ## Architecture overview
 
 | Layer                | Location                                                            | Notes                                                                                                                                                                                                 |
 | -------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@repo/theme`        | `packages/theme/src/`                                               | Exports `./tailwind` (shared preset), `./signet.css` (both web surfaces), `./signet` (typed tokens, what mobile reads). `src/motion.ts` is the motion scale, served through `./signet` and the preset |
+| `@repo/theme`        | `packages/theme/src/`                                               | Exports `./tailwind` (shared preset), `./signet.css` (the legacy web app and the landing), `./signet` (typed tokens, what the legacy phone screens read). `src/motion.ts` is the motion scale, served through `./signet` and the preset |
 | ShadCN primitives    | `apps/web/components/ui/`                                           | Dashboard primitives and Radix composites. There is no shared web-component package                                                                                                                   |
 | Web features / pages | `apps/web/components/`, `apps/web/app/`                             | Next.js App Router                                                                                                                                                                                    |
 | Landing              | `apps/landing/app/`                                                 | Separate Next.js app with inline Tailwind                                                                                                                                                             |
 | Mobile               | `apps/mobile/app/` (Expo Router screens), `apps/mobile/components/` | React Native, no Tailwind classes                                                                                                                                                                     |
+
+The table is the legacy UI and the landing. The new tree's screens, routes and tokens are in
+[`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives),
+and it may not import the legacy rows above ([§ The fence](../../../spec/ui/cutover.md#the-fence)).
 
 **Before writing a helper, hook, guard, constant or validation rule,** search for an existing one
 and reuse or extend it. Grep for the concept, not only your name for it, in: `packages/hooks/src/`
@@ -79,6 +87,10 @@ display strings), `apps/mobile/components/sheet-scaffold.tsx` (bottom-sheet shel
 this PR when small ([`AGENTS.md` § Tech debt protocol](../../../AGENTS.md#tech-debt-protocol)).
 
 ## Web components (`apps/web`)
+
+This section describes the legacy web UI (bug fixes only). The new tree's components live in
+`apps/web/frapp/` and may not import these
+([`spec/ui/cutover.md` § The fence](../../../spec/ui/cutover.md#the-fence)).
 
 Primitives follow ShadCN conventions: CVA variants, `cn()` from `@/lib/utils`, and Radix for
 behavior. To add one, copy it into `components/ui/` and install its Radix package with
@@ -109,7 +121,13 @@ Conventions that are easy to get wrong:
 
 ## Tailwind and theming
 
-Signet (dark-only, Figtree) is the only design system, and every surface is on it. The design
+This section describes the legacy UI (bug fixes only) and the landing. The new tree has its own tokens
+and its own Tailwind build, which are not a copy to fold back into the files below: where they are is
+in [`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives),
+and [§ The fence](../../../spec/ui/cutover.md#the-fence) says what the new tree may not import from here.
+
+Signet (dark-only, Figtree) is the legacy design system, and every legacy surface and the landing is
+on it. The design
 contract (component ownership, state completeness, accessibility gates, token extension) is
 [`spec/ui/design-system/README.md`](../../../spec/ui/design-system/README.md). For token values,
 read the files that compile rather than any table:
@@ -158,6 +176,14 @@ Rules:
 
 ## Mobile app (`apps/mobile`)
 
+The styling and route rules in this section (`lib/theme.tsx`, the token factories, the `spec/ui/mobile/`
+docs, the frozen files) describe the legacy phone UI (bug fixes only). A screen in the new tree takes
+its tokens from the new tree's own theme, in
+[`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives).
+What it may import, and what the gates catch, is
+[`spec/ui/cutover.md` § The fence](../../../spec/ui/cutover.md#the-fence), stated there only.
+The provider chain, the Expo Go run path and what ships under `app/` hold for both trees.
+
 Read [`spec/ui/mobile/README.md`](../../../spec/ui/mobile/README.md) and its siblings (`screens.md`,
 `navigation.md`, `patterns.md`) before writing a screen. They own the screen inventory, IA, and
 patterns, and the design-system README owns tokens, components, icons, and copy. These are the
@@ -181,7 +207,7 @@ constraints web habits most often break:
   `ClientPolicyGate` > `OverlayLayer` > `BottomSheetModalProvider`. The gate is the minimum-version prompt and
   must stay outside the sheet provider, or an open sheet draws over it. `OverlayLayer`
   (`components/overlay-layer.tsx`, mounted by the gate inside what its prompt covers) draws
-  whole-window overlays such as the glass item menu over the app and every sheet; what it draws
+  whole-window overlays such as the legacy phone's glass item menu (the new tree's menu is solid, principle 24) over the app and every sheet; what it draws
   gets only the providers above it, not a screen's own context or the sheet provider's
   ([`patterns.md` § Overlays](../../../spec/ui/mobile/patterns.md#overlays)). Figtree loads there behind a splash hold.
 - Expo Go is the local run path (`npm run start -w apps/mobile`, then scan from a device or
@@ -197,7 +223,10 @@ constraints web habits most often break:
   `app/(app)/(tabs)/` (that would be a fifth tab), and must go back by the platform gesture
   ([`navigation.md`](../../../spec/ui/mobile/navigation.md) § Going back). A change that needs one of the eight (a dependency, including an internal `@repo/*`
   package, a config plugin, a shared prop) is a separate integrator PR. See
-  [`navigation.md`](../../../spec/ui/mobile/navigation.md) § Hotspot freeze.
+  [`navigation.md`](../../../spec/ui/mobile/navigation.md) § Hotspot freeze. The freeze and the "new
+  route goes in `app/(app)/`" rule were written for the legacy routes: a new-tree route goes under
+  `app/(app)/(frapp)/x/` instead
+  ([`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives)).
 - Route strings aren't compile-checked in CI, because typed-route output is gitignored and only
   `expo start` writes it. `apps/mobile/lib/routes.spec.ts` is the guard that runs.
 - Everything under `app/` ships. expo-router bundles every file there as a route module, so a spec
@@ -241,6 +270,10 @@ Propose only when the person asked to see options first, or a coordinator brief 
 pass. Otherwise build the change, name in the PR the comparable apps it borrows from, and show the
 before and after as [`AGENTS.md` § Operating mindset](../../../AGENTS.md#operating-mindset) says.
 The rules below hold for that before/after too.
+
+During the cutover ([`ui-cutover`](../ui-cutover/SKILL.md)), a screen a picked reference board draws
+needs no proposal: the board is its concept. Screens no board draws are gathered on one sheet per stage
+for Paul's one look before they are built (Paul, 2026-11-30).
 
 Owner rule, 2026-11-08, after a proposal page drew its screens from memory: placeholder phones and
 an invented Profile left nothing to judge. A proposal is a mock, but a mock of the real app.

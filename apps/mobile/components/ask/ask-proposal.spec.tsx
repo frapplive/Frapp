@@ -457,7 +457,7 @@ describe("a proposal in the Ask conversation", () => {
     });
   });
 
-  it("opens the task form, not a task, when who or when is missing", async () => {
+  it("opens the task form, not a task, when who is missing", async () => {
     const tree = show(MISSING_WHO);
     expect(screenText(tree)).toContain(ACT_COPY.pick_member);
     await act(async () => byLabel(tree, CONFIRM).props.onPress());

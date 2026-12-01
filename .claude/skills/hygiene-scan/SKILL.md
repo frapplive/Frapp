@@ -71,7 +71,7 @@ a PR and the fix is one line the new test covers.
    `AGENTS.md`, `spec/engineering.md`, a skill, a gate), and every fix names the rule it restores.
    Taste isn't a rule, and an "established idiom" isn't one until grep finds it. An ungrounded fix is
    an opinion applied to product code with nobody watching.
-2. **Question the shape, not just the diff.** The repo is mid-rebuild (legacy Frapp → the Signet design system; the product is still named Frapp, ADR-25): treat
+2. **Question the shape, not just the diff.** The repo is mid-rebuild (since 2026-12-01 the whole UI is being rebuilt in a fenced new tree that replaces the Signet design system, [`ui-cutover`](../ui-cutover/SKILL.md); the product is named Frapp, ADR-25): treat
    existing code as possibly dead until checked, not as precedent. Read the slice whole, the oldest
    file as hard as yesterday's PR. When a legacy shape is wrong, the finding is "this should not
    exist in this form". Phase 2 bounds that judgment; it never switches it off.
@@ -89,8 +89,8 @@ Spend about the first quarter of the run here.
 
 `AGENTS.md` § Tech debt protocol, § Spec vs code, § Documentation discipline;
 [`spec/engineering.md`](../../../spec/engineering.md) § Changing existing code and the rule sections
-after it (a checklist); [`signet-cutover`](../signet-cutover/SKILL.md) (in `apps/web`, a legacy class
-or live `dark:` variant is a defect now); the slice's app skill,
+after it (a checklist); [`ui-cutover`](../ui-cutover/SKILL.md) (legacy UI is frozen to bug fixes
+during the cutover, and the new tree may not import it); the slice's app skill,
 [`api-development`](../api-development/SKILL.md) or [`ui-development`](../ui-development/SKILL.md),
 plus [`realtime-resilience`](../realtime-resilience/SKILL.md) when the slice touches
 `packages/chat-core` or a realtime subscription;
@@ -112,8 +112,8 @@ weeks took a Wednesday a month.
 | --- | --- | --- |
 | 0 | `apps/api/src/domain`, `apps/api/src/application` | `api-development` |
 | 1 | `apps/api/src/interface`, `apps/api/src/infrastructure`, `apps/api/src/modules`, `apps/api/src/config`, the `apps/api/src/*.ts` bootstrap files, `apps/api/test`, `packages/api-sdk` (hand-written code only), `packages/validation`; `supabase/` is read for context and is flag-only | `api-development` |
-| 2 | `apps/web`, `packages/theme`, `packages/color`, `packages/chapter-theme`, `packages/brand-assets`, `packages/formatting` | `ui-development`, `signet-cutover` |
-| 3 | `apps/mobile`, `packages/chat-core`, `packages/hooks` | `ui-development`, `signet-cutover`, `realtime-resilience` |
+| 2 | `apps/web`, `packages/theme`, `packages/color`, `packages/chapter-theme`, `packages/brand-assets`, `packages/formatting` | `ui-development`, `ui-cutover` |
+| 3 | `apps/mobile`, `packages/chat-core`, `packages/hooks` | `ui-development`, `ui-cutover`, `realtime-resilience` |
 | 4 | `packages/org-archetypes`, `packages/observability`, `packages/eslint-config`, `packages/typescript-config`, `scripts/`, `apps/landing` (dead code and correctness only), and the gates' own baselines | `testing`, `quality-gates.md` |
 
 The slice bounds the deep read, not the fix: a pattern found there is fixed everywhere it occurs.
@@ -205,11 +205,15 @@ rule.
   primitive the #920 slice deleted coming back (`accordion`, `progress`, `scroll-area`, `separator`,
   `skeleton`, `sonner`, `tooltip`, `Button`'s `outline`). `apps/landing` is a Signet surface, so a
   leftover Geist, bone/bronze, `navy` or `emerald` marker there is a defect; file it, since its
-  visuals are off-limits.
+  visuals are off-limits. This lens reads the legacy trees and the landing only. The cutover's new
+  tree (`apps/web/frapp/`, `apps/mobile/frapp/` and the `(frapp)` route groups) is not a Signet
+  surface: its token files hold raw colours and sizes by design, and its own lint
+  (`newTreeWebSyntax` and `newTreeMobileSyntax` in `packages/eslint-config/ui-rules.js`) rejects a
+  raw colour or size anywhere else in it (`spec/ui/cutover.md` § The fence).
 - **L3 · Duplication and parallel paths.** jscpd sees textual clones of 50+ tokens, not the same
   logic written twice: look for the repeated parse-and-guard, error translation, interval hook, or
   permission unwrap, and for an old implementation live beside its replacement with no flag or
-  documented window (`signet-cutover` § Cutover deletes what it replaces).
+  documented window (`ui-cutover` § Cutover deletes what it replaces).
 - **L4 · Layering.** `scripts/dependency-cruiser.cjs` is the enforced boundary; the audit skill's
   red flags (domain importing `@nestjs/*` or `@supabase/*`, a service importing a DTO) are the
   intent. Fix toward the enforced rule; when the ideal costs duplication, it's a design question.

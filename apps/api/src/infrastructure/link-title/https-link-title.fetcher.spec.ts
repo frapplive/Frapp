@@ -6,6 +6,7 @@ import { PassThrough } from 'node:stream';
 import { gzipSync } from 'node:zlib';
 import {
   HttpsLinkTitleFetcher,
+  LINK_PREVIEW_IMAGE_MAX_BYTES,
   LINK_TITLE_MAX_BYTES,
   charsetOf,
   guardedLookup,
@@ -473,5 +474,177 @@ describe('HttpsLinkTitleFetcher (#4187)', () => {
       );
       expect(error).toBeInstanceOf(Error);
     });
+  });
+});
+
+describe('HttpsLinkTitleFetcher previews (#4806)', () => {
+  const PAGE = 'https://www.example.com/post/1';
+  const head = `<head>
+    <meta property="og:title" content="A good read">
+    <meta property="og:site_name" content="Example">
+    <meta property="og:description" content="What it is about">
+    <meta property="og:image" content="/img/cover.jpg">
+  </head>`;
+
+  it('reads any public site’s card, not only sign-up hosts', async () => {
+    const net = fakeNetwork({
+      [PAGE]: { status: 200, headers: HTML, body: head },
+    });
+    await expect(
+      new HttpsLinkTitleFetcher(net).fetchPreview(PAGE),
+    ).resolves.toEqual({
+      outcome: 'preview',
+      preview: {
+        title: 'A good read',
+        site_name: 'Example',
+        description: 'What it is about',
+        image_url: 'https://www.example.com/img/cover.jpg',
+      },
+      addresses: [PAGE],
+    });
+    expect(net.optionsSeen[0].headers).not.toHaveProperty('cookie');
+  });
+
+  it('gives every address a short link went to, card or not (#6474)', async () => {
+    const SHORT = 'https://vm.tiktok.com/ZMabc123/';
+    const VIDEO = 'https://www.tiktok.com/@frapp/video/7412345678901234567';
+    const LOGIN = 'https://www.tiktok.com/login';
+    const net = fakeNetwork({
+      [SHORT]: { status: 301, headers: { location: VIDEO } },
+      [VIDEO]: { status: 302, headers: { location: LOGIN } },
+      [LOGIN]: { status: 403, headers: HTML, body: '' },
+    });
+    await expect(
+      new HttpsLinkTitleFetcher(net).fetchPreview(SHORT),
+    ).resolves.toEqual({ outcome: 'none', addresses: [SHORT, VIDEO, LOGIN] });
+
+    const failing = fakeNetwork({
+      [SHORT]: { status: 301, headers: { location: VIDEO } },
+      [VIDEO]: { status: 503 },
+    });
+    await expect(
+      new HttpsLinkTitleFetcher(failing).fetchPreview(SHORT),
+    ).resolves.toEqual({
+      outcome: 'failed',
+      reason: 'server-error',
+      addresses: [SHORT, VIDEO],
+    });
+  });
+
+  it('never connects to a host that resolves to a private address', async () => {
+    const net = fakeNetwork(
+      {
+        'https://internal.example.com/': {
+          status: 200,
+          headers: HTML,
+          body: head,
+        },
+      },
+      { 'internal.example.com': [{ address: '10.0.0.5', family: 4 }] },
+    );
+    await expect(
+      new HttpsLinkTitleFetcher(net).fetchPreview(
+        'https://internal.example.com/',
+      ),
+    ).resolves.toEqual({
+      ...NONE,
+      addresses: ['https://internal.example.com/'],
+    });
+    expect(net.responses).toHaveLength(0);
+  });
+
+  it('refuses a redirect to cloud metadata', async () => {
+    const net = fakeNetwork({
+      [PAGE]: {
+        status: 302,
+        headers: { location: 'http://169.254.169.254/latest/meta-data/' },
+      },
+    });
+    await expect(
+      new HttpsLinkTitleFetcher(net).fetchPreview(PAGE),
+    ).resolves.toEqual({ ...NONE, addresses: [PAGE] });
+    expect(net.requested).toEqual([PAGE]);
+  });
+
+  it('refuses a non-http scheme, a port and a bare host name', async () => {
+    const net = fakeNetwork({});
+    const fetcher = new HttpsLinkTitleFetcher(net);
+    for (const url of [
+      'file:///etc/passwd',
+      'https://example.com:8443/',
+      'https://localhost/',
+    ]) {
+      await expect(fetcher.fetchPreview(url)).resolves.toEqual({
+        ...NONE,
+        addresses: [],
+      });
+    }
+    expect(net.requested).toEqual([]);
+  });
+
+  it('gives up on a page that never answers, as a failed read', async () => {
+    jest.useFakeTimers();
+    try {
+      const net = fakeNetwork({ [PAGE]: { status: 200, hang: true } });
+      const read = new HttpsLinkTitleFetcher(net).fetchPreview(PAGE);
+      await jest.advanceTimersByTimeAsync(5_000);
+      await expect(read).resolves.toEqual({
+        outcome: 'failed',
+        reason: 'timeout',
+        addresses: [PAGE],
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps an image only when its bytes are one', async () => {
+    const png = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3,
+    ]);
+    const net = fakeNetwork({
+      'https://cdn.example.com/a.png': {
+        status: 200,
+        headers: { 'content-type': 'image/png' },
+        body: png,
+      },
+      'https://cdn.example.com/b.svg': {
+        status: 200,
+        headers: { 'content-type': 'image/png' },
+        body: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+      },
+    });
+    const fetcher = new HttpsLinkTitleFetcher(net);
+    const image = await fetcher.fetchImage('https://cdn.example.com/a.png');
+    expect(image).toMatchObject({ outcome: 'image', contentType: 'image/png' });
+    await expect(
+      fetcher.fetchImage('https://cdn.example.com/b.svg'),
+    ).resolves.toEqual(NONE);
+  });
+
+  it('refuses an image past the size cap', async () => {
+    const big = Buffer.alloc(LINK_PREVIEW_IMAGE_MAX_BYTES + 1, 0xff);
+    const net = fakeNetwork({
+      'https://cdn.example.com/big.jpg': {
+        status: 200,
+        headers: { 'content-type': 'image/jpeg' },
+        body: big,
+      },
+      'https://cdn.example.com/declared.jpg': {
+        status: 200,
+        headers: {
+          'content-type': 'image/jpeg',
+          'content-length': String(LINK_PREVIEW_IMAGE_MAX_BYTES + 1),
+        },
+        body: Buffer.from([0xff, 0xd8, 0xff]),
+      },
+    });
+    const fetcher = new HttpsLinkTitleFetcher(net);
+    await expect(
+      fetcher.fetchImage('https://cdn.example.com/big.jpg'),
+    ).resolves.toEqual(NONE);
+    await expect(
+      fetcher.fetchImage('https://cdn.example.com/declared.jpg'),
+    ).resolves.toEqual(NONE);
   });
 });

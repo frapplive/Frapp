@@ -1840,6 +1840,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/channels/{id}/messages/link-preview-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed URLs for link preview images on several messages, keyed by message id */
+        get: operations["ChatController_listLinkPreviewImages_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/channels/{id}/messages/{messageId}/attachments": {
         parameters: {
             query?: never;
@@ -1918,8 +1935,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Close a sign-up or form card early (its creator, or channels:manage); answers already made stay */
+        /** Close a sign-up, form or Find a time card early (its creator, or channels:manage); answers already made stay */
         post: operations["ChatController_closeCard_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/messages/{messageId}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link the event the organizer made from a Find a time card (its creator, or channels:manage); closes the card */
+        post: operations["ChatController_scheduleFindTime_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1974,6 +2008,23 @@ export interface paths {
         post?: never;
         /** Remove a message's flag (its sender, whoever added it, or channels:manage) */
         delete: operations["ChatController_clearMessageFlag_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/messages/{messageId}/link-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a message's link preview card (its sender only) */
+        delete: operations["ChatController_removeLinkPreview_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4729,7 +4780,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's own chat timeout in this chapter: until when they can't post or react in channels, or nulls */
+        /** The caller's own chat moderation in this chapter: until when they can't post or react in channels (or nulls), and the channels they're muted in */
         get: operations["ChatTimeoutController_mine_v1"];
         put?: never;
         post?: never;
@@ -4752,6 +4803,42 @@ export interface paths {
         post?: never;
         /** Lift a member's chat timeout early. Under the same rank rule as setting one. */
         delete: operations["ChatTimeoutController_lift_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{id}/chat-mutes/everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mute a member in every channel of the chapter until unmuted (#6334): they can't post, reply or react in any channel; DMs are untouched. Only a member ranked below you, never the President. */
+        put: operations["ChatTimeoutController_muteEverywhere_v1"];
+        post?: never;
+        /** Lift a member's every-channel mute. Under the same rank rule as muting. */
+        delete: operations["ChatTimeoutController_unmuteEverywhere_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{id}/chat-mutes/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mute a member in one channel until unmuted (#6334): they can't post, reply or react there. Only a member ranked below you, never the President, in a channel you can read. */
+        put: operations["ChatTimeoutController_mute_v1"];
+        post?: never;
+        /** Unmute a member in one channel. Under the same rank rule as muting. */
+        delete: operations["ChatTimeoutController_unmute_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5900,6 +5987,40 @@ export interface paths {
         };
         /** A desktop release file or update feed: redirects to a time-limited download link */
         get: operations["DesktopUpdateController_file_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/desktop/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest desktop installer for each kind of computer */
+        get: operations["DesktopDownloadController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/desktop/downloads/{platform}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest desktop installer for a platform: redirects to a time-limited download link */
+        get: operations["DesktopDownloadController_download_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7171,6 +7292,30 @@ export interface paths {
         put?: never;
         /** Post to the team's Dev log channel (GitHub Actions only) */
         post: operations["DevLogController_post_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/new-frapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the caller’s new Frapp preview switch
+         * @description Whether the caller is on the preview allowlist, and whether their switch is on. An account not on the allowlist reads `{ allowed: false, on: false }` and is shown no switch.
+         */
+        get: operations["NewFrappPreviewController_get_v1"];
+        /**
+         * Turn the caller’s new Frapp preview on or off
+         * @description Only an account on the preview allowlist can turn it on. Turning it off is accepted from any account: one not on the allowlist is answered `{ allowed: false, on: false }` and nothing is written, so an account taken off the allowlist can still leave the new app. Idempotent. The web app mirrors the answer into its `frapp_new` cookie.
+         */
+        put: operations["NewFrappPreviewController_set_v1"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9223,6 +9368,15 @@ export interface components {
             visibility: "self" | "chapter" | "exec" | "president";
             value: string | null;
         };
+        ChatMuteEntryDto: {
+            /**
+             * Format: uuid
+             * @description The muted channel, or null for every channel.
+             */
+            channel_id: string | null;
+            /** @description The reason the officer gave, shown to the member and to officers who can mute. */
+            reason: string | null;
+        };
         MemberProfileDto: {
             id: string;
             user_id: string;
@@ -9274,6 +9428,10 @@ export interface components {
             chat_timeout_until?: string | null;
             /** @description The reason the officer gave, under the same rule. */
             chat_timeout_reason?: string | null;
+            /** @description Whether the requesting viewer may mute or unmute this member in a channel (PUT/DELETE /v1/members/{id}/chat-mutes/{channelId}): they hold members:mute, it is not their own profile, the member is not the President, and the member ranks below them. Present only on single-member reads. */
+            viewer_can_mute?: boolean;
+            /** @description The member's mutes, each a channel id or null for every channel. Set only for the member themselves and for a viewer who can mute, and only for channels that viewer reads; empty otherwise. */
+            chat_mutes?: components["schemas"]["ChatMuteEntryDto"][];
         };
         MemberRosterEntryDto: {
             /** @description users.id — the id chat carries as sender_id */
@@ -9629,6 +9787,10 @@ export interface components {
             read_receipts: boolean;
             /** @description Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped. */
             autoplay_gifs: boolean;
+            /** @description The member has run the Windows desktop app signed in. `false` until the app says so. The web "Get the desktop app" bar offers Open in place of Download when it is set. */
+            desktop_app_windows: boolean;
+            /** @description The member has run the Mac desktop app signed in. `false` until the app says so. */
+            desktop_app_mac: boolean;
         };
         UpdateUserSettingsDto: {
             /** @description Quiet hours start (HH:mm format, e.g. 22:00). Pass null or an empty string to clear. */
@@ -9663,6 +9825,10 @@ export interface components {
             read_receipts?: boolean;
             /** @description Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is. */
             autoplay_gifs?: boolean;
+            /** @description The member uses the Windows desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is. */
+            desktop_app_windows?: boolean;
+            /** @description The member uses the Mac desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is. */
+            desktop_app_mac?: boolean;
         };
         EventAttendancePicksDto: {
             /** @description Role ids and `tier:<role tier id>` entries that must attend. */
@@ -9688,6 +9854,15 @@ export interface components {
             done: boolean;
             /** @description Set on an item added from an earlier meeting’s Tabled list (#5534): the agenda shows "Tabled from {day}". Read-only: a save keeps the stored value for the same item id and ignores this field. */
             tabled_from?: components["schemas"]["EventAgendaTabledFromDto"] | null;
+            /** @description A sub-item of the top-level item above it, one level deep (#6478). The first item of the agenda or of New business is never one. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id. */
+            indented?: boolean;
+            /** @description Marked tabled during the meeting, in place of being checked off (#6478). The meeting’s minutes list it under Tabled. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id. */
+            tabled?: boolean;
+            /**
+             * @description The part of the agenda the item is in (#6478): its own items (absent, or `agenda`) or New business, which stays open once the meeting starts. Stored with New business last. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id.
+             * @enum {string}
+             */
+            section?: "agenda" | "new_business";
         };
         EventAttachmentDto: {
             /** @description The client's id for the entry. Unique within its list. */
@@ -10066,12 +10241,14 @@ export interface components {
             /** @description Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted, it is left as stored. A stored null reads as true unless `required_role_ids` is non-empty, the older "only these roles" meaning. */
             others_invited?: boolean;
             notes?: string;
-            /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. Once the meeting has started only check-offs (`done`) change: adding, removing, moving or rewording an item is a 409 `event.agenda_locked`. */
+            /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. Once the meeting has started only check-offs (`done`) and tabling (`tabled`) change on the agenda's own items: adding, removing, moving, rewording or re-nesting one is a 409 `event.agenda_locked`. New business stays open (#6478). */
             agenda?: components["schemas"]["EventAgendaItemDto"][];
             /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
             attachments?: components["schemas"]["EventAttachmentDto"][];
             /** @description Set with `attachments` by a build that sends every Frapp link kind, so the list replaces what is stored. Without it, the stored minutes, event and message links are kept, since phone builds from before Frapp links drop the kinds they cannot read. */
             attachments_all_kinds?: boolean;
+            /** @description Set with `agenda` by a build that sends each item's outline (`indented`, `tabled`, `section`, #6478), so the sent values replace what is stored. Without it, each item keeps the stored outline of the item with its id, since phone builds from before the outline drop those fields. */
+            agenda_outline?: boolean;
             /** @description Optional check-in geofence: polygon vertices a member must stand inside to check in. At least 3 points; the closing edge is implicit. Omit for an event with no geofence. Send an empty array to clear an existing zone. */
             check_in_zone?: components["schemas"]["GeofenceCoordinateDto"][];
             /** @description Human-readable name for `check_in_zone`, shown on the mobile scanner ("Inside the Great Hall zone"). */
@@ -10276,7 +10453,7 @@ export interface components {
              * @description A `chat_messages.kind`. `imported` and `loading` are absent by design — the first is refused by the push worker before any preference is read, and the second is an internal optimistic placeholder rather than a category of message a member receives.
              * @enum {string}
              */
-            kind: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "announcement" | "signup" | "form" | "role_picker";
+            kind: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "announcement" | "signup" | "form" | "role_picker" | "find_time";
             /**
              * @description The member's chapter-wide override for this kind, or null when they have set none. Null is not a level: what a kind falls back to depends on the channel a message lands in (the channel's own default: officer-set, else `all` in the announcements channel, #general and DMs, `mentions` elsewhere), so there is no single default to report here. For the effective level of a real message, read GET /v1/channels/notification-preferences.
              * @enum {string|null}
@@ -10295,7 +10472,7 @@ export interface components {
              * @description The kind whose override was cleared. Wider than the settable set on purpose — see the DELETE route.
              * @enum {string}
              */
-            kind: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker";
+            kind: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time";
             /**
              * @description Always null: the override is gone, and what the kind now falls back to depends on the channel.
              * @enum {string|null}
@@ -10445,6 +10622,26 @@ export interface components {
             /** @description Set by a read that masks: true when the viewer blocked this replier, with `content` withheld (empty) and `kind` null; false when cleared. Absent on the Realtime echo, which carries the preview raw: a client applies its own list. */
             sender_blocked?: boolean;
         };
+        ChatVideoEmbedDto: {
+            /** @enum {string} */
+            provider: "youtube" | "instagram" | "tiktok";
+            /** @description The video’s id on the provider, of that provider’s id shape. */
+            id: string;
+        };
+        ChatLinkPreviewDto: {
+            /** @description The link the card is for. */
+            url: string;
+            /** @description The page’s title, at most 200 characters. Null only on a video card (`embed`) whose page could not be read. */
+            title: string | null;
+            /** @description The site’s own name (`og:site_name`); a client shows the host without it. */
+            site_name: string | null;
+            /** @description The page’s description, at most 300 characters. */
+            description: string | null;
+            /** @description The page’s image is held; its signed URL is `GET /v1/channels/{id}/messages/link-preview-images`. */
+            has_image: boolean;
+            /** @description The video the link is, for a YouTube, Instagram or TikTok link (#6410). A client builds the provider’s player from it, never from `url`. */
+            embed?: components["schemas"]["ChatVideoEmbedDto"] | null;
+        };
         ChatMessageDto: {
             /** Format: uuid */
             id: string;
@@ -10466,7 +10663,7 @@ export interface components {
              * @description Null on rows written before the column existed; read as 'text'.
              * @enum {string|null}
              */
-            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | null;
+            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | null;
             /** @description Inline card payload for rich kinds. Null on a masked row — a points / task / event card is authored by the acting member and interpolates their free text — and on a deleted one, whose card data the delete removed (#1575). */
             payload?: Record<string, never> | null;
             client_message_id?: string | null;
@@ -10505,6 +10702,8 @@ export interface components {
             thread_last_reply?: components["schemas"]["ChatThreadLastReplyDto"] | null;
             /** @description Set when this message is a forward (#4864): a copy of the original, built by the server. `content` is then the forwarder’s comment, and may be empty. Null on every other row, on a deleted forward, and on a masked row. A read that masks withholds the copy when the viewer blocked the original’s author (`sender_blocked: true` inside it). */
             forwarded_from?: components["schemas"]["ForwardedMessageDto"] | null;
+            /** @description The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain. */
+            link_preview?: components["schemas"]["ChatLinkPreviewDto"] | null;
             created_at: string;
             /** @description Whether the server masked this row against the caller’s block list. Present on **every** row, not only the masked ones: an absent-means-false flag cannot distinguish “this server does not mask” from “this message is fine”. Not sufficient on its own — rows arriving over the Realtime `postgres_changes` echo carry no viewer, so a client must also apply the list from `GET /v1/chat/blocks`. */
             sender_blocked: boolean;
@@ -10543,7 +10742,7 @@ export interface components {
             content: string;
             attachments?: components["schemas"]["MessageAttachmentDto"][];
             /** @enum {string} */
-            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker";
+            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time";
             gif?: components["schemas"]["MessageGifDto"];
             /** @description A rich card's data. Once checked, at most 16384 characters as JSON, or 65536 for a form. */
             payload?: Record<string, never>;
@@ -10598,7 +10797,7 @@ export interface components {
              * @description Null on rows written before the column existed; read as 'text'.
              * @enum {string|null}
              */
-            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | null;
+            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | null;
             /** @description Inline card payload for rich kinds. Null on a masked row — a points / task / event card is authored by the acting member and interpolates their free text — and on a deleted one, whose card data the delete removed (#1575). */
             payload?: Record<string, never> | null;
             client_message_id?: string | null;
@@ -10637,11 +10836,22 @@ export interface components {
             thread_last_reply?: components["schemas"]["ChatThreadLastReplyDto"] | null;
             /** @description Set when this message is a forward (#4864): a copy of the original, built by the server. `content` is then the forwarder’s comment, and may be empty. Null on every other row, on a deleted forward, and on a masked row. A read that masks withholds the copy when the viewer blocked the original’s author (`sender_blocked: true` inside it). */
             forwarded_from?: components["schemas"]["ForwardedMessageDto"] | null;
+            /** @description The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain. */
+            link_preview?: components["schemas"]["ChatLinkPreviewDto"] | null;
             created_at: string;
             /** @description Whether the server masked this row against the caller’s block list. Present on **every** row, not only the masked ones: an absent-means-false flag cannot distinguish “this server does not mask” from “this message is fine”. Not sufficient on its own — rows arriving over the Realtime `postgres_changes` echo carry no viewer, so a client must also apply the list from `GET /v1/chat/blocks`. */
             sender_blocked: boolean;
             /** @description True when a retry on the same `client_message_id` answered the forward already made, rather than making a new one. */
             deduplicated: boolean;
+        };
+        ScheduleFindTimeDto: {
+            /** @description The id of the card’s proposed time that was scheduled. */
+            option_id: string;
+            /**
+             * Format: uuid
+             * @description The event the organizer made for that time. It must be in this chapter and made by the caller.
+             */
+            event_id: string;
         };
         SetMessageFlagDto: {
             /**
@@ -10651,9 +10861,9 @@ export interface components {
             flag: "important" | "funny" | "interesting" | "question" | "hype" | "fyi";
         };
         ChatMessageActionDto: {
-            /** @description Action discriminator: `reaction:<emoji>` for an emoji reaction, `vote` for a poll vote (UPSERT), or `signup` for a sign-up sheet claim (payload `{ slot_ids: string[] }`, every slot the member holds; 400 on a card that is not a sign-up or an unknown slot, 409 when a slot is full). Anything else is a 400. */
+            /** @description Action discriminator: `reaction:<emoji>` for an emoji reaction, `vote` for a poll vote (UPSERT), `signup` for a sign-up sheet claim (payload `{ slot_ids: string[] }`, every slot the member holds; 400 on a card that is not a sign-up or an unknown slot, 409 when a slot is full), or `availability` for a member’s answers on a Find a time card (payload `{ answers: { [timeId]: "yes" | "maybe" | "no" } }`, every time they answered; UPSERT; 400 on a card that is not Find a time, is closed, or an unknown time or answer). Anything else is a 400. */
             action_type: string;
-            /** @description The vote or claim (`{ option_id }` or `{ slot_ids, note? }`), at most 4096 characters as JSON. A reaction carries none and any sent is not stored. */
+            /** @description The vote, claim or answers (`{ option_id }`, `{ slot_ids, note? }` or `{ answers }`), at most 4096 characters as JSON. A reaction carries none and any sent is not stored. */
             payload?: Record<string, never>;
         };
         ReactionDto: {
@@ -11256,6 +11466,8 @@ export interface components {
         };
         MeetingActionItemDto: {
             text: string;
+            /** @description The context the person doing it needs; the suggested task's description. A save that leaves it out keeps the stored item's. */
+            details?: string | null;
             /**
              * Format: uuid
              * @description Only when someone was named for it.
@@ -11281,6 +11493,8 @@ export interface components {
             first_start_time: string | null;
             /** @description How many meetings have tabled it, this one included. */
             times: number;
+            /** @description The agenda item marked Tabled during the meeting that this row is (#6478). The agenda’s mark keeps the row on the list: a save that leaves it out gets it back, and it comes off once the item is un-marked. Absent on a row the minute-taker or the draft added. */
+            agenda_item_id?: string | null;
         };
         MeetingDateItemDto: {
             /**
@@ -13281,13 +13495,15 @@ export interface components {
             /** @description Photos posted in a channel the whole chapter can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped. */
             chat_attachment_ids?: string[];
         };
-        ChatTimeoutStateDto: {
+        MyChatModerationDto: {
             /**
              * Format: date-time
              * @description Until when the caller can't post or react in the chapter's channels; null when they can.
              */
             until: string | null;
             reason: string | null;
+            /** @description The caller's mutes: each a channel, or null for every channel, they can't post, reply or react in until an officer unmutes them. Empty when none. */
+            mutes: components["schemas"]["ChatMuteEntryDto"][];
         };
         SetChatTimeoutDto: {
             /**
@@ -13307,6 +13523,22 @@ export interface components {
             reason: string | null;
             /** Format: uuid */
             member_id: string;
+        };
+        SetChatMuteDto: {
+            /** @description Shown to the member and to officers who can mute. Optional. */
+            reason?: string | null;
+        };
+        MemberChatMuteDto: {
+            /** Format: uuid */
+            member_id: string;
+            /**
+             * Format: uuid
+             * @description The channel, or null for every channel.
+             */
+            channel_id: string | null;
+            /** @description Whether they are muted there now. */
+            muted: boolean;
+            reason: string | null;
         };
         RushCandidateViewDto: {
             /** Format: uuid */
@@ -14283,6 +14515,22 @@ export interface components {
         };
         ResolveFrappLinksResponseDto: {
             links: components["schemas"]["FrappLinkResolvedDto"][];
+        };
+        DesktopDownloadDto: {
+            /**
+             * @description The version, like `0.2.0`
+             * @example 0.2.0
+             */
+            version: string;
+            /**
+             * @description The installer's file name. `GET /v1/desktop/downloads/{platform}` redirects to it.
+             * @example Frapp-Setup-0.2.0.exe
+             */
+            file: string;
+        };
+        DesktopDownloadsDto: {
+            windows: components["schemas"]["DesktopDownloadDto"] | null;
+            mac: components["schemas"]["DesktopDownloadDto"] | null;
         };
         CreatePollDto: {
             /** @description Poll question */
@@ -15811,6 +16059,16 @@ export interface components {
              */
             status: "posted" | "duplicate";
         };
+        NewFrappPreviewDto: {
+            /** @description Whether the caller is on the preview allowlist and so sees the "New Frapp" switch. False for every account not added by hand on staging. */
+            allowed: boolean;
+            /** @description Whether the switch is on, so the caller sees the new app. Always false when `allowed` is false. */
+            on: boolean;
+        };
+        SetNewFrappPreviewDto: {
+            /** @description Turn the new app on (true) or off (false). Only an account on the preview allowlist can turn it on. */
+            on: boolean;
+        };
         AskDiagnosticsDto: {
             /** @description Whether this chapter is the one the beta diagnostics window may be turned on for. */
             offered: boolean;
@@ -16210,6 +16468,8 @@ export interface components {
             from: string;
             quote: string;
             text: string;
+            /** @description An action item version’s context, as on an action item. */
+            details?: string | null;
             vote: components["schemas"]["MeetingVoteDto"] | null;
             /** Format: uuid */
             owner_user_id: string | null;
@@ -21055,6 +21315,41 @@ export interface operations {
             };
         };
     };
+    ChatController_listLinkPreviewImages_v1: {
+        parameters: {
+            query: {
+                /** @description Comma-separated IDs of messages in this channel whose preview images to sign, at most 50. Each id is a key of the answer; null where there is no image to show. */
+                message_ids: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string | null;
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ChatController_listMessageAttachments_v1: {
         parameters: {
             query?: never;
@@ -21240,6 +21535,40 @@ export interface operations {
             };
         };
     };
+    ChatController_scheduleFindTime_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleFindTimeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ChatController_getPinnedMessages_v1: {
         parameters: {
             query?: never;
@@ -21361,6 +21690,36 @@ export interface operations {
         };
     };
     ChatController_clearMessageFlag_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_removeLinkPreview_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -27687,7 +28046,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChatTimeoutStateDto"];
+                    "application/json": components["schemas"]["MyChatModerationDto"];
                 };
             };
             /** @description Error */
@@ -27752,6 +28111,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberChatTimeoutDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_muteEverywhere_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetChatMuteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_unmuteEverywhere_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_mute_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetChatMuteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatTimeoutController_unmute_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChatMuteDto"];
                 };
             };
             /** @description Error */
@@ -30502,6 +30991,77 @@ export interface operations {
             };
         };
     };
+    DesktopDownloadController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopDownloadsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    DesktopDownloadController_download_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: "windows" | "mac";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The download link, in `Location` */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No version has been released to everyone on this platform */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This API cannot reach the releases bucket */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     PollController_createPoll_v1: {
         parameters: {
             query?: never;
@@ -33043,6 +33603,73 @@ export interface operations {
             };
             /** @description The configured channel is gone or archived. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NewFrappPreviewController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewFrappPreviewDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NewFrappPreviewController_set_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetNewFrappPreviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewFrappPreviewDto"];
+                };
+            };
+            /** @description The caller asked to turn the preview on and is not on the preview allowlist (`new_frapp.not_allowed`). Nothing is written. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

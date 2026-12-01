@@ -165,6 +165,9 @@ channels that both use production, Developer ID plus Azure signing.
   *Corrected 2026-11-24 (#4841):* it doesn't. The return is a route on the web origin (decision 5).
 - The shell itself rarely changes, so most desktop releases are web deploys. A shell release is
   needed only for an Electron security update or a change to the bridge.
+  *Updated 2026-11-30 (#6409):* a shell release now happens on its own when the shell changes,
+  after each staging deploy and inside Deploy production, with no version to raise
+  ([`desktop-releases.md` § Automatic releases](../../../docs/ops/deployment/desktop-releases.md#automatic-releases)).
 
 **What this record does not decide.**
 

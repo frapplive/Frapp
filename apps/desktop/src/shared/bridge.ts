@@ -14,6 +14,7 @@
  */
 export const IPC = {
   setBadgeCount: "frapp-desktop:set-badge-count",
+  setUnreadMessages: "frapp-desktop:set-unread-messages",
   openExternal: "frapp-desktop:open-external",
   showWindow: "frapp-desktop:show-window",
 } as const;
@@ -24,6 +25,11 @@ export type FrappDesktopBridge = {
   readonly platform: "darwin" | "win32" | "linux";
   /** The unread count on the dock or taskbar icon; 0 clears it. */
   setBadgeCount(count: number): void;
+  /**
+   * Whether a channel has new messages that address nobody: the icon's
+   * quieter mark, drawn only while the count is 0.
+   */
+  setUnreadMessages(unread: boolean): void;
   /**
    * Open the Supabase sign-in page in the member's default browser (OAuth,
    * #4841). Resolves to whether the browser was opened: the shell refuses any
@@ -44,6 +50,11 @@ const MAX_BADGE = 99_999;
 export function parseBadgeCount(value: unknown): number | null {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) return null;
   return Math.min(value, MAX_BADGE);
+}
+
+/** The unread-messages flag the main process will apply, or `null` to ignore the call. */
+export function parseUnreadMessages(value: unknown): boolean | null {
+  return typeof value === "boolean" ? value : null;
 }
 
 /**

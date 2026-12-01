@@ -2,6 +2,12 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { ChatService } from '../../application/services/chat.service';
 import { ChatAttachmentService } from '../../application/services/chat-attachment.service';
+import { ChatLinkPreviewService } from '../../application/services/chat-link-preview.service';
+import { LinkPreviewSweepService } from '../../application/workers/link-preview-sweep.service';
+import { SupabaseChatLinkPreviewRepository } from '../../infrastructure/supabase/repositories/supabase-chat-link-preview.repository';
+import { HttpsLinkTitleFetcher } from '../../infrastructure/link-title/https-link-title.fetcher';
+import { CHAT_LINK_PREVIEW_REPOSITORY } from '#domain/repositories/chat-link-preview.repository.interface';
+import { LINK_PREVIEW_FETCHER } from '#domain/adapters/link-preview.interface';
 import { ChatNotificationPreferenceService } from '../../application/services/chat-notification-preference.service';
 import { ChannelAccessListService } from '../../application/services/channel-access-list.service';
 import { ChatCategoryService } from '../../application/services/chat-category.service';
@@ -21,6 +27,9 @@ import { CHAT_THREAD_REPOSITORY } from '#domain/repositories/chat-thread.reposit
 import { ChatController } from '../../interface/controllers/chat.controller';
 import { ChatFormController } from '../../interface/controllers/chat-form.controller';
 import { ChatFormService } from '../../application/services/chat-form.service';
+import { ChatFindTimeService } from '../../application/services/chat-find-time.service';
+import { SupabaseEventRepository } from '../../infrastructure/supabase/repositories/supabase-event.repository';
+import { EVENT_REPOSITORY } from '#domain/repositories/event.repository.interface';
 import { SupabaseChatFormResponseRepository } from '../../infrastructure/supabase/repositories/supabase-chat-form-response.repository';
 import { CHAT_FORM_RESPONSE_REPOSITORY } from '#domain/repositories/chat-form-response.repository.interface';
 import { GifController } from '../../interface/controllers/gif.controller';
@@ -160,6 +169,20 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     // ordering; `ChatService.sendMessage` calls into the first.
     ChatAttachmentService,
     ChatNotificationPreferenceService,
+    // Link preview cards (#4806): the sender's remove and the image URLs,
+    // and the sweep that reads each posted page through the guarded fetcher
+    // the link title read uses. The fetcher is built by a factory, since a
+    // spec passes its own DNS and request in place of the network.
+    ChatLinkPreviewService,
+    LinkPreviewSweepService,
+    {
+      provide: CHAT_LINK_PREVIEW_REPOSITORY,
+      useClass: SupabaseChatLinkPreviewRepository,
+    },
+    {
+      provide: LINK_PREVIEW_FETCHER,
+      useFactory: () => new HttpsLinkTitleFetcher(),
+    },
     // Step 2 (#1380): channel categories, and reactions/actions on a message.
     // Neither is on the send path; both are called only by `ChatController`.
     ChatCategoryService,
@@ -171,6 +194,11 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     ChatReactionService,
     // Form cards' private answers (#3926 step 3).
     ChatFormService,
+    // Find a time (#6335): linking the event its organizer made to the card.
+    // The event repository is provided here for that one read, as the
+    // attendance and link modules provide it for theirs.
+    ChatFindTimeService,
+    { provide: EVENT_REPOSITORY, useClass: SupabaseEventRepository },
     {
       provide: CHAT_FORM_RESPONSE_REPOSITORY,
       useClass: SupabaseChatFormResponseRepository,

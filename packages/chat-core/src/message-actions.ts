@@ -47,6 +47,8 @@ export const CARD_KINDS: ReadonlySet<string> = new Set([
   "ask_answer",
   // A role picker (#4958): the roles it lists live in `payload`.
   "role_picker",
+  // Find a time (#6335): the proposed times live in `payload`.
+  "find_time",
 ]);
 
 /**
@@ -109,6 +111,19 @@ export function canEditMessage(
     // refuses the edit too.
     !message.gif
   );
+}
+
+/**
+ * Remove preview (#4806): your own message only, as Edit, and only while it
+ * shows a card. The card goes for everyone; the link stays plain. Status is
+ * left to `canActOnMessage`, as Edit's is.
+ */
+export function canRemoveLinkPreview(
+  message: Pick<ChatMessage, "sender_id"> &
+    Partial<Pick<ChatMessage, "link_preview">>,
+  viewerId: string | null,
+): boolean {
+  return isOwnMessage(message, viewerId) && !!message.link_preview;
 }
 
 /**
@@ -243,6 +258,8 @@ export interface MessageActions {
   canBlock: boolean;
   /** Forward to another channel or DM (#4864): `canForwardMessage`. */
   canForward: boolean;
+  /** The sender's Remove preview (#4806): `canRemoveLinkPreview`. */
+  canRemovePreview: boolean;
 }
 
 const NO_ACTIONS: MessageActions = {
@@ -253,6 +270,7 @@ const NO_ACTIONS: MessageActions = {
   canDelete: false,
   canReport: false,
   canBlock: false,
+  canRemovePreview: false,
 };
 
 /** What the open channel and the viewer's permissions allow, beyond the row. */
@@ -403,12 +421,16 @@ export function messageActionsFor(
     canReport: canReportMessage(message, viewerId),
     canBlock: canBlockSender(message, viewerId, context.isMember),
     canForward: canForwardMessage(message),
+    canRemovePreview: canRemoveLinkPreview(message, viewerId),
   };
 }
 
 /** What `canForwardMessage` reads beyond the row's status and kind. */
 type ForwardableFields = Partial<
-  Pick<ChatMessage, "content" | "gif" | "attachment_count" | "forwarded_from">
+  Pick<
+    ChatMessage,
+    "content" | "gif" | "attachment_count" | "forwarded_from" | "link_preview"
+  >
 >;
 
 /**
@@ -529,7 +551,7 @@ export function messageCanStartThread(message: {
  * read-only channel refuses timeline posts but takes thread replies from any
  * member who can read it (`spec/behavior/chat/README.md` § Message threads),
  * so its `can_post: false` doesn't close the thread. The server still decides
- * (an alumnus in a read-only channel is refused there).
+ * (an archived channel and the audit log refuse a thread reply).
  */
 export function channelAllowsThreadReplies(channel: {
   can_post?: boolean | null;

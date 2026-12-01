@@ -1,7 +1,7 @@
 {
   "name": "desktop",
   "productName": "Frapp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "The Frapp desktop app: an Electron shell around the hosted web app (ADR-29).",
   "author": "Frapp",
@@ -27,7 +27,7 @@
     "@repo/eslint-config": "*",
     "@repo/theme": "*",
     "@repo/typescript-config": "*",
-    "electron": "45.4.1",
+    "electron": "45.5.0",
     "electron-updater": "6.8.11",
     "esbuild": "0.28.2",
     "typescript": "npm:@typescript/typescript6@6.0.2",

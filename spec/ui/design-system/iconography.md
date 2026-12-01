@@ -7,8 +7,8 @@
 ## 1. Canonical Style — Signet Duotone
 
 All Signet-reskinned surfaces draw icons with the duotone recipe locked in the
-[design-system reference](reference/signet-design-system.dc.html) and rendered
-throughout the [Canvas screens](reference/canvas-screens.dc.html). On web the
+design-system reference (retired board, deleted 2026-12-01 by #6441) and rendered
+throughout the Canvas screens (retired board, deleted 2026-12-01 by #6441). On web the
 recipe is one module — [`apps/web/components/ui/duotone.tsx`](../../../apps/web/components/ui/duotone.tsx)
 — which every stroke-recipe glyph composes, so a surface cannot drift off it
 while looking like it complies. On mobile it is
@@ -19,19 +19,19 @@ keep `tab-glyphs.tsx`'s own recipe, which shares its stroke width and neutral
 fill and differs only in its 18% active fill. The navigation glyphs, and the in-screen
 glyphs that sit beside them, draw the two-tone nav set instead (§1.1):
 
-| Layer   | Spec                                                                                                 |
-| ------- | ---------------------------------------------------------------------------------------------------- |
-| Stroke  | 1.6px on a 24px grid, rounded caps and joins                                                         |
-| Fill    | The icon's primary silhouette carries a low-opacity fill of the same hue as the stroke               |
+| Layer | Spec |
+|-------|------|
+| Stroke | 1.6px on a 24px grid, rounded caps and joins |
+| Fill | The icon's primary silhouette carries a low-opacity fill of the same hue as the stroke |
 | Details | Secondary strokes (clock hands, checkmarks, calendar rules, bell clappers) stay stroke-only, no fill |
 
 Color per state (roles defined in [foundations](foundations.md)):
 
-| State              | Stroke                       | Fill                                   |
-| ------------------ | ---------------------------- | -------------------------------------- |
-| Neutral / inactive | Muted text role              | White at 6% opacity                    |
-| Active / emphasis  | Accent text (step 11)        | Stroke hue at 16–18% opacity           |
-| Status             | Semantic role color (see §3) | Stroke hue at low opacity, same recipe |
+| State | Stroke | Fill |
+|-------|--------|------|
+| Neutral / inactive | Muted text role | White at 6% opacity |
+| Active / emphasis | Accent text (step 11) | Stroke hue at 16–18% opacity |
+| Status | Semantic role color (see §3) | Stroke hue at low opacity, same recipe |
 
 ### 1.1 Nav glyphs (two-tone, shared by web and mobile)
 
@@ -46,10 +46,10 @@ rendered by `apps/web/components/layout/nav-glyphs.tsx` and
 the stroke recipe's 6% white fill vanished on the charcoal surfaces, so the nav
 read as plain outlines, and its hand-built gear looked off.
 
-| Layer                         | Spec                                                |
-| ----------------------------- | --------------------------------------------------- |
-| Silhouette (`back`)           | The glyph's own hue at 20% at rest, 30% when active |
-| Outline and details (`front`) | The glyph's own hue at full strength                |
+| Layer | Spec |
+|-------|------|
+| Silhouette (`back`) | The glyph's own hue at 20% at rest, 30% when active |
+| Outline and details (`front`) | The glyph's own hue at full strength |
 
 The hue follows the same state table as above (muted at rest, accent text when
 active). Rule 1 below holds: selection recolors and lifts the silhouette, and
@@ -104,10 +104,10 @@ Rules:
 
 Use only these icon sizes in product UI:
 
-| Size | Context                                                 |
-| ---- | ------------------------------------------------------- |
-| 16px | Dense table controls, inline metadata rows              |
-| 20px | Default action/icon buttons, list-row leading icons     |
+| Size | Context |
+|------|---------|
+| 16px | Dense table controls, inline metadata rows |
+| 20px | Default action/icon buttons, list-row leading icons |
 | 24px | Mobile tab bar glyphs, high-emphasis hero/feature spots |
 
 - Badge/status companion icons: 14–16px max.
@@ -180,7 +180,7 @@ duotone. Interim rules:
   [#3491](https://github.com/pdcarlson/Frapp/issues/3491).
 - Surfaces built or rebuilt under the Signet reskin use the duotone recipe
   (§1); legacy surfaces keep their pack until reskinned.
-- Note the interim outline/fill pairs below are a _deliberate_ violation of §1
+- Note the interim outline/fill pairs below are a *deliberate* violation of §1
   rule 1, which forbids swapping to a filled variant. They are tolerated only
   while a surface still rides an off-the-shelf pack; a reskinned surface
   recolors one glyph instead.
@@ -200,13 +200,13 @@ The tab bar is reskinned. Its four glyphs live in
 component per tab and it recolors between states per §1 rule 1; there is no
 second, filled variant to swap to.
 
-| Semantic intent                             | Glyph (nav set key, Phosphor name) | Notes                                                                                                                                                                                                                                                                                                                                                                                         |
-| ------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Chat tab (home)                             | `chat`, `chat-circle-dots`         |                                                                                                                                                                                                                                                                                                                                                                                               |
-| Activity tab                                | `activity`, `tray`                 | Tab 2 since #4610 (2026-11-12); the glyph web's Activity row draws.                                                                                                                                                                                                                                                                                                                           |
-| Messages tab                                | `direct`, `paper-plane-tilt`       | Tab 3 since #5310, where the Calendar tab (`events`, `calendar-dots`; named Events until #4610) was.                                                                                                                                                                                                                                                                                          |
-| You tab                                     | —                                  | The member's own avatar, not a glyph (#3839, `components/you-tab-avatar.tsx`): their photo, else their initials in their member tint, never the accent; active, a 1.5pt accent ring with a gap ([`navigation.md` § Tab bar](../mobile/navigation.md#tab-bar--4-tabs-locked)). The More tab drew `more` (`squares-four`, a 2×2 grid) until then; nothing else drew it, so it left the nav set. |
-| Task card (and the task board, until #5948) | `tasks`, `seal-check`              | A tab until #4610, then a pushed screen until it folded into Activity (#5948); the glyph stays on the task card, Up next and the + panel.                                                                                                                                                                                                                                                     |
+| Semantic intent | Glyph (nav set key, Phosphor name) | Notes |
+|---|---|---|
+| Chat tab (home) | `chat`, `chat-circle-dots` | |
+| Activity tab | `activity`, `tray` | Tab 2 since #4610 (2026-11-12); the glyph web's Activity row draws. |
+| Messages tab | `direct`, `paper-plane-tilt` | Tab 3 since #5310, where the Calendar tab (`events`, `calendar-dots`; named Events until #4610) was. |
+| You tab | — | The member's own avatar, not a glyph (#3839, `components/you-tab-avatar.tsx`): their photo, else their initials in their member tint, never the accent; active, a 1.5pt accent ring with a gap ([`navigation.md` § Tab bar](../mobile/navigation.md#tab-bar--4-tabs-locked)). The More tab drew `more` (`squares-four`, a 2×2 grid) until then; nothing else drew it, so it left the nav set. |
+| Task card (and the task board, until #5948) | `tasks`, `seal-check` | A tab until #4610, then a pushed screen until it folded into Activity (#5948); the glyph stays on the task card, Up next and the + panel. |
 
 Retired with the 4-tab collapse: the Home, Points, and Profile tabs. Home and
 Points no longer exist as screens; Profile moved into the More hub, which became the You tab (#3839).
@@ -245,18 +245,18 @@ hue, the tile's fill the tint an initials avatar takes
 ([foundations.md](foundations.md) §6, A place's hue, 2026-11-12). Every row was `text.muted` from 2026-11-05 until
 then, and the Member rows took the chapter accent before that.
 
-| Semantic intent                                    | Glyph (nav set key, Phosphor name)             | Web counterpart    |
-| -------------------------------------------------- | ---------------------------------------------- | ------------------ |
-| Study hours                                        | `study`, `graduation-cap`                      | `StudyGlyph`       |
-| Service hours                                      | `service`, `hand-heart`                        | `ServiceGlyph`     |
-| Recruitment (#5924; two-tone since #5931)          | `recruitment`, `funnel`                        | `RecruitmentGlyph` |
-| Dues                                               | `billing`, `credit-card`                       | `BillingGlyph`     |
-| Documents                                          | `documents`, `file-text`                       | `DocumentsGlyph`   |
-| Directory                                          | `directory`, `users-three`                     | `DirectoryGlyph`   |
-| Settings                                           | `settings`, `gear-six`                         | `SettingsGlyph`    |
-| Create a chapter (Switch chapter until 2026-11-19) | `chapter`, `bank` (the columned chapter house) | none               |
-| Invite members (Admin)                             | `invite`, `user-plus` (`InviteGlyph`)          | `InviteGlyph`      |
-| Host check-in (Admin)                              | `hostCheckIn`, `qr-code`                       | none               |
+| Semantic intent | Glyph (nav set key, Phosphor name) | Web counterpart |
+|---|---|---|
+| Study hours | `study`, `graduation-cap` | `StudyGlyph` |
+| Service hours | `service`, `hand-heart` | `ServiceGlyph` |
+| Recruitment (#5924; two-tone since #5931) | `recruitment`, `funnel` | `RecruitmentGlyph` |
+| Dues | `billing`, `credit-card` | `BillingGlyph` |
+| Documents | `documents`, `file-text` | `DocumentsGlyph` |
+| Directory | `directory`, `users-three` | `DirectoryGlyph` |
+| Settings | `settings`, `gear-six` | `SettingsGlyph` |
+| Create a chapter (Switch chapter until 2026-11-19) | `chapter`, `bank` (the columned chapter house) | none |
+| Invite members (Admin) | `invite`, `user-plus` (`InviteGlyph`) | `InviteGlyph` |
+| Host check-in (Admin) | `hostCheckIn`, `qr-code` | none |
 
 The same file's `NotificationsGlyph` (bell, clapper stroke-only, still in the
 §1 stroke recipe; s09 and web `NotificationsGlyph`) is drawn by Chat home's inbox bell
@@ -275,34 +275,40 @@ neutral, with the eyebrow's muted label, on every card and on both surfaces
 ([foundations.md](foundations.md) §6; they took the accent until 2026-11-05,
 except the audit card's).
 
-| Semantic intent                                                                                                                                                                                                                                                                             | Glyph                                                                                                        | Lives in                          |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------- |
-| Event card                                                                                                                                                                                                                                                                                  | `EventsGlyph` (the Calendar row's on Activity)                                                               | `components/tab-glyphs.tsx`       |
-| Task card                                                                                                                                                                                                                                                                                   | `TasksGlyph` (the task board's; a tab until #4610)                                                           | `components/tab-glyphs.tsx`       |
-| Points card                                                                                                                                                                                                                                                                                 | `PointsGlyph` (the nav set's trophy, §1.1)                                                                   | `components/chat/card-glyphs.tsx` |
-| Hours card                                                                                                                                                                                                                                                                                  | `ServiceHoursGlyph` (the nav set's hand-heart, the You tab's row shape)                                      | `components/chat/card-glyphs.tsx` |
-| Recruitment candidate card                                                                                                                                                                                                                                                                  | `RushGlyph` (funnel, inner line stroke-only; the module catalog's `funnel`)                                  | `components/chat/card-glyphs.tsx` |
-| Announcement card                                                                                                                                                                                                                                                                           | `AnnouncementGlyph` (megaphone, sound arc stroke-only)                                                       | `components/chat/card-glyphs.tsx` |
-| `#chapter-audit` audit line, at 14 in `--muted` in the avatar gutter (a card's eyebrow until 2026-11-06); also the audit channel's row on chat home, in the sigil's slot (#4134). The channel was removed on 2026-11-21, so nothing draws it now; the glyph stays until its removal (#5808) | `AuditGlyph` (shield, record lines stroke-only)                                                              | `components/chat/card-glyphs.tsx` |
-| A private or role-gated channel's row on chat home, in the `#` sigil's slot, size (18) and colours, and its channel start's tile (32, accent), as web draws both (#4134; the rule is `channelMarkFor` in `@repo/hooks/channel-start`)                                                       | `LockGlyph` (body filled, shackle stroke-only; web's `LockGlyph`)                                            | `components/chat/card-glyphs.tsx` |
-| A muted channel's row on chat home, straight after the name, at 14 in `text.muted`, as web's rail draws it (#4738; a crossed-out bell until then, which drew the inbox's silhouette)                                                                                                        | `MuteGlyph` (web's speaker, box filled, split and × stroke-only; `active` draws the × in place of the waves) | `components/chat/card-glyphs.tsx` |
+| Semantic intent | Glyph | Lives in |
+|---|---|---|
+| Event card | `EventsGlyph` (the Calendar row's on Activity) | `components/tab-glyphs.tsx` |
+| Task card | `TasksGlyph` (the task board's; a tab until #4610) | `components/tab-glyphs.tsx` |
+| Points card | `PointsGlyph` (the nav set's trophy, §1.1) | `components/chat/card-glyphs.tsx` |
+| Hours card | `ServiceHoursGlyph` (the nav set's hand-heart, the You tab's row shape) | `components/chat/card-glyphs.tsx` |
+| Recruitment candidate card | `RushGlyph` (funnel, inner line stroke-only; the module catalog's `funnel`) | `components/chat/card-glyphs.tsx` |
+| Announcement card | `AnnouncementGlyph` (megaphone, sound arc stroke-only) | `components/chat/card-glyphs.tsx` |
+| Find a time card, and its row in the composer's + sheet (#6335) | `FindTimeGlyph` (the nav set's `schedule` clock, as web's) | `components/chat/card-glyphs.tsx` |
+| `#chapter-audit` audit line, at 14 in `--muted` in the avatar gutter (a card's eyebrow until 2026-11-06); also the audit channel's row on chat home, in the sigil's slot (#4134). The channel was removed on 2026-11-21, so nothing draws it now; the glyph stays until its removal (#5808) | `AuditGlyph` (shield, record lines stroke-only) | `components/chat/card-glyphs.tsx` |
+| A private or role-gated channel's row on chat home, in the `#` sigil's slot, size (18) and colours, and its channel start's tile (32, accent), as web draws both (#4134; the rule is `channelMarkFor` in `@repo/hooks/channel-start`) | `LockGlyph` (body filled, shackle stroke-only; web's `LockGlyph`) | `components/chat/card-glyphs.tsx` |
+| A muted channel's row on chat home, straight after the name, at 14 in `text.muted`, as web's rail draws it (#4738; a crossed-out bell until then, which drew the inbox's silhouette) | `MuteGlyph` (web's speaker, box filled, split and × stroke-only; `active` draws the × in place of the waves) | `components/chat/card-glyphs.tsx` |
 
 The poll card has no glyph: its eyebrow is muted text on both surfaces.
 
 ### 6.1.4 Mobile image viewer controls (stroke recipe, shipped)
 
-The chat image viewer's controls (`apps/mobile/components/chat/image-viewer.tsx`)
-are icons with no words, drawn at 24px in white at 80% on the viewer's black
-backdrop, never the accent (2026-11-05). They are control furniture, so they
+The phone's photo viewer controls (the photo pager, `apps/mobile/components/photo-pager.tsx`,
+which chat's image viewer, albums and tasks open in) are icons with no words,
+drawn at 24px in white at 80% on its black ground, never the accent
+(2026-11-05). They are control furniture, so they
 draw the §1 recipe's detail strokes only, with no silhouette fill. Web's
-viewer draws the same intents in Lucide (`Download`, `X`, `ChevronLeft`,
-`ChevronRight`), as §6.2.2's furniture rule says.
+chat viewer draws close and download in Lucide (`X`, `Download`), and steps
+with `ChevronLeft` and `ChevronRight`, as §6.2.2's furniture rule says.
 
-| Semantic intent       | Glyph                      | Lives in                                 |
-| --------------------- | -------------------------- | ---------------------------------------- |
-| Close the viewer      | `CloseGlyph` (an ×), at 24 | `components/control-glyphs.tsx` (§6.1.5) |
-| Share the image       | `ShareGlyph`, at 24        | `components/control-glyphs.tsx` (§6.1.5) |
-| Previous / next image | `ChevronGlyph`             | `components/chat/viewer-glyphs.tsx`      |
+| Semantic intent | Glyph | Lives in |
+|---|---|---|
+| Close the viewer | `CloseGlyph` (an ×), at 24 | `components/control-glyphs.tsx` (§6.1.5) |
+| Share the image (chat's, beside the close) | `ShareGlyph`, at 24 | `components/control-glyphs.tsx` (§6.1.5) |
+| A step left or right, or a row's way in, at 24 (not the pager's) | `ChevronGlyph` (the recipe's detail stroke) | `components/chat/viewer-glyphs.tsx`, drawn by the events calendar's month steps, the channel actions menu and the status sheet's rows |
+
+The pager steps by a sideways swipe, so it draws no chevrons; chat's viewer
+drew `ChevronGlyph` as its previous and next image at the bottom until it
+moved onto the pager (Changed in #6418 by gampheadband, 2026-11-30).
 
 ### 6.1.5 Mobile control glyphs (stroke recipe, shipped)
 
@@ -315,19 +321,19 @@ size) unless a caller passes another size. Color comes from the surface: the
 banner's semantic hue on the network banner, `text.muted` on a row or chip,
 the chapter accent in a back-row slot (2026-11-05).
 
-| Semantic intent                                   | Glyph                                                                                                                                                                                   | Drawn by                                                                                                                                                                                                                                                                                                                | Web counterpart                                                                                                                           |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Dismiss, close, remove                            | `CloseGlyph` (an ×)                                                                                                                                                                     | the network banner, the thread's error banner, the composer's reply strip (16px) and photo thumbnails (12px on a dark disc), the image viewer (24px), the service-hours proof row, Chat home's setup-checklist hide (16px), the glass close on member check-in (s18) and host QR (s22) (18px, `glass-close-button.tsx`) | Lucide `X`                                                                                                                                |
-| Try again                                         | `RetryGlyph` (a circling arrow)                                                                                                                                                         | a chat photo that didn't upload, in the composer tray (22px, destructive ink)                                                                                                                                                                                                                                           | Lucide `RotateCw`                                                                                                                         |
-| Edit                                              | `PencilGlyph`                                                                                                                                                                           | Messages' new-message button, Event details' Edit, and the minutes ⋯ menu's Edit minutes (#4412) (Profile's back row until #3711)                                                                                                                                                                                       | Lucide `Pencil`                                                                                                                           |
-| Edit details (a record's facts, not its words)    | `SlidersGlyph` (two sliders)                                                                                                                                                            | the minutes ⋯ menu's Edit details: type, visibility, linked event (#4412)                                                                                                                                                                                                                                               | Lucide `SlidersHorizontal`                                                                                                                |
-| Mark all read                                     | `CheckAllGlyph` (two checks)                                                                                                                                                            | the Notifications screen header                                                                                                                                                                                                                                                                                         | None: the drawer words it, "Mark all read", since 2026-11-09 (#3929); it drew Lucide `CheckCheck` before                                  |
-| Share                                             | `ShareGlyph`: iOS's box with an arrow out of it, Android's three joined nodes, each platform's own mark (moved here from the image viewer's own file, 2026-11-06)                       | the image viewer (24px), chapter setup's `Share invite` gold button and Invite members' secondary one (`text.foreground`, 2026-11-09, #3828), in the button's ink                                                                                                                                                       | Lucide `Share`                                                                                                                            |
-| Invite link                                       | `LinkGlyph` (two joined links)                                                                                                                                                          | chapter setup's invite step: its link card, in `gold.askText` on the ask tile, and each shared row (16px); Invite members (`(app)/invite.tsx`) draws the same card in the chapter accent on its subtle tile                                                                                                             | Lucide `Link`                                                                                                                             |
-| Opens something (a row's end mark, not a control) | `ForwardGlyph` (a right chevron, `BackGlyph` mirrored at the same stroke), at 16 in `text.mutedForeground`, the tone of web's row `ChevronRight` (`text.muted` until 2026-11-13, #4138) | every `ListRow` that opens a screen or a sheet, the Activity rows, Up next, the event and channel forms' option rows (which drew `DisclosureGlyph` at the lighter stroke), and at 20 the sign-in `ChoiceRow` and the study zone picker (2026-11-12, #3628; each of the others was a typed `›`)                          | Lucide `ChevronRight`                                                                                                                     |
-| Back                                              | `BackGlyph` (a left chevron, stroke 2.2, heavier than the recipe), in the chapter accent or the house gold                                                                              | the chat thread header at 20 (2026-11-06; it was a typed `‹`), every back-row capsule at 18                                                                                                                                                                                                                             | Lucide `ChevronLeft`                                                                                                                      |
-| Show as grid / Show as list                       | `GridGlyph` (four squares), `ListGlyph` (three lines with dots), the layout a tap switches to, in the chapter accent                                                                    | the List / Grid round on Tasks (2026-11-17; the Directory's came out in #5568, Documents' in #5569)                                                                                                                                                                                                                     | None: web has no List / Grid control since #5577 (Tasks picks its layout in the Filter menu, Recruitment's board and list are view words) |
-| Important (a status mark, not a control)          | `AlertGlyph` (a circled !)                                                                                                                                                              | an Important message's flag caption in chat, at 14 in `destructiveText` ([components.md § A flagged row](components.md#a-flagged-row))                                                                                                                                                                                  | Lucide `CircleAlert`                                                                                                                      |
+| Semantic intent | Glyph | Drawn by | Web counterpart |
+|---|---|---|---|
+| Dismiss, close, remove | `CloseGlyph` (an ×) | the network banner, the thread's error banner, the composer's reply strip (16px) and photo thumbnails (12px on a dark disc), the photo pager albums, tasks and chat open in (24px), the service-hours proof row, Chat home's setup-checklist hide (16px), the glass close on member check-in (s18) and host QR (s22) (18px, `glass-close-button.tsx`) | Lucide `X` |
+| Try again | `RetryGlyph` (a circling arrow) | a chat photo that didn't upload, in the composer tray (22px, destructive ink) | Lucide `RotateCw` |
+| Edit | `PencilGlyph` | Messages' new-message button, Event details' Edit, and the minutes ⋯ menu's Edit minutes (#4412) (Profile's back row until #3711) | Lucide `Pencil` |
+| Edit details (a record's facts, not its words) | `SlidersGlyph` (two sliders) | the minutes ⋯ menu's Edit details: type, visibility, linked event (#4412) | Lucide `SlidersHorizontal` |
+| Mark all read | `CheckAllGlyph` (two checks) | the Notifications screen header | None: the drawer words it, "Mark all read", since 2026-11-09 (#3929); it drew Lucide `CheckCheck` before |
+| Share | `ShareGlyph`: iOS's box with an arrow out of it, Android's three joined nodes, each platform's own mark (moved here from the image viewer's own file, 2026-11-06) | the image viewer (24px), chapter setup's `Share invite` gold button and Invite members' secondary one (`text.foreground`, 2026-11-09, #3828), in the button's ink | Lucide `Share` |
+| Invite link | `LinkGlyph` (two joined links) | chapter setup's invite step: its link card, in `gold.askText` on the ask tile, and each shared row (16px); Invite members (`(app)/invite.tsx`) draws the same card in the chapter accent on its subtle tile | Lucide `Link` |
+| Opens something (a row's end mark, not a control) | `ForwardGlyph` (a right chevron, `BackGlyph` mirrored at the same stroke), at 16 in `text.mutedForeground`, the tone of web's row `ChevronRight` (`text.muted` until 2026-11-13, #4138) | every `ListRow` that opens a screen or a sheet, the Activity rows, Up next, the event and channel forms' option rows (which drew `DisclosureGlyph` at the lighter stroke), and at 20 the sign-in `ChoiceRow` and the study zone picker (2026-11-12, #3628; each of the others was a typed `›`) | Lucide `ChevronRight` |
+| Back | `BackGlyph` (a left chevron, stroke 2.2, heavier than the recipe), in the chapter accent or the house gold | the chat thread header at 20 (2026-11-06; it was a typed `‹`), every back-row capsule at 18 | Lucide `ChevronLeft` |
+| Show as grid / Show as list | `GridGlyph` (four squares), `ListGlyph` (three lines with dots), the layout a tap switches to, in the chapter accent | the List / Grid round on Tasks (2026-11-17; the Directory's came out in #5568, Documents' in #5569) | None: web has no List / Grid control since #5577 (Tasks picks its layout in the Filter menu, Recruitment's board and list are view words) |
+| Important (a status mark, not a control) | `AlertGlyph` (a circled !) | an Important message's flag caption in chat, at 14 in `destructiveText` ([components.md § A flagged row](components.md#a-flagged-row)) | Lucide `CircleAlert` |
 
 ### 6.2 Web Dashboard shell (Signet duotone)
 
@@ -343,30 +349,30 @@ bar moved out of `dashboard-shell.tsx` in #2141).
 This table is the intent → glyph map; it MUST change in the same PR as
 `nav-glyphs.tsx`.
 
-| Semantic intent                                                            | Glyph                 | Shape (nav set key, Phosphor name)                                                                                                                                                                                                                                                                    |
-| -------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Chat                                                                       | `ChatGlyph`           | `chat`, `chat-circle-dots`                                                                                                                                                                                                                                                                            |
-| Direct messages ([#3774](https://github.com/pdcarlson/Frapp/issues/3774))  | `DirectMessagesGlyph` | `direct`, `paper-plane-tilt`: Instagram's sign for messages, so the row under Chat reads apart from Chat's bubble. Mobile's Messages tab draws the same plane (#5310), as its Messages door did from #4610 step 3 (2026-11-12); the door was a speech bubble before, which read as a second Chat tab. |
-| Activity (what needs you, what you made)                                   | `ActivityGlyph`       | `activity`, `tray`                                                                                                                                                                                                                                                                                    |
-| Events                                                                     | `EventsGlyph`         | `events`, `calendar-dots`                                                                                                                                                                                                                                                                             |
-| Tasks                                                                      | `TasksGlyph`          | `tasks`, `seal-check`                                                                                                                                                                                                                                                                                 |
-| Points                                                                     | `PointsGlyph`         | `points`, `trophy`                                                                                                                                                                                                                                                                                    |
-| Study hours                                                                | `StudyGlyph`          | `study`, `graduation-cap`                                                                                                                                                                                                                                                                             |
-| Service hours                                                              | `ServiceGlyph`        | `service`, `hand-heart`                                                                                                                                                                                                                                                                               |
-| Recruitment (#5924; two-tone since #5931)                                  | `RecruitmentGlyph`    | `recruitment`, `funnel`                                                                                                                                                                                                                                                                               |
-| Polls (no nav row since #3871; kept for the chat composer's + menu, #3865) | `PollsGlyph`          | `polls`, `chart-bar`                                                                                                                                                                                                                                                                                  |
-| Meetings (minutes)                                                         | `MeetingsGlyph`       | `meetings`, `notebook`                                                                                                                                                                                                                                                                                |
-| Documents                                                                  | `DocumentsGlyph`      | `documents`, `file-text`                                                                                                                                                                                                                                                                              |
-| Backwork                                                                   | `BackworkGlyph`       | `backwork`, `books`                                                                                                                                                                                                                                                                                   |
-| Directory                                                                  | `DirectoryGlyph`      | `directory`, `users-three`                                                                                                                                                                                                                                                                            |
-| Photos ([#6263](https://github.com/pdcarlson/Frapp/issues/6263))           | `PhotosGlyph`         | `photos`, `images`; also an album with no photo to show on the Photos grid                                                                                                                                                                                                                            |
-| Billing                                                                    | `BillingGlyph`        | `billing`, `credit-card`                                                                                                                                                                                                                                                                              |
-| Settings                                                                   | `SettingsGlyph`       | `settings`, `gear-six`                                                                                                                                                                                                                                                                                |
-| Roles (in-screen)                                                          | `RolesGlyph`          | `roles`, `shield-check`                                                                                                                                                                                                                                                                               |
-| Reports (in-screen)                                                        | `ReportsGlyph`        | `reports`, `chart-line-up`                                                                                                                                                                                                                                                                            |
-| Search (top bar)                                                           | `SearchGlyph`         | §1 stroke recipe                                                                                                                                                                                                                                                                                      |
-| Notifications (top bar)                                                    | `NotificationsGlyph`  | §1 stroke recipe                                                                                                                                                                                                                                                                                      |
-| Mobile nav trigger (top bar)                                               | `MenuGlyph`           | §1 stroke recipe                                                                                                                                                                                                                                                                                      |
+| Semantic intent | Glyph | Shape (nav set key, Phosphor name) |
+|---|---|---|
+| Chat | `ChatGlyph` | `chat`, `chat-circle-dots` |
+| Direct messages ([#3774](https://github.com/pdcarlson/Frapp/issues/3774)) | `DirectMessagesGlyph` | `direct`, `paper-plane-tilt`: Instagram's sign for messages, so the row under Chat reads apart from Chat's bubble. Mobile's Messages tab draws the same plane (#5310), as its Messages door did from #4610 step 3 (2026-11-12); the door was a speech bubble before, which read as a second Chat tab. |
+| Activity (what needs you, what you made) | `ActivityGlyph` | `activity`, `tray` |
+| Events | `EventsGlyph` | `events`, `calendar-dots` |
+| Tasks | `TasksGlyph` | `tasks`, `seal-check` |
+| Points | `PointsGlyph` | `points`, `trophy` |
+| Study hours | `StudyGlyph` | `study`, `graduation-cap` |
+| Service hours | `ServiceGlyph` | `service`, `hand-heart` |
+| Recruitment (#5924; two-tone since #5931) | `RecruitmentGlyph` | `recruitment`, `funnel` |
+| Polls (no nav row since #3871; kept for the chat composer's + menu, #3865) | `PollsGlyph` | `polls`, `chart-bar` |
+| Meetings (minutes) | `MeetingsGlyph` | `meetings`, `notebook` |
+| Documents | `DocumentsGlyph` | `documents`, `file-text` |
+| Backwork | `BackworkGlyph` | `backwork`, `books` |
+| Directory | `DirectoryGlyph` | `directory`, `users-three` |
+| Photos ([#6263](https://github.com/pdcarlson/Frapp/issues/6263)) | `PhotosGlyph` | `photos`, `images`; also an album with no photo to show on the Photos grid |
+| Billing | `BillingGlyph` | `billing`, `credit-card` |
+| Settings | `SettingsGlyph` | `settings`, `gear-six` |
+| Roles (in-screen) | `RolesGlyph` | `roles`, `shield-check` |
+| Reports (in-screen) | `ReportsGlyph` | `reports`, `chart-line-up` |
+| Search (top bar) | `SearchGlyph` | §1 stroke recipe |
+| Notifications (top bar) | `NotificationsGlyph` | §1 stroke recipe |
+| Mobile nav trigger (top bar) | `MenuGlyph` | §1 stroke recipe |
 
 Service hours and Reports are distinct glyphs (hand-heart vs. rising chart),
 so the legacy nav's `FileText` double-duty stays resolved. The nav's Admin group
@@ -414,34 +420,36 @@ which composes the shared recipe module and re-exports the seven silhouettes the
 shell already draws rather than redrawing them. Rendered at 20px in headers and
 composer controls, 16px in card eyebrows and inline metadata (§2).
 
-| Semantic intent                                                                                                                                                                                                                                                                                      | Glyph                                                                                                                                                 |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pinned message (the "Pinned" marker), solid (#4292)                                                                                                                                                                                                                                                  | `PinGlyph`                                                                                                                                            |
-| Pin a channel to the top of your own list (#2877), solid while pinned (#4292, §1 rule 1's exception)                                                                                                                                                                                                 | `PinGlyph`                                                                                                                                            |
-| Bookmarked message (personal), solid while bookmarked (#4292)                                                                                                                                                                                                                                        | `BookmarkGlyph`                                                                                                                                       |
-| Attach a file                                                                                                                                                                                                                                                                                        | `AttachGlyph`                                                                                                                                         |
-| Add a reaction                                                                                                                                                                                                                                                                                       | `ReactionGlyph`                                                                                                                                       |
-| The composer's **+**, which opens Attach a file, GIF, Title, Poll, Event and Task (#3865; cut to those in #5772, Title added in #6415): stroke only at 2, a plus has no area to fill                                                                                                                 | `PlusGlyph`                                                                                                                                           |
-| Title, in the composer's **+** menu (#6415): an H. Web draws lucide's `Heading` for now, outside this set; the phone draws the same H as `TitleRowGlyph` in `composer-plus-sheet.tsx`                                                                                                                | lucide `Heading`                                                                                                                                      |
-| Poll, in the composer's **+** menu                                                                                                                                                                                                                                                                   | `PollsGlyph` (shared with the nav intent)                                                                                                             |
-| Send a message: an up arrow, stroke only at 2.4 on the accent-filled round button, the web face of mobile's `↑` (2026-11-06)                                                                                                                                                                         | `SendArrowGlyph`                                                                                                                                      |
-| Jump to latest, on the round control over the thread's bottom-right corner: a down arrow, `SendArrowGlyph` turned over, the web face of mobile's `↓` (2026-11-12)                                                                                                                                    | `JumpToLatestGlyph`                                                                                                                                   |
-| New unreads, on the channel list's pill over its top or bottom edge: the same up and down arrows, pointing to where the unread channels are, the web face of mobile's `↑` and `↓` (#6045, 2026-11-25)                                                                                                | `SendArrowGlyph`, `JumpToLatestGlyph`                                                                                                                 |
-| Announcement                                                                                                                                                                                                                                                                                         | `AnnouncementGlyph`                                                                                                                                   |
-| `#chapter-audit` / audit row (channel removed 2026-11-21)                                                                                                                                                                                                                                            | `AuditGlyph`                                                                                                                                          |
-| Private / role-gated channel                                                                                                                                                                                                                                                                         | `LockGlyph`                                                                                                                                           |
-| Show or hide the channel member list (#3536), filled while shown                                                                                                                                                                                                                                     | `MembersGlyph` (the nav set's `DirectoryGlyph`, re-exported); mobile's thread header draws the same shape, `NAV_GLYPHS.directory`, through `NavGlyph` |
-| Direct or group message                                                                                                                                                                                                                                                                              | `DirectMessageGlyph`                                                                                                                                  |
-| Reply to a message                                                                                                                                                                                                                                                                                   | `ThreadGlyph`                                                                                                                                         |
-| Start a thread off a message (#3785): one speech bubble with a reply branching from under it, not `DirectMessageGlyph`'s overlapping pair. Follow on a thread stays a text button, since the bell is the inbox's (#3362)                                                                             | `StartThreadGlyph`                                                                                                                                    |
-| Per-channel notification level / mute: a speaker (box and cone, split by a detail stroke) with two waves, an × for the waves when muted. Not a bell, since #3362: the bell is the notification inbox's. The box, split and second wave keep it apart from `AnnouncementGlyph`'s single horn and wave | `MuteGlyph`                                                                                                                                           |
-| Event location                                                                                                                                                                                                                                                                                       | `LocationGlyph`                                                                                                                                       |
-| Event card                                                                                                                                                                                                                                                                                           | `EventsGlyph` (shared with the nav intent)                                                                                                            |
-| Task card                                                                                                                                                                                                                                                                                            | `TasksGlyph` (shared)                                                                                                                                 |
-| Points card                                                                                                                                                                                                                                                                                          | `PointsGlyph` (shared)                                                                                                                                |
-| Hours card                                                                                                                                                                                                                                                                                           | `ServiceGlyph` (shared with the nav intent)                                                                                                           |
-| Rush / recruitment card                                                                                                                                                                                                                                                                              | `RushGlyph`                                                                                                                                           |
-| Channel search                                                                                                                                                                                                                                                                                       | `SearchGlyph` (shared)                                                                                                                                |
+| Semantic intent | Glyph |
+|---|---|
+| Pinned message (the "Pinned" marker), solid (#4292) | `PinGlyph` |
+| Pin a channel to the top of your own list (#2877), solid while pinned (#4292, §1 rule 1's exception) | `PinGlyph` |
+| Bookmarked message (personal), solid while bookmarked (#4292) | `BookmarkGlyph` |
+| Attach a file | `AttachGlyph` |
+| Add a reaction | `ReactionGlyph` |
+| The composer's **+**, which opens Attach a file, GIF, Title, Poll, Event, Find a time and Task (#3865; cut to Poll, Event and Task in #5772; Find a time added in #6335, Title in #6415): stroke only at 2, a plus has no area to fill | `PlusGlyph` |
+| Title, in the composer's **+** menu (#6415): an H. Web draws lucide's `Heading` for now, outside this set; the phone draws the same H as `TitleRowGlyph` in `composer-plus-sheet.tsx` | lucide `Heading` |
+| Poll, in the composer's **+** menu | `PollsGlyph` (shared with the nav intent) |
+| Find a time, in the composer's **+** menu and its card's eyebrow (#6335) | `FindTimeGlyph`, the events family's `ScheduleGlyph` (the nav set's `schedule` clock, §1.1) |
+| Send a message: an up arrow, stroke only at 2.4 on the accent-filled round button, the web face of mobile's `↑` (2026-11-06) | `SendArrowGlyph` |
+| Jump to latest, on the round control over the thread's bottom-right corner: a down arrow, `SendArrowGlyph` turned over, the web face of mobile's `↓` (2026-11-12) | `JumpToLatestGlyph` |
+| New unreads, on the channel list's pill over its top or bottom edge: the same up and down arrows, pointing to where the unread channels are, the web face of mobile's `↑` and `↓` (#6045, 2026-11-25) | `SendArrowGlyph`, `JumpToLatestGlyph` |
+| Play a video link's card (#6410, 2026-12-01): a solid triangle, white on the round dark button over the thumbnail, the path of the phone's recorder `PlayGlyph` (`control-glyphs.tsx`), which the phone's card draws | `PlayGlyph` |
+| Announcement | `AnnouncementGlyph` |
+| `#chapter-audit` / audit row (channel removed 2026-11-21) | `AuditGlyph` |
+| Private / role-gated channel | `LockGlyph` |
+| Show or hide the channel member list (#3536), filled while shown | `MembersGlyph` (the nav set's `DirectoryGlyph`, re-exported); mobile's thread header draws the same shape, `NAV_GLYPHS.directory`, through `NavGlyph` |
+| Direct or group message | `DirectMessageGlyph` |
+| Reply to a message | `ThreadGlyph` |
+| Start a thread off a message (#3785): one speech bubble with a reply branching from under it, not `DirectMessageGlyph`'s overlapping pair. Follow on a thread stays a text button, since the bell is the inbox's (#3362) | `StartThreadGlyph` |
+| Per-channel notification level / mute: a speaker (box and cone, split by a detail stroke) with two waves, an × for the waves when muted. Not a bell, since #3362: the bell is the notification inbox's. The box, split and second wave keep it apart from `AnnouncementGlyph`'s single horn and wave | `MuteGlyph` |
+| Event location | `LocationGlyph` |
+| Event card | `EventsGlyph` (shared with the nav intent) |
+| Task card | `TasksGlyph` (shared) |
+| Points card | `PointsGlyph` (shared) |
+| Hours card | `ServiceGlyph` (shared with the nav intent) |
+| Rush / recruitment card | `RushGlyph` |
+| Channel search | `SearchGlyph` (shared) |
 
 Three things this table deliberately does not contain:
 
@@ -456,10 +464,10 @@ Three things this table deliberately does not contain:
   trigger (#3865) is a plain plus.
 - **Control furniture**, which stays Lucide on this surface exactly as it does
   in the shell: `Loader2` and `RefreshCw` (spinners), `X` (close), `Trash2`
-  (discard), and the three glyphs that sit _inside_ an action button and name
+  (discard), and the three glyphs that sit *inside* an action button and name
   the button's own verb rather than a domain object — `Check` (check in),
   `CheckCircle2` (confirm), `Undo2` (reject). A verb on a button is furniture;
-  the thing the card is _about_ is an intent and belongs in the table above,
+  the thing the card is *about* is an intent and belongs in the table above,
   which is why the event card's location pin does and its check-in tick does
   not.
 
@@ -486,15 +494,15 @@ intent, so [`plan-panel.tsx`](../../../apps/web/components/billing/plan-panel.ts
 imports `BillingGlyph` directly. §1 rule 1 is about not redrawing, not about
 where an import points.
 
-| Semantic intent           | Glyph                                                                                                              | Home                   |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------- |
-| Invite a member           | `InviteGlyph` (the nav set's `invite`, Phosphor `user-plus`, §1.1)                                                 | `directory-glyphs.tsx` |
-| Member record             | none: the member panel's title is the member's name ([`components.md` § Surface size](components.md#surface-size)) |                        |
-| Role access               | `RolesGlyph`                                                                                                       | re-export, shell       |
-| Directory / ledger search | `SearchGlyph`                                                                                                      | re-export, shell       |
-| Adjust points             | `AdjustGlyph`                                                                                                      | `points-glyphs.tsx`    |
-| Flagged transaction       | `FlaggedGlyph`                                                                                                     | `points-glyphs.tsx`    |
-| Payment method / checkout | `BillingGlyph`                                                                                                     | re-export, shell       |
+| Semantic intent | Glyph | Home |
+| --- | --- | --- |
+| Invite a member | `InviteGlyph` (the nav set's `invite`, Phosphor `user-plus`, §1.1) | `directory-glyphs.tsx` |
+| Member record | none: the member panel's title is the member's name ([`components.md` § Surface size](components.md#surface-size)) | |
+| Role access | `RolesGlyph` | re-export, shell |
+| Directory / ledger search | `SearchGlyph` | re-export, shell |
+| Adjust points | `AdjustGlyph` | `points-glyphs.tsx` |
+| Flagged transaction | `FlaggedGlyph` | `points-glyphs.tsx` |
+| Payment method / checkout | `BillingGlyph` | re-export, shell |
 
 Five things this table deliberately does not contain (the count was wrong at
 four and is corrected here rather than left drifting):
@@ -510,7 +518,7 @@ four and is corrected here rather than left drifting):
 - **The §10 state family's own glyphs.** `AlertTriangle` (error), `FolderOpen`
   (empty) and `WifiOff` (offline) are drawn from Lucide by
   [`async-states.tsx`](../../../apps/web/components/shared/async-states.tsx) and
-  its nested counterpart on _every_ surface, reskinned or not, and
+  its nested counterpart on *every* surface, reskinned or not, and
   `AlertCircle` names the same "needs attention" state on the billing overdue
   card. They are listed here rather than left implicit because §6.3 requires
   every interim pick to be in this map and these had never been written down —
@@ -548,14 +556,14 @@ Tasks and service hours were in the family too; their only glyphs were the ones
 before their dialog titles, which went in 2026-11-05 (§ Chrome weight in
 [`components.md`](components.md#chrome-weight)), so they draw none from it now.
 
-| Semantic intent                                                                                      | Glyph                        |
-| ---------------------------------------------------------------------------------------------------- | ---------------------------- |
-| An event (its panel titles carry none, [`components.md` § Surface size](components.md#surface-size)) | `EventsGlyph` (re-export)    |
-| An event's schedule row                                                                              | `ScheduleGlyph`              |
-| Role targeting on an event                                                                           | `RolesGlyph` (re-export)     |
-| The attendance roster                                                                                | `DirectoryGlyph` (re-export) |
-| An event's point value                                                                               | `PointsGlyph` (re-export)    |
-| Search, in the events toolbar                                                                        | `SearchGlyph` (re-export)    |
+| Semantic intent | Glyph |
+|---|---|
+| An event (its panel titles carry none, [`components.md` § Surface size](components.md#surface-size)) | `EventsGlyph` (re-export) |
+| An event's schedule row | `ScheduleGlyph` |
+| Role targeting on an event | `RolesGlyph` (re-export) |
+| The attendance roster | `DirectoryGlyph` (re-export) |
+| An event's point value | `PointsGlyph` (re-export) |
+| Search, in the events toolbar | `SearchGlyph` (re-export) |
 
 Five of the six are re-exports from
 [`apps/web/components/layout/nav-glyphs.tsx`](../../../apps/web/components/layout/nav-glyphs.tsx),
@@ -572,8 +580,8 @@ points — and the events table drew its role-targeting and recurrence markers a
 
 - **Control furniture**, unchanged from §6.2.2's rule: `Loader2`,
   `AlertCircle`, `AlertTriangle`, `Trash2`, `Pencil`, `Plus` and `Save`. This family has
-  more of the second kind than any other — every pair naming a _control's own
-  action_ rather than a domain object stays Lucide: `Play`/`Pause`/`Square` on
+  more of the second kind than any other — every pair naming a *control's own
+  action* rather than a domain object stays Lucide: `Play`/`Pause`/`Square` on
   the study timer, `Eye`/`EyeOff` on its tracking state, `Power`/`PowerOff` on
   a zone's enable toggle, and `CheckCircle2`/`XCircle`/`Undo2` on approve,
   reject and withdraw.
@@ -589,15 +597,15 @@ the three share their intents rather than partitioning them. The document
 silhouette marks a file row on `/documents`, an unfiled document's folder
 button, and the PDF a report exports to.
 
-| Semantic intent                                                                                                                                                                                                                                                                                                          | Glyph                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| A document row on `/documents`, the "No folder" filter, and the PDF a report exports to                                                                                                                                                                                                                                  | `DocumentsGlyph` (re-export)          |
-| A folder, and the folder filter that names one                                                                                                                                                                                                                                                                           | `FolderGlyph`                         |
-| A report, and the control that generates one                                                                                                                                                                                                                                                                             | `ReportsGlyph` (re-export)            |
-| Search, in the `/documents` and `/backwork` toolbars                                                                                                                                                                                                                                                                     | `SearchGlyph` (re-export)             |
-| A folder or file pinned for the whole chapter, and the Pin control (#3934), solid while pinned (#4289, §1 rule 1's exception)                                                                                                                                                                                            | `PinGlyph` (chat's pin shape, §6.2.2) |
-| A folder or file the member starred for themselves, and the Star control (#3934), solid while starred (#4289)                                                                                                                                                                                                            | `StarGlyph`                           |
-| A file from the chapter's Google Drive (a folder copy or a file added by link), and Open in Google Drive (#6055), in Drive's colours, not a token: a trademark under §1 rule 4, not a Signet glyph (`DRIVE_MARK_PIECES`, `@repo/theme/nav-glyphs`; mobile's `DriveGlyph` in `document-glyphs.tsx` draws the same pieces) | `DriveGlyph`                          |
+| Semantic intent | Glyph |
+|---|---|
+| A document row on `/documents`, the "No folder" filter, and the PDF a report exports to | `DocumentsGlyph` (re-export) |
+| A folder, and the folder filter that names one | `FolderGlyph` |
+| A report, and the control that generates one | `ReportsGlyph` (re-export) |
+| Search, in the `/documents` and `/backwork` toolbars | `SearchGlyph` (re-export) |
+| A folder or file pinned for the whole chapter, and the Pin control (#3934), solid while pinned (#4289, §1 rule 1's exception) | `PinGlyph` (chat's pin shape, §6.2.2) |
+| A folder or file the member starred for themselves, and the Star control (#3934), solid while starred (#4289) | `StarGlyph` |
+| A file from the chapter's Google Drive (a folder copy or a file added by link), and Open in Google Drive (#6055), in Drive's colours, not a token: a trademark under §1 rule 4, not a Signet glyph (`DRIVE_MARK_PIECES`, `@repo/theme/nav-glyphs`; mobile's `DriveGlyph` in `document-glyphs.tsx` draws the same pieces) | `DriveGlyph` |
 
 **Backwork's copy markers are Lucide, on purpose (2026-11-05).** A backwork row marks which copy a file is with one icon per copy type, from one set and in the row's muted text tone (Paul: "with the copy, keep the icons consistent"): `FileCheck` a student copy, `File` a blank copy, `KeyRound` an answer key, and `Lock` beside any of them for a redacted file (`apps/web/components/backwork/backwork-row-parts.tsx`). They are small inline markers beside a text label, not domain glyphs that stand for a screen, so they stay in the control-furniture set rather than the duotone family; a later pass that draws them in the Signet set changes this paragraph and that file together.
 
@@ -617,13 +625,13 @@ draw their path data from `MARK_GLYPH_PATHS` (`@repo/theme/nav-glyphs`), which
 mobile's s12 draws too (`apps/mobile/components/documents/document-glyphs.tsx`,
 in the More family's strokes, solid while on since #4289), so the two apps keep one pin and one star.
 
-[`canvas-screens.dc.html`](reference/canvas-screens.dc.html) marks every
+`canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441) marks every
 document row on **s12** (the Documents screen) and **s21** (the upload sheet)
 with a file glyph, which `/documents` did not (the rows carried no glyph at
 all), so the leading marker was added with the pack change rather than left
 for a later pass. Since 2026-11-05 that marker is the nav set's `file-text`
 (§1.1), not the board's file geometry. s12 also draws a two-tone split on its
-folder rail: the _pinned_ rows take the accent and the ordinary rows the
+folder rail: the *pinned* rows take the accent and the ordinary rows the
 neutral paint. Since #3934 (2026-11-11) web has the pin field: the Pinned cards
 above All files take the accent duotone and the Starred ones the neutral
 paint, a pinned or starred row lights its Pin or Star, and document rows
@@ -642,7 +650,7 @@ Two of the swaps were corrections rather than a pack change, in §6.2.4's sense:
 - **Control furniture**, unchanged from §6.2.2's rule: `Loader2`, `Trash2`,
   `Upload`, `Download` and `RefreshCw`. This family has fewer of the second
   kind than Chapter Ops — every one of these is a verb on a button or a
-  spinner, not the thing a row is _about_. Note `FolderOpen` survives in
+  spinner, not the thing a row is *about*. Note `FolderOpen` survives in
   [`apps/web/components/shared/nested-states.tsx`](../../../apps/web/components/shared/nested-states.tsx)
   and is deliberately **not** this family's to move: §6.2.3 already records
   that the state family's glyphs migrate with a pass over
@@ -675,16 +683,16 @@ only the member's own tint is coloured. Which rows take a face:
 [`spec/ui/web-dashboard/README.md` § Activity](../web-dashboard/README.md#activity).
 The face and its badge, and their measurements, are §6.2.5b's.
 
-| Row kind                                          | Shape (nav set key, Phosphor name)       |
-| ------------------------------------------------- | ---------------------------------------- |
-| Your task, a task you assigned                    | `tasks`, `seal-check`                    |
-| A task waiting on your confirm                    | `confirm`, `check-circle` (added for it) |
-| Hours to approve                                  | `service`, `hand-heart`                  |
-| Poll                                              | `polls`, `chart-bar`                     |
-| Event whose start can't be read (no date to draw) | `events`, `calendar-dots`                |
-| Sign-up link                                      | `link`, `link` (added for it)            |
-| Sign-up sheet or headcount to answer (#3926)      | `signup`, `list-checks` (added for it)   |
-| Form to fill out (#3926)                          | `form`, `clipboard-text` (added for it)  |
+| Row kind | Shape (nav set key, Phosphor name) |
+|---|---|
+| Your task, a task you assigned | `tasks`, `seal-check` |
+| A task waiting on your confirm | `confirm`, `check-circle` (added for it) |
+| Hours to approve | `service`, `hand-heart` |
+| Poll | `polls`, `chart-bar` |
+| Event whose start can't be read (no date to draw) | `events`, `calendar-dots` |
+| Sign-up link | `link`, `link` (added for it) |
+| Sign-up sheet or headcount to answer (#3926) | `signup`, `list-checks` (added for it) |
+| Form to fill out (#3926) | `form`, `clipboard-text` (added for it) |
 
 ### 6.2.5b A face with a kind badge (one recipe, #4476)
 
@@ -698,14 +706,14 @@ and [`apps/mobile/components/face-with-badge.tsx`](../../../apps/mobile/componen
 Each surface keeps its own face size (notifications 36, Activity 40); the
 badge is measured from it, by `@repo/hooks/face-badge`, which both clients read:
 
-| Part          | Spec                                                                                                                                                                                                              |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Face          | Photo, else initials on the member's tint (`avatarTintFor`), in a circle                                                                                                                                          |
-| Badge         | A disc half the face's diameter (18 on a 36 face, 20 on a 40)                                                                                                                                                     |
+| Part | Spec |
+|---|---|
+| Face | Photo, else initials on the member's tint (`avatarTintFor`), in a circle |
+| Badge | A disc half the face's diameter (18 on a 36 face, 20 on a 40) |
 | Glyph or mark | Three fifths of the disc (11 on 18, 12 on 20); a mark (`@`, `#`, `+`) at the caption size, bold. Which a notification kind wears is `NOTIFICATION_BADGE` in `@repo/hooks/notification-rows`, read by both clients |
-| Edge          | A 1px `--border` hairline (on the phone, a 1pt `border.hairline` border, not `hairlineWidth`)                                                                                                                     |
-| Offset        | The disc's edge 4px (4pt) past the face's lower right corner, so it clears the initials on the smaller 36 face                                                                                                    |
-| Colour        | Neutral: `--surface-1` with the glyph in `--muted-foreground`. A kind with a hue passes its own fill and ink (a mention's fixed gold, a join's success green; components.md § In-body mention chip)               |
+| Edge | A 1px `--border` hairline (on the phone, a 1pt `border.hairline` border, not `hairlineWidth`) |
+| Offset | The disc's edge 4px (4pt) past the face's lower right corner, so it clears the initials on the smaller 36 face |
+| Colour | Neutral: `--surface-1` with the glyph in `--muted-foreground`. A kind with a hue passes its own fill and ink (a mention's fixed gold, a join's success green; components.md § In-body mention chip) |
 
 It keeps Activity's hairline disc with the notifications list's offset. The
 list drew an 18px badge 4px past the corner, cut out of the face by a 2px ring in the
@@ -725,10 +733,10 @@ The #920 Settings & Roles slice is the one family that ships **no
 `*-glyphs.tsx` of its own**, and the reason is worth recording so the next
 reader does not file it as an omission.
 
-| Semantic intent                                                                            | Glyph                                                                                              |
-| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| The presidency transfer, and any card that is _about_ a role rather than about editing one | `RolesGlyph`, imported from [`nav-glyphs.tsx`](../../../apps/web/components/layout/nav-glyphs.tsx) |
-| The Stripe portal the danger-zone card opens                                               | `BillingGlyph`, same source                                                                        |
+| Semantic intent | Glyph |
+|---|---|
+| The presidency transfer, and any card that is *about* a role rather than about editing one | `RolesGlyph`, imported from [`nav-glyphs.tsx`](../../../apps/web/components/layout/nav-glyphs.tsx) |
+| The Stripe portal the danger-zone card opens | `BillingGlyph`, same source |
 
 Two intents, and both were already drawn. A module holding nothing but two
 re-exports is a second path to the same glyphs — the thing §1 rule 1 bans and
@@ -760,11 +768,11 @@ is not. `ProfileGlyph` and the tutorial slides' nav re-exports went with the
 slideshow that was their one consumer; the first-run tour that replaced it
 (#5080) drew no glyph, and #5627 removed it too.
 
-| Semantic intent                                  | Glyph                                                                                                  |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| An invite link (s02's hint card on `/join`)      | `LinkGlyph`, **drawn here**                                                                            |
+| Semantic intent | Glyph |
+|---|---|
+| An invite link (s02's hint card on `/join`) | `LinkGlyph`, **drawn here** |
 | Directory search (the wizard's no-results state) | `SearchGlyph`, re-exported from [`nav-glyphs.tsx`](../../../apps/web/components/layout/nav-glyphs.tsx) |
-| Locked out of the chapter (`/no-access`)         | `LockGlyph`, re-exported from [`chat-glyphs.tsx`](../../../apps/web/components/chat/chat-glyphs.tsx)   |
+| Locked out of the chapter (`/no-access`) | `LockGlyph`, re-exported from [`chat-glyphs.tsx`](../../../apps/web/components/chat/chat-glyphs.tsx) |
 
 **One defined here, and it was genuinely undrawn.** `LinkGlyph` is transcribed from the s02 hint card, which draws a chain
 link — reusing `InviteGlyph` there would contradict the drawing, and

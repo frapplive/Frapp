@@ -267,6 +267,8 @@ describe('NotificationController', () => {
         custom_status_expires_at: null,
         read_receipts: true,
         autoplay_gifs: true,
+        desktop_app_windows: false,
+        desktop_app_mac: false,
       };
 
       notificationService.getSettings.mockResolvedValue(expectedResult);
@@ -295,6 +297,8 @@ describe('NotificationController', () => {
         custom_status_expires_at: null,
         read_receipts: true,
         autoplay_gifs: true,
+        desktop_app_windows: false,
+        desktop_app_mac: false,
       };
 
       notificationService.updateSettings.mockResolvedValue(expectedResult);

@@ -31,6 +31,8 @@ import {
   CHAT_NOTIFICATION_LEVELS,
   type ChatChapterLevel,
   type ChatMessageFlag,
+  VIDEO_EMBED_PROVIDERS,
+  type VideoEmbedProvider,
 } from '@repo/validation';
 import { POSITION_MAX } from '#domain/constants/field-limits';
 import {
@@ -798,34 +800,58 @@ export class ForwardMessageDto {
 }
 
 /**
+ * `POST /v1/channels/messages/{messageId}/schedule` (#6335): record that the
+ * organizer of a Find a time card made one of its times into an event. The
+ * client makes the event first through the events route, then links it here.
+ */
+export class ScheduleFindTimeDto {
+  @ApiProperty({
+    maxLength: 32,
+    description: 'The id of the card’s proposed time that was scheduled.',
+  })
+  @IsString()
+  @MaxLength(32)
+  option_id: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'The event the organizer made for that time. It must be in this chapter and made by the caller.',
+  })
+  @IsUUID()
+  event_id: string;
+}
+
+/**
  * Per-user reaction / vote / sign-up claim. Writes to `chat_message_actions`
  * (Chunk 02). For `action_type === "vote"` the server UPSERTS — same row,
  * replaced `payload` — so a poll vote can be changed without thrashing the
  * Realtime subscription.
  *
- * `action_type` is one of the three the apps send
+ * `action_type` is one of the four the apps send
  * (`MESSAGE_ACTION_TYPE_PATTERN`); it was free-form, and every reader of the
  * channel loads every row with the message.
  */
 export class ChatMessageActionDto {
   @ApiProperty({
     description:
-      'Action discriminator: `reaction:<emoji>` for an emoji reaction, `vote` for a poll vote (UPSERT), or `signup` for a sign-up sheet claim (payload `{ slot_ids: string[] }`, every slot the member holds; 400 on a card that is not a sign-up or an unknown slot, 409 when a slot is full). Anything else is a 400.',
+      'Action discriminator: `reaction:<emoji>` for an emoji reaction, `vote` for a poll vote (UPSERT), `signup` for a sign-up sheet claim (payload `{ slot_ids: string[] }`, every slot the member holds; 400 on a card that is not a sign-up or an unknown slot, 409 when a slot is full), or `availability` for a member’s answers on a Find a time card (payload `{ answers: { [timeId]: "yes" | "maybe" | "no" } }`, every time they answered; UPSERT; 400 on a card that is not Find a time, is closed, or an unknown time or answer). Anything else is a 400.',
     // No `pattern` in the schema: the shipped-build contract check reads a
-    // new one as a break, though every shipped app sends only these three.
+    // new one as a break, though every shipped app sends only these four.
     maxLength: 50,
   })
   @IsString()
   @MinLength(1)
   @MaxLength(50)
   @Matches(MESSAGE_ACTION_TYPE_PATTERN, {
-    message: 'action_type must be vote, signup, or reaction:<emoji>',
+    message:
+      'action_type must be vote, signup, availability, or reaction:<emoji>',
   })
   action_type: string;
 
   @ApiPropertyOptional({
     type: Object,
-    description: `The vote or claim (\`{ option_id }\` or \`{ slot_ids, note? }\`), at most ${MESSAGE_ACTION_PAYLOAD_MAX_CHARS} characters as JSON. A reaction carries none and any sent is not stored.`,
+    description: `The vote, claim or answers (\`{ option_id }\`, \`{ slot_ids, note? }\` or \`{ answers }\`), at most ${MESSAGE_ACTION_PAYLOAD_MAX_CHARS} characters as JSON. A reaction carries none and any sent is not stored.`,
   })
   @IsOptional()
   @IsObject()
@@ -1277,6 +1303,24 @@ export class ResolveAuthorAvatarsDto {
  */
 const MAX_ATTACHMENT_MESSAGES_PER_REQUEST = 50;
 
+/**
+ * `GET :id/messages/link-preview-images` (#4806): the same id list as the
+ * attachments batch, for the same 50-message page.
+ */
+export class ListLinkPreviewImagesQueryDto {
+  @ApiProperty({
+    type: String,
+    description:
+      'Comma-separated IDs of messages in this channel whose preview images to sign, at most 50. Each id is a key of the answer; null where there is no image to show.',
+  })
+  @Transform(({ value }: { value: unknown }) => splitIdList(value))
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(MAX_ATTACHMENT_MESSAGES_PER_REQUEST)
+  @IsUUID(undefined, { each: true })
+  message_ids: string[];
+}
+
 export class ListMessagesAttachmentsQueryDto {
   @ApiProperty({
     type: String,
@@ -1420,6 +1464,63 @@ export class ForwardedMessageDto {
       'Set by a read that masks: true when the viewer blocked the original’s author, with the content, GIF, name and count withheld; false when cleared. Absent on the Realtime echo, which carries the copy raw: a client applies its own list.',
   })
   sender_blocked?: boolean;
+}
+
+/** The video a link preview card plays inline (#6410). */
+export class ChatVideoEmbedDto {
+  @ApiProperty({ enum: VIDEO_EMBED_PROVIDERS })
+  provider: VideoEmbedProvider;
+
+  @ApiProperty({
+    description: 'The video’s id on the provider, of that provider’s id shape.',
+  })
+  id: string;
+}
+
+/**
+ * A message's link preview card (#4806), `chat_messages.link_preview`: what
+ * the API read of the page the message links, never the member's client.
+ */
+export class ChatLinkPreviewDto {
+  @ApiProperty({ description: 'The link the card is for.' })
+  url: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The page’s title, at most 200 characters. Null only on a video card (`embed`) whose page could not be read.',
+  })
+  title: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The site’s own name (`og:site_name`); a client shows the host without it.',
+  })
+  site_name: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The page’s description, at most 300 characters.',
+  })
+  description: string | null;
+
+  @ApiProperty({
+    description:
+      'The page’s image is held; its signed URL is `GET /v1/channels/{id}/messages/link-preview-images`.',
+  })
+  has_image: boolean;
+
+  @ApiPropertyOptional({
+    type: () => ChatVideoEmbedDto,
+    nullable: true,
+    description:
+      'The video the link is, for a YouTube, Instagram or TikTok link (#6410). A client builds the provider’s player from it, never from `url`.',
+  })
+  embed?: ChatVideoEmbedDto | null;
 }
 
 /**
@@ -1594,6 +1695,15 @@ export class ChatMessageDto {
       'Set when this message is a forward (#4864): a copy of the original, built by the server. `content` is then the forwarder’s comment, and may be empty. Null on every other row, on a deleted forward, and on a masked row. A read that masks withholds the copy when the viewer blocked the original’s author (`sender_blocked: true` inside it).',
   })
   forwarded_from?: ForwardedMessageDto | null;
+
+  @ApiProperty({
+    type: () => ChatLinkPreviewDto,
+    nullable: true,
+    required: false,
+    description:
+      'The card for the message’s first link (#4806), written by the API once it has read the page, so the row’s Realtime UPDATE echo carries it. Null while unread, when the page has nothing to show, after the sender removed it, on a deleted message and on a masked row: the link then shows plain.',
+  })
+  link_preview?: ChatLinkPreviewDto | null;
 
   @ApiProperty()
   created_at: string;

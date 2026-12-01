@@ -4,6 +4,7 @@ import {
 } from '#domain/adapters/desktop-release-store.interface';
 import {
   DesktopUpdateService,
+  DOWNLOADS_FRESH_MS,
   LINK_REUSE_MARGIN_MS,
   PUBLISHED_FRESH_MS,
   PUBLISHED_RECHECK_MS,
@@ -29,8 +30,21 @@ function storeSigning(at: () => number) {
     });
   });
   const publishedObjects = jest.fn(() => Promise.resolve(new Set(published)));
-  const store: IDesktopReleaseStore = { signedReadUrl, publishedObjects };
-  return { store, signedReadUrl, publishedObjects, published };
+  const feeds: Record<string, string> = {
+    'desktop/latest.yml':
+      'version: 0.2.0\nfiles:\n  - url: Frapp-Setup-0.2.0.exe\npath: Frapp-Setup-0.2.0.exe\n',
+    'desktop/latest-mac.yml':
+      'version: 0.2.0\nfiles:\n  - url: Frapp-0.2.0-universal-mac.zip\n  - url: Frapp-0.2.0-universal.dmg\n',
+  };
+  const readText = jest.fn((object: string) =>
+    Promise.resolve(feeds[object] ?? null),
+  );
+  const store: IDesktopReleaseStore = {
+    signedReadUrl,
+    publishedObjects,
+    readText,
+  };
+  return { store, signedReadUrl, publishedObjects, readText, published, feeds };
 }
 
 describe('DesktopUpdateService', () => {
@@ -171,6 +185,7 @@ describe('DesktopUpdateService', () => {
     const service = new DesktopUpdateService({
       signedReadUrl,
       publishedObjects: () => Promise.resolve(new Set(PUBLISHED)),
+      readText: () => Promise.resolve(null),
     });
 
     await expect(service.linkFor('latest.yml', 0)).rejects.toBeInstanceOf(
@@ -179,5 +194,62 @@ describe('DesktopUpdateService', () => {
     await expect(service.linkFor('latest.yml', 0)).resolves.toBe(
       'https://storage.example/ok',
     );
+  });
+
+  describe('downloads', () => {
+    it("offers the latest feed's installer, only where the bucket holds the file", async () => {
+      const { store } = storeSigning(() => 0);
+      const service = new DesktopUpdateService(store);
+
+      // The Mac feed names a disk image no release uploaded.
+      await expect(service.downloads(0)).resolves.toEqual({
+        windows: { version: '0.2.0', file: 'Frapp-Setup-0.2.0.exe' },
+        mac: null,
+      });
+    });
+
+    it('offers nothing on a platform whose latest feed is not published, without reading it', async () => {
+      const { store, published, readText } = storeSigning(() => 0);
+      published.splice(published.indexOf('desktop/latest.yml'), 1);
+      const service = new DesktopUpdateService(store);
+
+      await expect(service.downloads(0)).resolves.toEqual({
+        windows: null,
+        mac: null,
+      });
+      expect(readText).not.toHaveBeenCalledWith('desktop/latest.yml');
+      // A version on beta only is never offered.
+      expect(readText).not.toHaveBeenCalledWith('desktop/beta.yml');
+    });
+
+    it('reads each feed once a minute, however often it is asked', async () => {
+      const { store, readText, feeds, published } = storeSigning(() => 0);
+      const service = new DesktopUpdateService(store);
+      await Promise.all([service.downloads(0), service.downloads(1)]);
+      await service.downloads(DOWNLOADS_FRESH_MS - 1);
+      expect(readText).toHaveBeenCalledTimes(2);
+
+      published.push('desktop/Frapp-Setup-0.3.0.exe');
+      feeds['desktop/latest.yml'] =
+        'version: 0.3.0\nfiles:\n  - url: Frapp-Setup-0.3.0.exe\n';
+      const next = await service.downloads(DOWNLOADS_FRESH_MS);
+      expect(next.windows).toEqual({
+        version: '0.3.0',
+        file: 'Frapp-Setup-0.3.0.exe',
+      });
+    });
+
+    it('does not keep a failed read', async () => {
+      const { store, readText } = storeSigning(() => 0);
+      readText.mockRejectedValueOnce(new DesktopReleaseStoreError('read_403'));
+      const service = new DesktopUpdateService(store);
+
+      await expect(service.downloads(0)).rejects.toBeInstanceOf(
+        DesktopReleaseStoreError,
+      );
+      await expect(service.downloads(1)).resolves.toMatchObject({
+        windows: { version: '0.2.0' },
+      });
+    });
   });
 });

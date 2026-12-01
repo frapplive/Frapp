@@ -47,6 +47,7 @@ import { keptPhotoEdge, keptThumbhash } from './photo-metadata';
 import { isFromBlockedSender } from './chat-block-mask';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { stripUploadedPhotosMetadata } from './uploaded-photo-metadata';
 import {
   assertUploadRequestAllowed,
   mintChapterUpload,
@@ -186,8 +187,7 @@ export class ChatAttachmentService {
     // Authorized as a "post", for the same reason `editMessage` is: a signed
     // URL lets the caller put bytes under this channel's storage prefix, so it
     // must clear the gates that decide who may write here — the channel's
-    // who-can-post list (#3722), the Alumni lifecycle rule, and the
-    // archived-channel freeze. Issuing a *write* credential on a *read* check
+    // who-can-post list (#3722) and the archived-channel freeze. Issuing a *write* credential on a *read* check
     // is the general form of the bug (#2186); the rule is that every step of a
     // two-step write authorizes as the write, never as the read that precedes
     // it. The mint is the first step and `sendMessage` is the second, so the
@@ -358,6 +358,34 @@ export class ChatAttachmentService {
       thumbhash,
       preview_storage_path: preview,
     };
+  }
+
+  /**
+   * Removes the location and device metadata from a message's photos
+   * (#6470, `stripUploadedPhotoMetadata`), over the stored objects. The send
+   * runs it before the message row exists, so no reader, live or later, is
+   * ever handed a link to a photo that still says where it was taken. Never
+   * throws. A scheduled message's photos go through here when it goes out,
+   * since that send is an ordinary `sendMessage`. An outbox resend of a
+   * message that already saved reads its photos again and writes nothing:
+   * they were stripped the first time.
+   */
+  async stripPhotoMetadata(
+    attachments: readonly SendMessageAttachmentInput[],
+  ): Promise<void> {
+    await stripUploadedPhotosMetadata(
+      this.storageProvider,
+      CHAT_BUCKET,
+      attachments.flatMap((attachment) => [
+        attachment.storage_path,
+        // Kept only when it is the copy minted beside this photo
+        // (`photoMetadataOf`); current clients encode it fresh, but a reader
+        // is handed it, so it gets the same treatment.
+        ...(attachment.preview_storage_path
+          ? [attachment.preview_storage_path]
+          : []),
+      ]),
+    );
   }
 
   /**

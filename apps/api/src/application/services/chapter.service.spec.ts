@@ -45,6 +45,10 @@ import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 import {
+  CLEAN_PHOTO,
+  downloadsGeotaggedPhoto,
+} from '#test/helpers/geotagged-photo.fixture';
+import {
   DEFAULT_SYSTEM_ROLES,
   DEFAULT_CHANNELS,
   STARTING_ROLE_TIERS,
@@ -96,6 +100,8 @@ describe('ChapterService', () => {
     deleteFile: jest.Mock;
     deleteFiles: jest.Mock;
     listObjects: jest.Mock;
+    downloadFile: jest.Mock;
+    uploadFile: jest.Mock;
   };
   let mockChannelRepo: { createMany: jest.Mock };
   let mockAuditLog: AuditLogServiceMock;
@@ -118,6 +124,10 @@ describe('ChapterService', () => {
       // The logo confirm lists the branding folder to prove the upload
       // happened (#2592). The logo paths these tests confirm are all there
       // unless a test says otherwise.
+      // The confirm reads the logo back to strip its metadata (#6470);
+      // these tests' uploads are not real files, so there is nothing to read.
+      downloadFile: jest.fn().mockResolvedValue(null),
+      uploadFile: jest.fn().mockResolvedValue(undefined),
       listObjects: jest
         .fn()
         .mockResolvedValue(
@@ -559,7 +569,8 @@ describe('ChapterService', () => {
     // The base role is Actives (Paul, 2026-11-21); Everyone is the floor,
     // outside the tiers, with the directory and nothing private.
     expect(byKey(SystemRoleKeys.MEMBER)?.name).toBe('Actives');
-    expect(byKey(SystemRoleKeys.MEMBER)?.tier_id).toBe('tier-3');
+    // The Moderators tier (#6334) sits above the members.
+    expect(byKey(SystemRoleKeys.MEMBER)?.tier_id).toBe('tier-4');
     expect(byKey(SystemRoleKeys.EVERYONE)).toMatchObject({
       name: 'Everyone',
       tier_id: null,
@@ -938,6 +949,7 @@ describe('ChapterService', () => {
           'tier:tier-2',
           'tier:tier-3',
           'tier:tier-4',
+          'tier:tier-5',
         ].sort(),
         who_can_post: null,
         is_read_only: false,
@@ -1562,6 +1574,34 @@ describe('ChapterService', () => {
       ),
     ).rejects.toThrow(BadRequestException);
     expect(mockChapterRepo.update).not.toHaveBeenCalled();
+  });
+
+  it("strips a photo logo's location before the chapter points at it (#6470)", async () => {
+    mockChapterRepo.findById.mockResolvedValue({
+      id: 'ch-1',
+      logo_path: null,
+    } as Chapter);
+    mockChapterRepo.update.mockResolvedValue({
+      id: 'ch-1',
+      logo_path: 'chapters/ch-1/branding/logo.jpg',
+    } as Chapter);
+    mockStorageProvider.downloadFile = downloadsGeotaggedPhoto();
+
+    await service.confirmLogoUpload(
+      'ch-1',
+      'chapters/ch-1/branding/logo.jpg',
+      'user-9',
+    );
+
+    expect(mockStorageProvider.uploadFile).toHaveBeenCalledWith(
+      'branding',
+      'chapters/ch-1/branding/logo.jpg',
+      CLEAN_PHOTO,
+      'image/jpeg',
+    );
+    expect(
+      mockStorageProvider.uploadFile.mock.invocationCallOrder[0],
+    ).toBeLessThan(mockChapterRepo.update.mock.invocationCallOrder[0]);
   });
 
   describe('logo replacement (#2592)', () => {

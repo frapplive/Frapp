@@ -1,7 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -132,4 +139,295 @@ test("ai-provider-sdks-only-in-adapters fires outside the adapters, and only the
     "ai-provider-sdks-only-in-adapters: src/domain/embed.ts -> @google/genai",
     "ai-provider-sdks-only-in-adapters: src/interface/ask.dto.ts -> @anthropic-ai/sdk/resources/messages",
   ]);
+});
+
+// The UI cutover's fence (`spec/ui/cutover.md` § The fence): the new tree
+// imports no legacy UI, directly or through a chain. The real tree's new code
+// imports none, so the gate is green with or without the rules; this pins each
+// line of the fence's scope on a probe in each app.
+//
+// The probe is laid out as the repo is (`apps/<app>` beside `packages/`, with
+// `node_modules/@repo/*` linked to the packages as npm workspaces link them)
+// and cruised as `check-dep-cruiser.mjs` cruises an app: from the app, with
+// its tsconfig. So `@repo/theme/signet` resolves through the package's
+// `exports` to `../../packages/theme/src/signet.ts`, and `@/components/button`
+// through the tsconfig's `paths`, the two forms real new-tree code uses.
+const FENCE_RULES = ["new-ui-no-legacy", "new-ui-no-legacy-reachable"];
+
+function writeTree(root, files) {
+  for (const [file, body] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), body);
+  }
+}
+
+function linkPackage(root, name, target) {
+  mkdirSync(path.join(root, "node_modules/@repo"), { recursive: true });
+  symlinkSync(target, path.join(root, "node_modules/@repo", name), "dir");
+}
+
+function cruiseFence(workspace, root) {
+  let stdout;
+  try {
+    stdout = execFileSync(
+      process.execPath,
+      [
+        DEPCRUISE_BIN,
+        ".",
+        "--config",
+        CONFIG_PATH,
+        "--ts-config",
+        "tsconfig.json",
+        "--output-type",
+        "json",
+      ],
+      {
+        cwd: path.join(root, "apps/app"),
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          DEPCRUISE_WORKSPACE: workspace,
+          DEPCRUISE_SIBLING_APPS: "",
+        },
+      },
+    );
+  } catch (error) {
+    stdout = error.stdout;
+  }
+  if (!stdout || !stdout.trim().startsWith("{")) {
+    throw new Error(`depcruise produced no report:\n${stdout ?? ""}`);
+  }
+  const hits = Object.fromEntries(FENCE_RULES.map((rule) => [rule, []]));
+  for (const v of JSON.parse(stdout).summary.violations) {
+    hits[v.rule.name]?.push(`${v.from} -> ${v.to}`);
+  }
+  for (const rule of FENCE_RULES) hits[rule].sort();
+  return hits;
+}
+
+const TS = (body) => `${body}\n`;
+
+/** A stand-in for `packages/theme`: the same `exports` shape, one line per module. */
+const THEME_PACKAGE = {
+  "packages/theme/package.json": JSON.stringify({
+    name: "@repo/theme",
+    type: "module",
+    exports: {
+      "./tailwind": "./src/tailwind.config.ts",
+      "./signet": "./src/signet.ts",
+      "./nav-glyphs": "./src/nav-glyphs.ts",
+      "./tokens": "./src/tokens.ts",
+      "./frapp.css": "./src/frapp.css",
+    },
+  }),
+  "packages/theme/src/tailwind.config.ts": TS("export default {};"),
+  "packages/theme/src/signet.ts": TS("export const SG = 1;"),
+  "packages/theme/src/nav-glyphs.ts": TS("export const NG = 1;"),
+  "packages/theme/src/tokens.ts": TS("export const TK = 1;"),
+  "packages/theme/src/frapp.css": ":root { --fr-x: 0; }\n",
+};
+
+/** A shared package whose own module reads the legacy theme, as `@repo/hooks` does today. */
+const HOOKS_PACKAGE = {
+  "packages/hooks/package.json": JSON.stringify({
+    name: "@repo/hooks",
+    type: "module",
+    exports: { ".": "./src/index.ts" },
+  }),
+  "packages/hooks/src/index.ts": TS("export * from './avatar';"),
+  "packages/hooks/src/avatar.ts": TS(
+    "import { SG } from '@repo/theme/signet';\nexport const AV = SG;",
+  ),
+};
+
+const FENCE_APP = {
+  "apps/app/tsconfig.json": JSON.stringify({
+    compilerOptions: { paths: { "@/*": ["./*"] } },
+    include: ["**/*.ts"],
+  }),
+  // Legacy.
+  "apps/app/components/button.ts": TS("export const B = 1;"),
+  "apps/app/lib/theme.ts": TS("export const T = 1;"),
+  "apps/app/lib/glass-paint.ts": TS("export const G = 1;"),
+  "apps/app/lib/tasks/status-hue.ts": TS("export const SH = 1;"),
+  "apps/app/app/(app)/chat.ts": TS("export const L = 1;"),
+  "apps/app/tailwind.config.ts": TS("export default {};"),
+  // Legacy may import the new tree (the switch row opens it); never the reverse.
+  "apps/app/app/(app)/home.ts": TS(
+    "import { S } from '../../frapp/shell';\nexport const H = S;",
+  ),
+  // The phone's plumbing: open there, legacy on web.
+  "apps/app/lib/frapp-client.ts": TS("export const C = 1;"),
+  // Open on the phone by its path, but it wraps a legacy component.
+  "apps/app/lib/wrapper.ts": TS(
+    "import { B } from '../components/button';\nexport const W = B;",
+  ),
+
+  "apps/app/frapp/shell.ts": TS("export const S = 1;"),
+  // Direct imports, by relative path and by the `@/` alias.
+  "apps/app/frapp/direct.ts": TS(
+    "import { B } from '@/components/button';\nimport { S } from './shell';\n" +
+      "import { T } from '../lib/theme';\nimport { G } from '@/lib/glass-paint';\n" +
+      "import { SH } from '@/lib/tasks/status-hue';\nimport { C } from '../lib/frapp-client';\n" +
+      "export const X = [B, S, T, G, SH, C];",
+  ),
+  "apps/app/app/(app)/(frapp)/x/messages.ts": TS(
+    "import { L } from '../../chat';\nimport { S } from '@/frapp/shell';\n" +
+      "export const M = [L, S];",
+  ),
+  // The pass-through: an open module that leads to legacy.
+  "apps/app/frapp/through.ts": TS(
+    "import { W } from '@/lib/wrapper';\nexport const X = W;",
+  ),
+  // `@repo/theme`: fenced whole, but for the two token modules.
+  "apps/app/frapp/themed.ts": TS(
+    "import { SG } from '@repo/theme/signet';\nimport { NG } from '@repo/theme/nav-glyphs';\n" +
+      "import preset from '@repo/theme/tailwind';\nexport const X = [SG, NG, preset];",
+  ),
+  "apps/app/frapp/tokens.ts": TS(
+    "import { TK } from '@repo/theme/tokens';\nimport '@repo/theme/frapp.css';\n" +
+      "export const X = TK;",
+  ),
+  "apps/app/frapp/root-config.ts": TS(
+    "import config from '@/tailwind.config';\nexport const X = config;",
+  ),
+  // A shared package is open, and what it reaches inside packages/ is not
+  // this rule's business yet: `@repo/hooks` reads the legacy theme today.
+  "apps/app/frapp/data.ts": TS(
+    "import { AV } from '@repo/hooks';\nexport const X = AV;",
+  ),
+  // Only a spec's filename is exempt. A config file or a test helper under the
+  // new tree can ship, or be imported by a file that does.
+  "apps/app/frapp/screen.spec.ts": TS(
+    "import { B } from '../components/button';\nexport const P = B;",
+  ),
+  "apps/app/frapp/rows.config.ts": TS(
+    "import { B } from '../components/button';\nexport const R = B;",
+  ),
+  "apps/app/frapp/uses-config.ts": TS(
+    "import { R } from './rows.config';\nexport const X = R;",
+  ),
+  "apps/app/frapp/test/fixtures.ts": TS(
+    "import { B } from '../../components/button';\nexport const F = B;",
+  ),
+};
+
+function cruiseFenceProbe(workspace) {
+  const root = mkdtempSync(path.join(tmpdir(), "depcruise-fence-"));
+  try {
+    writeTree(root, { ...THEME_PACKAGE, ...HOOKS_PACKAGE, ...FENCE_APP });
+    linkPackage(root, "theme", path.join(root, "packages/theme"));
+    linkPackage(root, "hooks", path.join(root, "packages/hooks"));
+    return cruiseFence(workspace, root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const THEME = "../../packages/theme/src";
+
+test("new-ui-no-legacy: the new tree imports no legacy UI, on web", () => {
+  const hits = cruiseFenceProbe("apps/web");
+  assert.deepEqual(hits["new-ui-no-legacy"], [
+    "app/(app)/(frapp)/x/messages.ts -> app/(app)/chat.ts",
+    "frapp/direct.ts -> components/button.ts",
+    "frapp/direct.ts -> lib/frapp-client.ts",
+    "frapp/direct.ts -> lib/glass-paint.ts",
+    "frapp/direct.ts -> lib/tasks/status-hue.ts",
+    "frapp/direct.ts -> lib/theme.ts",
+    "frapp/root-config.ts -> tailwind.config.ts",
+    "frapp/rows.config.ts -> components/button.ts",
+    "frapp/test/fixtures.ts -> components/button.ts",
+    `frapp/themed.ts -> ${THEME}/nav-glyphs.ts`,
+    `frapp/themed.ts -> ${THEME}/signet.ts`,
+    `frapp/themed.ts -> ${THEME}/tailwind.config.ts`,
+    "frapp/through.ts -> lib/wrapper.ts",
+  ]);
+  // The same ends again, and what each chain leads to.
+  assert.deepEqual(hits["new-ui-no-legacy-reachable"], [
+    "app/(app)/(frapp)/x/messages.ts -> app/(app)/chat.ts",
+    "frapp/direct.ts -> components/button.ts",
+    "frapp/direct.ts -> lib/frapp-client.ts",
+    "frapp/direct.ts -> lib/glass-paint.ts",
+    "frapp/direct.ts -> lib/tasks/status-hue.ts",
+    "frapp/direct.ts -> lib/theme.ts",
+    "frapp/root-config.ts -> tailwind.config.ts",
+    "frapp/rows.config.ts -> components/button.ts",
+    "frapp/test/fixtures.ts -> components/button.ts",
+    "frapp/through.ts -> components/button.ts",
+    "frapp/through.ts -> lib/wrapper.ts",
+    "frapp/uses-config.ts -> components/button.ts",
+  ]);
+});
+
+test("new-ui-no-legacy: on the phone, lib/ plumbing stays open but not its look modules, nor what a lib/ module leads to", () => {
+  const hits = cruiseFenceProbe("apps/mobile");
+  assert.deepEqual(hits["new-ui-no-legacy"], [
+    "app/(app)/(frapp)/x/messages.ts -> app/(app)/chat.ts",
+    "frapp/direct.ts -> components/button.ts",
+    "frapp/direct.ts -> lib/glass-paint.ts",
+    "frapp/direct.ts -> lib/tasks/status-hue.ts",
+    "frapp/direct.ts -> lib/theme.ts",
+    "frapp/rows.config.ts -> components/button.ts",
+    "frapp/test/fixtures.ts -> components/button.ts",
+    `frapp/themed.ts -> ${THEME}/nav-glyphs.ts`,
+    `frapp/themed.ts -> ${THEME}/signet.ts`,
+    `frapp/themed.ts -> ${THEME}/tailwind.config.ts`,
+  ]);
+  // `frapp/through.ts -> lib/wrapper.ts` is an open edge; the chain is not.
+  assert.deepEqual(hits["new-ui-no-legacy-reachable"], [
+    "app/(app)/(frapp)/x/messages.ts -> app/(app)/chat.ts",
+    "frapp/direct.ts -> components/button.ts",
+    "frapp/direct.ts -> lib/glass-paint.ts",
+    "frapp/direct.ts -> lib/tasks/status-hue.ts",
+    "frapp/direct.ts -> lib/theme.ts",
+    "frapp/rows.config.ts -> components/button.ts",
+    "frapp/test/fixtures.ts -> components/button.ts",
+    "frapp/through.ts -> components/button.ts",
+    "frapp/uses-config.ts -> components/button.ts",
+  ]);
+});
+
+// The probe's `@repo/theme` is a stand-in. This cruises the real package from
+// a new-tree file that imports every subpath it exports, so the fence is
+// pinned to the paths those really resolve to: all fenced, but for the token
+// modules once #6444 adds them.
+test("new-ui-no-legacy: every export of the real @repo/theme is fenced, but for the token modules", () => {
+  const themeDir = path.join(REPO_ROOT, "packages/theme");
+  const { exports } = JSON.parse(
+    readFileSync(path.join(themeDir, "package.json"), "utf8"),
+  );
+  const OPEN = /^\.\/src\/(tokens\.ts|frapp\.css)$/;
+  const subpaths = Object.entries(exports).map(([key, target]) => ({
+    specifier: `@repo/theme/${key.slice(2)}`,
+    file: path.basename(target),
+    open: OPEN.test(target),
+  }));
+  assert.ok(subpaths.length >= 10, "read the package's exports");
+
+  for (const workspace of ["apps/web", "apps/mobile"]) {
+    const root = mkdtempSync(path.join(tmpdir(), "depcruise-fence-"));
+    try {
+      writeTree(root, {
+        "apps/app/tsconfig.json": FENCE_APP["apps/app/tsconfig.json"],
+        "apps/app/frapp/themed.ts": TS(
+          subpaths.map((s) => `import '${s.specifier}';`).join("\n"),
+        ),
+      });
+      linkPackage(root, "theme", themeDir);
+      const fenced = cruiseFence(workspace, root)["new-ui-no-legacy"].map(
+        (hit) => path.basename(hit),
+      );
+      assert.deepEqual(
+        fenced,
+        subpaths
+          .filter((s) => !s.open)
+          .map((s) => s.file)
+          .sort(),
+        workspace,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
 });

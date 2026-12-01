@@ -29,7 +29,16 @@ jobs:
       # URLs; options are passed as CLI args (no lychee.toml) to stay
       # version-stable across lychee releases.
       #
-      # design-system/reference holds committed design-tool HTML exports. They
+      # spec/ui/reference/app and spec/ui/reference/onboarding hold the cutover's
+      # board exports (#6441): rendered HTML whose in-page anchors and font
+      # links resolve only in a browser, so they are excluded as link sources;
+      # spec/ui/reference/MANIFEST.md, one level up, stays checked. Both can be
+      # whole directories because neither holds a markdown file. The exclusion
+      # that was scoped to the one file web-dashboard/reference/web-framework.dc.html
+      # (so that directory's README.md stayed checked) went on 2026-12-01 with
+      # the file (#6441); that README.md is checked through the `spec` walk.
+      #
+      # Until 2026-12-01 design-system/reference held committed design-tool HTML exports. They
       # are consumed as source text, not rendered — their runtime scaffolding
       # (support.js, ios-frame.jsx) is deliberately not committed, so they carry
       # references that resolve nowhere. Excluding them as link *sources* keeps
@@ -53,11 +62,6 @@ jobs:
       # href="#…" anchors that only resolve inside a rendered board), so the
       # directory is excluded while spec/ui/landing/reference/README.md, one
       # level up, stays checked.
-      #
-      # The second exclusion below is scoped to the ONE file rather than its
-      # directory, because that directory also holds a README.md whose relative
-      # links and heading anchors this job is the only coverage for. Excluding
-      # the directory would silently drop 13 checked links.
       #
       # `.claude` is in the input list because agent-authored markdown carries
       # relative links and heading anchors that nothing else in the repo
@@ -87,5 +91,5 @@ jobs:
       - name: Check internal markdown links
         uses: lycheeverse/lychee-action@v2
         with:
-          args: "--offline --include-fragments --no-progress --exclude-path spec/ui/design-system/reference --exclude-path spec/ui/web-dashboard/reference/web-framework.dc.html --exclude-path spec/ui/landing/reference/canvas docs spec .claude AGENTS.md README.md CONTRIBUTING.md apps/web/AGENTS.md apps/landing/AGENTS.md .github/pull_request_template.md"
+          args: "--offline --include-fragments --no-progress --exclude-path spec/ui/reference/app --exclude-path spec/ui/reference/onboarding --exclude-path spec/ui/landing/reference/canvas docs spec .claude AGENTS.md README.md CONTRIBUTING.md apps/web/AGENTS.md apps/landing/AGENTS.md .github/pull_request_template.md"
           fail: true

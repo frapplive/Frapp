@@ -260,6 +260,20 @@ const HTTP_LEDGER: Record<string, Entry> = {
       test: 'withholds the files of a sender the caller has blocked, and signs nothing for them',
     },
   },
+  ChatController_listLinkPreviewImages_v1: {
+    status: 'masked',
+    proof: {
+      spec: 'application/services/chat-link-preview.service.spec.ts',
+      test: 'withholds the image of a sender the viewer blocked',
+    },
+  },
+  ChatController_removeLinkPreview_v1: {
+    status: 'masked',
+    proof: {
+      spec: 'application/services/chat-link-preview.service.spec.ts',
+      test: 'masks the row it answers with against the caller’s block list',
+    },
+  },
   ChatController_resolveAuthorAvatars_v1: {
     status: 'not-hidden',
     why: 'Imported archive authors only (`sender_id: null`). Blocks are keyed on `users.id`, so there is nobody to have blocked.',
@@ -284,6 +298,9 @@ const HTTP_LEDGER: Record<string, Entry> = {
   // #3926: its creator's own sign-up card, or a `channels:manage` holder
   // closing anyone's, as Close poll is.
   ChatController_closeCard_v1: OFFICER_MODERATION,
+  // #6335: its organizer's own Find a time, or a `channels:manage` holder
+  // scheduling anyone's, as Close is; it returns the card it stamped.
+  ChatController_scheduleFindTime_v1: OFFICER_MODERATION,
   ChatFormController_getOwnResponse_v1: OWN_FORM_ANSWERS,
   ChatFormController_saveResponse_v1: OWN_FORM_ANSWERS,
   // #3926 step 4: every member's answers, for the form's creator only. A
@@ -742,12 +759,15 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   // never one the author can no longer see; nothing another member wrote.
   // Chat timeouts (#6006): tell a member an officer timed them out, lifted
   // it, or that it ran out.
-  'application/services/chat-timeout.service.ts': {
+  // Chat timeouts (#6006) and mutes (#6334) push through one helper: tell a
+  // member an officer timed them out or muted them in a channel they read,
+  // lifted it, or that a timeout ran out.
+  'application/services/chat-moderation.ts': {
     calls: 1,
     entries: [
       {
         status: 'no-foreign-content',
-        why: 'Tells a member about their own timeout: who set or lifted it, how long, and the reason the officer wrote for them. It quotes no chat message.',
+        why: 'Tells a member about their own timeout or mute: who set or lifted it, how long or which channel (one they read), and the reason the officer wrote for them. It quotes no chat message.',
       },
     ],
   },

@@ -257,6 +257,13 @@ import {
   CLOSE_FORM_CONFIRM_LABEL,
   CLOSE_FORM_CONFIRM_TITLE,
 } from "@repo/chat-core/forms";
+import {
+  CLOSE_FIND_TIME_CONFIRM_BODY,
+  CLOSE_FIND_TIME_CONFIRM_LABEL,
+  CLOSE_FIND_TIME_CONFIRM_TITLE,
+  findTimeEventDraft,
+  readFindTimePayload,
+} from "@repo/chat-core/find-times";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import { replyPreviewText } from "./reply-quote";
 import { OpsSetupNudge } from "./ops-setup-nudge";
@@ -288,6 +295,15 @@ import {
   type TimeoutTarget,
 } from "@/components/members/timeout-member-dialog";
 import {
+  MuteMemberDialog,
+  type MuteTarget,
+} from "@/components/members/mute-member-dialog";
+import {
+  CHAT_MUTE_COPY,
+  chatMuteNotice,
+  muteOfferedIn,
+} from "@repo/chat-core/chat-mute";
+import {
   chatTimeoutNotice,
   timeOutOfferedIn,
 } from "@repo/chat-core/chat-timeout";
@@ -316,10 +332,17 @@ import {
   type PollDraft,
 } from "@repo/chat-core/poll-draft";
 import { eventQuickDraftFrom, type EventQuickDraft } from "./event-quick-draft";
+import { emptyFindTimeDraft, type FindTimeFormDraft } from "./find-time-draft";
+import {
+  FindTimeScheduleContext,
+  type ScheduleFindTime,
+} from "./find-time-schedule";
+import { isoToLocalInput } from "@/components/events/local-input";
 import {
   Composer,
   EventEditorDialog,
   EventQuickForm,
+  FindTimeForm,
   LogHoursForm,
   MemberDetailSheet,
   PointsAdjustmentForm,
@@ -556,6 +579,43 @@ function escapeBelongsElsewhere(target: EventTarget | null): boolean {
     if (target.closest("input, textarea, select")) return true;
   }
   return document.querySelector(ESCAPE_OWNERS) !== null;
+}
+
+/**
+ * What the chat's full event editor opens on (#3773, #6335): the `datetime-
+ * local` prefill, the channel its card posts in, and, when a Find a time
+ * card's Schedule opened it, which card and time to link the new event to.
+ */
+interface EventEditorOpening {
+  open: boolean;
+  channelId: string;
+  name?: string;
+  description?: string;
+  location?: string;
+  pointValue?: number;
+  startAt?: string;
+  endAt?: string;
+  findTime?: {
+    messageId: string;
+    optionId: string;
+    threadRootId: string | null;
+  };
+}
+
+/** The editor's opening from the + card's Event form's More options. */
+function eventEditorFromQuickDraft(
+  channelId: string,
+  draft: EventQuickDraft,
+): EventEditorOpening {
+  return {
+    open: true,
+    channelId,
+    name: draft.name,
+    location: draft.location,
+    pointValue: draft.pointValue,
+    startAt: prefillLocalInput(draft.date, draft.startTime),
+    endAt: prefillLocalInput(draft.date, draft.endTime),
+  };
 }
 
 /**
@@ -963,9 +1023,7 @@ export function ChatShell({
     useState(initialChannelId);
   // An unreachable channel this panel took off the address itself: the
   // address then naming none is not a new target.
-  const [droppedChannelId, setDroppedChannelId] = useState<string | null>(
-    null,
-  );
+  const [droppedChannelId, setDroppedChannelId] = useState<string | null>(null);
   /**
    * Which of the two columns is on screen below `lg`.
    *
@@ -1859,11 +1917,37 @@ export function ChatShell({
   );
   const myTimeout = useMyChatTimeout();
   const timeoutNow = useNowDate();
-  const timeoutNotice = chatTimeoutNotice(
-    myTimeout.data,
+  // Chat mutes (#6334): Mute in #channel beside Time out, for a viewer
+  // holding `members:mute`; and the viewer's own mute here, whose banner
+  // takes the composer's place as a timeout's does (a timeout's first: it
+  // reaches every channel, and says until when).
+  const muteHere = muteOfferedIn(
+    can("members:mute", permissionsPayload?.permissions),
     activeChannel,
-    timeoutNow,
   );
+  const [muteTarget, setMuteTarget] = useState<MuteTarget | null>(null);
+  const muteChannelId = activeChannel?.id ?? null;
+  const muteChannelName = activeChannel?.name ?? "";
+  const muteAction = useMemo(
+    () =>
+      muteHere && muteChannelId
+        ? {
+            label: CHAT_MUTE_COPY.menu,
+            onSelect: (message: ChatMessage) => {
+              if (!message.sender_id) return;
+              setMuteTarget({
+                userId: message.sender_id,
+                name: resolveAuthorName(message, nameFor) ?? "this member",
+                channel: { id: muteChannelId, name: muteChannelName },
+              });
+            },
+          }
+        : undefined,
+    [muteHere, muteChannelId, muteChannelName, nameFor],
+  );
+  const timeoutNotice =
+    chatTimeoutNotice(myTimeout.data, activeChannel, timeoutNow) ??
+    chatMuteNotice(myTimeout.data?.mutes, activeChannel);
 
   // Chat backgrounds (#3973): the open channel's, for the menu's picker.
   const channelBackground = useChatBackground(activeChannel?.id ?? null);
@@ -1881,13 +1965,12 @@ export function ChatShell({
   // channel, kept until it posts or is discarded (`use-plus-drafts.ts`).
   const plusDrafts = usePlusDrafts();
   // The full event editor, opened by the card's Event form's More options
-  // with what was typed carried over. Its card posts in the channel it came
-  // from (#3773).
-  const [eventEditor, setEventEditor] = useState<{
-    open: boolean;
-    channelId: string;
-    draft: EventQuickDraft;
-  } | null>(null);
+  // with what was typed carried over, or by a Find a time card's Schedule
+  // with that time (#6335). Its card posts in the channel it came from
+  // (#3773).
+  const [eventEditor, setEventEditor] = useState<EventEditorOpening | null>(
+    null,
+  );
   // The Service hours form's writes are paid-ops (#841); the dialog takes its
   // host's gate, as on the Service page.
   const hoursGate = useSubscriptionGate();
@@ -2089,6 +2172,29 @@ export function ChatShell({
               }}
             />
           );
+        case "find_time":
+          return (
+            <FindTimeForm
+              key={key}
+              {...kept}
+              initialDraft={
+                plusDrafts.get<FindTimeFormDraft>(channelId, "find_time") ??
+                emptyFindTimeDraft()
+              }
+              onDiscard={discard}
+              onPost={async (card) => {
+                const result = await channel.sendFindTime(channelId, card);
+                // As the poll form: posted, but not saved on this device.
+                if (result.ok && result.warning) {
+                  toast({
+                    title: "Find a time posted",
+                    description: result.warning,
+                  });
+                }
+                return result;
+              }}
+            />
+          );
         case "event":
           return (
             <EventQuickForm
@@ -2103,7 +2209,7 @@ export function ChatShell({
                 // The draft stays until the editor creates the event, so
                 // cancelling the editor loses nothing either.
                 plusDrafts.save(channelId, "event", draft);
-                setEventEditor({ open: true, channelId, draft });
+                setEventEditor(eventEditorFromQuickDraft(channelId, draft));
                 card.close();
               }}
             />
@@ -2352,14 +2458,46 @@ export function ChatShell({
               description: CLOSE_FORM_CONFIRM_BODY,
               confirmLabel: CLOSE_FORM_CONFIRM_LABEL,
             }
-          : {
-              title: CLOSE_SIGNUP_CONFIRM_TITLE,
-              description: CLOSE_SIGNUP_CONFIRM_BODY,
-              confirmLabel: CLOSE_SIGNUP_CONFIRM_LABEL,
-            },
+          : kind === "find_time"
+            ? {
+                title: CLOSE_FIND_TIME_CONFIRM_TITLE,
+                description: CLOSE_FIND_TIME_CONFIRM_BODY,
+                confirmLabel: CLOSE_FIND_TIME_CONFIRM_LABEL,
+              }
+            : {
+                title: CLOSE_SIGNUP_CONFIRM_TITLE,
+                description: CLOSE_SIGNUP_CONFIRM_BODY,
+                confirmLabel: CLOSE_SIGNUP_CONFIRM_LABEL,
+              },
         () => closeCard(messageId, threadRootId, kind),
       ),
     [confirmThen, closeCard],
+  );
+  // A Find a time card's Schedule (#6335): New event, filled in with the
+  // card's title, details and that time in the viewer's zone. The card is
+  // linked once the event exists (`onCreated` below); leaving the editor
+  // links nothing.
+  const openFindTimeSchedule = useCallback<ScheduleFindTime>(
+    (message, optionId) => {
+      const payload = readFindTimePayload(message);
+      const option = payload?.options.find((each) => each.id === optionId);
+      if (!payload || !option) return;
+      const draft = findTimeEventDraft(payload, option);
+      setEventEditor({
+        open: true,
+        channelId: message.channel_id,
+        name: draft.name,
+        description: draft.description,
+        startAt: isoToLocalInput(draft.startsAt),
+        endAt: isoToLocalInput(draft.endsAt),
+        findTime: {
+          messageId: message.id,
+          optionId,
+          threadRootId: message.thread_root_id ?? null,
+        },
+      });
+    },
+    [],
   );
   const handleTimelineCloseCard = useCallback(
     (messageId: string, kind: ClosableCardKind) =>
@@ -3448,6 +3586,7 @@ export function ChatShell({
     react: channelReact,
     unreact: channelUnreact,
     edit: channelEdit,
+    removePreview: channelRemovePreview,
     act: channelAct,
   } = channel;
   const threadWrites = useMemo<ThreadRowWrites>(
@@ -3456,6 +3595,7 @@ export function ChatShell({
       unreact: channelUnreact,
       edit: channelEdit,
       delete: handleDeleteMessage,
+      removePreview: channelRemovePreview,
       closePoll: handleClosePoll,
       closeCard: handleCloseCard,
       act: channelAct,
@@ -3465,6 +3605,7 @@ export function ChatShell({
       channelUnreact,
       channelEdit,
       channelAct,
+      channelRemovePreview,
       handleDeleteMessage,
       handleClosePoll,
       handleCloseCard,
@@ -4063,6 +4204,7 @@ export function ChatShell({
           onReport={handleReport}
           onBlock={handleBlock}
           onTimeOut={timeOutHere ? handleTimeOut : undefined}
+          mute={muteAction}
           timeoutNotice={timeoutNotice}
           onForward={handleForward}
           onOpenProfile={openProfile}
@@ -4093,7 +4235,23 @@ export function ChatShell({
       </MentionChipTargetsContext.Provider>
     ) : null;
 
-  return (
+  // The editor's new event, linked to the Find a time card whose Schedule
+  // opened it. `scheduleFindTime` toasts its own refusal; the event stands
+  // either way.
+  const scheduling = eventEditor?.findTime;
+  const scheduleFromEditor =
+    eventEditor && scheduling
+      ? (eventId: string) =>
+          channel.scheduleFindTime({
+            channelId: eventEditor.channelId,
+            threadRootId: scheduling.threadRootId,
+            messageId: scheduling.messageId,
+            optionId: scheduling.optionId,
+            eventId,
+          })
+      : undefined;
+
+  const shell = (
     /*
       Flush columns, 100vh, independent scroll (`1b` — the board counts the app
       nav as the third; chat owns the other two). The dashboard shell hosts
@@ -4867,7 +5025,7 @@ export function ChatShell({
                   }
                   // An edit authorizes as a post (`spec/behavior/chat/README.md`
                   // § Channels → Channel-access enforcement), so a member who can't
-                  // post here, such as an alumnus in an ordinary channel, isn't
+                  // post here, such as one left off a who-can-post list, isn't
                   // offered one (#2775).
                   onEdit={
                     activeChannel?.can_post !== false
@@ -4876,6 +5034,10 @@ export function ChatShell({
                       : undefined
                   }
                   onDelete={handleDeleteMessage}
+                  onRemoveLinkPreview={(message) =>
+                    // The action toasts a refusal itself; nothing to add here.
+                    void channel.removePreview(message.id).catch(() => {})
+                  }
                   onClosePoll={handleClosePoll}
                   onCloseCard={handleTimelineCloseCard}
                   onFlag={(messageId, flag) =>
@@ -4890,6 +5052,7 @@ export function ChatShell({
                   onReport={handleReport}
                   onBlock={handleBlock}
                   onTimeOut={timeOutHere ? handleTimeOut : undefined}
+                  mute={muteAction}
                   onForward={handleForward}
                   onOpenProfile={openProfile}
                   isMember={isMember}
@@ -5167,19 +5330,20 @@ export function ChatShell({
           mode="create"
           event={null}
           usingPreviewData={false}
-          // Created: the card's draft has become the event.
-          onSaved={() => plusDrafts.drop(eventEditor.channelId, "event")}
-          initialName={eventEditor.draft.name}
-          initialLocation={eventEditor.draft.location}
-          initialPointValue={eventEditor.draft.pointValue}
-          initialStartAt={prefillLocalInput(
-            eventEditor.draft.date,
-            eventEditor.draft.startTime,
-          )}
-          initialEndAt={prefillLocalInput(
-            eventEditor.draft.date,
-            eventEditor.draft.endTime,
-          )}
+          // Created: the + card's draft has become the event. One opened by
+          // Find a time's Schedule leaves that draft alone.
+          onSaved={() => {
+            if (!eventEditor.findTime) {
+              plusDrafts.drop(eventEditor.channelId, "event");
+            }
+          }}
+          onCreated={scheduleFromEditor}
+          initialName={eventEditor.name}
+          initialDescription={eventEditor.description}
+          initialLocation={eventEditor.location}
+          initialPointValue={eventEditor.pointValue}
+          initialStartAt={eventEditor.startAt}
+          initialEndAt={eventEditor.endAt}
           postToChannelId={eventEditor.channelId}
           trackChatCard={channel.trackEventCard}
         />
@@ -5193,6 +5357,10 @@ export function ChatShell({
         target={timeoutTarget}
         onClose={() => setTimeoutTarget(null)}
       />
+      <MuteMemberDialog
+        target={muteTarget}
+        onClose={() => setMuteTarget(null)}
+      />
       {/* Mounted only while open: its channel and roster reads have no
           work to do for a closed dialog. */}
       {forwardTarget ? (
@@ -5205,5 +5373,12 @@ export function ChatShell({
         />
       ) : null}
     </div>
+  );
+  // A Find a time card's Schedule, wherever the card is drawn in this shell
+  // (the timeline or a thread), opens the editor above (#6335).
+  return (
+    <FindTimeScheduleContext.Provider value={openFindTimeSchedule}>
+      {shell}
+    </FindTimeScheduleContext.Provider>
   );
 }

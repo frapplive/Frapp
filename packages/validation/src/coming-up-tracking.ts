@@ -11,7 +11,7 @@
 
 import { meetingDueLabel, meetingLocalDay } from "./meeting-copy";
 import {
-  suggestTaskOwner,
+  suggestDateOwner,
   taskTitleFrom,
   type GuessableMember,
 } from "./task-suggestion-guess";
@@ -521,7 +521,7 @@ export function comingUpPostReview(input: {
     const named =
       suggestion?.task?.assignee_id ??
       item?.owner_user_id ??
-      suggestTaskOwner(text, input.members);
+      suggestDateOwner(text, input.members);
     const owner = named && memberIds.has(named) ? named : null;
     const title = suggestion?.task?.title ?? taskTitleFrom(base.text);
     rows.push({
