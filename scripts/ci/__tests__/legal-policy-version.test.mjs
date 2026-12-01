@@ -84,6 +84,10 @@
 //   build's consent screen still says Frapp AI and links the policy, and two
 //   Privacy sentences that named the two old names were reworded so they do
 //   not repeat the one new name.
+//   Naming the camera for a photo sent in chat or added to an album, and the
+//   library for album and document photos (2026-12-01, #6464, wording Paul
+//   approved), moved only the Privacy pin on the #4763 camera precedent,
+//   pending the owner's material-or-not ruling in its PR.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't

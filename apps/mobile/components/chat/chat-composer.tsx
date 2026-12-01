@@ -40,6 +40,7 @@ import {
   DictationOriginal,
   DictationTidying,
   DICTATION_MIC_SIZE,
+  FieldControl,
 } from "@/components/dictation/dictation-controls";
 import { useFieldDictation } from "@/components/dictation/use-field-dictation";
 import {
@@ -635,26 +636,13 @@ export function ChatComposer({
             />
             {fieldTools > 0 ? (
               <View style={styles.fieldTools}>
-                {showCamera ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Take a photo"
-                    accessibilityState={{ disabled: !canUseCamera }}
+                {showCamera && onCamera ? (
+                  <FieldControl
                     disabled={!canUseCamera}
-                    hitSlop={6}
+                    glyph={CameraLineGlyph}
+                    label="Take a photo"
                     onPress={onCamera}
-                    style={({ pressed }) => [
-                      styles.camera,
-                      !canUseCamera ? styles.cameraDisabled : null,
-                      pressed
-                        ? { backgroundColor: tokens.color.surface.card }
-                        : null,
-                    ]}
-                  >
-                    <CameraLineGlyph
-                      color={tokens.color.text.mutedForeground}
-                    />
-                  </Pressable>
+                  />
                 ) : null}
                 {canDictate ? (
                   <DictationMic
@@ -1186,16 +1174,6 @@ function createStyles(tokens: SignetTokens, brand: ChapterBranding) {
       flexDirection: "row",
       right: (tokens.touch.minimum - DICTATION_MIC_SIZE) / 2 - INPUT_BORDER,
       bottom: (tokens.touch.minimum - DICTATION_MIC_SIZE) / 2 - INPUT_BORDER,
-    },
-    camera: {
-      width: DICTATION_MIC_SIZE,
-      height: DICTATION_MIC_SIZE,
-      borderRadius: DICTATION_MIC_SIZE / 2,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    cameraDisabled: {
-      opacity: 0.4,
     },
     // The waveform or the pulsing words, in the box's own frame.
     dictating: {

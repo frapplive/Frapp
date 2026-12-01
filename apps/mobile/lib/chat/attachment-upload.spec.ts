@@ -8,9 +8,9 @@ import {
   PHOTO_MAX_EDGE,
   pickChatPhotos,
   recoverChatPhotos,
-  resetRecoverChatPhotosForTest,
   resolveUploadable,
   takeChatPhoto,
+  takeChatPhotoFor,
   takeImage,
   CAMERA_COPY,
   uploadChatPhoto,
@@ -1038,27 +1038,80 @@ describe("takeImage (#6464)", () => {
   });
 });
 
-describe("recoverChatPhotos (Android, #6464)", () => {
+describe("chat's camera note and recoverChatPhotos (Android, #6464)", () => {
   const picker = vi.mocked(ImagePicker);
+  const stranded = {
+    canceled: false,
+    assets: [{ uri: "file:///stranded.jpg", width: 4032, height: 3024 }],
+  };
+  function memory(initial: Record<string, string> = {}) {
+    const items = new Map(Object.entries(initial));
+    return {
+      items,
+      getItem: vi.fn(async (key: string) => items.get(key) ?? null),
+      setItem: vi.fn(async (key: string, value: string) => {
+        items.set(key, value);
+      }),
+      removeItem: vi.fn(async (key: string) => {
+        items.delete(key);
+      }),
+    };
+  }
+  const note = (channelId: string, at = Date.now()) => ({
+    "frapp.mobile.chat-camera-open": JSON.stringify({ channelId, at }),
+  });
+
   beforeEach(() => {
-    resetRecoverChatPhotosForTest();
     picker.getPendingResultAsync.mockReset().mockResolvedValue(null);
   });
 
-  it("hands back a stranded shot once per run, as a camera photo", async () => {
-    picker.getPendingResultAsync.mockResolvedValue({
-      canceled: false,
-      assets: [{ uri: "file:///stranded.jpg", width: 4032, height: 3024 }],
+  it("notes the channel while the camera is up, and clears it after", async () => {
+    const storage = memory();
+    let seen: string | undefined;
+    picker.launchCameraAsync.mockImplementationOnce(async () => {
+      seen = storage.items.get("frapp.mobile.chat-camera-open");
+      return { canceled: true } as never;
+    });
+    picker.getCameraPermissionsAsync.mockResolvedValueOnce({
+      granted: true,
+      canAskAgain: true,
     } as never);
-    const first = await recoverChatPhotos();
-    expect(first).toEqual([
+    await takeChatPhotoFor("c1", storage);
+    expect(JSON.parse(seen!)).toMatchObject({ channelId: "c1" });
+    expect(storage.items.size).toBe(0);
+  });
+
+  it("hands the stranded shot back to its own channel, once, as a camera photo", async () => {
+    const storage = memory(note("c1"));
+    picker.getPendingResultAsync.mockResolvedValue(stranded as never);
+    expect(await recoverChatPhotos("c1", storage)).toEqual([
       expect.objectContaining({
         previewUri: "file:///stranded.jpg",
         fromCamera: true,
       }),
     ]);
-    expect(await recoverChatPhotos()).toBeNull();
-    expect(picker.getPendingResultAsync).toHaveBeenCalledTimes(1);
+    expect(await recoverChatPhotos("c1", storage)).toBeNull();
+  });
+
+  it("never takes a stranded pick when chat's camera wasn't open", async () => {
+    // An album, task or profile pick strands in the same app-wide slot.
+    picker.getPendingResultAsync.mockResolvedValue(stranded as never);
+    expect(await recoverChatPhotos("c1", memory())).toBeNull();
+    expect(picker.getPendingResultAsync).not.toHaveBeenCalled();
+  });
+
+  it("leaves another channel's shot for that channel", async () => {
+    const storage = memory(note("c2"));
+    expect(await recoverChatPhotos("c1", storage)).toBeNull();
+    expect(storage.items.size).toBe(1);
+    expect(picker.getPendingResultAsync).not.toHaveBeenCalled();
+  });
+
+  it("drops a stale note without asking", async () => {
+    const storage = memory(note("c1", Date.now() - 31 * 60 * 1000));
+    expect(await recoverChatPhotos("c1", storage)).toBeNull();
+    expect(storage.items.size).toBe(0);
+    expect(picker.getPendingResultAsync).not.toHaveBeenCalled();
   });
 
   it("finds nothing on a cancel, an error result, or a throw", async () => {
@@ -1066,12 +1119,10 @@ describe("recoverChatPhotos (Android, #6464)", () => {
       { canceled: true, assets: null },
       { code: "ERR", message: "x" },
     ]) {
-      resetRecoverChatPhotosForTest();
       picker.getPendingResultAsync.mockResolvedValueOnce(pending as never);
-      expect(await recoverChatPhotos()).toBeNull();
+      expect(await recoverChatPhotos("c1", memory(note("c1")))).toBeNull();
     }
-    resetRecoverChatPhotosForTest();
     picker.getPendingResultAsync.mockRejectedValueOnce(new Error("boom"));
-    expect(await recoverChatPhotos()).toBeNull();
+    expect(await recoverChatPhotos("c1", memory(note("c1")))).toBeNull();
   });
 });

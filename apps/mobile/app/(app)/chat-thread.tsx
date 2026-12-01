@@ -176,7 +176,7 @@ import {
   CHAT_PHOTO_LIMIT,
   pickChatPhotos,
   recoverChatPhotos,
-  takeChatPhoto,
+  takeChatPhotoFor,
   uploadChatPhoto,
   type ChatPhotoPickResult,
   type ChatPhotoTakeResult,
@@ -771,28 +771,30 @@ function ChannelThreadScreen() {
     () => stagePhotos(() => pickChatPhotos(photoRoom)),
     [stagePhotos, photoRoom],
   );
-  const handleCamera = useCallback(
-    () => stagePhotos(takeChatPhoto),
-    [stagePhotos],
-  );
-  // A shot Android stranded by closing Frapp behind the camera comes back
-  // to the tray of the first chat opened, once per run, still unsent
-  // (`recoverChatPhotos` asks only once). The ref keeps this effect on the
-  // channel alone, so a tray change can't cancel it mid-ask.
+  const handleCamera = useCallback(() => {
+    if (!channelId) return;
+    stagePhotos(() => takeChatPhotoFor(channelId));
+  }, [stagePhotos, channelId]);
+  // A shot Android stranded by closing Frapp behind chat's camera comes back
+  // to the tray of the channel it was taken for, unsent, once that channel
+  // can take a photo again (`recoverChatPhotos` takes only its own channel's
+  // shot, never another picker's). The ref keeps this effect on the channel
+  // and its post gate, so a tray change can't cancel it mid-ask.
   const stagePhotosRef = useRef(stagePhotos);
   useEffect(() => {
     stagePhotosRef.current = stagePhotos;
   }, [stagePhotos]);
+  const canTakePhotoHere = canPostNow && !postCapability.isAuditLog;
   useEffect(() => {
-    if (!channelId) return;
-    void recoverChatPhotos().then((recovered) => {
-      if (!recovered || attachChannelRef.current !== channelId) return;
+    if (!channelId || !canTakePhotoHere) return;
+    void recoverChatPhotos(channelId).then((recovered) => {
+      if (!recovered) return;
       stagePhotosRef.current(async () => ({
         status: "picked",
         photos: recovered,
       }));
     });
-  }, [channelId]);
+  }, [channelId, canTakePhotoHere]);
 
   // Whether a draft is a question for Frapp (#4713), set further down once
   // the roster it is read against is known; `false` for a member without Ask.

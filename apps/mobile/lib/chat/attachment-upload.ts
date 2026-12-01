@@ -1,6 +1,7 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { describeChatPhoto } from "./photo-preview";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
@@ -966,39 +967,95 @@ export async function takeChatPhoto(): Promise<ChatPhotoTakeResult> {
   }
 }
 
-/** Whether this app run has already asked for a stranded pick. */
-let pendingChecked = false;
-
 /**
- * The photos a camera shot or library pick left behind when Android closed
- * Frapp behind the camera (low memory, or "Don't keep activities"): the
- * picker holds them until the app asks, once per run. `null` when there are
- * none, always on iOS, and on any error. Marked as camera shots, since
- * nothing says which it was: they are re-encoded on upload, so no EXIF
- * leaves the phone either way.
+ * Where the phone notes that chat's camera is open, and for which channel, so
+ * a shot Android strands by closing Frapp behind the camera (low memory, or
+ * "Don't keep activities") goes back to that channel's tray and nowhere else.
+ * The picker's pending slot is one for the whole app: a stranded album, task
+ * or profile pick lands there too, and without this note it would be taken
+ * for chat's. Kept in storage because the process that wrote it is gone.
  */
-export async function recoverChatPhotos(
-  limit: number = CHAT_PHOTO_LIMIT,
-): Promise<PickedChatPhoto[] | null> {
-  if (pendingChecked || limit < 1) return null;
-  pendingChecked = true;
+const CAMERA_OPEN_KEY = "frapp.mobile.chat-camera-open";
+/** A note older than this is a crash, not a camera still being used. */
+const CAMERA_OPEN_TTL_MS = 30 * 60 * 1000;
+
+type CameraNoteStorage = Pick<
+  typeof AsyncStorage,
+  "getItem" | "setItem" | "removeItem"
+>;
+
+async function noteCameraOpen(
+  channelId: string,
+  storage: CameraNoteStorage,
+): Promise<void> {
   try {
-    const pending = await ImagePicker.getPendingResultAsync();
-    if (!pending || !("canceled" in pending) || pending.canceled) return null;
-    const assets = (pending.assets ?? [])
-      .filter((asset) => asset.type !== "video")
-      .slice(0, limit);
-    return assets.length > 0
-      ? assets.map((asset) => chatPhotoOf(asset, true))
-      : null;
+    await storage.setItem(
+      CAMERA_OPEN_KEY,
+      JSON.stringify({ channelId, at: Date.now() }),
+    );
   } catch {
-    return null;
+    // Without the note a stranded shot is simply not recovered.
   }
 }
 
-/** For specs: forget that this run asked. */
-export function resetRecoverChatPhotosForTest(): void {
-  pendingChecked = false;
+async function clearCameraNote(storage: CameraNoteStorage): Promise<void> {
+  try {
+    await storage.removeItem(CAMERA_OPEN_KEY);
+  } catch {
+    // A stale note expires on its own (`CAMERA_OPEN_TTL_MS`).
+  }
+}
+
+/**
+ * Take one photo for `channelId`'s tray: {@link takeChatPhoto}, noting the
+ * channel while the camera is up so {@link recoverChatPhotos} can return a
+ * shot Android stranded to it.
+ */
+export async function takeChatPhotoFor(
+  channelId: string,
+  storage: CameraNoteStorage = AsyncStorage,
+): Promise<ChatPhotoTakeResult> {
+  await noteCameraOpen(channelId, storage);
+  try {
+    return await takeChatPhoto();
+  } finally {
+    await clearCameraNote(storage);
+  }
+}
+
+/**
+ * The shot chat's camera left behind for `channelId` when Android closed
+ * Frapp behind it, or `null`: always on iOS, when chat's camera wasn't open
+ * for this channel, and on any error. The note is read first, so a stranded
+ * pick from anywhere else in the app is never taken, and a note for another
+ * channel waits for that channel. Marked as a camera shot, so the upload
+ * re-encodes it and no EXIF leaves the phone.
+ */
+export async function recoverChatPhotos(
+  channelId: string,
+  storage: CameraNoteStorage = AsyncStorage,
+): Promise<PickedChatPhoto[] | null> {
+  try {
+    const raw = await storage.getItem(CAMERA_OPEN_KEY);
+    if (raw === null) return null;
+    const note = JSON.parse(raw) as { channelId?: unknown; at?: unknown };
+    const fresh =
+      typeof note.at === "number" && Date.now() - note.at < CAMERA_OPEN_TTL_MS;
+    if (!fresh) {
+      await clearCameraNote(storage);
+      return null;
+    }
+    if (note.channelId !== channelId) return null;
+    await clearCameraNote(storage);
+    const pending = await ImagePicker.getPendingResultAsync();
+    if (!pending || !("canceled" in pending) || pending.canceled) return null;
+    const asset = (pending.assets ?? []).find(
+      (candidate) => candidate.type !== "video",
+    );
+    return asset ? [chatPhotoOf(asset, true)] : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

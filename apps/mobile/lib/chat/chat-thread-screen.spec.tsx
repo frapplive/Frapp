@@ -3,10 +3,8 @@ import React from "react";
 import { act } from "react";
 import { Alert } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import {
-  CAMERA_COPY,
-  resetRecoverChatPhotosForTest,
-} from "@/lib/chat/attachment-upload";
+import { CAMERA_COPY } from "@/lib/chat/attachment-upload";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as expoRouter from "expo-router";
 import {
   create,
@@ -2839,8 +2837,10 @@ describe("chat thread composer: the camera beside the mic (#6464)", () => {
     act(() => tree.unmount());
   });
 
-  it("puts a shot Android stranded behind the camera back in the tray, once", async () => {
-    resetRecoverChatPhotosForTest();
+  it("puts a shot Android stranded behind chat's camera back in its channel's tray", async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValueOnce(
+      JSON.stringify({ channelId: CHANNEL, at: Date.now() }),
+    );
     picker.getPendingResultAsync.mockResolvedValueOnce({
       canceled: false,
       assets: [{ uri: "file:///stranded.jpg", width: 4032, height: 3024 }],

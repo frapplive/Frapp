@@ -29,11 +29,11 @@ import {
   photosFailure,
 } from "@repo/validation";
 import {
+  CameraLineGlyph,
   CheckGlyph,
   PlusGlyph,
   UploadGlyph,
 } from "@/components/control-glyphs";
-import { CameraGlyph } from "@/components/service-hours/camera-glyph";
 import { InlineNote } from "@/components/inline-note";
 import { ListRow, ListSection } from "@/components/list-section";
 import { OptionSheet } from "@/components/option-sheet";
@@ -129,7 +129,9 @@ export const AddPhotosSheet = forwardRef<
   const [channelId, setChannelId] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [picking, setPicking] = useState(false);
+  // A ref, not state, which two taps in one frame would both read as false:
+  // a second launch while the first is up rejects on Android.
+  const pickingRef = useRef(false);
   const sendingRef = useRef(false);
 
   const channels = useAlbumSourceChannels();
@@ -150,11 +152,11 @@ export const AddPhotosSheet = forwardRef<
     : [];
 
   async function upload() {
-    if (picking || room === 0) return;
-    setPicking(true);
+    if (pickingRef.current || room === 0) return;
+    pickingRef.current = true;
     setFailure(null);
     const result = await pickAlbumPhotos(room);
-    setPicking(false);
+    pickingRef.current = false;
     if (result.status === "picked") {
       setPicked((held) => [...held, ...result.images].slice(0, ALBUM_ADD_MAX));
       if (result.refused) setFailure(result.refused);
@@ -165,11 +167,11 @@ export const AddPhotosSheet = forwardRef<
 
   /** One shot from the camera (#6464), picked beside the library's. */
   async function takePhoto() {
-    if (picking || room === 0) return;
-    setPicking(true);
+    if (pickingRef.current || room === 0) return;
+    pickingRef.current = true;
     setFailure(null);
     const result = await takeAlbumPhoto();
-    setPicking(false);
+    pickingRef.current = false;
     if (result.status === "picked") {
       setPicked((held) => [...held, result.image].slice(0, ALBUM_ADD_MAX));
     } else if (result.status === "refused") {
@@ -263,7 +265,9 @@ export const AddPhotosSheet = forwardRef<
         />
         <ListRow
           label={PHOTOS_COPY.takePhoto}
-          leading={<CameraGlyph color={tokens.color.text.mutedForeground} />}
+          leading={
+            <CameraLineGlyph color={tokens.color.text.mutedForeground} />
+          }
           disabled={room === 0 || sending}
           accessibilityHint="Opens the camera to take one."
           onPress={() => void takePhoto()}

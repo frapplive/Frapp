@@ -504,7 +504,10 @@ the camera path ("why not?"), so 0.13.0 ships `expo-camera` again, for s18's Sca
   with the text "Frapp uses the camera to scan an event's check-in code when you tap Scan
   code." `expo-image-picker`'s `cameraPermission` now carries the same text rather than
   being omitted, so the key is the scanner's whichever plugin runs last. `false` there is
-  still the #2296 defect.
+  still the #2296 defect. *2026-12-01 (#6464, #6463):* both plugins now say "Frapp uses the
+  camera to scan an event's check-in code when you tap Scan code, and to take a photo to send
+  in chat or add to an album." (wording Paul approved), since chat and Add photos take photos
+  with `expo-image-picker`'s `launchCameraAsync`.
 - **`android.permission.CAMERA`** is declared by `expo-camera` and requested by the
   scanner, as before #4762; nothing removes it.
 

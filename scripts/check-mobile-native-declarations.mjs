@@ -111,6 +111,8 @@ const RECORDER_DEVICE = "apps/mobile/lib/minutes/recorder/device.ts";
 const DICTATION_SPEECH = "apps/mobile/lib/dictation/speech.ts";
 /** Where s18's Scan code asks for the camera. */
 const CHECK_IN_SCANNER = "apps/mobile/components/check-in/check-in-scanner.tsx";
+/** Where Take photo asks for the camera, for chat and albums (#6464). */
+const CAMERA_PHOTO = { file: "apps/mobile/lib/chat/attachment-upload.ts", call: "requestCameraPermissionsAsync(" };
 
 /**
  * Every iOS purpose string the binary ships, keyed by its Info.plist key.
@@ -161,6 +163,7 @@ export const IOS_PURPOSE_STRINGS = new Map([
     {
       text: "Frapp uses the camera to scan an event's check-in code when you tap Scan code, and to take a photo to send in chat or add to an album.",
       requestedBy: { file: CHECK_IN_SCANNER, call: "useCameraPermissions(" },
+      alsoRequestedBy: [CAMERA_PHOTO],
     },
   ],
   [
@@ -249,7 +252,7 @@ export const ANDROID_RUNTIME_PERMISSIONS = new Map([
   ["android.permission.POST_NOTIFICATIONS", { file: RECORDER_DEVICE, call: "requestNotificationPermissionsAsync(" }],
   ["android.permission.FOREGROUND_SERVICE", { file: RECORDER_DEVICE, call: "allowsBackgroundRecording" }],
   ["android.permission.FOREGROUND_SERVICE_MICROPHONE", { file: RECORDER_DEVICE, call: "allowsBackgroundRecording" }],
-  ["android.permission.CAMERA", { file: CHECK_IN_SCANNER, call: "useCameraPermissions(" }],
+  ["android.permission.CAMERA", { file: CHECK_IN_SCANNER, call: "useCameraPermissions(", alsoRequestedBy: [CAMERA_PHOTO] }],
   ["android.permission.ACCESS_FINE_LOCATION", { file: "apps/mobile/lib/location.ts", call: "requestForegroundPermissionsAsync(" }],
   ["android.permission.ACCESS_COARSE_LOCATION", { file: "apps/mobile/lib/location.ts", call: "requestForegroundPermissionsAsync(" }],
 ]);
@@ -428,14 +431,16 @@ export function requesterProblems(readSource, rosters = [IOS_PURPOSE_STRINGS, AN
     for (const [key, entry] of roster) {
       // A linked-only purpose string has no requester; linkedApiProblems checks it.
       if (entry.linkedBy) continue;
-      const { file, call } = entry.requestedBy ?? entry;
-      const source = readSource(file);
-      if (source === null) {
-        problems.push(`${key}: its requester ${file} no longer exists`);
-      } else if (!withoutComments(source).includes(call)) {
-        problems.push(
-          `${key}: ${file} no longer calls ${call.replace(/\($/, "")}. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`,
-        );
+      // `alsoRequestedBy`: a second surface asking for the same permission.
+      for (const { file, call } of [entry.requestedBy ?? entry, ...(entry.alsoRequestedBy ?? [])]) {
+        const source = readSource(file);
+        if (source === null) {
+          problems.push(`${key}: its requester ${file} no longer exists`);
+        } else if (!withoutComments(source).includes(call)) {
+          problems.push(
+            `${key}: ${file} no longer calls ${call.replace(/\($/, "")}. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`,
+          );
+        }
       }
     }
   }
