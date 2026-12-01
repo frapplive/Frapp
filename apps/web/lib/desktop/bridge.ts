@@ -16,6 +16,11 @@ export type DesktopBridge = {
   openExternal(url: string): Promise<boolean>;
   /** The unread count on the dock or taskbar icon; 0 clears it. */
   setBadgeCount?(count: number): void;
+  /**
+   * Whether a channel has new messages that address nobody: the icon's
+   * quieter mark, beside the count. Absent in a shell built before #6488.
+   */
+  setUnreadMessages?(unread: boolean): void;
   /** Bring the window forward, from the tray if it is hidden there. */
   showWindow?(): void;
 };

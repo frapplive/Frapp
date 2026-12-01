@@ -10,8 +10,8 @@ import { app, BrowserWindow, ipcMain, nativeImage, session, shell, WebContentsVi
 import path from "node:path";
 import { resolveAppOrigin } from "../shared/app-url";
 import { createAuthLinkGate, findAuthLink } from "../shared/auth-link";
-import { badgeDescription, badgeCountPng } from "../shared/badge-overlay";
-import { IPC, parseBadgeCount, parseExternalUrl } from "../shared/bridge";
+import { markDescription, markPng, unreadMark } from "../shared/badge-overlay";
+import { IPC, parseBadgeCount, parseExternalUrl, parseUnreadMessages } from "../shared/bridge";
 import { decideNavigation, isPermissionAllowed } from "../shared/navigation";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "../shared/offline-page";
 import { appViewBounds, titleStripHtml, titleStripWindowOptions } from "../shared/title-strip";
@@ -199,7 +199,7 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
   // Windows drops a taskbar overlay set while the window had no taskbar
   // button (hidden in the tray), so the dot is put back each time it shows.
   win.on("show", () => {
-    if (win === mainWindow) setUnreadBadge(unreadBadge);
+    if (win === mainWindow) showUnreadMark();
   });
   win.on("close", (event) => {
     if (quitting) return;
@@ -231,7 +231,7 @@ function ignoreLoadFailure(): void {}
 function showWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
     mainWindow = createWindow();
-    setUnreadBadge(unreadBadge);
+    showUnreadMark();
     return;
   }
   if (mainWindow.isMinimized()) mainWindow.restore();
@@ -267,7 +267,14 @@ function installBridge(): void {
   ipcMain.on(IPC.setBadgeCount, (event, value: unknown) => {
     const count = parseBadgeCount(value);
     if (!fromApp(event) || count === null) return;
-    setUnreadBadge(count);
+    unreadBadge = count;
+    showUnreadMark();
+  });
+  ipcMain.on(IPC.setUnreadMessages, (event, value: unknown) => {
+    const unread = parseUnreadMessages(value);
+    if (!fromApp(event) || unread === null) return;
+    unreadMessages = unread;
+    showUnreadMark();
   });
   // A click on one of the page's notifications: the page can't raise a window
   // hidden in the tray itself. Only the app's own page can ask.
@@ -290,27 +297,37 @@ function installBridge(): void {
   });
 }
 
-/** The last count shown, so a window made later (reopened from the tray) gets its dot. */
+/** The last marks sent, so a window made later (reopened from the tray) gets its mark. */
 let unreadBadge = 0;
+let unreadMessages = false;
 
 /**
- * The unread count on the icon. macOS and Linux draw the number themselves.
- * Windows has none: the window's taskbar button gets the count on a red disc,
- * and the tray icon a red dot (`shared/badge-overlay.ts`).
+ * The unread mark on the icon (`shared/badge-overlay.ts`): a count of what
+ * addresses the member, or, with none, that a channel has new messages.
+ *
+ * Windows has no badge of its own: the window's taskbar button gets the
+ * speech bubble, and the tray icon a dot. macOS and Linux draw the count
+ * themselves, in the system's own badge; on macOS that badge also carries a
+ * dot for new messages, as Slack's does. Drawing the bubble on the Dock icon
+ * needs a Mac to check it on (#6489).
  */
-function setUnreadBadge(count: number): void {
-  unreadBadge = count;
+function showUnreadMark(): void {
+  const mark = unreadMark(unreadBadge, unreadMessages);
   // The tray is where a closed window's unread shows on Windows and Linux.
-  tray?.setUnread(count > 0);
+  tray?.setUnread(mark.kind);
+  if (process.platform === "darwin") {
+    app.dock?.setBadge(mark.kind === "messages" ? "\u2022" : mark.kind === "addressed" ? String(mark.count) : "");
+    return;
+  }
   if (process.platform !== "win32") {
-    app.setBadgeCount(count);
+    app.setBadgeCount(unreadBadge);
     return;
   }
   if (!mainWindow || mainWindow.isDestroyed()) return;
-  const description = badgeDescription(count);
+  const picture = markPng(mark);
   mainWindow.setOverlayIcon(
-    description === null ? null : nativeImage.createFromBuffer(badgeCountPng(count)),
-    description ?? "",
+    picture === null ? null : nativeImage.createFromBuffer(picture),
+    markDescription(mark) ?? "",
   );
 }
 

@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   notifications: undefined as unknown,
   unread: [] as unknown,
   channels: [] as unknown,
+  prefs: [] as unknown,
   chapterId: "ch-1",
   push: vi.fn(),
   markRead: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useNotifications: () => ({ data: state.notifications }),
   useChannelUnreadCounts: () => ({ data: state.unread }),
   useChannels: () => ({ data: state.channels }),
+  useChannelNotificationPreferences: () => ({ data: state.prefs }),
   useMarkNotificationRead: () => ({ mutate: state.markRead }),
 }));
 vi.mock("@tanstack/react-query", () => ({
@@ -56,6 +58,7 @@ class FakeNotification {
 const bridge = {
   openExternal: vi.fn(),
   setBadgeCount: vi.fn(),
+  setUnreadMessages: vi.fn(),
   showWindow: vi.fn(),
 };
 // Server times, deliberately nowhere near this machine's clock.
@@ -105,6 +108,29 @@ describe("useDesktopRuntime", () => {
     ];
     renderHook(() => useDesktopRuntime());
     expect(bridge.setBadgeCount).toHaveBeenLastCalledWith(1 + 2 + 3);
+  });
+
+  it("says when a channel has new messages that address nobody, and stays quiet for a muted channel or a DM", () => {
+    state.channels = [
+      { id: "c-1", type: "PUBLIC" },
+      { id: "c-2", type: "PUBLIC" },
+      { id: "dm-1", type: "DM" },
+    ];
+    state.prefs = [{ channel_id: "c-2", level: "off" }];
+    state.unread = [
+      { channel_id: "c-2", unread_count: 4, mention_count: 0 },
+      { channel_id: "dm-1", unread_count: 3, mention_count: 0 },
+    ];
+    const { rerender, unmount } = renderHook(() => useDesktopRuntime());
+    expect(bridge.setUnreadMessages).toHaveBeenLastCalledWith(false);
+
+    state.unread = [{ channel_id: "c-1", unread_count: 1, mention_count: 0 }];
+    rerender();
+    expect(bridge.setUnreadMessages).toHaveBeenLastCalledWith(true);
+
+    bridge.setUnreadMessages.mockClear();
+    unmount();
+    expect(bridge.setUnreadMessages).toHaveBeenLastCalledWith(false);
   });
 
   it("raises nothing for what was already waiting when the app opened", () => {
