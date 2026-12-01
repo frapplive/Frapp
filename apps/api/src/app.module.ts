@@ -71,6 +71,7 @@ import { ClientPolicyModule } from './modules/client-policy/client-policy.module
 import { DevLogModule } from './modules/dev-log/dev-log.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AiConsentModule } from './modules/ai-consent/ai-consent.module';
+import { NewFrappPreviewModule } from './modules/new-frapp-preview/new-frapp-preview.module';
 import { AskModule } from './modules/ask/ask.module';
 import { AskPostModule } from './modules/ask-post/ask-post.module';
 import { AskObserveModule } from './modules/ask-observe/ask-observe.module';
@@ -164,6 +165,7 @@ import { validateEnv } from './config/env.validation';
     DevLogModule,
     AiModule,
     AiConsentModule,
+    NewFrappPreviewModule,
     AskModule,
     AskPostModule,
     AskObserveModule,
