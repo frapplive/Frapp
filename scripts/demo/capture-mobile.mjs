@@ -75,7 +75,7 @@ const PASSWORD = process.env.DEMO_PASSWORD ?? LOCAL_DEMO_PASSWORD;
 const EVENT_ID = process.env.EVENT_ID ?? `${demoIds(TEMPLATE_NAMESPACE).prefix}3000000000e1`;
 
 
-/** iPhone 16 Pro logical size — the `hint-size` the board's artboards declare. */
+/** iPhone 16 Pro logical size, in points. */
 const PHONE = { width: 402, height: 874 };
 const SCALE = 3;
 
@@ -471,6 +471,13 @@ async function captureRunningApp(
   return done;
 }
 
+/**
+ * The demo seed puts each event at a UTC hour (`demo-seed.sql` § Events), so
+ * the store run renders in UTC to show the 7:00 PM chapter meeting at 7:00 PM.
+ * Chat and study times are minutes before the seed ran, so a seed in the small
+ * hours stamps the thread "3:00 AM". Seed and shoot after this UTC hour, on
+ * the same UTC day. The run can only see its own clock, not the seed's.
+ */
 const STORE_TIMEZONE = "UTC";
 const STORE_FROM_HOUR_UTC = 13;
 

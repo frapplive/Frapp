@@ -112,6 +112,7 @@ export async function readRecentChannels(
 const LAUNCH_WINDOW_MS = 10_000;
 let launchStartedAt = Date.now();
 let launchSettled = false;
+let launchTaken = false;
 
 /**
  * Called by anything else that decides where launch goes: a notification tap
@@ -120,6 +121,24 @@ let launchSettled = false;
  */
 export function settleChatLaunch(): void {
   launchSettled = true;
+}
+
+/**
+ * Launch went somewhere chat home must not open a channel over: the new
+ * Frapp, for an account whose preview switch is on
+ * (`components/new-frapp-row.tsx`). It settles the launch, and it also stops
+ * a jump chat home has already claimed and is still reading storage for,
+ * which `settleChatLaunch` cannot. Chat home's own blur never calls this, so
+ * its effects re-running leave a claimed jump alone.
+ */
+export function takeChatLaunch(): void {
+  launchSettled = true;
+  launchTaken = true;
+}
+
+/** Whether launch was taken from under a jump chat home had claimed. */
+export function chatLaunchTaken(): boolean {
+  return launchTaken;
 }
 
 /**
@@ -155,5 +174,6 @@ export function chatLaunchWindowLeftMs(now: number = Date.now()): number {
 /** Test seam: a fresh process, launched at `startedAt`. */
 export function resetChatLaunchForTests(startedAt: number = Date.now()): void {
   launchSettled = false;
+  launchTaken = false;
   launchStartedAt = startedAt;
 }

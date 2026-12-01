@@ -11,6 +11,15 @@ import { useFrappClient } from "./use-frapp-client";
  */
 export type NewFrappPreview = components["schemas"]["NewFrappPreviewDto"];
 
+/**
+ * What each app says when the switch's write fails, the same words on web and
+ * the phone: turning it on, and going back.
+ */
+export const NEW_FRAPP_OPEN_FAILED =
+  "Couldn't open the new Frapp. Check your connection and try again.";
+export const NEW_FRAPP_LEAVE_FAILED =
+  "Couldn't switch back. Check your connection and try again.";
+
 /** Under the viewer's `["user", "me"]`, which profile edits match exactly. */
 export const newFrappPreviewQueryKey = () =>
   ["user", "me", "new-frapp"] as const;
@@ -35,7 +44,14 @@ export function useNewFrappPreview(options?: { enabled?: boolean }) {
   });
 }
 
-/** Turns the viewer's new Frapp preview on or off. Allowlisted accounts only. */
+/**
+ * Turns the viewer's new Frapp preview on or off. Only an allowlisted account
+ * can turn it on.
+ *
+ * A write that fails reads the switch again: the cached answer may be what was
+ * wrong (an account taken off the allowlist mid-session still holds
+ * `{ allowed: true, on: true }`), and each app's gate acts on the read.
+ */
 export function useSetNewFrappPreview() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
@@ -50,6 +66,11 @@ export function useSetNewFrappPreview() {
     },
     onSuccess: (data) => {
       queryClient.setQueryData(newFrappPreviewQueryKey(), data);
+    },
+    onError: () => {
+      void queryClient.invalidateQueries({
+        queryKey: newFrappPreviewQueryKey(),
+      });
     },
   });
 }

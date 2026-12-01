@@ -18,7 +18,7 @@ Paul's concept canvases for the new Frapp, frozen in the repo on 2026-12-01 for 
 
 ## Files
 
-- `app/<Board>.html` and `app/<Board>.png`, with `app.css` (and `app-light.css` for the parked light board) beside them. Open the HTML straight from disk; it needs no server. The PNG is a 1x render, its colours reduced to a palette to keep the repo small.
+- `app/<Board>.html` and `app/<Board>.png`, with `app.css` (and `app-light.css` for the parked light board) beside them. Open the HTML straight from disk; it needs no server. It does need the network for its typeface: every board loads Figtree from Google Fonts, and where that host can't be reached (offline, or a sandbox whose allowlist lacks `fonts.googleapis.com` and `fonts.gstatic.com`) the HTML falls back to the system face, so text widths and line breaks shift. Read sizes, wrapping and line breaks from the PNG then, which shows the board in Figtree. The PNG is a 1x render, its colours reduced to a palette to keep the repo small.
 - `onboarding/<Board>.html` and `onboarding/<Board>.png`, with `onb.css` and the walkthrough's frames in `paths/`. On the canvas many onboarding boards play; here each is drawn at its first screen, and [O-Paths](onboarding/O-Paths.html) shows every flow step by step.
 - The chapter on every board is the made-up "Northfield" at "State University", and every person is made up. The boards that captured real staging screens are not exported.
 - The export and this manifest were generated from the canvases' files by two scripts kept in Paul's project folder (`ui-cutover-2026-12-01/export_reference.mjs` and `build_manifest.py`). Re-export only on Paul's word; a board changed by hand here no longer matches his canvas.
@@ -31,9 +31,10 @@ Paul's later decisions, each never to be re-asked. Where one disagrees with a bo
 
 - Built dark only. Light mode is drawn (R15Light) and parked until after the beta (Paul, 2026-11-30, 3:22 PM).
 - Groups are removed: the design leaves them off, and their tables, API and screens go at the cutover's sweep (Paul, 2026-11-30).
-- Glass chrome, solid floating panes: sidebar, bars, headers and menus are glass; anything read sits on a solid raised pane, with space around the edges and between panes (Paul, 2026-11-28).
+- Glass chrome, solid floating panes: sidebar, bars, headers and menus are glass; anything read sits on a solid raised pane, with space around the edges and between panes (Paul, 2026-11-28). *Corrected by Paul, 2026-12-01 ([#6445](https://github.com/frapplive/Frapp/issues/6445#issuecomment-7301924377)): menus, popovers and dialogs are solid floating layers with a soft dark shadow, as every board draws them; glass stays for the sidebar, bars, headers and the phone's tab bar.*
+- A page's views are a rounded switch in the header, as the boards draw it (R2Schedule, R2Month, R15Required, R15Profile); a switcher sitting over a list stays banned (Paul, 2026-12-01, on a decision card, #6445; this changes his 11-24 ruling for the new app).
 - The chapter's colour marks only what is selected, on, or a link, plus the chapter's mark. The main button is white. Frapp's gold only where Frapp speaks as itself (Paul, 2026-11-27 and 11-28).
-- Status is a symbol, with the word on tap or hover: a green check circle, a yellow waiting clock (Paul, 2026-11-30).
+- Status is a symbol, with the word on tap or hover: a green check circle, a yellow waiting clock (Paul, 2026-11-30). *Added 2026-12-01 (audit of Stage 0, #6440), from the boards and the notes under Round 9, second pass: the full set is four symbols. A green check circle (here, approved), a yellow clock (waiting, and late), a grey dash circle (excused) and a red x circle (absent, not approved). Late and waiting are one glyph: R7Phones draws Late on a meeting's People tab exactly as R9bHours draws Waiting for approval, and the word tells them apart.*
 - A main action is greyed until its requirement is met, for example Mark done until the proof link is added (Paul, 2026-11-28).
 - Unsaved changes: leaving keeps the draft and marks it; Cancel or the X asks first, only when work would be lost (Paul, 2026-11-30, 11:01 AM).
 - A rare action never gets a loud button: Edit profile lives in the "..." menu (Paul, 2026-11-30).

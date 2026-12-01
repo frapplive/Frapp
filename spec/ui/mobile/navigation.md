@@ -2,7 +2,7 @@
 
 > The locked 4-tab information architecture, the You tab, the global entries that live outside the tab bar, deep links, and typed-route rules.
 
-Visual truth: `../design-system/reference/canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441) — the tab bar is drawn on s04, s06, s08, and s09. Screen ids reference [`screens.md`](screens.md).
+Visual truth, until 2026-12-01: `../design-system/reference/canvas-screens.dc.html` (retired board, deleted by #6441) drew the tab bar on s04, s06, s08, and s09; how to read it as it was is in [`../README.md`](../README.md). Screen ids reference [`screens.md`](screens.md).
 
 ## Tab bar — 4 tabs, locked
 

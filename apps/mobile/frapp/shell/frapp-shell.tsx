@@ -17,8 +17,8 @@ type Tab = {
 /**
  * The phone's four tabs, as the picked boards draw them (`spec/ui/reference/`,
  * Phone tabs: Chat, Calendar, Messages, Profile). Only Messages is built in
- * Stage 0; the others open today's screens over the new shell until their
- * stage lands (`spec/ui/cutover.md` § What the switch shows).
+ * Stage 0; the others go to today's screens until their stage lands
+ * (`spec/ui/cutover.md` § What the switch shows).
  */
 const TABS: readonly Tab[] = [
   { label: "Chat", href: "/", path: null, icon: "hash" },
@@ -77,7 +77,12 @@ export function FrappShell({ children }: { children: ReactNode }) {
                 accessibilityState={{ selected: current }}
                 accessibilityLabel={tab.label}
                 onPress={() => {
-                  if (!current) router.navigate(tab.href);
+                  // Down to today's screen where it is already in the stack
+                  // (the tabs are, under this shell), or else in this
+                  // shell's place. `navigate` stacked a second copy of the
+                  // tabs, or of Calendar, over the shell on every press
+                  // (`spec/ui/mobile/navigation.md` § Going back).
+                  if (!current) router.dismissTo(tab.href);
                 }}
                 style={styles.tab}
               >

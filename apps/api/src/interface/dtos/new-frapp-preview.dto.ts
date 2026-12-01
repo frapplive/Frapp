@@ -20,7 +20,10 @@ export class NewFrappPreviewDto {
 }
 
 export class SetNewFrappPreviewDto {
-  @ApiProperty({ description: 'Turn the new app on (true) or off (false).' })
+  @ApiProperty({
+    description:
+      'Turn the new app on (true) or off (false). Only an account on the preview allowlist can turn it on.',
+  })
   @IsStrictBoolean()
   on: boolean;
 }
