@@ -62,7 +62,11 @@ export const VIDEO_EMBED_PROVIDERS = Object.keys(
   PROVIDERS,
 ) as readonly VideoEmbedProvider[];
 
-const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com"]);
+const YOUTUBE_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+]);
 const INSTAGRAM_HOSTS = new Set(["instagram.com", "www.instagram.com"]);
 const TIKTOK_HOSTS = new Set(["tiktok.com", "www.tiktok.com", "m.tiktok.com"]);
 
@@ -154,7 +158,10 @@ export function videoEmbedPlayerUrl(video: VideoEmbed): string {
  * profile, "Watch on YouTube") are on the same origin, so the origin alone
  * would let the whole site, sign-in form included, into the app.
  */
-export function videoEmbedIsPlayerPage(video: VideoEmbed, raw: string): boolean {
+export function videoEmbedIsPlayerPage(
+  video: VideoEmbed,
+  raw: string,
+): boolean {
   let url: URL;
   try {
     url = new URL(raw);

@@ -172,7 +172,9 @@ export class LinkPreviewSweepService {
       await this.store(row, null, null);
       return false;
     }
-    const imagePath = await this.copyFirstImage(row, [videoEmbedThumbnailUrl(embed)]);
+    const imagePath = await this.copyFirstImage(row, [
+      videoEmbedThumbnailUrl(embed),
+    ]);
     return this.store(
       row,
       {
