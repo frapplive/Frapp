@@ -232,6 +232,12 @@ export const MeetingTabledItemSchema = z.object({
   first_start_time: z.string().datetime({ offset: true }).nullable(),
   /** How many meetings have tabled it, this one included. */
   times: z.number().int().min(1).max(MEETING_TABLED_MAX_TIMES),
+  /**
+   * The agenda item marked Tabled during the meeting that this row is
+   * (#6478): the agenda's mark keeps it here (`withAgendaTabled`). Absent on
+   * a row the minute-taker or the draft added.
+   */
+  agenda_item_id: z.string().min(1).max(100).nullish(),
 });
 
 const sectionText = z.string().max(MEETING_TEXT_MAX_LENGTH);

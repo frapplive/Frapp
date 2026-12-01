@@ -1245,6 +1245,39 @@ describe('MeetingService', () => {
         expect(second.content.tabled).toEqual([tabled('Formal budget', null)]);
       });
 
+      it("keeps what the agenda marked Tabled, and drops it once un-marked (#6478)", async () => {
+        events.set(CHAPTER_EVENT.id, {
+          ...CHAPTER_EVENT,
+          agenda: [
+            { id: 'a1', text: 'Formal budget', done: false, tabled: true },
+            { id: 'a2', text: 'Rush', done: true },
+          ],
+        });
+        const row = { ...tabled('Formal budget', null), agenda_item_id: 'a1' };
+        // Read before any save: the minutes already list it.
+        const read = await service.update(CHAPTER, 'mtg-1', SECRETARY, {
+          expected_updated_at: meeting().updated_at,
+          content: { summary: 'Budget came up.' },
+        });
+        expect(read.content.tabled).toEqual([row]);
+        // A hand-edit that leaves it out gets it back.
+        const saved = await service.update(CHAPTER, 'mtg-1', SECRETARY, {
+          expected_updated_at: read.meeting.updated_at,
+          content: { tabled: [tabled('Dues', null)] },
+        });
+        expect(saved.content.tabled).toEqual([tabled('Dues', null), row]);
+        // Un-marked on the agenda, it comes off; the hand-tabled one stays.
+        events.set(CHAPTER_EVENT.id, {
+          ...CHAPTER_EVENT,
+          agenda: [{ id: 'a1', text: 'Formal budget', done: false }],
+        });
+        const after = await service.update(CHAPTER, 'mtg-1', SECRETARY, {
+          expected_updated_at: saved.meeting.updated_at,
+          content: { summary: 'Budget came up again.' },
+        });
+        expect(after.content.tabled).toEqual([tabled('Dues', null)]);
+      });
+
       it('keeps a carried item’s first date and count when a draft lists it again', async () => {
         const EARLIER = '0a000000-0000-4000-8000-000000000001';
         rows.set(EARLIER, meeting({ id: EARLIER }));

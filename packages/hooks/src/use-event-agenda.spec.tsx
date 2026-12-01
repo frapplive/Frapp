@@ -69,6 +69,8 @@ describe("useEventListsEditor (#4934)", () => {
           { id: "a", text: "A", done: true },
           { id: "b", text: "B", done: true },
         ],
+        // This build sends the outline, so the server takes it (#6478).
+        agenda_outline: true,
       },
     });
   });
@@ -138,6 +140,10 @@ describe("useEventListsEditor (#4934)", () => {
       (queryClient.getQueryData(["events", CHAPTER, "evt-1"]) as EventLists)
         .agenda[0]?.done,
     ).toBe(true);
+    // The request's flag stays out of the cached event.
+    expect(
+      queryClient.getQueryData(["events", CHAPTER, "evt-1"]),
+    ).not.toHaveProperty("agenda_outline");
     expect(invalidate.mock.calls.map(([filters]) => filters)).toEqual([
       { queryKey: ["events", CHAPTER, "evt-1"], exact: true },
       { queryKey: ["events", CHAPTER], exact: true },

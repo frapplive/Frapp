@@ -110,6 +110,12 @@ export interface MinutesSource {
 export interface MinutesAgendaItem {
   text: string;
   tabledFrom?: EventAgendaTabledFrom | null;
+  /** A sub-item of the top-level item above it (#6478). */
+  subItem?: boolean;
+  /** Under New business: raised at the meeting (#6478). */
+  newBusiness?: boolean;
+  /** Marked Tabled on the agenda during the meeting (#6478). */
+  tabledOnAgenda?: boolean;
 }
 
 /** The request's agenda as items, its empty ones left out. */
@@ -120,7 +126,11 @@ export function minutesAgenda(
     .map((item) =>
       typeof item === 'string'
         ? { text: oneLine(item), tabledFrom: null }
-        : { text: oneLine(item.text), tabledFrom: item.tabledFrom ?? null },
+        : {
+            ...item,
+            text: oneLine(item.text),
+            tabledFrom: item.tabledFrom ?? null,
+          },
     )
     .filter((item) => item.text.length > 0);
 }
@@ -214,6 +224,43 @@ export const TLDR_GUIDE = `tldr: the TL;DR, for a member who reads nothing else;
  */
 export const TABLED_BEFORE_MARK = '[tabled at an earlier meeting]';
 
+/**
+ * How the prompt marks an agenda item the meeting marked Tabled on the
+ * agenda itself (#6478): the minutes list it under Tabled whatever the
+ * draft says, so the draft only needs to know it was put off.
+ */
+export const TABLED_ON_AGENDA_MARK = '[marked tabled on the agenda]';
+
+/** The heading the prompt puts over the agenda's New business (#6478). */
+export const NEW_BUSINESS_HEADING =
+  'New business (raised at the meeting; draft these into new_business when it is asked for):';
+
+/**
+ * The agenda as the prompt reads it (#6478): an outline, each item numbered
+ * in order (the number a drafted tabled matter's agenda_item names), a
+ * sub-item indented under its item, and New business under its own heading.
+ */
+export function minutesAgendaLines(
+  agenda: readonly MinutesAgendaItem[],
+): string[] {
+  const lines: string[] = [];
+  let inNewBusiness = false;
+  agenda.forEach((item, index) => {
+    if (item.newBusiness && !inNewBusiness) {
+      inNewBusiness = true;
+      lines.push(NEW_BUSINESS_HEADING);
+    }
+    const marks = [
+      ...(item.tabledFrom ? [TABLED_BEFORE_MARK] : []),
+      ...(item.tabledOnAgenda ? [TABLED_ON_AGENDA_MARK] : []),
+    ];
+    lines.push(
+      `${item.subItem ? '    ' : ''}${index + 1}. ${[item.text, ...marks].join(' ')}`,
+    );
+  });
+  return lines;
+}
+
 const SECTION_GUIDE: Readonly<Record<string, string>> = {
   tldr: TLDR_GUIDE,
   summary:
@@ -284,9 +331,7 @@ export function buildMinutesDraftPrompt(
     }`;
   });
   const type = meetingTypeLabel(request.meetingType, request.otherLabel);
-  const agenda = minutesAgenda(request).map((item) =>
-    item.tabledFrom ? `${item.text} ${TABLED_BEFORE_MARK}` : item.text,
-  );
+  const agenda = minutesAgendaLines(minutesAgenda(request));
   const sources = sourcesOf(request).map((source) => {
     const attrs = [
       `id="${source.id}"`,
@@ -318,7 +363,7 @@ export function buildMinutesDraftPrompt(
     ...(agenda.length > 0
       ? [
           'Agenda (the order the meeting followed; follow it in the summary and the discussion log):',
-          ...agenda.map((item, index) => `${index + 1}. ${item}`),
+          ...agenda,
           '',
         ]
       : []),

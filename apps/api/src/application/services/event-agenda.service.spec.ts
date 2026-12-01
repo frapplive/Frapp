@@ -295,6 +295,128 @@ describe('EventService — agenda and attachments', () => {
       expect(mockEventRepo.update).toHaveBeenCalled();
     });
 
+    describe('New business stays open (#6478)', () => {
+      const withNewBusiness: Event = {
+        ...started,
+        agenda: [
+          ...started.agenda,
+          {
+            id: 'n1',
+            text: 'Formal date',
+            done: false,
+            section: 'new_business',
+          },
+        ],
+      };
+      beforeEach(() => {
+        mockEventRepo.findById.mockResolvedValue(withNewBusiness);
+      });
+
+      it('takes an item added, reworded, nested or removed there', async () => {
+        const agenda = [
+          started.agenda[0],
+          started.agenda[1],
+          {
+            id: 'n1',
+            text: 'Formal date and venue',
+            done: false,
+            section: 'new_business' as const,
+          },
+          {
+            id: 'n2',
+            text: 'Venue deposit',
+            done: false,
+            section: 'new_business' as const,
+            indented: true,
+          },
+        ];
+        await service.update('evt-1', 'ch-1', {
+          agenda,
+          agenda_outline: true,
+        });
+        expect(mockEventRepo.update).toHaveBeenCalledWith('evt-1', 'ch-1', {
+          agenda,
+        });
+        mockEventRepo.update.mockClear();
+        await service.update('evt-1', 'ch-1', {
+          agenda: started.agenda,
+          agenda_outline: true,
+        });
+        expect(mockEventRepo.update).toHaveBeenCalledWith('evt-1', 'ch-1', {
+          agenda: started.agenda,
+        });
+      });
+
+      it('takes an item tabled, or un-tabled, anywhere', async () => {
+        const agenda = [
+          { ...started.agenda[0], tabled: true },
+          started.agenda[1],
+          withNewBusiness.agenda[2],
+        ];
+        await service.update('evt-1', 'ch-1', {
+          agenda,
+          agenda_outline: true,
+        });
+        expect(mockEventRepo.update).toHaveBeenCalledWith('evt-1', 'ch-1', {
+          agenda,
+        });
+      });
+
+      it.each([
+        [
+          'an item added to the agenda itself',
+          [
+            ...started.agenda,
+            { id: 'a3', text: 'Sneaked in', done: false },
+            withNewBusiness.agenda[2],
+          ],
+        ],
+        [
+          'an agenda item moved into New business',
+          [
+            started.agenda[0],
+            { ...started.agenda[1], section: 'new_business' as const },
+            withNewBusiness.agenda[2],
+          ],
+        ],
+        [
+          'an agenda item indented',
+          [
+            started.agenda[0],
+            { ...started.agenda[1], indented: true },
+            withNewBusiness.agenda[2],
+          ],
+        ],
+      ])('still refuses %s', async (_label, agenda) => {
+        await expect(
+          service.update('evt-1', 'ch-1', { agenda, agenda_outline: true }),
+        ).rejects.toEqual(locked);
+        expect(mockEventRepo.update).not.toHaveBeenCalled();
+      });
+
+      it("keeps the outline an older phone build's check-off leaves out", async () => {
+        await service.update('evt-1', 'ch-1', {
+          agenda: [
+            { id: 'a1', text: 'Vote', done: true },
+            started.agenda[1],
+            { id: 'n1', text: 'Formal date', done: true },
+          ],
+        });
+        expect(mockEventRepo.update).toHaveBeenCalledWith('evt-1', 'ch-1', {
+          agenda: [
+            { id: 'a1', text: 'Vote', done: true },
+            started.agenda[1],
+            {
+              id: 'n1',
+              text: 'Formal date',
+              done: true,
+              section: 'new_business',
+            },
+          ],
+        });
+      });
+    });
+
     it('refuses a suggestion added to its agenda', async () => {
       await expect(
         service.appendAgendaItem('evt-1', 'ch-1', {

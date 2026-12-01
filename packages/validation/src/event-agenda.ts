@@ -30,16 +30,34 @@ export interface EventAgendaTabledFrom {
 }
 
 /**
+ * The two parts of a meeting's agenda (#6478): its own items, then **New
+ * business**, the items raised at the meeting, which stays open once the
+ * rest locks. An item with no `section` is on the agenda itself.
+ */
+export type EventAgendaSection = "agenda" | "new_business";
+
+/**
  * One agenda item. `id` is the client's, so a row keeps its place while the
  * list is reordered or checked off; `done` is checked off during the meeting
  * by whoever can edit the event. `tabled_from` is set on an item added from
  * an earlier meeting's Tabled list; absent or null otherwise.
+ *
+ * The outline (#6478) is three more fields, each left out at its default so
+ * the stored list still reads as lines: `indented` makes the item a sub-item
+ * of the top-level item above it (one level deep); `tabled` marks it tabled
+ * during the meeting, in place of checking it off; `section` puts it under
+ * New business. A save sent without `agenda_outline: true` (a phone build
+ * from before the outline) keeps all three by the item's id, as `tabled_from`
+ * is kept.
  */
 export interface EventAgendaItem {
   id: string;
   text: string;
   done: boolean;
   tabled_from?: EventAgendaTabledFrom | null;
+  indented?: boolean;
+  tabled?: boolean;
+  section?: EventAgendaSection;
 }
 
 /**
@@ -111,8 +129,304 @@ export function readEventAgenda(value: unknown): EventAgendaItem[] {
       done: entry.done === true,
     };
     const from = readAgendaTabledFrom(entry.tabled_from);
-    return [from ? { ...item, tabled_from: from } : item];
+    return [
+      withAgendaOutline(from ? { ...item, tabled_from: from } : item, {
+        indented: entry.indented === true,
+        tabled: entry.tabled === true,
+        section: entry.section === "new_business" ? "new_business" : "agenda",
+      }),
+    ];
   });
+}
+
+/** An item's outline fields, each read at its default when absent. */
+export interface AgendaOutlineFields {
+  indented: boolean;
+  tabled: boolean;
+  section: EventAgendaSection;
+}
+
+/** The section an item is in: New business, or the agenda itself. */
+export function agendaSectionOf(
+  item: Pick<EventAgendaItem, "section">,
+): EventAgendaSection {
+  return item.section === "new_business" ? "new_business" : "agenda";
+}
+
+/** An item's outline fields, read at their defaults. */
+export function agendaOutlineOf(item: EventAgendaItem): AgendaOutlineFields {
+  return {
+    indented: item.indented === true,
+    tabled: item.tabled === true,
+    section: agendaSectionOf(item),
+  };
+}
+
+/**
+ * `item` with its outline set, each field left out at its default, so an
+ * agenda with no outline is stored and compared exactly as before #6478.
+ */
+export function withAgendaOutline(
+  item: EventAgendaItem,
+  outline: AgendaOutlineFields,
+): EventAgendaItem {
+  const { indented: _i, tabled: _t, section: _s, ...rest } = item;
+  return {
+    ...rest,
+    ...(outline.indented ? { indented: true } : {}),
+    ...(outline.tabled ? { tabled: true } : {}),
+    ...(outline.section === "new_business"
+      ? { section: "new_business" as const }
+      : {}),
+  };
+}
+
+/**
+ * The agenda in the shape it is stored and drawn (#6478): the agenda's own
+ * items first and New business after, each in the order it was in; the
+ * first item of either part never indented (a sub-item needs an item above
+ * it in its part); and a tabled item never also checked off. Every save
+ * and every change both apps make goes through it.
+ */
+export function normalizeAgendaOutline(
+  items: readonly EventAgendaItem[],
+): EventAgendaItem[] {
+  const ordered = [
+    ...items.filter((item) => agendaSectionOf(item) === "agenda"),
+    ...items.filter((item) => agendaSectionOf(item) === "new_business"),
+  ];
+  return ordered.map((item, index) => {
+    const outline = agendaOutlineOf(item);
+    const above = ordered[index - 1];
+    const indented =
+      outline.indented &&
+      above !== undefined &&
+      agendaSectionOf(above) === outline.section;
+    const next = withAgendaOutline(item, { ...outline, indented });
+    return outline.tabled && next.done ? { ...next, done: false } : next;
+  });
+}
+
+/** One row of the agenda as drawn: the item, and its place in the outline. */
+export interface AgendaOutlineRow {
+  item: EventAgendaItem;
+  /** 0 for a top-level item, 1 for a sub-item. */
+  depth: 0 | 1;
+  /** "1", "2" for top-level items, "a", "b" for a parent's sub-items. */
+  marker: string;
+}
+
+/**
+ * The rows of one part of the agenda, as both apps draw them, numbered as
+ * an outline is ("1.", then "a." under it). New business numbers on from
+ * the agenda's own items, as a printed order of business does.
+ */
+export function agendaOutlineRows(
+  items: readonly EventAgendaItem[],
+  section: EventAgendaSection,
+): AgendaOutlineRow[] {
+  const ordered = normalizeAgendaOutline(items);
+  let top = ordered.filter(
+    (item) => agendaSectionOf(item) === "agenda" && item.indented !== true,
+  ).length;
+  if (section === "agenda") top = 0;
+  let sub = 0;
+  const rows: AgendaOutlineRow[] = [];
+  for (const item of ordered) {
+    if (agendaSectionOf(item) !== section) continue;
+    if (item.indented) {
+      rows.push({ item, depth: 1, marker: subItemMarker(sub) });
+      sub += 1;
+    } else {
+      top += 1;
+      sub = 0;
+      rows.push({ item, depth: 0, marker: String(top) });
+    }
+  }
+  return rows;
+}
+
+function subItemMarker(index: number): string {
+  // a … z, then aa, ab …: an agenda holds at most 30 items.
+  const letters = "abcdefghijklmnopqrstuvwxyz";
+  return index < letters.length
+    ? letters[index]!
+    : `${letters[Math.floor(index / letters.length) - 1]}${letters[index % letters.length]}`;
+}
+
+/**
+ * Whether the item can be indented under the one above it (#6478): it is
+ * top-level, and an item of its own part is above it. One with sub-items of
+ * its own can't, since the outline is one level deep.
+ */
+export function canIndentAgendaItem(
+  items: readonly EventAgendaItem[],
+  id: string,
+): boolean {
+  const ordered = normalizeAgendaOutline(items);
+  const index = ordered.findIndex((item) => item.id === id);
+  const item = ordered[index];
+  const above = ordered[index - 1];
+  const below = ordered[index + 1];
+  return (
+    item !== undefined &&
+    item.indented !== true &&
+    above !== undefined &&
+    agendaSectionOf(above) === agendaSectionOf(item) &&
+    !(below?.indented === true && agendaSectionOf(below) === agendaSectionOf(item))
+  );
+}
+
+/** Whether the item is a sub-item that can move back out a level. */
+export function canOutdentAgendaItem(
+  items: readonly EventAgendaItem[],
+  id: string,
+): boolean {
+  return items.some((item) => item.id === id && item.indented === true);
+}
+
+/** The agenda with the item indented under the one above it, when it can be. */
+export function indentAgendaItem(
+  items: readonly EventAgendaItem[],
+  id: string,
+): EventAgendaItem[] {
+  if (!canIndentAgendaItem(items, id)) return normalizeAgendaOutline(items);
+  return normalizeAgendaOutline(
+    items.map((item) =>
+      item.id === id
+        ? withAgendaOutline(item, { ...agendaOutlineOf(item), indented: true })
+        : item,
+    ),
+  );
+}
+
+/** The agenda with the sub-item moved back out to the top level. */
+export function outdentAgendaItem(
+  items: readonly EventAgendaItem[],
+  id: string,
+): EventAgendaItem[] {
+  return normalizeAgendaOutline(
+    items.map((item) =>
+      item.id === id
+        ? withAgendaOutline(item, { ...agendaOutlineOf(item), indented: false })
+        : item,
+    ),
+  );
+}
+
+/**
+ * The agenda with the item marked tabled, or no longer tabled (#6478): a
+ * tabled item is put off to a later meeting rather than checked off, so
+ * marking it clears its check.
+ */
+export function toggleAgendaTabled(
+  items: readonly EventAgendaItem[],
+  id: string,
+): EventAgendaItem[] {
+  return normalizeAgendaOutline(
+    items.map((item) => {
+      if (item.id !== id) return item;
+      const outline = agendaOutlineOf(item);
+      return withAgendaOutline(
+        { ...item, done: false },
+        { ...outline, tabled: !outline.tabled },
+      );
+    }),
+  );
+}
+
+/**
+ * The agenda with a new item on the end of one part: the agenda's own
+ * items, or New business.
+ */
+export function addAgendaItem(
+  items: readonly EventAgendaItem[],
+  text: string,
+  section: EventAgendaSection,
+  id: string,
+): EventAgendaItem[] {
+  return normalizeAgendaOutline([
+    ...items,
+    withAgendaOutline(
+      { id, text: normalizeAgendaText(text), done: false },
+      { indented: false, tabled: false, section },
+    ),
+  ]);
+}
+
+/**
+ * The agenda without the item. A top-level item's sub-items stay, under
+ * the item above them, or at the top level when there is none, as an
+ * outline's do in Google Docs.
+ */
+export function removeAgendaItem(
+  items: readonly EventAgendaItem[],
+  id: string,
+): EventAgendaItem[] {
+  return normalizeAgendaOutline(items.filter((item) => item.id !== id));
+}
+
+/** The item and, for a top-level item, the sub-items under it. */
+function agendaBlock(
+  ordered: readonly EventAgendaItem[],
+  index: number,
+): number {
+  const item = ordered[index];
+  if (!item || item.indented) return 1;
+  let end = index + 1;
+  while (
+    end < ordered.length &&
+    ordered[end]!.indented === true &&
+    agendaSectionOf(ordered[end]!) === agendaSectionOf(item)
+  ) {
+    end += 1;
+  }
+  return end - index;
+}
+
+function topLevelIndex(
+  ordered: readonly EventAgendaItem[],
+  index: number,
+): number {
+  let at = index;
+  while (at > 0 && ordered[at]?.indented === true) at -= 1;
+  return at;
+}
+
+/**
+ * The agenda with the item dragged onto another's place in the same part,
+ * as a drop leaves it (#6478). A top-level item moves with its sub-items,
+ * and lands before or after the whole of the other item's group; a sub-item
+ * moves on its own, and one dropped at the top of its part comes out to the
+ * top level. Ids, not indexes, so a save that landed since the drag began
+ * can't move the wrong item.
+ */
+export function moveAgendaItem(
+  items: readonly EventAgendaItem[],
+  id: string,
+  ontoId: string,
+): EventAgendaItem[] {
+  const ordered = normalizeAgendaOutline(items);
+  const from = ordered.findIndex((item) => item.id === id);
+  let onto = ordered.findIndex((item) => item.id === ontoId);
+  if (from < 0 || onto < 0 || from === onto) return ordered;
+  const moving = ordered[from]!;
+  if (agendaSectionOf(moving) !== agendaSectionOf(ordered[onto]!)) {
+    return ordered;
+  }
+  const size = agendaBlock(ordered, from);
+  if (onto > from && onto < from + size) return ordered;
+  const down = onto > from;
+  if (!moving.indented) onto = topLevelIndex(ordered, onto);
+  const target = ordered[onto]!;
+  const block = ordered.slice(from, from + size);
+  const rest = [...ordered.slice(0, from), ...ordered.slice(from + size)];
+  let at = rest.findIndex((item) => item.id === target.id);
+  if (down) {
+    at += moving.indented ? 1 : agendaBlock(rest, at);
+  }
+  rest.splice(at, 0, ...block);
+  return normalizeAgendaOutline(rest);
 }
 
 /**
@@ -165,23 +479,37 @@ export function agendaCheckOffOpen(start: unknown, now: Date): boolean {
 }
 
 /**
- * Whether `next` adds, removes, moves or rewords an item of `stored`, rather
- * than only checking items off. Once a meeting has started its agenda is
- * locked to check-offs (Paul 2026-11-20, "lock agenda edits once the meeting
- * has started"): the API refuses any other change, and both apps stop
- * offering one.
+ * Whether `next` adds, removes, moves, rewords or re-nests an item of the
+ * agenda's own part of `stored`, rather than only checking items off or
+ * tabling them. Once a meeting has started its agenda is locked to
+ * check-offs (Paul 2026-11-20, "lock agenda edits once the meeting has
+ * started"): the API refuses any other change, and both apps stop offering
+ * one. New business stays open (#6478), so a change confined to it, or an
+ * item tabled or un-tabled anywhere, is not one.
  */
 export function agendaItemsChanged(
-  next: readonly Pick<EventAgendaItem, "id" | "text">[],
-  stored: readonly Pick<EventAgendaItem, "id" | "text">[],
+  next: readonly Pick<EventAgendaItem, "id" | "text" | "indented" | "section">[],
+  stored: readonly Pick<
+    EventAgendaItem,
+    "id" | "text" | "indented" | "section"
+  >[],
 ): boolean {
+  const own = (
+    items: readonly Pick<
+      EventAgendaItem,
+      "id" | "text" | "indented" | "section"
+    >[],
+  ) => items.filter((item) => agendaSectionOf(item) === "agenda");
+  const after = own(next);
+  const before = own(stored);
   return (
-    next.length !== stored.length ||
-    next.some(
+    after.length !== before.length ||
+    after.some(
       (item, index) =>
-        item.id !== stored[index]?.id ||
+        item.id !== before[index]?.id ||
+        (item.indented === true) !== (before[index]?.indented === true) ||
         normalizeAgendaText(item.text) !==
-          normalizeAgendaText(stored[index]?.text ?? ""),
+          normalizeAgendaText(before[index]?.text ?? ""),
     )
   );
 }
@@ -192,6 +520,13 @@ export function agendaItemsChanged(
  */
 export const AGENDA_LOCKED_COPY =
   "The meeting has started, so its agenda can only be checked off now.";
+
+/**
+ * What New business says before anything is in it (#6478): it is where the
+ * items raised at the meeting go, and it takes items before the start too.
+ */
+export const AGENDA_NEW_BUSINESS_EMPTY_COPY =
+  "Items raised at the meeting go here";
 
 /** Why an agenda's checkboxes wait, said where they are. */
 export const AGENDA_CHECK_OFF_LOCKED_COPY =

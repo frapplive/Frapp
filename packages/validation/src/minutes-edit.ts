@@ -1,5 +1,6 @@
 import { agendaMatterKey, type EventAgendaItem } from "./event-agenda";
 import {
+  MEETING_TABLED_MAX_ITEMS,
   MEETING_TABLED_MAX_TIMES,
   MEETING_VOTE_MAX,
   readMeetingContent,
@@ -135,6 +136,51 @@ export function tabledRowFromAgenda(item: EventAgendaItem): MeetingTabledItem {
     first_start_time: from?.start_time ?? null,
     times: from ? Math.min(from.times + 1, MEETING_TABLED_MAX_TIMES) : 1,
   };
+}
+
+/**
+ * The minutes' Tabled list with every item the meeting's agenda marked
+ * Tabled on it (#6478, `spec/behavior/meetings.md` § Tabled items). The
+ * agenda's mark is the source for its own items:
+ *
+ * - each marked item has one row, found by its id (`agenda_item_id`), else
+ *   by its words (a row the minute-taker or the draft wrote for the same
+ *   matter, which takes the link), else added at the end with the item's
+ *   lineage (`tabledRowFromAgenda`), so a hand-edit or a draft never drops
+ *   one, and a phone build that loses the link gets it back;
+ * - a linked row whose item the agenda no longer marks (un-marked, or
+ *   removed from the agenda) comes off, since un-marking is how one is
+ *   taken back.
+ *
+ * Rows nobody linked are the minute-taker's and are left as they are. The
+ * list stays within `MEETING_TABLED_MAX_ITEMS`: a marked item past it is
+ * not added (an agenda holds as many items as the list does, so only a list
+ * already full of other matters meets it).
+ */
+export function withAgendaTabled(
+  tabled: readonly MeetingTabledItem[],
+  agenda: readonly EventAgendaItem[],
+): MeetingTabledItem[] {
+  const marked = agenda.filter(
+    (item) => item.tabled === true && item.text.trim().length > 0,
+  );
+  const markedIds = new Set(marked.map((item) => item.id));
+  const out: MeetingTabledItem[] = tabled.filter(
+    (row) => !row.agenda_item_id || markedIds.has(row.agenda_item_id),
+  );
+  for (const item of marked) {
+    if (out.some((row) => row.agenda_item_id === item.id)) continue;
+    const key = agendaMatterKey(item.text);
+    const same = out.findIndex(
+      (row) => !row.agenda_item_id && agendaMatterKey(row.text) === key,
+    );
+    if (same >= 0) {
+      out[same] = { ...out[same]!, agenda_item_id: item.id };
+    } else if (out.length < MEETING_TABLED_MAX_ITEMS) {
+      out.push({ ...tabledRowFromAgenda(item), agenda_item_id: item.id });
+    }
+  }
+  return out;
 }
 
 /** A vote count as typed: a whole number from 0 to the most a chapter seats. */

@@ -4,6 +4,7 @@ import {
   EMPTY_MEETING_CONTENT,
   MEETING_TABLED_MAX_TIMES,
   MEETING_VOTE_MAX,
+  type MeetingTabledItem,
 } from "./meetings";
 import {
   BLANK_MINUTES_ROW,
@@ -16,6 +17,7 @@ import {
   minutesStoredForm,
   sameMinutesDraft,
   type MinutesEditDraft,
+  withAgendaTabled,
 } from "./minutes-edit";
 
 const draft = (
@@ -212,5 +214,62 @@ describe("meetingDraftQuote", () => {
     expect(
       meetingDraftQuote(review as never, "decision", "Rewritten", "Sam"),
     ).toBeNull();
+  });
+});
+
+describe("withAgendaTabled (#6478)", () => {
+  const from = {
+    meeting_id: "11111111-1111-4111-8111-111111111111",
+    start_time: "2026-11-11T19:00:00.000Z",
+    times: 1,
+  };
+  const row = (text: string, extra: Partial<MeetingTabledItem> = {}) => ({
+    text,
+    first_meeting_id: null,
+    first_start_time: null,
+    times: 1,
+    ...extra,
+  });
+
+  it("adds each item the agenda tabled, with its lineage", () => {
+    expect(
+      withAgendaTabled(
+        [row("Hand-tabled")],
+        [
+          { id: "a", text: "Budget", done: false, tabled: true, tabled_from: from },
+          { id: "b", text: "Rush", done: true },
+        ],
+      ),
+    ).toEqual([
+      row("Hand-tabled"),
+      row("Budget", {
+        first_meeting_id: from.meeting_id,
+        first_start_time: from.start_time,
+        times: 2,
+        agenda_item_id: "a",
+      }),
+    ]);
+  });
+
+  it("links a row with the same words rather than adding a second", () => {
+    expect(
+      withAgendaTabled(
+        [row("budget.")],
+        [{ id: "a", text: "Budget", done: false, tabled: true }],
+      ),
+    ).toEqual([row("budget.", { agenda_item_id: "a" })]);
+  });
+
+  it("puts back a linked row a save dropped, and takes off an un-marked one", () => {
+    const agenda = [{ id: "a", text: "Budget", done: false, tabled: true }];
+    expect(withAgendaTabled([], agenda)).toEqual([
+      row("Budget", { agenda_item_id: "a" }),
+    ]);
+    expect(
+      withAgendaTabled(
+        [row("Budget", { agenda_item_id: "a" }), row("Mine")],
+        [{ id: "a", text: "Budget", done: false }],
+      ),
+    ).toEqual([row("Mine")]);
   });
 });

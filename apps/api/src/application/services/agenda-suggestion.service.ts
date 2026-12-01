@@ -9,6 +9,8 @@ import {
   type AgendaSuggestionList,
   type EventAgendaItem,
   type EventAgendaTabledFrom,
+  readEventAgenda,
+  withAgendaTabled,
 } from '@repo/validation';
 import { aiCatalogEntry } from '#domain/constants/ai-model-catalog';
 import type { Event } from '#domain/entities/event.entity';
@@ -322,7 +324,9 @@ export class AgendaSuggestionService {
    */
   private async syncTabled(context: Context): Promise<void> {
     const { chapterId, event } = context;
-    const minutes = context.earlier.map(sourceOf);
+    const minutes = context.earlier.map((row) =>
+      sourceOf(row, context.earlierEvents.get(row.id) ?? null),
+    );
     const agenda = event.agenda ?? [];
     const sentItems = await this.nextAgenda.listOffered(
       chapterId,
@@ -679,12 +683,25 @@ export function examplesOf(
   return { added: pick('added'), dismissed: pick('dismissed') };
 }
 
-function sourceOf(row: Meeting): AgendaSourceMinutes {
+/**
+ * Earlier minutes as a source of tabled matters, with what their meeting's
+ * agenda marked Tabled (#6478) even when the minutes weren't saved since.
+ */
+function sourceOf(row: Meeting, event: Event | null): AgendaSourceMinutes {
+  const content = readMeetingContent(row.content);
   return {
     id: row.id,
     event_name: row.event_name,
     event_start_time: row.event_start_time,
-    content: readMeetingContent(row.content),
+    content: event
+      ? {
+          ...content,
+          tabled: withAgendaTabled(
+            content.tabled,
+            readEventAgenda(event.agenda),
+          ),
+        }
+      : content,
   };
 }
 
