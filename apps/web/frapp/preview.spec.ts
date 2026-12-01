@@ -167,12 +167,15 @@ describe("new Frapp preview routing", () => {
   });
 });
 
+/** A rule as `preview.js` writes it; plain JavaScript, so `type` is a string. */
+type Condition = { type: string; key: string; value?: string };
 type Rule = {
   source: string;
   destination: string;
-  has?: Parameters<typeof matchHas>[2];
-  missing?: Parameters<typeof matchHas>[3];
+  has?: readonly Condition[];
+  missing?: readonly Condition[];
 };
+type RouteHas = NonNullable<Parameters<typeof matchHas>[2]>;
 
 /**
  * Where the first rule that takes `address` sends it, or null when none does:
@@ -193,7 +196,12 @@ function servedFrom(
       removeUnnamedParams: true,
     })(url.pathname);
     if (!params) continue;
-    const matched = matchHas(request, query, rule.has, rule.missing);
+    const matched = matchHas(
+      request,
+      query,
+      rule.has as RouteHas | undefined,
+      rule.missing as RouteHas | undefined,
+    );
     if (!matched) continue;
     return (
       prepareDestination({
