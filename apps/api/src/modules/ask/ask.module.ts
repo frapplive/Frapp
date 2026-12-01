@@ -35,6 +35,7 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import { ActModule } from '../act/act.module';
+import { AiSuggestionModule } from '../ai-suggestion/ai-suggestion.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { AiConsentModule } from '../ai-consent/ai-consent.module';
 import { AiModule } from '../ai/ai.module';
@@ -82,6 +83,8 @@ import { TaskModule } from '../task/task.module';
     TaskModule,
     MeetingModule,
     ActModule,
+    // How members changed Ask's recent cards (2026-12-01).
+    AiSuggestionModule,
     AnalyticsModule,
     // The tool loop's reads, and the trace it leaves of each turn.
     AskConversationToolsModule,

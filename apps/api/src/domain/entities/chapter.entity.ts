@@ -51,7 +51,8 @@ export interface Chapter {
   chat_background_message_id?: string | null;
   /**
    * Whether the Holiday season (#6149) shows Holiday in place of a Plain
-   * default, Dec 1 to 26. On until an officer turns it off.
+   * default, Dec 1 to 26 and on Hanukkah's dates (#6521). On until an
+   * officer turns it off.
    */
   chat_background_holiday?: boolean;
   donation_url: string | null;
@@ -65,12 +66,13 @@ export interface Chapter {
   vocabulary?: Record<string, unknown>;
   branding?: Record<string, unknown>;
   theme_palette?: Record<string, unknown>;
-  // #1165: `SIGNET_ENGINE_VERSION` of the engine that wrote `theme_palette`.
-  // NULL (every row written before 20260923170000) or lower than the running
-  // engine means stale; `ScheduledJobsService.sweepStalePalettes` recomputes
-  // it. A version is written only beside the palette, via
-  // `chapterPaletteColumns`; the config PATCH also clears it to NULL in its
-  // branding write, which only re-queues the row (chapter-config.service.ts).
+  // #1165: `CHAPTER_PALETTE_ENGINE_VERSION` of the engine that wrote
+  // `theme_palette`. NULL (every row written before 20260923170000) or lower
+  // than the running engine means stale;
+  // `ScheduledJobsService.sweepStalePalettes` recomputes it. A version is
+  // written only beside the palette, via `chapterPaletteColumns`; the config
+  // PATCH also clears it to NULL in its branding write, which only re-queues
+  // the row (chapter-config.service.ts).
   theme_palette_engine_version?: number | null;
   directory_id?: string | null;
   beta_config?: Record<string, unknown>;

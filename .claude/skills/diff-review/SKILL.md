@@ -83,8 +83,13 @@ arguments of the command that called you such as `/next ultracode`, or the user 
 Workflow({ name: 'frapp-review', args: {
   ...scope,                   // the JSON line from scripts/diff-review-scope.mjs, unchanged
   acceptance: '<the issue's acceptance criteria, when there is an issue>',
+  // model: 'opus',           // only when this chat runs on Fable; see below
 } })
 ```
+
+When the chat runs on Fable, pass `model: 'opus'`, which runs every finder and verifier on Opus at
+the efforts the workflow already sets (Paul, 2026-11-30 and 2026-12-01: review fan-outs run on Opus
+5.5 medium or high, not Fable); without `model` they run on the chat's model.
 
 Otherwise run the same round with the Agent tool: the `diff-finder`s `BUNDLES` names in that file,
 in one message (the acceptance-and-tests one with `isolation: "worktree"`), then one

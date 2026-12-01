@@ -19,6 +19,7 @@ type PosthogFetchOptions = {
   headers: { [key: string]: string };
   body?: string | Blob;
   signal?: AbortSignal;
+  redirect?: 'follow' | 'error' | 'manual';
 };
 
 export type PosthogFetch = (
@@ -37,7 +38,9 @@ export interface RecordedPosthogCall {
 export type RecordingTransportMode =
   | { type: 'ok' }
   | { type: 'http'; status: number; times?: number }
-  | { type: 'network'; times?: number };
+  | { type: 'network'; times?: number }
+  /** A 2xx capture answer that drops every event in it, as a quota does. */
+  | { type: 'drop'; details: string };
 
 function jsonResponse(status: number, body: unknown): PosthogFetchResponse {
   const text = typeof body === 'string' ? body : JSON.stringify(body);
@@ -52,6 +55,14 @@ function jsonResponse(status: number, body: unknown): PosthogFetchResponse {
 }
 
 function defaultOkBody(url: string): unknown {
+  // Capture v1 (posthog-node 6) answers per event; an event with no entry in
+  // `results` counts as delivered.
+  if (
+    url.includes('/i/v1/analytics/events') ||
+    url.includes('/i/v1/ai/events')
+  ) {
+    return { results: {} };
+  }
   if (
     url.includes('/batch') ||
     url.includes('/capture') ||
@@ -115,6 +126,18 @@ export class RecordingPosthogTransport {
         throw new Error('posthog-test-network-error');
       }
       return jsonResponse(this.mode.status, { status: 0 });
+    }
+
+    if (this.mode.type === 'drop' && url.includes('/i/v1/analytics/events')) {
+      const { details } = this.mode;
+      const uuids = (
+        (parsed as { batch?: { uuid?: string }[] }).batch ?? []
+      ).flatMap((event) => (event.uuid ? [event.uuid] : []));
+      return jsonResponse(200, {
+        results: Object.fromEntries(
+          uuids.map((uuid) => [uuid, { result: 'drop', details }]),
+        ),
+      });
     }
 
     return jsonResponse(200, defaultOkBody(url));

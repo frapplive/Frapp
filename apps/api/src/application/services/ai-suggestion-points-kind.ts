@@ -98,7 +98,7 @@ function memberIds(value: unknown): string[] {
   return [...new Set(ids.map((id) => id.toLowerCase()))];
 }
 
-const POINTS_CHANGE_FIELDS: ChangeFieldSpec = {
+export const POINTS_CHANGE_FIELDS: ChangeFieldSpec = {
   amount: 'number',
   reason: 'text',
   target_user_ids: 'ids',

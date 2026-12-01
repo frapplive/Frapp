@@ -705,7 +705,7 @@ describe("SuggestedTasks (#4313)", () => {
     expect(screen.queryByText("1 of 1")).toBeNull();
   });
 
-  it("fills in who the line names and a day a week after the meeting, says so, and sends them", async () => {
+  it("fills in who the line names and a day a week after the meeting, says so, and sends them and the guess", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-10T12:00:00"));
     try {
@@ -748,6 +748,9 @@ describe("SuggestedTasks (#4313)", () => {
             due_date: "2026-11-16",
             due_at: null,
           },
+          // What the card guessed, so the change log can tell an
+          // overridden guess from a kept one (2026-12-01).
+          guessed: { assignee_id: "u-sam", due_date: "2026-11-16" },
         }),
       );
     } finally {

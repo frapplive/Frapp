@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { WEB_ADDRESSES, webAddressRow } from "@repo/validation";
 import { dashboardRoutes } from "@/components/layout/dashboard-routes";
+import { LEGACY_ADDRESS_PARAMS, realPathFor } from "@/frapp/preview.js";
 
 /**
  * Everything that draws its own back arrow or X has an address, and Back does
@@ -65,4 +66,54 @@ describe("every dashboard page has an address", () => {
       }
     },
   );
+});
+
+/**
+ * The new tree's pages (`app/(frapp)`, the UI cutover) live under `/x` and are
+ * served at their real address, so each is held to the same table by that
+ * address: a new page with no row fails here.
+ *
+ * A row's parameters are another matter. While a new page can't open what an
+ * address names, that address stays on today's page (`LEGACY_ADDRESS_PARAMS`
+ * in `frapp/preview.js`), and the page is named here with what its stage owes.
+ * The two lists are held together, so the line goes when the page learns its
+ * parameters, and can't go before.
+ */
+const NEW_TREE_OWES: Readonly<Record<string, string>> = {
+  "/x/messages":
+    "Stage 0's empty pane, served at /messages. It opens none of that row's " +
+    "parameters: an address that names a conversation or a new message stays " +
+    "on today's Messages. Stage 2 makes the new Messages open them, empties " +
+    "its LEGACY_ADDRESS_PARAMS entry and removes this line.",
+};
+
+const NEW_TREE_ROUTES = dashboardRoutes(
+  path.resolve(__dirname, "../../app/(frapp)"),
+);
+const kept: Readonly<Record<string, readonly string[]>> = LEGACY_ADDRESS_PARAMS;
+
+describe("every new-tree page has an address", () => {
+  it("finds the new tree's pages", () => {
+    expect(NEW_TREE_ROUTES.length).toBeGreaterThan(0);
+  });
+
+  it.each(NEW_TREE_ROUTES)(
+    "%s is served at an address the table has",
+    (route) => {
+      const address = realPathFor(route);
+      expect(webAddressRow(address)?.path).toBe(address);
+    },
+  );
+
+  it.each(NEW_TREE_ROUTES)(
+    "%s opens its address's parameters, or is named with what its stage owes",
+    (route) => {
+      const stillOnTodaysPage = (kept[realPathFor(route)] ?? []).length > 0;
+      expect(route in NEW_TREE_OWES).toBe(stillOnTodaysPage);
+    },
+  );
+
+  it.each(Object.keys(NEW_TREE_OWES))("%s is still a page", (route) => {
+    expect(NEW_TREE_ROUTES).toContain(route);
+  });
 });

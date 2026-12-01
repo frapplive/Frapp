@@ -117,6 +117,45 @@ describe('AiSuggestionController (#4309)', () => {
     );
   });
 
+  it("passes the card's guess and a dismissal's reason on (2026-12-01)", async () => {
+    const accept = jest.fn(async () => ({ suggestion: row(), outcome: null }));
+    const dismiss = jest.fn(async () => row());
+    const decideMany = jest.fn(async () => []);
+    const controller = new AiSuggestionController(
+      { accept, dismiss, decideMany } as never,
+      {} as never,
+    );
+    const guessed = { assignee_id: USER, due_date: '2026-12-12' };
+    await controller
+      .accept(CHAPTER, USER, null, row().id, { guessed })
+      .catch(() => undefined);
+    expect(accept).toHaveBeenCalledWith(
+      CHAPTER,
+      USER,
+      row().id,
+      expect.objectContaining({ guess: guessed }),
+    );
+    await controller
+      .dismiss(CHAPTER, USER, row().id, { reason: 'not_a_task' })
+      .catch(() => undefined);
+    expect(dismiss).toHaveBeenCalledWith(CHAPTER, USER, row().id, 'not_a_task');
+    await controller.decide(CHAPTER, USER, null, {
+      items: [
+        { id: row().id, action: 'accept', guessed },
+        { id: MEETING, action: 'dismiss', reason: 'wrong_details' },
+      ],
+    } as never);
+    expect(decideMany).toHaveBeenCalledWith(
+      CHAPTER,
+      USER,
+      [
+        expect.objectContaining({ id: row().id, guess: guessed }),
+        { id: MEETING, action: 'dismiss', reason: 'wrong_details' },
+      ],
+      null,
+    );
+  });
+
   it('wants source_type and source_id together', async () => {
     const listForUser = jest.fn(async () => ({ items: [], has_more: false }));
     const controller = new AiSuggestionController(

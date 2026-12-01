@@ -28,11 +28,11 @@
  * one is a defect (#1151) and fails `tailwind.config.spec.ts`.
  *
  * The accent slot (`--primary` … `--accent-text`) holds the HOUSE DEFAULT —
- * the `#DDB844` seed run through `deriveSignetPalette`, exactly as a chapter
+ * the `#DDB844` seed run through `deriveChapterPalette`, exactly as a chapter
  * with no accent of its own resolves (`accent-engine.md` §3). A chapter that
  * chose a seed overrides these at runtime: `use-chapter-theme.ts` maps the
  * persisted `--signet-accent-*` tokens onto these names via
- * `signetAccentSemanticVars`. Nothing references the seed hex itself
+ * `legacyAccentSemanticVars`. Nothing references the seed hex itself
  * (`accent-engine.md` §1).
  */
 
@@ -226,7 +226,7 @@
     --card-hover: #34323A;
 
     /* ── Accent slot — house default (accent-engine.md §2/§3) ─────
-     * deriveSignetPalette("#DDB844") output, pinned by signet.css.spec.ts.
+     * deriveChapterPalette("#DDB844") output, pinned by signet.css.spec.ts.
      * Overridden per chapter at runtime; never edit by hand. */
     --primary: #DDB844;
     --primary-hover: #D2AD37;

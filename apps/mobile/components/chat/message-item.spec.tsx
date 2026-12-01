@@ -3,7 +3,10 @@ import React from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useHolidayFlairOn } from "@/components/chat/holiday-flair";
+import {
+  useHanukkahCandlesOn,
+  useHolidayFlairOn,
+} from "@/components/chat/holiday-flair";
 import type { ChatMessage, ThreadLastReply } from "@repo/chat-core/types";
 import { reactionActionType } from "@repo/chat-core/types";
 import { FrappThemeProvider } from "@/lib/theme";
@@ -1745,5 +1748,33 @@ describe("a row in the Holiday season", () => {
     const tree = renderItem(message());
     expect(flair(tree, "holiday-santa-hat")).toBe(false);
     expect(flair(tree, "holiday-holly")).toBe(false);
+  });
+
+  it("puts a menorah lit to the night in the holly's place during Hanukkah, and keeps the hat (#6521)", () => {
+    vi.mocked(useHolidayFlairOn).mockReturnValue(true);
+    vi.mocked(useHanukkahCandlesOn).mockReturnValue(5);
+    try {
+      const tree = renderItem(message());
+      expect(flair(tree, "holiday-santa-hat")).toBe(true);
+      expect(flair(tree, "holiday-menorah-5")).toBe(true);
+      expect(flair(tree, "holiday-holly")).toBe(false);
+    } finally {
+      vi.mocked(useHanukkahCandlesOn).mockReturnValue(null);
+    }
+  });
+
+  it("puts the menorah after the name in Bubbles too (#6521)", () => {
+    vi.mocked(useHolidayFlairOn).mockReturnValue(true);
+    vi.mocked(useHanukkahCandlesOn).mockReturnValue(2);
+    resetChatDensityForTests();
+    act(() => setChatDensity("bubbles"));
+    try {
+      const tree = renderItem(message());
+      expect(flair(tree, "holiday-menorah-2")).toBe(true);
+      expect(flair(tree, "holiday-holly")).toBe(false);
+    } finally {
+      resetChatDensityForTests();
+      vi.mocked(useHanukkahCandlesOn).mockReturnValue(null);
+    }
   });
 });

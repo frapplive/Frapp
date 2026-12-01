@@ -7,8 +7,8 @@ import { useCurrentChapter } from "@repo/hooks";
 // (accent-engine.md §1) and have no business in a browser bundle that only
 // re-keys an already-generated palette.
 import {
-  hasSignetSemanticRoles,
-  signetAccentSemanticVars,
+  hasLegacyPaletteRoles,
+  legacyAccentSemanticVars,
 } from "@repo/chapter-theme/accent-vars";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useTenantScope } from "@/lib/tenancy/scope";
@@ -29,7 +29,7 @@ import {
  *
  *  - The persisted `--signet-accent-*` roles are remapped onto the semantic
  *    names the Signet stylesheet defines (`--primary`, `--ring`,
- *    `--accent-subtle`, …) via `signetAccentSemanticVars`. Contrast is
+ *    `--accent-subtle`, …) via `legacyAccentSemanticVars`. Contrast is
  *    guaranteed by the engine at generation time
  *    (`spec/ui/design-system/accent-engine.md` §8) — there is no per-token
  *    client-side fallback to run. A row written before an engine change
@@ -93,13 +93,13 @@ export function useChapterTheme() {
   /**
    * The semantic tokens for the current chapter, or `null`.
    *
-   * All-or-nothing (`hasSignetSemanticRoles` says why), and the cache
+   * All-or-nothing (`hasLegacyPaletteRoles` says why), and the cache
    * inherits that: a row missing any bridged role applies none, and the
    * stylesheet's house defaults stand.
    */
   const resolved = useMemo(() => {
     const palette = data?.theme_palette;
-    if (!palette || !hasSignetSemanticRoles(palette)) return null;
+    if (!palette || !hasLegacyPaletteRoles(palette)) return null;
     /*
       The chapter id comes out of the **payload**, not the store.
 
@@ -113,7 +113,7 @@ export function useChapterTheme() {
     */
     return {
       chapterId: data?.id ?? null,
-      tokens: signetAccentSemanticVars(palette),
+      tokens: legacyAccentSemanticVars(palette),
     };
   }, [data]);
   const tokens = resolved?.tokens ?? null;

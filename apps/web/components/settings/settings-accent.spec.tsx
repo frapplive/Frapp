@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
 import {
-  deriveSignetPalette,
-  signetAccentSemanticVars,
+  deriveChapterPalette,
+  legacyAccentSemanticVars,
+  withLegacyPaletteKeys,
 } from "@repo/chapter-theme";
 
 /**
@@ -219,7 +220,9 @@ describe("the three things the copy promises never change", () => {
    * connection, so deleting that guard cannot leave the sentence standing alone.
    */
   const applied = Object.keys(
-    signetAccentSemanticVars(deriveSignetPalette("#9B4DD6").palette),
+    legacyAccentSemanticVars(
+      withLegacyPaletteKeys(deriveChapterPalette("#9B4DD6").palette),
+    ),
   );
 
   it("the mark: nothing the bridge writes can reach a raster", () => {

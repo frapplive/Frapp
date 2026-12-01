@@ -39,6 +39,9 @@ export {
   ServiceGlyph,
   TasksGlyph,
 } from "@/components/layout/nav-glyphs";
+// Find a time's + row (#6335): the event sheet's schedule clock, so it reads
+// as "when" beside Event's calendar.
+export { ScheduleGlyph as FindTimeGlyph } from "@/components/events/chapter-ops-glyphs";
 
 export type ChatGlyphProps = DuotoneGlyphProps;
 

@@ -140,6 +140,7 @@ import {
 } from "@/lib/chat/channels-error";
 import {
   chatLaunchOpen,
+  chatLaunchTaken,
   chatLaunchWindowLeftMs,
   claimChatLaunch,
   readLastChannel,
@@ -602,6 +603,16 @@ export default function ChatHomeScreen() {
   */
   useFocusEffect(useCallback(() => () => settleChatLaunch(), []));
   const isFocused = useIsFocused();
+  // What the jump's read checks when it answers: whether chat home is still
+  // mounted and in front. It cancels nothing, so effects re-running keep the
+  // jump.
+  const inFront = useRef(false);
+  useEffect(() => {
+    inFront.current = isFocused;
+    return () => {
+      inFront.current = false;
+    };
+  }, [isFocused]);
   const chapterId = useActiveChapterId();
   const listAnswered = channelsQuery.isSuccess;
   // While the jump may still happen the list stays behind the skeleton, and
@@ -642,6 +653,7 @@ export default function ChatHomeScreen() {
       setHoldingForLaunch(false);
       return;
     }
+    const takenAtClaim = chatLaunchTaken();
     void Promise.all([
       readLastChannel(viewerId, chapterId),
       welcoming ? isWelcomeDue(viewerId, chapterId) : Promise.resolve(false),
@@ -652,7 +664,12 @@ export default function ChatHomeScreen() {
           : launching
             ? lastChannelLandingId(allChannels, stored)
             : null;
-        if (target) openChannel(target, { landing: true });
+        // The read is not cancelled, so by now the member may have left chat
+        // home, or launch gone to the new Frapp since the claim (#6443): a
+        // channel must not open over either.
+        if (target && inFront.current && chatLaunchTaken() === takenAtClaim) {
+          openChannel(target, { landing: true });
+        }
       })
       .finally(() => {
         // After the push, so the list is already covered when it shows.

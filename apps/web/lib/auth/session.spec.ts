@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const signOut = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/client", () => ({
@@ -63,5 +63,32 @@ describe("sign-out and the shell cache (#5049)", () => {
     signOut.mockRejectedValue(new Error("lock not acquired"));
     await expect(signOutCurrentSession()).rejects.toThrow("lock not acquired");
     expect(shellCacheClosed()).toBe(false);
+  });
+});
+
+describe("sign-out and the new Frapp preview cookie (#6443)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    signOut.mockReset().mockResolvedValue({ error: null });
+    document.cookie = "frapp_new=1; path=/";
+  });
+  afterEach(() => {
+    document.cookie = "frapp_new=; path=/; max-age=0";
+  });
+
+  // The cookie belongs to the account that set it: left on, the next account
+  // on this browser is sent to the new app before its own switch is read.
+  it("clears the cookie, so the next account starts in today's app", async () => {
+    const { signOutCurrentSession } = await import("./session");
+    expect(document.cookie).toContain("frapp_new=1");
+    await signOutCurrentSession();
+    expect(document.cookie).not.toContain("frapp_new=1");
+  });
+
+  it("keeps it when the sign-out throws and the member stays", async () => {
+    const { signOutCurrentSession } = await import("./session");
+    signOut.mockRejectedValue(new Error("lock not acquired"));
+    await expect(signOutCurrentSession()).rejects.toThrow("lock not acquired");
+    expect(document.cookie).toContain("frapp_new=1");
   });
 });

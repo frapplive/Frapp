@@ -9,9 +9,9 @@ import type { INewFrappPreviewRepository } from '#domain/repositories/new-frapp-
 
 /**
  * The new Frapp preview switch (#6443): only an account on the allowlist can
- * see or set it. Everyone else reads it as off and not allowed, and a write is
- * refused with nothing stored, so a member can't turn the new app on for
- * themselves.
+ * see it or turn it on. Everyone else reads it as off and not allowed, and
+ * turning it on is refused with nothing stored, so a member can't turn the new
+ * app on for themselves. Turning it off is never refused.
  */
 
 const PAUL = 'user-on-allowlist';
@@ -101,7 +101,28 @@ describe('NewFrappPreviewController (#6443)', () => {
       });
     });
 
-    it('can’t set it: the write is refused and nothing is stored', async () => {
+    // An account taken off the allowlist while its app still shows the new
+    // Frapp presses "back": a refusal there is a dead button.
+    it('can turn it off: it is answered as off and not allowed, and nothing is stored', async () => {
+      const setSwitchedOn = jest.spyOn(repo, 'setSwitchedOn');
+      await expect(controller.set(MEMBER, { on: false })).resolves.toEqual({
+        allowed: false,
+        on: false,
+      });
+      expect(setSwitchedOn).not.toHaveBeenCalled();
+      expect(repo.rows.map((row) => row.user_id)).toEqual([PAUL]);
+    });
+
+    it('is answered the same when its row goes between the read and the write', async () => {
+      await controller.set(PAUL, { on: true });
+      jest.spyOn(repo, 'setSwitchedOn').mockResolvedValueOnce(null);
+      await expect(controller.set(PAUL, { on: false })).resolves.toEqual({
+        allowed: false,
+        on: false,
+      });
+    });
+
+    it('can’t turn it on: the write is refused and nothing is stored', async () => {
       const refusal = controller.set(MEMBER, { on: true });
       await expect(refusal).rejects.toBeInstanceOf(ForbiddenException);
       await expect(

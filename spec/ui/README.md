@@ -6,7 +6,15 @@ Map of the canonical UI specification for Frapp's surfaces. This tree governs wh
 
 Since 2026-12-01 the whole app (web, phone, desktop) is being rebuilt in a new look and switched over in one move, the epic [#6440](https://github.com/frapplive/Frapp/issues/6440). The new look comes from Paul's concept canvases, which are frozen in this repo as [`reference/`](reference/MANIFEST.md): one HTML file and one PNG per board, and a manifest that says which boards are **picked** (build them), **context** (read them, don't build them) or **planned** (drawn ahead of a feature that isn't built yet), plus the rulings Paul made after a board was drawn.
 
-The three boards that used to be the visual truth (`signet-design-system.dc.html`, `canvas-screens.dc.html` and `web-framework.dc.html`) were deleted on 2026-12-01 by [#6441](https://github.com/frapplive/Frapp/issues/6441). They described the legacy UI; nothing new is built from them.
+The three boards that used to be the visual truth (`signet-design-system.dc.html`, `canvas-screens.dc.html` and `web-framework.dc.html`) were deleted on 2026-12-01 by [#6441](https://github.com/frapplive/Frapp/issues/6441). They described the legacy UI; nothing new is built from them. Legacy specs and code comments still cite them by file and line (`canvas-screens.dc.html:451`), and those citations hold against the commit before the deletion (PR [#6479](https://github.com/frapplive/Frapp/pull/6479), commit `57b5c72`). To read a board as it was:
+
+```bash
+git show 57b5c72^:spec/ui/design-system/reference/signet-design-system.dc.html
+git show 57b5c72^:spec/ui/design-system/reference/canvas-screens.dc.html
+git show 57b5c72^:spec/ui/web-dashboard/reference/web-framework.dc.html
+```
+
+A cloud session's clone is shallow; if git can't find the commit, run `git fetch --unshallow` first.
 
 Naming: the product is **Frapp**. "Signet" was the legacy design system's internal name and never appears on screen ([`brand-identity.md` § 1](brand-identity.md#1-identity), ADR-25). The cutover retires the name in code too, at its final stage.
 
@@ -26,6 +34,7 @@ not by the Governs column here. No CI check asserts this table is complete or it
 | Spec | Governs | Status |
 | ---- | ------- | ------ |
 | [`reference/`](reference/MANIFEST.md) | The new look: every board from the app and onboarding concept canvases, with its status and Paul's picks | Active, ranks first |
+| [`cutover.md`](cutover.md) | The cutover's mechanics: where the new tree lives, the preview switch, the fence, and how the flip moves routes | Active until the flip |
 | [`design-system/`](design-system/README.md) | Tokens and rules of the legacy design system | Legacy; rewritten in cutover Stage 1 |
 | [`mobile/`](mobile/README.md) | Legacy mobile app: screen inventory, navigation, interaction patterns | Legacy; deleted or rewritten by the cutover |
 | [`web-dashboard/`](web-dashboard/README.md) | Legacy web app: shell, nav, page grammar, per-route decisions, data contracts | Legacy; deleted or rewritten by the cutover |

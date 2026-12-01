@@ -4,7 +4,7 @@ import { BlurView } from "expo-blur";
 import { Feather } from "@expo/vector-icons";
 import { type Href, usePathname, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { blur, color, space, tabBarHeight, type } from "../theme";
+import { accent, color, glass, size, space, text } from "../theme";
 
 type Tab = {
   label: string;
@@ -17,8 +17,8 @@ type Tab = {
 /**
  * The phone's four tabs, as the picked boards draw them (`spec/ui/reference/`,
  * Phone tabs: Chat, Calendar, Messages, Profile). Only Messages is built in
- * Stage 0; the others open today's screens over the new shell until their
- * stage lands (`spec/ui/cutover.md` § What the switch shows).
+ * Stage 0; the others go to today's screens until their stage lands
+ * (`spec/ui/cutover.md` § What the switch shows).
  */
 const TABS: readonly Tab[] = [
   { label: "Chat", href: "/", path: null, icon: "hash" },
@@ -49,7 +49,7 @@ export function FrappShell({ children }: { children: ReactNode }) {
           styles.body,
           {
             paddingTop: insets.top,
-            paddingBottom: tabBarHeight + insets.bottom,
+            paddingBottom: size.floatingBar + insets.bottom,
           },
         ]}
       >
@@ -61,7 +61,7 @@ export function FrappShell({ children }: { children: ReactNode }) {
       >
         {Platform.OS === "android" ? null : (
           <BlurView
-            intensity={blur.glass}
+            intensity={glass.blur}
             tint="dark"
             style={StyleSheet.absoluteFill}
           />
@@ -69,7 +69,7 @@ export function FrappShell({ children }: { children: ReactNode }) {
         <View style={styles.tabRow}>
           {TABS.map((tab) => {
             const current = tab.path !== null && pathname === tab.path;
-            const tint = current ? color.chapter : color.muted;
+            const tint = current ? accent.text : color.textMuted;
             return (
               <Pressable
                 key={tab.label}
@@ -77,11 +77,16 @@ export function FrappShell({ children }: { children: ReactNode }) {
                 accessibilityState={{ selected: current }}
                 accessibilityLabel={tab.label}
                 onPress={() => {
-                  if (!current) router.navigate(tab.href);
+                  // Down to today's screen where it is already in the stack
+                  // (the tabs are, under this shell), or else in this
+                  // shell's place. `navigate` stacked a second copy of the
+                  // tabs, or of Calendar, over the shell on every press
+                  // (`spec/ui/mobile/navigation.md` § Going back).
+                  if (!current) router.dismissTo(tab.href);
                 }}
                 style={styles.tab}
               >
-                <Feather name={tab.icon} size={space(5) + 2} color={tint} />
+                <Feather name={tab.icon} size={size.iconLarge} color={tint} />
                 <Text style={[styles.tabLabel, { color: tint }]}>
                   {tab.label}
                 </Text>
@@ -105,16 +110,16 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     // Android draws no blur without a target view (#3545), so its glass is
     // the near-solid fill, as the current app's tinted mode does.
-    backgroundColor: Platform.OS === "android" ? color.glassSolid : color.glass,
+    backgroundColor: Platform.OS === "android" ? glass.fillSolid : glass.fill,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.glassEdge,
+    borderTopColor: glass.edge,
   },
-  tabRow: { flexDirection: "row", height: tabBarHeight },
+  tabRow: { flexDirection: "row", height: size.floatingBar },
   tab: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: space(1),
+    gap: space[1],
   },
-  tabLabel: { ...type.tab },
+  tabLabel: { ...text("caption") },
 });

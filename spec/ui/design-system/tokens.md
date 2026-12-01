@@ -1,0 +1,93 @@
+# The new Frapp's tokens
+
+The values the new UI tree draws with: every colour, size, radius, type role, shadow and motion class, on web and the phone, and on the desktop frame once the shell brief (#6447) moves it off the legacy theme.
+The code holds the values; this page holds what they are for, the rules for using them, and where the reference boards were rounded to get them.
+Written in Stage 1 of the UI cutover ([#6444](https://github.com/frapplive/Frapp/issues/6444), epic [#6440](https://github.com/frapplive/Frapp/issues/6440)).
+The legacy UI's tokens are in [`foundations.md`](foundations.md) and bind legacy code only, until the cutover deletes it.
+
+## Where they live
+
+| | |
+| --- | --- |
+| The one source | `packages/theme/src/tokens.ts`, exported as `@repo/theme/tokens` |
+| Web (and the desktop frame from #6447) | `@repo/theme/frapp.css`, a Tailwind 4 `@theme` block generated from the source by `packages/theme/src/frapp-css.ts` |
+| The phone | `apps/mobile/frapp/theme.ts`, which re-exports the source and adds a font family per weight, tracking in points and a shadow as a style |
+| What holds them together | `packages/theme/src/tokens.spec.ts`: the committed CSS must equal what the source renders, the theme must compile as a closed set, and every text colour must clear 4.5:1 where it is used |
+
+A value is written once, in `tokens.ts`.
+After changing one, run `npm run tokens:write -w packages/theme` to rewrite `frapp.css`.
+Neither app has a token file of its own: Stage 0 gave each app one (`apps/web/frapp/frapp.css`, `apps/mobile/frapp/theme.ts`), and within a day the two disagreed on five values, which is why Stage 1 moved them to one source.
+
+## Rules
+
+1. **Named for the job, never the look.** `raised` is a group on a pane, not "grey 2". No token says "Signet".
+2. **A closed set.** The theme opens with `--*: initial`, so Tailwind's own palette, type scale, radii and spacing are gone, and the spacing scale lists its steps one by one. A class or a key that is not a token does not exist: `fr:p-9` is not a class and `space[9]` is a type error. Lint rejects a raw colour, an arbitrary value or a bare size anywhere in the new tree ([`../cutover.md` § The fence](../cutover.md#the-fence)).
+3. **A board needs a value no token names: add the token.** Name it for its job, add it to `tokens.ts`, and say so in the PR. Never write the value in a component.
+4. **The same name on both apps.** `fr:bg-raised` on web is `color.raised` on the phone; `fr:text-meta` is `text("meta")`.
+5. **Dark only** until after the beta (Paul, 2026-11-30).
+
+## What each group is for
+
+- **Surfaces** step up by luminance: `ground` (the window), `pane` (anything read), `raised` (a group, a card, a dialog, a sheet), `held` (selected or held down), `float` (a menu or a popover). Text and lines are white at an alpha, so they sit correctly on all of them.
+- **Lines and fills.** `line` edges a pane and rules rows; `line-strong` edges a floating layer, a field or a picture; `control-edge` outlines a quiet button; `control-mark` rings an empty check. `fill-field`, `fill-hover` and `fill-active` are the three washes a control takes.
+- **Text** has four levels: `text`, `text-muted` (meta lines, section titles), `text-faint` (counts, timestamps, placeholders), `text-off` (cannot be used).
+- **Status** is `ok`, `warn`, `bad`, drawn as a symbol's colour, each with a wash and an edge for the rare boxed state.
+- **The chapter's colour** (`accent-*`) marks only what is selected, on or a link, plus the chapter's mark. Its seven roles come from the accent engine ([`accent-engine.md`](accent-engine.md)) at runtime; the defaults are the house gold run through the same engine. Web's shell sets a chapter's palette on its own element, and each class reads it there (the theme's accent block is `@theme inline` for that reason). The phone's new tree draws the default until its provider reads the palette (#6446, which also adds the engine package to the phone's dependencies).
+- **The main button** is white (`main-button`). **House gold** only where Frapp speaks as itself.
+- **Event types** take one of eight fixed colours (`event-*`). The keys are stored with the type once the backend lands (#6449): add a key, never rename one.
+- **Glass** (`chrome-glass*`) is for chrome only: the sidebar, bars, headers, the tab bar. Only the Glass primitive draws it. **The wash** is the field of colour at the top of the window; only the Wash primitive draws it.
+- **Space** is a closed scale on a 2px grid, keyed like Tailwind's (four px to the step). **Sizes** have jobs: the window's inset and gaps, row and control heights, icons, faces.
+- **Radius**: panes 20, groups 14, controls 12. States are squared and controls are round: a chip is 8, a button is a pill.
+- **Type** is eleven roles in Figtree. A role sets size, line height, tracking and a default weight; a component changes only the weight, and only where one line has two states (an unread row is bold). Display titles are light (300).
+- **Shadows**: a pane casts none. It floats by the gap around it, its line and its luminance. Only a layer above the page casts one (`bar`, `float`, `dialog`), as the boards draw it.
+- **Motion** is four classes and nothing outside them: `micro` (120ms), `standard` (220ms), `context` (360ms), `signature` (900ms, once per flow). A bare `fr:transition-*` is the micro class.
+
+## Where the boards were rounded
+
+The boards' stylesheets (`spec/ui/reference/app/app.css`, `onboarding/onb.css`) are a drawing, not a system: they use 36 font sizes and 29 radii.
+Each was lifted onto a scale; anything within a pixel or two of a step took the step.
+
+| The boards draw | The token | Why |
+| --- | --- | --- |
+| Type 15.5 (sidebar and channel rows, messages) | `body` 15 | One reading size. The half pixel does not survive a non-retina screen. |
+| Type 14.5 (menu rows, settings rows) | `label` 14 | Pairs with the 14 section titles and buttons beside them. |
+| Type 13.5 (links, segment labels, small buttons) | `label` 14 | These are pressed, so they take the larger neighbour. |
+| Type 12.5 (counts, timestamps, group labels) | `small` 12 | Keeps a visible step below the 13 meta line. |
+| Type 10.5 (tab labels) | `caption` 11 | |
+| Titles 27 (a pane), 30 (an event's page), 33 (a phone screen), 23 (a dialog) | `display` 28, `display-large` 32, `display-large` 32, `display-small` 24 | Three display sizes on a 4px rhythm, all light. |
+| Lead rows 21 and 22 | `heading` 22 | |
+| Line heights 21 and 23 on 15px text | 22 | One line height per size. |
+| Weight 800 (the chapter's mark) | `bold` 700 | One heavy weight; the phone registers one face per weight. |
+| Radius 22 and 24 (a dialog, a large window) | `pane` 20 | A dialog is a pane that floats. |
+| Radius 16 and 18 (a popover, cards) | `group` 14 | |
+| Radius 11 and 13 | `control` 12 | |
+| Radius 9 (menu rows, small tiles) | `tile` 10 | |
+| Radius 7 and 6 (a swatch, an event in a month) | `chip` 8 or `mark` 6, whichever is nearer | |
+| Radius 2, 3 and 4 (meters, stripes, scroll thumbs) | `bar` 3 | |
+| Radius 28 and 30 (the top of a phone sheet) | `sheet` 30 | |
+| Spacing 5, 7, 9, 11, 13 | The even step either side | The drawing is on a 2px grid everywhere else. |
+| Spacing 22 and 26 | 20, 24 or 28 | The scale goes in fours above 20. |
+| Control heights 30 and 34 | `control-small` 32 | |
+| Control height 38 (a field in a dialog) | `control` 36 | |
+| Control heights 42 and 46 | `control-large` 44 | Also the smallest touch target. |
+| Composer 50 | `composer` 48 | |
+| Menu row 34 | `menu-row` 36 | |
+| Channel row 31 (a long list) | `nav-row-dense` 32 | |
+| White lines at 8%, 9% and 10% | `line` 9% | |
+| White edges at 12% to 20% | `line-strong` 16% | |
+| White fills at 4.5% to 6% | `fill-hover` 5% | |
+| White fills at 7% to 14% | `fill-active` 10% | |
+| Text at 60% to 82% white (sidebar rows, icon buttons, tab labels) | `text-muted` 66%, or `text` when it is the thing being read | Four text levels, not nine. |
+| Dialog `#19181d`, sheet `#1a191f` | `raised` `#1c1b21` | Two channels of difference. |
+| Viewer wells `#0e0d11`, `#0a090c` | `ground` | |
+| Gold `#e8be62` (app boards), `#e7c27a` (onboarding boards) | `house-gold` `#e7c86b` | The accent engine's own house gold, so there is one gold. |
+| Glass fill at 62% on some boards | `chrome-glass` 56% | The measured recipe the phone has shipped since 2026-11-05. |
+| Motion 140ms, 300ms, 520ms (the legacy scale) | 120, 360, 900 | The onboarding boards state the four classes. |
+
+## What has no token, and why
+
+- **The onboarding house's art** (the rooms, windows, lamplight, the warm glows): about 200 one-off colours and gradients that belong to one illustration. Stage 4 builds it as art, with its own palette beside it.
+- **Pictures standing in for content** on the boards (photo and document placeholders, the page inside the file viewer): they are content, not chrome.
+- **The phone's bezel and the board frames** (`.fone`, `.bo`, `.bf`): the drawing's own furniture.
+- **Component-only sizes** (a menu's width, a dialog's width, the month grid's cell): added with the component that needs them, in #6445 and #6446.
+- **Border widths** stay Tailwind's and React Native's own (1, 2, 3): they have never been how a look drifts.
