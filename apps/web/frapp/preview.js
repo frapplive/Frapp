@@ -42,12 +42,24 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/messages": Object.freeze(["channel", "thread", "message", "new"]),
 });
 
+/**
+ * In the query, keeps any address on today's app whatever the cookie says: no
+ * rewrite takes an address that carries it. The gate leaves by it when the
+ * cookie can't be cleared (`preview-gate.tsx`), where a plain reload would be
+ * rewritten straight back.
+ */
+export const CURRENT_APP_PARAM = "frapp_new";
+
 const ON = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
 
 /**
  * `beforeFiles` rewrites: with the cookie on, each real URL is served from its
  * `/x` page. `beforeFiles`, because the legacy page at the same path would
  * otherwise win.
+ *
+ * The second rule is `:path+`, one segment or more: `:path*` also matches the
+ * route itself, and would take every address the first rule leaves to today's
+ * page.
  */
 export function newFrappRewrites() {
   return NEW_FRAPP_ROUTES.flatMap((route) => [
@@ -58,19 +70,21 @@ export function newFrappRewrites() {
       destination: `${NEW_FRAPP_PREFIX}${route}`,
     },
     {
-      source: `${route}/:path*`,
+      source: `${route}/:path+`,
       has: ON,
-      destination: `${NEW_FRAPP_PREFIX}${route}/:path*`,
+      ...missingParams(),
+      destination: `${NEW_FRAPP_PREFIX}${route}/:path+`,
     },
   ]);
 }
 
-/** A rewrite applies only when none of these is in the query. */
+/**
+ * A rewrite applies only when none of these is in the query: the mark for
+ * today's app, and for the route itself the keys only today's page can open.
+ */
 function missingParams(route) {
-  const keys = LEGACY_ADDRESS_PARAMS[route] ?? [];
-  return keys.length > 0
-    ? { missing: keys.map((key) => ({ type: "query", key })) }
-    : {};
+  const keys = [CURRENT_APP_PARAM, ...(LEGACY_ADDRESS_PARAMS[route] ?? [])];
+  return { missing: keys.map((key) => ({ type: "query", key })) };
 }
 
 /**
@@ -100,6 +114,13 @@ export function realPathFor(pathname) {
   return pathname.startsWith(`${NEW_FRAPP_PREFIX}/`)
     ? pathname.slice(NEW_FRAPP_PREFIX.length)
     : pathname;
+}
+
+/** The same address, marked to stay on today's app (`CURRENT_APP_PARAM`). */
+export function currentAppAddress(pathname, search) {
+  const query = new URLSearchParams(search);
+  query.set(CURRENT_APP_PARAM, "0");
+  return `${pathname}?${query}`;
 }
 
 /** Sets or clears the cookie in this browser. A year, like a preference. */

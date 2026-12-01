@@ -16,9 +16,11 @@ export interface NewFrappPreviewState {
  * The new Frapp preview switch (cutover Stage 0, #6443; `spec/ui/cutover.md`).
  *
  * Only an account on the allowlist (a `new_frapp_preview` row, added by hand
- * on staging) sees the switch or can set it. Everyone else reads
- * `{ allowed: false, on: false }` and gets 403 on a write, so the new app stays
- * invisible to members until the flip. Removed at the cutover sweep (#6440).
+ * on staging) sees the switch or can turn it on. Everyone else reads
+ * `{ allowed: false, on: false }` and gets 403 for turning it on, so the new
+ * app stays invisible to members until the flip. Turning it off is never
+ * refused: an account taken off the allowlist while its app still shows the
+ * new Frapp has to be able to leave. Removed at the cutover sweep (#6440).
  */
 @Injectable()
 export class NewFrappPreviewService {
@@ -43,6 +45,8 @@ export class NewFrappPreviewService {
     }
     const row = current ? await this.previews.setSwitchedOn(userId, on) : null;
     if (!row) {
+      // No row: off is already this account's answer, and nothing is written.
+      if (!on) return { allowed: false, on: false };
       throw new ForbiddenException({
         code: 'new_frapp.not_allowed',
         message: 'This account can’t preview the new Frapp.',

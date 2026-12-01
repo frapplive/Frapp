@@ -143,7 +143,7 @@ webUiRules.moreMenu = [
 // rejected in the page header's two slots. A switch drawn over a list in the
 // page body is the same defect, and only review catches that one.
 const VIEW_SWITCH_MESSAGE =
-  "No boxed switch for a page's views (owner ruling 2026-11-24). Draw them as ViewLabels from @/components/shared/view-labels inside PageViews; SegmentedChoice is only for a short pick inside a form.";
+  "No boxed switch for a page's views (owner ruling 2026-11-24, which binds the current app; the new tree draws its own View switch, #6445). Draw them as ViewLabels from @/components/shared/view-labels inside PageViews; SegmentedChoice is only for a short pick inside a form.";
 webUiRules.viewSwitch = [
   {
     selector:
@@ -195,7 +195,7 @@ const mobileUiRules = {
 };
 
 const PHONE_VIEW_SWITCH_MESSAGE =
-  "No boxed switch for a screen's views (owner ruling 2026-11-24). Pass them to ScreenShell as `views`, or draw ViewLabels from @/components/view-labels; Segmented is only for a short pick inside a form.";
+  "No boxed switch for a screen's views (owner ruling 2026-11-24, which binds the current app; the new tree draws its own View switch, #6445). Pass them to ScreenShell as `views`, or draw ViewLabels from @/components/view-labels; Segmented is only for a short pick inside a form.";
 mobileUiRules.viewSwitch = [
   // A screen header's slots: the title row's action, the back row's, the views.
   {
@@ -225,11 +225,13 @@ export function mobileUiSyntaxExcept(except) {
  */
 export const TEST_FILES = ["**/*.spec.{ts,tsx}", "**/*.test.{ts,tsx}"];
 
-// The new tree (the UI cutover, epic #6440; spec/ui/cutover.md
-// § The fence) draws from its own tokens only. A raw colour or an arbitrary
-// Tailwind value there is a token nobody named, and the old app's look came
-// apart exactly that way. These apply only to the new tree's paths
-// (`NEW_TREE_FILES`); legacy keeps its own rules until the flip deletes it.
+// The new tree (the UI cutover, epic #6440) draws from its own tokens only. A
+// value written where a token belongs is a token nobody named, and the old
+// app's look came apart exactly that way. `spec/ui/cutover.md` § The fence is
+// the one statement of what these catch and what they leave alone; this is
+// that statement as selectors, and `scripts/ui-rules.test.mjs` pins each line
+// of it. They apply only to the new tree's paths (`NEW_TREE_FILES`); legacy
+// keeps its own rules until the flip deletes it.
 
 /** The new tree's paths, the same in both apps. */
 export const NEW_TREE_FILES = [
@@ -237,14 +239,16 @@ export const NEW_TREE_FILES = [
   "app/**/(frapp)/**/*.{js,jsx,ts,tsx}",
 ];
 
+const FENCE = "(spec/ui/cutover.md § The fence)";
+
 // A colour written as a value: `#0b0a0d`, `rgb(...)`, `hsl(...)`, `oklch(...)`.
-// The hex form must stand alone in its string (or follow `:`, `(`, `,`), so a
-// link's `#messages` anchor is not a colour, and a link's own `href` or `to`
-// (`#add`) is never read as one.
+// The hex form must stand alone in its string (or follow `:`, `(`, `,`, and end
+// at a space, `;`, `,`, `)` or `]`), so a link's `#messages` anchor is not a
+// colour, and a link's own `href` or `to` (`#add`) is never read as one. Nor is
+// an SVG reference, `url(#fade)`.
 const RAW_COLOUR =
-  "/(^|[\\s:(,])#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})($|[\\s;,)])|\\b(rgba?|hsla?|oklch|oklab|lab|lch)\\(/";
-const RAW_COLOUR_MESSAGE =
-  "The new tree uses its colour tokens only (spec/ui/cutover.md § The fence): a raw colour here is a token nobody named. Use a colour from frapp/frapp.css on web or the new tree's theme on the phone, or add the token there if the board needs one.";
+  "/(^|[\\s:(,])(?<!url\\()#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})($|[\\s;,)\\]])|\\b(rgba?|hsla?|oklch|oklab|lab|lch)\\(/";
+const RAW_COLOUR_MESSAGE = `The new tree uses its colour tokens only ${FENCE}: a raw colour here is a token nobody named. Use a colour from frapp/frapp.css on web or the new tree's theme on the phone, or add the token there if the board needs one.`;
 const rawColour = [
   {
     selector: `Literal[value=${RAW_COLOUR}]:not(JSXAttribute[name.name=/^(href|to)$/] > Literal)`,
@@ -256,42 +260,310 @@ const rawColour = [
   },
 ];
 
+/**
+ * A property by its key, however the key is written: `gap`, `"gap"`,
+ * `["gap"]`, and a template with nothing worked out in it.
+ */
+const keyed = (keys) => [
+  `Property[key.name=${keys}]`,
+  `Property[key.value=${keys}]`,
+  `Property[key.type='TemplateLiteral'][key.expressions.length=0][key.quasis.0.value.cooked=${keys}]`,
+];
+
+// TypeScript's wrappers change a value's type and nothing else, so a value
+// under one is as written as it was bare: `4 as const`, `"white" satisfies
+// string`, `13!`, `<number>13`. (Parentheses leave no node to see past.)
+const TS_WRAPPER =
+  ":matches(TSAsExpression, TSSatisfiesExpression, TSNonNullExpression, TSTypeAssertion)";
+
+// Where a value is written, as opposed to read from a token: the value of a
+// property itself, or an arm of a conditional or of `&&`, `||`, `??` under
+// it. A literal that is the index or argument of a token read (`space[2]`,
+// `space(4)`, `text("body")`) sits in none of these, and neither does one in
+// a comparison (`Platform.OS === "android" ? a : b`).
+const WRITTEN = [
+  "Property > .value",
+  "ConditionalExpression > .consequent",
+  "ConditionalExpression > .alternate",
+  "LogicalExpression > .left",
+  "LogicalExpression > .right",
+];
+// A number is also written as an operand of arithmetic (`space[3] + 2`) or
+// under a minus sign.
+const ARITHMETIC = "BinaryExpression[operator=/^([-+*%]|\\/|\\*\\*)$/]";
+const WRITTEN_NUMBER = [
+  ...WRITTEN,
+  `${ARITHMETIC} > .left`,
+  `${ARITHMETIC} > .right`,
+  "UnaryExpression[operator='-'] > .argument",
+  // `${4}`: a template spells the number out, it doesn't work one out.
+  "TemplateLiteral > .expressions",
+];
+/**
+ * In one of `positions`, bare or under TypeScript's wrappers (two deep, for
+ * `4 as const satisfies number`). The wrapper itself must sit in the
+ * position, so a wrapped argument of a token read (`text("body" as const)`)
+ * is still a read.
+ */
+const written = (positions) => {
+  const at = `:matches(${positions.join(", ")})`;
+  return `:matches(${[
+    ...positions,
+    `${TS_WRAPPER}${at} > .expression`,
+    `${TS_WRAPPER}${at} > ${TS_WRAPPER} > .expression`,
+  ].join(", ")})`;
+};
+/** `value` in an attribute's braces, bare or under TypeScript's wrappers. */
+const braced = (attribute, value) =>
+  ["", `${TS_WRAPPER} > `, `${TS_WRAPPER} > ${TS_WRAPPER} > `].map(
+    (wrappers) =>
+      `${attribute} > JSXExpressionContainer > ${wrappers}${value}`,
+  );
+
+// The CSS colour keywords. `transparent` and `currentColor` are not colours
+// anyone picked, and stay legal.
+const NAMED_COLOUR =
+  "/^(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgr[ae]y|darkgreen|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategr[ae]y|darkturquoise|darkviolet|deeppink|deepskyblue|dimgr[ae]y|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gr[ae]y|green|greenyellow|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgr[ae]y|lightgreen|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategr[ae]y|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategr[ae]y|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$/i";
+
+// ---- Web ----------------------------------------------------------------
+
+// Every class in the new tree carries the `fr:` prefix (`prefix(fr)` in
+// frapp/frapp.css), so the class patterns below are keyed to it: a route
+// literal such as "/members/[id]" is never read as a class.
+
 // An arbitrary value in a utility: `p-[13px]`, `bg-[#111]`, `w-[calc(...)]`,
 // and the v4 shorthand `p-(--x)`. A bracketed variant (`data-[state=open]:`)
-// selects, it doesn't style, so a bracket followed by `:` is left alone.
-const TAILWIND_ARBITRARY = "/-\\[[^\\]]*\\](?!:)|-\\(--[\\w-]+\\)(?!:)/";
-const TAILWIND_ARBITRARY_MESSAGE =
-  "No arbitrary Tailwind value in the new tree (spec/ui/cutover.md § The fence): it is a size or colour nobody named. Use a token from frapp/frapp.css, or add one there if the board needs it.";
+// selects, it doesn't style, so a bracket followed by `:` is left alone. Then
+// the two forms with no `-` before the bracket: an arbitrary property
+// (`fr:[color:#111]`, `fr:hover:[padding:13px]`) and an arbitrary or variable
+// modifier (`fr:bg-pane/[0.37]`, `fr:bg-pane/(--x)`).
+const TAILWIND_ARBITRARY =
+  "/-\\[[^\\]]*\\](?!:)|-\\(--[\\w-]+\\)(?!:)|(^|\\s)fr:(\\S+:)?\\[[\\w-]+:[^\\]]*\\](?!:)|(^|\\s)fr:\\S*\\/(\\[[^\\]]*\\]|\\(--[\\w-]+\\))/";
+const TAILWIND_ARBITRARY_MESSAGE = `No arbitrary Tailwind value in the new tree ${FENCE}: it is a size or colour nobody named. Use a token from frapp/frapp.css, or add one there if the board needs it.`;
+
+// A number after `/` on a named value: `fr:bg-pane/50`, `fr:text-text/70`.
+// It is an alpha nobody named (or, on a type size, a line height: the type
+// tokens carry their own). A fraction is a number over a number (`fr:w-1/2`,
+// `fr:aspect-16/9`) and is left alone; the second arm catches a colour token
+// whose own name ends in a digit.
+const TAILWIND_MODIFIER =
+  "/(^|\\s)fr:\\S*[a-z]\\/\\d|(^|\\s)fr:(\\S+:)?(bg|text|border|outline|ring|ring-offset|divide|decoration|accent|caret|fill|stroke|shadow|inset-shadow|inset-ring|drop-shadow|text-shadow|from|via|to|placeholder)-[a-z]\\S*\\/\\d/";
+const TAILWIND_MODIFIER_MESSAGE = `No number after "/" on a colour or type class in the new tree ${FENCE}: it is an alpha (or a line height) nobody named. Add the colour to frapp/frapp.css at the strength the board draws.`;
+
+// Tailwind takes any bare number for these, whatever the theme defines, so a
+// number here skips the token scale: `fr:duration-150`, `fr:delay-75`,
+// `fr:z-10`, `fr:opacity-50`. A named step (`fr:duration-micro`, `fr:z-float`,
+// `fr:opacity-disabled`) is the token.
+const TAILWIND_BARE_NUMBER =
+  "/(^|\\s)fr:(\\S+:)?!?-?(duration|delay|z|(backdrop-)?opacity)-\\d/";
+const TAILWIND_BARE_NUMBER_MESSAGE = `No bare number for a duration, a delay, a layer or an opacity in the new tree ${FENCE}: use the named step from frapp/frapp.css (fr:duration-micro, fr:z-float, fr:opacity-disabled), or add one there if the board needs it.`;
+
+const classPattern = (pattern, message) => [
+  { selector: `Literal[value=${pattern}]`, message },
+  { selector: `TemplateElement[value.cooked=${pattern}]`, message },
+];
+
+// A `style` object is for a value the code works out: a measured height, a
+// position that follows a pointer. A string or number written into one is a
+// size or colour nobody named, or a keyword a class already says.
+const STYLE_VALUE_MESSAGE = `In the new tree a style object carries only values the code works out, such as a measured height ${FENCE}. A value written here is a size or colour nobody named: use a class from frapp/frapp.css.`;
+const STYLE_VALUE_LEGAL =
+  "/^(0|currentColor|transparent|var\\(--fr-[\\w-]+\\))$/";
+const styleValue = [
+  {
+    selector: `JSXAttribute[name.name='style'] Literal${written(WRITTEN_NUMBER)}:not([value=0]):not([value=${STYLE_VALUE_LEGAL}])`,
+    message: STYLE_VALUE_MESSAGE,
+  },
+  {
+    selector: `JSXAttribute[name.name='style'] TemplateLiteral[expressions.length=0]${written(WRITTEN)}`,
+    message: STYLE_VALUE_MESSAGE,
+  },
+];
+
+// An SVG's paint. `currentColor` takes the text colour its class set, and a
+// gradient is referenced by `url(#id)`.
+const SVG_PAINT = "/^(fill|stroke|stopColor|floodColor|lightingColor)$/";
+const SVG_PAINT_LEGAL =
+  "/^(currentColor|none|transparent|inherit|url\\(#[\\w-]+\\)|var\\(--fr-[\\w-]+\\))$/";
+const SVG_PAINT_MESSAGE = `No raw paint on an SVG in the new tree ${FENCE}. Use currentColor and set the colour with a text class from frapp/frapp.css, or none.`;
+const svgPaint = [
+  {
+    selector: `JSXAttribute[name.name=${SVG_PAINT}] > Literal:not([value=${SVG_PAINT_LEGAL}])`,
+    message: SVG_PAINT_MESSAGE,
+  },
+  ...braced(
+    `JSXAttribute[name.name=${SVG_PAINT}]`,
+    `Literal:not([value=${SVG_PAINT_LEGAL}])`,
+  ).map((selector) => ({ selector, message: SVG_PAINT_MESSAGE })),
+];
+
+// A colour keyword where a colour goes: under a key or a prop that takes one.
+// Only there, so the word "white" in a sentence or a variant's name is not a
+// colour.
+const WEB_COLOUR_KEYS = "/([cC]olor|^fill|^stroke|^background)$/";
+const COLOUR_PROP = `JSXAttribute[name.name=/[cC]olor$/]:not([name.name=${SVG_PAINT}])`;
+const namedColour = [
+  // A style object's values are `styleValue`'s; one message is enough.
+  ...keyed(WEB_COLOUR_KEYS).map((property) => ({
+    selector: `${property} Literal[value=${NAMED_COLOUR}]${written(WRITTEN)}:not(JSXAttribute[name.name='style'] Literal)`,
+    message: RAW_COLOUR_MESSAGE,
+  })),
+  {
+    selector: `${COLOUR_PROP} > Literal[value=${NAMED_COLOUR}]`,
+    message: RAW_COLOUR_MESSAGE,
+  },
+  ...braced(COLOUR_PROP, `Literal[value=${NAMED_COLOUR}]`).map((selector) => ({
+    selector,
+    message: RAW_COLOUR_MESSAGE,
+  })),
+];
+
+// `better-tailwindcss/no-unknown-classes` is what rejects a class the new
+// sheet doesn't define (`bg-background`, `fr:bg-red-500`), and it reads only
+// the strings it is pointed at: a `className`, a `cn()`/`clsx()`/`cva()` call,
+// and a constant named as one (`newTreeClassSelectors`). A constant by any
+// other name is invisible to it, so in the new tree a class may reach a
+// `className` only from somewhere it reads.
+const CLASS_NAME = "/^(class|className|\\w+ClassName)$/";
+/** What a constant, a helper or an object key that holds classes is called. */
+const HOLDS_CLASSES_NAME =
+  "^(?:classNames?|classes|styles?|\\w*(?:Class|Classes|ClassName|ClassNames|_CLASS|_CLASSES))$";
+const HOLDS_CLASSES = `/${HOLDS_CLASSES_NAME}/`;
+const CLASS_CALLEES = "/^(cn|clsx|cx|cva|twMerge|twJoin)$/";
+const CLASS_SOURCE_MESSAGE = `Lint can't read the classes this holds, so a class the new sheet doesn't define could ride in ${FENCE}. Name the constant or helper for what it holds (rowClass, ROW_CLASSES), or build the list with cn().`;
+const CLASS_VALUE = written([
+  "JSXExpressionContainer > .expression",
+  "ConditionalExpression > .consequent",
+  "ConditionalExpression > .alternate",
+  "LogicalExpression[operator!='&&'] > .left",
+  "LogicalExpression > .right",
+  `CallExpression[callee.name=${CLASS_CALLEES}] > .arguments`,
+  "ArrayExpression > .elements",
+  "TemplateLiteral > .expressions",
+]);
+const classSource = [
+  `Identifier:not([name=${HOLDS_CLASSES}]):not([name='undefined'])`,
+  `MemberExpression:not([object.name=${HOLDS_CLASSES}]):not([property.name=${HOLDS_CLASSES}])`,
+  `CallExpression:not([callee.name=${CLASS_CALLEES}]):not([callee.name=${HOLDS_CLASSES}])`,
+]
+  .map((source) => ({
+    selector: `JSXAttribute[name.name=${CLASS_NAME}] ${source}${CLASS_VALUE}`,
+    message: CLASS_SOURCE_MESSAGE,
+  }))
+  .concat({
+    // The plugin reads a helper held in a constant, not a declared function.
+    selector: `FunctionDeclaration[id.name=${HOLDS_CLASSES}]`,
+    message: `Lint can't read the classes a declared function returns ${FENCE}. Write the helper as a constant: const rowClass = (on: boolean) => ...`,
+  });
+
+/**
+ * `eslint-plugin-better-tailwindcss` selectors for the new tree, added to its
+ * defaults (`settings["better-tailwindcss"].selectors.extends`; the shape is
+ * the plugin's `SELECTOR_SCHEMA`, 4.11). The defaults already read a
+ * `className`, `cn`/`clsx`/`cva` calls and a variable named `className`,
+ * `classes` or `styles`; these add a prop named `...ClassName`, and a constant
+ * or helper named as `HOLDS_CLASSES` allows, whether it holds a string, a
+ * table of them, or a function that returns one. The plugin takes a name
+ * pattern only when it matches the whole name.
+ */
+export const newTreeClassSelectors = [
+  {
+    kind: "attribute",
+    name: "^\\w+ClassName$",
+    match: [{ type: "strings" }],
+  },
+  {
+    kind: "variable",
+    name: HOLDS_CLASSES_NAME,
+    match: [
+      { type: "strings" },
+      { type: "objectValues" },
+      {
+        type: "anonymousFunctionReturn",
+        match: [{ type: "strings" }, { type: "objectValues" }],
+      },
+    ],
+  },
+  // A table of rows by any name, for the keys in it named as classes:
+  // `ROWS = [{ label: "Messages", rowClass: "fr:..." }]`.
+  {
+    kind: "variable",
+    name: "^.*$",
+    match: [
+      {
+        type: "objectValues",
+        path: `(?:^|\\.|\\])${HOLDS_CLASSES_NAME.slice(1)}`,
+      },
+    ],
+  },
+];
 
 /** The new tree's web rules, added to the app's UI rules for `NEW_TREE_FILES`. */
 export const newTreeWebSyntax = [
   ...rawColour,
-  {
-    selector: `Literal[value=${TAILWIND_ARBITRARY}]`,
-    message: TAILWIND_ARBITRARY_MESSAGE,
-  },
-  {
-    selector: `TemplateElement[value.cooked=${TAILWIND_ARBITRARY}]`,
-    message: TAILWIND_ARBITRARY_MESSAGE,
-  },
+  ...classPattern(TAILWIND_ARBITRARY, TAILWIND_ARBITRARY_MESSAGE),
+  ...classPattern(TAILWIND_MODIFIER, TAILWIND_MODIFIER_MESSAGE),
+  ...classPattern(TAILWIND_BARE_NUMBER, TAILWIND_BARE_NUMBER_MESSAGE),
+  ...styleValue,
+  ...svgPaint,
+  ...namedColour,
+  ...classSource,
 ];
 
-// On the phone a style's size is a number, so a bare number for a radius, a
-// space or a type size is the same unnamed value. Zero is not a size.
+// ---- Phone --------------------------------------------------------------
+
+// On the phone a style's size is a number, so a number written for a radius,
+// a space, a box's size or place, or a type size is the same unnamed value.
+// Zero is not a size, and a percentage is a string. `flex`, `opacity`,
+// `zIndex`, `aspectRatio` and border widths are not on the list.
 const PHONE_SIZE_KEYS =
-  "/^(borderRadius|border(Top|Bottom)(Left|Right|Start|End)Radius|(margin|padding)(Top|Bottom|Left|Right|Horizontal|Vertical|Start|End)?|gap|rowGap|columnGap|fontSize|lineHeight)$/";
-const PHONE_SIZE_MESSAGE =
-  "The new tree uses its size tokens only (spec/ui/cutover.md § The fence): a bare number for a radius, a space or a type size is a value nobody named. Use the new tree's theme, or add the token there if the board needs it.";
+  "/^(borderRadius|border(Top|Bottom|Start|End)(Left|Right|Start|End)Radius|(margin|padding)(Top|Bottom|Left|Right|Horizontal|Vertical|Start|End|Block|Inline|BlockStart|BlockEnd|InlineStart|InlineEnd)?|gap|rowGap|columnGap|width|height|minWidth|minHeight|maxWidth|maxHeight|top|right|bottom|left|start|end|inset|inset(Block|Inline)(Start|End)?|fontSize|lineHeight|letterSpacing)$/";
+const PHONE_SIZE_MESSAGE = `The new tree uses its size tokens only ${FENCE}: a number written for a radius, a space, a size, a position or a type size is a value nobody named. Read it from the new tree's theme, or add the token there if the board needs it.`;
+
+// A colour is read from the theme (`color.pane`, `accent.text`), so any
+// string under a colour key is one written raw: "white", "transparent", or a
+// template that builds a hex.
+const PHONE_COLOUR_KEYS = "/[cC]olor$/";
+
+const PHONE_TYPE_MESSAGE = `Set type with the theme's text() in the new tree ${FENCE}: it picks the face that carries the weight. Android ignores fontWeight for a static face, and a family written here is a face nobody named.`;
 
 /** The new tree's phone rules, added to the app's UI rules for `NEW_TREE_FILES`. */
 export const newTreeMobileSyntax = [
   ...rawColour,
-  {
-    selector: `Property[key.name=${PHONE_SIZE_KEYS}] > Literal.value[value>0]`,
+  ...keyed(PHONE_SIZE_KEYS).map((property) => ({
+    selector: `${property} Literal[value>0]${written(WRITTEN_NUMBER)}`,
     message: PHONE_SIZE_MESSAGE,
-  },
+  })),
+  ...keyed(PHONE_COLOUR_KEYS).flatMap((property) => [
+    {
+      selector: `${property} Literal[raw!='null']${written(WRITTEN)}`,
+      message: RAW_COLOUR_MESSAGE,
+    },
+    {
+      selector: `${property} TemplateLiteral${written(WRITTEN)}`,
+      message: RAW_COLOUR_MESSAGE,
+    },
+  ]),
   {
-    selector: `Property[key.name=${PHONE_SIZE_KEYS}] > UnaryExpression.value[operator='-']`,
-    message: PHONE_SIZE_MESSAGE,
+    selector: `JSXAttribute[name.name=${PHONE_COLOUR_KEYS}] > Literal`,
+    message: RAW_COLOUR_MESSAGE,
   },
+  ...braced(
+    `JSXAttribute[name.name=${PHONE_COLOUR_KEYS}]`,
+    ":matches(Literal, TemplateLiteral)",
+  ).map((selector) => ({ selector, message: RAW_COLOUR_MESSAGE })),
+  ...keyed("'fontWeight'").map((property) => ({
+    selector: property,
+    message: PHONE_TYPE_MESSAGE,
+  })),
+  ...keyed("'fontFamily'").flatMap((property) => [
+    {
+      selector: `${property} Literal${written(WRITTEN)}`,
+      message: PHONE_TYPE_MESSAGE,
+    },
+    {
+      selector: `${property} TemplateLiteral${written(WRITTEN)}`,
+      message: PHONE_TYPE_MESSAGE,
+    },
+  ]),
 ];

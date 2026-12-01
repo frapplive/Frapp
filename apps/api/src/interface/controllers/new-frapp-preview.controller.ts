@@ -55,12 +55,12 @@ export class NewFrappPreviewController {
   @ApiOperation({
     summary: 'Turn the caller’s new Frapp preview on or off',
     description:
-      'Only for an account on the preview allowlist. Idempotent. The web app mirrors the answer into its `frapp_new` cookie.',
+      'Only an account on the preview allowlist can turn it on. Turning it off is accepted from any account: one not on the allowlist is answered `{ allowed: false, on: false }` and nothing is written, so an account taken off the allowlist can still leave the new app. Idempotent. The web app mirrors the answer into its `frapp_new` cookie.',
   })
   @ApiOkResponse({ type: NewFrappPreviewDto })
   @ApiForbiddenResponse({
     description:
-      'The caller is not on the preview allowlist (`new_frapp.not_allowed`). Nothing is written.',
+      'The caller asked to turn the preview on and is not on the preview allowlist (`new_frapp.not_allowed`). Nothing is written.',
   })
   set(
     @CurrentUser('id') userId: string,
