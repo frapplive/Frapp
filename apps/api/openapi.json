@@ -33558,6 +33558,27 @@
           "created_at"
         ]
       },
+      "ChatVideoEmbedDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "youtube",
+              "instagram",
+              "tiktok"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The video’s id on the provider, of that provider’s id shape."
+          }
+        },
+        "required": [
+          "provider",
+          "id"
+        ]
+      },
       "ChatLinkPreviewDto": {
         "type": "object",
         "properties": {
@@ -33567,7 +33588,8 @@
           },
           "title": {
             "type": "string",
-            "description": "The page’s title, at most 200 characters."
+            "nullable": true,
+            "description": "The page’s title, at most 200 characters. Null only on a video card (`embed`) whose page could not be read."
           },
           "site_name": {
             "type": "string",
@@ -33582,6 +33604,16 @@
           "has_image": {
             "type": "boolean",
             "description": "The page’s image is held; its signed URL is `GET /v1/channels/{id}/messages/link-preview-images`."
+          },
+          "embed": {
+            "nullable": true,
+            "description": "The video the link is, for a YouTube, Instagram or TikTok link (#6410). A client builds the provider’s player from it, never from `url`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatVideoEmbedDto"
+              }
+            ]
           }
         },
         "required": [

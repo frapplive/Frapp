@@ -1,4 +1,4 @@
-import type { ChatMessageFlag } from '@repo/validation';
+import type { ChatMessageFlag, VideoEmbed } from '@repo/validation';
 import type { ChatNotificationLevel } from './chat-notification-preference.entity';
 
 export type ChannelType =
@@ -421,10 +421,20 @@ export interface ChatMessage {
  */
 export interface ChatLinkPreview {
   url: string;
-  title: string;
+  /**
+   * The page's title. Null only on a video card (`embed`) whose page could
+   * not be read, which shows the provider's name and the play button.
+   */
+  title: string | null;
   site_name: string | null;
   description: string | null;
   has_image: boolean;
+  /**
+   * The video the link is, when it is a YouTube, Instagram or TikTok one
+   * (#6410): the provider and id only, from which a client builds the
+   * provider's player (`videoEmbedPlayerUrl`). Absent on other cards.
+   */
+  embed?: VideoEmbed | null;
 }
 
 /** The API's bookkeeping for one message's link preview read (#4806). */

@@ -37,7 +37,11 @@ describe("search indexing switch", () => {
     async (app) => {
       const path = join(__dirname, "..", "..", app, "next.config.js");
       const config = (await import(path)).default;
-      expect(await config.headers()).toEqual(searchIndexingHeaders());
+      // Among the app's headers: the web app also sends its
+      // Content-Security-Policy (apps/web/lib/content-security-policy.js).
+      expect(await config.headers()).toEqual(
+        expect.arrayContaining(searchIndexingHeaders()),
+      );
     },
   );
 
