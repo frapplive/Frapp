@@ -129,6 +129,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Minutes action items now carry their context, and suggested tasks show it on the card and keep it in the description. A suggested task no longer goes to someone it is only sent to or about.",
       "Photos you share in chat, albums, tasks and documents no longer include where they were taken.",
       "TikTok links copied from the app now play right in chat, like full TikTok links.",
+      "Meeting agendas take sub-items, Tabled marks that feed the minutes, and a New business section open all meeting.",
+      "Plan an event with Find a time in chat: propose a few times and everyone marks Yes, If needed or No.",
     ],
     web: [
       "Links pasted into a chat message are now clickable on the web and in the desktop app.",
