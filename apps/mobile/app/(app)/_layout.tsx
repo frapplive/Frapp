@@ -5,6 +5,7 @@ import { SCREEN_TITLES } from "@/lib/back-target";
 import { resolveAuthGate } from "@/lib/auth-gate";
 import { useAuthSession } from "@/lib/auth-session";
 import { useFrappTheme } from "@/lib/theme";
+import { useNewFrappLaunch } from "@/components/new-frapp-row";
 
 /**
  * Put the tabs under anything opened by link. A notification tap or a
@@ -47,6 +48,8 @@ export default function AppLayout() {
     chapterId,
     isChapterResolving,
   });
+  // An account with the new Frapp's preview switch on opens in it (#6443).
+  useNewFrappLaunch({ ready: destination === "tabs" });
 
   if (destination === "hold") {
     return null;

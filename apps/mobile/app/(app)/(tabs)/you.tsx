@@ -24,6 +24,7 @@ import {
   PHOTOS_COPY,
   SECTION_NAMES,
 } from "@repo/validation";
+import { NewFrappRow } from "@/components/new-frapp-row";
 import { ScreenShell } from "@/components/screen-shell";
 import { LeadTile } from "@/components/lead-tile";
 import { ListRow, ListSection, SectionHeader } from "@/components/list-section";
@@ -368,6 +369,8 @@ function YouScreen() {
           accessibilityHint="Opens notifications, quiet hours and your account."
           onPress={() => router.push("/preferences")}
         />
+        {/* Allowlisted staging accounts only (cutover Stage 0, #6443). */}
+        <NewFrappRow leading={tile(SettingsGlyph, "settings")} />
         {/* Switch chapter is in the chapter menu on Chat home's chapter
             name since 2026-11-19, as on web. Create a chapter stays here: a
             member with no chapter has no chapter name to open. */}
@@ -606,6 +609,8 @@ function CouncilYouScreen() {
           accessibilityHint="Opens notifications, quiet hours and your account."
           onPress={() => router.push("/preferences")}
         />
+        {/* Allowlisted staging accounts only (cutover Stage 0, #6443). */}
+        <NewFrappRow leading={tile(SettingsGlyph, "settings")} />
       </ListSection>
       {canInvite ? (
         <>

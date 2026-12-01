@@ -1,0 +1,118 @@
+# The UI cutover: paths, the preview switch, the fence and the flip
+
+The whole app is being rebuilt in a new look on `main`, in a fenced new tree, and switched over for
+everyone in one flip PR (epic [#6440](https://github.com/frapplive/Frapp/issues/6440)). This page owns
+the mechanics: where the new tree lives, how an account previews it, what keeps it apart from legacy,
+and how the flip moves it into place. Why and in what order is the `ui-cutover` skill
+(`.claude/skills/ui-cutover/SKILL.md`); what the new look is, the reference boards
+(`spec/ui/reference/`). Written by Stage 0 ([#6443](https://github.com/frapplive/Frapp/issues/6443)).
+
+## Where the new tree lives
+
+| | Web (`apps/web`) | Phone (`apps/mobile`) |
+| --- | --- | --- |
+| Screens, shell, components | `frapp/` | `frapp/` |
+| Routes | `app/(frapp)/x/<route>/page.tsx` | `app/(app)/(frapp)/x/<route>.tsx` |
+| Tokens | `frapp/frapp.css` (Tailwind 4, every class `fr:`-prefixed) | `frapp/theme.ts` |
+| What a member's address bar or link shows | `/<route>`, the same as today | `/x/<route>` inside the app |
+
+Every new route sits under the `/x` prefix, so the new tree and legacy can both serve `/messages` until
+the flip. On web the prefix never shows: a switched-on browser asking for `/messages` is served
+`/x/messages` (a rewrite in `next.config.js`, from `frapp/preview.js`), and anyone typing `/x/...` without
+the switch is sent to the plain path. The phone's routes are internal, so `/x/...` is used directly.
+
+A route joins the new tree by adding its page under `x/` on both apps and its path to
+`NEW_FRAPP_ROUTES` in `apps/web/frapp/preview.js`. On the phone it joins the shell's tabs
+(`apps/mobile/frapp/shell/frapp-shell.tsx`) or is pushed from a new screen.
+
+## The preview switch
+
+Only an account on the allowlist can see the switch or turn it on. Everyone else sees today's app,
+with no switch anywhere, and the API answers `403 new_frapp.not_allowed` to a write.
+
+- **The allowlist** is the table `public.new_frapp_preview`: a row puts an account on it, and its
+  `switched_on` is that account's switch. RLS is on with no policy, so no client reads or writes it; the
+  API does, through the service role, at `GET` and `PUT /v1/users/me/new-frapp` (`{ allowed, on }`).
+  Nothing in the app adds a row. Production gets none.
+- **Turning it on, web:** the account menu (your name at the foot of the sidebar) shows **New Frapp**
+  to an allowlisted account. Pressing it turns the switch on and opens `/messages` in the new app. The
+  new sidebar's **Back to the current Frapp** turns it off.
+- **Turning it on, phone:** You shows **New Frapp** under Settings to an allowlisted account. Pressing
+  it turns the switch on and opens the new Messages. **Current Frapp** at the top of the new Messages
+  turns it off. While it is on, the app opens in the new Frapp when it would have opened on Chat home;
+  a notification or a link still opens the screen it names.
+- **The API is the truth.** Web keeps a `frapp_new` cookie only so the server can pick the tree before
+  the page loads; the new tree's gate reads the API and, if the switch is off or the account isn't
+  allowed, clears the cookie and leaves. The phone reads the API at launch.
+
+### Adding an account on staging
+
+Paul names the accounts. Run in the staging project's SQL editor (Supabase, staging only), with the
+account's sign-in email:
+
+```sql
+insert into public.new_frapp_preview (user_id)
+select id from public.users where email = '<their sign-in email>'
+on conflict (user_id) do nothing;
+```
+
+To check it took: `select u.email, p.switched_on from public.new_frapp_preview p join public.users u on u.id = p.user_id;`
+lists every allowlisted account. The account then sees
+**New Frapp** after a reload on web, or after reopening the app on the phone. To take an account off:
+`delete from public.new_frapp_preview where user_id = (select id from public.users where email = '...');`.
+
+## The fence
+
+The new tree never imports legacy UI, and draws from its own tokens only. Both are checked by CI:
+
+- **Imports:** dependency-cruiser's `new-ui-no-legacy` (`scripts/dependency-cruiser.cjs`, run by
+  `npm run check:dep-cruiser`). From `frapp/` or any `(frapp)` route group, nothing in the app's own
+  `components/` or legacy `app/`, nothing in web's `lib/` or `hooks/`, not the phone's `lib/theme`, and
+  not the Signet theme in `@repo/theme`. The phone's other `lib/` modules (the API client, the auth
+  session, the Expo Go isolation modules) stay open. Shared data and logic packages stay open. Tests may
+  reach across. `npm run check:dep-cruiser:rules` proves the rule fires.
+- **Tokens:** the new tree's lint (`packages/eslint-config/ui-rules.js`, `NEW_TREE_FILES`). On web, no
+  arbitrary Tailwind value (`fr:p-[13px]`, `fr:w-(--w)`), no raw colour (`#0b0a0d`, `rgb(...)`), and no
+  class `frapp/frapp.css` doesn't define (`bg-background`, `fr:bg-red-500`), through
+  `eslint-plugin-better-tailwindcss`. On the phone, no raw colour and no bare number for a radius, a
+  margin, a padding, a gap or a type size outside `frapp/theme.ts`. Legacy keeps its own rules.
+  `npm run check:ui-rules` proves both fire in the new tree and not in legacy.
+
+## What the switch shows in Stage 0
+
+The empty shell: on web the glass sidebar (Messages, Calendar, Resources, More) beside an empty
+Messages pane; on the phone the glass tab bar (Chat, Calendar, Messages, Profile) under an empty
+Messages pane. Messages is the only new route. The other sidebar rows and tabs open today's screens
+until their stage builds them.
+
+Known limits until Stage 1:
+
+- On web the root layout (its stylesheet, connection pill, toaster and providers) is still legacy and
+  wraps the new tree. Stage 1 gives the new tree its own root.
+- The phone opens on Chat home for a moment before the new Frapp, while it reads the switch.
+- Links and notifications open today's screens, because no new screen they could name exists yet. Each
+  screen's stage maps its links when it lands.
+
+## Seeing the phone layout in a browser
+
+Expo web renders the new tree: `npx expo export --platform web` from `apps/mobile` builds it (about two
+minutes), and the shell draws at iPhone size in Chromium (checked on 2026-12-01, Stage 0). The real
+`/x/messages` sits behind the auth gate, so a browser render needs a signed-in session against a running
+API (the cloud sandbox's local stack, `docs/internal/environment/CLOUD_SANDBOX.md`). Glass is CSS
+`backdrop-filter` there, not the phone's blur, and native-only modules are absent, so a browser render
+answers layout, order and words, not feel. The review checklist's phone step uses it where a device
+can't run.
+
+## How the flip moves routes
+
+The flip is one PR, at Stage 5, once every screen is in the new tree:
+
+1. Each route moves out from under `x/`: web `app/(frapp)/x/<route>` to `app/(frapp)/<route>`, phone
+   `app/(app)/(frapp)/x/<route>` to `app/(app)/<route>` or its tab.
+2. The legacy route it replaces is deleted in the same PR, with every legacy component and the Signet
+   theme nothing imports any more.
+3. The rewrites and redirects in `apps/web/frapp/preview.js`, the cookie, the switch rows, the launch
+   redirect, the `x/` gates and this page's switch section go.
+4. A forward migration drops `public.new_frapp_preview`
+   (`docs/ops/database/migrations/20261201024318_new_frapp_preview.md`).
+5. The flip PR writes the What's new line; nothing behind the switch does before it.

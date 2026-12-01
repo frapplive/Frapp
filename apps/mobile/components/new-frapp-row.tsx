@@ -1,0 +1,58 @@
+import type { ReactNode } from "react";
+import { useEffect, useRef } from "react";
+import { usePathname, useRouter } from "expo-router";
+import { useNewFrappPreview, useSetNewFrappPreview } from "@repo/hooks";
+import { ListRow } from "@/components/list-section";
+
+/** Where the new Frapp opens (`spec/ui/cutover.md`). */
+export const NEW_FRAPP_HOME = "/x/messages";
+
+/**
+ * "New Frapp" on You (cutover Stage 0, #6443): drawn only for an account on
+ * the staging allowlist, so every other member sees You as it is. Turning it
+ * on opens the new app's Messages.
+ */
+export function NewFrappRow({ leading }: { leading?: ReactNode }) {
+  const router = useRouter();
+  const preview = useNewFrappPreview();
+  const setPreview = useSetNewFrappPreview();
+  if (!preview.data?.allowed) return null;
+  return (
+    <ListRow
+      label="New Frapp"
+      leading={leading}
+      value={preview.data.on ? "On" : "Off"}
+      accessibilityHint="Opens the new Frapp. Current Frapp at its top brings you back."
+      onPress={() => {
+        if (setPreview.isPending) return;
+        if (preview.data?.on) {
+          router.replace(NEW_FRAPP_HOME);
+          return;
+        }
+        setPreview.mutate(true, {
+          onSuccess: () => router.replace(NEW_FRAPP_HOME),
+        });
+      }}
+    />
+  );
+}
+
+/**
+ * A switched-on account opens the app in the new Frapp (cutover Stage 0).
+ * Only from the launch's own landing, Chat home: a notification or a link
+ * that opened a screen keeps it, and once this launch has decided, a tab in
+ * the new shell that opens today's screens isn't sent back. `ready` once the
+ * auth gate lets the member into the tabs, so the stack it replaces into is
+ * drawn.
+ */
+export function useNewFrappLaunch({ ready }: { ready: boolean }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const preview = useNewFrappPreview({ enabled: ready });
+  const decided = useRef(false);
+  useEffect(() => {
+    if (decided.current || preview.isPending) return;
+    decided.current = true;
+    if (preview.data?.on && pathname === "/") router.replace(NEW_FRAPP_HOME);
+  }, [preview.isPending, preview.data?.on, pathname, router]);
+}

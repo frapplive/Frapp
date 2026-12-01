@@ -53,6 +53,8 @@ vi.mock("@/components/you/own-custom-fields", () => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   // The hub's own reads, answered empty: `you-screen.spec.tsx` owns them.
+  useNewFrappPreview: () => ({ data: { allowed: false, on: false } }),
+  useSetNewFrappPreview: () => ({ mutate: () => {}, isPending: false }),
   useListChapters: () => ({ isSuccess: true, data: [{ id: "chapter-1" }] }),
   useMyPermissions: () => ({ data: { permissions } }),
   useMyPoints: () => ({ data: undefined }),

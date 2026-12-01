@@ -76,6 +76,10 @@ let recapRead: { data: unknown } = { data: undefined };
 // chapter with dues on sees it. The beta's own case, dues off, sets
 // `betaOff.keys`.
 const betaOff = vi.hoisted(() => ({ keys: [] as string[] }));
+// The new Frapp's preview switch (#6443): off the allowlist unless a test says.
+const newFrapp = vi.hoisted(() => ({
+  value: { allowed: false, on: false },
+}));
 const chapterList = vi.hoisted(() => ({
   value: [{ id: "chapter-1" }] as { id: string }[],
 }));
@@ -131,6 +135,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   // The Edit sheet's Major suggestions (#5778) are its own spec's business.
   useChapterMajors: () => [],
   useOwnAvatarTint: () => null,
+  useNewFrappPreview: () => ({ data: newFrapp.value }),
+  useSetNewFrappPreview: () => ({ mutate: () => {}, isPending: false }),
   useListChapters: () => ({ isSuccess: true, data: chapterList.value }),
   usePermissionList: () => permissions,
   useMyPermissions: () => ({
@@ -352,6 +358,21 @@ describe("You tab anatomy (#1048, #3839)", () => {
       ).toHaveLength(0);
     } finally {
       tenantKind = "chapter";
+    }
+  });
+
+  it("draws New Frapp under Settings only for an account on the preview allowlist (#6443)", () => {
+    const rows = () =>
+      render()
+        .root.findAllByType(ListRow)
+        .map((node) => node.props.label as string);
+    expect(rows()).not.toContain("New Frapp");
+    newFrapp.value = { allowed: true, on: false };
+    try {
+      const labels = rows();
+      expect(labels[labels.indexOf("Settings") + 1]).toBe("New Frapp");
+    } finally {
+      newFrapp.value = { allowed: false, on: false };
     }
   });
 

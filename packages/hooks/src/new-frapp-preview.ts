@@ -46,7 +46,7 @@ export function useSetNewFrappPreview() {
       const { data, error } = await client.PUT("/v1/users/me/new-frapp", {
         body: { on },
       });
-      if (error) throw error;
+      if (error !== undefined || data === undefined) throw error;
       return data;
     },
     onSuccess: (data) => {

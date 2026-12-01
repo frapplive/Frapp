@@ -133,3 +133,79 @@ test("ai-provider-sdks-only-in-adapters fires outside the adapters, and only the
     "ai-provider-sdks-only-in-adapters: src/interface/ask.dto.ts -> @anthropic-ai/sdk/resources/messages",
   ]);
 });
+
+// The UI cutover's fence (#6443): the new tree imports no legacy UI. The real
+// tree's new code imports none, so the gate is green with or without the rule;
+// this pins it on a probe in each app.
+function cruiseApp(workspace, files) {
+  const dir = mkdtempSync(path.join(tmpdir(), "depcruise-fence-"));
+  try {
+    for (const [file, body] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      writeFileSync(path.join(dir, file), body);
+    }
+    let stdout;
+    try {
+      stdout = execFileSync(
+        process.execPath,
+        [DEPCRUISE_BIN, ".", "--config", CONFIG_PATH, "--output-type", "json"],
+        {
+          cwd: dir,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            DEPCRUISE_WORKSPACE: workspace,
+            DEPCRUISE_SIBLING_APPS: "",
+          },
+        },
+      );
+    } catch (error) {
+      stdout = error.stdout;
+    }
+    if (!stdout || !stdout.trim().startsWith("{")) {
+      throw new Error(`depcruise produced no report:\n${stdout ?? ""}`);
+    }
+    return JSON.parse(stdout)
+      .summary.violations.filter((v) => v.rule.name === "new-ui-no-legacy")
+      .map((v) => `${v.from} -> ${v.to}`)
+      .sort();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const FENCE_FILES = {
+  "components/button.ts": "export const B = 1;\n",
+  "lib/theme.ts": "export const T = 1;\n",
+  "lib/frapp-client.ts": "export const C = 1;\n",
+  "app/(app)/chat.ts": "export const L = 1;\n",
+  // Legacy may import the new tree (the switch row opens it); never the reverse.
+  "app/(app)/home.ts": "import { S } from '../../frapp/shell';\nexport const H = S;\n",
+  "frapp/shell.ts": "export const S = 1;\n",
+  "frapp/screen.ts":
+    "import { B } from '../components/button';\nimport { S } from './shell';\n" +
+    "import { T } from '../lib/theme';\nimport { C } from '../lib/frapp-client';\n" +
+    "export const X = [B, S, T, C];\n",
+  "app/(app)/(frapp)/x/messages.ts":
+    "import { L } from '../../chat';\nimport { S } from '../../../../frapp/shell';\n" +
+    "export const M = [L, S];\n",
+  // A spec never ships, so it may reach across to set up a test.
+  "frapp/screen.spec.ts": "import { B } from '../components/button';\nexport const P = B;\n",
+};
+
+test("new-ui-no-legacy: the new tree imports no legacy UI, on web", () => {
+  assert.deepEqual(cruiseApp("apps/web", FENCE_FILES), [
+    "app/(app)/(frapp)/x/messages.ts -> app/(app)/chat.ts",
+    "frapp/screen.ts -> components/button.ts",
+    "frapp/screen.ts -> lib/frapp-client.ts",
+    "frapp/screen.ts -> lib/theme.ts",
+  ]);
+});
+
+test("new-ui-no-legacy: on the phone, lib/ plumbing stays open but not its theme", () => {
+  assert.deepEqual(cruiseApp("apps/mobile", FENCE_FILES), [
+    "app/(app)/(frapp)/x/messages.ts -> app/(app)/chat.ts",
+    "frapp/screen.ts -> components/button.ts",
+    "frapp/screen.ts -> lib/theme.ts",
+  ]);
+});

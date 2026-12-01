@@ -224,3 +224,74 @@ export function mobileUiSyntaxExcept(except) {
  * "tailwindBareVar"]` and mobile with `except: ["emoji"]`.
  */
 export const TEST_FILES = ["**/*.spec.{ts,tsx}", "**/*.test.{ts,tsx}"];
+
+// The new tree (the UI cutover, epic #6440; .claude/skills/ui-cutover/SKILL.md
+// § The fence) draws from its own tokens only. A raw colour or an arbitrary
+// Tailwind value there is a token nobody named, and the old app's look came
+// apart exactly that way. These apply only to the new tree's paths
+// (`NEW_TREE_FILES`); legacy keeps its own rules until the flip deletes it.
+
+/** The new tree's paths, the same in both apps. */
+export const NEW_TREE_FILES = [
+  "frapp/**/*.{js,jsx,ts,tsx}",
+  "app/**/(frapp)/**/*.{js,jsx,ts,tsx}",
+];
+
+// A colour written as a value: `#0b0a0d`, `rgb(...)`, `hsl(...)`, `oklch(...)`.
+// The hex form must stand alone in its string (or follow `:`, `(`, `,`), so a
+// link's `#messages` anchor is not a colour, and a link's own `href` or `to`
+// (`#add`) is never read as one.
+const RAW_COLOUR =
+  "/(^|[\\s:(,])#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})($|[\\s;,)])|\\b(rgba?|hsla?|oklch|oklab|lab|lch)\\(/";
+const RAW_COLOUR_MESSAGE =
+  "The new tree uses its colour tokens only (ui-cutover § The fence): a raw colour here is a token nobody named. Use a colour from frapp/frapp.css on web or the new tree's theme on the phone, or add the token there if the board needs one.";
+const rawColour = [
+  {
+    selector: `Literal[value=${RAW_COLOUR}]:not(JSXAttribute[name.name=/^(href|to)$/] > Literal)`,
+    message: RAW_COLOUR_MESSAGE,
+  },
+  {
+    selector: `TemplateElement[value.cooked=${RAW_COLOUR}]`,
+    message: RAW_COLOUR_MESSAGE,
+  },
+];
+
+// An arbitrary value in a utility: `p-[13px]`, `bg-[#111]`, `w-[calc(...)]`,
+// and the v4 shorthand `p-(--x)`. A bracketed variant (`data-[state=open]:`)
+// selects, it doesn't style, so a bracket followed by `:` is left alone.
+const TAILWIND_ARBITRARY = "/-\\[[^\\]]*\\](?!:)|-\\(--[\\w-]+\\)(?!:)/";
+const TAILWIND_ARBITRARY_MESSAGE =
+  "No arbitrary Tailwind value in the new tree (ui-cutover § The fence): it is a size or colour nobody named. Use a token from frapp/frapp.css, or add one there if the board needs it.";
+
+/** The new tree's web rules, added to the app's UI rules for `NEW_TREE_FILES`. */
+export const newTreeWebSyntax = [
+  ...rawColour,
+  {
+    selector: `Literal[value=${TAILWIND_ARBITRARY}]`,
+    message: TAILWIND_ARBITRARY_MESSAGE,
+  },
+  {
+    selector: `TemplateElement[value.cooked=${TAILWIND_ARBITRARY}]`,
+    message: TAILWIND_ARBITRARY_MESSAGE,
+  },
+];
+
+// On the phone a style's size is a number, so a bare number for a radius, a
+// space or a type size is the same unnamed value. Zero is not a size.
+const PHONE_SIZE_KEYS =
+  "/^(borderRadius|border(Top|Bottom)(Left|Right|Start|End)Radius|(margin|padding)(Top|Bottom|Left|Right|Horizontal|Vertical|Start|End)?|gap|rowGap|columnGap|fontSize|lineHeight)$/";
+const PHONE_SIZE_MESSAGE =
+  "The new tree uses its size tokens only (ui-cutover § The fence): a bare number for a radius, a space or a type size is a value nobody named. Use the new tree's theme, or add the token there if the board needs it.";
+
+/** The new tree's phone rules, added to the app's UI rules for `NEW_TREE_FILES`. */
+export const newTreeMobileSyntax = [
+  ...rawColour,
+  {
+    selector: `Property[key.name=${PHONE_SIZE_KEYS}] > Literal.value[value>0]`,
+    message: PHONE_SIZE_MESSAGE,
+  },
+  {
+    selector: `Property[key.name=${PHONE_SIZE_KEYS}] > UnaryExpression.value[operator='-']`,
+    message: PHONE_SIZE_MESSAGE,
+  },
+];

@@ -236,3 +236,86 @@ test("mobile: one action menu, never the system's", async () => {
     ),
   );
 });
+
+// The new tree's fence (UI cutover, #6440; `spec/ui/cutover.md`): only its own
+// tokens. An arbitrary Tailwind value and a raw colour fail in the new tree
+// and pass in legacy, which keeps its own rules until the flip deletes it.
+/** Every message a snippet gets, with its rule, for the rules beyond syntax. */
+async function allHits(app, file, code) {
+  const eslint = linter(app);
+  const filePath = path.join(REPO_ROOT, "apps", app, file);
+  const [result] = await eslint.lintText(code, { filePath });
+  return result.messages.map((m) => `${m.ruleId}: ${m.message}`);
+}
+
+const NEW_WEB_FILES = ["frapp/zz-ui-rules-probe.tsx", "app/(frapp)/x/zz-probe/page.tsx"];
+const NEW_MOBILE_FILES = [
+  "frapp/zz-ui-rules-probe.tsx",
+  "app/(app)/(frapp)/x/zz-ui-rules-probe.tsx",
+];
+
+test("web new tree: tokens only", async () => {
+  const cases = [
+    ['export const A = () => <div className="fr:p-[13px]" />;', "No arbitrary Tailwind value"],
+    ['export const A = () => <div className="fr:bg-[#111]" />;', "No arbitrary Tailwind value"],
+    ["export const c = (x: string) => `${x} fr:w-(--w)`;", "No arbitrary Tailwind value"],
+    ['export const A = () => <div style={{ color: "#0b0a0d" }} />;', "colour tokens only"],
+    ['export const c = "rgb(0 0 0 / 0.5)";', "colour tokens only"],
+    // A class the new sheet doesn't define: a legacy token, or a stock colour.
+    ['export const A = () => <div className="bg-background" />;', "Unknown class"],
+    ['export const A = () => <div className="fr:bg-red-500" />;', "Unknown class"],
+  ];
+  for (const file of NEW_WEB_FILES) {
+    for (const [code, words] of cases) {
+      const hits = await allHits("web", file, code);
+      assert.ok(has(hits, words), `expected "${words}" in ${file} for: ${code}\n${hits}`);
+    }
+  }
+  const legal = [
+    'export const A = () => <div className="fr:bg-pane fr:p-4 fr:text-muted" />;',
+    // A bracketed variant selects, it doesn't style; a link's anchor isn't a colour.
+    'export const A = () => <a href="#add" className="fr:data-[state=open]:bg-held">x</a>;',
+  ];
+  for (const code of legal) {
+    assert.deepEqual(await allHits("web", NEW_WEB_FILES[0], code), [], code);
+  }
+  // Legacy keeps its own rules: the same arbitrary value and hex pass there.
+  assert.deepEqual(
+    await uiHits(
+      "web",
+      WEB_FILE,
+      'export const A = () => <div className="p-[13px]" style={{ color: "#0b0a0d" }} />;',
+    ),
+    [],
+  );
+});
+
+test("mobile new tree: tokens only", async () => {
+  const cases = [
+    ['export const s = { color: "#0b0a0d" };', "colour tokens only"],
+    ['export const s = { backgroundColor: "rgba(0, 0, 0, 0.5)" };', "colour tokens only"],
+    ["export const s = { borderRadius: 12 };", "size tokens only"],
+    ["export const s = { paddingHorizontal: 16 };", "size tokens only"],
+    ["export const s = { marginTop: -4 };", "size tokens only"],
+    ["export const s = { fontSize: 15 };", "size tokens only"],
+  ];
+  for (const file of NEW_MOBILE_FILES) {
+    for (const [code, words] of cases) {
+      const hits = await uiHits("mobile", file, code);
+      assert.ok(has(hits, words), `expected "${words}" in ${file} for: ${code}\n${hits}`);
+    }
+  }
+  // Zero is not a size, and a token is legal.
+  assert.deepEqual(
+    await uiHits(
+      "mobile",
+      NEW_MOBILE_FILES[0],
+      "export const s = { margin: 0, padding: space(4), borderRadius: radius.pane };",
+    ),
+    [],
+  );
+  // The token sheet is where values are written; legacy keeps its own rules.
+  const raw = 'export const s = { color: "#0b0a0d", borderRadius: 12 };';
+  assert.deepEqual(await uiHits("mobile", "frapp/theme.ts", raw), []);
+  assert.deepEqual(await uiHits("mobile", MOBILE_FILE, raw), []);
+});
