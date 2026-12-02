@@ -181,7 +181,7 @@ export default function AppLayout() {
         name="arrange-channels"
         options={{ title: SCREEN_TITLES["arrange-channels"] }}
       />
-      {/* One channel's settings (#6031), from a channel row's Edit channel. */}
+      {/* One channel's settings (#6031); its doors are listed at `channelSettingsRoute`. */}
       <Stack.Screen
         name="channel-settings"
         options={{ title: SCREEN_TITLES["channel-settings"] }}

@@ -1,4 +1,6 @@
 import { firstParam } from "@/lib/route-params";
+import { isSettingsChannel } from "@repo/hooks/channel-access";
+import { channelSettingsRoute } from "@/lib/chat/channel-settings-route";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import {
   useCallback,
@@ -506,6 +508,33 @@ function ChannelThreadScreen() {
     ],
   );
   const headerTitle = threadTitleFor(openChannel, channelQuery.isFetching);
+  // Delete on someone else's message (#2775), and the doors to the channel's
+  // settings below. The server resolves the permission in the message's own
+  // chapter; this only decides whether the row is likely to succeed, as
+  // web's `canManageChannel` does.
+  const permissionList = usePermissionList();
+  const canManageChannel = can("channels:manage", permissionList);
+  // The channel's settings (#6031), for a viewer who can manage channels and
+  // a chapter channel (a DM has none): the header's channel name opens them,
+  // as Slack, Discord and WhatsApp open a conversation's details from its
+  // name, and so does the channel start's Edit channel, as on web.
+  const settingsChannelId =
+    canManageChannel && openChannel && isSettingsChannel(openChannel.channel)
+      ? openChannel.channel.id
+      : null;
+  const openChannelSettings = useCallback(
+    (options: { focusDescription?: boolean } = {}) => {
+      if (!settingsChannelId) return;
+      Keyboard.dismiss();
+      router.push(
+        channelSettingsRoute(
+          settingsChannelId,
+          options.focusDescription ? { focus: "description" } : {},
+        ),
+      );
+    },
+    [router, settingsChannelId],
+  );
   const channelStart = useMemo(
     () =>
       openChannel ? (
@@ -522,9 +551,17 @@ function ChannelThreadScreen() {
             const memberId = otherMemberId(openChannel.channel, viewerId);
             return memberId ? avatarTintFor(memberId) : null;
           })()}
+          onEdit={settingsChannelId ? openChannelSettings : undefined}
         />
       ) : undefined,
-    [openChannel, viewerId, memberAvatarFor, avatarTintFor],
+    [
+      openChannel,
+      viewerId,
+      memberAvatarFor,
+      avatarTintFor,
+      settingsChannelId,
+      openChannelSettings,
+    ],
   );
   const headerDescription =
     openChannel && !isDirectChannel(openChannel.channel)
@@ -537,11 +574,6 @@ function ChannelThreadScreen() {
       ? `Message ${headerTitle}`
       : "Message";
 
-  // Delete on someone else's message (#2775). The server resolves the
-  // permission in the message's own chapter; this only decides whether the
-  // row is likely to succeed, as web's `canManageChannel` does.
-  const permissionList = usePermissionList();
-  const canManageChannel = can("channels:manage", permissionList);
   // Chat timeouts (#6006): the composer's hint while the viewer is timed out
   // here, and Time out on a sender's long-press.
   const timeoutHere = useChatTimeoutHere(openChannel?.channel ?? null);
@@ -2183,7 +2215,34 @@ function ChannelThreadScreen() {
               The description sits under the name on a phone: web's one-line
               "# name • description" has no room at this width.
             */}
-            <View style={styles.headerText}>
+            {/*
+              For a viewer who can manage channels, the name opens the
+              channel's settings (#6031): members looked for them here and
+              found nothing to tap. Otherwise it is the screen's title only.
+            */}
+            <Pressable
+              style={({ pressed }) => [
+                styles.headerText,
+                pressed ? styles.pressed : null,
+              ]}
+              disabled={!settingsChannelId}
+              // One element only when it opens something, and still the
+              // screen's heading then, so heading navigation finds it and the
+              // description is read with the name; the hint says what a
+              // double tap does.
+              accessible={settingsChannelId !== null}
+              accessibilityRole={settingsChannelId ? "header" : undefined}
+              accessibilityLabel={
+                settingsChannelId
+                  ? [headerTitle, headerDescription].filter(Boolean).join(", ")
+                  : undefined
+              }
+              accessibilityHint={
+                settingsChannelId ? "Opens the channel's settings." : undefined
+              }
+              onPress={() => openChannelSettings()}
+              testID="chat-thread-header-title"
+            >
               <Text
                 accessibilityRole="header"
                 numberOfLines={1}
@@ -2196,7 +2255,7 @@ function ChannelThreadScreen() {
                   {headerDescription}
                 </Text>
               ) : null}
-            </View>
+            </Pressable>
             {channelId && showMemberList ? (
               <ChannelMembersButton
                 // The keyboard first, as every sheet door here does (#4142):
