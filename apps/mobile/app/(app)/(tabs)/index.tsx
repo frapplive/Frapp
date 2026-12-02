@@ -167,6 +167,7 @@ import { usePrefetchUnreadChannels } from "@/lib/chat/prefetch-channel";
 import { useServesChapterFeatures } from "@/lib/tenant-kind";
 import { UnreadJumpPill } from "@/components/chat/unread-jump-pill";
 import { useUnreadJump } from "@/lib/chat/use-unread-jump";
+import { channelSettingsRoute } from "@/lib/chat/channel-settings-route";
 import {
   ScreenScrollWatchProvider,
   useTabBarClearance,
@@ -384,10 +385,7 @@ export default function ChatHomeScreen() {
       case "edit":
         // A channel's settings are a screen of their own (#6031), as web's
         // channel page is.
-        router.push({
-          pathname: "/channel-settings",
-          params: { channelId: target.channelId },
-        });
+        router.push(channelSettingsRoute(target.channelId));
         return;
       case "arrange":
         router.push("/arrange-channels");

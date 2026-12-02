@@ -23,6 +23,7 @@ import {
 import { MembersGlyph } from "./chat-glyphs";
 import { ChannelMemberList } from "./channel-member-list";
 import { channelDescription } from "@repo/hooks/channel-start";
+import { isSettingsChannel } from "@repo/hooks/channel-access";
 import { memberLabel } from "@repo/hooks/display-names";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { ChannelHeaderTitle } from "./channel-header-title";
@@ -4404,6 +4405,13 @@ export function ChatShell({
             name={activeChannelName}
             description={activeChannelDescription}
             placeholder={directView ? "Pick a conversation" : undefined}
+            settingsHref={
+              activeChannel &&
+              canManageChannel &&
+              isSettingsChannel(activeChannel)
+                ? channelSettingsPath(activeChannel.id)
+                : null
+            }
           />
           <div className="flex shrink-0 items-center gap-2">
             {showMemberList ? (

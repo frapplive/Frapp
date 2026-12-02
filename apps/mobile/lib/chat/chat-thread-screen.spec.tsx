@@ -912,6 +912,49 @@ describe("chat thread way back", () => {
 });
 
 // #3909: only Frapp posts in the audit log, so there is no composer there.
+// A channel's settings from inside it (#6031): members looked for them on
+// the header's name and found nothing to tap.
+describe("chat thread header opens the channel's settings", () => {
+  const title = (tree: ReactTestRenderer) =>
+    tree.root.find(
+      (node) =>
+        node.props.testID === "chat-thread-header-title" &&
+        typeof node.props.onPress === "function",
+    );
+
+  it("pushes Channel settings from the name for a channels:manage holder", () => {
+    permissionList = ["channels:manage"];
+    const tree = render();
+    const push = vi.mocked(vi.mocked(expoRouter.useRouter)().push);
+    push.mockClear();
+    expect(title(tree).props.disabled).toBe(false);
+    act(() => title(tree).props.onPress());
+    expect(push).toHaveBeenCalledWith({
+      pathname: "/channel-settings",
+      params: { channelId: CHANNEL },
+    });
+    act(() => tree.unmount());
+  });
+
+  it("leaves the name a plain title for everyone else", () => {
+    const tree = render();
+    const push = vi.mocked(vi.mocked(expoRouter.useRouter)().push);
+    push.mockClear();
+    expect(title(tree).props.disabled).toBe(true);
+    act(() => title(tree).props.onPress());
+    expect(push).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  it("leaves it plain in a direct message, which has no settings", () => {
+    permissionList = ["channels:manage"];
+    channelType = "DM";
+    const tree = render();
+    expect(title(tree).props.disabled).toBe(true);
+    act(() => tree.unmount());
+  });
+});
+
 describe("chat thread in the audit log", () => {
   it("shows the audit log line in place of the composer", () => {
     channelIsAuditLog = true;
