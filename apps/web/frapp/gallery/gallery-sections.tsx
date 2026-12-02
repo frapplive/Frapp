@@ -8,14 +8,12 @@ import {
   FileText,
   Folder,
   Hash,
-  Info,
   Link2,
   Maximize2,
   Pencil,
   Pin,
   Search,
   Trash2,
-  Upload,
   Users,
   X,
 } from "lucide-react";
@@ -55,6 +53,10 @@ import { LONG_META, LONG_NAME, PEOPLE, Sample, Samples } from "./gallery-kit";
 export type GallerySection = { name: string; body: ReactNode };
 
 const noop = () => {};
+
+/** Two failures as the API client reports them, for the error card to read. */
+const NO_ANSWER = Object.assign(new Error("Server error"), { status: 503 });
+const REFUSED = Object.assign(new Error("Forbidden"), { status: 403 });
 
 function Buttons() {
   const [pending, setPending] = useState(false);
@@ -199,7 +201,6 @@ function Faces() {
         <Face name="Minutes" shape="thing" size="medium"><Folder aria-hidden="true" /></Face>
         <Face name="Bylaws" shape="thing" size="medium"><FileText aria-hidden="true" /></Face>
         <Face name="announcements" shape="thing" size="medium"><Hash aria-hidden="true" /></Face>
-        <Face name="Northfield" shape="thing" size="medium" tint={PEOPLE[4].tint} />
       </Sample>
       <Sample label="away">
         <Face name="Maya Kim" size="medium" tint={PEOPLE[5].tint} away />
@@ -212,29 +213,60 @@ function Faces() {
   );
 }
 
-const fileMenu = (name: string): MenuEntry[] => [
-  { label: "Open", icon: <Maximize2 />, onSelect: noop },
-  { label: "Download", icon: <Download />, onSelect: noop },
-  { label: "Copy link", icon: <Link2 />, onSelect: () => toast({ line: "Link copied" }) },
-  { label: "Details", icon: <Info />, onSelect: noop },
-  "separator",
-  { label: "Upload a new version", icon: <Upload />, onSelect: noop },
-  { label: "Rename", icon: <Pencil />, onSelect: noop },
-  "separator",
-  { label: "Pin for the chapter", icon: <Pin />, onSelect: noop },
-  { label: "Who can see", icon: <Users />, onSelect: noop },
-  "separator",
-  {
-    label: "Delete",
-    icon: <Trash2 />,
-    danger: true,
-    onSelect: () =>
-      toast({ line: `Deleted ${name}`, action: { label: "Undo", onAction: noop } }),
-  },
-];
+/**
+ * A file's menu, as a screen writes one: the actions done most, then the
+ * rare ones, then the destructive one, red, last and confirmed. Three groups
+ * at most (rulebook § 9). The row's "..." and its right click take the same
+ * entries.
+ */
+function useFileMenu(): {
+  entriesFor: (name: string) => MenuEntry[];
+  /** The confirmation Delete opens. Render it once. */
+  dialog: ReactNode;
+} {
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const entriesFor = (name: string): MenuEntry[] => [
+    { label: "Open", icon: <Maximize2 />, onSelect: noop },
+    { label: "Download", icon: <Download />, onSelect: noop },
+    { label: "Copy link", icon: <Link2 />, onSelect: () => toast({ line: "Link copied" }) },
+    "separator",
+    { label: "Rename", icon: <Pencil />, onSelect: noop },
+    { label: "Pin for the chapter", icon: <Pin />, onSelect: noop },
+    { label: "Who can see", icon: <Users />, onSelect: noop },
+    "separator",
+    { label: "Delete", icon: <Trash2 />, danger: true, onSelect: () => setDeleting(name) },
+  ];
+  const dialog = (
+    <Dialog
+      open={deleting !== null}
+      onOpenChange={(open) => {
+        if (!open) setDeleting(null);
+      }}
+      title={`Delete ${deleting ?? "this file"}?`}
+      line="It leaves Resources for everyone in Northfield."
+      actions={
+        <>
+          <Button size="small" onClick={() => setDeleting(null)}>Cancel</Button>
+          <Button
+            size="small"
+            variant="danger"
+            onClick={() => {
+              setDeleting(null);
+              toast({ line: "Deleted", action: { label: "Undo", onAction: noop } });
+            }}
+          >
+            Delete
+          </Button>
+        </>
+      }
+    />
+  );
+  return { entriesFor, dialog };
+}
 
 function Rows() {
   const [open, setOpen] = useState("Devin Okafor");
+  const fileMenu = useFileMenu();
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
       <Sample stack label="Row, base: a face, a title, one meta line, a trailing status. Press a row to make it the current one.">
@@ -268,7 +300,7 @@ function Rows() {
         <Group>
           {["Bylaws, amended October 2026", "Risk management policy", "Spring budget"].map(
             (name) => (
-              <ContextMenu key={name} entries={fileMenu(name)} label={moreLabel(name)}>
+              <ContextMenu key={name} entries={fileMenu.entriesFor(name)} label={moreLabel(name)}>
                 <div>
                   <Row
                     size="compact"
@@ -284,7 +316,7 @@ function Rows() {
                         <span className="fr:text-meta fr:text-text-muted fr:tabular-nums">
                           November 14
                         </span>
-                        <MoreMenu size="small" label={moreLabel(name)} entries={fileMenu(name)} />
+                        <MoreMenu size="small" label={moreLabel(name)} entries={fileMenu.entriesFor(name)} />
                       </>
                     }
                   />
@@ -294,6 +326,7 @@ function Rows() {
           )}
         </Group>
       </Sample>
+      {fileMenu.dialog}
       <Sample stack label="emphasis: unread is white and bold, read is grey">
         <Group>
           <Row size="compact" lead={<Hash aria-hidden="true" className="fr:size-icon-small fr:text-text-faint" />} title="announcements" emphasis="unread" onOpen={noop} />
@@ -423,6 +456,7 @@ function Switches() {
 
 function Menus() {
   const [sort, setSort] = useState("name");
+  const fileMenu = useFileMenu();
   const sortEntries: MenuEntry[] = [
     { label: "Name", icon: <Users />, checked: sort === "name", onSelect: () => setSort("name") },
     { label: "Newest first", icon: <CalendarDays />, checked: sort === "new", onSelect: () => setSort("new") },
@@ -433,14 +467,15 @@ function Menus() {
   ];
   return (
     <Samples>
-      <Sample label="MoreMenu: the ... of a row or a header">
-        <MoreMenu label={moreLabel("Spring budget")} entries={fileMenu("Spring budget")} />
+      <Sample label="MoreMenu: the ... of a row or a header. Most used first, three groups at most, Delete red, last and confirmed.">
+        <MoreMenu label={moreLabel("Spring budget")} entries={fileMenu.entriesFor("Spring budget")} />
+        {fileMenu.dialog}
       </Sample>
       <Sample label="Menu under a worded button: a checked row, a second line, a row that opens elsewhere, a row that can't be done now">
         <Menu label="Sort and more" entries={sortEntries} align="start" trigger={<Button size="small">Sorted by name</Button>} />
       </Sample>
       <Sample label="ContextMenu: right click the row for the same list">
-        <ContextMenu entries={fileMenu("Spring budget")} label={moreLabel("Spring budget")}>
+        <ContextMenu entries={fileMenu.entriesFor("Spring budget")} label={moreLabel("Spring budget")}>
           <div className="fr:w-popover">
             <Group>
               <Row
@@ -548,8 +583,10 @@ function States() {
       <Sample stack label="Empty line: a search that matched nothing">
         <EmptyLine>Nothing for &quot;banquet&quot;</EmptyLine>
       </Sample>
-      <Sample stack label="Error card: its own words, and a retry that dims in place (press it)">
+      <Sample stack label="Error card: a failure that trying again can fix. The line is the failure's own shared words; the retry dims in place (press it).">
         <ErrorCard
+          title="The directory didn't load"
+          error={NO_ANSWER}
           retrying={retrying}
           onRetry={() => {
             setRetrying(true);
@@ -557,7 +594,10 @@ function States() {
           }}
         />
       </Sample>
-      <Sample stack label="Error card: a screen's better words, with nothing to retry">
+      <Sample stack label="Error card: a refusal. No retry is offered, because it would be refused again.">
+        <ErrorCard title="Recruitment didn't load" error={REFUSED} onRetry={noop} />
+      </Sample>
+      <Sample stack label="Error card: a screen's better words">
         <ErrorCard title="Google Drive stopped syncing" body="Northfield's link to Google expired on Tuesday." />
       </Sample>
       <Sample stack label="Skeleton: the loaded shape, here a directory's rows">

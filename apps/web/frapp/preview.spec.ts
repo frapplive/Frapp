@@ -13,7 +13,10 @@ import {
   CURRENT_APP_PARAM,
   LEGACY_ADDRESS_PARAMS,
   NEW_FRAPP_COOKIE,
+  NEW_FRAPP_ROUTES,
+  PREVIEW_ONLY_ROUTES,
   currentAppAddress,
+  currentAppPathFor,
   newFrappRedirects,
   newFrappRewrites,
   realPathFor,
@@ -232,3 +235,22 @@ function servedFrom(
   }
   return null;
 }
+
+describe("leaving the preview", () => {
+  it("lands on the same address, or the front door from a page today's app lacks", () => {
+    expect(currentAppPathFor("/x/messages")).toBe("/messages");
+    expect(currentAppPathFor("/messages")).toBe("/messages");
+    // Today's app has no /gallery: the same address would be a 404.
+    expect(currentAppPathFor("/x/gallery")).toBe("/");
+    expect(currentAppPathFor("/gallery")).toBe("/");
+    expect(currentAppPathFor("/x/gallery/anything")).toBe("/");
+    // A route that only starts the same is its own page.
+    expect(currentAppPathFor("/x/galleryish")).toBe("/galleryish");
+  });
+
+  it("lists only pages the new app serves as preview only", () => {
+    for (const route of PREVIEW_ONLY_ROUTES) {
+      expect(NEW_FRAPP_ROUTES).toContain(route);
+    }
+  });
+});

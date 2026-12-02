@@ -70,13 +70,19 @@ function useRovingKeys<T extends string>(
         : event.key === "ArrowLeft" || event.key === "ArrowUp"
           ? -1
           : 0;
+    // With nothing held (or the held one disabled) there is no place to step
+    // from: forward starts at the first segment, back at the last.
+    const stepped =
+      at === -1
+        ? usable[step === 1 ? 0 : usable.length - 1]
+        : usable[(at + step + usable.length) % usable.length];
     const next =
       event.key === "Home"
         ? usable[0]
         : event.key === "End"
           ? usable[usable.length - 1]
           : step !== 0
-            ? usable[(at + step + usable.length) % usable.length]
+            ? stepped
             : undefined;
     if (!next) return;
     event.preventDefault();

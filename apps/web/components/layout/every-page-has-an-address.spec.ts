@@ -3,7 +3,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { WEB_ADDRESSES, webAddressRow } from "@repo/validation";
 import { dashboardRoutes } from "@/components/layout/dashboard-routes";
-import { LEGACY_ADDRESS_PARAMS, realPathFor } from "@/frapp/preview.js";
+import {
+  LEGACY_ADDRESS_PARAMS,
+  PREVIEW_ONLY_ROUTES,
+  realPathFor,
+} from "@/frapp/preview.js";
 
 /**
  * Everything that draws its own back arrow or X has an address, and Back does
@@ -133,6 +137,14 @@ describe("every new-tree page has an address", () => {
 
   it.each(Object.keys(NEW_TREE_OWES))("%s is still a page", (route) => {
     expect(NEW_TREE_ROUTES).toContain(route);
+  });
+
+  it("names the same preview-only pages the routing does", () => {
+    // `PREVIEW_ONLY_ROUTES` is what sends someone leaving the preview from
+    // one of these to today's front door, since today's app has no such page.
+    expect(Object.keys(NEW_TREE_PREVIEW_ONLY).map(realPathFor).sort()).toEqual(
+      [...PREVIEW_ONLY_ROUTES].sort(),
+    );
   });
 
   it.each(Object.keys(NEW_TREE_PREVIEW_ONLY))(

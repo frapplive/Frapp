@@ -284,10 +284,13 @@ today's screens until their stage builds them.
 
 Since Stage 1 ([#6445](https://github.com/frapplive/Frapp/issues/6445)) web has one more new
 route, which is not a page of the app: `/gallery`, the new tree's component gallery, showing every
-component in every state. It is served only to a switched-on account (today's app has no page at
+component in every state, on made-up people and files. It is served only to a signed-in,
+switched-on account (the proxy sends anyone signed out to sign-in, and today's app has no page at
 that address, so anyone else gets a 404), no sidebar row leads to it, and it has no row in the
-address table; the way-back and address walks name it as preview only. The flip PR decides whether
-it stays as an internal page.
+address table. The address walk exempts it as preview only (`NEW_TREE_PREVIEW_ONLY`, pinned to
+`PREVIEW_ONLY_ROUTES` in `frapp/preview.js`), and the way-back walk names it in `NEW_TREE_OWES`
+with what the flip owes. Leaving the preview from it lands on today's front door, since the same
+address would be a 404 there. The flip PR decides whether it stays as an internal page.
 
 Known limits until Stage 1:
 
@@ -297,9 +300,10 @@ Known limits until Stage 1:
   the Terms prompt, the no-access redirect, the council-route gate, the welcome flow and the chapter
   wizard (`TermsPromptGate`, `NoAccessRedirect`, `CouncilRouteGate`, `WelcomeGate` and
   `ChapterWizardGate` in `apps/web/components/layout/dashboard-shell.tsx`). The new tree's gate checks
-  the preview switch and nothing else. That is harmless while the only new page is an empty pane, and
-  it becomes a way round those gates the moment a page there loads member data, so the new tree must
-  have its own before one does. The fence forbids importing the legacy ones. The shell brief owns it
+  the preview switch and nothing else. That is harmless while no new page loads member data (the
+  two that exist are an empty Messages pane and the gallery, which draws made-up content and reads
+  only the chapter's colour for the shell), and it becomes a way round those gates the moment a page
+  there does, so the new tree must have its own before one does. The fence forbids importing the legacy ones. The shell brief owns it
   ([#6447](https://github.com/frapplive/Frapp/issues/6447): "gates (terms, welcome, no access), in the
   new look"). The phone is covered today: its new routes sit under `(app)`, behind the sign-in gate,
   and its join, Terms and welcome redirects run from the root layout for every path

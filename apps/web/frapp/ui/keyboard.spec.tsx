@@ -7,10 +7,13 @@ import { STATUS_SYMBOLS, STATUS_WORDS } from "@repo/validation";
 import { Gallery } from "../gallery/gallery";
 import { Button } from "./button";
 import { Dialog } from "./dialog";
+import { SearchField } from "./field";
 import { ContextMenu, MoreMenu, type MenuEntry } from "./menu";
-import { PaneHeader } from "./pane-header";
-import { Row } from "./row";
+import { FilterButton, NewButton, PaneHeader } from "./pane-header";
+import { Popover } from "./popover";
+import { Group, Row } from "./row";
 import { Choice, ViewSwitch } from "./segments";
+import { ErrorCard } from "./states";
 import { StatusSymbol } from "./status-symbol";
 import { dismissToast, toast } from "./toast";
 import { useUnsavedGuard } from "./unsaved-guard";
@@ -24,7 +27,27 @@ import { Window } from "./window";
 afterEach(() => {
   act(() => dismissToast());
   cleanup();
+  vi.unstubAllGlobals();
 });
+
+/**
+ * jsdom lays nothing out, so a pane header never learns its width. This
+ * gives every observed element the width asked for: under the fold, the
+ * header draws its narrow form (the pane beside chat).
+ */
+function panesAre(width: number) {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly report: (entries: unknown[]) => void) {}
+      observe() {
+        this.report([{ contentRect: { width } }]);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+}
 
 const FOCUSABLE =
   'button, a[href], input, textarea, [tabindex]:not([tabindex="-1"])';
@@ -49,6 +72,22 @@ describe("every control is reachable and visibly focused", () => {
       // A roving group gives one tab stop; its other members are reached by arrows.
       .filter((node) => node.getAttribute("tabindex") !== "-1")
       // Radix's tab list takes focus only to hand it to its current tab.
+      .filter((node) => node.getAttribute("role") !== "tablist")
+      .filter((node) => !marksFocus(node))
+      .map((node) => `${node.tagName.toLowerCase()} "${node.getAttribute("aria-label") ?? node.textContent}"`);
+    expect(unmarked).toEqual([]);
+  });
+
+  it("the same holds beside chat, where the header has folded", async () => {
+    panesAre(576);
+    const user = userEvent.setup();
+    render(<Gallery />);
+    await user.click(screen.getByRole("tab", { name: "Beside chat" }));
+    const controls = [...document.body.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    expect(controls.length).toBeGreaterThan(80);
+    const unmarked = controls
+      .filter((node) => !node.hasAttribute("disabled"))
+      .filter((node) => node.getAttribute("tabindex") !== "-1")
       .filter((node) => node.getAttribute("role") !== "tablist")
       .filter((node) => !marksFocus(node))
       .map((node) => `${node.tagName.toLowerCase()} "${node.getAttribute("aria-label") ?? node.textContent}"`);
@@ -169,6 +208,170 @@ describe("every control is reachable and visibly focused", () => {
     await user.keyboard(" ");
     expect(onChange).toHaveBeenCalledWith("here");
   });
+
+  it("with nothing answered, an arrow starts from the nearer end", async () => {
+    const user = userEvent.setup();
+    const options = [
+      { value: "none", label: "None" },
+      { value: "photo", label: "Photo" },
+      { value: "link", label: "Link" },
+    ] as const;
+    const onChange = vi.fn();
+    render(<Choice label="Proof" value={null} onChange={onChange} options={options} />);
+    await user.tab();
+    await user.keyboard("{ArrowLeft}");
+    expect(onChange).toHaveBeenLastCalledWith("link");
+    await user.keyboard("{ArrowRight}");
+    expect(onChange).toHaveBeenLastCalledWith("none");
+  });
+
+  it("with two answers and nothing held, the two arrows still differ", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Choice
+        label="Major"
+        value={null}
+        onChange={onChange}
+        options={[
+          { value: "cs", label: "Computer Science" },
+          { value: "econ", label: "Economics" },
+        ]}
+      />,
+    );
+    await user.tab();
+    await user.keyboard("{ArrowLeft}");
+    expect(onChange).toHaveBeenLastCalledWith("econ");
+    await user.keyboard("{ArrowRight}");
+    expect(onChange).toHaveBeenLastCalledWith("cs");
+  });
+
+  it("a row with an address is a link", () => {
+    render(
+      <Group>
+        <Row title="Spring budget" href="/documents?doc=budget" />
+      </Group>,
+    );
+    expect(screen.getByRole("link", { name: "Spring budget" })).toHaveAttribute(
+      "href",
+      "/documents?doc=budget",
+    );
+  });
+});
+
+describe("the pane header beside chat", () => {
+  function Page({ onQuery }: { onQuery?: (query: string) => void }) {
+    const [query, setQuery] = useState("");
+    const [view, setView] = useState<"schedule" | "month" | "tasks">("month");
+    return (
+      <PaneHeader
+        title="Calendar"
+        views={
+          <ViewSwitch
+            label="Calendar views"
+            value={view}
+            onChange={setView}
+            views={[
+              { value: "schedule", label: "Schedule" },
+              { value: "month", label: "Month" },
+              { value: "tasks", label: "Tasks" },
+            ]}
+          />
+        }
+        search={{
+          value: query,
+          onChange: (next) => {
+            setQuery(next);
+            onQuery?.(next);
+          },
+          placeholder: "Search events",
+        }}
+        filter={<FilterButton count={2}>Filters</FilterButton>}
+        action={<NewButton thing="event" />}
+        more={ENTRIES}
+        onClose={() => {}}
+      />
+    );
+  }
+
+  it("at the window's width it draws every control in the boards' order", () => {
+    panesAre(1100);
+    render(<Page />);
+    const header = screen.getByRole("banner");
+    const order = [
+      within(header).getByRole("heading", { name: "Calendar" }),
+      within(header).getByRole("tablist", { name: "Calendar views" }),
+      within(header).getByRole("searchbox", { name: "Search" }),
+      within(header).getByRole("button", { name: "Filter, 2 on" }),
+      // The main action, then "..." and the X at the edge (R2Month, R3Task).
+      within(header).getByRole("button", { name: "New event" }),
+      within(header).getByRole("button", { name: "More for Calendar" }),
+      within(header).getByRole("button", { name: "Close Calendar" }),
+    ];
+    order.slice(1).forEach((node, index) => {
+      expect(
+        order[index]!.compareDocumentPosition(node) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+    expect(within(header).getByRole("button", { name: "Filter, 2 on" })).toHaveTextContent("Filter2");
+  });
+
+  it("folds search and Filter to their symbols and three views to one picker, and keeps the title", () => {
+    panesAre(576);
+    render(<Page />);
+    const header = screen.getByRole("banner");
+    expect(within(header).getByRole("heading", { name: "Calendar" })).toBeInTheDocument();
+    expect(within(header).queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(within(header).getByRole("button", { name: "Search" })).toBeInTheDocument();
+    expect(within(header).getByRole("button", { name: "Filter, 2 on" })).toHaveTextContent("");
+    expect(within(header).queryByRole("tablist")).not.toBeInTheDocument();
+    expect(
+      within(header).getByRole("button", { name: /Calendar views.*Month/ }),
+    ).toBeInTheDocument();
+    // Nothing leaves the header.
+    expect(within(header).getByRole("button", { name: "New event" })).toBeInTheDocument();
+    expect(within(header).getByRole("button", { name: "More for Calendar" })).toBeInTheDocument();
+    expect(within(header).getByRole("button", { name: "Close Calendar" })).toBeInTheDocument();
+  });
+
+  it("a folded search never hides a query: it stays open while it holds one, and closing clears it", async () => {
+    panesAre(576);
+    const user = userEvent.setup();
+    const onQuery = vi.fn();
+    render(<Page onQuery={onQuery} />);
+    const header = screen.getByRole("banner");
+    await user.click(within(header).getByRole("button", { name: "Search" }));
+    const field = within(header).getByRole("searchbox");
+    expect(field).toHaveFocus();
+    await user.keyboard("ban");
+    expect(onQuery).toHaveBeenLastCalledWith("ban");
+    // Focus leaves; the field stays, because the page is still filtered.
+    await user.tab();
+    expect(within(header).getByRole("searchbox")).toHaveValue("ban");
+    // Its X clears the query as it closes, and focus goes back to the symbol.
+    await user.click(within(header).getByRole("button", { name: "Close" }));
+    expect(onQuery).toHaveBeenLastCalledWith("");
+    expect(within(header).queryByRole("searchbox")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(header).getByRole("button", { name: "Search" })).toHaveFocus(),
+    );
+  });
+
+  it("Escape clears the folded search, and Escape again closes it", async () => {
+    panesAre(576);
+    const user = userEvent.setup();
+    render(<Page />);
+    const header = screen.getByRole("banner");
+    await user.click(within(header).getByRole("button", { name: "Search" }));
+    await user.keyboard("ban{Escape}");
+    expect(within(header).getByRole("searchbox")).toHaveValue("");
+    await user.keyboard("{Escape}");
+    expect(within(header).queryByRole("searchbox")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(header).getByRole("button", { name: "Search" })).toHaveFocus(),
+    );
+  });
 });
 
 const ENTRIES: MenuEntry[] = [
@@ -257,6 +460,32 @@ describe("menus and dialogs trap focus and give it back", () => {
     ]);
   });
 
+  it("Escape in a search field inside a popover clears the text first, and only then closes the popover", async () => {
+    const user = userEvent.setup();
+    function Filters() {
+      const [query, setQuery] = useState("");
+      return (
+        <Popover label="Filters" trigger={<Button>Filter</Button>}>
+          <SearchField value={query} onChange={setQuery} placeholder="Search roles" />
+        </Popover>
+      );
+    }
+    render(<Filters />);
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    const field = await screen.findByRole("searchbox");
+    await user.click(field);
+    await user.keyboard("de");
+    expect(field).toHaveValue("de");
+    await user.keyboard("{Escape}");
+    // The layer is still there, with the field emptied.
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(screen.getByRole("dialog", { name: "Filters" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument(),
+    );
+  });
+
   it("an empty menu draws no ...", () => {
     const { container } = render(<MoreMenu label="More" entries={[]} />);
     expect(container).toBeEmptyDOMElement();
@@ -281,6 +510,19 @@ describe("floating layers mount inside the Window, where the chapter's colour is
     expect(scope.contains(dialog)).toBe(true);
     act(() => toast({ line: "Deleted", action: { label: "Undo", onAction: () => {} } }));
     expect(scope.contains(await screen.findByText("Deleted"))).toBe(true);
+  });
+
+  it("the toaster is no box in the window's row", async () => {
+    const { container } = render(<Window>{null}</Window>);
+    const scope = container.firstElementChild as HTMLElement;
+    const region = await screen.findByRole("region");
+    // Radix's region wrapper is static; what holds it must be out of flow,
+    // or the row's gap pushes the pane in from the right.
+    expect(region.parentElement?.className).toContain("fr:fixed");
+    const inFlow = [...scope.children].filter(
+      (child) => !/fr:(absolute|fixed|contents)/.test(child.className),
+    );
+    expect(inFlow).toEqual([]);
   });
 
   it("a toast offers its one action, and a new toast replaces the one showing", async () => {
@@ -337,6 +579,36 @@ describe("the unsaved-changes guard", () => {
     await user.click(screen.getByRole("button", { name: "Discard" }));
     expect(onLeave).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("the error card reads the failure", () => {
+  const refused = Object.assign(new Error("Forbidden"), { status: 403 });
+  const noAnswer = Object.assign(new Error("Server error"), { status: 503 });
+
+  it("offers no retry for a refusal, which would only be refused again", () => {
+    render(<ErrorCard title="Recruitment didn't load" error={refused} onRetry={() => {}} />);
+    const card = screen.getByRole("alert");
+    expect(card).toHaveTextContent("Recruitment didn't load");
+    expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+    // The shared words for it, never the status or the server's message.
+    expect(card).not.toHaveTextContent(/403|Forbidden|connection/i);
+  });
+
+  it("offers Try again where trying again can work", async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    render(<ErrorCard error={noAnswer} onRetry={onRetry} />);
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/503|Server error/);
+  });
+
+  it("takes a screen's own line, and with no failure and no retry is only words", () => {
+    render(<ErrorCard title="Google Drive stopped syncing" body="The link expired on Tuesday." />);
+    const card = screen.getByRole("alert");
+    expect(card).toHaveTextContent("The link expired on Tuesday.");
+    expect(within(card).queryByRole("button")).not.toBeInTheDocument();
   });
 });
 

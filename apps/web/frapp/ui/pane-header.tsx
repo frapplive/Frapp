@@ -13,6 +13,7 @@ import {
 } from "@repo/validation";
 import { Button, type ButtonProps } from "./button";
 import { cn } from "./cn";
+import { SearchField } from "./field";
 import { FOCUS_CLASS } from "./focus";
 import { IconButton } from "./icon-button";
 import { MoreMenu, type MenuEntry } from "./menu";
@@ -23,14 +24,22 @@ import { Popover } from "./popover";
  * A pane's header, and the one place a page's actions live (rulebook § 2,
  * P8.1): never a row of controls under it. In reading order:
  *
- * back or title · the view switch · search · Filter · More · the one main
- * action · close.
+ * back or title · the view switch · search · Filter · the one main action ·
+ * More · close.
+ *
+ * (The issue lists More before the main action; every board draws the main
+ * action first, then "..." and the X together at the edge: R2Month, R3Task,
+ * R9bLeave. The boards win.)
  *
  * Every slot is optional, and what a member can't use isn't drawn. The title
  * keeps its room: as the pane narrows towards the width chat leaves it
  * (576), search folds to its symbol, Filter to its symbol, and a switch of
  * three or more views to one picker, and only then does the title truncate
  * (rulebook § 2, 11-24). No control ever leaves the header.
+ *
+ * The header draws the search field itself, so a folded search can never
+ * hide a query that is still filtering the page: while there is text the
+ * field stays open, and its X clears the text as it closes.
  *
  * A page under another shows where it came from: `back` draws the crumb in
  * place of the big title, and the page's own name is its content's first
@@ -72,8 +81,13 @@ export function PaneHeader({
   back?: { to: string; onBack: () => void };
   /** The page's `ViewSwitch`. */
   views?: ReactNode;
-  /** The page's `SearchField` (`size="small"`). Folds to a symbol when narrow. */
-  search?: ReactNode;
+  /** The page's search: what is typed, and what the field says it searches. */
+  search?: {
+    value: string;
+    onChange: (value: string) => void;
+    /** "Search 47 actives". */
+    placeholder?: string;
+  };
   /** The page's `FilterButton`. */
   filter?: ReactNode;
   /** The page's rare actions, behind "...". */
@@ -88,12 +102,23 @@ export function PaneHeader({
 }) {
   const { ref, narrow } = useNarrow<HTMLElement>();
   const [searching, setSearching] = useState(false);
-  const searchSlot = useRef<HTMLDivElement | null>(null);
+  const searchSymbol = useRef<HTMLButtonElement | null>(null);
+  // Closing the folded search unmounts the control that had the focus; this
+  // sends it back to the symbol that opened the field.
+  const returnFocus = useRef(false);
   const folded = narrow && Boolean(search);
-  const searchOpen = folded && searching;
+  // Open while it is being typed in, and for as long as it holds a query.
+  const searchOpen = folded && (searching || Boolean(search?.value));
+  const closeSearch = () => {
+    search?.onChange("");
+    setSearching(false);
+    returnFocus.current = true;
+  };
 
   useEffect(() => {
-    if (searchOpen) searchSlot.current?.querySelector("input")?.focus();
+    if (searchOpen || !returnFocus.current) return;
+    returnFocus.current = false;
+    searchSymbol.current?.focus();
   }, [searchOpen]);
 
   return (
@@ -108,15 +133,20 @@ export function PaneHeader({
           className,
         )}
       >
-        {searchOpen ? (
+        {search && searchOpen ? (
           <>
-            <div ref={searchSlot} className="fr:min-w-0 fr:flex-1">
-              {search}
-            </div>
-            <IconButton
-              label={CONTROL_WORDS.close}
-              onClick={() => setSearching(false)}
-            >
+            <SearchField
+              size="small"
+              // Opened by its symbol, it takes the focus; narrowed with a
+              // query already in it, it leaves the focus where it was.
+              autoFocus={searching}
+              value={search.value}
+              onChange={search.onChange}
+              placeholder={search.placeholder}
+              onLeave={closeSearch}
+              className="fr:min-w-0 fr:flex-1"
+            />
+            <IconButton label={CONTROL_WORDS.close} onClick={closeSearch}>
               <X aria-hidden="true" />
             </IconButton>
           </>
@@ -159,13 +189,20 @@ export function PaneHeader({
             {search ? (
               folded ? (
                 <IconButton
+                  ref={searchSymbol}
                   label={CONTROL_WORDS.search}
                   onClick={() => setSearching(true)}
                 >
                   <Search aria-hidden="true" />
                 </IconButton>
               ) : (
-                <div className="fr:w-sidebar fr:min-w-0 fr:shrink">{search}</div>
+                <SearchField
+                  size="small"
+                  value={search.value}
+                  onChange={search.onChange}
+                  placeholder={search.placeholder}
+                  className="fr:w-sidebar fr:min-w-0 fr:shrink"
+                />
               )
             ) : null}
             {filter}

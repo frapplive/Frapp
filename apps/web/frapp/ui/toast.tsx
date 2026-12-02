@@ -86,7 +86,10 @@ export function Toaster() {
           ) : null}
         </RadixToast.Root>
       ) : null}
-      <RadixToast.Viewport className="fr:pointer-events-none fr:fixed fr:inset-x-0 fr:bottom-6 fr:z-toast fr:m-0 fr:flex fr:list-none fr:justify-center fr:p-0 fr:outline-none" />
+      {/* Fixed, so the viewport's own wrapper is no box in the window's row. */}
+      <div className="fr:pointer-events-none fr:fixed fr:inset-x-0 fr:bottom-6 fr:z-toast fr:flex fr:justify-center">
+        <RadixToast.Viewport className="fr:m-0 fr:flex fr:list-none fr:justify-center fr:p-0 fr:outline-none" />
+      </div>
     </RadixToast.Provider>
   );
 }

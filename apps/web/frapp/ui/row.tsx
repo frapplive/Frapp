@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "./cn";
 
@@ -100,9 +101,11 @@ export function Row({
       {lead ? <div className="fr:flex fr:shrink-0 fr:items-center">{lead}</div> : null}
       <div className="fr:min-w-0 fr:flex-1">
         {href ? (
-          <a href={href} className={targetClass}>
+          // A client navigation, as the sidebar's rows are: the window, the
+          // cache and a showing toast all stay.
+          <Link href={href} className={targetClass}>
             {title}
-          </a>
+          </Link>
         ) : onOpen ? (
           <button type="button" onClick={onOpen} className={targetClass}>
             {title}

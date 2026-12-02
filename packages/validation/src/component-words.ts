@@ -81,12 +81,13 @@ export function nothingMatchesLine(query: string): string {
 }
 
 /**
- * The error card, when a screen has no better words for what failed: what
- * happened and what to do, never a status code (P2.3).
+ * The error card's own words: its title when a screen has no better one, and
+ * its retry. What went wrong and what to do is not written here: the card
+ * reads it from the failure, through the words both apps already share
+ * (`errorCopy` in `@repo/hooks`), so one failure reads one way everywhere.
  */
 export const ERROR_CARD_WORDS = {
   title: "This didn't load",
-  body: "Check your connection, then try again.",
   retry: "Try again",
 } as const;
 
@@ -94,20 +95,24 @@ export const ERROR_CARD_WORDS = {
 export const TOAST_UNDO_WORD = "Undo";
 
 /**
- * The letters a face shows when it has no picture: the first letter of the
- * first and the last word of the name, so "Elias Brandt" is "EB" and
- * "Northfield" is "N". The same on both apps, so a person is the same two
- * letters everywhere. An empty name gives an empty string: the caller draws
- * the loading shape, never a made-up identity (P2.4).
+ * The letters a face shows when it has no picture: the first letter of each
+ * of the first two words of the name, so "Elias Brandt" is "EB" and "Mary
+ * Ann Smith" is "MA", the rule both apps already drew a member by. A one-word
+ * name is one letter. The same on both apps, so a person is the same letters
+ * everywhere. An empty name gives an empty string: the caller draws the
+ * loading shape, never a made-up identity (P2.4).
+ *
+ * A chapter's mark is not this: it has its own precedence (logo, short name,
+ * letters, initials) in `resolveChapterMark`.
  */
 export function faceInitials(name: string | null | undefined): string {
-  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
-  const first = words[0];
-  if (!first) return "";
-  const last = words.length > 1 ? words[words.length - 1] : undefined;
-  const letter = (word: string | undefined) =>
-    word ? (Array.from(word)[0] ?? "").toUpperCase() : "";
-  return `${letter(first)}${letter(last)}`;
+  return (name ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => (Array.from(word)[0] ?? "").toUpperCase())
+    .join("");
 }
 
 /** The close of a page's header, named for its page: "Close Calendar". */

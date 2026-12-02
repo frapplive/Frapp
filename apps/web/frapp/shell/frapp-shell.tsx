@@ -20,7 +20,11 @@ import {
   chapterAccentVars,
   readChapterAccent,
 } from "@repo/chapter-theme/accent-vars";
-import { realPathFor, writeNewFrappCookie } from "../preview.js";
+import {
+  currentAppPathFor,
+  realPathFor,
+  writeNewFrappCookie,
+} from "../preview.js";
 import { Glass } from "../ui/glass";
 import { Window } from "../ui/window";
 
@@ -95,7 +99,9 @@ export function FrappShell({ children }: { children: ReactNode }) {
  * words both apps share (`newFrappFailureCopy`).
  */
 function LeavePreview() {
-  const pathname = realPathFor(usePathname());
+  // The same address in today's app, or its front door from a page today's
+  // app doesn't have (the gallery).
+  const pathname = currentAppPathFor(usePathname());
   const setPreview = useSetNewFrappPreview();
   const failed = setPreview.isError
     ? newFrappFailureCopy("leave", setPreview.error)

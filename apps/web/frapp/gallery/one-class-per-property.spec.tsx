@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type as typeRoles } from "@repo/theme/tokens";
 import { Gallery } from "./gallery";
 
@@ -110,7 +110,10 @@ function conflictsIn(root: ParentNode): string[] {
   return [...new Set(found)];
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("one class per property on every element the gallery draws", () => {
   it("reads the rule the way the components write classes", () => {
@@ -130,6 +133,27 @@ describe("one class per property on every element the gallery draws", () => {
   it("the gallery at rest", () => {
     const { container } = render(<Gallery />);
     expect(container.querySelectorAll("[class]").length).toBeGreaterThan(300);
+    expect(conflictsIn(document.body)).toEqual([]);
+  });
+
+  it("the gallery beside chat, where every header has folded", async () => {
+    // jsdom lays nothing out: tell every header it is 576 wide.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private readonly report: (entries: unknown[]) => void) {}
+        observe() {
+          this.report([{ contentRect: { width: 576 } }]);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const user = userEvent.setup();
+    render(<Gallery />);
+    await user.click(screen.getByRole("tab", { name: "Beside chat" }));
+    // The folded forms are on the page: a search symbol, and no search field.
+    expect(screen.getAllByRole("button", { name: "Search" }).length).toBeGreaterThan(0);
     expect(conflictsIn(document.body)).toEqual([]);
   });
 

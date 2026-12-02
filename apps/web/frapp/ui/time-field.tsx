@@ -3,7 +3,11 @@
 import { Command } from "cmdk";
 import { Check } from "lucide-react";
 import { useCallback, useState } from "react";
-import { formatTimeOfDay, parseTimeEntry } from "@repo/formatting";
+import {
+  formatDueTimeLabel,
+  parseTimeEntry,
+  TIME_OF_DAY,
+} from "@repo/formatting";
 import { nothingMatchesLine } from "@repo/validation";
 import { PickerPill, type PickerSize } from "./picker";
 import {
@@ -26,15 +30,23 @@ import { Popover } from "./popover";
  * field that follows its start), as Google Calendar's time box does.
  */
 
-const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
-
-/** `HH:mm` as a clock writes it: "6:30 PM". Empty for anything else. */
+/**
+ * `HH:mm` as the time field writes it: "6:30 PM", "9:00 PM". The words both
+ * apps share (`formatDueTimeLabel`), with the minutes always written as the
+ * boards draw a time field, and never the browser's locale: the list is
+ * matched against what is typed in English ("5p"), so it must read in
+ * English. Empty for anything else.
+ */
 export function formatTimeLabel(time: string | null | undefined): string {
-  const match = time ? TIME.exec(time) : null;
-  if (!match) return "";
-  return formatTimeOfDay(
-    new Date(2023, 0, 1, Number(match[1]), Number(match[2])),
-  );
+  if (!isClockTime(time)) return "";
+  return formatDueTimeLabel(time, { minutes: "always" });
+}
+
+/** `HH:mm` (the shared shape) that is also a time a clock can show. */
+function isClockTime(time: string | null | undefined): time is string {
+  if (!time || !TIME_OF_DAY.test(time)) return false;
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  return hours < 24 && minutes < 60;
 }
 
 /** Every quarter hour of the day, `00:00` to `23:45`. */
@@ -67,10 +79,10 @@ export function timeOptions(query: string, anchor?: string): string[] {
 
 /** The quarter hour at or before `time`: where the open list starts. */
 function quarterOf(time: string): string {
-  const match = TIME.exec(time);
-  if (!match) return time;
-  const minutes = Math.floor(Number(match[2]) / 15) * 15;
-  return `${match[1]}:${String(minutes).padStart(2, "0")}`;
+  if (!isClockTime(time)) return time;
+  const [hours = "00", minutes = "00"] = time.split(":");
+  const quarter = Math.floor(Number(minutes) / 15) * 15;
+  return `${hours}:${String(quarter).padStart(2, "0")}`;
 }
 
 export function TimeField({

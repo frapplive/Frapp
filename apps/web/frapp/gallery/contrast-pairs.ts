@@ -2,11 +2,16 @@ import { contrastRatio, type Rgb } from "@repo/color";
 import { accent, color, faceTint, glass, wash } from "@repo/theme/tokens";
 
 /**
- * Every text-on-surface pair the new components draw, and so every pair the
+ * The text-on-surface pairs the new components draw, and so the pairs the
  * gallery shows (#6445). One list with two readers: the gallery draws each
  * pair with its measured ratio, and `contrast.spec.ts` fails any that falls
- * under 4.5:1, and fails a text colour a component uses that this list never
- * measures.
+ * under 4.5:1.
+ *
+ * The list is written by hand, from the components. The spec can tell when a
+ * component names a text colour this list never measures; it cannot tell
+ * when a measured colour is drawn on a new surface. So a change that puts
+ * text on a surface it was not on before adds its pair here, in the same
+ * change (a held button's words on its grey were missed that way once).
  *
  * A surface is a stack, bottom first, because most of the new look is white
  * at an alpha over something: a hovered row is `fillHover` over `raised`
@@ -142,6 +147,7 @@ add("The main button, pressed", "on-main-button", color.onMainButton, "the main 
 add("The danger button", "on-bad", color.onBad, "the danger button", [color.bad]);
 add("The danger button, hovered", "on-bad", color.onBad, "the danger button, hovered", [color.badHover]);
 add("The danger button, pressed", "on-bad", color.onBad, "the danger button, pressed", [color.badPressed]);
+add("A filled button that is greyed or whose work is in flight", "on-main-button", color.onMainButton, "the held button", [color.mainButtonOff]);
 
 // The chapter's colour.
 add("A chip or a filter that is on", "accent-text", accent.text, "the chapter's tint", [accent.subtleBg]);
@@ -167,5 +173,5 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = pairs;
  */
 export const CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
   "text-off":
-    "Only on something that can't be used: a disabled control, a day outside the month.",
+    "Only on something that can't be used: a disabled control, a quiet button that is held back, a day outside the month.",
 };

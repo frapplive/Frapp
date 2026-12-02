@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CONTROL_WORDS } from "@repo/validation";
-import { addDays, addMonths, DateField } from "./date-field";
+import { DateField } from "./date-field";
 
 /** Thursday, December 3, 2026, as R2Month's "today". */
 const NOW = new Date(2026, 11, 3, 10, 0);
@@ -42,22 +42,6 @@ const cell = (name: RegExp | string) => screen.getByRole("gridcell", { name });
  * The DateField (#6445): a date is picked from a month a keyboard can walk,
  * and read written out. Never a native date input.
  */
-describe("date arithmetic on calendar days", () => {
-  it("steps by days across a month and a year", () => {
-    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
-    expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
-    // Across the spring clock change, where adding 24 hours would slip.
-    expect(addDays("2026-03-07", 1)).toBe("2026-03-08");
-    expect(addDays("2026-03-08", 1)).toBe("2026-03-09");
-  });
-
-  it("steps by months, landing on the last day where the month is short", () => {
-    expect(addMonths("2026-01-31", 1)).toBe("2026-02-28");
-    expect(addMonths("2026-12-12", 1)).toBe("2027-01-12");
-    expect(addMonths("2028-02-29", -12)).toBe("2027-02-28");
-  });
-});
-
 describe("DateField", () => {
   it("reads the day written out, with the year only when it differs", () => {
     const { unmount } = render(<Due />);
@@ -202,11 +186,17 @@ describe("DateField", () => {
     expect(outside).toHaveAttribute("aria-disabled", "true");
     await user.click(outside);
     expect(onChange).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole("button", { name: CONTROL_WORDS.previousMonth }),
-    ).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: CONTROL_WORDS.nextMonth }),
-    ).toBeDisabled();
+    // Greyed, and still focusable: an arrow that reached the limit while it
+    // had the focus must not drop the focus out of the month.
+    const previous = screen.getByRole("button", {
+      name: CONTROL_WORDS.previousMonth,
+    });
+    const next = screen.getByRole("button", { name: CONTROL_WORDS.nextMonth });
+    expect(previous).toHaveAttribute("aria-disabled", "true");
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    expect(previous).not.toBeDisabled();
+    await user.click(previous);
+    expect(previous).toHaveFocus();
+    expect(screen.getByText("December 2026")).toBeInTheDocument();
   });
 });

@@ -3,6 +3,9 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
+  addIsoDays,
+  addIsoMonths,
+  clampIsoDay,
   formatWeekdayDay,
   localIsoDate,
   monthGrid,
@@ -29,42 +32,14 @@ import { Popover } from "./popover";
  *
  * A day is an ISO day (`YYYY-MM-DD`) in the person's own time zone, and all
  * the arithmetic is on calendar days, so no day is lost to an offset or to a
- * clock change.
+ * clock change. The arithmetic is `@repo/formatting`'s (`addIsoDays`,
+ * `addIsoMonths`, `clampIsoDay`), so the phone's picker lands on the same
+ * day for the same key.
  */
 
 /** `YYYY-MM-DD` to a local date at noon, or `null`. */
 function fromIso(day: string | null | undefined): Date | null {
   return day ? parseBareDateLocalNoon(day) : null;
-}
-
-/** The day `days` calendar days after `day`. */
-export function addDays(day: string, days: number): string {
-  const at = fromIso(day);
-  if (!at) return day;
-  return localIsoDate(
-    new Date(at.getFullYear(), at.getMonth(), at.getDate() + days),
-  );
-}
-
-/**
- * The same day of the month `months` later, or that month's last day where
- * it has no such day (January 31 to February 28).
- */
-export function addMonths(day: string, months: number): string {
-  const at = fromIso(day);
-  if (!at) return day;
-  const first = new Date(at.getFullYear(), at.getMonth() + months, 1);
-  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  return localIsoDate(
-    new Date(first.getFullYear(), first.getMonth(), Math.min(at.getDate(), last)),
-  );
-}
-
-/** A day held inside `min` and `max`, both ISO days and both optional. */
-function clampDay(day: string, min?: string, max?: string): string {
-  if (min && day < min) return min;
-  if (max && day > max) return max;
-  return day;
 }
 
 const WEEKDAYS = Array.from({ length: 7 }, (_, index) => {
@@ -157,7 +132,7 @@ function Month({
 }) {
   // The day the keyboard is on. The month shown is always this day's month.
   const [cursor, setCursor] = useState(() =>
-    clampDay(value ?? today, min, max),
+    clampIsoDay(value ?? today, min, max),
   );
   const grid = useRef<HTMLDivElement>(null);
   // Focus follows the cursor once the grid has it: on opening, and after
@@ -173,7 +148,7 @@ function Month({
 
   const move = (day: string, focus: boolean) => {
     follow.current = focus;
-    setCursor(clampDay(day, min, max));
+    setCursor(clampIsoDay(day, min, max));
   };
   const anchor = fromIso(cursor) ?? new Date();
   const month = anchor.getMonth();
@@ -192,14 +167,14 @@ function Month({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const weekday = anchor.getDay();
     const next: Record<string, string> = {
-      ArrowLeft: addDays(cursor, -1),
-      ArrowRight: addDays(cursor, 1),
-      ArrowUp: addDays(cursor, -7),
-      ArrowDown: addDays(cursor, 7),
-      Home: addDays(cursor, -weekday),
-      End: addDays(cursor, 6 - weekday),
-      PageUp: addMonths(cursor, event.shiftKey ? -12 : -1),
-      PageDown: addMonths(cursor, event.shiftKey ? 12 : 1),
+      ArrowLeft: addIsoDays(cursor, -1),
+      ArrowRight: addIsoDays(cursor, 1),
+      ArrowUp: addIsoDays(cursor, -7),
+      ArrowDown: addIsoDays(cursor, 7),
+      Home: addIsoDays(cursor, -weekday),
+      End: addIsoDays(cursor, 6 - weekday),
+      PageUp: addIsoMonths(cursor, event.shiftKey ? -12 : -1),
+      PageDown: addIsoMonths(cursor, event.shiftKey ? 12 : 1),
     };
     const day = next[event.key];
     if (!day) return;
@@ -214,7 +189,7 @@ function Month({
           aria-live="polite"
           className="fr:flex-1 fr:text-label fr:font-semibold fr:text-text"
         >
-          {anchor.toLocaleDateString(undefined, {
+          {anchor.toLocaleDateString("en-US", {
             month: "long",
             year: "numeric",
           })}
@@ -222,16 +197,21 @@ function Month({
         <IconButton
           label={CONTROL_WORDS.previousMonth}
           size="small"
-          disabled={noEarlier}
-          onClick={() => move(addMonths(cursor, -1), false)}
+          // Greyed, not disabled: at the limit it keeps the focus it has.
+          aria-disabled={noEarlier || undefined}
+          onClick={() => {
+            if (!noEarlier) move(addIsoMonths(cursor, -1), false);
+          }}
         >
           <ChevronLeft aria-hidden="true" />
         </IconButton>
         <IconButton
           label={CONTROL_WORDS.nextMonth}
           size="small"
-          disabled={noLater}
-          onClick={() => move(addMonths(cursor, 1), false)}
+          aria-disabled={noLater || undefined}
+          onClick={() => {
+            if (!noLater) move(addIsoMonths(cursor, 1), false);
+          }}
         >
           <ChevronRight aria-hidden="true" />
         </IconButton>

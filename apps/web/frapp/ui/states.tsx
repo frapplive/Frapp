@@ -2,6 +2,7 @@
 
 import { CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
+import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
 import { Button } from "./button";
 import { cn } from "./cn";
@@ -41,16 +42,27 @@ export function EmptyLine({
  * again; never a status code or a server's message (P2.3). A part of a page
  * that failed to load draws this where it would have been, so it never reads
  * as empty or zero (P5.9).
+ *
+ * Hand it the failure (`error`) and it reads its line from the words both
+ * apps share (`errorCopy`: no connection, signed out, your role can't, it
+ * may have been deleted), and offers Try again only where trying again can
+ * work (`canTryAgain`): a refusal is never offered a retry it would refuse
+ * again. A screen that knows better passes its own `body`.
  */
 export function ErrorCard({
   title = ERROR_CARD_WORDS.title,
-  body = ERROR_CARD_WORDS.body,
+  error,
+  body,
   onRetry,
   retryLabel = ERROR_CARD_WORDS.retry,
   retrying = false,
   className,
 }: {
+  /** What failed, in the screen's words: "The directory didn't load". */
   title?: string;
+  /** The failure itself, as the query or the mutation reports it. */
+  error?: unknown;
+  /** The screen's own line, in place of the failure's shared words. */
   body?: string | null;
   onRetry?: () => void;
   retryLabel?: string;
@@ -58,6 +70,8 @@ export function ErrorCard({
   retrying?: boolean;
   className?: string;
 }) {
+  const line = body ?? (error === undefined ? null : errorCopy(error));
+  const retry = onRetry && (error === undefined || canTryAgain(error));
   return (
     <div
       role="alert"
@@ -72,11 +86,11 @@ export function ErrorCard({
       />
       <div className="fr:min-w-0 fr:flex-1">
         <div className="fr:text-body fr:font-medium fr:text-text">{title}</div>
-        {body ? (
-          <div className="fr:text-meta fr:text-text-muted">{body}</div>
+        {line ? (
+          <div className="fr:text-meta fr:text-text-muted">{line}</div>
         ) : null}
       </div>
-      {onRetry ? (
+      {retry ? (
         <Button size="small" pending={retrying} onClick={onRetry}>
           {retryLabel}
         </Button>

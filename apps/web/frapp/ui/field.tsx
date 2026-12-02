@@ -4,6 +4,7 @@ import { Search, X } from "lucide-react";
 import {
   createContext,
   useContext,
+  useEffect,
   useId,
   useRef,
   type ComponentPropsWithRef,
@@ -168,6 +169,7 @@ export function SearchField({
   size = "base",
   autoFocus,
   disabled,
+  onLeave,
   className,
 }: {
   value: string;
@@ -178,6 +180,8 @@ export function SearchField({
   size?: FieldSize;
   autoFocus?: boolean;
   disabled?: boolean;
+  /** Escape on the empty field: after it lets go of the focus. */
+  onLeave?: () => void;
   className?: string;
 }) {
   const field = useFieldControl();
@@ -186,16 +190,26 @@ export function SearchField({
     onChange("");
     input.current?.focus();
   };
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== "Escape") return;
-    if (value) {
-      // The first Escape belongs to the text, not to the layer around it.
+  // The first Escape belongs to the text, not to the layer around it. A
+  // popover or a dialog hears Escape on the document as the event goes down
+  // (Radix's dismissable layer), before any handler on the input runs, so
+  // while there is text the field takes the key higher still, at the window.
+  useEffect(() => {
+    if (!value) return;
+    const onEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.target !== input.current) return;
       event.preventDefault();
       event.stopPropagation();
       onChange("");
-    } else {
-      event.currentTarget.blur();
-    }
+    };
+    window.addEventListener("keydown", onEscape, { capture: true });
+    return () =>
+      window.removeEventListener("keydown", onEscape, { capture: true });
+  }, [value, onChange]);
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Escape" || value) return;
+    event.currentTarget.blur();
+    onLeave?.();
   };
   return (
     <div

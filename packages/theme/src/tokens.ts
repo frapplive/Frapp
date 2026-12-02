@@ -94,10 +94,12 @@ export const color = {
   mainButtonHover: "#e6e6e9",
   mainButtonPressed: "#d3d3d8",
   /**
-   * A filled button that can't be pressed yet: the boards' 38% over a pane,
-   * written as a solid so the button's focus ring stays whole.
+   * A filled button that can't be pressed yet. The boards draw it as the
+   * button at 38%; it is a solid here so the button's focus ring stays
+   * whole, and a step lighter than that 38% so its words still clear 4.5:1,
+   * because a button whose work is in flight is still read.
    */
-  mainButtonOff: "#69686c",
+  mainButtonOff: "#7c7b80",
   /** A danger button under the pointer and held down, and the words on it. */
   badHover: "#ff8a8a",
   badPressed: "#f47c7c",

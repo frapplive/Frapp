@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { nothingMatchesLine } from "@repo/validation";
 import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { SectionHeader } from "../ui/section-header";
@@ -55,14 +54,11 @@ export function Gallery() {
               ]}
             />
           }
-          search={
-            <SearchField
-              size="small"
-              value={query}
-              onChange={setQuery}
-              placeholder={`Search ${SECTIONS.length} sections`}
-            />
-          }
+          search={{
+            value: query,
+            onChange: setQuery,
+            placeholder: `Search ${SECTIONS.length} sections`,
+          }}
         />
         <PaneBody>
           {shown.length === 0 ? (
