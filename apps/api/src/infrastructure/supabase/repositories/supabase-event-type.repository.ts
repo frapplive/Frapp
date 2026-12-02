@@ -52,7 +52,10 @@ export class SupabaseEventTypeRepository implements IEventTypeRepository {
     id: string,
     chapterId: string,
     data: Partial<
-      Pick<EventType, 'name' | 'point_value' | 'is_mandatory' | 'color'>
+      Pick<
+        EventType,
+        'name' | 'point_value' | 'is_mandatory' | 'color' | 'color_key'
+      >
     >,
   ): Promise<EventType | null | undefined> {
     const { data: updated, error } = await this.supabase

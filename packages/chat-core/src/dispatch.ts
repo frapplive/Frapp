@@ -19,6 +19,7 @@ import {
   parsePointsArgs,
   parseRushArgs,
   parseTaskArgs,
+  titleCommandText,
   type AnnouncementPayload,
   type SlashCommand,
 } from "./integrations";
@@ -168,6 +169,17 @@ export async function dispatchSlashCommand(
       return dispatchHours(ctx, args, channelId);
     case "rush":
       return dispatchRush(ctx, args, channelId, resolveMember);
+    case "title":
+    case "title2":
+    case "title3": {
+      // The composers rewrite a title command before they dispatch
+      // (`titleCommandText`); this covers a caller that didn't.
+      const content = titleCommandText(`/${command.name} ${args}`);
+      if (!content) {
+        return { ok: false, error: `Usage: /${command.name} <text>` };
+      }
+      return sendSimpleCommand(ctx, { channelId, content });
+    }
     default:
       return {
         ok: false,

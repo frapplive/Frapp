@@ -41,6 +41,9 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   // The roll call (#6288) never offers an officer their own row's tick: the
   // host checks themselves in from the check-in card.
   "attendance.roll_call.self",
+  // Take attendance (#6449) never offers Excused on the organizer's own row
+  // to a creator without `events:update`: an officer decides that.
+  "attendance.mark.own_excused",
   // A chapter's role or tier write holding a `council:` key (#5933,
   // `school-layer.md` § 4.2 rule 3). A chapter's catalog never offers one,
   // so only a client sending a string it typed itself meets it.
@@ -296,6 +299,16 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "attendance.roll_call.not_invited",
   "attendance.roll_call.closed",
   "attendance.roll_call.not_undoable",
+  // Take attendance (#6449): a member whose permission, or whose event,
+  // changed since the page was read; a Here or Late before check-in opens (a
+  // clock that ran ahead); and a mark on someone whose roles changed since
+  // the list was read.
+  "attendance.organizer_only",
+  "attendance.mark.not_open",
+  "attendance.mark.not_invited",
+  // A creator without `events:update` changing an ABSENT someone else set
+  // since the list was read; the message says who can.
+  "attendance.mark.absent_by_officer",
   // A check-in, code screen or hand mark on an event that takes no
   // attendance (#6098): one on the calendar only, or one whose time isn't
   // set yet. The member did nothing wrong; the event says why.

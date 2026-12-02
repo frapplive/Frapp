@@ -19,9 +19,10 @@ import { appViewBounds, titleStripHtml, titleStripWindowOptions } from "../share
 import { variantNamed } from "../shared/variant";
 import { MIN_SIZE } from "../shared/window-state";
 import { installContextMenu } from "./context-menu";
+import { installLinuxEntry } from "./linux-entry";
 import { installAppMenu, launchedHidden } from "./menu";
 import { createTray } from "./tray";
-import { startUpdater } from "./updater";
+import { startUpdater, takeQuietRestart } from "./updater";
 import { loadWindowState, trackWindowState } from "./window-state-store";
 
 // Which Frapp this is. `scripts/bundle.mjs` replaces the expression with the
@@ -122,8 +123,11 @@ if (!app.requestSingleInstanceLock()) {
       installAppMenu(menus);
       tray?.rebuild();
     };
+    const quietRestart = takeQuietRestart();
     const updater = startUpdater({
       onChange: () => rebuildMenus(),
+      windowHidden: () => !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible(),
+      quietFailedVersion: quietRestart.failedVersion,
       // The updater closes the window before `before-quit` fires, and a
       // window that only hides would stop the restart.
       beforeRestart: () => {
@@ -139,7 +143,7 @@ if (!app.requestSingleInstanceLock()) {
     };
     installAppMenu(menus);
     if (process.platform !== "darwin") tray = createTray({ ...menus, iconPath: trayIconPath() });
-    mainWindow = createWindow({ hidden: launchedHidden() });
+    mainWindow = createWindow({ hidden: launchedHidden() || quietRestart.hidden });
   });
 }
 
@@ -337,9 +341,11 @@ function showUnreadMark(): void {
 /**
  * Claim the sign-in link scheme for this app. A packaged app registers itself; an
  * unpackaged `npm start` has to name its entry script, or the link would
- * start a bare Electron.
+ * start a bare Electron. The Linux AppImage has no installer to register it
+ * with, so it writes its own menu entry, which claims the scheme (#6550).
  */
 function registerAuthLinkScheme(): void {
+  if (installLinuxEntry(variant)) return;
   const entry = process.argv[1];
   if (process.defaultApp && entry) {
     app.setAsDefaultProtocolClient(variant.authScheme, process.execPath, [path.resolve(entry)]);

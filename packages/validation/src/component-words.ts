@@ -88,9 +88,6 @@ export function nothingMatchesLine(query: string): string {
  */
 export const ERROR_CARD_WORDS = {
   title: "This didn't load",
-  // Kept from the phone branch (#6567) for this merge only, so the phone's
-  // card compiles; #6567 settles it against #6557 when that reaches main.
-  body: "Check your connection, then try again.",
   retry: "Try again",
 } as const;
 

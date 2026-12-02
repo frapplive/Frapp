@@ -21,9 +21,129 @@
       "ghsa": "GHSA-25mm-r35j-6hgm",
       "package": "tar",
       "severity": "high",
-      "reason": "node-tar UnpackSync never completes a sync-stream extraction after a failing entry. The one copy is tar@7.5.22 under the root dev dependency @infisical/cli@0.45.15 (tar ^7.5.22; 0.45.15 is the CLI's newest release). The vulnerable range is >=7.5.22 <8.0.0 and the newest 7.x, 7.5.24, is inside it, so NO 7.x RELEASE FIXES IT. tar 8 does, but forcing it breaks the CLI's install: its preinstall script pipes the downloaded release into tar.x({C, filter}), and under tar@8.0.5 that call throws 'dest.on is not a function', so npm install of the CLI exits 1 (both run on 2026-12-01, not inferred). npm audit's own suggestion, @infisical/cli@0.45.2, is a downgrade whose tar ^7.5.13 resolves into the same range. The CLI never calls UnpackSync: its one use of tar is that async streamed tar.x, on its own release archive from GitHub, at install time on a developer machine or a CI runner; nothing Frapp ships loads tar. Clears when a CLI release moves to tar 8 or a patched 7.x appears: check `npm view @infisical/cli dependencies` and `npm view tar versions` before renewing. Checked 2026-12-01.",
-      "trackedBy": "#6551",
-      "expires": "2026-12-15"
+      "reason": "node-tar UnpackSync never completes sync-stream extraction after any failing entry (PEND/UNPEND imbalance). Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-mhqm-9wj8-w7r4",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar: Symlink containment bypass via nested symlink + '..' (lexical linkpath check). Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-jmj2-9c5q-vw73",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar: Symlink linkpath containment bypass via entry paths ending in '/.'. Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-hqgx-p3r3-2cfg",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backslash separator differential. Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-gvrf-jx37-rjv5",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar: Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates symlinks outside the extraction directory. Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-6wwr-g865-f46r",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar: Nested symlink target can escape node-tar extraction root. Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-4pf9-5fpx-xmr6",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar: Symlink target escapes the extraction directory through an in-archive symlink chain. Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-3wwj-8j6r-q339",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve outside the extraction directory (regression since 7.5.5). Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-98v3-7xjr-fg83",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar async extraction deadlocks permanently when an entry's linkpath is a hierarchical relative of its own path. Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-wpwg-r92p-fjjh",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes. Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-rgjp-p5j7-w36x",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing record dropping and forged-field injection. Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-qv2w-fc3h-pm27",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via ReadEntry and related size/precedence inconsistencies. Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-mpg7-vg3p-wc3m",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite → npm postinstall RCE on Windows). Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-ffhw-4r4q-5cwv",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, bypassing strict-mode validation. Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-7c32-79xj-j3jp",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping. Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-72fp-85cc-g945",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar crashes the process with an uncaught exception on a 4-byte zstd magic header when the Node runtime lacks native zstd. Fixed only in tar 8. The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub; npm run dev:* on laptops uses that binary. CI and the API image never install it. Overriding to tar 8 was tested and breaks that preinstall (tar.x stream pipe throws 'dest.on is not a function'), and because the package is optional npm ci would pass while dev:* broke silently. The PAX, symlink and path attacks need an attacker-crafted archive, which this path never extracts. Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-02.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
     }
   ]
 }

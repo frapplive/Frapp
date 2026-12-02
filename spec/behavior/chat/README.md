@@ -199,7 +199,7 @@ Added 2026-11-06, owner request ([#2252](https://github.com/pdcarlson/Frapp/issu
   [#3787](https://github.com/pdcarlson/Frapp/issues/3787);
   Paul's opt-in OK is [his comment there](https://github.com/pdcarlson/Frapp/issues/3787#issuecomment-6771881257)).
   Cozy stays the default; nobody is put on Bubbles.
-- **A channel can have its own display**, per device like the default: the channel's menu (web: the header's ⋯ → Display; mobile: long-press the channel → Display) offers "Your default (…)", then Cozy, Compact or Bubbles "here".
+- **A channel can have its own display**, per device like the default: the channel's menu (web: the header's ⋯ → Display; mobile: long-press the channel → Display, or in the open channel a tap on its name → Display, or the header's ⋯ → Display, #6535) offers "Your default (…)", then Cozy, Compact or Bubbles "here".
   Unset, the channel follows the default.
   Kept as one map of channel id to density under its own key in `@repo/chat-core/density`, so the default's key is unchanged.
 - **A new member picks their display while setting up** (added 2026-11-10, Winston's decision on [#3787](https://github.com/pdcarlson/Frapp/issues/3787#issuecomment-6760395975)): a founder gets a `Pick your chat display` step in chapter setup on both surfaces (#4056), and a member who joined finds the same choice under the welcome card's Finish your profile ([`onboarding.md`](../onboarding.md#after-joining)). Until #5627 the web first-run tour and mobile s03 each carried the step.
@@ -528,6 +528,7 @@ The categories themselves stay the chapter's (§ Channels).
   Mobile leaves out Copy link, since a phone has no address bar; it asks for the typed name in a sheet, since an Android alert can't hold a text field.
   Edit and Delete are never offered on a DM or a group DM.
   On web every action is also reachable without the menu: the open channel's `⋯` menu, opening the channel, the address bar, or Chat settings.
+  On mobile the open channel's header opens the same menu from a tap on its name (#6535), without Mark as read, Arrange channels or Delete channel ([`../../ui/mobile/screens.md` § s05](../../ui/mobile/screens.md#s05-chat-thread)).
 - **Rows carry no read-only mark.**
   Web used to draw a lock at the end of every read-only row, the same glyph that marks a private channel at the start of a row.
   Until 2026-11-08 (#3697) the Discord import made every channel it created read-only, so the lock appeared on nearly every row.
@@ -535,14 +536,24 @@ The categories themselves stay the chapter's (§ Channels).
 
 ## Messages
 
-**Text formatting:** Messages support Markdown-like formatting — bold (`**text**`), italic (`*text*`), inline code (`` `code` ``), code blocks, and links.
+**Text formatting:** Messages support Markdown-like formatting — bold (`**text**`), italic (`*text*`), inline code (`` `code` ``), code blocks, links, and titles (`# `, `## `, `### `).
 The client renders this; the server stores raw text.
 
 - **Links on both clients go through one safety rule**, `isSafeHref` in `packages/chat-core/src/links.ts`: an `http`, `https` or `mailto` link, or a relative one, and never a protocol-relative `//host`.
   A link whose target fails it shows its text with no link.
 - **Both clients render the set with one parser** (#2861): react-markdown with `remark-breaks`, web in `apps/web/components/chat/renderers/message-markdown.tsx` and mobile in `apps/mobile/components/chat/message-markdown.tsx`.
-  What they must agree on lives in `packages/chat-core/src/markdown.ts`: the element allowlist (bold, italic, inline code, code blocks, links and line breaks, nothing wider) and the depth cap below.
-  A heading, list or block quote shows its text without its formatting, and an image or a divider shows nothing.
+  What they must agree on lives in `packages/chat-core/src/markdown.ts`: the element allowlist (bold, italic, inline code, code blocks, links, titles and line breaks, nothing wider) and the depth cap below.
+  A list or block quote shows its text without its formatting, and an image or a divider shows nothing.
+  Until #6415 a heading did too.
+  Changed in [#6415](https://github.com/frapplive/Frapp/issues/6415) by `gampheadband`, 2026-11-30 (Winston's ask; comparables: Discord's `#` headers, Notion's `#` shortcut, Slack's formatting toolbar):
+- **Titles.** A line starting `# `, `## ` or `### ` is a title, on a line of its own, at three sizes from the type roles: headline, title, then body in bold (`MESSAGE_TITLE_ELEMENTS`).
+  `####` and deeper show their text without the marks, as every heading did before.
+  The `#` needs a space or a tab after it, CommonMark's rule, so `#general`, `#1` and `\#` stay text (`readHeadingLine` in `@repo/validation`).
+  A line underlined with `===` or `---`, which CommonMark also reads as a heading, stays a line of text, `#general` over `---` included (`remarkMessageTitles`).
+  `/title`, `/title2` and `/title3` (web's slash palette, and on the phone a command typed and sent) and the **Title** row in the composer's + menu write the marks ([`integrations.md`](./integrations.md#slash-command-catalog)).
+  Compact density's name goes on a line above a title that opens the body, and the trailing markers on a line under one that ends it, as for a code block.
+  Wherever a message reads as one plain line (a push, a reply quote, a search hit, a pin or bookmark row), its titles show their words without the `#`s, by `withoutTitleMarkers` in `@repo/validation`, which the push preview and `flattenMessageMarkdown` both read.
+  Ask's answers don't draw titles; an answer's `##` reads as its text, as before.
   Raw HTML shows as the characters typed.
 - **Line breaks show as typed.**
   One newline is one line break, and a blank line (or several) is one blank line.
@@ -654,6 +665,7 @@ Both renderers apply it, from `packages/chat-core/src/markdown-parse-budget.ts`.
   Web attaches any `document`-kind file, from the + menu's picker or by pasting into the composer (#2246): a paste that carries files and no text of its own (a screenshot, a copied image, a file copied in the Finder) goes through the picker's path, with its limits and refusals, and any other paste is text, so copying spreadsheet cells pastes the cells, not a picture of them.
   A pasted screenshot the browser calls `image.png` is named `Pasted image <date> at <time>.png` (`apps/web/lib/chat/clipboard-files.ts`).
   Mobile sends photos from the library (#2464, `apps/mobile/lib/chat/attachment-upload.ts`), transcoding only a type the allowlist rejects, and has no picker for other files.
+  It also takes one with the camera (#6464, Winston, 2026-12-01): a camera symbol inside the message field, beside the mic, shown only while the field is empty (Paul's pick, 2026-12-01, as WhatsApp's sits in its field) and greyed offline or with the tray full, opens the system camera, whose own Retake and Use Photo is the preview. The shot waits in the tray for a caption and Send (Paul's pick, 2026-12-01), like a library pick. The + sheet keeps its five rows. The shot lands in the same tray and uploads the same way, re-encoded as JPEG like every JPEG upload (#6470), so its EXIF, location included, never leaves the phone. A camera turned off for Frapp in Settings offers Open Settings in an alert; one the member just declined says so in the composer hint, as a declined library does. When Android closes Frapp behind the camera (low memory), the shot comes back, unsent, to the tray of the channel it was taken for when that chat next opens and the member can still post there (a note Frapp keeps for 30 minutes while the camera is open); no other picker's stranded result is taken.
   **Reading** one works on both.
   Mobile briefly showed a count instead — "1 attachment · open on web" — as a deliberate stopgap, because web can send a message that is nothing but a file and the backfill removed the filename text from every historical attachment message, so those messages would otherwise have rendered as empty bubbles indistinguishable from a rendering bug.
   That was honest but it was a dead end, so it is gone: `apps/mobile/components/chat/message-attachments.tsx` now lists the files, previewing images inline and opening everything else through the signed URL.
@@ -854,9 +866,16 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
 - Edit, delete, pin and unpin all authorize through the same channel-access lookup as reads: a message whose channel does not resolve within the caller's active chapter returns 404, and sender ownership alone is never sufficient (a member removed from a chapter must not keep editing their history there).
 - Deleted messages are soft-deleted: content is replaced with "[message deleted]", `is_deleted = true`.
   Attachments for deleted messages are removed from Storage.
+  - **A deleted message leaves the conversation** (Paul, 2026-12-01): neither client draws a row for it in a channel, a DM or a message thread, so the messages either side read as if it was never sent, and one sender's run joins up again across it.
+    Two places still say it was deleted, because each would otherwise point at nothing: a reply's quote of it reads "[message deleted]" (and does not jump, since there is no row to jump to), and a message-thread parent with a reply left to read (`thread.last_reply` not null) stays as the placeholder carrying its thread card, the only way into those replies.
+    One rule for both clients: `drawnInConversation` in `packages/chat-core/src/deleted.ts`, applied before the block list classifies a conversation's messages (`use-thread-block-list.ts`, and a message thread's replies), so a deleted message is neither a row nor counted as held.
+    A deleted message is not pinned anywhere: the Pinned lists leave it out, and `GET /v1/channels/:id/pins` and the pin cap skip it.
+    A jump to one (a Saved row, a link, a push) says "That message was deleted." on both clients rather than paging history for it; an open form page on a deleted form card closes; a loaded window that is all deleted messages reads older pages until there is something to draw, rather than showing the channel's start.
+    A thread's reply count still includes deleted replies, so its card and divider can count more replies than it draws ([#6504](https://github.com/frapplive/Frapp/issues/6504)).
+    Search, the channel's last line and unread counts already skipped deleted messages.
   - **What a delete removes** (#1575): the text (`content`), the card's data (`payload`: an event's name, times and place, a poll's question and options, a task's fields, for every card kind), `metadata` (except an imported row's `discord_import_id`, which its import purge selects on;
     an imported row's `payload` is its Discord archive sidecar, not a card, and keeps only `source` and `author_username`, the handle the import backfills read), any flag, any Activity link indexed from the text, and the attachments' bytes (below).
-    The row stays as a tombstone with its id, `kind`, sender, time, pin and thread counts, so it draws in place.
+    The row stays as a tombstone with its id, `kind`, sender, time, pin and thread counts, so a reply's quote, a thread parent's card and the counts can still read it; it draws only as a thread parent with replies left (above).
     Every API read serves a deleted message this way whatever the row holds (`redactDeletedMessage`, applied by the shared reader `maskBlockedMessages` and by the unpin, delete and send-retry answers), and the Realtime UPDATE echo of the delete carries the cleared row.
     A deleted message takes no further writes that could carry its data again: no edit, flag, pin, reaction, vote or card response, and a poll close that lands after the delete writes nothing.
   - **What it does not remove:** reactions and card responses (`chat_message_actions`: who reacted, and which option id each member voted, with the options' text gone), `mentions` (member ids), replies (each its own message, deleted on its own), a report's snapshot of the message, which is the officer's evidence (§ Report and block), and a push already delivered to a phone while the phone app stays closed: a push can't be recalled.
@@ -974,8 +993,14 @@ WhatsApp marks the copy "Forwarded".
   It opens a picker titled Forward to, which searches the viewer's channels and direct messages, offers only those whose `can_post` isn't false (the current channel included), leaves out hidden DMs and the audit log, and has an optional comment field.
   Typing `@` in the comment shows the composer's member and role list in the conversations' place (Frapp is not offered, since a forward can't ask), and a member picked there is sent as a `mention_picks` entry, so the comment reaches them as a post's mention does (#4907).
   On web, Forward is the first item in a message's More menu (the `…` on its action bar), on the viewer's own messages too, as on Discord's and Slack's desktop menus;
-  it opens a Forward to dialog with the same search, the same destinations and an optional message, whose `@` mentions resolve by the server's text match (#4907).
+  it opens a Forward to dialog with the same search, the same destinations and an optional message.
+  The message is the chat's own editor, the one Edit uses: `@` opens the composer's member and role list (Frapp is not offered), a pick is the same chip, and the picks are sent as `mention_picks`, as on the phone; the list mounts inside the dialog, and Escape with it open closes the list only (#6525; before it, the message was plain text whose `@` mentions resolved only by the server's text match, #4907).
   Both pickers read their destinations from `@repo/hooks/forward-destinations`.
+- **Where it goes next (2026-12-01, #6524).**
+  Forward is to become pick-then-go, the way Telegram and WhatsApp work: the picker asks only where, and picking a channel or DM opens that conversation with the forwarded message staged above the normal composer as a quote the member can remove, so their note is typed in the composer with every composer rule, and Send posts the forward with the note.
+  Removing the staged quote, or leaving, forwards nothing.
+  Shawn (`shawnatomklein-eng`) asked for it; it changes the picker-with-comment flow recorded above (#4864/#4907).
+  Legacy UI is frozen to bug fixes during the UI cutover, so it is built in the new chat (cutover Stage 2, #6450) on web and phone, and the Where bullet above describes the app until that ships (what is sent, below, doesn't change).
 - **What is sent.**
   `POST /v1/channels/messages/{messageId}/forward` with `channel_id`, an optional `content` and the comment's `mention_picks` creates one ordinary text message in the destination, sent by the forwarder.
   Its `content` is the comment, which may be empty, and its `forwarded_from` is a snapshot of the original: `message_id`, `channel_id`, `sender_id`, `author_name`, `content`, `gif`, `attachment_count`, `created_at` and `deleted`.
@@ -1533,7 +1558,7 @@ Where the sections below describe the owed parts, they describe what is owed —
   There is no surface, API route, or repository method that answers "who reported me".
   The tables' zero-policy RLS (below) is what makes that structural rather than a matter of review.
   - **One inference is accepted rather than prevented** (owner decision 2026-09-22, taken with § Officer action's option 1).
-    When an officer removes a reported message from a **1:1 DM**, its sender sees the message replaced by `[message deleted]` — and a 1:1 DM has exactly one other reader, while no officer can reach a DM any other way.
+    When an officer removes a reported message from a **1:1 DM**, its sender sees the message disappear (it read `[message deleted]` in its place until 2026-12-01) — and a 1:1 DM has exactly one other reader, while no officer can reach a DM any other way.
     So the sender can deduce who reported it.
     Nothing names the reporter; the removal itself is the tell.
     It is the price of letting the chapter act on a DM report at all: the option that avoided it (no officer removal in DMs) left the harassing content in the recipient's history.

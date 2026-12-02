@@ -294,6 +294,26 @@ describe('OpenTaskService (2026-11-18)', () => {
       ]);
     });
 
+    it("keeps one member's postings when asked, before who may claim each is read", async () => {
+      repo.findOpen.mockResolvedValue([
+        posting({ id: 'p-mine', created_by: OFFICER }),
+        posting({ id: 'p-theirs', created_by: 'someone-else' }),
+      ]);
+      const views = await service.list(CHAPTER, OFFICER, true, {
+        createdBy: OFFICER,
+      });
+      expect(views.map((v) => v.id)).toEqual(['p-mine']);
+    });
+
+    it('reads no audience when the member asked about has no postings', async () => {
+      repo.findOpen.mockResolvedValue([
+        posting({ id: 'p-theirs', created_by: 'someone-else' }),
+      ]);
+      expect(
+        await service.list(CHAPTER, OFFICER, true, { createdBy: OFFICER }),
+      ).toEqual([]);
+    });
+
     it('gives a member only what they may claim', async () => {
       const views = await service.list(CHAPTER, 'jo', false);
       expect(views.map((v) => v.id)).toEqual(['p-anyone']);

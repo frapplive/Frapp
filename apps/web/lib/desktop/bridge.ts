@@ -8,6 +8,8 @@
  */
 
 export type DesktopBridge = {
+  /** The shell's own version, such as "0.1.3038" (not the web app's). */
+  readonly version?: string;
   /** The computer the shell runs on. Absent in a shell built before #6413. */
   readonly platform?: "darwin" | "win32" | "linux";
   /**

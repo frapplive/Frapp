@@ -57,7 +57,7 @@
     "cmdk": "^1.1.1",
     "dexie": "^4.4.7",
     "fflate": "^0.8.3",
-    "lucide-react": "^1.82.0",
+    "lucide-react": "^1.83.0",
     "maplibre-gl": "6.20.0",
     "next": "^16.4.6",
     "pdf-lib": "^1.17.1",
@@ -76,8 +76,8 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.0",
-    "@electric-sql/pglite-pgvector": "^0.1.0",
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-pgvector": "^0.1.1",
     "@playwright/test": "^1.65.1",
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",

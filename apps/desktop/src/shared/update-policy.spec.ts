@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseQuietRestartMark,
   parseUpdateChannel,
+  QUIET_RESTART_FRESH_MS,
+  readQuietRestart,
+  restartsQuietly,
   setUpdateChannel,
   updateMenuItem,
   updatesSupported,
@@ -48,13 +52,69 @@ describe("updateMenuItem", () => {
   });
 });
 
-describe("updatesSupported", () => {
-  const release = { isPackaged: true, hasUpdateConfig: true };
+describe("a downloaded update installing by itself (#6593)", () => {
+  const ready = { kind: "ready", version: "0.1.3100" } as const;
 
-  it("is the released Mac and Windows apps only", () => {
+  it("restarts only while the window is closed, and never mid-download", () => {
+    expect(restartsQuietly({ state: ready, windowHidden: true, failedVersion: null })).toBe(true);
+    expect(restartsQuietly({ state: ready, windowHidden: false, failedVersion: null })).toBe(false);
+    expect(
+      restartsQuietly({ state: { kind: "downloading", version: "0.1.3100" }, windowHidden: true, failedVersion: null }),
+    ).toBe(false);
+    expect(restartsQuietly({ state: { kind: "idle" }, windowHidden: true, failedVersion: null })).toBe(false);
+  });
+
+  it("does not try again a version whose quiet install failed, but does the next one", () => {
+    expect(restartsQuietly({ state: ready, windowHidden: true, failedVersion: "0.1.3100" })).toBe(false);
+    expect(restartsQuietly({ state: ready, windowHidden: true, failedVersion: "0.1.3099" })).toBe(true);
+  });
+
+  it("comes back hidden, and knows whether the install worked", () => {
+    const mark = { at: 1_000_000, version: "0.1.3100" };
+    expect(readQuietRestart({ mark, now: 1_030_000, runningVersion: "0.1.3100" })).toEqual({
+      hidden: true,
+      failedVersion: null,
+    });
+    // Still the old version: the install failed, and a launch by hand long after shows its window.
+    expect(
+      readQuietRestart({ mark, now: 1_000_000 + QUIET_RESTART_FRESH_MS, runningVersion: "0.1.3038" }),
+    ).toEqual({ hidden: false, failedVersion: "0.1.3100" });
+    expect(readQuietRestart({ mark: null, now: 5, runningVersion: "0.1.3038" })).toEqual({
+      hidden: false,
+      failedVersion: null,
+    });
+    // A clock set back is not a fresh mark.
+    expect(readQuietRestart({ mark, now: 999_000, runningVersion: "0.1.3100" }).hidden).toBe(false);
+  });
+
+  it("reads only a mark it wrote", () => {
+    expect(parseQuietRestartMark('{"at":5,"version":"0.1.2"}')).toEqual({ at: 5, version: "0.1.2" });
+    for (const raw of [null, "", "nope", "null", "{}", '{"at":"5","version":"0.1.2"}', '{"at":5}']) {
+      expect(parseQuietRestartMark(raw)).toBeNull();
+    }
+  });
+});
+
+describe("updatesSupported", () => {
+  const release = { isPackaged: true, hasUpdateConfig: true, isAppImage: false };
+
+  it("is the released Mac and Windows apps, and the Linux app as an AppImage", () => {
     expect(updatesSupported({ ...release, platform: "darwin" })).toBe(true);
     expect(updatesSupported({ ...release, platform: "win32" })).toBe(true);
+    // The unpacked folder, or any other Linux package, has no one file to replace.
     expect(updatesSupported({ ...release, platform: "linux" })).toBe(false);
+    expect(
+      updatesSupported({ ...release, platform: "linux", isAppImage: true }),
+    ).toBe(true);
+    expect(
+      updatesSupported({
+        ...release,
+        platform: "linux",
+        isAppImage: true,
+        hasUpdateConfig: false,
+      }),
+    ).toBe(false);
+    expect(updatesSupported({ ...release, platform: "freebsd" })).toBe(false);
     expect(
       updatesSupported({ ...release, isPackaged: false, platform: "darwin" }),
     ).toBe(false);

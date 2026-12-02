@@ -33,10 +33,14 @@ type FaceProps = {
  * says which it is before it is read: a circle is a person, a rounded
  * square is a file, a folder, a channel, a chapter.
  *
- * A person with no photo shows their initials on their own tint, the same
- * two letters on both apps (`faceInitials`). A thing with no picture shows
- * its symbol on a neutral tile. With no name, no photo and no symbol it
- * draws the bare shape: the loading look, never a made-up identity (P2.4).
+ * A person with no photo shows their initials on their own tint: the first
+ * letter of each of the first two words of their name, the same letters on
+ * both apps (`faceInitials`). A thing with no picture shows its symbol on a
+ * neutral tile. With no name, no photo and no symbol it draws the bare
+ * shape: the loading look, never a made-up identity (P2.4).
+ *
+ * A chapter's mark is not a face's initials: it has its own precedence
+ * (logo, short name, letters), read through `resolveChapterMark`.
  */
 export function Face({
   name,

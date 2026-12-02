@@ -1,5 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import {
+  ADD_CHANNEL_DESCRIPTION_LABEL,
+  EDIT_CHANNEL_LABEL,
   channelMarkFor,
   channelStartCopy,
   type ChannelStartType,
@@ -8,6 +10,7 @@ import { SignetTokens } from "@repo/theme/signet";
 import { isDirectChannel } from "@repo/validation";
 import type { MemberAvatarTint } from "@repo/hooks";
 import { MemberAvatar } from "@/components/member-avatar";
+import { StateActionButton } from "@/components/state-block";
 import { AuditGlyph, LockGlyph } from "@/components/chat/card-glyphs";
 import {
   type ChapterBranding,
@@ -43,7 +46,11 @@ function startType(type: string): ChannelStartType {
  * shield for `#chapter-audit`, as web's start draws them. A direct message takes the same mark its channel-list row draws (the other
  * member's photo, else their initials: `channel-row.tsx`), so one
  * conversation has one mark.
- * Mobile has no Chat admin, so there is no Edit channel here.
+ *
+ * `onEdit` is given to a viewer with `channels:manage`, as web's `canEdit`
+ * is: a chapter channel then offers its settings (#6031), labelled for what
+ * is missing, so one without a description says Add a description and opens
+ * on that field. A direct message has no settings, so it never gets one.
  */
 export function ChannelStart({
   type,
@@ -52,6 +59,7 @@ export function ChannelStart({
   description,
   photoUrl = null,
   photoTint = null,
+  onEdit,
 }: {
   /** The channel's `type` as the row carries it. */
   type: string;
@@ -64,6 +72,11 @@ export function ChannelStart({
   photoUrl?: string | null;
   /** A 1:1 DM's other member's initials paint (#3860). */
   photoTint?: MemberAvatarTint | null;
+  /**
+   * Opens the channel's settings, `focusDescription` when the channel has no
+   * description yet. Only for a viewer who can manage channels.
+   */
+  onEdit?: (options: { focusDescription: boolean }) => void;
 }) {
   const { tokens } = useFrappTheme();
   const brand = useChapterBranding();
@@ -103,6 +116,16 @@ export function ChannelStart({
       <Text style={styles.startLine}>{copy.startLine}</Text>
       {copy.description ? (
         <Text style={styles.description}>{copy.description}</Text>
+      ) : null}
+      {onEdit && !isDirect ? (
+        <StateActionButton
+          label={
+            copy.description
+              ? EDIT_CHANNEL_LABEL
+              : ADD_CHANNEL_DESCRIPTION_LABEL
+          }
+          onPress={() => onEdit({ focusDescription: !copy.description })}
+        />
       ) : null}
     </View>
   );

@@ -27,6 +27,11 @@ import {
   type InviteSignInMethod,
 } from '@repo/validation';
 import type {
+  InvitedList,
+  InvitedRow,
+  InvitedStatus,
+} from '../../application/services/invited-list';
+import type {
   BulkEmailInviteResult,
   InviteListItem,
   InviteStatus,
@@ -347,6 +352,97 @@ export class InviteListItemDto implements InviteListItem {
       'True for the chapter link (#3353): anyone with it joins until it expires or an officer turns it off, so it never reads joined.',
   })
   reusable: boolean;
+}
+
+/** One row of `GET /v1/invites/invited` (#6449). */
+export class InvitedRowDto implements InvitedRow {
+  @ApiProperty({ description: 'The invite’s id: what revoke names.' })
+  id: string;
+
+  @ApiProperty({
+    description:
+      'The token. Clients build the join link from it; they never show it.',
+  })
+  token: string;
+
+  @ApiProperty({ description: 'The role name joining grants' })
+  role: string;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The address it was emailed to, or null for a link',
+  })
+  email: string | null;
+
+  @ApiProperty({
+    description: 'True for a chapter link, which many people join with.',
+  })
+  reusable: boolean;
+
+  @ApiProperty({
+    enum: ['pending', 'joined', 'expired'],
+    description:
+      'pending: still joinable (every `waiting` row). joined: this row is about someone who joined with it. expired: it ran out unused.',
+  })
+  status: InvitedStatus;
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
+
+  @ApiProperty({ format: 'date-time' })
+  expires_at: string;
+
+  @ApiProperty({ format: 'uuid', description: 'Who sent or made it.' })
+  invited_by_id: string;
+
+  @ApiProperty({
+    description: 'Their name; empty when they can’t be resolved.',
+  })
+  invited_by_name: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Who joined, on a `joined` row. Null on the others, and on a join that can’t be tied to a current member.',
+  })
+  joined_user_id: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  joined_name: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When they joined; null unless `joined`.',
+  })
+  joined_at: string | null;
+
+  @ApiProperty({
+    description:
+      'How many current members joined with this invite: 0 or 1 for an emailed invite, any number for a chapter link.',
+  })
+  use_count: number;
+}
+
+/** `GET /v1/invites/invited` (#6449): Directory's Invited list. */
+export class InvitedListDto implements InvitedList {
+  @ApiProperty({
+    type: () => [InvitedRowDto],
+    description:
+      'Still joinable, newest first: emailed invites and live chapter links. Its length is the Invited count.',
+  })
+  waiting: InvitedRowDto[];
+
+  @ApiProperty({
+    type: () => [InvitedRowDto],
+    description:
+      'Joined, or ran out, in the last 14 days, the most recent first. One row per person who joined, so a chapter link two people used is two rows. Revoked invites are not listed.',
+  })
+  recent: InvitedRowDto[];
 }
 
 /** `GET /v1/invites/chapter-link` (#3353; a link per role since #5633). */

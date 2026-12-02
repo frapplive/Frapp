@@ -58,7 +58,7 @@ export function NotificationsBell({
           Fixed gold, and deliberately NOT `bg-primary`.
 
           `--primary` is the per-tenant accent slot, so painting the badge
-          with it is the house-tenant mistake (`web-dashboard/tokens.md` § L-01):
+          with it is the house-tenant mistake:
           on a chapter seeded a red accent this badge becomes visually
           identical to the fixed `#E5484D` mention/DM badge, and a member
           can no longer tell "3 notifications" from "3 people addressed me".

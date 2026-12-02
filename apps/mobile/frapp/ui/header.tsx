@@ -35,14 +35,14 @@ type HeaderProps = {
   views?: ReactNode;
   /**
    * The trailing controls, always in this order, the same as web's page
-   * header: search, filter, More, then the one action.
+   * header: search, filter, the one action, then More.
    */
   search?: ReactNode;
   filter?: ReactNode;
-  /** The page's menu: the same entries a long press on the thing opens. */
-  more?: readonly MenuEntry[];
   /** The one worded action: a small main button ("Save", "Done"). */
   action?: ReactNode;
+  /** The page's menu: the same entries a long press on the thing opens. */
+  more?: readonly MenuEntry[];
 };
 
 /**
@@ -64,8 +64,8 @@ export function Header({
   views,
   search,
   filter,
-  more,
   action,
+  more,
 }: HeaderProps) {
   const router = useRouter();
   const name = title ?? thing;
@@ -108,6 +108,7 @@ export function Header({
           <View style={styles.actions}>
             {search}
             {filter}
+            {action}
             {more ? (
               <MoreMenu
                 surface="glass"
@@ -115,7 +116,6 @@ export function Header({
                 entries={more}
               />
             ) : null}
-            {action}
           </View>
         ) : null}
       </View>

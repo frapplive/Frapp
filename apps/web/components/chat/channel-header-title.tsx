@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { cn } from "@/lib/utils";
+import { FOCUS_RING } from "@/components/ui/focus";
 import { ChannelMark, type ChannelStartChannel } from "./channel-start";
 
 /**
@@ -22,6 +25,7 @@ export function ChannelHeaderTitle({
   name,
   description,
   placeholder = "Pick a channel",
+  settingsHref = null,
 }: {
   channel: Pick<ChannelStartChannel, "name" | "type"> | null;
   /** The title a member recognises: a DM's resolved name, not its stored id. */
@@ -29,6 +33,12 @@ export function ChannelHeaderTitle({
   description: string | null;
   /** The title with nothing open: Direct messages asks for a conversation (#3774). */
   placeholder?: string;
+  /**
+   * The channel's settings page, for a viewer with `channels:manage` on a
+   * chapter channel: the name then links there (#6031), as Slack and Discord
+   * open a channel's details from its name, and as the phone's header does.
+   */
+  settingsHref?: string | null;
 }) {
   return (
     <div
@@ -59,7 +69,20 @@ export function ChannelHeaderTitle({
               channel={channel}
               className="h-4 w-4 shrink-0 text-muted-foreground"
             />
-            <span className="truncate">{name}</span>
+            {settingsHref ? (
+              <Link
+                href={settingsHref}
+                title="Channel settings"
+                className={cn(
+                  "truncate rounded-sm hover:underline",
+                  FOCUS_RING,
+                )}
+              >
+                {name}
+              </Link>
+            ) : (
+              <span className="truncate">{name}</span>
+            )}
           </>
         ) : (
           placeholder

@@ -126,14 +126,17 @@ export class ChatNotificationPreferenceService {
         channel_id: channel.id,
         level,
         from_chapter_level: source === 'chapter',
+        set_on_channel: source === 'channel',
       };
     });
   }
 
   /**
-   * The caller's chapter-wide chat level (#3840, #6372). No row is `all`,
-   * "Each channel's default": each channel at its own default, which is what a
-   * member who never chose has. A stored `all` is `every`, "Every message".
+   * The caller's chapter-wide chat level (#3840, #6372). Since 2026-12-02
+   * (Paul's pick on 11-30) no row is `every`, "Every message", which every
+   * member starts on; a stored `all` is `every` too, an explicit choice of it.
+   * A stored `default` is `all`, "Each channel's default" (the wire name
+   * predates the change and is kept for phone builds already shipped).
    */
   async getChapterChatLevel(
     chapterId: string,
@@ -147,8 +150,8 @@ export class ChatNotificationPreferenceService {
     // A stored `off` (the CHECK allows it, for a later "Off") is writable by
     // nothing here, and must not read back as a choice while the worker
     // silences every channel, so it fails loudly instead.
-    if (stored === undefined) return { level: 'all' };
-    if (stored === 'all') return { level: 'every' };
+    if (stored === undefined || stored === 'all') return { level: 'every' };
+    if (stored === 'default') return { level: 'all' };
     if (stored === 'mentions') return { level: 'mentions' };
     throw new Error(
       `chat-prefs: chapter row for user ${userId} holds '${stored}', ` +
@@ -157,25 +160,25 @@ export class ChatNotificationPreferenceService {
   }
 
   /**
-   * Set it. `all` ("Each channel's default") deletes the row rather than
-   * storing one, so it is exactly the never-chosen state; `every` stores
-   * `level='all'` and `mentions` stores `mentions`. Keyed on the
-   * authenticated `userId`, like every setter here.
+   * Set it: `every` stores `level='all'`, `all` ("Each channel's default")
+   * stores `level='default'`, and `mentions` stores `mentions`. Every choice
+   * is stored rather than deleted, so a member who chose keeps their choice if
+   * the never-chosen default moves again. Keyed on the authenticated
+   * `userId`, like every setter here.
+   *
+   * A phone build from before 2026-12-02 offers "All messages", described as
+   * each channel at its default, and sends `all`: it keeps meaning that.
    */
   async setChapterChatLevel(
     chapterId: string,
     userId: string,
     level: ChatChapterLevel,
   ): Promise<{ level: ChatChapterLevel }> {
-    if (level === 'all') {
-      await this.chatNotificationPrefs.deleteChapterLevel(userId, chapterId);
-    } else {
-      await this.chatNotificationPrefs.upsertChapterLevel(
-        userId,
-        chapterId,
-        level === 'every' ? 'all' : level,
-      );
-    }
+    await this.chatNotificationPrefs.upsertChapterLevel(
+      userId,
+      chapterId,
+      CHAPTER_LEVEL_STORED[level],
+    );
     return { level };
   }
 
@@ -215,7 +218,10 @@ export class ChatNotificationPreferenceService {
 
     const stored = new Map<string, ChatNotificationLevel>();
     for (const row of rows) {
-      if (row.scope_kind !== null) stored.set(row.scope_kind, row.level);
+      // `default` is a chapter-row value only; a kind row never holds it.
+      if (row.scope_kind !== null && row.level !== 'default') {
+        stored.set(row.scope_kind, row.level);
+      }
     }
 
     return SETTABLE_NOTIFICATION_KINDS.map((kind) => ({
@@ -333,4 +339,35 @@ export class ChatNotificationPreferenceService {
     );
     return { channel_id: channelId, level: row.level };
   }
+
+  /**
+   * "Follow my setting": drop the caller's own level for one channel, so it
+   * follows their chapter-wide level again (2026-12-02). Without this, a
+   * channel set once could never go back to following Settings. Access is
+   * checked first, as for the setter; clearing a level that is not set
+   * succeeds.
+   */
+  async clearChannelNotificationLevel(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+  ) {
+    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    await this.chatNotificationPrefs.deleteChannelLevel(
+      userId,
+      chapterId,
+      channelId,
+    );
+    return { channel_id: channelId };
+  }
 }
+
+/** What each wire chapter level stores in `chat_notification_preferences.level`. */
+const CHAPTER_LEVEL_STORED: Record<
+  ChatChapterLevel,
+  'all' | 'default' | 'mentions'
+> = {
+  every: 'all',
+  all: 'default',
+  mentions: 'mentions',
+};

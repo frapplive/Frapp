@@ -178,6 +178,12 @@ export type MobileSentryReleaseExtras = {
    * every event under {@link TEST_LAB_SENTRY_ENVIRONMENT}.
    */
   testLab?: boolean;
+  /**
+   * What the device reports behind `testLab` (`testLabProbeTags`, #3749), as
+   * tags on every event. A diagnostic until the robot check uses a proven
+   * signal.
+   */
+  probeTags?: Record<string, string>;
 };
 
 /**
@@ -244,8 +250,15 @@ export function buildMobileSentryOptions(
       : { sampleRate: SENTRY_ERROR_SAMPLE_RATE }),
     ...(extras.release ? { release: extras.release } : {}),
     ...(extras.dist ? { dist: extras.dist } : {}),
-    ...(extras.gitSha
-      ? { initialScope: { tags: { git_sha: extras.gitSha } } }
+    ...(extras.gitSha || extras.probeTags
+      ? {
+          initialScope: {
+            tags: {
+              ...extras.probeTags,
+              ...(extras.gitSha ? { git_sha: extras.gitSha } : {}),
+            },
+          },
+        }
       : {}),
     beforeSend: (event: ErrorEvent) =>
       scrubError(extras.testLab ? withTestLabFingerprint(event) : event),

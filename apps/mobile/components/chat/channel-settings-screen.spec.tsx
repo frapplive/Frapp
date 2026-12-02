@@ -22,6 +22,14 @@ const h = vi.hoisted(() => ({
   categories: [] as unknown[],
   update: vi.fn<(input: unknown) => Promise<object>>(async () => ({})),
   sheets: {} as Record<string, Record<string, unknown>>,
+  album: {
+    shown: true,
+    following: false,
+    open: true,
+    album: null as { id: string; title: string } | null,
+    busy: false,
+  },
+  setAlbum: vi.fn<(next: boolean) => Promise<unknown>>(async () => null),
 }));
 
 vi.mock("react-native", async () => {
@@ -55,6 +63,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useMemberDisplayNames: () => ({ nameFor: () => null }),
     useUpdateChannel: () => ({ mutateAsync: h.update, isPending: false }),
     useDeleteChannel: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useChannelAlbumRow: () => ({ ...h.album, set: h.setAlbum }),
   };
 });
 
@@ -165,6 +174,15 @@ beforeEach(() => {
   h.categories = [CATEGORY];
   h.sheets = {};
   h.update.mockClear();
+  h.album = {
+    shown: true,
+    following: false,
+    open: true,
+    album: null,
+    busy: false,
+  };
+  h.setAlbum.mockReset();
+  h.setAlbum.mockResolvedValue(null);
   vi.mocked(useLocalSearchParams).mockReturnValue({ channelId: "c1" });
 });
 
@@ -175,6 +193,25 @@ afterEach(() => {
 });
 
 describe("Channel settings on the phone (#6031)", () => {
+  // The description field, the screen's only multiline input.
+  const descriptionInput = (tree: ReturnType<typeof render>) =>
+    tree.root.find(
+      (node) =>
+        node.props.accessibilityLabelledBy === "channel-description-label" &&
+        typeof node.props.onChangeText === "function",
+    );
+
+  it("opens on the description field from Add a description, and only then", () => {
+    let tree = render();
+    expect(descriptionInput(tree).props.autoFocus).toBe(false);
+    vi.mocked(useLocalSearchParams).mockReturnValue({
+      channelId: "c1",
+      focus: "description",
+    });
+    tree = render();
+    expect(descriptionInput(tree).props.autoFocus).toBe(true);
+  });
+
   it("draws the name and description, then Access, Defaults, Moderation and Delete channel", () => {
     const tree = render();
     const text = screenText(tree);
@@ -220,6 +257,42 @@ describe("Channel settings on the phone (#6031)", () => {
       id: "c1",
       body: { activity_excluded: true },
     });
+  });
+
+  it("keeps a photo album: the switch saves on its own and names the album while on (#6438)", async () => {
+    const tree = render();
+    expect(screenText(tree)).toContain(copy.photos);
+    await act(async () =>
+      switchFor(tree, copy.keepPhotoAlbum).props.onValueChange(true),
+    );
+    expect(h.setAlbum).toHaveBeenCalledWith(true);
+    expect(h.update).not.toHaveBeenCalled();
+
+    h.album = {
+      ...h.album,
+      following: true,
+      album: { id: "al-1", title: "philanthropy" },
+    };
+    const on = render();
+    expect(screenText(on)).toContain(
+      "Photos posted here go to “philanthropy”.",
+    );
+  });
+
+  it("says why a photo album couldn't change", async () => {
+    h.setAlbum.mockResolvedValue(new Error("boom"));
+    const tree = render();
+    await act(async () =>
+      switchFor(tree, copy.keepPhotoAlbum).props.onValueChange(true),
+    );
+    expect(screenText(tree)).toContain(copy.photoAlbumFailed);
+  });
+
+  it("offers no photo album for a channel that can't keep one", () => {
+    h.album = { ...h.album, shown: false, open: false };
+    const text = screenText(render());
+    expect(text).not.toContain(copy.keepPhotoAlbum);
+    expect(text).not.toContain(copy.photos);
   });
 
   it("saves a category or a default level when picked", async () => {

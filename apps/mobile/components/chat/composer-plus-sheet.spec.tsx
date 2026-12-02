@@ -43,7 +43,7 @@ const dismiss = vi.fn();
 
 function render(
   context: PlusMenuContext,
-  props: { photoDisabledReason?: string | null } = {},
+  props: { photoDisabledReason?: string | null; onTitle?: () => void } = {},
 ) {
   const onPhoto = vi.fn();
   const onOpenForm = vi.fn();
@@ -57,6 +57,7 @@ function render(
           model={plusMenuModel(context)}
           photoDisabledReason={props.photoDisabledReason ?? null}
           onPhoto={onPhoto}
+          onTitle={props.onTitle}
           onOpenForm={onOpenForm}
         />
       </FrappThemeProvider>,
@@ -135,6 +136,20 @@ describe("ComposerPlusSheet (#3865)", () => {
     // A later close (a swipe) runs nothing again.
     finishClosing(tree);
     expect(onOpenForm).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers Title, which makes the line a title once the sheet has closed (#6415)", () => {
+    const onTitle = vi.fn();
+    const { tree } = render(ctx(), { onTitle });
+    act(() => row(tree, "Title").props.onPress());
+    expect(onTitle).not.toHaveBeenCalled();
+    finishClosing(tree);
+    expect(onTitle).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves Title out where there is no text to title", () => {
+    const { tree } = render(ctx());
+    expect(() => row(tree, "Title")).toThrow();
   });
 
   it("opens the photo library the same way", () => {

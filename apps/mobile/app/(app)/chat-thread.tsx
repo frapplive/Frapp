@@ -1,4 +1,6 @@
 import { firstParam } from "@/lib/route-params";
+import { isSettingsChannel } from "@repo/hooks/channel-access";
+import { channelSettingsRoute } from "@/lib/chat/channel-settings-route";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import {
   useCallback,
@@ -40,6 +42,10 @@ import {
   type ThreadRow,
 } from "@repo/chat-core/blocks";
 import { forwardTargetOf } from "@repo/chat-core/forward";
+import {
+  drawnInConversation,
+  loadedReachesCursor,
+} from "@repo/chat-core/deleted";
 import {
   channelAllowsReplies,
   channelAllowsThreads,
@@ -149,7 +155,7 @@ import {
   NotificationLevelControl,
   NotificationLevelMenu,
   selectChannelNotificationLevel,
-  selectFromChapterLevel,
+  selectLevelSource,
   useNotificationLevelMenu,
 } from "@/components/chat/notification-level-control";
 import { ThreadHistoryEdge } from "@/components/chat/thread-history-edge";
@@ -177,8 +183,13 @@ import { IconButton } from "@/components/icon-button";
 import {
   CHAT_PHOTO_LIMIT,
   pickChatPhotos,
+  recoverChatPhotos,
+  takeChatPhotoFor,
   uploadChatPhoto,
+  type ChatPhotoPickResult,
+  type ChatPhotoTakeResult,
 } from "@/lib/chat/attachment-upload";
+import { offerCameraSettings } from "@/lib/camera-settings";
 import {
   confirmUnblockMember,
   useBlockActions,
@@ -211,6 +222,8 @@ import {
   threadTitleFor,
 } from "@/lib/chat/channel-list";
 import { ChannelStart } from "@/components/chat/channel-start";
+import { useChannelHeaderMenu } from "@/components/chat/channel-actions-menu";
+import { CHANNEL_OPTIONS_HINT } from "@/lib/chat/thread-header";
 import {
   ChannelMemberSheet,
   ChannelMembersButton,
@@ -497,6 +510,33 @@ function ChannelThreadScreen() {
     ],
   );
   const headerTitle = threadTitleFor(openChannel, channelQuery.isFetching);
+  // Delete on someone else's message (#2775), and the doors to the channel's
+  // settings below. The server resolves the permission in the message's own
+  // chapter; this only decides whether the row is likely to succeed, as
+  // web's `canManageChannel` does.
+  const permissionList = usePermissionList();
+  const canManageChannel = can("channels:manage", permissionList);
+  // The channel's settings (#6031), for a viewer who can manage channels and
+  // a chapter channel (a DM has none): the header's channel name opens them,
+  // as Slack, Discord and WhatsApp open a conversation's details from its
+  // name, and so does the channel start's Edit channel, as on web.
+  const settingsChannelId =
+    canManageChannel && openChannel && isSettingsChannel(openChannel.channel)
+      ? openChannel.channel.id
+      : null;
+  const openChannelSettings = useCallback(
+    (options: { focusDescription?: boolean } = {}) => {
+      if (!settingsChannelId) return;
+      Keyboard.dismiss();
+      router.push(
+        channelSettingsRoute(
+          settingsChannelId,
+          options.focusDescription ? { focus: "description" } : {},
+        ),
+      );
+    },
+    [router, settingsChannelId],
+  );
   const channelStart = useMemo(
     () =>
       openChannel ? (
@@ -513,9 +553,17 @@ function ChannelThreadScreen() {
             const memberId = otherMemberId(openChannel.channel, viewerId);
             return memberId ? avatarTintFor(memberId) : null;
           })()}
+          onEdit={settingsChannelId ? openChannelSettings : undefined}
         />
       ) : undefined,
-    [openChannel, viewerId, memberAvatarFor, avatarTintFor],
+    [
+      openChannel,
+      viewerId,
+      memberAvatarFor,
+      avatarTintFor,
+      settingsChannelId,
+      openChannelSettings,
+    ],
   );
   const headerDescription =
     openChannel && !isDirectChannel(openChannel.channel)
@@ -528,11 +576,6 @@ function ChannelThreadScreen() {
       ? `Message ${headerTitle}`
       : "Message";
 
-  // Delete on someone else's message (#2775). The server resolves the
-  // permission in the message's own chapter; this only decides whether the
-  // row is likely to succeed, as web's `canManageChannel` does.
-  const permissionList = usePermissionList();
-  const canManageChannel = can("channels:manage", permissionList);
   // Chat timeouts (#6006): the composer's hint while the viewer is timed out
   // here, and Time out on a sender's long-press.
   const timeoutHere = useChatTimeoutHere(openChannel?.channel ?? null);
@@ -683,12 +726,13 @@ function ChannelThreadScreen() {
   );
 
   /**
-   * Pick photos and stage them. The tray shows each one the moment the picker
-   * closes; its upload runs in the background (`addPhotos` in
-   * `use-chat-channel.ts`), so nothing here waits on the network.
+   * Pick photos, or take one with the camera (#6464), and stage them. The
+   * tray shows each one the moment the picker or camera closes; its upload
+   * runs in the background (`addPhotos` in `use-chat-channel.ts`), so nothing
+   * here waits on the network.
    *
-   * `isPicking` covers the system photo sheet only, so the attach control
-   * cannot open a second picker on top of the first. A refused pick (photo
+   * `isPicking` covers the system photo sheet and the camera, so the attach
+   * control cannot open a second one on top of the first. A refused pick (photo
    * access) lands in `attachError`, which feeds the composer hint: there is no
    * toast on this platform, so a swallowed error would be invisible.
    */
@@ -727,39 +771,72 @@ function ChannelThreadScreen() {
   }
 
   const photoRoom = CHAT_PHOTO_LIMIT - photos.length;
-  const handleAttach = useCallback(() => {
-    if (pickingRef.current || !channelId || photoRoom < 1) return;
-    pickingRef.current = true;
-    const forChannelId = channelId;
-    setAttachError(null);
-    setIsPicking(true);
-    void (async () => {
-      try {
-        const result = await pickChatPhotos(photoRoom);
-        if (attachChannelRef.current !== forChannelId) return;
-        if (result.status === "picked") {
-          addPhotos(
-            result.photos.map((photo) => ({
-              previewUri: photo.previewUri,
-              width: photo.width,
-              height: photo.height,
-              upload: () =>
-                uploadChatPhoto(
-                  forChannelId,
-                  photo,
-                  requestUploadUrl.mutateAsync,
-                ),
-            })),
-          );
-        } else if (result.status === "refused") {
-          setAttachError(result.reason);
+  const stagePhotos = useCallback(
+    (pick: () => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>) => {
+      if (pickingRef.current || !channelId || photoRoom < 1) return;
+      pickingRef.current = true;
+      const forChannelId = channelId;
+      setAttachError(null);
+      setIsPicking(true);
+      void (async () => {
+        try {
+          const result = await pick();
+          if (attachChannelRef.current !== forChannelId) return;
+          if (result.status === "picked") {
+            addPhotos(
+              result.photos.map((photo) => ({
+                previewUri: photo.previewUri,
+                width: photo.width,
+                height: photo.height,
+                upload: () =>
+                  uploadChatPhoto(
+                    forChannelId,
+                    photo,
+                    requestUploadUrl.mutateAsync,
+                  ),
+              })),
+            );
+          } else if (result.status === "refused") {
+            setAttachError(result.reason);
+          } else if (result.status === "blocked") {
+            offerCameraSettings(result.reason);
+          }
+        } finally {
+          pickingRef.current = false;
+          if (attachChannelRef.current === forChannelId) setIsPicking(false);
         }
-      } finally {
-        pickingRef.current = false;
-        if (attachChannelRef.current === forChannelId) setIsPicking(false);
-      }
-    })();
-  }, [addPhotos, channelId, photoRoom, requestUploadUrl.mutateAsync]);
+      })();
+    },
+    [addPhotos, channelId, photoRoom, requestUploadUrl.mutateAsync],
+  );
+  const handleAttach = useCallback(
+    () => stagePhotos(() => pickChatPhotos(photoRoom)),
+    [stagePhotos, photoRoom],
+  );
+  const handleCamera = useCallback(() => {
+    if (!channelId) return;
+    stagePhotos(() => takeChatPhotoFor(channelId));
+  }, [stagePhotos, channelId]);
+  // A shot Android stranded by closing Frapp behind chat's camera comes back
+  // to the tray of the channel it was taken for, unsent, once that channel
+  // can take a photo again (`recoverChatPhotos` takes only its own channel's
+  // shot, never another picker's). The ref keeps this effect on the channel
+  // and its post gate, so a tray change can't cancel it mid-ask.
+  const stagePhotosRef = useRef(stagePhotos);
+  useEffect(() => {
+    stagePhotosRef.current = stagePhotos;
+  }, [stagePhotos]);
+  const canTakePhotoHere = canPostNow && !postCapability.isAuditLog;
+  useEffect(() => {
+    if (!channelId || !canTakePhotoHere) return;
+    void recoverChatPhotos(channelId).then((recovered) => {
+      if (!recovered) return;
+      stagePhotosRef.current(async () => ({
+        status: "picked",
+        photos: recovered,
+      }));
+    });
+  }, [channelId, canTakePhotoHere]);
 
   // Whether a draft is a question for Frapp (#4713), set further down once
   // the roster it is read against is known; `false` for a member without Ask.
@@ -882,8 +959,20 @@ function ChannelThreadScreen() {
     },
   );
   const { next: nextImportant, markSeen: markImportantSeen } = important;
+  // Loaded messages the conversation leaves out as deleted: a jump to one
+  // (a Saved row, a push, a catch-up point) says so instead of paging.
+  const deletedIds = useMemo(
+    () =>
+      new Set(
+        messages
+          .filter((message) => !drawnInConversation(message))
+          .map((message) => message.id),
+      ),
+    [messages],
+  );
   const { jumpToImportant } = useJumpToImportant({
     rows: inverted,
+    deletedIds,
     resetKey: channelId,
     hasOlder,
     isLoadingOlder,
@@ -1027,6 +1116,18 @@ function ChannelThreadScreen() {
       return () => listSheetRef.current?.dismiss();
     }, [channelId]),
   );
+  // The channel's own menu (#6535): a tap on its name, or Display below.
+  const channelMenuOpen = openIsChannel;
+  // Shared with the header's level control, so a failure is said once.
+  const setNotificationLevel = useSetChannelNotificationLevel();
+  const channelMenu = useChannelHeaderMenu({
+    channel: openIsChannel ? openChannel.channel : null,
+    name: headerTitle,
+    viewerId,
+    onSetLevel: (id, level) =>
+      setNotificationLevel.mutate({ channelId: id, level }),
+  });
+  const openChannelMenu = channelMenu.open;
   const headerMenuActions = useMemo(
     () => [
       ...(canCatchUpHere
@@ -1039,8 +1140,24 @@ function ChannelThreadScreen() {
       ...(channelId
         ? [{ label: LINKS_TITLE, onPress: () => openList("links") }]
         : []),
+      // Where web keeps it, in the channel's ⋯ (#6535).
+      ...(channelMenuOpen
+        ? [
+            {
+              label: "Display",
+              onPress: () => openChannelMenu(undefined, "display"),
+            },
+          ]
+        : []),
     ],
-    [canCatchUpHere, startChannelCatchUp, openList, channelId],
+    [
+      canCatchUpHere,
+      startChannelCatchUp,
+      openList,
+      channelId,
+      channelMenuOpen,
+      openChannelMenu,
+    ],
   );
   // FlatList refuses a new `onViewableItemsChanged` after mount, so the pair
   // is made once and reads the latest report through a ref when it fires.
@@ -1133,6 +1250,14 @@ function ChannelThreadScreen() {
   const handleLoadOlder = useCallback(() => {
     void loadOlder();
   }, [loadOlder]);
+  // A loaded window whose every message was deleted draws no rows, so no list
+  // is there to reach its end and ask for older ones: ask here instead, page
+  // by page, until a message to draw arrives or the history runs out.
+  const onlyDeletedLoaded =
+    thread.rows.length === 0 && thread.heldCount === 0 && messages.length > 0;
+  useEffect(() => {
+    if (onlyDeletedLoaded) handleEndReached();
+  }, [onlyDeletedLoaded, handleEndReached]);
 
   // The "New messages" divider and the pill pointing to it (#6052), from what
   // the counts said as the channel opened (`arrival`), on the thread's rows
@@ -1167,7 +1292,10 @@ function ChannelThreadScreen() {
     channelKey: channelId,
     mark: newMessages,
     rows: newMessagesRows,
-    hasOlder,
+    // Whether the loaded window reaches the read cursor is read off every
+    // loaded message: a deleted one is not drawn, so it isn't in the rows, but
+    // it still proves the window reaches back that far.
+    hasOlder: hasOlder && !loadedReachesCursor(messages, newMessages),
     isLoadingOlder,
     olderError,
     scrollToRow: scrollRowToTop,
@@ -1909,6 +2037,7 @@ function ChannelThreadScreen() {
     replying: staging.context?.kind === "reply",
     offline: appOffline,
     onPhoto: handleAttach,
+    draft: staging,
   });
 
   // The channel and reply on screen when a schedule settles, which may not
@@ -1964,7 +2093,6 @@ function ChannelThreadScreen() {
   });
 
   const notificationPrefsQuery = useChannelNotificationPreferences();
-  const setNotificationLevel = useSetChannelNotificationLevel();
   const notificationLevel = useMemo(
     () =>
       selectChannelNotificationLevel(notificationPrefsQuery.data, channelId),
@@ -1984,10 +2112,7 @@ function ChannelThreadScreen() {
   // overlay's `right`.
   const muteMenu = useNotificationLevelMenu({
     level: notificationLevel,
-    fromChapterLevel: selectFromChapterLevel(
-      notificationPrefsQuery.data,
-      channelId,
-    ),
+    levelSource: selectLevelSource(notificationPrefsQuery.data, channelId),
     disabled: !channelId,
     writeBlockedReason,
     hasActions: true,
@@ -2040,6 +2165,7 @@ function ChannelThreadScreen() {
   const { state: formFill, message: filledRow } = useFormFillHost(
     thread.rows,
     channelId,
+    deletedIds,
   );
   const overlayOpen = imageViewerOpen || formFill.messageId !== null;
 
@@ -2119,7 +2245,37 @@ function ChannelThreadScreen() {
               The description sits under the name on a phone: web's one-line
               "# name • description" has no room at this width.
             */}
-            <View style={styles.headerText}>
+            {/*
+              In a chapter channel the name opens the channel's menu (#6535,
+              Winston, 2026-12-01): the Chats list's long-press actions,
+              Display included, and for a manager Edit channel, the door to
+              its settings (#6555 opened them from here directly), as Slack,
+              Discord and WhatsApp open a conversation's details from its
+              name. A DM's name opens nothing.
+            */}
+            <Pressable
+              style={({ pressed }) => [
+                styles.headerText,
+                pressed ? styles.pressed : null,
+              ]}
+              disabled={!channelMenuOpen}
+              // One element only when it opens something, and still the
+              // screen's heading then, so heading navigation finds it and the
+              // description is read with the name; the hint says what a
+              // double tap does.
+              accessible={channelMenuOpen}
+              accessibilityRole={channelMenuOpen ? "header" : undefined}
+              accessibilityLabel={
+                channelMenuOpen
+                  ? [headerTitle, headerDescription].filter(Boolean).join(", ")
+                  : undefined
+              }
+              accessibilityHint={
+                channelMenuOpen ? CHANNEL_OPTIONS_HINT : undefined
+              }
+              onPress={openChannelMenu}
+              testID="chat-thread-header-title"
+            >
               <Text
                 accessibilityRole="header"
                 numberOfLines={1}
@@ -2132,7 +2288,7 @@ function ChannelThreadScreen() {
                   {headerDescription}
                 </Text>
               ) : null}
-            </View>
+            </Pressable>
             {channelId && showMemberList ? (
               <ChannelMembersButton
                 // The keyboard first, as every sheet door here does (#4142):
@@ -2293,7 +2449,19 @@ function ChannelThreadScreen() {
               contentContainerStyle={styles.channelStartSlot}
               keyboardShouldPersistTaps="handled"
             >
-              {channelStart ??
+              {onlyDeletedLoaded && hasOlder ? (
+                // Every loaded message was deleted and older history
+                // remains: not the channel's start. The effect beside
+                // `handleLoadOlder` is reading the next page; the edge says
+                // so, or offers Retry when that read failed.
+                <ThreadHistoryEdge
+                  hasOlder
+                  isLoadingOlder={isLoadingOlder}
+                  olderError={olderError}
+                  onLoadOlder={handleLoadOlder}
+                />
+              ) : (
+                (channelStart ??
                 (channelQuery.isFetching ? null : (
                   <ThreadHistoryEdge
                     hasOlder={false}
@@ -2301,7 +2469,8 @@ function ChannelThreadScreen() {
                     olderError={false}
                     onLoadOlder={handleLoadOlder}
                   />
-                ))}
+                )))
+              )}
               {/* Asked of Frapp in a channel with no messages yet (#4713). */}
               <AskTurnsUnder
                 placement={askPlacement}
@@ -2535,6 +2704,14 @@ function ChannelThreadScreen() {
               onRemovePhoto={removePhoto}
               onRetryPhoto={retryPhoto}
               isPicking={isPicking}
+              // The camera, in the field beside the mic (#6464; Paul's pick
+              // of 2026-12-01): its shot joins the tray like Photo's picks.
+              // Greyed where Photo's row is: offline (an upload has no
+              // outbox; the connection pill says so) or a full tray.
+              onCamera={
+                staging.isEditing || !canPostNow ? undefined : handleCamera
+              }
+              cameraDisabled={appOffline || photoRoom < 1}
               onSchedule={
                 canSend && !timedOutHint && !staging.isSavingEdit
                   ? scheduleSend.openSchedule
@@ -2552,6 +2729,7 @@ function ChannelThreadScreen() {
           the header as an overflowing absolute child: it drew over the list,
           but its taps landed on the list.
         */}
+        {channelMenu.menu}
         <NotificationLevelMenu
           menu={muteMenu}
           actions={headerMenuActions}

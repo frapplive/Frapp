@@ -3,6 +3,7 @@ import type { BlockState, ThreadRow } from "@repo/chat-core/blocks";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   THREAD_HEADER_FALLBACK_TITLE,
+  channelHeaderActions,
   threadHeaderLines,
 } from "./thread-header";
 
@@ -101,5 +102,30 @@ describe("threadHeaderLines", () => {
       });
     expect(lines(forwarded(BLOCKED)).title).toBe("Forwarded a message");
     expect(lines(forwarded(GONE)).title).toBe("Forwarded: the original words");
+  });
+});
+
+describe("the header's channel menu (#6535)", () => {
+  const general = { type: "PUBLIC", name: "general" };
+
+  it("keeps the list's rows, less Mark as read, Arrange and Delete", () => {
+    expect(
+      channelHeaderActions({
+        channel: general,
+        pinned: true,
+        permissions: ["channels:manage"],
+      }),
+    ).toEqual({ member: ["toggle-pin", "notifications"], officer: ["edit"] });
+    expect(
+      channelHeaderActions({
+        channel: general,
+        pinned: false,
+        permissions: [],
+      }),
+    ).toEqual({ member: ["toggle-pin", "notifications"], officer: [] });
+    // Pins not known yet: no Pin row to get wrong.
+    expect(
+      channelHeaderActions({ channel: general, pinned: null, permissions: [] }),
+    ).toEqual({ member: ["notifications"], officer: [] });
   });
 });

@@ -1,6 +1,6 @@
 # Chapter Accent Engine
 
-> How one chapter-chosen hex seed becomes every accent color in the Signet UI — the generation pipeline, the role map, caching, and what never derives from it.
+> How one chapter-chosen hex seed becomes every accent color in the UI, legacy and new — the generation pipeline, the role map, caching, and what never derives from it.
 
 Visual truth: panel 4c of `reference/signet-design-system.dc.html` (retired board, deleted 2026-12-01 by #6441) renders the engine's three stress-test seeds (navy, maroon, gold). Neutral and semantic values live in [`foundations.md`](foundations.md); brand color rules live in [`../brand-identity.md`](../brand-identity.md).
 
@@ -58,7 +58,7 @@ The alpha scale backs translucent variants of the same roles (e.g. a ring glow) 
 
 ## 3. Default seed
 
-The house default seed is **`#DDB844`**, the spec'd mark gold ([`../brand-identity.md`](../brand-identity.md) §2). It moved from `#F2B72E` with the greenfield ladder ([#2143](https://github.com/pdcarlson/Frapp/issues/2143)) so that a chapter with no accent of its own would resolve to the same gold the crest is drawn in. It now does: the crest measured `#DDA220` until [#2153](https://github.com/pdcarlson/Frapp/issues/2153) re-exported it at the spec'd gold, so the seed and the mark finally hold the same value. They remain separate roles — the seed is a chapter input that the accent engine may recolour, the mark never retints. See L-08 in [`../web-dashboard/tokens.md`](../web-dashboard/tokens.md). A chapter with no custom accent runs this seed through the same pipeline — the default is not a separate palette. House gold `#EFB63B` itself is a brand color, not a seed output; see [`../brand-identity.md`](../brand-identity.md).
+The house default seed is **`#DDB844`**, the spec'd mark gold ([`../brand-identity.md`](../brand-identity.md) §2). It moved from `#F2B72E` with the greenfield ladder ([#2143](https://github.com/pdcarlson/Frapp/issues/2143)) so that a chapter with no accent of its own would resolve to the same gold the crest is drawn in. It now does: the crest measured `#DDA220` until [#2153](https://github.com/pdcarlson/Frapp/issues/2153) re-exported it at the spec'd gold, so the seed and the mark finally hold the same value. They remain separate roles — the seed is a chapter input that the accent engine may recolour, the mark never retints ([#2153](https://github.com/pdcarlson/Frapp/issues/2153)). A chapter with no custom accent runs this seed through the same pipeline — the default is not a separate palette. House gold `#EFB63B` itself is a brand color, not a seed output; see [`../brand-identity.md`](../brand-identity.md).
 
 ## 4. Caching and persistence
 

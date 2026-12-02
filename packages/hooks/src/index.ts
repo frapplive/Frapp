@@ -129,6 +129,7 @@ export {
   useSetChannelPinned,
   useSetSidebarFilter,
   useSetSidebarSectionCollapsed,
+  useSidebarPinsKnown,
   useSidebarPreferences,
   useSidebarPreferencesRefetch,
 } from "./use-chat-sidebar";

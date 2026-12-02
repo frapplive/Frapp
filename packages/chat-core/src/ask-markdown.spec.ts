@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ASK_RENDER_ELEMENTS,
   askMarkers,
   askPlainWords,
   askPreviewMarkdown,
@@ -200,5 +201,15 @@ describe("askPlainWords", () => {
       "Form: https://x.org/a__b__c",
     );
     expect(askPlainWords("Use \\*args.")).toBe("Use *args.");
+  });
+});
+
+describe("ASK_RENDER_ELEMENTS", () => {
+  it("leaves titles out, so an answer's ## reads as its text (#6415)", () => {
+    for (const title of ["h1", "h2", "h3"]) {
+      expect(ASK_RENDER_ELEMENTS).not.toContain(title);
+    }
+    expect(ASK_RENDER_ELEMENTS).not.toContain("a");
+    expect(ASK_RENDER_ELEMENTS).toContain("strong");
   });
 });

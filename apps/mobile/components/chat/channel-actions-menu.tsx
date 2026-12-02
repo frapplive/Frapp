@@ -1,5 +1,15 @@
-import { useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import {
+  Alert,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type GestureResponderEvent,
+} from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
 import {
   CHANNEL_LEVEL_DETAIL,
   CHANNEL_NOTIFICATIONS_LABEL,
@@ -12,8 +22,21 @@ import {
   type ChannelRowActionGroups,
   type ChannelRowActionKey,
   type ChatNotificationLevel,
+  SIDEBAR_SAVE_FAILED_BODY,
+  SIDEBAR_SAVE_FAILED_TITLE,
+  canSetChannelBackground,
+  canSetChannelDisplayLock,
   useChapterChatBackground,
+  useChannelNotificationPreferences,
   useChatBackground,
+  usePermissionList,
+  useRequestChatBackgroundPhotoUrl,
+  useSetChannelBackground,
+  useSetChannelDisplayLock,
+  useSetChannelNotificationLevel,
+  useSetChannelPinned,
+  useSidebarPinsKnown,
+  useSidebarPreferences,
 } from "@repo/hooks";
 import { EDIT_CHANNEL_LABEL } from "@repo/hooks/channel-start";
 import {
@@ -25,16 +48,29 @@ import { SignetTokens } from "@repo/theme/signet";
 import { GlassMenu, glassMenuRowStyles } from "@/components/glass-menu";
 import { CheckGlyph } from "@/components/tasks/task-glyphs";
 import { ChevronGlyph } from "@/components/chat/viewer-glyphs";
-import { type FocusReturn, useFocusOnOpen } from "@/lib/overlay";
+import { type FocusReturn, focusReturnOf, useFocusOnOpen } from "@/lib/overlay";
+import { saveChatBackgroundPick } from "@/lib/chat/chat-background-photo";
+import { channelHeaderActions } from "@/lib/chat/thread-header";
+import { channelSettingsRoute } from "@/lib/chat/channel-settings-route";
+import { useConnection } from "@/lib/connection/use-connection";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-import { NOTIFICATION_LEVEL_OPTIONS } from "./notification-level-control";
+import type {
+  ChannelLevelSource,
+  ChannelNotificationPick,
+} from "@repo/validation";
+import {
+  channelLevelRows,
+  selectChannelNotificationLevel,
+  selectLevelSource,
+} from "./notification-level-control";
 import { ChatBackgroundSwatches } from "./chat-background-picker";
 import {
   ALWAYS_FORMAL_LABEL,
   CHANNEL_DISPLAY_LOCKED_NOTE,
   channelDensityChoices,
   channelDensityDetail,
+  setChannelLocked,
 } from "@repo/chat-core/density";
 import {
   setChannelDensity,
@@ -61,10 +97,10 @@ export interface ChannelActionsMenuTarget {
   /** The effective level, or `undefined` while the levels are unknown. */
   level: ChatNotificationLevel | undefined;
   /**
-   * `level` comes from the member's chapter-wide chat level (#3840), so the
-   * option is marked "(your default)", as the thread header's menu does.
+   * Where `level` came from, so "Follow my setting" is checked unless the
+   * member set this channel (2026-12-02), as in the thread header's menu.
    */
-  fromChapterLevel?: boolean;
+  levelSource?: ChannelLevelSource;
   /** From `channelRowActions` in `@repo/hooks`, the rule web's menu reads too. */
   actions: ChannelRowActionGroups;
   /**
@@ -78,15 +114,23 @@ export interface ChannelActionsMenuTarget {
    * channel, so the menu offers Background (#4031).
    */
   canSetBackground?: boolean;
+  /**
+   * Opens straight on the Display view, as the thread header's `⋯` Display
+   * row does (#6535); Back still leads to the rest of the menu.
+   */
+  initialView?: "display";
 }
 
 /**
- * A channel row's long-press menu on s04 (owner, 2026-11-06): the actions web
- * offers on a right-click, in our own glass menu rather than the system alert
- * the list used to open. A firm tick marks the press (`pressHaptic`), the way
- * a long press feels anywhere else on the phone.
+ * A channel's menu: a channel row's long press on s04 (owner, 2026-11-06),
+ * the actions web offers on a right-click, in our own glass menu rather than
+ * the system alert the list used to open, and, since #6535, a tap on the open
+ * channel's name in the s05 header (`useChannelHeaderMenu` below). A firm
+ * tick marks a long press (`pressHaptic`), the way a long press feels
+ * anywhere else on the phone.
  *
- * Which rows show is `channelRowActions`' call, scoped to the member's
+ * Which rows show is the caller's `actions`: `channelRowActions` for the
+ * list, `channelHeaderActions` for the header, both scoped to the member's
  * permissions: Delete channel only with `channels:manage`. Notifications swaps
  * the menu for the three levels in place, a couple of taps away rather than
  * all on one screen (owner rule, 2026-11-06).
@@ -113,7 +157,7 @@ export function ChannelActionsMenu({
     key: ChannelRowActionKey,
     target: ChannelActionsMenuTarget,
   ) => void;
-  onSetLevel: (channelId: string, level: ChatNotificationLevel) => void;
+  onSetLevel: (channelId: string, level: ChannelNotificationPick) => void;
   /** Sets or clears Always formal (#3787); offered only with `canSetDisplayLock`. */
   onSetDisplayLock?: (channelId: string, locked: boolean) => void;
   /**
@@ -177,7 +221,7 @@ function MenuBody({
     key: ChannelRowActionKey,
     target: ChannelActionsMenuTarget,
   ) => void;
-  onSetLevel: (channelId: string, level: ChatNotificationLevel) => void;
+  onSetLevel: (channelId: string, level: ChannelNotificationPick) => void;
   onSetDisplayLock?: (channelId: string, locked: boolean) => void;
   /** Closes the menu itself, then sets (see `ChannelActionsMenu`). */
   onSetBackground?: (channelId: string, pick: ChatBackgroundKey | null) => void;
@@ -188,7 +232,7 @@ function MenuBody({
   const styles = createStyles(tokens);
   const [view, setView] = useState<
     "menu" | "levels" | "display" | "background"
-  >("menu");
+  >(target.initialView ?? "menu");
   const showBackground =
     target.canSetBackground === true && onSetBackground !== undefined;
   // Only read for someone who can change it: the row's detail and the
@@ -204,7 +248,11 @@ function MenuBody({
   const showLockToggle =
     target.canSetDisplayLock === true && onSetDisplayLock !== undefined;
   const titleRef = useRef<React.ComponentRef<typeof Text>>(null);
-  useFocusOnOpen(titleRef, true);
+  // Opened straight on Display (the header's ⋯), its Back row takes the
+  // screen reader's focus, since the menu's caption isn't drawn.
+  const displayBackRef = useRef<View>(null);
+  const [openedOn] = useState(target.initialView);
+  useFocusOnOpen(openedOn === "display" ? displayBackRef : titleRef, true);
 
   // A pick while the level is unknown would overwrite a level the member
   // can't see, and one offline would only fail, so both lock the row.
@@ -370,6 +418,7 @@ function MenuBody({
       ) : view === "display" ? (
         <View accessibilityRole="menu">
           <Pressable
+            ref={displayBackRef}
             accessibilityRole="button"
             accessibilityLabel={`Back to ${target.name}`}
             onPress={() => setView("menu")}
@@ -477,41 +526,39 @@ function MenuBody({
             />
             <Text style={styles.backLabel}>{CHANNEL_NOTIFICATIONS_LABEL}</Text>
           </Pressable>
-          {NOTIFICATION_LEVEL_OPTIONS.map((option) => {
-            const selected = option.level === target.level;
-            const label =
-              selected && target.fromChapterLevel
-                ? `${option.label} (your default)`
-                : option.label;
-            return (
-              <Pressable
-                key={option.level}
-                accessibilityRole="menuitem"
-                accessibilityLabel={`${label}. ${option.description}`}
-                accessibilityState={{ selected }}
-                onPress={() => {
-                  onClose();
-                  if (!selected) onSetLevel(target.channelId, option.level);
-                }}
-                style={({ pressed }) => [
-                  styles.row,
-                  styles.divided,
-                  pressed ? styles.pressed : null,
-                ]}
-              >
-                <Text style={styles.rowLabel}>{label}</Text>
-                <View
-                  style={styles.check}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
+          {channelLevelRows(target.level ?? null, target.levelSource).map(
+            (option) => {
+              const { selected, label } = option;
+              return (
+                <Pressable
+                  key={option.pick}
+                  accessibilityRole="menuitem"
+                  accessibilityLabel={`${label}. ${option.description}`}
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    onClose();
+                    if (!selected) onSetLevel(target.channelId, option.pick);
+                  }}
+                  style={({ pressed }) => [
+                    styles.row,
+                    styles.divided,
+                    pressed ? styles.pressed : null,
+                  ]}
                 >
-                  {selected ? (
-                    <CheckGlyph color={brand.accent} size={16} />
-                  ) : null}
-                </View>
-              </Pressable>
-            );
-          })}
+                  <Text style={styles.rowLabel}>{label}</Text>
+                  <View
+                    style={styles.check}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                  >
+                    {selected ? (
+                      <CheckGlyph color={brand.accent} size={16} />
+                    ) : null}
+                  </View>
+                </Pressable>
+              );
+            },
+          )}
         </View>
       )}
     </>
@@ -608,4 +655,209 @@ function createStyles(tokens: SignetTokens) {
       paddingBottom: tokens.spacing.md,
     },
   });
+}
+
+/**
+ * The writes every channel menu makes, and the reason they are locked
+ * offline, in the shape `ChannelActionsMenu` takes them: spread them onto
+ * it. One home for the Chats list's long press and the thread header
+ * (#6535), so both say the same thing when one fails.
+ */
+export function useChannelMenuWrites() {
+  // A level pick is a queueless write, so the menu locks it offline the way
+  // the thread header's level control does (connection-state.md).
+  const { writeBlockedReason } = useConnection();
+  const setNotificationLevel = useSetChannelNotificationLevel();
+  const setDisplayLock = useSetChannelDisplayLock();
+  const setChannelBackground = useSetChannelBackground();
+  const requestBackgroundPhotoUrl = useRequestChatBackgroundPhotoUrl();
+  const onSetLevel = useCallback(
+    (channelId: string, level: ChannelNotificationPick) => {
+      // Per call, not `mutate`'s per-call `onError`: TanStack runs that only
+      // for the latest call, so a quick second change would swallow the
+      // first one's failure.
+      setNotificationLevel
+        .mutateAsync({ channelId, level })
+        .catch(() =>
+          Alert.alert(
+            "Couldn't change notifications",
+            "Nothing changed. Check your connection and try again.",
+          ),
+        );
+    },
+    [setNotificationLevel],
+  );
+  const onSetDisplayLock = useCallback(
+    (channelId: string, locked: boolean) => {
+      setDisplayLock
+        .mutateAsync({ id: channelId, locked })
+        .then(() => setChannelLocked(channelId, locked))
+        .catch(() =>
+          Alert.alert(
+            "Couldn't change Always formal",
+            "Nothing changed. Check your connection and try again.",
+          ),
+        );
+    },
+    [setDisplayLock],
+  );
+  const onSetBackground = useCallback(
+    (channelId: string, pick: ChatBackgroundKey | null) => {
+      void saveChatBackgroundPick(pick, {
+        requestPhotoUrl: ({ filename, contentType }) =>
+          requestBackgroundPhotoUrl.mutateAsync({
+            scope: "channel",
+            filename,
+            contentType,
+          }),
+        save: ({ background, storagePath }) =>
+          setChannelBackground.mutateAsync({
+            channelId,
+            background,
+            storagePath,
+          }),
+      }).then((result) => {
+        if (result.status === "refused") {
+          Alert.alert("Couldn't change the background", result.reason);
+        }
+      });
+    },
+    [requestBackgroundPhotoUrl, setChannelBackground],
+  );
+  return { writeBlockedReason, onSetLevel, onSetDisplayLock, onSetBackground };
+}
+
+/** The channel the thread header's menu is for (`threadChannel`'s row). */
+export interface ChannelHeaderMenuChannel {
+  id: string;
+  name: string;
+  type: string;
+  hidden?: boolean | null;
+  created_by?: string | null;
+  is_audit_log?: boolean | null;
+  archived_at?: string | null;
+}
+
+/**
+ * The open channel's menu, from its header on the phone (#6535): a tap on
+ * the channel's name opens the same glass menu the Chats list's long press
+ * does, with the rows `channelHeaderActions` keeps, and the header's `⋯`
+ * opens it straight on Display. Closed on a blur or a channel switch, as the
+ * header's other menus are, so it never comes back over the next channel.
+ *
+ * `open` is a no-op until the channel's row is known. Pass a DM's row as
+ * `null`: its options are the Chats list's (Hide conversation). Draw `menu` anywhere
+ * on the screen: `GlassMenu` draws in the app's overlay layer.
+ */
+export function useChannelHeaderMenu({
+  channel,
+  name,
+  viewerId,
+  onSetLevel,
+}: {
+  channel: ChannelHeaderMenuChannel | null;
+  /** The menu's caption: the title as the header shows it. */
+  name: string;
+  viewerId: string | null;
+  /**
+   * The screen's own level write, so a failure is said where the header's
+   * level control says it (`spec/behavior/notifications.md`), not in a
+   * second, separate mutation's alert.
+   */
+  onSetLevel?: (channelId: string, level: ChannelNotificationPick) => void;
+}): {
+  open: (event?: GestureResponderEvent, view?: "display") => void;
+  menu: ReactNode;
+} {
+  const router = useRouter();
+  const { height: windowHeight } = useWindowDimensions();
+  const permissions = usePermissionList();
+  const { pinnedIds } = useSidebarPreferences();
+  const pinsKnown = useSidebarPinsKnown();
+  const pinWriteOptions = useMemo(
+    () => ({
+      onError: () =>
+        Alert.alert(SIDEBAR_SAVE_FAILED_TITLE, SIDEBAR_SAVE_FAILED_BODY),
+    }),
+    [],
+  );
+  const { mutate: setChannelPinned } = useSetChannelPinned(pinWriteOptions);
+  const writes = useChannelMenuWrites();
+  // The header's own level control reads the same cached query.
+  const notificationPrefsQuery = useChannelNotificationPreferences();
+  const [target, setTarget] = useState<ChannelActionsMenuTarget | null>(null);
+  const close = useCallback(() => setTarget(null), []);
+  const channelId = channel?.id ?? null;
+  useFocusEffect(
+    useCallback(() => {
+      if (!channelId) return;
+      return () => setTarget(null);
+    }, [channelId]),
+  );
+
+  const open = useCallback(
+    (event?: GestureResponderEvent, view?: "display") => {
+      if (!channel) return;
+      // A menu over the open keyboard sits under it on a small phone, as the
+      // header's other doors know (#4142).
+      Keyboard.dismiss();
+      // Unknown pins offer no Pin row, rather than a Pin to top that would
+      // re-pin a pinned channel.
+      const pinned = pinsKnown ? pinnedIds.has(channel.id) : null;
+      setTarget({
+        channelId: channel.id,
+        name,
+        // No press point (a screen reader's activation, or the `⋯` row,
+        // whose own menu has closed): just under the header.
+        pageY: event?.nativeEvent.pageY ?? windowHeight / 8,
+        trigger: focusReturnOf(event),
+        pinned: pinned ?? false,
+        level:
+          selectChannelNotificationLevel(
+            notificationPrefsQuery.data,
+            channel.id,
+          ) ?? undefined,
+        levelSource: selectLevelSource(notificationPrefsQuery.data, channel.id),
+        actions: channelHeaderActions({ channel, pinned, permissions }),
+        canSetDisplayLock: canSetChannelDisplayLock(
+          channel,
+          viewerId,
+          permissions,
+        ),
+        canSetBackground: canSetChannelBackground(channel, permissions),
+        initialView: view,
+      });
+    },
+    [
+      channel,
+      name,
+      pinnedIds,
+      pinsKnown,
+      windowHeight,
+      notificationPrefsQuery.data,
+      permissions,
+      viewerId,
+    ],
+  );
+
+  const menu = (
+    <ChannelActionsMenu
+      target={target}
+      onClose={close}
+      onAction={(key, picked) => {
+        if (key === "toggle-pin") {
+          setChannelPinned({
+            channelId: picked.channelId,
+            pinned: !picked.pinned,
+          });
+        } else if (key === "edit") {
+          router.push(channelSettingsRoute(picked.channelId));
+        }
+        // `channelHeaderActions` offers nothing else that leaves the menu.
+      }}
+      {...writes}
+      onSetLevel={onSetLevel ?? writes.onSetLevel}
+    />
+  );
+  return { open, menu };
 }

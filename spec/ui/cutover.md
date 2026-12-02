@@ -459,7 +459,16 @@ The next PR, opened once the flip is merged and staging serves the new app to ev
 5. Every legacy file nothing routes to any more: the legacy components, hooks and `lib/` modules on
    both apps, the Signet theme and its tokens in `@repo/theme`, the legacy specs, the Signet name in
    code, and the features the cutover removes (the epic names Groups: its screens and API here, its
-   tables after that API is live, by the rule in step 7).
+   tables after that API is live, by the rule in step 7). The Signet theme goes only once nothing
+   outside the app reads it. Checked 2026-12-01 with
+   `git grep -l -E "@repo/theme/(signet|tailwind)" -- apps/landing apps/desktop`: the marketing site,
+   which is outside the cutover, draws from it (its stylesheet, its typed tokens and the shared
+   Tailwind preset), and two of the desktop app's specs import it. So the sweep moves those off it
+   first, or leaves the theme's modules, `packages/theme/src/signet.spec.ts` and the page that spec
+   reads (`spec/ui/design-system/foundations.md`) for the PR that does. The spec pages and sections
+   the sweep deletes or rewrites are listed on
+   [#6461](https://github.com/frapplive/Frapp/issues/6461#issuecomment-7325261357), and each legacy
+   page says the same at its own top.
 6. The API stops reading `public.new_frapp_preview`: `GET` and `PUT /v1/users/me/new-frapp` and what
    is behind them are removed. `npm run check:api-breaking:shipped` decides whether a phone build
    still installed needs the `GET` kept for now; if it does, the route stays and answers

@@ -12,8 +12,9 @@ import { desktopBridge } from "@/lib/desktop/bridge";
 
 /**
  * The kind of computer a browser runs on, or null for anything the desktop
- * app isn't built for: a phone, a tablet, Linux, a Chromebook. An iPad says
- * it is a Mac, and is told apart by its touch screen, which no Mac has.
+ * app isn't built for: a phone, a tablet, a Chromebook. An iPad says it is a
+ * Mac, and is told apart by its touch screen, which no Mac has. Android and
+ * ChromeOS say "Linux" too, so they are ruled out before Linux (#6550) is read.
  */
 export function desktopPlatform(
   userAgent: string | null | undefined,
@@ -24,7 +25,30 @@ export function desktopPlatform(
   if (/\b(Android|iPad|CrOS)\b/.test(userAgent)) return null;
   if (/\bWindows NT\b/.test(userAgent)) return "windows";
   if (/\bMacintosh\b/.test(userAgent)) return maxTouchPoints > 1 ? null : "mac";
+  if (/\bLinux\b/.test(userAgent)) return "linux";
   return null;
+}
+
+/**
+ * Whether the desktop app's version is behind the one everyone is offered
+ * (#6593). Plain `1.2.3` versions only (the release assigns them); anything
+ * else, such as an unpackaged run's, is never called behind.
+ */
+export function desktopVersionIsBehind(
+  running: string | undefined,
+  offered: string | undefined,
+): boolean {
+  const parts = (version: string | undefined) =>
+    /^\d+\.\d+\.\d+$/.test(version ?? "")
+      ? (version as string).split(".").map(Number)
+      : null;
+  const have = parts(running);
+  const want = parts(offered);
+  if (!have || !want) return false;
+  for (let i = 0; i < 3; i += 1) {
+    if (have[i] !== want[i]) return (have[i] ?? 0) < (want[i] ?? 0);
+  }
+  return false;
 }
 
 const noSubscribe = () => () => {};
@@ -59,17 +83,28 @@ export function desktopDownloadUrl(platform: DesktopPlatform): string {
 /**
  * The account setting that says the member uses the desktop app on a kind of
  * computer (`GET /v1/settings`). A web page can't tell whether an app is
- * installed, so the app sets it itself (`use-desktop-runtime.ts`).
+ * installed, so the app sets it itself (`use-desktop-runtime.ts`). Linux has
+ * none: its bar always offers the download (#6550).
  */
 export const DESKTOP_APP_SETTING = {
   windows: "desktop_app_windows",
   mac: "desktop_app_mac",
-} as const satisfies Record<DesktopPlatform, string>;
+} as const satisfies Partial<Record<DesktopPlatform, string>>;
+
+type DesktopAppSetting =
+  (typeof DESKTOP_APP_SETTING)[keyof typeof DESKTOP_APP_SETTING];
+
+/** The setting for a kind of computer, or null where the app records none. */
+export function desktopAppSettingFor(
+  platform: DesktopPlatform,
+): DesktopAppSetting | null {
+  return platform === "linux" ? null : DESKTOP_APP_SETTING[platform];
+}
 
 /** The setting the running desktop app owns, or null on Linux and in a browser. */
 export function desktopAppSettingForShell(
   platform: string | undefined,
-): (typeof DESKTOP_APP_SETTING)[DesktopPlatform] | null {
+): DesktopAppSetting | null {
   if (platform === "win32") return DESKTOP_APP_SETTING.windows;
   if (platform === "darwin") return DESKTOP_APP_SETTING.mac;
   return null;

@@ -14,7 +14,9 @@ export type DesktopPlatform = keyof DesktopDownloads;
  * on it. A release is rare, so the answer stays fresh for an hour, and a
  * failed read is not retried: the bar is a suggestion and simply stays away.
  */
-export function useDesktopDownloads(options: { enabled?: boolean } = {}) {
+export function useDesktopDownloads(
+  options: { enabled?: boolean; refetchInterval?: number } = {},
+) {
   const client = useFrappClient();
   return useQuery({
     queryKey: ["desktop-downloads"],
@@ -26,6 +28,8 @@ export function useDesktopDownloads(options: { enabled?: boolean } = {}) {
       return data;
     },
     enabled: options.enabled ?? true,
+    // The desktop app stays open for weeks, so it asks again (#6593).
+    refetchInterval: options.refetchInterval,
     staleTime: 60 * 60 * 1000,
     retry: false,
   });

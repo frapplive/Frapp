@@ -21,6 +21,7 @@ import {
   attachmentRequestBody,
   type OutboxAttachment,
 } from "@repo/chat-core/adapters";
+import { titleCommandText } from "@repo/chat-core/integrations";
 import { scheduledLine } from "@/lib/chat/schedule-send";
 import { ScheduleSendSheet } from "./schedule-send-sheet";
 import { ScheduledMessagesSheet } from "./scheduled-messages-sheet";
@@ -181,13 +182,15 @@ export function useScheduleSend({
         shown.threadRootId === target.threadRootId &&
         shown.draft.trim() === target.text;
       if (cleared) setDraft("");
-      const content = bodyFor ? bodyFor(target.text) : target.text;
+      // A typed `/title` posts as the title it stands for (#6415), as a send does.
+      const typed = titleCommandText(target.text) ?? target.text;
+      const content = bodyFor ? bodyFor(typed) : typed;
       try {
         await create.mutateAsync({
           channelId: target.channelId,
           content,
           sendAt: at,
-          mentionPicks: picksFor(target.text),
+          mentionPicks: picksFor(content),
           attachments: target.attachments.map(attachmentRequestBody),
           replyToId: target.replyToId,
           threadRootId: target.threadRootId,

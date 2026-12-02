@@ -100,6 +100,7 @@ Routes whose cost or blast radius is not proportional to the request. Everything
 | --- | --- | --- |
 | `POST /v1/reports/attendance`, `/points`, `/roster`, `/service` | 5/min | Full-chapter aggregation plus export rendering. |
 | `POST /v1/invites/batch` | 5/min | Mints `count` invite tokens in one call. |
+| `POST /v1/members/give-role` | 5/min | Saves up to 100 members' roles in one call ([`rbac.md` § Rank](rbac.md#rank)). |
 | `POST /v1/invites/email` | 5/min | Mints a token and sends an email per address in one call. The daily ceilings below bound the total. |
 | `POST /v1/invites/redeem` | 10/min | Token-guessing surface. |
 | `POST /v1/events/:id/agenda-suggestions/refresh` | 5/min | One model call per request ([`events.md` § Suggested agenda items](events.md#suggested-agenda-items)). |
@@ -111,6 +112,7 @@ Routes whose cost or blast radius is not proportional to the request. Everything
 | `POST /v1/invites/ask-for-new-link` | 3/hour | Each call pushes a notification to the person who sent the invite, who never asked to hear from the caller. A real visitor asks once. |
 | `POST /v1/integrations/dev-log` | 10/min | Token-guessing surface, and each call writes a message into a channel. Counted per caller IP: its bearer token is not a member's ([`chat/integrations.md`](chat/integrations.md#the-teams-dev-log-channel)). |
 | `POST /v1/events`, `PATCH /v1/events/:id` | 10/min | Each one pushes a notification to every member of the chapter. |
+| `PUT /v1/events/:eventId/attendance/marks/:userId` | 240/min | Higher than the default, not lower: an organizer taking attendance taps once per person down the list, and a 50-person meeting marked at a tap a second would stop at the thirty-first name on the default 30. Each tap is one small write for one member ([`events.md` § Take attendance](events.md#take-attendance)). |
 | `POST /v1/chat/reports` | 10/min | Each new report notifies every officer who reviews reports. A member reporting a run of messages files ten a minute. |
 | `POST /v1/channels/group-dm` | 10/min | Each call makes a new conversation in every listed member's list. `POST /v1/channels/dm` keeps the default: it is get-or-create, and how a member reopens a DM. |
 | `POST /v1/ai/ask` | 10/min | Each question is a search and up to three model calls, held open as a stream, plus the request planning call for a member Frapp can act for ([`ai.md` § One conversation](ai.md#one-conversation)). The member's and the chapter's spend caps ([`ai.md`](ai.md#pricing)) bound the cost; this bounds the burst. |

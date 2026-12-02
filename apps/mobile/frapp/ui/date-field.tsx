@@ -4,7 +4,7 @@ import DateTimePicker, {
   DateTimePickerAndroid,
 } from "@react-native-community/datetimepicker";
 import {
-  formatTimeOfDay,
+  formatDueTimeLabel,
   formatWeekdayDay,
   localClock,
   localIsoDate,
@@ -18,7 +18,7 @@ import { Sheet } from "./sheet";
 
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-/** `HH:mm` on a fixed day, for the pickers and the label, or `null`. */
+/** `HH:mm` on a fixed day, for the pickers, or `null`. */
 function timeOnADay(time: string | null | undefined): Date | null {
   const match = time ? TIME.exec(time) : null;
   return match
@@ -26,10 +26,17 @@ function timeOnADay(time: string | null | undefined): Date | null {
     : null;
 }
 
-/** `HH:mm` as a clock writes it: "6:30 PM", the same words as web's time field. */
+/**
+ * `HH:mm` as the time field writes it: "6:30 PM", "9:00 PM". The words both
+ * apps share (`formatDueTimeLabel`), with the minutes always written as the
+ * boards draw a time field, and never the phone's locale, so a time reads
+ * the same on web and on a phone set to the 24-hour clock. Empty for
+ * anything that is not a time.
+ */
 export function formatTimeLabel(time: string | null | undefined): string {
-  const at = timeOnADay(time);
-  return at ? formatTimeOfDay(at) : "";
+  return time && TIME.test(time)
+    ? formatDueTimeLabel(time, { minutes: "always" })
+    : "";
 }
 
 type DateFieldProps = {

@@ -107,16 +107,45 @@ describe("ChannelRowMenu", () => {
     expect(onSet).toHaveBeenCalledWith("c-gen", "off");
   });
 
-  it("marks the checked level as your default when Chat messages set it (#4124)", async () => {
+  it("checks Follow my setting unless the member set the channel, and picks it (2026-12-02)", async () => {
     const user = userEvent.setup();
+    const onSet = vi.fn();
     renderRow({
-      actions: actions({ notificationFromChapterLevel: () => true }),
+      actions: actions({
+        notificationLevelSource: () => "chapter",
+        onSetNotificationLevel: onSet,
+      }),
     });
     await open();
     await user.click(screen.getByRole("menuitem", { name: /Notifications/ }));
     const radios = await screen.findAllByRole("menuitemradio");
-    expect(radios[1]).toHaveTextContent("Only @mentions (your default)");
-    expect(radios[0]).not.toHaveTextContent("your default");
+    expect(radios.map((r) => r.textContent)).toEqual([
+      "Follow my setting",
+      "Every message",
+      "Only @mentions",
+      "Mute",
+    ]);
+    expect(radios[0]).toHaveAttribute("aria-checked", "true");
+    expect(radios[2]).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(radios[2]!);
+    expect(onSet).toHaveBeenCalledWith("c-gen", "mentions");
+  });
+
+  it("checks the member's own level and offers Follow my setting to undo it", async () => {
+    const user = userEvent.setup();
+    const onSet = vi.fn();
+    renderRow({
+      actions: actions({
+        notificationLevelSource: () => "channel",
+        onSetNotificationLevel: onSet,
+      }),
+    });
+    await open();
+    await user.click(screen.getByRole("menuitem", { name: /Notifications/ }));
+    const radios = await screen.findAllByRole("menuitemradio");
+    expect(radios[2]).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(radios[0]!);
+    expect(onSet).toHaveBeenCalledWith("c-gen", "follow");
   });
 
   it("locks Notifications while the level is unknown", async () => {

@@ -23,6 +23,7 @@ import {
 import { MembersGlyph } from "./chat-glyphs";
 import { ChannelMemberList } from "./channel-member-list";
 import { channelDescription } from "@repo/hooks/channel-start";
+import { isSettingsChannel } from "@repo/hooks/channel-access";
 import { memberLabel } from "@repo/hooks/display-names";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { ChannelHeaderTitle } from "./channel-header-title";
@@ -110,6 +111,7 @@ import {
   can,
   canAll,
   canCreateChannel,
+  channelLevelSource,
   isAnnouncementChannel,
   CHAT_CATCH_UP_OFFER_AT,
   chatCatchUpOfferLine,
@@ -271,6 +273,7 @@ import { WelcomeCard } from "@/components/onboarding/welcome-card";
 import { SetupChecklistSection } from "./setup-checklist";
 import { NowCard } from "@/components/events/now-card";
 import { ChannelMenu } from "./channel-menu";
+import { pinnedMessages } from "./pins-popover";
 import { useIsNarrow } from "@/lib/use-is-narrow";
 import { AllThreadsPopover } from "./all-threads-popover";
 import {
@@ -448,7 +451,7 @@ const JUMP_MAX_OLDER_PAGES = 20;
  */
 const NARROW_CHANNEL_HEADER_BELOW = 640;
 
-type UnreachableReason = "far" | "missing" | "error" | "unloaded";
+type UnreachableReason = "far" | "missing" | "error" | "unloaded" | "deleted";
 
 /** `spec/ui/design-system/writing.md` § Chat (dashboard). */
 const UNREACHABLE_COPY: Record<UnreachableReason, string> = {
@@ -456,6 +459,7 @@ const UNREACHABLE_COPY: Record<UnreachableReason, string> = {
   missing: "That message isn't in this channel anymore.",
   error: "Couldn't load the messages needed to reach that message.",
   unloaded: "Couldn't load this channel's messages to reach that message.",
+  deleted: "That message was deleted.",
 };
 
 /**
@@ -816,14 +820,15 @@ export function ChatShell({
     }
     return map;
   }, [notificationPrefsQuery.data]);
-  // Channels whose level Settings → Chat messages decided (#3840), so their
-  // notification menus say "(your default)" (#4124).
-  const chapterLevelChannelIds = useMemo(
+  // Where each channel's level came from, so its notification menus select
+  // "Follow my setting" unless the member set the channel (2026-12-02).
+  const levelSourceByChannelId = useMemo(
     () =>
-      new Set(
-        (notificationPrefsQuery.data ?? [])
-          .filter((row) => row.from_chapter_level === true)
-          .map((row) => row.channel_id),
+      new Map(
+        (notificationPrefsQuery.data ?? []).map((row) => [
+          row.channel_id,
+          channelLevelSource(row),
+        ]),
       ),
     [notificationPrefsQuery.data],
   );
@@ -1691,11 +1696,19 @@ export function ChatShell({
   // tombstone), and ones it cannot vouch for yet (held, not drawn at all).
   const hiddenPins = useMemo(
     () => ({
-      blocked: thread.rows.filter(
-        (row) => row.visibility === "tombstone" && row.message.is_pinned,
+      // Through `pinnedMessages`, so a deleted parent still drawn for its
+      // replies is no more a pin here than on the panel.
+      blocked: pinnedMessages(
+        thread.rows
+          .filter((row) => row.visibility === "tombstone")
+          .map((row) => row.message),
       ).length,
+      // A deleted message is not drawn either, but it is gone, not held.
       held: channel.messages.filter(
-        (message) => message.is_pinned && !drawnMessageIds.has(message.id),
+        (message) =>
+          message.is_pinned &&
+          !message.is_deleted &&
+          !drawnMessageIds.has(message.id),
       ).length,
     }),
     [thread.rows, channel.messages, drawnMessageIds],
@@ -2636,8 +2649,8 @@ export function ChatShell({
       permissions: permissionsPayload?.permissions,
       onMarkRead: (channelId) => markReadMutate(channelId),
       notificationLevelFor: (channelId) => levelByChannelId.get(channelId),
-      notificationFromChapterLevel: (channelId) =>
-        chapterLevelChannelIds.has(channelId),
+      notificationLevelSource: (channelId) =>
+        levelSourceByChannelId.get(channelId),
       // The header's alert only shows on the open channel, and a rail change
       // is usually to one that isn't, so a failure toasts. Per call, because
       // `mutate`'s per-call `onError` runs only for the latest call.
@@ -2680,7 +2693,7 @@ export function ChatShell({
       permissionsPayload?.permissions,
       markReadMutate,
       levelByChannelId,
-      chapterLevelChannelIds,
+      levelSourceByChannelId,
       setRailNotificationLevelAsync,
       toast,
       router,
@@ -2839,11 +2852,17 @@ export function ChatShell({
   // A pending jump whose target is loaded but held by the block list (#2313):
   // not a miss, and nothing to page history for. It shows the
   // same dismissible notice with words that are true, over any earlier miss's.
-  const pendingTargetHeld =
+  // A loaded target that isn't drawn because it was deleted is neither: the
+  // conversation leaves a deleted message out, so there is nothing to reach.
+  const pendingTargetUndrawn =
     pendingMessageId !== null &&
     (!pendingJumpChannelId || pendingJumpChannelId === activeChannelId) &&
-    !drawnMessageIds.has(pendingMessageId) &&
-    channel.messages.some((message) => message.id === pendingMessageId);
+    !drawnMessageIds.has(pendingMessageId)
+      ? channel.messages.find((message) => message.id === pendingMessageId)
+      : undefined;
+  const pendingTargetDeleted = pendingTargetUndrawn?.is_deleted === true;
+  const pendingTargetHeld =
+    pendingTargetUndrawn !== undefined && !pendingTargetDeleted;
   const showUnreachableNotice =
     pendingTargetHeld ||
     (unreachableTarget !== null &&
@@ -3018,6 +3037,16 @@ export function ChatShell({
     // here; `pendingTargetHeld` says so in the notice instead, and
     // `drawnMessageIds` below re-runs this once the list lets the row through.
     if (pendingTargetHeld) return;
+    if (pendingTargetDeleted) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- this effect reports the outcome of the jump, like every setter below it
+      setSeekingMessageId(null);
+      setUnreachableTarget({
+        messageId: pendingMessageId,
+        channelId: activeChannelId,
+        reason: "deleted",
+      });
+      return;
+    }
     const jumped = timeline.current?.scrollToMessage(pendingMessageId) ?? false;
     if (jumped) {
       setPendingMessageId(null);
@@ -3029,7 +3058,6 @@ export function ChatShell({
     // The timeline could not load, so there is nothing to scroll or page:
     // say that, not that the message is gone.
     if (channel.loadError) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- this effect reports the outcome of the imperative scroll above, like every setter below it
       setSeekingMessageId(null);
       setUnreachableTarget({
         messageId: pendingMessageId,
@@ -3113,6 +3141,7 @@ export function ChatShell({
     seekTick,
     drawnMessageIds,
     pendingTargetHeld,
+    pendingTargetDeleted,
     jumpAttempt,
     liveUserId,
   ]);
@@ -4404,6 +4433,13 @@ export function ChatShell({
             name={activeChannelName}
             description={activeChannelDescription}
             placeholder={directView ? "Pick a conversation" : undefined}
+            settingsHref={
+              activeChannel &&
+              canManageChannel &&
+              isSettingsChannel(activeChannel)
+                ? channelSettingsPath(activeChannel.id)
+                : null
+            }
           />
           <div className="flex shrink-0 items-center gap-2">
             {showMemberList ? (
@@ -4499,9 +4535,10 @@ export function ChatShell({
                 unbookmarkMessage.mutate(messageId)
               }
               notificationLevel={activeChannelLevel}
-              notificationFromChapterLevel={
-                activeChannelId !== null &&
-                chapterLevelChannelIds.has(activeChannelId)
+              notificationLevelSource={
+                activeChannelId === null
+                  ? undefined
+                  : levelSourceByChannelId.get(activeChannelId)
               }
               notificationSaving={setNotificationLevel.isPending}
               onChangeNotificationLevel={(level) => {

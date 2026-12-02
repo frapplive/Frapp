@@ -3,7 +3,8 @@
 The values the new UI tree draws with: every colour, size, radius, type role, shadow and motion class, on web and the phone, and on the desktop frame once the shell brief (#6447) moves it off the legacy theme.
 The code holds the values; this page holds what they are for, the rules for using them, and where the reference boards were rounded to get them.
 Written in Stage 1 of the UI cutover ([#6444](https://github.com/frapplive/Frapp/issues/6444), epic [#6440](https://github.com/frapplive/Frapp/issues/6440)).
-The legacy UI's tokens are in [`foundations.md`](foundations.md) and bind legacy code only, until the cutover deletes it.
+The components built from these tokens are in [`frapp-ui.md`](frapp-ui.md).
+The legacy UI's tokens are in [`foundations.md`](foundations.md) and bind legacy code only, until the cutover's sweep deletes both ([#6461](https://github.com/frapplive/Frapp/issues/6461)).
 
 ## Where they live
 
@@ -34,7 +35,7 @@ Neither app has a token file of its own: Stage 0 gave each app one (`apps/web/fr
 - **Status** is `ok`, `warn`, `bad`, drawn as a symbol's colour, each with a wash and an edge for the rare boxed state.
 - **The chapter's colour** (`accent-*`) marks only what is selected, on or a link, plus the chapter's mark. Its seven roles come from the accent engine ([`accent-engine.md`](accent-engine.md)) at runtime; the defaults are the house gold run through the same engine. Web's shell sets a chapter's palette on its own element, and each class reads it there (the theme's accent block is `@theme inline` for that reason). The phone's provider (`FrappUi`, `apps/mobile/frapp/ui/provider.tsx`) reads the palette through `useChapterAccent` in `@repo/hooks` and hands the roles to components as `useAccent()`, so a phone component reads a role from there and never from the token module; the default shows only while no palette is loaded or stored (#6446).
 - **The main button** is white (`main-button`). The states no board draws are tokens too: a filled button under the pointer, held down, and held back (`main-button-off`, a solid grey and not an opacity, so a button that stays focusable keeps a whole focus ring). **House gold** only where Frapp speaks as itself.
-- **Event types** take one of eight fixed colours (`event-*`). The keys are stored with the type once the backend lands (#6449): add a key, never rename one.
+- **Event types** take one of eight fixed colours (`event-*`). The keys are stored with the type (`event_types.color_key`) and listed in the API's contract, and `EVENT_TYPE_COLOR_KEYS` in `@repo/validation` is held to them by a test ([`events.md` § Event types](../../behavior/events.md#event-types)): add a key in both places, never rename one.
 - **Glass** (`chrome-glass*`) is for chrome only: the sidebar, bars, headers, the tab bar. Only the Glass primitive draws it. On the phone it has four modes (`apps/mobile/frapp/ui/glass.tsx`): the system's own glass on iOS 26, the recipe's blur on an older iPhone, the near-solid fill on Android until #3545 measures its blur, and an opaque `float` surface whenever Reduce Transparency is on. **The wash** is the field of colour at the top of the window; only the Wash primitive draws it.
 - **Space** is a closed scale on a 2px grid, keyed like Tailwind's (four px to the step). **Sizes** have jobs: the window's inset and gaps, row and control heights, icons, faces, and the width or height one component needs (a menu, a dialog), added with that component (web's in #6445, the phone's in #6446). `tokens.ts` is the list.
 - **Radius**: panes 20, groups 14, controls 12. States are squared and controls are round: a chip is 8, a button is a pill.

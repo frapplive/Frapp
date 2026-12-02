@@ -44,12 +44,12 @@ Deploy production
                                    deploy succeeds, publish the kept signed Frapp to beta and latest
 
 gs://<the app's bucket>/desktop/          private bucket, the environment's project
-  the app's installer, dmg and zip
-  feeds/<v>/latest.yml, latest-mac.yml    that version's feeds, kept
+  the app's installer, dmg, zip and AppImage
+  feeds/<v>/latest.yml, latest-mac.yml, latest-linux.yml   that version's feeds, kept
   feeds/<v>/wrapper.json                  that version's wrapper fingerprint and commit
   hold.json                               a wrapper pulled back by hand, which automatic runs skip
-  beta.yml, beta-mac.yml                  what apps on "Get Updates Early (Beta)" read
-  latest.yml, latest-mac.yml              what every other app reads
+  beta.yml, beta-mac.yml, beta-linux.yml  what apps on "Get Updates Early (Beta)" read
+  latest.yml, latest-mac.yml, latest-linux.yml   what every other app reads
 
 installed app -> GET <the app's update address>/<file>
               -> 302 to a link into the bucket that works for one hour
@@ -58,6 +58,8 @@ installed app -> GET <the app's update address>/<file>
 - **Versions are plain and assigned** (`0.1.2972`): `apps/desktop/package.json`'s major and minor, and the number of commits in the released commit's history as the patch (`scripts/ci/plan-desktop-release.mjs`). `main` only moves forward, so a later commit always gets a higher version, which is what installed apps compare. Nobody raises the version by hand; raise the minor in `package.json` only to mark a bigger change. A channel is a feed file, never a version suffix, so promoting a release moves a feed and rebuilds nothing.
 - **The bucket is private**, as the organization requires ([`google-cloud.md`](google-cloud.md): no public buckets). The API signs each link as its own identity with no key file (`apps/api/src/infrastructure/google/gcs-signed-url.client.ts`), and only for a file the bucket holds: the route is public, so a name that merely looks right gets a 404 and costs no signature. The API re-reads the bucket's file list every minute, and ten seconds after a miss (`apps/api/src/application/services/desktop-update/desktop-update.service.ts`; name rules in `apps/api/src/domain/constants/desktop-updates.ts`).
 - **Updates download whole files.** Partial downloads are off (`apps/desktop/src/main/updater.ts`), because each byte range would be its own trip through the redirect, so a release uploads no `.blockmap` files.
+- **A downloaded update installs while the window is closed** ([#6593](https://github.com/frapplive/Frapp/issues/6593)). Closing the window keeps the app running beside the clock, so an update that waited for the app to quit never installed: Paul's copy sat on 0.1.0 through every release until 2026-12-02. Once an update has downloaded and the window is closed, the app restarts itself onto it and comes back with its window still closed (`restartsQuietly` in `apps/desktop/src/shared/update-policy.ts`, checked when the download ends and every minute after). It never restarts under an open window; there the notification and the menu's **Restart to Update** stay the way in. A version whose quiet restart didn't take is not tried that way again. Not yet run on an installed Windows or Mac copy.
+- **A copy that is behind says so.** Inside the app, the web app compares the version the shell reports with the one the downloads route offers and shows a line with a download link when the shell is older ([`web-dashboard/README.md` § Update the desktop app](../../../spec/ui/web-dashboard/README.md#update-the-desktop-app-inside-the-app)). This comes from the web side, so it reaches copies too old to carry the fix above. Every Sentry event from the web app inside the shell carries `desktop.version` and `desktop.platform` tags (`apps/web/components/layout/use-desktop-runtime.ts`). The shell itself reports nothing about a failed check or install yet.
 - **Only a signed release updates itself.** `apps/desktop/electron-builder.base.yml`, which both packaging files extend, sets `publish: null`; the `sign` job alone passes the update address, which electron-builder writes into the app as `app-update.yml`. A build without that file (a `Desktop build` artifact, a local `npm run dist`) never checks for updates, so an unsigned copy can't pull a release it would then fail to verify. Don't hand `Desktop build` installers to testers: they stay on that build forever.
 - **The packaging tools are pinned.** The `sign` job holds the certificates, so it runs `npm ci --ignore-scripts` in `tools/desktop-release` (electron-builder and its whole tree, from that folder's own lockfile) and nothing from the repo's lockfile. Raise electron-builder there and in `apps/desktop/package.json` together. One piece is not pinned: electron-builder installs Microsoft's `TrustedSigning` PowerShell module at whatever version is newest ([#6082](https://github.com/frapplive/Frapp/issues/6082)).
 - **An installed app never moves to an older version.** Pointing a channel back stops new installs of a bad release; installs that already took it stay until a higher version is published.
@@ -133,7 +135,20 @@ Rarely needed now ([Automatic releases](#automatic-releases)); this is the path 
 
 ### One OS at a time
 
-The `platforms` input (`all`, `mac`, `windows`; default `all`) runs a release by hand or a `point` for one OS: only that OS is built and signed, so the run needs only that OS's signing secrets, and only its files and feed move. After a one-OS release, promote with the same `platforms` value; a `point` for `all` at a version one OS lacks fails and writes nothing. Automatic runs handle each OS on its own already.
+The `platforms` input (`all`, `mac`, `windows`, `linux`; default `all`) runs a release by hand or a `point` for one OS: only that OS is built and signed, so the run needs only that OS's signing secrets, and only its files and feed move. After a one-OS release, promote with the same `platforms` value; a `point` for `all` at a version one OS lacks fails and writes nothing, which includes every version from before Linux shipped (#6550): point at one of those once per OS it has. Automatic runs handle each OS on its own already.
+
+### Linux
+
+Linux (#6550, 2026-12-01) is one file per app, an AppImage (`Frapp-<version>.AppImage`, `Frapp-Staging-<version>.AppImage`), built on an Ubuntu runner in the same `sign` matrix and published with the others. It differs from the other two in these ways:
+
+- **Nothing signs it.** No store and no system checks a Linux app's publisher, so its leg reads no secret and costs nothing to set up. An install trusts an update by the address it was built with (its environment's API, over HTTPS) and the checksum the feed there gives.
+- **There is no installer.** A member downloads the file, marks it executable (`chmod +x`, or the file manager's Properties) and runs it. Some distributions need FUSE 2 installed first (Ubuntu 22.04 and later: `sudo apt install libfuse2`, or `libfuse2t64` on 24.04).
+- **It registers itself.** At each launch the app writes its own entry into the member's applications folder (`~/.local/share/applications/<app id>.desktop`), which puts it in the app menu and has it answer the browser sign-in's link (`apps/desktop/src/shared/linux-entry.ts`). Deleting the AppImage leaves that entry behind for the member to remove.
+- **It updates in place.** The app only updates itself when run as the AppImage; the new version is saved in the same folder under its own name, and the entry follows it at the next launch.
+- **The unread mark depends on the desktop.** The count is given to the system's launcher badge, which only some desktops draw, and the tray icon needs a desktop with a tray. The web bar promises neither on Linux.
+- **The web bar never offers Open in the desktop app** on Linux: no account setting records a Linux install.
+
+Deploy production publishing a commit from before Linux shipped reports Linux as failed, because no build of that wrapper was kept for it; Mac and Windows still publish.
 
 ## Promoting, staging and pulling a release
 
@@ -145,7 +160,7 @@ All three are the same run: Actions, **Desktop release**, the app's `environment
 | Give it to a share of installs first | `latest` | the version | a percent, such as `20`; run again with a higher number, then blank |
 | Stop offering a bad release | the channel it is on | the version before it | blank |
 
-A release that was promoted is on both channels: pull it from `latest` and from `beta`, one run each. Pulling `latest` back puts the wrapper on hold ([Automatic releases](#automatic-releases)), and the next automatic run says so in its summary; merge the fix (or a revert) to move on. A run reads and checks every feed it is about before it writes any, so Windows and Mac end up on different versions only when a run names one OS.
+A release that was promoted is on both channels: pull it from `latest` and from `beta`, one run each. Pulling `latest` back puts the wrapper on hold ([Automatic releases](#automatic-releases)), and the next automatic run says so in its summary; merge the fix (or a revert) to move on. A run reads and checks every feed it is about before it writes any, so two OSes end up on different versions only when a run names one OS.
 
 ## What is verified and what is not
 
@@ -153,4 +168,5 @@ A release that was promoted is on both channels: pull it from `latest` and from 
 - **Derived, not run:** that GitHub's macOS and Windows runners carry `gh`, and its Ubuntu runner `gcloud`; `spctl` and `stapler` accepting the notarized app; the first sign-as-itself call on Cloud Run, and the bucket listing it makes first (`roles/storage.objectViewer` carries `storage.objects.list` per Google's role reference); the Windows signer's `SimpleName` equalling the certificate's subject name.
 - **Automatic releases (2026-11-30, #6409):** the plan was run against the real GitHub API (fingerprint, version `0.1.2972`, all four builds planned), and a staging build packaged locally with the assigned version carried it in the app and the right update address. Derived, not run: the `plan` job's sign-in to staging's Google project (the same `staging` environment `publish` already signs in from), Deploy production's one approval for two jobs, and the hold, revert and rollback paths, which unit tests cover against a fake bucket. Five review agents read the change before its PR, each finding checked by a separate agent.
 - **Reviewed once (2026-11-25):** five review agents read the change before its PR; their findings were fixed without a second, independent check of each.
+- **Linux (2026-12-01, #6550):** run in a Linux sandbox, not on a member's desktop: electron-builder 26.18.1 packages `Frapp-Staging-<version>.AppImage` with `latest-linux.yml` and the update address in `resources/app-update.yml`; started headless, the app asks its feed for an update and writes its menu entry with the AppImage's path and icon. Not run anywhere: an update downloading and replacing the file, the sign-in link opening the app from a browser, the tray and badge on any real desktop, and the Ubuntu runner's leg of the workflow (its first automatic run is the check).
 - **The staging app (2026-11-30):** checked locally that electron-builder 26.18.1 merges each packaging file onto the base as described (its own config loader, both files), that a staging build packages on Linux under the staging names, and that the variant is written into the bundle and a mistyped one fails the build. Read from electron-builder's source, not run: a one-click Windows install goes into a folder named for the package, which is why each packaging file sets its own `extraMetadata.name` (both would otherwise install into `desktop`). Derived, not run: the Mac and Windows file names (the `Desktop build` workflow checks them on its first run), the staging deployer's sign-in from the `staging` GitHub environment for this workflow, and macOS treating the two ids as separate apps.

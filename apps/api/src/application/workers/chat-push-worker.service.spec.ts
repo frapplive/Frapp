@@ -250,6 +250,31 @@ describe('ChatPushWorkerService', () => {
     });
   }
 
+  /**
+   * Put these members on "Each channel's default" (a chapter row of
+   * `default`), so a channel's own default decides. With no rows a member is
+   * on Every message (2026-12-02), which raises every `mentions` channel.
+   */
+  function onChannelDefaults(...userIds: string[]) {
+    setPrefs(
+      Object.fromEntries(
+        userIds.map((userId) => [
+          userId,
+          [
+            {
+              user_id: userId,
+              chapter_id: 'chap-1',
+              scope: 'chapter' as const,
+              scope_id: null,
+              scope_kind: null,
+              level: 'default' as const,
+            },
+          ],
+        ]),
+      ),
+    );
+  }
+
   describe('blocked senders (#2257)', () => {
     /*
       `spec/behavior/chat/README.md` § Report and block. A push is the one
@@ -462,6 +487,7 @@ describe('ChatPushWorkerService', () => {
   it('does not push the sender on their own message', async () => {
     service.__setChannelForTest(CHANNEL);
     setMembers(['sender', 'recipient']);
+    onChannelDefaults('recipient');
     await service.handleMessage({
       id: 'm1',
       channel_id: CHANNEL.id,
@@ -855,6 +881,18 @@ describe('ChatPushWorkerService', () => {
   });
 
   describe('chatPushPreview', () => {
+    it("reads a title's words without its #s (#6415)", () => {
+      expect(chatPushPreview({ content: '# Rush week\nsee #general' })).toBe(
+        'Rush week\nsee #general',
+      );
+      expect(
+        chatPushPreview({
+          content: '',
+          forwarded_from: { content: '## Formal', gif: null },
+        }),
+      ).toBe('Forwarded: Formal');
+    });
+
     it('names a GIF message, which has no text (#4631)', () => {
       expect(
         chatPushPreview({
@@ -1819,6 +1857,7 @@ describe('ChatPushWorkerService', () => {
         default_notification_level: 'mentions',
       });
       setMembers(['sender', 'a']);
+      onChannelDefaults('a');
       await send('ch-gen');
       expect(notifyUser).not.toHaveBeenCalled();
 
@@ -1886,6 +1925,7 @@ describe('ChatPushWorkerService', () => {
         is_read_only: false,
       });
       setMembers(['sender', 'a']);
+      onChannelDefaults('a');
       await send('ch-im');
       expect(notifyUser).not.toHaveBeenCalled();
     });
@@ -2038,6 +2078,7 @@ describe('ChatPushWorkerService', () => {
         is_read_only: false,
       });
       setMembers(['sender', 'a']);
+      onChannelDefaults('a');
       await send(ANNOUNCEMENT_CHANNEL.id);
       // An ordinary channel now: `mentions` by default, so no push at all.
       expect(notifyUser).not.toHaveBeenCalled();
@@ -2058,6 +2099,7 @@ describe('ChatPushWorkerService', () => {
         name: 'general',
       });
       setMembers(['sender', 'a', 'b', 'c']);
+      onChannelDefaults('a', 'b', 'c');
       await send('ch-gen');
       expect(findDisplayIdentitiesByIds).toHaveBeenCalledTimes(1);
 

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   STANDARDS_MEETING_TYPE,
   eventNamesPeople,
@@ -15,6 +15,7 @@ import type { MeetingType } from '@repo/validation';
 import {
   BACKGROUND_MEETINGS_MAX,
   CARRIED_ITEMS_MAX,
+  TASK_OUTCOMES_MAX,
   TOPICS_PER_MEETING_MAX,
   reportingOffices,
   standingReportsOf,
@@ -23,19 +24,46 @@ import {
   type MinutesBackground,
   type MinutesBackgroundMeeting,
   type MinutesCarriedItem,
+  type MinutesTaskOutcome,
 } from '#domain/utils/minutes-context';
+import { taskProposalsFromMinutes } from '#domain/utils/minutes-task-proposals';
+import {
+  AI_SUGGESTION_REPOSITORY,
+  type IAiSuggestionRepository,
+} from '#domain/repositories/ai-suggestion.repository.interface';
+import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
+import {
+  MEETING_ACTION_ITEM_TASK_REPOSITORY,
+  type IMeetingActionItemTaskRepository,
+} from '#domain/repositories/meeting-action-item-task.repository.interface';
+import { SystemPermissions } from '#domain/constants/permissions';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import type {
   MinutesAgendaItem,
   MinutesRosterMember,
 } from '#domain/utils/minutes-draft';
 import { MeetingService } from './meeting.service';
 import { EventService } from './event.service';
+import { RbacService } from './rbac.service';
 
 /**
  * How many posted minutes of tonight's type before tonight are read to find
  * the few with the same audience: the most rows a draft's background loads.
  */
 const EARLIER_MINUTES_READ = 25;
+
+/**
+ * Dismissals that say nothing about whether an item was a task: sent to the
+ * next meeting's agenda, or dismissed as already done, already being done
+ * or wrongly filled in (`AiSuggestionDismissReasonCode`). The draft's
+ * background leaves them out (#6492).
+ */
+const SAYS_NOTHING_OF_TASK: ReadonlySet<string> = new Set([
+  'to_agenda',
+  'already_done',
+  'already_doing',
+  'wrong_details',
+]);
 
 /** What a draft is told from outside tonight's sources. */
 export interface MeetingDraftContext {
@@ -76,9 +104,16 @@ export interface MeetingDraftContext {
  */
 @Injectable()
 export class MeetingDraftContextService {
+  private readonly logger = new Logger(MeetingDraftContextService.name);
+
   constructor(
     private readonly meetings: MeetingService,
     private readonly events: EventService,
+    @Inject(AI_SUGGESTION_REPOSITORY)
+    private readonly suggestions: IAiSuggestionRepository,
+    @Inject(MEETING_ACTION_ITEM_TASK_REPOSITORY)
+    private readonly itemTasks: IMeetingActionItemTaskRepository,
+    private readonly rbac: RbacService,
   ) {}
 
   async contextFor(
@@ -131,14 +166,134 @@ export class MeetingDraftContextService {
         };
       },
     );
+    const taskOutcomes = await this.taskOutcomes(
+      chapterId,
+      userId,
+      earlier.map((entry) => entry.row),
+    );
     return {
       agenda,
       background: {
         meetings,
         carried: carriedFrom(earlier[0].row, roster),
         standingReports: standingReportsOf(meetings),
+        ...(taskOutcomes.length > 0 ? { taskOutcomes } : {}),
       },
     };
+  }
+
+  /**
+   * What officers did with the action items of these earlier minutes that
+   * Frapp suggested as tasks (2026-12-01, #6492; Paul picked building it
+   * before dismiss reasons exist): made a task, reworded or given to someone
+   * else, or dismissed. Only for a member who may manage tasks, since only
+   * they see suggested tasks and the tasks made of them. The item's words
+   * are its posted minutes', which the member may read. A decision counts
+   * only while its change log record stands (codes only, never its sealed
+   * words, and nothing says who decided), so a No on the AI sheet and the
+   * record's 90 days end it. A task made from the item in the minutes
+   * counts as made whatever its suggestion says; one sent to the next
+   * agenda, or dismissed as already done, being done or wrongly filled in,
+   * says nothing about whether it was a task. Waiting and expired
+   * suggestions say nothing either. Newest meeting first, each item once
+   * (its newest decision), at most half of `TASK_OUTCOMES_MAX` of each kind.
+   * A read that fails leaves them out, never the background.
+   */
+  private async taskOutcomes(
+    chapterId: string,
+    userId: string,
+    earlier: readonly Meeting[],
+  ): Promise<MinutesTaskOutcome[]> {
+    try {
+      const allowed = await this.rbac.memberHasAnyPermission(
+        chapterId,
+        userId,
+        [SystemPermissions.TASKS_MANAGE],
+      );
+      if (!allowed) return [];
+      const newestFirst = [...earlier].sort((a, b) =>
+        (b.event_start_time ?? '').localeCompare(a.event_start_time ?? ''),
+      );
+      const perMeeting = await Promise.all(
+        newestFirst.map((row) =>
+          Promise.all([
+            this.suggestions.listKeyedForSource(
+              chapterId,
+              { type: 'meeting', id: row.id },
+              'task',
+            ),
+            this.itemTasks.listForMeeting(chapterId, row.id),
+          ]),
+        ),
+      );
+      const decided = perMeeting
+        .flatMap(([rows]) => rows)
+        .filter(
+          (row) => row.status === 'accepted' || row.status === 'dismissed',
+        )
+        .map((row) => row.id);
+      const records = new Map(
+        (await this.suggestions.listChangeCodes(chapterId, decided)).map(
+          (record) => [record.suggestion_id, record],
+        ),
+      );
+      const half = Math.floor(TASK_OUTCOMES_MAX / 2);
+      const kept = { task: 0, dismissed: 0 };
+      const seen = new Set<string>();
+      const out: MinutesTaskOutcome[] = [];
+      newestFirst.forEach((row, index) => {
+        const [rows, links] = perMeeting[index];
+        const byKey = new Map<string, AiSuggestion>();
+        for (const suggestion of rows) {
+          if (suggestion.dedupe_key) {
+            byKey.set(suggestion.dedupe_key, suggestion);
+          }
+        }
+        const madeHere = new Set(
+          links.flatMap((link) =>
+            link.task_id || link.task_group_id ? [link.item_key] : [],
+          ),
+        );
+        for (const { dedupeKey: key, quote: text } of taskProposalsFromMinutes(
+          row.content,
+        )) {
+          if (seen.has(key)) continue;
+          const suggestion = byKey.get(key);
+          const record = suggestion ? records.get(suggestion.id) : undefined;
+          const outcome = madeHere.has(key)
+            ? 'task'
+            : record?.decision === 'accepted'
+              ? 'task'
+              : record?.decision === 'dismissed' &&
+                  !SAYS_NOTHING_OF_TASK.has(record.reason ?? '')
+                ? 'dismissed'
+                : null;
+          if (!outcome) continue;
+          seen.add(key);
+          if (kept[outcome] >= half) continue;
+          kept[outcome] += 1;
+          const changed = record?.decision === 'accepted' ? record.fields : {};
+          out.push({
+            text,
+            outcome,
+            reworded:
+              outcome === 'task' && verdictOf(changed.title) === 'changed',
+            reassigned:
+              outcome === 'task' && reassignedIn(changed.assignee_ids),
+          });
+        }
+      });
+      return out;
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'minutes-draft-task-outcomes',
+        message:
+          'earlier task outcomes not read; the draft goes on without them',
+        error,
+      });
+      return [];
+    }
   }
 
   /** The earlier minutes the background reads, tonight's series first. */
@@ -235,6 +390,23 @@ export async function sameAudienceMinutes(
       ? [{ row, event }]
       : [];
   });
+}
+
+function verdictOf(field: unknown): string | null {
+  return field && typeof field === 'object' && 'verdict' in field
+    ? String(field.verdict)
+    : null;
+}
+
+/**
+ * The task went to someone other than the owner the minutes named. A person
+ * Frapp only guessed (`guessed`, the minutes named nobody) doesn't count:
+ * the minutes weren't wrong about them.
+ */
+function reassignedIn(field: unknown): boolean {
+  const verdict = verdictOf(field);
+  if (verdict !== 'changed' && verdict !== 'removed') return false;
+  return (field as { guessed?: unknown }).guessed !== true;
 }
 
 /**

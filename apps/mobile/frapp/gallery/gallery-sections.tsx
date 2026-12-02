@@ -296,6 +296,10 @@ export function Controls({
 
 type Loading = "loaded" | "loading" | "failed" | "empty";
 
+/** A failure that trying again can fix, and one that would be refused again. */
+const NO_ANSWER = Object.assign(new Error("Server error"), { status: 503 });
+const REFUSED = Object.assign(new Error("Forbidden"), { status: 403 });
+
 /** Section headers, groups and rows, tabs, and the three states of a list. */
 export function Lists({ say }: { say: Say }) {
   const [folded, setFolded] = useState(false);
@@ -489,6 +493,8 @@ export function Lists({ say }: { say: Say }) {
         </Line>
         {state === "failed" ? (
           <ErrorCard
+            title="The directory didn't load"
+            error={NO_ANSWER}
             retrying={retrying}
             onRetry={() => {
               setRetrying(true);
@@ -534,6 +540,19 @@ export function Lists({ say }: { say: Say }) {
             )}
           </Group>
         )}
+        <Note>
+          A refusal offers no retry, because it would be refused again
+        </Note>
+        <ErrorCard
+          title="Recruitment didn't load"
+          error={REFUSED}
+          onRetry={() => say("Try again")}
+        />
+        <Note>{"A screen's better words"}</Note>
+        <ErrorCard
+          title="Google Drive stopped syncing"
+          body="Northfield's link to Google expired on Tuesday."
+        />
         <Note>A search that matched nothing, and a line that is loading</Note>
         <Group>
           <EmptyLine line={nothingMatchesLine("bylaws 2019")} />
