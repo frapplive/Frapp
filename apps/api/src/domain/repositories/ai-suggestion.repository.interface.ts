@@ -232,6 +232,23 @@ export interface IAiSuggestionRepository {
   }): Promise<AiSuggestionChange[]>;
 
   /**
+   * These suggestions' change log rows as codes (never the sealed words):
+   * the decision, the field verdicts and the dismiss reason. How a minutes
+   * draft learns which earlier action items officers made tasks, reworded,
+   * gave to someone else or dismissed (2026-12-01). A suggestion whose row
+   * is gone (a No on the AI sheet, past 90 days) has none.
+   */
+  listChangeCodes(
+    chapterId: string,
+    suggestionIds: readonly string[],
+  ): Promise<
+    Pick<
+      AiSuggestionChange,
+      'suggestion_id' | 'decision' | 'fields' | 'reason'
+    >[]
+  >;
+
+  /**
    * Takes a person's words out of every suggestion that quotes them, in every
    * chapter: they said No on the AI sheet, which covers every chapter they
    * are in (#4308). The suggestion stays and shows its source without the
