@@ -2162,12 +2162,19 @@ function ChannelThreadScreen() {
                 pressed ? styles.pressed : null,
               ]}
               disabled={!settingsChannelId}
+              // One element only when it opens something, and still the
+              // screen's heading then, so heading navigation finds it and the
+              // description is read with the name; the hint says what a
+              // double tap does.
               accessible={settingsChannelId !== null}
-              accessibilityRole={settingsChannelId ? "button" : undefined}
+              accessibilityRole={settingsChannelId ? "header" : undefined}
               accessibilityLabel={
                 settingsChannelId
-                  ? `${headerTitle}, channel settings`
+                  ? [headerTitle, headerDescription].filter(Boolean).join(", ")
                   : undefined
+              }
+              accessibilityHint={
+                settingsChannelId ? "Opens the channel's settings." : undefined
               }
               onPress={() => openChannelSettings()}
               testID="chat-thread-header-title"

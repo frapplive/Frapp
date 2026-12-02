@@ -682,7 +682,7 @@ What the read returns, and who sees which row, is [`../../behavior/activity.md`]
   Links are not on Activity and not in the nav count.
 - **Leave out of Activity** is a switch in the channel editor (Settings → Chat → Chat admin, `/settings?tab=chat&page=chat-admin&channel=<id>`, `channels:manage`), for a channel like #advertising whose links aren't chapter business.
   Direct messages are not listed there, so they never show it.
-  The phone has no channel editor, so the switch is web-only.
+  The phone's Channel settings screen has the same switch (#6031).
 - **A section that could not be read is said** ("Couldn't load polls"), never drawn as empty.
 
 ### Chat

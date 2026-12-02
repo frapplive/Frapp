@@ -175,6 +175,25 @@ afterEach(() => {
 });
 
 describe("Channel settings on the phone (#6031)", () => {
+  // The description field, the screen's only multiline input.
+  const descriptionInput = (tree: ReturnType<typeof render>) =>
+    tree.root.find(
+      (node) =>
+        node.props.accessibilityLabelledBy === "channel-description-label" &&
+        typeof node.props.onChangeText === "function",
+    );
+
+  it("opens on the description field from Add a description, and only then", () => {
+    let tree = render();
+    expect(descriptionInput(tree).props.autoFocus).toBe(false);
+    vi.mocked(useLocalSearchParams).mockReturnValue({
+      channelId: "c1",
+      focus: "description",
+    });
+    tree = render();
+    expect(descriptionInput(tree).props.autoFocus).toBe(true);
+  });
+
   it("draws the name and description, then Access, Defaults, Moderation and Delete channel", () => {
     const tree = render();
     const text = screenText(tree);

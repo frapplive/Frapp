@@ -946,6 +946,28 @@ describe("chat thread header opens the channel's settings", () => {
     act(() => tree.unmount());
   });
 
+  it("gives the channel start Edit channel only for a channels:manage holder", () => {
+    const start = (tree: ReactTestRenderer) =>
+      tree.root.findByType(ChannelStart);
+    // An empty channel draws its start.
+    channel = channelState({ messages: [], hasOlder: false });
+    let tree = render();
+    expect(start(tree).props.onEdit).toBeUndefined();
+    act(() => tree.unmount());
+
+    permissionList = ["channels:manage"];
+    channel = channelState({ messages: [], hasOlder: false });
+    tree = render();
+    const push = vi.mocked(vi.mocked(expoRouter.useRouter)().push);
+    push.mockClear();
+    act(() => start(tree).props.onEdit({ focusDescription: true }));
+    expect(push).toHaveBeenCalledWith({
+      pathname: "/channel-settings",
+      params: { channelId: CHANNEL, focus: "description" },
+    });
+    act(() => tree.unmount());
+  });
+
   it("leaves it plain in a direct message, which has no settings", () => {
     permissionList = ["channels:manage"];
     channelType = "DM";

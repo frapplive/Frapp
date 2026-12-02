@@ -100,4 +100,33 @@ describe("ChannelHeaderTitle", () => {
     expect(description).toHaveTextContent("•");
     expect(screen.getByRole("heading", { level: 2 })).not.toHaveClass("flex-1");
   });
+
+  it("links the name to the channel's settings when given settingsHref (#6031)", () => {
+    render(
+      <ChannelHeaderTitle
+        channel={{ name: "general", type: "PUBLIC" }}
+        name="general"
+        description={null}
+        settingsHref="/settings?tab=chat&page=chat-admin&channel=c1"
+      />,
+    );
+    const heading = screen.getByRole("heading", { level: 2, name: "general" });
+    const link = screen.getByRole("link", { name: "general" });
+    expect(heading).toContainElement(link);
+    expect(link).toHaveAttribute(
+      "href",
+      "/settings?tab=chat&page=chat-admin&channel=c1",
+    );
+  });
+
+  it("leaves the name plain text without settingsHref", () => {
+    render(
+      <ChannelHeaderTitle
+        channel={{ name: "general", type: "PUBLIC" }}
+        name="general"
+        description={null}
+      />,
+    );
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
 });
